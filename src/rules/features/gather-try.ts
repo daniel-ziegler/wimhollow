@@ -3,6 +3,9 @@ import type { Adventure } from '../adventure';
 import { FROM, KNACK, knacksAt, levelAt, bigsOf } from '../professions';
 import type { Player } from '../world';
 import { listItems } from '../items';
+import { AXE_IDS, isHeld, treesOf, type Wood } from '../chopping';
+import { PICK_IDS } from '../mining';
+import type { Thing } from '../things';
 import { FROM_PARTS } from '../teaches';
 import { isGathering, setGathering } from '../gathers';
 import { far } from '../numbers';
@@ -15,10 +18,12 @@ import { keepPicked, learnedOf, pickedBy, setLearned, tellLearned } from './skil
 /** In the order in which each big level offers them. */
 export const WAYS = ['Chains', 'Runs', 'The hunt', 'Staying out'] as const;
 /** Where the panel can take people: to the plant for bags, a rare tree and a new rock, and back to where they began. */
-export const PLACES = { flax: 'Brook flax', golden: 'A Golden Tree', rose: 'Rose quartz', start: 'Back to the start' } as const;
+export const PLACES = { flax: 'Brook flax', birch: 'A green tree', oak: 'A purple tree', silver: 'A silver rock', golden: 'A Golden Tree', rose: 'Rose quartz', start: 'Back to the start' } as const;
 type PlaceId = keyof typeof PLACES;
-/** go: one of PLACES. almost: one point short of the next level. way: every knack of this one that the level has. long: as if they had been out for long. */
-export interface GatherAsk { level?: unknown; almost?: unknown; way?: unknown; go?: unknown; long?: unknown }
+/** Axe and pickaxe of one material each, from the worst to the best, to feel what each makes of the harder trees and rocks. */
+export const KITS = ['Stone', 'Amber', 'Silver', 'Rose', 'Night'] as const;
+/** go: one of PLACES. tools: one of KITS, by its number. almost: one point short of the next level. way: every knack of this one that the level has. long: as if they had been out for long. */
+export interface GatherAsk { level?: unknown; almost?: unknown; way?: unknown; go?: unknown; long?: unknown; tools?: unknown }
 /** Where they began, for each world that has the panel. */
 const trying = new WeakMap<Adventure, { x: number; z: number }>();
 export const isTrying = (adventure: Adventure) => trying.has(adventure);
@@ -40,10 +45,11 @@ function bringBench(adventure: Adventure, player: Player) {
   for (const [dx, dz] of [[4, 3], [-4, 3], [3, -4], [-3, -4], [5, 0], [0, 5], [-5, 0], [0, -5]] as const) { const spot = adventure.spotFor('workbench', player.x + dx, player.z + dz); if (spot) { adventure.add('workbench', spot.x, spot.z); return; } }
 }
 /** So close that E means it right away. */
-const NEXT_TO: Readonly<Record<PlaceId, number>> = { flax: 0.5, golden: 0.85, rose: 1.1, start: 0 };
+const NEXT_TO: Readonly<Record<PlaceId, number>> = { flax: 0.5, birch: 0.85, oak: 0.85, silver: 1.1, golden: 0.85, rose: 1.1, start: 0 };
 function goTo(adventure: Adventure, player: Player, place: PlaceId) {
-  const all = place === 'flax' ? adventure.thingsOf('pickup').filter(t => t.state.item === 'brook_flax') : place === 'golden' ? adventure.thingsOf('rare_tree').filter(t => t.state.wood === 'golden') : adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'rose_quartz');
-  const to = place === 'start' ? trying.get(adventure) : all.filter(t => !t.state.gone).sort((a, b) => far(a, player) - far(b, player))[0];
+  const trees = (wood: Wood) => [...treesOf(adventure.land).values()].filter(t => t.wood === wood && !adventure.land.felled.has(t.id) && !isHeld(adventure.land, t));
+  const all: readonly { x: number; z: number; state?: Thing['state'] }[] = place === 'birch' || place === 'oak' ? trees(place) : place === 'flax' ? adventure.thingsOf('pickup').filter(t => t.state.item === 'brook_flax') : place === 'golden' ? adventure.thingsOf('rare_tree').filter(t => t.state.wood === 'golden') : adventure.thingsOf('ore_rock').filter(t => t.state.ore === (place === 'silver' ? 'dawnsilver' : 'rose_quartz'));
+  const to = place === 'start' ? trying.get(adventure) : all.filter(t => !t.state?.gone).sort((a, b) => far(a, player) - far(b, player))[0];
   if (!to) return;
   const at = place === 'start' ? to : adventure.land.nearestFree(to.x + NEXT_TO[place], to.z + NEXT_TO[place]);
   adventure.moveTo(player, at.x, at.z); bringBench(adventure, player);
@@ -53,7 +59,7 @@ export function startGathering(adventure: Adventure, player: Player) {
   bringBench(adventure, player);
   adventure.news('knacks', { panel: true }, player);
 }
-export function askGathering(adventure: Adventure, player: Player, { level, almost, way, long, go }: GatherAsk) {
+export function askGathering(adventure: Adventure, player: Player, { level, almost, way, long, go, tools }: GatherAsk) {
   const from = FROM.gathering, now = learnedOf(adventure, player, 'gathering'), points = typeof level === 'number' ? from[level - 1] : almost === true ? (from[levelAt('gathering', now)] ?? now + 1) - 1 : undefined;
   if (points !== undefined) {
     setLearned(adventure, player, 'gathering', points);
@@ -65,5 +71,9 @@ export function askGathering(adventure: Adventure, player: Player, { level, almo
     keepPicked(adventure, player, [...pickedBy(adventure, player).filter(id => !all.some(big => knacksAt('gathering', big).includes(id))), ...all.filter(big => big <= at).map(big => knacksAt('gathering', big)[way]!)]);
   }
   if (typeof go === 'string' && Object.hasOwn(PLACES, go)) goTo(adventure, player, go as PlaceId);
+  if (typeof tools === 'number' && KITS[tools]) {
+    for (const id of [...AXE_IDS, ...PICK_IDS]) { const had = adventure.bag(player)[id] ?? 0; if (had) adventure.take(player, { [id]: had }); }
+    adventure.give(player, { [AXE_IDS[tools]!]: 1, [PICK_IDS[tools]!]: 1 });
+  }
   if (long === true) setOuting(adventure, player, KNACK.out.from);
 }

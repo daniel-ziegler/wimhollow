@@ -9,7 +9,7 @@ import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/minin
 import { wayAround } from '../../rules/features/way';
 import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { chainText, countBlow, fliesNow, wider } from '../skills';
+import { chainText, countBlow, fliesNow, wider, trial } from '../skills';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
@@ -235,7 +235,7 @@ export class Mining implements Scene {
   /** The pickaxe you would use, or null. */
   get pick() { return bestPick(this.game.bag); }
   /** Whether it is good enough for this rock. */
-  breaks(rock: Rock) { return breaks(this.pick, rock.ore); }
+  breaks(rock: Rock) { return breaks(this.pick, rock.ore, trial.on); }
   /** The rock under a point of the ground as the mouse sees it. */
   rockAt(ground: { x: number; z: number }): Rock | null {
     const from = new THREE.Vector3(ground.x, yours.lift, ground.z), off = new THREE.Vector3();
@@ -272,7 +272,7 @@ export class Mining implements Scene {
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
-    const { pick } = this; if (!pick || !breaks(pick, rock.ore)) return;
+    const { pick } = this; if (!pick || !breaks(pick, rock.ore, trial.on)) return;
     this.mine.pick = pick; this.isDown = holds;
     if (!this.near(rock)) { this.go(rock); return; }
     this.adopt(rock);
@@ -294,7 +294,7 @@ export class Mining implements Scene {
   private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
-    const off = Math.round(at - press.at - press.sweet), before = this.streak, timed = judge(off, rock.ore, mine.pick, wider()), quality = !this.begun.has(rock.id) && fliesNow() ? 'perfect' : timed, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, quality) * countBlow(quality));
+    const off = Math.round(at - press.at - press.sweet), before = this.streak, timed = judge(off, rock.ore, mine.pick, wider()), quality = !this.begun.has(rock.id) && fliesNow() ? 'perfect' : timed, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, trial.on, quality) * countBlow(quality));
     this.begun.add(rock.id);
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);

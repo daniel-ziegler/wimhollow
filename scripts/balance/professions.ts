@@ -50,12 +50,12 @@ function walk(spots: readonly Spot[], more: (spot: Spot) => { seconds: number; p
 }
 function fell(wood: Wood, axe: AxeId) {
   let work = 0, ms = 0, row = 0, blows = 0, perfects = 0, long = newPace(0, luck);
-  while (work < 0.995) { const grade = gradeOf(off(), long, wood, axe); work += workOf(grade, long, row, wood, axe); row = grade === 'perfect' ? row + 1 : grade === 'good' ? row : 0; blows++; if (grade === 'perfect') perfects++; ms += Math.max(soonest(long, grade), grade === 'perfect' || grade === 'good' ? HELD.hit : HELD.miss) + long; long = newPace(long, luck); }
+  while (work < 0.995) { const grade = gradeOf(off(), long, wood, axe); work += workOf(grade, long, row, wood, axe, true); row = grade === 'perfect' ? row + 1 : grade === 'good' ? row : 0; blows++; if (grade === 'perfect') perfects++; ms += Math.max(soonest(long, grade), grade === 'perfect' || grade === 'good' ? HELD.hit : HELD.miss) + long; long = newPace(long, luck); }
   return { seconds: ms / 1000, points: TREE_TEACHES[wood] + (perfects / blows >= WELL ? WELL_TEACHES : 0) };
 }
 function smash(ore: Ore, pick: PickId) {
   let work = 0, ms = 0, row = 0, blows = 0, perfects = 0;
-  while (work < 0.995) { const by = off(), quality = judge(by, ore, pick), good = quality === 'perfect' || quality === 'good'; work += rockWork(by, row, ore, pick); ms += Math.max(BLOW.apart, sweetFor(row) + 180); row = good ? row + 1 : 0; blows++; if (quality === 'perfect') perfects++; }
+  while (work < 0.995) { const by = off(), quality = judge(by, ore, pick), good = quality === 'perfect' || quality === 'good'; work += rockWork(by, row, ore, pick, true); ms += Math.max(BLOW.apart, sweetFor(row) + 180); row = good ? row + 1 : 0; blows++; if (quality === 'perfect') perfects++; }
   return { seconds: ms / 1000, points: ROCK_TEACHES[ore] + (perfects / blows >= WHOLE ? WELL_TEACHES : 0) };
 }
 const things = [...adventure.things.values()], trees = [...treesOf(adventure.land).values()];
@@ -118,7 +118,7 @@ for (const stray of [90, 130]) for (const [name, { picks, hours }] of Object.ent
             const by = off() * stray / STRAY, wide = wideFrom(learned, has, flow()), timed = tree ? gradeOf(by, long, wood, 'axe_silver', wide) : judge(by, ore, 'pick_silver', wide), grade = !blows && flies(has, flow()) ? 'perfect' : timed;
             const luckNow = luckFrom(learned, has, flow()), was = work;
             chain = chainAfter(chain, grade, has); since = chainAfter(since, grade, has); if (since >= KNACK.chain.finds) { since = 0; if (has('full_chain')) sums.chain!++; }
-            work = Math.min(1, work + (tree ? workOf(grade, long, row, wood, 'axe_silver') : rockWork(by, row, ore, 'pick_silver', grade)) * beatOf(chain, grade, has));
+            work = Math.min(1, work + (tree ? workOf(grade, long, row, wood, 'axe_silver', true) : rockWork(by, row, ore, 'pick_silver', true, grade)) * beatOf(chain, grade, has));
             sums.usual! += tree ? treeOdds(work - was, grade, wood, 'axe_silver', false, luckNow).rare : (work - was) * rockOdds(ore, 'pick_silver', false, Number(grade === 'perfect'), luckNow).rare;
             row = grade === 'perfect' || (!tree && grade === 'good') ? row + 1 : grade === 'good' ? row : 0; blows++; now += tree ? (Math.max(soonest(long, grade), grade === 'perfect' || grade === 'good' ? HELD.hit : HELD.miss) + long) / 1000 : Math.max(BLOW.apart, sweetFor(row) + 180) / 1000; long = newPace(long, luck);
           }
