@@ -1,4 +1,5 @@
 // More to pick up where it is needed: extra sticks, stones and gem seeds while several people play, and stones that every pond always has.
+// The extra stones are for the first tools and walls, so they end once the Seamantis was beaten.
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
 import type { Land } from '../land';
@@ -6,6 +7,7 @@ import { tileAt } from '../map';
 import { far } from '../numbers';
 import type { Thing } from '../things';
 import { placeOf } from './area-mix';
+import { backAt } from './bosses/boss';
 import { spread, type Spot } from './gathering-spots';
 import { pondsOn, startPond } from './gathering-wide';
 
@@ -17,6 +19,19 @@ const SHARE = 0.6, MOST = 4;
 const UNSEEN = 14;
 /** How often to look, and how many come at once, so that a group arriving isn't hundreds of messages in one moment. */
 const EVERY_MS = 2000, AT_ONCE = 8;
+
+/** No extra stone is laid where this many lie within CROWDED.within tiles already, or they cover the ground around the start for a group of four. */
+export const CROWDED = { most: 12, within: 12 };
+
+/** Whether this world has beaten the Seamantis, ever. Tobias: from then on there are far too many stones. So nobody gets extra ones any more, and those at ponds take as long as everything else. */
+export const hasStonesEnough = (adventure: Adventure) => adventure.recall(backAt('seamantis')) !== undefined;
+const isExtraStone = ({ state }: Thing) => state.item === 'stone' && Number(state.group) > 1;
+/** Takes the extra stones away again, which only `layForGroup` lays. What people drop or put down is `loot` and stays. A few at a time where nobody sees it, or all at once while a world opens. */
+export function clearExtraStones(adventure: Adventure, most = AT_ONCE) {
+  if (!hasStonesEnough(adventure)) return;
+  const people = [...adventure.players.values()];
+  for (const thing of adventure.thingsOf('pickup').filter(t => isExtraStone(t) && people.every(p => far(p, t) >= UNSEEN)).slice(0, most)) adventure.remove(thing);
+}
 
 type Closed = readonly (Spot & { radius: number })[];
 type Hidden = (x: number, z: number) => boolean;
@@ -47,11 +62,13 @@ const full = new WeakMap<Adventure, Set<string>>();
 /** Lays the extra ones for as many people as play now, those closest to somebody first. They stay when people leave, but once taken they only come back for a group. */
 export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: Hidden) {
   const people = [...adventure.players.values()], many = Math.min(people.length, MOST);
-  if (many < 2 || adventure.now - (looked.get(adventure) ?? -EVERY_MS) < EVERY_MS) return;
+  if (!many || adventure.now - (looked.get(adventure) ?? -EVERY_MS) < EVERY_MS) return;
   looked.set(adventure, adventure.now);
+  clearExtraStones(adventure);
+  if (many < 2) return;
   let none = full.get(adventure);
   if (!none) full.set(adventure, none = new Set());
-  const lying = adventure.thingsOf('pickup').filter(t => SHARED.includes(t.state.item)), have = new Set(lying.filter(t => Number(t.state.group) > 1).map(t => `${t.state.of}:${t.state.group}`));
+  const enough = hasStonesEnough(adventure), lying = adventure.thingsOf('pickup').filter(t => SHARED.includes(t.state.item) && !(enough && t.state.item === 'stone')), have = new Set(lying.filter(t => Number(t.state.group) > 1).map(t => `${t.state.of}:${t.state.group}`));
   const wanted: { thing: Thing; group: number; key: string; near: number }[] = [];
   for (const thing of lying) {
     if (Number(thing.state.group) > 1) continue;
@@ -64,10 +81,11 @@ export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: 
     }
   }
   if (!wanted.length) return;
-  const shut = [...closed()];
+  const shut = [...closed()], stones: Spot[] = lying.filter(t => t.state.item === 'stone');
   for (const { thing, group, key } of wanted.sort((a, b) => a.near - b.near).slice(0, AT_ONCE)) {
     const at = beside(adventure.land, shut, hidden, thing, group);
-    if (!at) { none.add(key); continue; }
+    if (!at || (thing.state.item === 'stone' && stones.filter(s => far(s, at) < CROWDED.within).length >= CROWDED.most)) { none.add(key); continue; }
+    if (thing.state.item === 'stone') stones.push(at);
     if (thing.state.item !== 'gem_seed') adventure.clearGround(at.x, at.z);
     adventure.add('pickup', at.x, at.z, { item: thing.state.item!, group, of: thing.id, pond: thing.state.pond ?? false });
     shut.push({ ...at, radius: 0.6 });
