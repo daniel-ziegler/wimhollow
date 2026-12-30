@@ -36,3 +36,5 @@
   #builds .in { padding: .7rem .6rem; }
 }
 @media (max-height: 559px) { #builds { max-height: calc(100dvh - 5rem); top: 43%; } }
+/* The lab's text about what is tried would cover the top of these windows and their cross. */
+body:has(:is(#builds, #wishes):not([hidden])) #newer .about { display: none; }
