@@ -25,7 +25,7 @@ if (process.env.ONLY !== 'weapons') for (const patch of stage.patches) {
       if (rows && (i > 40 || !find.idle(rows).length)) from = { rows, habit: made.habit };
     }
     if (!from) continue;
-    const up = find.climb(from, Math.round(tries / 4), patch);
+    const up = find.climb(from, Math.round(tries / 4), [patch]);
     if (!find.idle(up.made.rows).includes(patch)) all.push({ weapon, made: up.made, power: find.truly(up.made).power });
   }
   all.sort((a, b) => b.power - a.power);
