@@ -200,7 +200,8 @@ export const crafting: StartScreen = app => {
   });
   card.addEventListener('click', e => {
     const { jump, quick, times, whence } = (e.target as Element).closest('button')?.dataset ?? {};
-    if (isRecipeId(quick)) make(quick, Number(times));
+    // The same here, because the button stays for one more.
+    if (isRecipeId(quick)) { if (e.detail < 2 || asked < 2) make(quick, asked = Number(times)); }
     else if (isRecipeId(jump) && shown) { trail.push(shown); open(jump); }
     else if (whence !== undefined) open(trail.pop()!);
   });
@@ -264,7 +265,7 @@ export const crafting: StartScreen = app => {
       if (at === null) return;
       // Someone took the table away, or something carried you off.
       const table = game.land.things.get(at), { x, z } = game.position;
-      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK) show(null);
+      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(null);
     },
     still: () => at !== null,
   };

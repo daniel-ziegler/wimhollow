@@ -8,20 +8,21 @@ import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { showSweep } from './buckle';
 import { buildOf, type Element } from './build';
-import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
+import { enemiesNear, harm, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
 import { callBolt, ignite, isBurning } from './elements';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import { GIVEN, heal, showFlowers, showGarden } from './healing';
+import { inCombat } from './in-combat';
 import type { Imp } from './imps';
 import { soak, stacksOn } from './stacks';
 
-/** fights: until when they are in a fight. given: health since the last flowers. */
-interface Mine { blows: Struck[]; hits: number; fights: number; given: number; storm: number; garden: number }
+/** given: health since the last flowers. */
+interface Mine { blows: Struck[]; hits: number; given: number; storm: number; garden: number }
 interface World { people: Map<Player, Mine>; later: { at: number; run: () => void }[] }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { people: new Map(), later: [] }).get(adventure)!;
-const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { blows: [], hits: 0, fights: 0, given: 0, storm: 0, garden: 0 }).get(player)!; };
+const mineOf = (adventure: Adventure, player: Player): Mine => { const { people } = worldOf(adventure); return people.get(player) ?? people.set(player, { blows: [], hits: 0, given: 0, storm: 0, garden: 0 }).get(player)!; };
 /** How strong a bonus is for someone, or 0 if they have too few of the tag. */
 function power(adventure: Adventure, player: Player, tag: Tag, step: 2 | 4 | 8): number {
   const { count, much } = buildOf(adventure, player).tags[tag];
@@ -39,7 +40,6 @@ STRUCK.push((adventure, struck) => {
   const { tags } = buildOf(adventure, struck.player);
   if (stepOf(tags.fire.count) || stepOf(tags.lightning.count) || stepOf(tags.life.count)) mineOf(adventure, struck.player).blows.push(struck);
 });
-HURT.push((adventure, player) => { mineOf(adventure, player).fights = adventure.now + BONUS.fight; });
 KILLED.push((adventure, player, imp) => {
   const much = power(adventure, player, 'fire', 4), { x, z } = imp, { damage, reach } = BONUS.fire.bursts;
   if (!much || !(isBurning(adventure, imp) || stacksOn(adventure, imp, 'fire'))) return;
@@ -64,7 +64,6 @@ GIVEN.push((adventure, player, much) => {
 /** What one swing sets off, once all that it hit is known. The first is the nearest. */
 function swung(adventure: Adventure, player: Player, mine: Mine, hit: readonly Struck[]) {
   const burns = power(adventure, player, 'fire', 2), erupts = power(adventure, player, 'fire', 8), bolts = power(adventure, player, 'lightning', 4), [first] = hit, { bolt } = BONUS.lightning;
-  mine.fights = adventure.now + BONUS.fight;
   if (erupts) { const { part, reach } = BONUS.fire.erupts, { who, damage } = first!; burst(adventure, player, who, reach, damage * part * erupts, 'fire'); }
   // With elements as stacks there is only one Burn, and this bonus makes it stronger: see tagBends in elementals.ts.
   if (burns && !SPIRIT.on) ignite(adventure, player, hit.map(({ who, damage }) => ({ who, damage: damage * BONUS.fire.burns * burns })), !!erupts);
@@ -80,7 +79,7 @@ export const tags: Feature = {
     for (const [player, mine] of world.people) {
       const hit = mine.blows;
       if (hit.length) { mine.blows = []; swung(adventure, player, mine, hit); }
-      if (now >= mine.fights || isDown(adventure, player)) continue;
+      if (!inCombat(adventure, player) || isDown(adventure, player)) continue;
       const storms = power(adventure, player, 'lightning', 8), gardens = power(adventure, player, 'life', 8), { storm } = BONUS.lightning, { garden } = BONUS.life;
       if (storms && now >= mine.storm) {
         const near = enemiesNear(adventure, player, storm.reach);

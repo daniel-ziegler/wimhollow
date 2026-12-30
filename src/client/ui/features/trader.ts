@@ -156,7 +156,7 @@ export const trader: StartScreen = app => {
   /** A click on it, or on the ground right under it. */
   const click = (x: number, z: number) => {
     const at = traderIn(game);
-    if (!at || away() > REACH || isBusy()) return false;
+    if (!at || away() > REACH || !game.land.reaches(game.position, at) || isBusy()) return false;
     // From its feet to the top of its pack.
     if (![0, 0.7, 1.4, 2.1].some(high => Math.hypot(x - at.x + DOWN.x * high / UP, z - at.z + DOWN.z * high / UP) < ONDALO.wide)) return false;
     talk();

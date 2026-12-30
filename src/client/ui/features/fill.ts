@@ -90,7 +90,7 @@ export function filling(app: App, busy: () => boolean) {
     frame(now: number) {
       if (fill && press) {
         const planter = things().get(fill.planter), { x, z } = game.position, { sweep } = fill;
-        if (!planter || busy() || Math.hypot(x - press.x, z - press.z) > WALKS || Math.hypot(planter.x - x, planter.z - z) > USE_REACH + USE_SLACK) stop();
+        if (!planter || busy() || Math.hypot(x - press.x, z - press.z) > WALKS || Math.hypot(planter.x - x, planter.z - z) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, planter)) stop();
         else if (!fill.asked) {
           sweep.k = Math.max(0, Math.min(1, (now - fill.since) / HALF)); sweep.shows = sweep.k > 0 ? 1 : 0;
           if (sweep.k === 1) { app.ask('farming', { plant: planter.id, seed: fill.seed, half: fill.half }); fill.asked = now; }

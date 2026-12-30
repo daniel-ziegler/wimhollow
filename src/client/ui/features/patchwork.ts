@@ -3,6 +3,7 @@
 import { hands } from '../../hands';
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
+import { COMBAT } from '../../../rules/features/in-combat';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
@@ -28,7 +29,7 @@ import { numbersOf } from '../numbers';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
 import { newPocket } from '../../level-look';
-import { hearSewn } from '../../sewing';
+import { hearBoard } from '../../sewing';
 import './patchwork.css';
 import { SPIRIT, type Energy } from '../../../rules/spirit';
 import { WITH_PENDANT } from '../../../rules/teaches';
@@ -278,6 +279,8 @@ export const patchwork: StartScreen = app => {
   /** The mouse is on the handle of a cloth. */
   let grabs = false;
   /** They have put on a patch at some time, so nobody has to show them how. */
+  /** The bag and gear that the board was last drawn for. */
+  let seen: { bag?: unknown; worn?: unknown } = {};
   let everPlaced = true;
   /** Where the mouse is, so that R and F turn what it points at. Null for a finger. */
   let mouse: { clientX: number; clientY: number } | null = null;
@@ -702,7 +705,7 @@ export const patchwork: StartScreen = app => {
     // What it was about may lie somewhere else now.
     if (held) about = null;
     const sewn = board.pieces.some(p => isPatch(p.item));
-    hearSewn(game, sewn);
+    hearBoard(game, board);
     if (sewn) everPlaced = true;
     if (waiting() !== waited) { waited = waiting(); page?.heard(); }
     if (!open) return;
@@ -780,7 +783,7 @@ export const patchwork: StartScreen = app => {
     const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(shown, inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(shown, inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
     // The one that was just put on comes first.
     const isNew = (p: Placed) => p.item === newest?.item && p.x === newest.x && p.y === newest.y, loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [{ text: `<b>${ITEMS[p.item].name}</b><br>${why}`, is: isNew(p) }] : []; }).sort((a, b) => +b.is - +a.is).map(l => l.text);
-    const line = fights ? 'You can change your patchwork 6 seconds after a fight.' : sorry ? sorry
+    const line = fights ? `You can change your patchwork ${COMBAT.lasts / 1000} seconds after a fight.` : sorry ? sorry
       : preview && h!.what === 'group' ? preview.ok ? changes(before, after).join('<br>') || 'Everything keeps working as it did.' : 'There is no room for all of it here.'
       : preview ? preview.ok ? `${preview.swap ? `<b>${swapText(preview.swap, h!)}.</b><br>` : preview.pushes?.bags.length ? `<b>No room with it: ${preview.pushes.bags.map(p => ITEMS[p.item].name).join(' and ')}.</b><br>` : preview.carries ? `<b>Its ${preview.cells.length > 1 ? 'pockets come' : 'pocket comes'} along.</b><br>` : ''}${comes()}` : `${reasonOf(h!, preview.cells)}.`
       : praise ? praise
@@ -1243,18 +1246,28 @@ export const patchwork: StartScreen = app => {
   };
   return {
     welcome() { board = NEW_BOARD; past = []; future = []; pockets = NEW_BOARD.spaces.length; fights = false; owed = false; latest = lately_ = null; turns.clear(); overs.clear(); sent = []; stop(); take(null); },
-    changed() { good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw(); },
+    changed() {
+      // Most changes are things out in the world, which the board doesn't show.
+      const { bag, worn } = game;
+      if (seen.bag === bag && seen.worn === worn) return;
+      seen = { bag, worn };
+      good = lately = null; if (held?.what === 'piece' && held.from < 0 && !game.bag[held.item]) take(null); draw();
+    },
     news(news) {
       const m = news as PatchworkNews;
       if ('fights' in m) { fights = m.fights; if (fights) { stop(); take(null); } sewPocket(); draw(); return; }
       const next = unpack(m.board);
       if (!next) return;
+      const heard = pockets !== m.pockets || everPlaced !== m.placed;
       pockets = m.pockets; everPlaced = m.placed;
       // The answer to one's own change is what is shown already. After quick changes, the answers to the earlier ones are out of date.
       const answers = sent.indexOf(JSON.stringify(pack(next)));
       sent = answers < 0 ? [] : sent.slice(answers + 1);
-      if (sent.length) { draw(); return; }
+      if (sent.length) { if (heard) draw(); return; }
+      const ways = JSON.stringify(layouts.map(pack));
       layouts = m.layouts.flatMap(b => unpack(b) ?? []);
+      // It is drawn like this already.
+      if (answers >= 0 && !heard && sameBoard(next, board) && JSON.stringify(layouts.map(pack)) === ways) return;
       if (!sameBoard(next, board)) {
         // They put on something else, here or in the bag. That can be undone like any other change.
         if (board.pieces.length && !isFor(board, wornOn(next))) { past = [...past.slice(-60), board]; dropped = { swap: { board: next, ...between(board.pieces.filter(p => isPatch(p.item)), next.pieces.filter(p => isPatch(p.item))) }, placed: null }; } else past = [];
