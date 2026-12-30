@@ -194,6 +194,7 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
+  flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
   recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */

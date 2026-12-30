@@ -95,7 +95,7 @@ export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
 export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only where gathering is on trial (gathers.ts). */
-const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'golden_wood', 'moon_wood', 'ember_wood', 'rose_quartz', 'nightglass', 'axe_rose', 'axe_night', 'pick_rose', 'pick_night']);
+const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack', 'golden_wood', 'moon_wood', 'ember_wood', 'rose_quartz', 'nightglass', 'axe_rose', 'axe_night', 'pick_rose', 'pick_night']);
 export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
@@ -165,7 +165,16 @@ export const isGathered = (id: ItemId) => GATHERED.has(id);
 export const SPACES = 18, STACK = 30;
 /** How many more there are with each Deeper Backpack, how many of those count, and how many spaces a bag has in all. */
 export const DEEPER = 9, BACKPACKS = 3;
-export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * Math.min(BACKPACKS, bag.deeper_backpack ?? 0);
+/** On trial with gathering: the three backpacks that Ondalo sells instead, each a bag of its own, from the smallest to the best. Whoever has a better one needs no other. The number says how many Deeper Backpacks it is worth, so a save with those loses nothing. */
+export const PACKS = { flax_backpack: 1, amber_backpack: 2, golden_backpack: 3 } as const satisfies { readonly [I in ItemId]?: number };
+export type Pack = keyof typeof PACKS;
+export const PACK_ITEMS = Object.keys(PACKS) as Pack[];
+export const isPack = (value: unknown): value is Pack => typeof value === 'string' && Object.hasOwn(PACKS, value);
+/** The best backpack of someone, or null. */
+export const packOf = (bag: Readonly<Items>): Pack | null => PACK_ITEMS.findLast(id => bag[id]) ?? null;
+/** How many times 9 spaces someone has beyond the first ones. */
+export const backpacks = (bag: Readonly<Items>) => { const pack = packOf(bag); return Math.max(pack ? PACKS[pack] : 0, Math.min(BACKPACKS, bag.deeper_backpack ?? 0)); };
+export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * backpacks(bag);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
 /** How many of an item make a full stack. What takes no space is always one stack, and each piece of gear lies by itself. */
