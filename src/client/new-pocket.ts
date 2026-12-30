@@ -1,10 +1,5 @@
-// How the moment after a new level looks. The game has `today`. The other two are only on /?test=craft, for people to compare.
-// cloth: your patchwork opens above the shrine, small, and its new pocket is sewn on right there. Then it goes into the bag.
-// light: the light goes from you into your bag, where a sign waits until you open the patchwork. The pocket is yours to place, as today.
+// What a new level brought, from the light at the shrine until its owner has seen it in the patchwork. The moment itself is in ui/level-up.ts and view/features/levels.ts.
 import { kept } from './ui/pane';
-
-export type LevelLook = 'today' | 'cloth' | 'light';
-export const LEVEL_LOOK: { is: LevelLook } = { is: 'today' };
 
 /** Milliseconds after a new level: when the shrine's light leaves it, and when it is in you. */
 export const LIGHT = { leaves: 750, there: 1600 } as const;

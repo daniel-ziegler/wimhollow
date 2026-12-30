@@ -89,7 +89,7 @@ describe('a right click deals what its tooltip says', () => {
     if (!isWeapon(item) || isShield(item) || !rightEffects(item).length) continue;
     it(item, () => {
       // Tapped, and next to the enemy, so what is only for held ones and for others further away doesn't count.
-      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'back' ? [(WEAPONS[item] as Weapon).special!.damage * does.part] : []));
+      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'toss' ? [does.much] : does.k === 'back' ? [(WEAPONS[item] as Weapon).special!.damage * does.part] : []));
       const f = fight([item, 'blue_pendant']), took: number[] = [];
       f.run(30_000);
       let had = f.foe.hp;

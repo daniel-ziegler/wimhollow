@@ -184,6 +184,8 @@ export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 |
 /** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
 export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 /** How far up the screen a place of an island is. */
+/** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
+export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
 /** How far to the right of its middle that is. */
 export const sideOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[0];

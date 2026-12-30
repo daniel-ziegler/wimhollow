@@ -9,13 +9,16 @@ export const STURDY: { [K in TierId]?: number } = { elite: 3.2, master: 2.4, cha
 /** The same for the small ones, whom a group beat within three seconds, before they had shown what they do. */
 export const STURDY_SMALL: { [K in TierId]?: number } = { elite: 6, master: 4.2, champion: 2.8 };
 const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'netter', 'whirl']);
-/** So many times as much harm by every blow, on top of what their step on the ladder gives. No blow gets over MOST_BLOW (strength.ts) by it. */
-export const FIERCE: { [K in TierId]?: number } = { elite: 1.6, master: 1.45, champion: 1.3 };
+/** So many times as much harm by every blow, on top of what their step on the ladder gives. No blow gets over HEAVY by it. */
+export const FIERCE: { [K in TierId]?: number } = { elite: 2, master: 1.9, champion: 1.8 };
+/** What one blow of theirs takes at most, in place of MOST_BLOW: whoever is hit by what they could have walked away from is nearly gone. */
+export const HEAVY = { most: 105 };
 /** Whom all of this is about. */
 export const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
 export const isFeared = (kind: ImpKind) => FEARED.has(kind);
 export const sturdyOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? kind === 'bellstilt' && tierOf(rank) === 'elite' ? BLOOM.elite.sturdy : (SMALL.has(kind) ? STURDY_SMALL : STURDY)[tierOf(rank)] ?? 1 : 1);
 export const fierceOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? FIERCE[tierOf(rank)] ?? 1 : 1);
+export const mostOf = (kind: ImpKind, rank: number): number | undefined => (DREAD.on && FEARED.has(kind) && FIERCE[tierOf(rank)] ? HEAVY.most : undefined);
 /** Whether this one has the attack of an Elite. */
 export const isScary = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }) => DREAD.on && FEARED.has(kind) && isFrom('elite', rank);
 /** Call it after any change of what makes them last longer. */
@@ -26,9 +29,13 @@ export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dr
  * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. A raised shield keeps the poison off. */
 export const BLOOM = {
   plain: { wide: 1.2, mends: 0.03, most: 1 },
-  elite: { wide: 1.45, mends: 0.09, most: 1.5, again: 5800, /** Instead of STURDY: she keeps away from people and mends the others, so her fight is the longest already. */ sturdy: 2.4 },
-  petal: { speed: 9, big: 2.4, blow: 0, harm: 1.1, locks: 150 },
+  elite: { wide: 1.45, mends: 0.09, most: 1.5,
+    /** From one cloud to the next. A cloud opens after a second and stays for seven, so this leaves about a fifth of the time without one. She shoots nothing then either: that is the moment to go for her. */
+    again: 8800, /** Instead of STURDY: she keeps away from people and mends the others, so her fight is the longest already. */ sturdy: 2.4 },
+  petal: { speed: 10, big: 1.8, blow: 0, harm: 1.3, locks: 150 },
 };
+/** Whether a Bellstilt has neither a cloud nor another one ready, and catches her breath. */
+export const breathes = ({ memory }: { readonly memory: Record<string, number> }, now: number): boolean => now >= (memory.quiet ?? Infinity) && now < (memory.next ?? 0);
 /** The one thing that an Elite of each other kind does, and nobody below it. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
 export const SIGNS = {
   /** The thistle imp leaps after whoever backed away from its slashes, as it does at people who shoot at it (closers.ts), and again only after so long. */
@@ -52,3 +59,17 @@ export const SIGNS = {
   /** The Snare imp nets so many at once, always leaves one free to help, and has its next nets ready after this part of the usual time. It hurls its rocks at as many. Its nets are so many times as wide, fly to where people are going, and a second one follows to where they dodged. Both hit so many times as hard. */
   netter: { at: 3, again: 0.65, wide: 1.35, hits: 2.2 },
 };
+
+/** The small, quick hits between their big attacks, from Veterans on: hardly anybody gets out of the way of one, only a dash does. They take little each, and together so much that somebody has to heal. A raised shield takes half of it, and armor counts.
+ * harm: what one takes. every: how long from one to the next, in milliseconds. */
+export interface Nick { harm: number; every: number }
+export const NICKS = {
+  /** So many times as much harm, for the lab. 0: none. */
+  much: 1,
+  by: { veteran: { harm: 5, every: 1500 }, elite: { harm: 12, every: 900 }, master: { harm: 14, every: 820 }, champion: { harm: 16, every: 740 } } as { [K in TierId]?: Nick },
+  /** It draws back for so long, and then hits whoever was within `near` of its edge and has not got further than `slack` past that. */
+  draws: 210, near: 1.35, slack: 0.8,
+  /** These shoot instead, at anyone it can see within `far` and not only at whom it goes for, and what they shoot finds them at so many tiles a second. */
+  shoots: new Set<ImpKind>(['bellstilt', 'hive', 'netter', 'oompaw']) as ReadonlySet<ImpKind>, far: 8, speed: 15,
+};
+export const nickOf = (kind: ImpKind, rank: number): Nick | null => (DREAD.on && NICKS.much > 0 && FEARED.has(kind) && NICKS.by[tierOf(rank)]) || null;
