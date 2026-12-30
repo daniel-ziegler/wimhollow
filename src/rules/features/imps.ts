@@ -11,7 +11,7 @@ import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
-import { QUICK } from './kinds/kind';
+import { QUICK, type Hit } from './kinds/kind';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { REMADE } from './kinds/remade';
@@ -313,7 +313,7 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
     if (imp.shell) { imp.shell.hp -= hit.damage; imp.provoked = this.adventure.now; return hit.damage; }
     const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
     imp.hp = Math.max(0, imp.hp - took);
@@ -334,6 +334,7 @@ export class Imps {
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
       return took;
     }
+    if (hit.light && !dead) { this.brush(imp, angle, { ...blow, far: false }, hit.light, maddened); return took; }
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
     const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
@@ -351,6 +352,16 @@ export class Imps {
     // As far as ever, in less or more time. At 0 it is there in one step.
     if (!dead) { const k = slides(reacts.slide), much = slides(1) / (1 - slides(1)) * (1 - k) / k; imp.vx *= much; imp.vz *= much; }
     return took;
+  }
+
+  /** The beam of a staff hurts it, and hardly more: it is never pushed, and goes on with any attack. While it only walks, the last pulse of a cast makes it flinch, and so does the one that is too much for it (`temper`), after which it strikes back. */
+  private brush(imp: Imp, angle: number, blow: Hit, light: 'light' | 'last', maddened: boolean) {
+    const own = kindOf(imp), { vx, vz } = imp, special = own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
+    imp.vx = vx; imp.vz = vz;
+    if (special) { if (special !== true) this.set(imp, special); return; }
+    if ((imp.state !== 'chase' && imp.state !== 'idle') || imp.mad || own.steady?.(imp) || !(light === 'last' || maddened)) return;
+    imp.mad = maddened; imp.barrier = null; imp.vx = imp.vz = 0;
+    this.set(imp, 'hurt');
   }
 
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. minds: whether it is held against someone. Returns whether that was the end of it. */
