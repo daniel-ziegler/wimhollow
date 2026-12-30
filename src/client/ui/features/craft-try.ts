@@ -13,7 +13,7 @@ import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
-import { LEVEL_LOOK, newPocket } from '../../level-look';
+import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
@@ -61,11 +61,9 @@ export function craftPage(app: App) {
   const opens = (f: FreshCraft) => { if (!unfoldNamed(f.line) && f.recipe) unfold('recipes'); };
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
-  // ---- a level-up at a shrine, in three versions ----
-  if (about?.levels) LEVEL_LOOK.is = about.levels;
-  let from = 1;
-  const shrine = (level: number) => { from = level; newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) { LEVEL_LOOK.is = f.levels; shrine(1); } };
+  // ---- a level-up at a shrine ----
+  const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
@@ -139,7 +137,6 @@ export function craftPage(app: App) {
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
-    row('What a new level looks like', ...([['today', 'Today'], ['cloth', 'Patchwork opens'], ['light', 'Light into the bag']] as const).map(([is, name]) => pressed(button(name, () => { LEVEL_LOOK.is = is; shrine(from); }), () => LEVEL_LOOK.is === is))).part,
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */

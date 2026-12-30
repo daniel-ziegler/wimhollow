@@ -244,7 +244,7 @@ class ElementScene implements Scene {
   /** Small stars that go around over the head of whoever a blow stunned, with no element in it. */
   private dizzy(now: number) {
     let n = 0;
-    for (const imp of this.fight.imps.values()) if (imp.state === 'stunned' && !this.elements.shocks(imp)) for (let i = 0; i < 3 && n < STARS; i++) {
+    for (const imp of this.fight.imps.values()) if (imp.state === 'stunned' && !imp.flung?.high && !this.elements.shocks(imp)) for (let i = 0; i < 3 && n < STARS; i++) {
       const a = now / 190 + i * 2.094 + imp.id, big = 0.15 * Math.min(1, imp.t / 90) * (0.85 + 0.15 * Math.sin(a));
       this.stars.setMatrixAt(n++, AT.compose(PLACE.set(imp.x + Math.sin(a) * 0.36, 1.12 + Math.sin(a * 2) * 0.03, imp.z + Math.cos(a) * 0.36), TURN.setFromAxisAngle(AHEAD, now / 260 + i).premultiply(FACING), SIZE.setScalar(Math.max(0.001, big))));
     }

@@ -15,12 +15,13 @@ import type { Imp, ImpState } from '../../rules/features/imps';
 import type { IsleNews } from '../../rules/features/isles/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
-import { clockWind, KIT, SEED, SMALL_ONE } from '../../rules/features/kinds/clockmane';
+import { CLOCK, clockWind, SEED } from '../../rules/features/kinds/clockmane';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
 import { crouchOf } from '../../rules/features/kinds/fleecer';
-import { chargeOf, DEER } from '../../rules/features/kinds/geodeer';
+import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
+import { chargeOf, PRISM, splintersOf } from '../../rules/features/kinds/prismhorn';
 import { digNow } from '../../rules/features/kinds/grumpeak';
-import { burstAt, HUFF, landsAt, leapOf } from '../../rules/features/kinds/huffball';
+import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
 import { cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
@@ -29,6 +30,7 @@ import { SLAM, slamOf } from '../../rules/features/kinds/totter';
 import { huntNow } from '../../rules/features/kinds/woolgather';
 import { touchOf } from '../../rules/features/kinds/whirl';
 import type { NetNews } from '../../rules/features/nets';
+import type { TendrilNews } from '../../rules/features/tendrils';
 import type { TendNews } from '../../rules/features/tending';
 import { GREAT, HUNT, isTucked, TOAD, toadOf, type ToadNews } from '../../rules/features/toad';
 import type { ServerMessage } from '../../rules/protocol';
@@ -62,7 +64,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
   const closer = memory.closing ? closerOf(imp.kind) : null;
   if (closer) {
     const long = wayIn(form), flies = flightOf(closer, form), lands = state === 'crouch' ? after(closer.wind) + flies : imp.since + flies;
-    return imp.kind === 'imp' ? spot(ahead(at, dir, state === 'crouch' ? long : 0.5), closer.wide * size, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
+    return imp.kind === 'imp' || imp.kind === 'totter' ? spot(ahead(at, dir, state === 'crouch' ? long : long * Math.max(0, imp.since + flies - now) / flies), closer.wide * size * reach, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
   }
   switch (imp.kind) {
     case 'imp': {
@@ -97,14 +99,22 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       // Its hands, and then the row of stones behind them.
       return { ...lane(D.slam.reach * reach + 0.2, D.lane ?? D.slam.reach * 0.7, state === 'emerge' ? after(D.emerges) + D.raises : state === 'wind' ? after(D.raises) + D.slam.after : imp.since + D.slam.after, D.slam.damage), ...(winds && { mark: { shape: 'lane', ...at, way: imp.facing, long: D.slam.reach * reach + 0.2, wide: D.lane ?? D.slam.reach * 0.7 } }) };
     }
-    case 'clockmane':
-      if (form === SEED) return null;
-      if (form === SMALL_ONE) return lane(KIT.hop, KIT.wide, state === 'wind' ? after(KIT.wind) : now, KIT.damage);
-      return lane(4.2 * reach, 0.75 * size, state === 'wind' ? after(clockWind(form)) : now);
-    case 'huffball':
-      if (state === 'brace') return spot(at, burstAt(size, reach), after(HUFF.warns), HUFF.hurts);
-      return state === 'crouch' ? spot(ahead(at, dir, leapOf(form)), landsAt(form, size, reach), after(HUFF.wind) + HUFF.flight) : state === 'spring' ? spot(ahead(at, dir, leapOf(form) * Math.max(0, 1 - (now - imp.since) / HUFF.flight)), landsAt(form, size, reach), imp.since + HUFF.flight) : null;
-    case 'geodeer': { const c = chargeOf(form, size, reach); return state === 'wind' ? lane(c.long, c.wide, after(c.wind), DEER.damage[0]) : lane(3, c.wide, now, DEER.damage[0]); }
+    case 'clockmane': return form >= SEED ? null : lane(CLOCK.leap * reach, CLOCK.wide * size, state === 'wind' ? after(clockWind(form, imp.mad)) : now);
+    case 'huffball': {
+      const { sting, leap } = HUFF, land = landsAt(size, reach);
+      if (state === 'crouch' || state === 'spring') return spot(ahead(at, dir, leapOf(form) * (state === 'spring' ? Math.max(0, 1 - (now - imp.since) / leap.flight) : 1)), land, state === 'crouch' ? after(leap.wind) + leap.flight : imp.since + leap.flight, leap.damage);
+      if (state !== 'wind' && state !== 'peek' && state !== 'slash') return null;
+      const { long, wide } = stingOf(size, reach);
+      return lane(long, wide, state === 'slash' ? now : after(state === 'wind' ? sting.wind : sting.next), sting.damage);
+    }
+    case 'prismhorn': {
+      const c = chargeOf(size, reach);
+      return state === 'brace' ? spot(at, splintersOf(reach), after(PRISM.bursts), PRISM.hurts) : state === 'wind' ? lane(c.long, c.wide, after(imp.mad ? PRISM.again : PRISM.wind), PRISM.damage) : lane(3, c.wide, now, PRISM.damage);
+    }
+    case 'barkguard': {
+      const fan = barkSlam(reach), run = rushOf(size, reach);
+      return state === 'wind' || state === 'slash' ? wedge(fan.far, fan.arc, state === 'wind' ? after(BARK.slam.wind) + BARK.slam.down / 2 : now, BARK.slam.damage) : lane(state === 'spring' ? 3 : run.long, run.wide, state === 'crouch' ? after(BARK.rush.wind) : now, BARK.rush.damage);
+    }
     // Something new: away from in front of it.
     default: return THROWS.has(imp.kind) ? null : wedge(2 * size * reach, 1, winds ? after(kind.wind) : now);
   }
@@ -115,6 +125,8 @@ export class Threats {
   /** What showed once and was then gone from the rules: what flies, burns or was announced. */
   private heard: Threat[] = [];
   private serial = 0;
+  /** Whom a tendril holds, and which enemy it is. */
+  readonly tied = new Map<number, number>();
   constructor(private readonly adventure: Adventure) {}
 
   private add(mark: Mark, lands: number, until: number, harm: number, foe: number | null = null) { const { now } = this.adventure; this.heard.push({ key: `h${++this.serial}`, mark, shows: now, lands: now + lands, until: now + until, foe, harm }); }
@@ -133,6 +145,11 @@ export class Threats {
       }
       case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), HONEY.flies, HONEY.flies + 100, HONEY.damage); break; }
       case 'nets': { const m = message.news as unknown as NetNews; if (m.t === 'cast') this.add(spot(m.to[0], m.to[1], m.wide), m.flies, m.flies + 100, m.rock ? 6 : 15); break; }
+      case 'tendrils': {
+        const m = message.news as unknown as TendrilNews;
+        if (m.t === 'cling') this.tied.set(m.who, m.by); else if (m.t === 'loose' && this.tied.get(m.who) === m.by) this.tied.delete(m.who);
+        break;
+      }
       case 'tending': {
         const m = message.news as unknown as TendNews;
         if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
