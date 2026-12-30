@@ -28,6 +28,7 @@ import { BlarebellFigure } from './blarebell-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
+import { CoddlehenFigure, DrizzlepotFigure, SipcapFigure } from './supporter-figures';
 import { slamStrip, tallOfTotter, TotterFigure } from './totter';
 import { ToadFigure } from './toad-figure';
 import { ThistlurkFigure, whirlStrip } from './thistlurk-figure';
@@ -62,6 +63,9 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
   mender: { make: () => new ImpFigure(false, true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.mender.colors },
+  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
+  sipcap: { make: () => new SipcapFigure(), wide: 0.6, tall: 1.45, lane: false, fluff: BODIES.sipcap.colors },
+  coddlehen: { make: () => new CoddlehenFigure(), wide: 0.5, tall: 1.5, lane: false, fluff: BODIES.coddlehen.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => closerStrip(imp) ?? whirlStrip(imp), fluff: BODIES.thistlurk.colors },
   clockmane: { make: () => new ClockmaneFigure(), wide: 0.55, tall: 2, tallNow: tallOfClock, frail: imp => imp.form === SEED, lane: clockStrip, fluff: BODIES.clockmane.colors },

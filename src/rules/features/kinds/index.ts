@@ -3,7 +3,9 @@ import type { ImpState } from '../imps';
 import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
 import { CLOCKMANE } from './clockmane';
+import { CODDLEHEN_KIND } from './coddlehen';
 import { CUB } from './cub';
+import { DRIZZLEPOT_KIND } from './drizzlepot';
 import { FLEECER } from './fleecer';
 import { GEODEER } from './geodeer';
 import { GLUEHIVE } from './gluehive';
@@ -20,6 +22,7 @@ import { OOMPAW } from './oompaw';
 import { REMADE } from './remade';
 import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
+import { SIPCAP_KIND } from './sipcap';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
 import { TOTTER } from './totter';
@@ -28,7 +31,7 @@ import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, clockmane: CLOCKMANE, huffball: HUFFBALL, geodeer: GEODEER } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, clockmane: CLOCKMANE, huffball: HUFFBALL, geodeer: GEODEER, drizzlepot: DRIZZLEPOT_KIND, sipcap: SIPCAP_KIND, coddlehen: CODDLEHEN_KIND } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */

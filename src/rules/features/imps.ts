@@ -109,6 +109,10 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
+  /** A supporter made it stronger for a while: so many times the harm, and so many times as fast on its feet. See tending.ts. */
+  vigor?: { power: number; pace: number; until: number };
+  /** It sits in an egg of ice, which takes every blow for it. */
+  shell?: { hp: number; readonly full: number };
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
@@ -162,6 +166,8 @@ export function gardenAt(gardens: readonly GardenSpot[], at: { x: number; z: num
 export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
+/** So many times as much harm as usual, while a supporter makes it stronger. */
+export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1);
 const KEEP_TRAIL = 700;
 /** How near someone has to come to an imp for that, in tiles. */
 const TOUCH = 3.2;
@@ -287,6 +293,7 @@ export class Imps {
 
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean }, far = false): number {
+    if (imp.shell) { imp.shell.hp -= hit.damage; imp.provoked = this.adventure.now; return hit.damage; }
     const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
@@ -318,6 +325,7 @@ export class Imps {
   /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
   sting(imp: Imp, damage: number): boolean {
     if (kindOf(imp).covered?.(imp)) return false;
+    if (imp.shell) { imp.shell.hp -= damage; imp.provoked = this.adventure.now; return false; }
     imp.hp = Math.max(0, Math.round((imp.hp - damage) * 10) / 10);
     imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.hp > 0) return false;
@@ -328,7 +336,7 @@ export class Imps {
   /** Holds it on the spot. Returns false for one that was stunned a moment ago. rests: how long after the last one it can be stunned by this, if it isn't as usual. */
   stun(imp: Imp, ms: number, rests?: number): boolean {
     const { now } = this.adventure;
-    if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
+    if (imp.state === 'dead' || imp.state === 'sprout' || imp.shell || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
     imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
     imp.vx = imp.vz = 0; imp.barrier = null;
     this.set(imp, 'stunned');
@@ -345,12 +353,12 @@ export class Imps {
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       const was = { facing: imp.facing, dir: imp.dir };
-      if (!this.leash(imp)) this.think(imp);
+      if (imp.shell) imp.vx = imp.vz = 0; else if (!this.leash(imp)) this.think(imp);
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
-      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1);
+      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
       this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
-      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
+      if (!imp.shell && imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();
@@ -522,8 +530,8 @@ export class Imps {
       const { adventure } = this, quick = power?.speed ?? 1, seen = this.target(imp), who = seen && (far(imp, seen) <= lose || this.minds(imp, seen)) ? seen : null;
       if (own.think(imp, {
         adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to, set: state => { if (!this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
-        may: p => this.canFight(imp, p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => blowOf(own, damage, adventure.gear),
-        hurt: (p, damage, push) => this.hurt(p, imp, blowOf(own, damage, adventure.gear), to(p), push),
+        may: p => this.canFight(imp, p), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => vigorOf(imp, now) * blowOf(own, damage, adventure.gear),
+        hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage, adventure.gear), to(p), push),
         kin: this.parts(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },

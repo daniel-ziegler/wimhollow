@@ -32,6 +32,12 @@ export const ATTACKS = {
     grow: { name: 'Grows and bursts', holds: (imp, now) => { if (imp.memory.next) soon(imp, 'next', now + 900); } },
   },
   geodeer: { charge: { name: 'Charges' } },
+  drizzlepot: { pool: { name: 'Pours a pool', tip: 'Hit it while it tips over or pours.' } },
+  sipcap: { thread: { name: 'Ties you to it and drinks', tip: 'Stand on the mark, then swing toward it three times or walk away.' } },
+  coddlehen: {
+    egg: { name: 'Puts a hurt friend into an egg', tip: 'It needs a friend beside it that is hurt.', holds: imp => { imp.memory.ball = NEVER; } },
+    ball: { name: 'Throws snowballs', holds: imp => { imp.memory.ready = NEVER; } },
+  },
   cub: { rush: { name: 'Runs after you and slashes' } },
   thistlurk: { whirl: { name: 'Whirls along a line, twice if it misses' } },
   hive: {
