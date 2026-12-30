@@ -64,7 +64,7 @@ export const KNACK = {
   second: 0.2, glow: 0.15, lasts: 1.5, foods: 4, pinch: 0.5, table: 8,
   rain: 2, wide: 4, beside: 1.6, ahead: 0.25, star: 12,
 chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 20, waits: 120_000 },
-  run: { within: 25_000, full: 5, pace: 0.04, luck: 0.1, finds: 5, reach: 1.2 }, mark: { gives: 3, again: 120_000, stays: 600_000, near: 70, far: 110, finds: 3 }, kinds: 5,
+  run: { within: 25_000, full: 5, pace: 0.04, luck: 0.1, finds: 15, reach: 1.2 }, mark: { gives: 3, again: 120_000, stays: 600_000, near: 70, far: 110, finds: 2 }, kinds: 4,
   out: { each: 10, luck: 0.1, most: 10, heals: 10, first: 3, times: 2, stack: 0.05, stacks: 10, from: 50, finds: 10 },
 } as const;
 /** What a swap costs. The first pick is free. */
@@ -105,7 +105,7 @@ export const KNACKS = {
   full_pack: { craft: 'gathering', at: 13, name: 'Full pack', text: `Each full stack you carry gives ${pc(KNACK.out.stack)} more of everything you gather, up to ${KNACK.out.stacks} stacks`, item: 'storage_chest' },
   full_chain: { craft: 'gathering', at: 16, name: 'Full chain', text: `Every ${KNACK.chain.finds} perfect blows in a row bring a sure rare find`, item: 'pick_silver' },
   wind_walker: { craft: 'gathering', at: 16, name: 'Wind walker', text: `Every ${KNACK.run.finds}th thing you gather in a run brings a sure rare find`, item: 'clover_boots' },
-  long_trail: { craft: 'gathering', at: 16, name: 'Long trail', text: `One thing far off is always marked for you and leads straight to the next. Every ${KNACK.mark.finds}rd holds a sure rare find`, item: 'star_sapphire' },
+  long_trail: { craft: 'gathering', at: 16, name: 'Long trail', text: `One thing far off is always marked for you and leads straight to the next. Every ${KNACK.mark.finds}nd one holds a sure rare find`, item: 'star_sapphire' },
   grand_tour: { craft: 'gathering', at: 16, name: 'Grand tour', text: `From ${KNACK.out.from} things on an outing on, every ${KNACK.out.finds}th brings a sure rare find`, item: 'silver_acorn' },
 } as const satisfies Record<string, Knack>;
 /** What a run is, for players. */

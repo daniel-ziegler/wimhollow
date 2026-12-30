@@ -14,6 +14,7 @@ import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, 
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
+import { startGathering } from '../rules/features/gather-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -184,6 +185,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
+    if (this.adventure && query.has('gather')) startGathering(this.adventure, this.you);
     if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) startBuilds(this.adventure, this.you, { wishes: query.has('wishes'), choice: query.has('choice') });
     if (CAMPS && this.adventure) { dressForCamps(this.adventure, this.you, 0); this.kitted(FIRST_CAMP); enter(this.adventure, FIRST_CAMP); }
     if (this.situation) this.beginSituation(this.situation);
