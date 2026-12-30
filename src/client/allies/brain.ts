@@ -334,7 +334,6 @@ function outside({ mark: m }: Threat, p: Spot): number {
   switch (m.shape) {
     case 'lane': { const { along, aside } = inLane(m, m.way, p), side = Math.abs(aside) - m.wide, long = Math.max(-along, along - m.long); return side < 0 && long < 0 ? side : Math.max(side, long); }
     case 'wedge': { const off = Math.abs(turnTo(m.way, wayFrom(m, p))) - m.arc, gap = far(m, p); return off < 0 && gap < m.radius ? Math.max(gap - m.radius, off * gap) : Math.max(gap - m.radius, Math.min(off * gap, gap)); }
-    case 'quilt': return isIn(m, p) ? -m.size / 4 : 0.2;
     default: return far(m, p) - m.radius;
   }
 }
