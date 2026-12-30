@@ -75,6 +75,7 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
+import { actor, doerOf, share, small } from '../../others';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -1072,9 +1073,10 @@ class CombatScene implements Scene {
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
     }
-    this.people(now, seconds, near);
+    this.people(now, seconds, near); actor(null);
     // Friends often fight far away, which nobody here sees.
-    for (const h of fight.happened) if (!('x' in h) || near(h.x, h.z, 2) || ('by' in h && h.by === you) || ('who' in h && h.who === you)) this.happen(h, now);
+    for (const h of fight.happened) if (!('x' in h) || near(h.x, h.z, 2) || ('by' in h && h.by === you) || ('who' in h && h.who === you)) { actor(doerOf(h)); this.happen(h, now); }
+    actor(null);
     const since = now - this.kick.at, push = since < 400 ? 1.6 * smooth(clamp(since / 60)) * Math.exp(-since / 70) : 0; // it sets off softly and only comes back, or it would tremble
     this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
     this.stir.frame(now); this.wind.frame(now, seconds, FACING); this.bits.frame(seconds * fight.tempo); this.sparks.frame(seconds * fight.tempo); this.gashes.frame(now); this.marks.frame(seconds * fight.tempo, seconds, id => fight.imps.get(id));
@@ -1106,6 +1108,7 @@ class CombatScene implements Scene {
     const sees = ({ id, shown }: Person) => id === game.you || near(shown.x, shown.z, 2);
     for (const [id, held] of this.held) if (!game.people.has(id) || !sees(game.people.get(id)!)) { this.group.remove(held.streak.mesh, held.slash.mesh); held.slash.mesh.geometry.dispose(); this.held.delete(id); }
     for (const person of game.people.values()) {
+      actor(person.id);
       const { shown } = person, swing = fight.swings.get(person.id), down = fight.down.has(person.id), busy = !down && swing !== undefined && fight.busy(person.id, now), weapon = fight.weaponOf(person.id), sword = weapon !== 'fists', element = swing && sends(swing) ? undefined : elements.made.get(person.id)?.find(e => ownTrail(weapon, e));
       let hop = 0;
       person.holds = weapon === 'fists' ? null : weapon; person.ethereal = elements.ethereal.has(person.id); person.empty = fight.isAway(person.id); person.giant = fight.giantOf(person.id);
@@ -1309,7 +1312,8 @@ class CombatScene implements Scene {
     if (kin === 'willow_bow' || kin === 'bloom_staff' || (now - this.kick.at < 180 && tiles <= Math.hypot(this.kick.x, this.kick.z) * 1.5)) return;
     this.jolt(dir, tiles, now);
   }
-  private jolt(dir: number, tiles: number, now: number) {
+  private jolt(dir: number, much: number, now: number) {
+    const tiles = much * share();
     if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
   }
 
@@ -1317,7 +1321,7 @@ class CombatScene implements Scene {
   private star(x: number, y: number, z: number, size: number, now: number, onFoe = false) {
     if (onFoe && hitLook.now !== 'star') return;
     const s = this.stars[this.nextStar++ % this.stars.length]!;
-    s.at = now; s.size = size; s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
+    s.at = now; s.size = size * small(); s.mesh.position.set(x, y, z); s.mesh.quaternion.copy(FACING); s.mesh.rotateZ(Math.random() * 6);
   }
 
   /** What the item does, in one of the other looks. What comes from afar is an arrow, or the wave of a wand while it swings. Fireballs and what else is thrown have effects of their own. */

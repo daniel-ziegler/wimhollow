@@ -17,11 +17,12 @@ import { forgetLight, GUARD_TONES, lightUp } from '../body-light';
 import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 import { clamp, smooth, whole } from '../../../rules/numbers';
+import { fewer, isQuiet, others } from '../../others';
 
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
 /** Health that somebody just got, over their head. */
-interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** A word is wider than a number. */ wide?: number; /** How big it is beside the others. */ size?: number }
+interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** From somebody else for somebody else. */ quiet: boolean; /** A word is wider than a number. */ wide?: number; /** How big it is beside the others. */ size?: number }
 /** All help has the same green. */
 const HELPS = '#b6f28a';
 /** A friend's shield protects someone: in the same moment a small shield of light shows over their head and a line of light runs down over their body, which leaves a calm rim for as long as it lasts (body-light.ts). The shield soon drifts up and is gone. In milliseconds: it pops, it stays, it is gone, how long its light takes to run down over them, and to go at the end. big: in tiles. */
@@ -131,7 +132,7 @@ function live(game: Game): Scene {
   const seen = (who: number) => { let last = { x: 0, z: 0 }; return () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; }; };
   /** Small flowers that spring up here and there around someone, one after the other. */
   const grow = (who: number, reach: number, many: number, tall: number, lasts: number) => {
-    const at = seen(who)(), from = Math.random() * 6.283, n = Math.round(many);
+    const at = seen(who)(), from = Math.random() * 6.283, n = fewer(Math.round(many));
     for (let i = 0; i < n; i++) { const a = from + (i + 0.6 * Math.random()) / n * 6.283, r = reach * (0.3 + 0.6 * Math.random()); flowers.add(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, tall * (0.75 + 0.5 * Math.random()), lasts * (0.8 + 0.4 * Math.random()), 300 * Math.random()); }
   };
   /** The wisps that stay around whoever a garden heals, for as long as it goes on. */
@@ -165,14 +166,14 @@ function live(game: Game): Scene {
     if (had) { had.much += much; had.sprite.material = written(`+${Math.max(1, whole(had.much))}`); return; }
     if (!at) return;
     const sprite = new THREE.Sprite(written(`+${Math.max(1, whole(much))}`)); sprite.renderOrder = 7; group.add(sprite);
-    counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
+    counts.push({ who, much, at: now, x: at.x, z: at.z, sprite, quiet: isQuiet() });
   };
   /** A word over someone's head. */
   const word = (who: number, text: string, now: number, color = HELPS, size = 1) => {
     const at = game.people.get(who)?.shown;
     if (!at) return;
     const sprite = new THREE.Sprite(written(text, color, 2)); sprite.renderOrder = 7; group.add(sprite);
-    counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, wide: 2, size });
+    counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, quiet: isQuiet(), wide: 2, size });
   };
   const sign = shieldSign(), guarded = new Map<number, { at: number; ends: number; sprite: THREE.Sprite }>();
   const guard = (who: number, ms: number, now: number) => {
@@ -249,7 +250,7 @@ function live(game: Game): Scene {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;
         if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
         if (at) { c.x = at.x; c.z = at.z; }
-        const size = 0.75 * (c.size ?? 1) * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
+        const size = 0.75 * (c.quiet ? Math.sqrt(others.strength) : 1) * (c.size ?? 1) * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
         c.sprite.position.set(c.x, (c.size ? 2.15 + (1 - c.size) * NOBODY.higher : 2.15) + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2 * (c.wide ?? 1), size, 1);
       }
       for (const [who, g] of tended) if (!game.people.has(who) || now >= g.ends) tended.delete(who);

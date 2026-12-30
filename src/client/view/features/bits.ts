@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Ground } from '../forest/forest';
 import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
+import { fewer, small } from '../../others';
 
 type Sort = Omit<Piece, 'many' | 'fast'>;
 export type BitSort = PieceSort;
@@ -41,12 +42,13 @@ export class Bits {
   }
   /** The same for pieces that an element has changed (client/makings/mix.ts). */
   fling(own: Sort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = 0.6, wide = 0) {
+    count = fewer(count); const much = small();
     for (let i = 0; i < count; i++) {
       const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7), off = wide * Math.sqrt(Math.random()), around = Math.random() * 7;
       if (this.list.length >= MOST) this.list.shift();
       this.list.push({
         sort: own, x: x + Math.sin(around) * off, y, z: z + Math.cos(around) * off, vx: Math.sin(a) * v, vy: within(own.up), vz: Math.cos(a) * v,
-        age: 0, life: within(own.life), size: within(own.size), spin: 7 + Math.random() * 9, color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
+        age: 0, life: within(own.life), size: within(own.size) * much, spin: 7 + Math.random() * 9, color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
       });
     }
   }

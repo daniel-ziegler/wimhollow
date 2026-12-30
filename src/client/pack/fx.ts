@@ -13,6 +13,7 @@ import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
 import { clamp } from '../../rules/numbers';
+import { carry, fewer, small } from '../others';
 
 /** An element's colors from the edge in, and the color of its words. */
 export const PAINT = Object.fromEntries(ALL.map(e => [e, { get bands(): [number, number, number] { const l = LOOK[e]; return e === 'shadow' ? [hex(l.core), hex(l.middle), hex(l.deep)] : [hex(l.deep), hex(l.middle), hex(l.core)]; }, get css() { return LOOK[e].numbers; } }])) as Record<Element, { readonly bands: [number, number, number]; readonly css: string }>;
@@ -55,6 +56,7 @@ class Slivers {
   constructor() { this.mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1).scale(0.3, 0.3, 1), new THREE.MeshBasicMaterial(), 400); this.mesh.setColorAt(0, new THREE.Color()); this.mesh.count = 0; this.mesh.frustumCulled = false; }
   clear() { this.all = []; this.mesh.count = 0; }
   burst(x: number, y: number, z: number, way: number, size: number, count: number) {
+    count = fewer(count); size *= small();
     for (let i = 0; i < count && this.all.length < 190; i++) {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.3, v = (2.2 + Math.random() * 3.6) * Math.sqrt(size), big = i % 3 === 0;
       this.all.push({ x, y, z, vx: Math.sin(a) * v + Math.sin(way) * 1.2, vy: (1.4 + Math.random() * 3.6) * Math.sqrt(size), vz: Math.cos(a) * v + Math.cos(way) * 1.2, age: 0, life: 0.16 + Math.random() * 0.16, size: (big ? 0.23 : 0.1 + Math.random() * 0.06) * Math.sqrt(size), kind: i % 2 });
@@ -99,7 +101,7 @@ export class Effects {
   }
   get busy() { return this.live.length; }
 
-  private add(life: number, step: Live['step'], end: () => void = () => {}) { this.live.push({ age: 0, life, step, end, ends: this.ends }); step(0, 0, 0); }
+  private add(life: number, step: Live['step'], end: () => void = () => {}) { this.live.push({ age: 0, life, step: carry(step), end, ends: this.ends }); step(0, 0, 0); }
   private skin(shape: ConstructorParameters<typeof Skin>[0], e: Element | null, order: number, more: ConstructorParameters<typeof Skin>[4] = {}, own = Math.random()) { const s = aside(() => new Skin(shape, e, own, order, more)); this.group.add(s.mesh); return s; }
   /** The land answers to something that flies by. `at` says where it is, from 0 to 1. */
   private passes(e: Stuff | null, at: (q: number) => Spot, life: number, wide: number, power = 1) { if (!this.land) return; let was = at(0); this.add(life, q => { const now = at(q); this.land?.pass(e, was, now, wide, power); was = now; }); }

@@ -19,13 +19,14 @@ import { petal, soft, TONES, veined, type Tones } from '../soft';
 import { tinted } from '../wind/burst';
 import { airOf, type FlyingRow, type RibbonPoint } from '../wind/wind';
 import { FACING } from './combat';
+import { hush, isQuiet, share } from '../../others';
 
 type News = Extract<TierNews, { t: 'wave' }>;
 export const WAND = tuned('cloud_staff', 'Waves', { wide: 1, deep: 1, tall: 1, big: 1.45, strong: 1, fades: 260 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second wave: how much taller and thicker', 0.5, 3], strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 const MADE = tuned('cloud_staff', 'Waves of each element', { fire: 1, shadow: 1, bolts: 1, plants: 1, gusts: 1, beams: 1 }, { fire: ['Fire: length of its tongues', 0.2, 3], shadow: ['Shadow: thickness', 0.2, 3], bolts: ['Lightning: thickness', 0.3, 3], plants: ['Life: how many plants', 0.2, 3], gusts: ['Wind: thickness', 0.3, 3], beams: ['Radiance: how many sunbeams', 0.2, 3] });
 
 /** One on its way. on: how far its front has come. sown: how far plants, beams or crystals have been set along its way. */
-interface Wave { news: News; e: Element | null; at: number; seed: number; on: number; sown: number; size: number; over: number; bolts?: { bolt: Bolt; u: number; runs: boolean; fat: number; /** Which way a small one springs. */ way: number }[]; rolled: number }
+interface Wave { /** It isn't yours. */ quiet: boolean; news: News; e: Element | null; at: number; seed: number; on: number; sown: number; size: number; over: number; bolts?: { bolt: Bolt; u: number; runs: boolean; fat: number; /** Which way a small one springs. */ way: number }[]; rolled: number }
 
 /** How far its sides hang back, in tiles for each tile of its half width. */
 const HANGS = 0.34;
@@ -85,7 +86,7 @@ export class WandWaves {
   }
 
   send(news: News, e: Element | null, now: number) {
-    const w: Wave = { news, e, at: now, seed: Math.random(), on: 0, sown: 0.5, size: news.nth ? WAND.big : 1, over: 0, rolled: 0 }, goes = this.goes(w), life = goes + 60; this.all.push(w);
+    const w: Wave = { quiet: isQuiet(), news, e, at: now, seed: Math.random(), on: 0, sown: 0.5, size: news.nth ? WAND.big : 1, over: 0, rolled: 0 }, goes = this.goes(w), life = goes + 60; this.all.push(w);
     const front = () => (w.over > 0 ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: news.dir, speed: LIGHT_GOES.speed, wide: this.on(w, 0).wide });
     const kin: Element = e ?? 'radiance', draw = (fx: Effects) => fx.surge(e, front, life, { tall: w.size * WAND.tall, deep: w.size * WAND.deep, much: MADE.fire * WAND.strong });
     elementsOf(this.game).drawn.push({ element: kin, ms: life, draw });
@@ -102,12 +103,13 @@ export class WandWaves {
     eye.set(0, 0, -1).applyQuaternion(FACING);
     this.all = this.all.filter(w => { const done = now > w.at + this.goes(w) + WAND.fades; if (done) this.drop(w); return !done; });
     for (const w of this.all) {
+      hush(w.quiet);
       const goes = this.goes(w), ms = now - w.at, over = w.over = clamp((ms - goes) / WAND.fades); w.on = Math.max(0.05, w.news.far * clamp(ms / goes)) + 0.35 * over * (2 - over);
       if (w.bolts) this.cracks(w, w.bolts, now);
       if (w.e === 'wind') this.rolls(w); else if (w.e === 'fire') this.burns(w, now); else if (w.e === 'shadow') this.creeps(w); else if (!w.e) this.weaves(w);
       if (w.e === 'life') this.sow(w, now); else if (w.e === 'radiance') this.shine(w, now); else if (w.e === 'frost') this.freeze(w);
     }
-    this.show(now); this.grow(now);
+    hush(false); this.show(now); this.grow(now);
   }
 
   /** Lightning runs over the ground, looks another way every few pictures, and lets go behind. */
@@ -205,7 +207,7 @@ export class WandWaves {
     if (w.over > 0) return;
     for (const step = 0.92; w.sown < w.on; w.sown += step) {
       const { wide } = this.on(w, 0), many = Math.max(1, Math.round((wide * 0.8 + 0.4) * MADE.beams));
-      for (let i = 0; i < many; i++) { const u = ((i + 0.25 + 0.5 * Math.random()) / many * 2 - 1) * 0.86, { x, z } = this.on(w, u, w.on - w.sown - 0.35); this.beams.push({ x, z, at: now + Math.random() * 30, wide: (0.2 + 0.16 * Math.random()) * (0.6 + 0.4 * w.size) * WAND.deep, tall: (1.7 + 0.9 * Math.random()) * (0.55 + 0.45 * w.size) * WAND.tall, seed: Math.random(), strong: WAND.strong }); }
+      for (let i = 0; i < many; i++) { const u = ((i + 0.25 + 0.5 * Math.random()) / many * 2 - 1) * 0.86, { x, z } = this.on(w, u, w.on - w.sown - 0.35); this.beams.push({ x, z, at: now + Math.random() * 30, wide: (0.2 + 0.16 * Math.random()) * (0.6 + 0.4 * w.size) * WAND.deep, tall: (1.7 + 0.9 * Math.random()) * (0.55 + 0.45 * w.size) * WAND.tall, seed: Math.random(), strong: WAND.strong * share() }); }
     }
   }
   private show(now: number) {

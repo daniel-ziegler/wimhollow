@@ -28,6 +28,7 @@ import { MagicBolts } from './magic-bolts';
 import { WandWaves } from './wand-waves';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
+import { actor, fades, fewer, hush, isQuiet, share } from '../../others';
 
 /** The outer and the inner color of each, by element. */
 const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8], wind: [0x5cc4b8, 0xf2fffa], shadow: [0x6a35a8, 0xe2b8ff], radiance: [0xf2b93a, 0xfffbe0] };
@@ -62,7 +63,7 @@ const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, 
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
 /** What the last stab of the Silver Sword sends. guessed: whose it is, until the server has told how far it flies. */
-interface Feather extends Omit<LanceOf, 'from'> { colors: readonly number[]; guessed?: number | undefined; over?: boolean }
+interface Feather extends Omit<LanceOf, 'from'> { /** It isn't yours. */ quiet: boolean; colors: readonly number[]; guessed?: number | undefined; over?: boolean }
 interface Wave { x: number; z: number; far: number; soft: number; /** The Silver Hammer's own. */ bell?: true; at: number; ends: number; group: THREE.Group; paints: THREE.MeshBasicMaterial[] }
 
 /** A soft round light, brightest in its middle, one tile to each side. */
@@ -83,7 +84,7 @@ function glintShape() {
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), rings = [new THREE.RingGeometry(0.8, 1, 56).rotateX(-Math.PI / 2), new THREE.RingGeometry(0.9, 0.97, 56).rotateX(-Math.PI / 2)];
   let waves: Wave[] = [], feathers: Feather[] = [];
-  const flat = (color: number, opacity: number, more: object = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...more });
+  const flat = (color: number, opacity: number, more: object = {}) => fades(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...more }));
   const drop = (own: THREE.Object3D, paints: readonly THREE.Material[]) => { group.remove(own); for (const paint of paints) paint.dispose(); };
 
   const send = (element: Element | null, more: Omit<Wave, 'group' | 'paints'>) => {
@@ -94,7 +95,7 @@ function live(game: Game): Scene {
   };
   /** The light of the Silver Sword leaves the blade. */
   const leaves = (by: number, element: Element | null, more: Pick<Feather, 'x' | 'z' | 'dir' | 'far' | 'wide' | 'at' | 'ends' | 'guessed'>) => {
-    feathers.push({ ...more, seed: Math.random(), star: element === 'radiance', tint: element === 'radiance' ? GOLD : element ? HOT[element] : tintOf('moonsliver', null), colors: element ? COLOR[element] : GLINTS });
+    feathers.push({ ...more, quiet: isQuiet(), seed: Math.random(), star: element === 'radiance', tint: element === 'radiance' ? GOLD : element ? HOT[element] : tintOf('moonsliver', null), colors: element ? COLOR[element] : GLINTS });
     fight.note({ t: 'feather', by, x: more.x + Math.sin(more.dir) * FEATHER.from, z: more.z + Math.cos(more.dir) * FEATHER.from, dir: more.dir, n: 0 });
   };
   // The sparks of the Silver Staff while lightning is in it.
@@ -110,7 +111,7 @@ function live(game: Game): Scene {
   /** Glints that flash and are gone. */
   let flashes: { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; at: number; size: number; follow: () => { x: number; y: number; z: number } }[] = [];
   const flashAt = (follow: () => { x: number; y: number; z: number }, size: number, element: Any | null, at: number) => {
-    const paint = new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }), mesh = new THREE.Mesh(glint, paint);
+    const paint = fades(new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })), mesh = new THREE.Mesh(glint, paint);
     mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); flashes.push({ mesh, paint, at, size, follow });
   };
   /** The light that gathers on the crystal of someone's Silver Staff, or at the point of its back end. much: from 0 to 1. */
@@ -126,7 +127,7 @@ function live(game: Game): Scene {
   const glint = glintShape(), glints = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>();
   const glintOf = (who: number) => {
     let own = glints.get(who);
-    if (!own) { const paint = new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide }); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
+    if (!own) { const paint = fades(new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
     return own;
   };
   /** The sparkles of the Silver Wand, all in one mesh: small stars that twinkle, drift and are gone. */
@@ -135,13 +136,13 @@ function live(game: Game): Scene {
   for (let i = 0; i < MOST; i++) stars.setColorAt(i, white);
   stars.renderOrder = 6; stars.frustumCulled = false; stars.visible = false; group.add(stars);
   let nextStar = 0;
-  const twinkle = (one: Omit<Sparkle, 'turn'>, colors: readonly number[]) => { const i = nextStar++ % MOST; sparkles[i] = { ...one, turn: Math.random() * 1.6 }; stars.setColorAt(i, white.set(colors[Math.floor(Math.random() * colors.length)]!)); stars.instanceColor!.needsUpdate = true; };
+  const twinkle = (one: Omit<Sparkle, 'turn'>, colors: readonly number[]) => { if (!fewer(1)) return; const i = nextStar++ % MOST; sparkles[i] = { ...one, turn: Math.random() * 1.6 }; stars.setColorAt(i, white.set(colors[Math.floor(Math.random() * colors.length)]!)); stars.instanceColor!.needsUpdate = true; };
   /** Soft lights, as many as are asked for in a picture. */
   const round = haloShape(), halos: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = []; let shown = 0;
   const glowing = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   const halo = (color: number, strong: number) => {
     let mesh = halos[shown++]; if (!mesh) { mesh = new THREE.Mesh(round, glowing()); mesh.renderOrder = 3; group.add(mesh); halos.push(mesh); }
-    mesh.visible = strong > 0.01; mesh.material.color.set(color); mesh.material.opacity = Math.min(1, strong); return mesh;
+    mesh.visible = strong > 0.01; mesh.material.color.set(color); mesh.material.opacity = Math.min(1, strong * share()); return mesh;
   };
   /** Light, bright light and white: silver, or silver with an element in it, by the shared rules. */
   const magicOf = (who: number) => { const [, middle, bright, core] = mixOf('cloud_staff', elementIn(who), null).item.colors; return [bright, core, elementIn(who) ? middle : 0xffffff, 0xffffff] as const; };
@@ -205,6 +206,7 @@ function live(game: Game): Scene {
       shown = 0; const passed = Math.min(100, now - was);
       // The feather leaves with the stab itself. The server tells about it only a moment after the blade is out, which looks late.
       for (const [who, s] of fight.swings) {
+        actor(who);
         const person = game.people.get(who), since = msOf(s, now) - moveIn('moonsliver', LAST).contact + PLUMES.early;
         if (s.weapon !== 'moonsliver' || s.move !== LAST || since < 0 || since > 150 || struck.has(s) || !person) continue;
         struck.add(s);
@@ -214,6 +216,7 @@ function live(game: Game): Scene {
       }
       // Light flashes off the Silver Staff where it strikes. With lightning in it, sparks fly off both its ends while it whirls.
       for (const [who, s] of fight.swings) {
+        actor(who);
         const ms = msOf(s, now), person = game.people.get(who);
         if (s.weapon !== 'storm_staff' || s.move > 4 || !person?.pose) continue;
         const since = ms - moveIn('storm_staff', s.move).contact, sparks = jumpy(elementIn(who));
@@ -237,6 +240,7 @@ function live(game: Game): Scene {
       }
       // They gather in its crystal while it is charged, more and more, and for each enemy more that it will jump on to it ticks once.
       for (const [who, since] of fight.charging) {
+        actor(who);
         const person = game.people.get(who), much = chargeOf(now - since); if (!person) { fight.charging.delete(who); continue; }
         if (person.holds === 'edelweiss_spear' && person.pose) {
           // For each stab more it ticks, and a spark flies off the point. More and more light gathers there.
@@ -257,7 +261,7 @@ function live(game: Game): Scene {
         // Once it is full, it wants to get out at the other end.
         if (much > 0.5 && Math.random() < much * 0.6) sparkAt(person, -1, 0.2 + 0.15 * much, 0.5 + 0.4 * much);
       }
-      marks.frame();
+      actor(null); marks.frame();
       flashes = flashes.filter(f => { const done = now - f.at > 170; if (done) drop(f.mesh, [f.paint]); return !done; });
       for (const { mesh, paint, at, size, follow } of flashes) { const q = clamp((now - at) / 170), { x, y, z } = follow(); mesh.visible = true; mesh.position.set(x, y, z); mesh.quaternion.copy(FACING); mesh.rotateZ(0.4 + q * 0.5); mesh.scale.setScalar(Math.max(0.01, GLEAM.hits * size * (0.6 + 0.4 * Math.min(1, q * 4)) * (1 - q ** 2))); paint.opacity = GLEAM.strong * (1 - q ** 3); }
       storm.frame(Math.min(100, now - was)); was = now;
@@ -270,20 +274,22 @@ function live(game: Game): Scene {
       }
       feathers = feathers.filter(f => now < f.ends + PLUMES.fades);
       for (const f of feathers) {
+        hush(f.quiet);
         const air = airOf(game);
         lance(air, { ...f, from: FEATHER.from, wide: f.wide * 0.42 * PLUMES.size * (f.star ? SUN.wide : 1) }, { ...PLUMES, strands: Math.round(PLUMES.strands) }, now);
         if (f.star && now >= f.ends && !f.over && SUN.ring > 0.2) elementsOf(game).shines?.(f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, SUN.ring, 5);
         if (now >= f.ends && !f.over) { f.over = true; air.bits?.throw('petal', Math.round(PLUMES.glints), f.x + Math.sin(f.dir) * f.far, f.z + Math.cos(f.dir) * f.far, f.dir, 1.3, 4.5, f.colors, PLUMES.high, 0.5); }
       }
-      light.frame(now);
+      actor(null); light.frame(now);
       // The drop in the wand's hoop fills with light before each wave, and goes out softly.
       for (const [who, s] of fight.swings) {
+        actor(who);
         const person = game.people.get(who); if (s.weapon !== 'cloud_staff' || !person?.pose) continue;
         const ms = msOf(s, now), { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
         glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much));
       }
-      bolts.frame(now, passed);
+      actor(null); bolts.frame(now, passed);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;
       stars.visible = false;
       for (const [i, one] of sparkles.entries()) {
@@ -295,6 +301,7 @@ function live(game: Game): Scene {
       stars.instanceMatrix.needsUpdate = true;
       // The white line of a stab lies along the weapon as it is drawn right now, and its front stays as far out as the stab reaches while the weapon goes back.
       for (const [who, s] of fight.swings) {
+        actor(who);
         if (s.weapon !== 'edelweiss_spear' && s.weapon !== 'moonsliver') continue;
         const own: Weapon = WEAPONS[s.weapon], look = STREAKS[s.weapon], move = moveIn(s.weapon, s.move), person = game.people.get(who);
         // Cuts have a trail of their own instead.

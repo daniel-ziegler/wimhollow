@@ -160,7 +160,7 @@ export type Happening =
   /** Shift lets the energy of a pendant go. again: a Surge waits already. */
   | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** A fireball that someone threw goes off. */
-  | { t: 'boom'; x: number; z: number }
+  | { t: 'boom'; x: number; z: number; by?: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
