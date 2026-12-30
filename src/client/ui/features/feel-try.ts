@@ -23,7 +23,7 @@ import { FROM, isPart, lastsIn, type Part } from '../../../rules/features/kinds/
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { LARGE } from '../../../rules/features/bosses/seamantis';
 import { CROWD } from '../../../rules/features/toad';
-import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, readCrowd } from './crowd-knobs';
+import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, readCrowd, STARTS } from './crowd-knobs';
 import { largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
@@ -65,7 +65,7 @@ import { SHOWN } from './stack-marks';
 import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './stack-knobs';
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
-import { clearView, foot, section, unfoldNamed } from '../sides';
+import { hideSection, clearView, foot, section, unfoldNamed } from '../sides';
 import { rankWays, TIER_WAYS, USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { foodTry } from './food-try';
@@ -406,7 +406,10 @@ export function feelPage(app: App) {
   const kinds: readonly ImpKind[] = ['imp', 'cub', 'hive', 'whirl'];
   fights.append(spreadKnobs(remember, tiers => { const kind = kinds[Math.floor(Math.random() * kinds.length)]!; meet({ ...crowd, foes: tiers.map(rank => ({ kind, rank })), boss: null }); }).element);
   fresh.after(remadeKnobs('all', remember));
-  fights.append(crowdKnobs(remember, row('How it fights three or more', ...([['Harder for groups', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part));
+  const howCrowd = () => row('How it fights three or more', ...([['Harder for groups', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { CROWD.on = on; meet({ ...crowdOf('wartlock')! }); }), () => CROWD.on === on && crowd.boss === 'wartlock'))).part;
+  // In a section of its own as well, because two of the three only come after a while.
+  const starts = row('Start one now', ...STARTS.map(([says, act]) => button(says, () => { if (!CROWD.on || crowd.boss !== 'wartlock') { CROWD.on = true; meet({ ...crowdOf('wartlock')! }); } CROWD.next = act; }))).part;
+  fights.append(crowdKnobs(remember, howCrowd()));
   fights.append(largeKnobs(remember, row('How she fights', ...([['With large attacks', true], ['As in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { LARGE.on = on; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && crowd.boss === 'seamantis'))).part));
   fights.append(threadKnobs(remember).element);
   marks.push(() => ranks.shows([tierOf(crowd.foes.length ? Math.max(...crowd.foes.map(foe => foe.rank)) : rank)]));
@@ -456,6 +459,7 @@ export function feelPage(app: App) {
   };
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
+  section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
