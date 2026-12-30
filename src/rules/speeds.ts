@@ -7,6 +7,7 @@ export const SPEEDS_PATH = '/api/speed';
 /** Fingerprints (SHA-256) of keys that read frame rates and nothing else, one for each person whose Claude reads them (docs/speeds.md). `READER` in notes.ts reads them too. The keys themselves are never in the repository. */
 export const SPEED_READERS: readonly string[] = [
   '16e88d8e98dff30ca84760d2a7e3d5360557aef93000c3f34da91b57fa9d2cb5',
+  'c59d7ae4ef846909a18d08b1358b5cb37e40d85d36bbdde715ff70915bab9450',
 ];
 /** From when to when reports came, in milliseconds: the first moment counts, the last one doesn't. */
 export interface Period { from: number; to: number }
