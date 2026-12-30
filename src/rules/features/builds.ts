@@ -1,22 +1,26 @@
 // Builds to go after, on trial with shadow: a material teaches what it is for, what lives in the Shelf Stumps is covered in shadow and drops moon moss, and two camps have a chest with something for it.
 // Only in the lab for now: it does nothing until `startBuilds` is called, which a page does for `&builds` in its address (client/alone.ts). What belongs to a build is in rules/builds.ts, and its page in client/ui/features/builds.ts.
 import type { Adventure, Note } from '../adventure';
-import { BUILD_CAMPS, BUILDS, BY_MATERIAL, isPiece, type BuildsNews } from '../builds';
-import { listItems } from '../items';
+import { BUILD_CAMPS, BUILDS, BY_MATERIAL, isPiece, SURE, SURE_IDS, type BuildsNews, type SureId } from '../builds';
+import type { Wood } from '../chopping';
+import { listItems, type Items } from '../items';
+import type { Ore } from '../mining';
 import { far } from '../numbers';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { placeOf } from './area-mix';
+import { FELLED } from './chopping';
 import { impsIn, KILLED, spawnFoe } from './combat';
 import type { Feature } from './feature';
 import { closedWithGear, hidden } from './gathering';
 import type { Spot } from './gathering-spots';
 import { isFrom } from './kinds/ranks';
+import { BROKE } from './mining';
 import { CHEST, TRIED } from './regions';
 
 /** How near somebody has to be for a camp's guards to come, and how far shadow is looked for. */
 const COMES = 24, SEES = 40, EVERY = 500, /** How often a weaker enemy has moss. Veterans always do, and Elites two. */ MOSS = 0.4;
-interface Trial { next: number; dark: string; camps: { id: string; chest: Thing; guards: Set<number> | null }[] }
+interface Trial { next: number; dark: string; readonly wishes: boolean; /** By person: how many trees and rocks they had without each of the finds that become certain. */ readonly tries: Map<string, Record<SureId, number>>; camps: { id: string; chest: Thing; guards: Set<number> | null }[] }
 const trials = new WeakMap<Adventure, Trial>();
 
 /** Room for a chest and those around it, as close to a point as there is. */
@@ -34,19 +38,32 @@ export function forgetBuilds(adventure: Adventure, player: Player) {
   if (Array.isArray(own)) adventure.remember(note, own.filter(id => !isPiece(String(id))));
   for (const { pieces } of BUILDS) for (const { patch } of pieces) if (bag[patch]) adventure.take(player, { [patch]: bag[patch] });
 }
-/** player: who begins here, and gets a workbench beside them. */
-export function startBuilds(adventure: Adventure, player: Player) {
-  const trial: Trial = { next: 0, dark: '', camps: [] };
+/** What people have in the bag as the trial of the wish list begins: something for every wish, and enough for none. */
+const BEGINS: Items = { glow_gem: 14, glowcap: 3, reed: 3, branch: 14, beeswax: 3, bell_petal: 0, amber: 4, bark_curl: 0, birch_wood: 6, owl_feather: 0, moon_moss: 0, blue_silk: 0, blue_amber: 0, star_iron: 0, homeward_button: 0, deeper_backpack: 0 };
+/** What each person had of the finds of trees when the last one fell, because those fall out while they cut. */
+const HAD = new WeakMap<Player, Items>();
+const told = (trial: Trial, dark: readonly number[]) => ({ on: true, dark, wishes: trial.wishes }) satisfies BuildsNews as unknown as Note;
+const triesOf = (adventure: Adventure, trial: Trial, player: Player) => { const key = adventure.key(player); let tries = trial.tries.get(key); if (!tries) trial.tries.set(key, tries = Object.fromEntries(SURE_IDS.map(id => [id, 0])) as Record<SureId, number>); return tries; };
+function tellLeft(adventure: Adventure, trial: Trial, player: Player) {
+  const tries = triesOf(adventure, trial, player);
+  adventure.news('builds', { left: Object.fromEntries(SURE_IDS.map(id => [id, SURE[id].after - tries[id]])) as Record<SureId, number> } satisfies BuildsNews as unknown as Note, player);
+}
+/** player: who begins here, and gets a workbench beside them. wishes: with the wish list, and with little in the bag. */
+export function startBuilds(adventure: Adventure, player: Player, wishes = false) {
+  const trial: Trial = { next: 0, dark: '', camps: [], wishes, tries: new Map() }, bag = adventure.bag(player);
+  if (wishes) for (const [item, many] of Object.entries(BEGINS) as [keyof Items, number][]) { const more = many - (bag[item] ?? 0); if (more > 0) adventure.give(player, { [item]: more }); else if (more < 0) adventure.take(player, { [item]: -more }); }
   for (const { id, near } of BUILD_CAMPS) {
     const at = roomNear(adventure, near);
     if (!at) continue;
     adventure.clearGround(at.x, at.z);
     trial.camps.push({ id, chest: adventure.add('camp_chest', at.x, at.z, { region: id }), guards: null });
   }
+  HAD.set(player, { ...adventure.bag(player) });
   const bench = roomNear(adventure, [player.x + 3, player.z - 2]);
   if (bench) adventure.add('workbench', bench.x, bench.z);
   trials.set(adventure, trial); BY_MATERIAL.add(adventure);
-  adventure.news('builds', { on: true, dark: [] } satisfies BuildsNews as unknown as Note);
+  adventure.news('builds', told(trial, []));
+  tellLeft(adventure, trial, player);
   TRIED.set(adventure, (player, chest) => openCamp(adventure, trial, player, chest));
 }
 /** False for a chest that isn't one of these. */
@@ -72,9 +89,30 @@ KILLED.push((adventure, player, imp) => {
   if (many) { adventure.give(player, { moon_moss: many }); adventure.news('bag', { got: 'moon_moss', many }, player); }
 });
 
+/** One more tree or rock without a find brings it closer, and the last one brings it. `has`: what luck brought this time. */
+function tried(adventure: Adventure, player: Player, of: Wood | Ore, has: (item: SureId) => boolean) {
+  const trial = trials.get(adventure);
+  if (!trial) return;
+  const tries = triesOf(adventure, trial, player);
+  for (const item of SURE_IDS) {
+    if (SURE[item].of !== of) continue;
+    tries[item] = has(item) ? 0 : tries[item] + 1;
+    if (tries[item] < SURE[item].after) continue;
+    tries[item] = 0;
+    adventure.give(player, { [item]: 1 }); adventure.news('bag', { got: item, many: 1 }, player);
+  }
+  tellLeft(adventure, trial, player);
+}
+FELLED.push((adventure, player, wood) => {
+  const bag = adventure.bag(player), had = HAD.get(player) ?? {};
+  tried(adventure, player, wood, item => (bag[item] ?? 0) > (had[item] ?? 0));
+  HAD.set(player, { ...adventure.bag(player) });
+});
+BROKE.push((adventure, player, ore, items) => tried(adventure, player, ore, item => Boolean(items[item])));
+
 export const builds: Feature = {
   gear: true,
-  joined(adventure, player) { if (trials.has(adventure)) adventure.news('builds', { on: true, dark: [] } satisfies BuildsNews as unknown as Note, player); },
+  joined(adventure, player) { const trial = trials.get(adventure); if (trial) { adventure.news('builds', told(trial, []), player); tellLeft(adventure, trial, player); } },
   step(adventure) {
     const trial = trials.get(adventure);
     if (!trial || adventure.now < trial.next) return;
@@ -89,6 +127,6 @@ export const builds: Feature = {
       guards.forEach(([kind, rank], i) => { const a = i / guards.length * Math.PI * 2 + 0.6, foe = spawnFoe(adventure, kind, x + Math.sin(a) * 2.6, z + Math.cos(a) * 2.6, null, rank); if (foe) camp.guards!.add(foe.id); });
     }
     const dark = [...imps.values()].filter(imp => imp.state !== 'dead' && people.some(p => far(p, imp) < SEES) && inStumps(adventure, imp)).map(imp => imp.id).sort((a, b) => a - b), said = dark.join();
-    if (said !== trial.dark) { trial.dark = said; adventure.news('builds', { on: true, dark } satisfies BuildsNews as unknown as Note); }
+    if (said !== trial.dark) { trial.dark = said; adventure.news('builds', told(trial, dark)); }
   },
 };

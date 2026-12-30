@@ -25,6 +25,7 @@ import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { buildGoals } from './builds';
+import { wishGoals } from './wanted';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { REMEMBERS_AT } from '../rules/market';
@@ -506,7 +507,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...wishGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

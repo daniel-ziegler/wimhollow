@@ -2,7 +2,7 @@
 // Whoever helped gets everything that a rock gives, and has their own chance of a rare find.
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
-import { bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type PickId, type Quality, type Rarity } from '../mining';
+import { bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type PickId, type Quality, type Rarity, type Ore } from '../mining';
 import { countsFrom } from '../late';
 import { far } from '../numbers';
 import { solidRadius, type Thing } from '../things';
@@ -66,9 +66,11 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole] as [number, boolean]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
-  for (const { who, items } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, items } of got) { for (const heard of BROKE) heard(adventure, who, ore, items); hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
+/** Told of everyone who helped with a rock as it breaks, and what they are about to get. */
+export const BROKE: ((adventure: Adventure, player: Player, ore: Ore, items: Readonly<Items>) => void)[] = [];
 const amberNote = (adventure: Adventure, player: Player) => `mined:amber:${adventure.key(player)}`;
 /** Whether someone has helped to break a rock with amber in it. */
 export const hasMinedAmber = (adventure: Adventure, player: Player): boolean => adventure.recall(amberNote(adventure, player)) === true;

@@ -1,7 +1,7 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree } from '../chopping';
+import { bestAxe, cuts, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId } from '../items';
 import { countsFrom } from '../late';
@@ -49,6 +49,9 @@ const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!
 const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adventure.news('chopping', news as never, player);
 const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 
+/** Told of everyone who helped with a tree as it falls. */
+export const FELLED: ((adventure: Adventure, player: Player, wood: Wood) => void)[] = [];
+
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
   if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || isHeld(adventure.land, it)) return;
@@ -71,7 +74,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
   down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
-  for (const { who, well } of helped) { adventure.give(who, underMoon(adventure, who, givesOf(wood, well))); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, well } of helped) { for (const heard of FELLED) heard(adventure, who, wood); adventure.give(who, underMoon(adventure, who, givesOf(wood, well))); gainXp(adventure, who, XP.harvest, 'harvest'); }
 }
 
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */
