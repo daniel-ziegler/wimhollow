@@ -280,23 +280,52 @@ const honeyTree = (): Shape[] => {
 };
 
 // ---- the bramble den (den.ts): nothing here is built, only gathered, scratched and slept in. ----
-const nest = (): Shape[] => [
-  ...[0.82, 0.76, 0.84].map((r, i) => put(part(new THREE.TorusGeometry(r, 0.15 - i * 0.02, 7, 20).rotateX(Math.PI / 2), woods[1 + i]!), [0, 0.1 + i * 0.13, 0], [0.05 * (i - 1), i, 0.05 * (1 - i)])), part(ball(0.72, 0.2), golds[0], 0, 0.1), ...Array.from({ length: 11 }, (_, i) => { const a = i / 11 * Math.PI * 2; return pole(V(Math.sin(a) * 0.72, 0.2, Math.cos(a) * 0.72), V(Math.sin(a + 0.5) * (0.98 + i % 3 * 0.07), 0.36 + i % 2 * 0.14, Math.cos(a + 0.5) * (0.98 + i % 3 * 0.07)), 0.035, woods[2 + i % 2]!); }),
-  ...[0.4, 2.6, 4.6].map((a, i) => put(part(leaf(0.6, 0.28, 0.3), leaves[1 + i % 2]!), [Math.sin(a) * 0.2, 0.22, Math.cos(a) * 0.2], [0.2, a, 0])), part(ball(0.13), corals[2], 0.24, 0.32, 0.2), part(ball(0.11), corals[3], 0.02, 0.3, 0.32),
+/** A tree that fell long ago, with its roots in the air, bleached by the sun, and marks of claws all over it. */
+const deadWood = (): Shape[] => {
+  const limb = (points: readonly THREE.Vector3[], thick: number, color: number) => { const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...points]), 18, 1, 9), at = tube.getAttribute('position'), curve = new THREE.CatmullRomCurve3([...points]), p = V(0, 0, 0); for (let i = 0; i <= 18; i++) { const m = curve.getPointAt(i / 18); for (let k = 0; k <= 9; k++) { const n = i * 10 + k; p.fromBufferAttribute(at, n).sub(m).multiplyScalar(thick * (1 - 0.72 * i / 18) * (1 + 0.1 * Math.sin(k * 2.1 + i * 0.6))).add(m); at.setXYZ(n, p.x, p.y, p.z); } } tube.computeVertexNormals(); return part(tube, color); };
+  return [
+    limb([V(-1.1, 0.34, 0), V(-0.3, 0.3, 0.06), V(0.6, 0.36, -0.05), V(1.7, 0.5, 0.1)], 0.36, stones[3]), limb([V(0.3, 0.42, 0), V(0.62, 0.85, -0.25), V(0.7, 1.4, -0.4)], 0.17, stones[3]), limb([V(0.9, 0.46, 0), V(1.3, 0.62, 0.4), V(1.75, 0.5, 0.75)], 0.13, stones[2]),
+    ...[0.3, 1.4, 2.4, 3.5, 4.6, 5.6].map((a, i) => limb([V(-1.05, 0.36, 0), V(-1.35, 0.36 + Math.cos(a) * 0.32, Math.sin(a) * 0.32), V(-1.5 - i % 2 * 0.12, Math.max(0.03, 0.36 + Math.cos(a) * 0.82), Math.sin(a) * 0.78)], 0.13, stones[2 + i % 2]!)),
+    ...[-0.5, 0.1].flatMap(x => [0, 1, 2].map(i => bare(put(part(block(0.04, 0.36, 0.02, 0.01), woods[1]), [x + i * 0.11, 0.42, 0.33], [-0.2, 0, 0.4])))), part(ball(0.26, 0.3), leaves[1], -0.75, 0.62, 0.02),
+  ];
+};
+/** Tall, dry grass that somebody could be lying in. */
+const dryGrass = (): Shape[] => Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 0.85 * Math.sqrt(i / 34), tall = 0.95 - 0.35 * (i % 4) / 3 - r * 0.2; return put(part(leaf(tall, 0.11, 0.16), [golds[2], golds[1], golds[3], leaves[3]][i % 4]!), [Math.sin(a) * r, 0, Math.cos(a) * r], [0.12 + r * 0.42, a, 0.08 * Math.sin(i * 1.3)]); });
+/** What animals carry home because it shines, in a hollow between stones. */
+export const hoard = (bared: boolean): Shape[] => [
+  ...Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2 + 0.2, front = Math.cos(a) > 0.5; return part(boulder((front ? 0.17 : 0.3) + i % 3 * 0.03, i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.56, front ? 0.04 : 0.12, Math.cos(a) * 0.5); }),
+  part(ball(0.46, 0.22), golds[bared ? 0 : 1], 0, 0.02), ...Array.from({ length: 9 }, (_, i) => { const a = i * 0.7; return put(part(leaf(0.4, 0.09, 0.2), golds[i % 2]!), [Math.sin(a) * 0.2, 0.06, Math.cos(a) * 0.2], [1.15, a, 0]); }),
+  ...(bared ? [] : [...([[0, 0.2, 0, 0.17, golds[2]], [0.22, 0.15, 0.12, 0.13, corals[2]], [-0.2, 0.15, 0.14, 0.14, teals[2]], [0.06, 0.15, 0.27, 0.11, pinks[2]], [-0.08, 0.36, 0.02, 0.11, violets[2]], [0.16, 0.3, -0.04, 0.1, golds[3]]] as const).map(([x, y, z, r, color]) => part(new THREE.OctahedronGeometry(r, 1), color, x, y, z)), part(new THREE.TorusGeometry(0.13, 0.035, 7, 18).rotateX(1.1), golds[2], -0.26, 0.24, 0.02)]),
 ];
-const berries = (): Shape[] => [part(boulder(0.34, 3), stones[2], -0.12, 0.05, -0.12), ...[[0, 0.1, 0.12], [0.2, 0.1, 0.05], [-0.18, 0.1, 0.2], [0.05, 0.1, 0.32], [0.1, 0.28, 0.16], [-0.06, 0.27, 0.22], [0.3, 0.09, 0.26]].map(([x, y, z], i) => part(ball(0.12), i % 3 ? corals[2] : violets[2], x!, y!, z!)), ...[0.6, 2, 3.4].map(a => put(part(leaf(0.42, 0.18, 0.3), leaves[2]), [0.05, 0.05, 0.15], [0.5, a, 0]))];
-/** A fallen trunk that they sharpen their claws on. */
-const clawLog = (): Shape[] => [
-  put(part(new THREE.CylinderGeometry(0.32, 0.38, 1.9, 13).rotateZ(Math.PI / 2), woods[1]), [0, 0.32, 0], [0, 0, 0.04]), ...[-0.96, 0.96].map(x => part(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 13).rotateZ(Math.PI / 2), woods[3], x, 0.32 + x * 0.04)), pole(V(0.45, 0.5, -0.1), V(0.7, 1, -0.2), 0.09, woods[1]),
-  ...[-0.42, 0.12].flatMap(x => [0, 1, 2].map(i => bare(put(part(block(0.045, 0.34, 0.02, 0.01), woods[3]), [x + i * 0.12, 0.4, 0.345], [-0.25, 0, 0.35])))), part(ball(0.3, 0.35), leaves[1], -0.55, 0.64), part(ball(0.22, 0.35), leaves[2], -0.2, 0.66, 0.05), ...[0.5, 0.64].map((x, i) => part(new THREE.SphereGeometry(0.13 - i * 0.03, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.6, 1), corals[2], x, 0.66 - i * 0.02, 0.14)),
-];
-/** Where the family lives: boulders that lean on each other, roots over the way in, brambles around it. */
-const denMouth = (): Shape[] => [
-  part(boulder(1.35, 2), stones[2], -1.55, 0.55, -0.1), part(boulder(1.3, 5), stones[1], 1.6, 0.5, -0.1), part(boulder(1.55, 7), stones[2], 0, 1.75, -0.7), part(boulder(0.8, 4), stones[3], -0.8, 2.3, -0.1), part(boulder(0.7, 9), stones[3], 1.05, 2.15, -0.1),
-  bare(part(new THREE.CircleGeometry(1, 26).scale(0.95, 1.25, 1), plums[0], 0, 0.6, 1.25)), bare(part(block(1.9, 0.6, 0.9, 0.1), plums[0], 0, 0.3, 0.75)), ...([[V(-1.3, 0, 1.7), V(-1.1, 1, 1.6), V(-0.3, 1.75, 1.25), V(0.9, 2.3, 0.75)], [V(1.35, 0, 1.7), V(1.1, 0.95, 1.6), V(0.45, 1.7, 1.3), V(-0.6, 2.4, 0.8)], [V(-2.4, 0, 1.4), V(-2, 1.3, 1.3), V(-1.1, 2.4, 0.95), V(0, 3.2, 0.3)]] as const).map((p, i) => part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...p]), 18, 0.15 - i * 0.02, 8), woods[1 + i % 2]!)),
-  ...([[-1.6, 1.7, 0.65], [0, 2.95, 0.6], [1.5, 1.75, 0.7], [-0.9, 2.95, 0.5]] as const).map(([x, y, r], i) => part(ball(r, 0.42), leaves[1 + i % 2]!, x, y, -0.15)), ...([[-2.3, 0.25, 0.9], [2.35, 0.25, 0.9], [-1.9, 1.3, 1], [1.95, 1.25, 0.9], [0.9, 2.55, 0.7]] as const).flatMap(([x, y, z]) => petals(x, y + 0.1, z, 0.2, pinks[2])),
-  ...[-0.42, 0.34].map(x => bare(part(new THREE.CircleGeometry(0.07, 14), golds[2], x * 0.5, 0.86, 1.28))),
-];
+/** Where the family lives: a slab of rock over two others, with deep shade below it. */
+const denMouth = (): Shape[] => {
+  const rock = (r: number, seed: number, tone: number, at: readonly [number, number, number], size: readonly [number, number, number], turn: readonly [number, number, number] = [0, 0, 0]) => put(part(boulder(r, seed), stones[tone]!), at, turn, size);
+  const all = [
+    rock(1.35, 2, 2, [-2.15, 0.7, 0], [0.95, 1.25, 1]), rock(1.3, 5, 1, [2.2, 0.65, 0], [0.95, 1.3, 1]), rock(1.7, 7, 2, [0, 1.3, -1.2], [1.5, 1.1, 0.8]), rock(1.55, 8, 3, [0.1, 2.75, 0.05], [1.95, 0.42, 1.1], [0.1, 0.1, 0.07]), rock(1.1, 4, 3, [-0.7, 3.05, -0.4], [1.3, 0.5, 0.9], [0, 0.6, -0.08]),
+    rock(0.62, 3, 3, [-2.05, 0.25, 1.25], [1, 0.8, 0.9]), rock(0.5, 6, 2, [2, 0.2, 1.3], [1.1, 0.8, 0.9]), rock(0.34, 9, 1, [1.65, 0.1, 1.7], [1, 0.8, 1]),
+    bare(part(new THREE.CircleGeometry(1, 26).scale(1.5, 1.6, 1), plums[0], 0, 0.5, 1)), bare(part(new THREE.CircleGeometry(1, 26).rotateX(-Math.PI / 2).scale(1.45, 1, 0.8), plums[0], 0, 0.03, 1.1)),
+    ...([[-1.5, 2.95, 0.55, 0.62], [0.9, 3.05, 0.35, 0.7], [-2.5, 1.95, 0.1, 0.5], [2.45, 1.95, 0.1, 0.55]] as const).map(([x, y, z, r], i) => part(ball(r, 0.24), leaves[1 + i % 2]!, x, y, z)),
+    ...[-2.2, -1.2, 1.7, 2.5].flatMap((x, k) => [0, 1, 2, 3].map(i => put(part(leaf(0.6, 0.1, 0.16), golds[1 + i % 3]!), [x + i * 0.1, 0, 1.75 - Math.abs(x) * 0.12], [0.3, i * 1.6 + k, 0]))),
+  ];
+  for (const g of all) g.scale(1.3, 1.3, 1.3);
+  return all;
+};
+/** A way up that many paws have trodden: earth that slid down between tumbled stones, wider the further down, in the color of the paths. */
+const ramp = (): Shape[] => {
+  const EARTH = [0x7d6a4c, 0x9a8259, 0xa58c61, 0xb99d6e] as const, down = LONG + 0.5;
+  /** A tongue of earth from the top to `to`, whose edges wander. */
+  const tongue = (top: number, low: number, to: number, seed: number) => { const left: THREE.Vector2[] = [], right: THREE.Vector2[] = []; for (let i = 0; i <= 7; i++) { const t = i / 7, z = -0.25 + (to + 0.25) * t, wide = top + (low - top) * t * t, rough = 0.13 * Math.sin(i * 2.3 + seed); left.push(new THREE.Vector2(-wide - rough, -z)); right.unshift(new THREE.Vector2(wide + 0.13 * Math.sin(i * 1.9 + seed * 2), -z)); } return new THREE.ShapeGeometry(new THREE.Shape(new THREE.SplineCurve([...left, new THREE.Vector2(0, -to - 0.22), ...right, left[0]!]).getPoints(60))).rotateX(-Math.PI / 2); };
+  return [
+    bare(part(tongue(1.95, 2.3, down, 1), EARTH[0], 0, 0.02)), bare(part(tongue(1.6, 1.95, down - 0.12, 3), EARTH[2], 0, 0.04)),
+    // Where paws have worn it down furthest, and grass that holds on between.
+    bare(part(tongue(0.85, 1.15, down - 0.2, 5), EARTH[3], 0.1, 0.05)),
+    ...([[-1.25, 0.5, 0.5, 0.7], [1.3, 1.3, 0.55, 0.9], [-1.35, 1.9, 0.6, 0.8], [1.45, 2.5, 0.5, 0.5], [0.15, 1.25, 0.3, 0.4]] as const).flatMap(([x, z, wide, deep], i) => [bare(part(slab(wide, deep, 0.012, i + 3, 13), leaves[1 + i % 2]!, x, 0.055, z)), ...[0, 1, 2].map(k => put(part(leaf(0.34, 0.08, 0.2), leaves[2]), [x + (k - 1) * 0.13, 0.05, z + 0.1 * (k % 2)], [0.25, k * 2 + i, 0]))]),
+    ...[0.3, 0.85, 1.42, 1.98].flatMap((z, i) => { const x = (i % 2 ? 0.3 : -0.26) + 0.1 * Math.sin(i * 2); return [[0, 0.06, 0.08], [-0.09, -0.05, 0.036], [0, -0.085, 0.04], [0.09, -0.05, 0.036]].map(([a, b, r]) => bare(part(new THREE.CircleGeometry(r!, 12).rotateX(-Math.PI / 2), EARTH[0], x + a!, 0.08, z + b!))); }),
+    ...[-1, 1].flatMap(s => ([[1.85, 0.1, 0.34, 1], [2.02, 0.75, 0.42, 4], [1.9, 1.4, 0.3, 6], [2.2, 2, 0.46, 2], [2, 2.75, 0.24, 5]] as const).map(([x, z, r, seed]) => part(boulder(r, seed + (s > 0 ? 3 : 0)), stones[2 + seed % 2]!, s * x, r * 0.35, z))),
+    ...([[-0.95, 1.2, 0.15], [1.05, 0.62, 0.12], [0.75, 2.4, 0.17], [-0.6, 2.62, 0.1]] as const).map(([x, z, r], i) => part(boulder(r, i + 2), stones[2 + i % 2]!, x, 0.05, z)),
+    ...[-1, 1].flatMap(s => [0.45, 1.15, 1.8, 2.5].flatMap((z, i) => [0, 1, 2, 3].map(k => put(part(leaf(0.46, 0.09, 0.2), k % 3 ? leaves[2] : golds[2]), [s * (1.58 + i * 0.07) + k * 0.06, 0.02, z], [0.3, k * 1.6 + i, 0])))),
+  ];
+};
 
 // ---- the mushroom court (court.ts): what small mushrooms call a palace. ----
 const domed = (x: number, y: number, z: number, r: number, stem: number, color: number, spots = true): Shape[] => [
@@ -344,7 +373,8 @@ function slab(wide: number, deep: number, tall: number, seed: number, corners = 
 const shade = (z: number, wide: number, deep = 0.17) => bare(part(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2), woods[0], 0, 0.034, z));
 const earth = (color: number, wide = HALF * 2) => bare(part(slab(wide, LONG + 0.25, 0.02, 4, 13), color, 0, 0.005, LONG / 2));
 /** Rocks piled up as high as the step, at both sides of the stairs, where the rock face stops. */
-const besideStairs = (moss: number): Shape[] => [-1, 1].flatMap(s => ([[2.72, 0.42, 3.2, 0.68, 1], [2.82, 1.2, 3.1, 0.6, 4], [2.68, 1.95, 3, 0.48, 2], [2.2, 0.14, 3.2, 0.24, 6], [3.35, 0.18, 3.5, 0.32, 3]] as const).flatMap(([x, y, z, r, seed], i) => [put(part(boulder(r, seed + (s > 0 ? 7 : 0)), stones[i === 1 ? 3 : 2 + (i + (s > 0 ? 1 : 0)) % 2]!), [s * x, y, z], [0, seed * s, 0], [1.08, 0.86, 0.9]), ...(i < 3 ? [put(bare(part(slab(r * 1.1, r * 0.8, 0.05, seed), moss)), [s * x - 0.05, y + r * 0.8, z], [0.1, seed, 0])] : [])]));
+const PILES = [[2.72, 0.42, 3.2, 0.68, 1], [2.82, 1.2, 3.1, 0.6, 4], [2.68, 1.95, 3, 0.48, 2], [2.2, 0.14, 3.2, 0.24, 6], [3.35, 0.18, 3.5, 0.32, 3]] as const, HIGH_PILES = [[2.86, 0.55, 5.1, 0.84, 1], [3, 1.6, 5, 0.76, 4], [2.8, 2.6, 4.9, 0.66, 2], [2.72, 3.4, 4.8, 0.5, 5], [2.25, 0.16, 5.1, 0.28, 6], [3.6, 0.22, 5.4, 0.42, 3]] as const;
+const besideStairs = (moss: number, high = false): Shape[] => [-1, 1].flatMap(s => (high ? HIGH_PILES : PILES).flatMap(([x, y, z, r, seed], i) => [put(part(boulder(r, seed + (s > 0 ? 7 : 0)), stones[i === 1 ? 3 : 2 + (i + (s > 0 ? 1 : 0)) % 2]!), [s * x, y, z], [0, seed * s, 0], [1.08, 0.86, 0.9]), ...(i < 3 ? [put(bare(part(slab(r * 1.1, r * 0.8, 0.05, seed), moss)), [s * x - 0.05, y + r * 0.8, z], [0.1, seed, 0])] : [])]));
 /** How wide each step is: a little wider the further down, so that it seems to come closer. */
 const wideAt = (k: number, many: number) => (HALF - 0.42 + 0.5 * k / (many - 1)) * 2;
 /** What people tread on: a deep, light top, its rounded edge, and the dark front below that. */
@@ -362,6 +392,61 @@ const logStairs = (): Shape[] => [
     ...top.flatMap((t, i) => [pole(V(t.x, 0, t.z), V(t.x + s * 0.05, t.y + 0.1, t.z), 0.085, woods[2 - i % 2]!), part(new THREE.ConeGeometry(0.095, 0.16, 8), i === 2 ? corals[2] : golds[1], t.x + s * 0.05, t.y + 0.17, t.z), part(boulder(0.17, i + 4), stones[1 + i]!, t.x + s * 0.1, 0.03, t.z + 0.12)]),
     ...[0, 1].map(i => { const a = top[i]!, b = top[i + 1]!; return part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).add(V(0, -0.34, 0)), b), 10, 0.032, 6), golds[0]); }),
   ]; }),
+];
+/** Up a high cliff: planks on two long beams, with a rail of rope and a light at both ends. */
+const highStairs = (): Shape[] => {
+  const long = 4.5, many = 9, each = long / many;
+  return [
+    part(slab(HALF * 2 - 0.1, long + 0.3, 0.02, 4, 13), woods[0], 0, 0.005, long / 2),
+    ...[-1, 1].map(s => pole(V(s * 1.5, 0.05, -0.1), V(s * 1.56, 0.05, long + 0.1), 0.1, woods[1])),
+    ...Array.from({ length: many }, (_, k) => { const z = (k + 0.42) * each, wide = 3.5 + 0.22 * Math.sin(k * 2.3), aside = 0.06 * Math.sin(k * 1.7); return [put(part(block(wide, 0.11, each * 0.6, 0.04), woods[2 + (k * 2) % 3 % 2]!), [aside, 0.16, z], [0, 0.025 * Math.sin(k * 3.1), 0]), shade(z + each * 0.44, wide - 0.1, 0.16), ...[-1, 1].map(s => part(ball(0.045), golds[0], aside + s * (wide / 2 - 0.22), 0.22, z))]; }).flat(),
+    ...[-1, 1].flatMap(s => { const top = [0, 1.5, 3, 4.5].map((z, i) => V(s * (HALF + (i === 3 ? 0.16 : 0)), 0.9, z)); return [
+      ...top.flatMap((t, i) => [pole(V(t.x, 0, t.z), V(t.x + s * 0.06, t.y + 0.1, t.z), 0.09, woods[1 + i % 2]!), i % 3 ? part(new THREE.ConeGeometry(0.1, 0.17, 8), corals[2], t.x + s * 0.06, t.y + 0.18, t.z) : lantern(t.x + s * 0.06, t.y + 0.26, t.z)].flat()),
+      ...[0, 1, 2].map(i => { const a = top[i]!, b = top[i + 1]!; return part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).add(V(0, -0.36, 0)), b), 10, 0.034, 6), golds[0]); }),
+    ]; }),
+  ];
+};
+/** A small light in a cage, as imps hang them everywhere. */
+function lantern(x: number, y: number, z: number): Shape[] {
+  return [bare(part(ball(0.12, 1.2), golds[2], x, y, z)), part(new THREE.CylinderGeometry(0.13, 0.14, 0.05, 10), woods[0], x, y - 0.15, z), part(new THREE.ConeGeometry(0.18, 0.14, 10), corals[1], x, y + 0.19, z), ...[0.4, 2.5, 4.6].map(a => pole(V(x + Math.sin(a) * 0.13, y - 0.14, z + Math.cos(a) * 0.13), V(x + Math.sin(a) * 0.13, y + 0.14, z + Math.cos(a) * 0.13), 0.016, woods[0]))];
+}
+/** A tower of poles that leans on the cliff and rises above it, with a wheel, and a basket on a rope on its way up. */
+const hoist = (): Shape[] => {
+  const corner = (x: number, z: number, y: number) => V(x * (0.95 - y * 0.045), y, z * (0.7 - y * 0.03)), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const, tall = 5;
+  return [
+    ...corners.flatMap(([x, z], i) => [pole(corner(x, z, 0), corner(x, z, tall), 0.11, woods[1 + i % 2]!), part(boulder(0.22, i + 2), stones[1 + i % 3]!, x * 0.98, 0.05, z * 0.78)]),
+    ...[1.5, 3.1, 4.7].flatMap((y, k) => corners.map(([x, z], i) => { const [a, b] = corners[(i + 1) % 4]!; return pole(corner(x, z, y), corner(a, b, y + 0.06), 0.06, woods[2 + (i + k) % 2]!); })),
+    ...[0, 1.6, 3.2].map((y, k) => pole(corner(k % 2 ? 1 : -1, 1, y + 0.1), corner(k % 2 ? -1 : 1, 1, y + 1.4), 0.05, woods[3])), ...[1.5, 4.7].flatMap(y => [-0.42, 0, 0.42].map((z, i) => part(block(1.62 - y * 0.05, 0.08, 0.36, 0.03), woods[2 + i % 2]!, 0, y + 0.1, z))),
+    // The beam with its wheel, the rope and what is on its way up.
+    pole(V(-0.5, 5.35, 0), V(1.75, 5.7, 0.35), 0.1, woods[1]), pole(V(-0.5, 4.7, 0), V(-0.5, 5.4, 0), 0.09, woods[2]), pole(V(0.6, 4.8, 0.1), V(0.6, 5.55, 0.18), 0.07, woods[2]),
+    part(new THREE.TorusGeometry(0.3, 0.07, 8, 22), golds[0], 1.6, 5.35, 0.42), ...[0, 1, 2].map(i => put(part(block(0.56, 0.05, 0.05), woods[3]), [1.6, 5.35, 0.42], [0, 0, i * 1.05])), part(ball(0.08), golds[1], 1.6, 5.35, 0.48),
+    pole(V(1.88, 5.35, 0.45), V(1.86, 3, 0.5), 0.026, golds[0]), pole(V(1.32, 5.35, 0.42), V(0.7, 1.7, 0.5), 0.026, golds[0]),
+    ...[0.6, 2.7, 4.8].map(a => pole(V(1.86, 3, 0.5), V(1.86 + Math.sin(a) * 0.4, 2.5, 0.5 + Math.cos(a) * 0.4), 0.02, golds[0])), part(lathe([[0, 0], [0.34, 0], [0.46, 0.4], [0.5, 0.44], [0.4, 0.44], [0, 0.34]], 16), woods[3], 1.86, 2.08, 0.5), part(new THREE.TorusGeometry(0.42, 0.035, 6, 20).rotateX(Math.PI / 2), corals[1], 1.86, 2.32, 0.5),
+    ...([[-0.14, 0.06, 0], [0.15, 0, 1], [0, -0.16, 2]] as const).map(([x, z, i]) => part(ball(0.17), [corals[2], golds[1], leaves[2]][i]!, 1.86 + x, 2.56, 0.5 + z)), ...lantern(-0.86, 3.5, 0.72),
+  ];
+};
+/** A long cloth with the imps' face, hung up in front of the rock. */
+const cliffCloth = (): Shape[] => {
+  const cloth = (wide: number, top: number, low: number, point: number, color: number, z: number) => { const g = new THREE.Shape([[-wide, top], [wide, top], [wide * 0.96, low], [wide * 0.5, low - point], [0, low], [-wide * 0.5, low - point], [-wide * 0.96, low]].map(([x, y]) => new THREE.Vector2(x, y))); return part(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), color, 0, 0, z); };
+  return [
+    pole(V(-0.92, 3.42, 0), V(0.92, 3.5, 0), 0.075, woods[1]), ...[-1, 1].flatMap(s => [part(ball(0.11), golds[1], s * 0.95, 3.46, 0), pole(V(s * 0.8, 0, -0.08), V(s * 0.8, 3.46, -0.08), 0.06, woods[2])]),
+    cloth(0.74, 3.42, 1.05, 0.34, golds[1], -0.02), cloth(0.66, 3.42, 1.2, 0.32, corals[1], 0.02), cloth(0.64, 3.42, 3.1, 0, corals[2], 0.045),
+    bare(part(new THREE.CircleGeometry(0.44, 24), golds[1], 0, 2.32, 0.075)), ...impFace(0, 2.32, 0.09, 0.62), ...[-1, 1].map(s => put(part(new THREE.ConeGeometry(0.09, 0.34, 8), stones[4]), [s * 0.34, 2.8, 0.08], [0, 0, -s * 0.5])),
+  ];
+};
+/** A rope between crooked posts, along an edge where people could fall. */
+const ropeRail = (): Shape[] => {
+  const posts = [-1.2, 0, 1.2].map((x, i) => V(x + 0.05 * (i - 1), 0.72 + 0.06 * (i % 2), 0));
+  return [...posts.flatMap((p, i) => [pole(V(p.x, 0, 0), V(p.x + 0.05 * (i - 1), p.y + 0.1, 0), 0.085, woods[1 + i % 2]!), part(new THREE.TorusGeometry(0.1, 0.03, 6, 12).rotateX(Math.PI / 2), golds[0], p.x, p.y, 0), part(boulder(0.15, i + 3), stones[1 + i]!, p.x + 0.1, 0.03, 0.1)]),
+    ...[0, 1].map(i => { const a = posts[i]!, b = posts[i + 1]!; return part(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).add(V(0, -0.36, 0)), b), 10, 0.034, 6), golds[0]); })];
+};
+/** Three carved heads on top of each other, which says whose cliff this is. */
+const totem = (): Shape[] => [
+  ...[0.4, 2.2, 3.9, 5.3].map((a, i) => part(boulder(0.24, i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.45, 0.06, Math.cos(a) * 0.45)),
+  ...([[0.46, 0.5, woods[1]], [0.42, 1.36, woods[2]], [0.38, 2.14, woods[1]]] as const).flatMap(([r, y, color], i) => [part(new THREE.CylinderGeometry(r * 0.94, r, 0.82 - i * 0.04, 18), color, 0, y), part(new THREE.TorusGeometry(r, 0.05, 7, 24).rotateX(Math.PI / 2), [golds[1], corals[2], teals[2]][i]!, 0, y + 0.4),
+    bare(part(new THREE.CylinderGeometry(r * 1.015, r * 1.03, 0.56, 18, 1, true, -0.75, 1.5), [corals[2], golds[2], teals[2]][i]!, 0, y)), ...impFace(0, y, r * 1.03, 0.72 - i * 0.05)]),
+  ...[-1, 1].flatMap(s => [pole(V(s * 0.3, 2.35, 0), V(s * 0.72, 2.62, 0), 0.1, stones[4]), put(part(new THREE.ConeGeometry(0.1, 0.5, 9), stones[4]), [s * 0.8, 2.84, 0], [0, 0, -s * 0.15]), put(part(leaf(0.8, 0.3, 0.1), leaves[2]), [s * 0.4, 1.7, 0], [0, 0, -s * 1.2])]),
+  ...[0, 1, 2].map(i => put(part(leaf(0.62, 0.22, 0.1), leaves[1 + i % 2]!), [0, 2.55, 0], [0.35, i * 2.1, 0])),
 ];
 /** Old stones worn round by paws, each lying as it likes, with moss between them. */
 const stoneStairs = (): Shape[] => [
@@ -427,10 +512,11 @@ export const ISLE_SHAPES = {
   boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
-  nest: () => ({ solid: nest() }), berries: () => ({ solid: berries() }), clawlog: () => ({ solid: clawLog() }), denmouth: () => ({ solid: denMouth() }),
+  deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
   capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
+  stairhigh: () => ({ solid: [...highStairs(), ...besideStairs(leaves[2], true)] }), hoist: () => ({ solid: hoist() }), cliffcloth: () => ({ solid: cliffCloth() }), roperail: () => ({ solid: ropeRail() }), totem: () => ({ solid: totem() }),
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),

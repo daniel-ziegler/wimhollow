@@ -33,7 +33,7 @@ export const LANDMARK_RADIUS = {
   /** Old stones at the edge of a hard area, see features/borders.ts. */
   watcher: 0.42, leaner: 0.42, stump: 0.4,
   /** Only in the camps that are tried in the lab, see features/isles/. */
-  stakesdown: 0, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, boards: 0, bigcap: 0.5, bigcapred: 0.5, boat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, nest: 0, berries: 0.35, clawlog: 0.5, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
+  stakesdown: 0, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, boat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 
@@ -123,7 +123,8 @@ export const THINGS = {
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
   landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
-  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
+  /** wild: a hoard of shiny things between stones, where animals live. */
+  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0, wild: false }, use: s => (s.open ? null : 'Open') },
   /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
   hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
   /** The example. See features/testing.ts. */

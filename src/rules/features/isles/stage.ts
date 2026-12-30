@@ -170,15 +170,15 @@ export class Stage {
   get foesHere() { return [...impsIn(this.adventure).values()].filter(i => i.state !== 'dead' && isleAt(i.x, i.z) === this.id); }
 
   /** The chest at the end, for everyone who is on the island. It opens once nobody guards it, as in every camp. */
-  chest(right: number, up: number, more: { gives?: Items; /** Only enemies this near keep it shut. */ near?: number; /** Another word than the camp's own, if it can't be opened yet. */ shut?: () => string | null; opened?: () => void } = {}) {
-    const { x, z } = this.at(right, up), thing = this.adventure.add('camp_chest', x, z, { region: 'isle', ...(more.near && { near: more.near }) });
+  chest(right: number, up: number, more: { gives?: Items; /** Only enemies this near keep it shut. */ near?: number; /** Animals gather things between stones and have no chest. */ wild?: boolean; /** Another word than the camp's own, if it can't be opened yet. */ shut?: () => string | null; opened?: () => void } = {}) {
+    const { x, z } = this.at(right, up), thing = this.adventure.add('camp_chest', x, z, { region: 'isle', ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
     this.things.push(thing);
     this.chests.set(thing.id, { gives: more.gives, shut: more.shut, opened: more.opened });
     return thing;
   }
   private ends = false;
   /** The one that ends the camp, for once everyone in it is beaten. */
-  lastChest(right: number, up: number) { this.ends = true; this.chest(right, up, { opened: () => this.finish() }); }
+  lastChest(right: number, up: number, wild = false) { this.ends = true; this.chest(right, up, { wild, opened: () => this.finish() }); }
   readonly chests = new Map<number, { gives: Items | undefined; shut: (() => string | null) | undefined; opened: (() => void) | undefined }>();
   give(items: Items, rare = false) {
     for (const p of this.here) {
