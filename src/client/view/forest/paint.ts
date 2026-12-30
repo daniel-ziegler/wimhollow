@@ -14,7 +14,7 @@ import { MOST_RIPPLES, RIPPLE_SECONDS } from './ripples';
 import { PLOT, SHORT } from './plot';
 import { STYLE } from './style';
 import { noHoles } from '../backdrop';
-import { KINDLED_GLSL, KINDLE_GLSL, kindles } from './kindle';
+import { KINDLED_GLSL, KINDLE_GLSL, kindles, RISEN_GLSL, SHINING_GLSL } from './kindle';
 import { BEND_UNIT, type Tread } from './tread';
 import { HILL, HIGH_GLSL, SLOPE } from '../waterfall/bank';
 import { FOAM, MOUTH, OPEN_SEA, RUNS, ROCK_FRAGMENT, ROCK_VERTEX, SAND, SEA_FRAGMENT, SEA_VERTEX } from '../coast/paint';
@@ -215,6 +215,7 @@ ${OPEN_SEA}${MOUTH}
         vec2 cell = floor(q*1.5), at = (cell + .1 + .8*vec2(hash(cell), hash(cell + 9.)))/1.5; float own = hash(cell + 3.);
         if (hash(cell + 31.) < .22 && far > 2.2) c = mix(c, vec3(.75, .9, 1.), smoothstep(.055, .045, length(q - at)*(.8 + own))*(.65 + .35*sin(uTime*(.6 + own) + own*40.))*uMoon*inside);
         return c; }
+${SHINING_GLSL}
 ${SAND}
       void main() {
         vec2 p = vAt.xz; float edge = coast(p);
@@ -228,7 +229,7 @@ ${SAND}
 #ifdef RIVER
         if (shore >= 0. || abs(vFlow.y) > 4.4) discard;
 #endif
-        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8); o = shown(inMist(c, mist)); return; }
+        if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = shining(mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8), p); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
         vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
@@ -261,7 +262,7 @@ ${SAND}
         if (stony(p) > .02) { vec4 stone = slab(p); if (dusk) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb*mix(min(uShade/uSun, 1.), vec3(1.), s); }
         o = shown(inMist(inLight(c, k), mist)); }`, false, { ...UNMARKED, ...extra });
   const plants = (extra?: THREE.ShaderMaterialParameters) => make(/* glsl */`
-      const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; ${KINDLED_GLSL} flat out vec4 vKindle; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
+      const int SHORE = ${PLANTS.indexOf('boulder')}; const float SHORES = ${SHORE.length}.; in vec4 aPlant; uniform vec3 uLeaf[${PLANTS.length}], uPetal[${PLANTS.length * 3}]; uniform vec2 uSize[${PLANTS.length}], uCell[${PLANTS.length}], uFootCell[3]; uniform sampler2D uTread; ${KINDLED_GLSL}${RISEN_GLSL} flat out vec4 vKindle; uniform vec3 uBeds[${MOST_BEDS}], uFoot[${PLANTS.length}];
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
 #endif
@@ -287,7 +288,7 @@ ${HIGH_GLSL}${SLOPE}
         // More room on the side of the camera, where a plant would hide them.
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
-        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); vKindle = texture(uKindle, at.xz*${tread.across}); float clear = 1. - max(tread.a, alight(vKindle)); size.y *= 1. - .4*tread.b;
+        float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); vKindle = texture(uKindle, at.xz*${tread.across}); float clear = 1. - max(tread.a, alight(vKindle)); size.y *= (1. - .4*tread.b)*risen(vKindle);
         vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
         // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
         float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }

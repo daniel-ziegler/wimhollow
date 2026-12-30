@@ -19,6 +19,12 @@ export class Ripples {
 
   constructor(private readonly inWater: (x: number, z: number) => boolean) {}
 
+  /** Something strikes the water here. */
+  strike(x: number, z: number) {
+    if (this.rings.length === MOST_RIPPLES) this.rings.shift();
+    this.rings.push({ x, z, age: 0 });
+  }
+
   /** Fills `out` with the place and age of each ring. An age below 0 is no ring. */
   frame(people: readonly Spot[], elapsed: number, out: readonly THREE.Vector3[]) {
     for (const ring of this.rings) ring.age += elapsed;
