@@ -23,6 +23,7 @@ import { reactsOf } from './reacts';
 import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { straight, wayAround } from './way';
+import { drift } from './elbow-room';
 import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far } from '../numbers';
 import { isHome } from '../homes';
@@ -753,5 +754,7 @@ export class Imps {
     // Large ones were pushed along in front of whoever dashed at them, so nobody got behind them.
     for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) clear(p, PLAYER_RADIUS + radius, 1);
     for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, radius + kindOf(other).radius, 0.5);
+    const goes = drift(imp, radius, this.all.values(), other => kindOf(other as Imp).radius, this.target(imp), STEP);
+    if (goes) this.move(imp, goes.x, goes.z);
   }
 }
