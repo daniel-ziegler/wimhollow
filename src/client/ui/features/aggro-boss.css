@@ -1,12 +1,10 @@
-/* Beside the name of a boss, over the right end of its health. */
-.aggro-eye { position: absolute; right: .7rem; top: .35rem; width: 3.2rem; color: #fff3c0; }
-.aggro-eye.acts { color: #ff9a3c; }
-.aggro-eye svg { display: block; width: 100%; overflow: visible; }
-.aggro-eye .arrow { animation: aggro-out 1s ease-out infinite; }
-.aggro-eye[data-state="gaining"] .arrow { animation-name: aggro-in; }
-.aggro-eye.turns .arrow { animation-duration: .42s; }
-@keyframes aggro-out { from { transform: translateX(-3px); } to { transform: translateX(4px); } }
-@keyframes aggro-in { from { transform: translateX(4px); } to { transform: translateX(-3px); } }
-@media (prefers-reduced-motion: reduce) { .aggro-eye .arrow { animation: none; } }
+/* A boss that is after you. The glow blinks while that is about to change. */
+:is(#toad-bar, #boss-bar).after-you::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 3px #ff4433, 0 0 1.1rem .35rem rgb(255 42 28 / .8); }
+:is(#toad-bar, #boss-bar).may-change::after { animation: aggro-blink .35s ease-in-out infinite alternate; }
+:is(#toad-bar, #boss-bar).turns::after { animation-duration: .15s; }
+@keyframes aggro-blink { from { opacity: 1; } to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { :is(#toad-bar, #boss-bar).may-change::after { animation: none; opacity: .6; } }
+.aggro-sign { position: absolute; right: .7rem; top: .2rem; width: 1.6rem; }
+.aggro-sign svg { display: block; width: 100%; }
 /* A phone has no room for it beside a name in the middle. */
-@media (max-width: 640px) { .aggro-eye { width: 2.6rem; } :is(#toad-bar, #boss-bar):has(.aggro-eye) strong { text-align: left; font-size: .9rem; } }
+@media (max-width: 640px) { :is(#toad-bar, #boss-bar):has(.aggro-sign) strong { text-align: left; font-size: .9rem; } }

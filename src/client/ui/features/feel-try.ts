@@ -233,7 +233,7 @@ export function feelPage(app: App) {
     if (waves.on) mark(); else meet(crowd);
     // The first two bosses are met with the first weapons.
   }, () => (crowd.boss === 'wartlock' || crowd.boss === 'seamantis' ? 'first' : 'later')), gather = (party: Group | null) => app.ask('testing', { party: party && groupText(party) });
-  const aggro = aggroTry(app, { marks, mark, pressed }, () => remember(), { role: () => group.now?.mine ?? null, plays: mine => {
+  const aggro = aggroTry(app, { mark, pressed }, () => remember(), { role: () => group.now?.mine ?? null, plays: mine => {
     const party = { ...FIRST_GROUP, gear: 'first' as const, ...group.now, mine }, was = about; friends = 0; group.show(party); wear(feelAs(party)); about = was; gather(party); mark(); remember();
   }, stands: on => {
     // A giant stays as it is.
