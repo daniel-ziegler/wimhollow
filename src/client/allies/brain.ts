@@ -291,7 +291,10 @@ export class Ally {
 
   /** What they do with their hands. */
   private act(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>, busy: boolean) {
-    const { adventure, now, random, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
+    const { adventure, now, random, heard, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
+    // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
+    const tie = heard.tied.get(me.id), by = tie !== undefined && impsIn(adventure).get(tie);
+    if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
     // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
     if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
     const caught = weapon.reach < 4 ? up.find(p => p !== me && isNetted(adventure, p) && far(p, me) < weapon.reach + 0.4) : undefined;

@@ -125,6 +125,8 @@ export class Threats {
   /** What showed once and was then gone from the rules: what flies, burns or was announced. */
   private heard: Threat[] = [];
   private serial = 0;
+  /** Whom a tendril holds, and which enemy it is. */
+  readonly tied = new Map<number, number>();
   constructor(private readonly adventure: Adventure) {}
 
   private add(mark: Mark, lands: number, until: number, harm: number, foe: number | null = null) { const { now } = this.adventure; this.heard.push({ key: `h${++this.serial}`, mark, shows: now, lands: now + lands, until: now + until, foe, harm }); }
