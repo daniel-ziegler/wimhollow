@@ -7,6 +7,7 @@ import { COOK_MS } from '../src/rules/dishes';
 import '../src/rules/features';
 import { farmStep } from '../src/rules/features/farm-steps';
 import { CALM, isCalmed } from '../src/rules/features/gathering-more';
+import { backAt } from '../src/rules/features/bosses/boss';
 import { gathering } from '../src/rules/features/gathering';
 import { ownStep } from '../src/rules/features/guide-steps';
 import type { ItemId } from '../src/rules/items';
@@ -93,7 +94,11 @@ it('thins out the sticks and stones around the start after the Seamantis, and st
   for (const p of people) adventure.moveTo(p, map.spawn.x + 100, map.spawn.z);
   w.wait(200_000, 2000);
   const before = [near('branch').length, near('stone').length], extras = w.lying('stone').filter(t => Number(t.state.group) > 1 && far(t, map.spawn) > CALM.reach + 40).length, ponds = near('stone').filter(t => t.state.pond && Number(t.state.group) === 1).length;
+  // A world from the shorter trail counts as past it before anybody has met her. Nothing goes there.
   w.group('done'); for (const p of people) w.at(p, 'done');
+  w.wait(20_000, 2000);
+  expect([near('branch').length, near('stone').length]).toEqual(before);
+  adventure.remember(backAt('seamantis'), 0);
   // Never before somebody's eyes.
   adventure.moveTo(people[0]!, map.spawn.x, map.spawn.z);
   const seen = near('branch', 14).length;
