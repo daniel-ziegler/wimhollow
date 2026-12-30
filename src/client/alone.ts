@@ -262,6 +262,7 @@ export class Alone {
     // In slow motion a step of the rules comes as much later. A timer is a little early now and then.
     if (!usual() && now - this.last < STEP_MS - 1) return;
     this.helpers?.step();
+    if (TRY.includes('show=steed')) this.you.dodge = Math.max(this.you.dodge, 3);
     const moved = this.world.step(now - this.last);
     this.last = now;
     this.adventure?.step();
