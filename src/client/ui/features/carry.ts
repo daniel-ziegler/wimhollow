@@ -5,6 +5,7 @@ import type { Stack } from '../../../rules/slots';
 import { kept as stored } from '../pane';
 import { TEST } from '../../address';
 import { picture } from '../pictures';
+import { arrivals, inSight, keyOf, type Side, type Spot } from '../arrivals';
 import { arrange, keep, planFor, samePlace, type Around, type Held, type Kept, type Lying, type Place, type Plan, type Wish } from '../places';
 import { goneSince, moves, showsAgain, SWAPS, travels } from '../swap-motion';
 import './carry.css';
@@ -39,12 +40,14 @@ export function carrying(host: Host) {
   // ---- what lies where ----
   const cells = new Map<string, readonly Kept[]>(TEST === null ? Object.entries(stored.read<Record<string, Kept[]>>('pockets') ?? {}) : []);
   let wishes: (Wish & { of: string; until: number })[] = [];
-  const wish = (of: string, item: ItemId, cell: number, leaves?: ItemId) => { if (cell >= 0) wishes.push({ of, item, cell, leaves, until: performance.now() + WAITS }); };
+  const wish = (of: string, item: ItemId, cell: number, leaves?: ItemId, fills = false) => { if (cell >= 0) wishes.push({ of, item, cell, leaves, fills, until: performance.now() + WAITS }); };
   const chestOf = () => { const at = host.chest(); return at ? `chest-${at.id}` : ''; };
   function laid(of: string, stacks: readonly Lying[], least: number) {
     const now = performance.now(), had = cells.get(of) ?? [];
     wishes = wishes.filter(w => w.until > now);
-    const next = arrange(had, stacks, least, wishes.filter(w => w.of === of)), is = keep(next);
+    // In a chest a stack gets full only by what is put onto it, also by somebody else. Into the bag a full one can come from the bar.
+    const full = of === 'bag' ? [] : had.flatMap((k, cell) => (k?.started ? [{ item: k.item, cell, fills: true }] : []));
+    const next = arrange(had, stacks, least, [...full, ...wishes.filter(w => w.of === of)]), is = keep(next);
     if (JSON.stringify(is) !== JSON.stringify(had)) { cells.set(of, is); if (TEST === null) stored.write('pockets', Object.fromEntries([...cells].slice(-12))); }
     return next;
   }
@@ -62,7 +65,6 @@ export function carrying(host: Host) {
   // ---- in hand ----
   let held: (Held & { stack?: Stack }) | null = null, press: { id: number; x: number; y: number; moving: boolean; place: Place | null; again: boolean; wide: number } | null = null;
   let at: { x: number; y: number } | null = null, touch = false, plan: { is: Plan; key: string; since: number } | null = null, clicked = { key: '', when: 0 }, swallow = false;
-  const keyOf = (p: Place) => ('cell' in p ? `${p.in}-${p.cell}` : 'slot' in p ? `${p.in}-${p.slot}` : p.in);
   function placeOf(e: Element | null): Place | null {
     const data = e?.closest<HTMLElement>(PLACES)?.dataset;
     if (!data) return null;
@@ -78,7 +80,7 @@ export function carrying(host: Host) {
     if (place.in === 'worn') { const it = host.worn()[place.slot]; return it ? { item: it, count: 1, from: place } : null; }
     return item && place.in === 'gear' && spare(item) > 0 ? { item, count: spare(item), from: place } : null;
   }
-  const seen = (e: HTMLElement) => e.offsetWidth > 0;
+  const seen = (e: HTMLElement) => e.checkVisibility({ visibilityProperty: true });
   const middle = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   /** Where a place is on the screen right now. */
   function elementOf(p: Place, item?: ItemId): HTMLElement | null {
@@ -88,6 +90,20 @@ export function carrying(host: Host) {
     if (p.in === 'bar' || p.in === 'new') return find(hud, `[data-slot="${p.in === 'bar' ? p.slot : NEW}"]`);
     if (p.in === 'worn') return find(hud, `[data-wear="${p.slot}"]`);
     return p.in === 'gear' ? (item && find(main, `.pocket[data-item="${item}"]:not([data-cell])`)) || find(main, '[data-hole]') : null;
+  }
+  // ---- where things went between a chest and the bag ----
+  const stacksAt = (side: Side): Spot[] => {
+    const all = around(), inCells = (where: 'bag' | 'chest') => (all[where] ?? []).flatMap((s, cell) => (s ? [{ place: { in: where, cell }, item: s.item, count: s.count }] : []));
+    return side === 'chest' ? inCells('chest') : [...inCells('bag'), ...all.bar.flatMap((s, slot) => (s ? [{ place: { in: 'bar' as const, slot }, ...s }] : [])), ...unpocketed().map(item => ({ place: { in: 'gear' as const }, item, count: spare(item) }))];
+  };
+  const come = arrivals({ over, spots: stacksAt, elementOf, open: () => host.chest()?.id ?? null });
+  let going = false;
+  /** You ask the rules to move so many of it to that side. What is dragged or clicked across says itself where it goes. */
+  function expects(side: Side, item: ItemId, count: number) {
+    if (going) return;
+    const from = stacksAt(side === 'chest' ? 'mine' : 'chest').flatMap(s => (s.item === item ? elementOf(s.place, item) ?? [] : [])).find(inSight), into = side === 'chest' ? inChest() : inBag();
+    into.forEach((s, cell) => { if (s?.item === item && s.started) wish(side === 'chest' ? chestOf() : 'bag', item, cell, undefined, true); });
+    come.expect(side, item, count, from ? middle(from.getBoundingClientRect()) : null);
   }
   /** The place under a point, or the one that is meant beside it, and the pockets around it, the nearest first. */
   function aimAt({ x, y }: { x: number; y: number }): { to: Place | null; near: number[]; on: HTMLElement | null } {
@@ -107,7 +123,7 @@ export function carrying(host: Host) {
   const take = (h: ReturnType<typeof lying>) => { held = h; plan = null; host.say(''); };
 
   // ---- drawing ----
-  const MARKS = ['has-room', 'aimed', 'cannot', 'gives', 'leaves'];
+  const MARKS = ['has-room', 'aimed', 'joins', 'cannot', 'gives', 'leaves'];
   const size = (r: DOMRect) => Math.min(r.width, r.height) * 0.66;
   let flier: { e: HTMLElement; since: number } | null = null, landing: { place: Place; item: ItemId; until: number }[] = [];
   const picks = (e: HTMLElement, item: ItemId, wide: number, count = 0) => { e.innerHTML = `${picture(item)}${count > 1 ? `<b class="count">${count}</b>` : ''}`; e.style.setProperty('--wide', `${wide}px`); };
@@ -128,8 +144,10 @@ export function carrying(host: Host) {
     }
     const aim = at && aimAt(at), is = aim?.to ? planFor(held, aim.to, all, aim.near) : null, key = is ? JSON.stringify([is, aim?.to]) : '';
     if (key !== (plan?.key ?? '')) { plan = is && { is, key, since: now }; flier?.e.remove(); flier = null; }
-    const target = is?.ok ? elementOf(is.to, held.item) : null, r = target?.getBoundingClientRect();
-    if (target) target.classList.add('aimed'); else if (is && !is.ok) aim?.on?.classList.add('cannot');
+    const target = is?.ok ? elementOf(is.to, held.item) : null, joins = is?.ok ? is.joins : undefined, r = joins ? undefined : target?.getBoundingClientRect();
+    if (is?.ok && is.rest) elementOf(is.rest.to, held.item)?.classList.add('aimed');
+    // Onto a stack: that lights up, wherever it lies, and what is in hand stays with the pointer.
+    if (target) target.classList.add(joins ? 'joins' : 'aimed'); else if (is && !is.ok) aim?.on?.classList.add('cannot');
     // Under a mouse it follows the pointer until there is a place for it, and then it lies there already.
     const wide = press?.wide ?? (source ? size(source.getBoundingClientRect()) : 48), to = r ? middle(r) : at;
     ghost.hidden = !to || (!press?.moving && touch);
@@ -147,7 +165,7 @@ export function carrying(host: Host) {
       if (moves(e)) showsAgain(e, place, 1, plan.since); else e.style.transform = place(0.5, 1).transform;
     }
     // Below the pockets, as in the patchwork: nothing ever lies over them.
-    says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : '', !!is && !is.ok);
+    says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : joins ? `Goes onto the stack ${is.to.in === 'chest' ? 'in the chest' : is.to.in === 'bar' ? 'in your bar' : 'in your bag'}` : '', !!is && !is.ok);
   }
   function says(text: string, no = false) { const line = main.querySelector('.hint .will'); if (line) { line.textContent = text; line.classList.toggle('no', no); } }
 
@@ -155,26 +173,36 @@ export function carrying(host: Host) {
   /** Does what was shown, and lets both travel the rest of their way. */
   function go(p: Plan, moved: Held & { stack?: Stack }) {
     if (!p.ok) { host.say(`${p.why}.`); return; }
-    const { item, count, from, stack } = moved, { to, swap } = p, all = around();
+    const { item, count, from, stack } = moved, { to, swap, joins, rest } = p, all = around();
     const was = ghost.hidden ? elementOf(from, item)?.getBoundingClientRect() : ghost.getBoundingClientRect(), target = elementOf(to, item)?.getBoundingClientRect(), there = swap && target, part = swap ? goneSince(plan?.since) : 0;
     const slotOf = (q: Place) => (q.in === 'bar' ? q.slot : q.in === 'new' ? NEW : null), of = slotOf(from);
     const other = swap && to.in === 'bar' ? host.stackIn(to.slot) : swap && to.in === 'bag' ? host.stacks(swap.item)[all.bag[to.cell]!.nth] : undefined;
     held = null; plan = null;
+    // Between a chest and the bag they land for good only once the rules have answered.
+    const crosses = to.in !== 'ground' && to.in !== 'worn' && (from.in === 'chest') !== (to.in === 'chest');
+    if (crosses) {
+      come.expect(to.in === 'chest' ? 'chest' : 'mine', item, count, was ? middle(was) : null, [{ place: to, count: joins ?? count }, ...(rest ? [{ place: rest.to, count: rest.count }] : [])]);
+      const of = to.in === 'chest' ? chestOf() : 'bag';
+      if (joins && 'cell' in to) wish(of, item, to.cell, undefined, true);
+      if (rest && 'cell' in rest.to) wish(of, item, rest.to.cell);
+    }
+    going = crosses;
     if (swap && 'cell' in swap.to) wish(swap.to.in === 'bag' ? 'bag' : chestOf(), swap.item, swap.to.cell, item);
     if (from.in === to.in && 'cell' in from && 'cell' in to) {
       const name = from.in === 'bag' ? 'bag' : chestOf(), all = [...cells.get(name) ?? []], a = all[from.cell] ?? null;
       all[from.cell] = all[to.cell] ?? null; all[to.cell] = a; cells.set(name, Array.from(all, k => k ?? null));
     } else if (to.in === 'ground') { host.drop(item, stack ?? { count, slot: null, started: false }); return; }
-    else if (to.in === 'chest') { wish(chestOf(), item, to.cell); host.putIn(item, count, stack); }
+    else if (to.in === 'chest') { if (!joins) wish(chestOf(), item, to.cell); host.putIn(item, count, stack); }
     else if (to.in === 'worn') { if (from.in === 'chest') host.takeOut(item, 1, 'bag'); host.wear(item, to.slot); }
     else if (from.in === 'worn') host.takeOff(from.slot);
     else if (from.in === 'chest') {
       if (swap) host.putIn(swap.item, other?.count ?? 1, other);
-      if (to.in === 'bag') wish('bag', item, to.cell);
-      host.takeOut(item, count, to.in === 'bar' ? to.slot : 'bag');
+      if (to.in === 'bag' && !joins) wish('bag', item, to.cell);
+      host.takeOut(item, count, to.in === 'bar' && !joins ? to.slot : 'bag');
     } else if (to.in === 'bar') host.move(item, to.slot, from.in === 'bar', stack);
     // Out of the bar, and in a full bag what lies there takes its slot.
     else if (of !== null) { if (to.in === 'bag') wish('bag', item, to.cell); if (swap && other) host.move(swap.item, of, false, other); else host.move(null, of, false); }
+    going = false;
     const until = performance.now() + SWAPS.time * 0.92;
     const flies = (what: ItemId, a: { x: number; y: number }, place: Place, b: DOMRect | undefined, much = 0) => {
       if (!b || !moves(over)) return;
@@ -184,7 +212,7 @@ export function carrying(host: Host) {
     };
     const goes = swap && elementOf(swap.to, swap.item)?.getBoundingClientRect();
     if (swap && there && goes) { const a = middle(there), b = middle(goes); flies(swap.item, { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part }, swap.to, goes, other?.count); }
-    if (was) flies(item, middle(was), to, target, count);
+    if (was && !crosses) flies(item, middle(was), to, target, count);
     setTimeout(mark, SWAPS.time);
   }
   const NOWHERE = 'Your hotbar is full';
@@ -246,7 +274,7 @@ export function carrying(host: Host) {
   addEventListener('pointercancel', e => { if (press?.id === e.pointerId) { let_(); pressedOn = null; host.draw(); } });
 
   return {
-    mark, tidy, let: () => { let_(); mark(); }, inBag, inChest, unpocketed, spare,
+    mark() { mark(); come.drawn(); }, expects, tidy, let: () => { let_(); mark(); }, inBag, inChest, unpocketed, spare,
     /** While something moves, nothing is drawn anew: a finger would lose it. */ get moving() { return press?.moving === true; },
     get held() { return held; },
     /** Whether a click was dealt with here. Keys make clicks too, without a pointer. */

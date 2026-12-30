@@ -6,6 +6,7 @@ import { ITEMS, type ItemId, type WearSlot } from '../../../rules/items';
 import { rightOf } from '../../../rules/clicks';
 import { SPIRIT } from '../../../rules/spirit';
 import type { Board, Core, Working } from '../../../rules/patchwork';
+import { tagsShown } from '../../tags-shown';
 import { abilityOf, type Fact } from '../board-text';
 import { lower, plainOf, pricesOf, STATS, WHENS, type Price } from '../effect';
 import { stepsList, type Chain } from '../chain-text';
@@ -30,7 +31,7 @@ function step(was: string | undefined, now: string, less = false): string {
   return !now.includes(',') && !was.includes(',') ? `<small>${was} →</small>` : Math.round(part * 100) ? `<small class="${tone}">${signed(part)}</small>` : '';
 }
 /** Where something comes from, for whoever points at it (patchwork.ts). */
-const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.map(p => p.from))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${[...new Set(all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`))].map(said => { const n = all.filter(p => !p.value && p.name === said).length; return n > 1 ? `${n} × ${said}` : said; }).join(', ')}"` : ''}`;
+const partsOf = (all: readonly Part[], to: number | null) => `data-from="${fromOf(all.flatMap((p): readonly (number | null)[] => p.by ?? [p.from]))}" ${to === null ? '' : `data-to="${to}"`} ${all.length ? `data-parts="${[...new Set(all.map(p => `${p.name}${p.value ? ` ${p.value}` : ''}`))].map(said => { const n = all.filter(p => !p.value && p.name === said).length; return n > 1 ? `${n} × ${said}` : said; }).join(all.some(p => p.by) ? '; ' : ', ')}"` : ''}`;
 function factText(f: Fact, was: Fact | undefined, moving: boolean, about: string): string {
   // At rest it is only green or red, and pointing at it says why. While something is moved it is compared to how it is now.
   const moves = moving && was?.value !== f.value, by = step(moves ? was?.value : undefined, f.value, f.sort === 'wait'), tone = moves && was ? total(f.value) > total(was.value) !== (f.sort === 'wait') ? 'more' : 'less' : f.changed ? f.worse ? 'less' : 'more' : '';
@@ -72,7 +73,7 @@ const alone = (all: readonly Stat[]) => all.flatMap(s => (s.own ? [{ ...s, ...s.
 function chip(s: Stat, was: Stat | undefined, moving: boolean, lost: boolean, to: number | null): string {
   const moves = moving && (lost || was?.value !== s.value), better = lost ? s.much > 0 === !!s.less : (s.much - (was?.much ?? 0) > 0) !== !!s.less, good = s.much > 0 !== !!s.less;
   const value = lost ? `<small>${s.value} →</small> <b>none</b>` : `${moves && was ? `<small>${was.value} →</small> ` : ''}<b>${s.value}</b>`;
-  return `<span class="${s.to ? '' : 'gain'} ${(moves ? better : good) ? 'more' : 'less'} ${moves ? 'moves' : ''}" ${lost ? '' : partsOf(s.parts.filter(p => !p.tag), to)}>${value} ${underlined(s.to ? s.word : inLine(s.name))}</span>`;
+  return `<span class="${s.to ? '' : 'gain'} ${(moves ? better : good) ? 'more' : 'less'} ${moves ? 'moves' : ''}" ${lost ? '' : partsOf(s.parts.filter(p => !p.tag || !tagsShown()), to)}>${value} ${underlined(s.to ? s.word : inLine(s.name))}</span>`;
 }
 
 /** What single patches do that is no number. Two of the same say it once. */

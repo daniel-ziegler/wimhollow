@@ -30,6 +30,7 @@ export interface SlotState {
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
   /** The red dot: raising the shield will taunt. */ taunts?: boolean;
+  /** A Surge waits here for the next right click. */ surge?: boolean;
   /** How many are ready, for boots with more than one dash. */ charges?: readonly [ready: number, most: number];
 }
 /** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */
@@ -48,14 +49,14 @@ export class SlotWaits {
       if (!found) return;
       this.shown.set(slot, old = { slot: found, text: '', waits: old?.waits ?? false });
     }
-    const { on = false, short = false, locked = false, taunts = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
+    const { on = false, short = false, locked = false, taunts = false, surge = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
     const full = waits ? Math.round((1 - Math.min(1, state.left / state.every)) * 100) / 100 : 1, seconds = waits && long ? Math.ceil(state.left / 1000) : '';
-    const text = [full, seconds, on, short, locked, taunts, charges].join();
+    const text = [full, seconds, on, short, locked, taunts, surge, charges].join();
     if (text !== old.text) {
       old.text = text;
       const { slot: at } = old;
       at.style.setProperty('--full', String(full));
-      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('taunts', taunts);
+      at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('taunts', taunts); at.classList.toggle('surge', surge);
       at.querySelector('.left')!.textContent = String(seconds);
       at.querySelector('.charges')!.innerHTML = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => `<i class="${i < charges[0] ? 'has' : ''}"></i>`).join('') : '';
     }
@@ -64,4 +65,6 @@ export class SlotWaits {
     }
     old.waits = waits;
   }
+  /** It can't be used just now, and somebody tried. */
+  refuse(slot: HTMLElement | WearSlot | 'right') { this.shown.get(slot)?.slot.animate([0, -5, 5, -4, 3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260); }
 }

@@ -49,8 +49,6 @@ export const BONUS = {
   /** What these change about their element's stacks, see Bend in elementals.ts. */
   wind: { mixes: 0.25, stacks: 0.4, more: 0.75 }, shadow: { stronger: 0.25, stacks: 0.4, more: 0.6 }, radiance: { further: 0.2, stacks: 0.4, more: 0.6 },
   life: { steals: 0.05, blooms: { health: 12, damage: 14, reach: 2.6 }, garden: { every: 1000, heals: 2, damage: 6, reach: 3.5 } },
-  /** A fight lasts this long after the last hit, on either side. */
-  fight: 4000,
 } as const;
 /** How many of one tag a board has. from: the pieces that count, by their places in board.pieces. much: how many times as strong its bonuses are, from the Efficacy of the patches that count: the average of all that count. */
 export interface Tagged { count: number; from: readonly number[]; much: number }
@@ -179,7 +177,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
   greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
   thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), cloud_staff: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
-  acorn_shield: wear(two, 2), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
+  acorn_shield: wear(two, 3), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
   wooden_quiver: wear(two, 0),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2),

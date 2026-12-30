@@ -18,7 +18,7 @@ const WORDS: Record<FriendsNo, string> = {
   'not-yours': 'You have no character in that world any more. Ask your friend for a new code.',
   'wrong-link': 'This host link doesn’t fit any more. The host may have made a newer one, or deleted the world.',
   wrong: 'That didn’t work. Load the page again, then try once more.',
-  outside: 'On the prototype, only the team opens worlds. Enter the family code at the plain address first, then come back here.',
+  outside: 'On the prototype, only the team opens worlds. Enter the family code first.',
 };
 export class FriendsError extends Error { constructor(readonly why: FriendsNo | 'unreachable') { super(why === 'unreachable' ? 'The server can’t be reached. Check your connection, then try again.' : WORDS[why]); } }
 

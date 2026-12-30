@@ -28,6 +28,8 @@ const { item, body, stays } = mixOf(weapon, element, imp.kind); // element: what
 
 **Small loose stuff** from something big: `airOf(game).bits?.scatter('dust', …)`, also `ember`, `fire`, `silk` and `petal` (`view/features/bits.ts`). What a hit throws off comes from `mixOf` by itself. Only solid stones and pieces of shell are drawn on their own, because they have edges and a shadow.
 
+**Where an element sits on a weapon:** a weapon with a clear source of its power, such as the stone in the curl of a staff, has the element only there, or all of it looks like a big torch. These are the Wooden Staff, the Silver Wand and the Silver Staff (`CORES` in `pack/stone.ts`). The stone glows on the back too, and in the hand it has a small light and one small thing that the element does. Blades, hammers, bows and shields have the element on what strikes, as before. A jewel on a blade is no source. A new staff or wand needs a line in `CORES`.
+
 **To try them:** the section "Mix anything" of `/?test=feel` has every material on every weapon, all seven elements, also the four that no pendant gives yet, and sliders for the traits and rules that count in what is worn. New ones stand there by themselves. It only changes what is drawn. In the link it is `&mix=wood,frost,…`.
 
 **To see many at once:** `npm run mixes` takes a picture of each mix at the moment of a hit and puts them side by side, in about 3 seconds each:

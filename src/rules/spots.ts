@@ -2,7 +2,7 @@
 import { PLAYER_RADIUS } from './config';
 import type { Land } from './land';
 import { tileAt } from './map';
-import { nearestOn, thingInfo, type Thing, type ThingKind } from './things';
+import { nearestOn, solidRadius, thingInfo, type Thing, type ThingKind } from './things';
 import { LARGE_CURVE, pathOf, STRAIGHT, tilesThrough, TURNS, type Form } from './wall-forms';
 
 export interface Spot { x: number; z: number }
@@ -42,20 +42,40 @@ function crosses(land: Land, wall: Thing, but?: Thing): boolean {
     || tiles.some(a => tiles.some(b => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) === 1 && land.edge(a.x, a.z, b.x - a.x, b.z - a.z) !== undefined));
 }
 
+/** Why something can't go somewhere, in words for players. Only worked out when someone asks, because places are tried by the hundred. */
+export type WhyNot = () => string;
+export const TREE_IN_THE_WAY = 'A tree, bush or rock is in the way', SOMEONE_HERE = 'Someone is standing here', NO_SECOND = 'There’s one here already';
+const WET = 'Too close to the water', STEEP = 'It’s too steep here', WALL_IN_THE_WAY = 'Another wall is in the way';
+/** What makes `isFree` say no, without walls and doors. */
+function blocked(land: Land, { x, z }: Spot, radius: number): string {
+  if (land.beyond(x, z) ? !land.hasRoom(x, z, radius) : land.steep(x, z)) return land.beyond(x, z) ? 'There isn’t enough room here' : STEEP;
+  if (!land.beyond(x, z) && !land.dry(x, z)) return WET;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const thing of land.thingsOn(Math.floor(x) + dx, Math.floor(z) + dz)) {
+    const wide = solidRadius(thing), at = nearestOn(thing, { x, z });
+    if (wide > 0 && thingInfo(thing.kind).grid !== 'edge' && Math.hypot(at.x - x, at.z - z) < wide + radius) return `${thingInfo(thing.kind).name} is in the way`;
+  }
+  return TREE_IN_THE_WAY;
+}
+
 /** See Adventure.spotFor(). */
 export function spotFor(land: Land, people: Iterable<Spot>, kind: ThingKind, x: number, z: number, form: Form = STRAIGHT, turn = 0, instead?: Thing): Place | null {
+  const spot = spotOrWhy(land, people, kind, x, z, form, turn, instead);
+  return typeof spot === 'function' ? null : spot;
+}
+/** The same, with the reason when there is none. */
+export function spotOrWhy(land: Land, people: Iterable<Spot>, kind: ThingKind, x: number, z: number, form: Form = STRAIGHT, turn = 0, instead?: Thing): Place | WhyNot {
   const { grid, radius, state } = thingInfo(kind), place = placeOf(kind, x, z, form, turn), tile = tileAt(land.map, place.x, place.z);
-  if (tile === undefined || tile === 'water') return null;
+  if (tile === undefined || tile === 'water') return () => WET;
   const there = grid && pieceAt(land, grid, place);
-  if (there && there !== instead) return null;
+  if (there && there !== instead) return () => (there.kind === kind ? NO_SECOND : `${thingInfo(there.kind).name} is in the way`);
   // A floor may go under people and walls, but not under trees.
-  if (grid === 'floor') return land.standing(Math.floor(x), Math.floor(z)).length || land.steep(place.x, place.z) ? null : place;
+  if (grid === 'floor') return land.standing(Math.floor(x), Math.floor(z)).length ? () => TREE_IN_THE_WAY : land.steep(place.x, place.z) ? () => STEEP : place;
   const solid = typeof radius === 'number' ? radius : radius(state), thing: Thing = { id: 0, kind, x: place.x, z: place.z, state: { turn: place.turn ?? 0, form } };
   if (grid === 'edge') {
     // It may meet other walls, so only the rest counts, all along it.
-    if (crosses(land, thing, instead)) return null;
+    if (crosses(land, thing, instead)) return () => WALL_IN_THE_WAY;
     const spots = form ? pathOf(thing, form === LARGE_CURVE ? 9 : 5).slice(1, -1) : [-0.4, 0, 0.4].map(far => ({ x: place.x + (place.turn ? 0 : far), z: place.z + (place.turn ? far : 0) }));
-    for (const at of spots) if (!land.isFree(at.x, at.z, solid, false)) return null;
-  } else if (!land.isFree(place.x, place.z, 0.3)) return null;
-  return solid > 0 && touches(people, thing, solid) ? null : place;
+    for (const at of spots) if (!land.isFree(at.x, at.z, solid, false)) return () => blocked(land, at, solid);
+  } else if (!land.isFree(place.x, place.z, 0.3)) return () => blocked(land, place, 0.3);
+  return solid > 0 && touches(people, thing, solid) ? () => SOMEONE_HERE : place;
 }

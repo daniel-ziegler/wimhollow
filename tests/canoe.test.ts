@@ -4,10 +4,12 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { FEATURES } from '../src/rules/features';
 import { besideRiver } from '../src/rules/features/canoe';
+import { slotsOf } from '../src/rules/features/bag';
 import { densOf } from '../src/rules/features/combat';
 import { DENS } from '../src/rules/features/dens';
+import { isLoose, isSeed, ITEM_IDS, listItems, spacesIn, spacesUsed, stackOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { laneAt, laneOf } from '../src/rules/ride';
+import { BERTHS, laneAt, laneOf } from '../src/rules/ride';
 import { World } from '../src/rules/world';
 
 const map = LANDS[WORLDS.wide]();
@@ -40,6 +42,24 @@ it('brings someone to free ground on the beach, with the canoe to take along', (
   expect(adventure.thingsOf('canoe')).toHaveLength(1);
   use(); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1);
 });
+it('gives everyone a place of their own on the beach, also beside canoes that lie there and with more people than places', () => {
+  const { world, adventure, ada, use, run } = beside(), river = besideRiver(map);
+  use();
+  const others = Array.from({ length: BERTHS }, (_, n) => { const p = world.join(`P${n}`, 0, { ...river, facing: 0 }); adventure.joined(p); adventure.give(p, { canoe: 1 }); return p; });
+  const rides = (p: typeof ada) => { adventure.moveTo(p, river.x, river.z); adventure.receive(p, { t: 'useItem', item: 'canoe', x: river.x, z: river.z }); adventure.receive(p, { t: 'use', id: adventure.thingsOf('canoe').find(t => t.state.afloat && !t.state.ridden)!.id }); };
+  for (const p of others) rides(p);
+  run(60_000);
+  const lie = adventure.thingsOf('canoe');
+  expect(lie).toHaveLength(BERTHS);
+  for (const a of lie) for (const b of lie) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.2);
+  for (const p of [ada, ...others]) expect(world.land.isFree(p.x, p.z), `${p.x} ${p.z}`).toBe(true);
+  // Nobody loses theirs, and a place that is free again is taken again.
+  const last = others.at(-1)!, spot = lie[2]!;
+  expect(adventure.bag(last).canoe).toBe(1);
+  adventure.receive(others[1]!, { t: 'use', id: spot.id }); expect(adventure.bag(others[1]!).canoe).toBe(1);
+  rides(last); run(40_000);
+  expect(adventure.thingsOf('canoe').some(t => Math.hypot(t.x - spot.x, t.z - spot.z) < 0.1)).toBe(true);
+});
 it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
   const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');
   use(); run(6000); adventure.left(ada);
@@ -62,6 +82,36 @@ it('is there once, however often someone leaves and comes back, also with a full
   adventure.left(ada);
   // It takes no space in the bag, so it never falls into the river.
   expect([all(), adventure.bag(ada).canoe]).toEqual([1, 1]);
+});
+it('always comes into a full bar, with one extra space in a full bag that is gone once the canoe lies on the river', () => {
+  const { adventure, ada, canoe } = beside(), step = () => FEATURES.bag.step!(adventure), bar = () => slotsOf(adventure, ada).bar;
+  const over = () => spacesUsed(adventure.bag(ada), bar()) - spacesIn(adventure.bag(ada)), stacks = () => listItems(adventure.bag(ada)).filter(([id]) => isLoose(id) && !isSeed(id)).length;
+  const kinds = ITEM_IDS.filter(id => isLoose(id) && !isSeed(id));
+  for (const id of kinds.slice(0, 21)) { adventure.give(ada, { [id]: stackOf(id) }); step(); }
+  const full = { ...adventure.bag(ada) }, put = () => adventure.receive(ada, { t: 'useItem', item: 'canoe', x: canoe()?.x ?? ada.x, z: canoe()?.z ?? ada.z });
+  expect([stacks(), over(), bar().includes(null)]).toEqual([21, 0, false]);
+  // Taken off the sand, with the last slot in hand: that one stays.
+  const last = bar()[8]!;
+  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 8 } });
+  adventure.change(canoe()!, { afloat: false });
+  adventure.receive(ada, { t: 'use', id: canoe()!.id }); step();
+  expect(bar()[7]).toBe('canoe'); expect(bar()[8]).toBe(last);
+  expect(adventure.bag(ada)).toEqual({ ...full, canoe: 1 }); expect(over()).toBe(1);
+  // It is still so when they come back, and nothing more fits.
+  adventure.left(ada); adventure.joined(ada);
+  expect(over()).toBe(1);
+  adventure.give(ada, { [kinds[21]!]: 1 }); step();
+  expect(stacks()).toBe(21);
+  // Out of the bar with it: the extra stack lies there instead, and still nothing more fits.
+  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { slot: 7, item: null } }); step();
+  expect(over()).toBe(0); expect(bar()).not.toContain('canoe'); expect(bar()).not.toContain(null);
+  adventure.give(ada, { [kinds[21]!]: 1 }); step();
+  expect(stacks()).toBe(21);
+  // Back into the bar, onto the river, and all is as before.
+  adventure.take(ada, { canoe: 1 }); step(); adventure.give(ada, { canoe: 1 }); step();
+  expect(over()).toBe(1);
+  put(); step();
+  expect(canoe()).toBeDefined(); expect(adventure.bag(ada)).toEqual(full); expect(over()).toBe(0); expect(bar()).not.toContain(null);
 });
 it('nothing wild lives by a beach', () => {
   const { adventure } = beside(), homes = densOf(adventure).all;

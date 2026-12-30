@@ -5,7 +5,7 @@ import { cropFrom, cropOf, PLANTER_SEEDS } from '../rules/crops';
 import { canoeSpot } from '../rules/features/canoe';
 import { chestSpot } from '../rules/features/building-plan';
 import { benchSpot, whyNotStand } from '../rules/features/crafting';
-import { emptyPlanterAt, fitSpot, goldenSpot, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
+import { emptyPlanterAt, fitSpot, goldenSpot, needsPlanter, planterSpot, plotSpot, rowSpot, shadeSpot, whyNotHere } from '../rules/features/farming';
 import { hasRoom } from '../rules/features/cooking';
 import { chainSpot } from '../rules/features/rain-chain';
 import { whyNotPlant } from '../rules/features/plants';
@@ -42,10 +42,6 @@ const at = (game: Game): Spot => game.me?.shown ?? game.position;
 
 /** An empty planter this close is near enough to ask for a seed, in tiles. */
 const PLANTER_NEAR = 12;
-/** What goes onto a planter that stands there, or beside a plant in it. */
-export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || FITS.includes(item);
-/** Gem seeds too, in worlds that have planters. */
-export const needsPlanter = (item: ItemId, gear: boolean) => goesOver(item) || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 /** Whether there is somewhere for it: a seed that needs a planter has to wait until an empty one is near. So does a shade cover. */
 export const hasPlaceFor = ({ land, position, gear }: Game, item: ItemId): boolean => !needsPlanter(item, gear)
   || [...land.things.values()].some(t => t.kind === 'planter' && (item === 'heirloom_seed' ? cropOf(t) !== null : FITS.includes(item) || cropOf(t) === null) && Math.hypot(t.x - position.x, t.z - position.z) < PLANTER_NEAR);
@@ -94,8 +90,10 @@ const REACH = USE_REACH - 0.05;
 /** Toward a point on the ground, but never further than you reach. */
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
-  const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, spot = PLACES[item]?.(game, to.x, to.z, last);
-  const planter = !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
+  const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, goes = PLACES[item]?.(game, to.x, to.z, last);
+  // Nobody plants through a wall.
+  const shut = goes && needsPlanter(item, game.gear) && !game.land.reaches(game.position, goes), spot = shut ? null : goes;
+  const planter = shut ? 'a wall is in between' : !spot && needsPlanter(item, game.gear) ? whyNotHere(game.land, to.x, to.z, item) : null;
   return { item, ...(spot ?? to), allowed: Boolean(spot), wish: to, ...(spot && item === 'cooking_fire' && { grows: hasRoom(game.land, spot, STATION.length) }), ...(planter && { why: planter }), ...(!spot && STANDS.includes(item) && { why: whyNotStand(game.land, peopleIn(game), to.x, to.z, item === 'cooking_fire' || item === 'lantern' || item === 'spirit_lamp' ? item : 'workbench') }) };
 }
 /** In front of you, or beside you when there is no room. */

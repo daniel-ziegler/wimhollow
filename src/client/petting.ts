@@ -21,15 +21,15 @@ class Petting {
 
   welcome() { this.hogs.clear(); this.mine = null; }
 
-  nearest(x: number, z: number, within: number): SeenHog | null {
+  nearest(x: number, z: number, within: number, fits: (hog: SeenHog) => boolean = () => true): SeenHog | null {
     let best: SeenHog | null = null;
-    for (const hog of this.hogs.values()) { const gap = Math.hypot(hog.x - x, hog.z - z); if (gap < within) { best = hog; within = gap; } }
+    for (const hog of this.hogs.values()) { const gap = Math.hypot(hog.x - x, hog.z - z); if (gap < within && fits(hog)) { best = hog; within = gap; } }
     return best;
   }
   /** How far you are from one. */
   far(hog: SeenHog) { const { x, z } = this.game.position; return Math.hypot(hog.x - x, hog.z - z); }
   /** The one you could pet from here. */
-  get inReach() { const { x, z } = this.game.position; return this.nearest(x, z, HOG.reach); }
+  get inReach() { const { x, z } = this.game.position; return this.nearest(x, z, HOG.reach, hog => this.game.land.reaches(this.game.position, hog)); }
 
   /** You reach out to one. */
   begin(hog: SeenHog, now: number) { this.mine = { hog: hog.id, at: now }; }

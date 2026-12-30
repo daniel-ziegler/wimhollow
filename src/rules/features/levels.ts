@@ -11,10 +11,13 @@ import { isIntro, isOnOwn } from './guide-steps';
 import { BIOMES, shrineSpots } from './shrine-spots';
 
 export const MOST_LEVEL = 10;
+/** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
+ * With about 20 XP a minute that is 3 minutes for the first and nearly 2 hours for the last. Whoever changes this has to keep everyone's share of their next level, as `keepShare` does. */
+const TAKES = [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] as const;
 /** The XP that it takes to get from this level to the next. */
-export const xpFor = (level: number) => 60 * level;
+export const xpFor = (level: number): number => TAKES[level - 1] ?? TAKES.at(-1)!;
 /** All the XP that it takes to get to a level from the start. */
-export const xpUpTo = (level: number) => 30 * level * (level - 1);
+export const xpUpTo = (level: number): number => { let sum = 0; for (let l = 1; l < level; l++) sum += xpFor(l); return sum; };
 /** What people do for it. */
 export type XpFor = 'gather' | 'harvest' | 'fight' | 'puzzle' | 'make';
 export const XP = {
@@ -61,12 +64,24 @@ function mineOf(adventure: Adventure, key: string): Mine {
   }
   return mine;
 }
-const LONGER = 'levels:longer';
-/** Once for each world: a level took 50 XP more than the one before, and now it takes 60. So everyone's XP grows as much, and whoever was ready for the next level, or halfway there, still is. */
+/** What TAKES was before: each level took 60 XP more than the one before. */
+const before = { takes: (level: number) => 60 * level, upTo: (level: number) => 30 * level * (level - 1) };
+/** As much XP now as this was then: as far on the way to the same level, also for levels that still wait for a shrine. */
+function sameShare(xp: number): number {
+  let level = 1;
+  while (level < MOST_LEVEL && xp >= before.upTo(level + 1)) level++;
+  const over = xp - before.upTo(level);
+  // A tiny bit more, because a share such as 59/60 may come out just below a whole number.
+  return xpUpTo(level) + (level < MOST_LEVEL ? Math.floor(over / before.takes(level) * xpFor(level) + 1e-6) : over);
+}
+/** Each once for each world, in this order, whenever levels began to take more. So whoever was ready for the next level, or halfway there, still is. The first is from when a level took 50 XP more than the one before. */
+const LONGER: readonly { readonly note: string; readonly now: (xp: number) => number }[] = [{ note: 'levels:longer', now: xp => Math.ceil(xp * 6 / 5) }, { note: 'levels:steeper', now: sameShare }];
 function keepShare(adventure: Adventure) {
-  if (adventure.recall(LONGER)) return;
-  adventure.remember(LONGER, true);
-  for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, Math.ceil(xp * 6 / 5)); }
+  for (const { note, now } of LONGER) {
+    if (adventure.recall(note)) continue;
+    adventure.remember(note, true);
+    for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, now(xp)); }
+  }
 }
 function save(adventure: Adventure, key: string, mine: Mine) {
   mine.savedAt = adventure.now;
@@ -188,14 +203,14 @@ export const levels: Feature = {
   },
   // These run after the features that give the items, so what was taken is already on its way back.
   used(adventure, player, { id, kind, state: { item, gone } }) {
-    if (kind === 'pickup' && gone && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
+    if (kind === 'pickup' && (gone || !adventure.things.has(id)) && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
     if (kind === 'gem_plant') gainHarvestXp(adventure, player, id);
   },
   /** { shrine }: they want to level up there. { xp }: from the test tools. */
   ask(adventure, player, { shrine, xp }) {
     if (adventure.testing && typeof xp === 'number' && Number.isInteger(xp) && xp > 0 && xp <= 1000) gainXp(adventure, player, xp, 'fight');
     const thing = typeof shrine === 'number' ? adventure.things.get(shrine) : undefined;
-    if (thing?.kind !== 'shrine' || Math.hypot(thing.x - player.x, thing.z - player.z) > REACH) return;
+    if (thing?.kind !== 'shrine' || Math.hypot(thing.x - player.x, thing.z - player.z) > REACH || !adventure.land.reaches(player, thing)) return;
     const key = adventure.key(player), mine = mineOf(adventure, key), level = levelWith(mine.used);
     if (mine.used.includes(nameOf(thing)) || level >= MOST_LEVEL || mine.xp < xpUpTo(level + 1)) return;
     mine.used.push(nameOf(thing));
