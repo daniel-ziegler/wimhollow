@@ -128,9 +128,7 @@
 #hud #bag .patchwork .tray .used:hover { background: #3f3a68; }
 .patchwork .tray .used svg { filter: grayscale(1); opacity: .45; }
 .patchwork .tray .used .count { color: #d5cfe8; }
-#hud #bag .patchwork .tray .new { background: var(--strap); animation: new-pocket 1.1s ease-in-out infinite alternate; }
-@keyframes new-pocket { to { box-shadow: 0 0 0 4px var(--button-top); } }
-@media (prefers-reduced-motion: reduce) { #hud #bag .patchwork .tray .new { animation: none; } }
+@keyframes first-patch { to { box-shadow: 0 0 0 4px var(--button-top); } }
 
 .patchwork .sum { grid-area: sum; overflow: auto; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--t2) transparent; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: .5rem; }
 /* It makes way for a tooltip, and waits a moment before it comes back, so that it doesn't flicker on the way from one patch to the next. */
@@ -224,14 +222,13 @@
 #hud #bag .patchwork .tray .gets { outline: 3px solid #ffe08a; outline-offset: -2px; opacity: 1; }
 /* The very first patch: its button breathes, and a hand shows where it goes. */
 .patchwork { position: relative; }
-#hud #bag .patchwork .tray .first { animation: new-pocket .9s ease-in-out infinite alternate; }
+#hud #bag .patchwork .tray .first { animation: first-patch .9s ease-in-out infinite alternate; }
 /* The first patch that needs a pendant's energy: it, its place and the pendant breathe together, in blue. */
 #hud #bag .patchwork .tray .powered { outline: 3px solid #3f9cf5; outline-offset: -2px; }
 .patchwork .powers { fill: none; stroke: #3f9cf5; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; animation: powers .9s ease-in-out infinite alternate; }
 .patchwork .powers .under { stroke: #e2f3ff; stroke-width: 12; stroke-opacity: .75; }
 @keyframes powers { to { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .patchwork .powers { animation: none; } }
-#hud #bag .patchwork .tray .new.later { animation: none; opacity: .5; }
 .patchwork .shows-how { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .patchwork .shows-how[hidden] { display: none; }
 .patchwork .shows-how > div { position: absolute; translate: -50% -50%; aspect-ratio: 1; }
