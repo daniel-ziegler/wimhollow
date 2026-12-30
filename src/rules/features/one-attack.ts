@@ -25,8 +25,7 @@ export const ATTACKS = {
     net: { name: 'Throws a net', tip: 'Stand still for it, then swing: every hit frees you sooner.', holds: imp => { imp.memory.rock = NEVER; } },
     rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
   },
-  mender: { heal: { name: 'Mends its friends', tip: 'It needs a hurt friend beside it. Two hurt ones for its ring. Any hit stops it.' } },
-  conkerer: { spring: { name: 'Rolls over you' }, pounce: { name: 'A conker rolls' } },
+  mender: { heal: { name: 'Mends its friends', tip: 'It needs a hurt friend beside it. Two hurt ones for its large heal. Any hit stops it, until the staff is down.' } },
   huffball: {
     sting: { name: 'Stings', holds: imp => { imp.memory.reaches = imp.memory.leaps = NEVER; } },
     hold: { name: 'Holds you with tentacles and drinks', tip: 'Dash just before they reach you, or swing three times to cut one.', holds: (imp, now) => { imp.memory.leaps = NEVER; soon(imp, 'reaches', now + 900); } },

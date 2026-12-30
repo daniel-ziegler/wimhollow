@@ -19,8 +19,10 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   thorn_sword: put(blade(GREEN), 29, 25, 62, 0.98) + dashes('M4 13H15M2 22H9M4 41C9 33 13 31 17 31'),
   // An arc that flies out.
   moonsliver: shape('M20 5C39 11 46 30 39 45 36 30 29 18 13 12 14 9 17 6 20 5Z', '#d8f4f1') + dashes('M5 23 13 29M5 36 17 38M17 21 24 27', TEAL),
-  // Someone who flies over in a high arc, and the blade that threw them.
-  greatsword: dashes('M38 33C39 13 27 4 16 9 10 12 8 18 8 23') + shape('M2 21H14L8 31Z', INK, 1) + `<circle cx="27" cy="12" r="7" fill="#8d62b8" stroke="${INK}" stroke-width="3"/>` + put(blade(GREEN), 26, 34, 58, 0.78) + dashes('M4 44H15'),
+  // Someone who tumbles over in a high arc, ears down, and the wooden blade that heaved them there.
+  greatsword: shape('M45 35C48 18 37 8 20 10L19 21C30 18 38 22 45 35Z', '#f7fff4', 2.4)
+    + put(shape('M-7.5-3.5-10.5-14-.5-8ZM7.5-3.5 10.5-14 .5-8Z', '#c9a2f0', 2.4) + `<circle r="9" fill="#a678d8" stroke="${INK}" stroke-width="2.6"/><path d="M-3.4-1V1M3.4-1V1" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>`, 17, 19, -128, 0.98)
+    + put(shape('M0-23 6-14V7H-6V-14Z', '#efbd6c', 2.6) + shape('M-9.5 6H9.5V11H-9.5Z', WOOD, 2.6) + shape('M-2.5 11H2.5V18H-2.5Z', '#fff6cf', 2.4), 25, 38.5, 74, 0.88),
   frostfang: dashes('M24 5A19 19 0 0 1 42 29M24 43A19 19 0 0 1 6 19', '#3c7fc0') + dashes('M31 41A19 19 0 0 0 38 37M17 7A19 19 0 0 0 10 11', '#3c7fc0') + put(blade('#a9dcf5'), 24, 24, 45, 0.88),
   harvest_sickle: put(shape('M-13 7C-15-9-2-18 13-13 3-11-5-4-6 7Z', STEEL) + shape('M-13 7H-6V19H-13Z', WOOD), 29, 21, 14) + dashes('M5 14C1 28 9 42 26 43M12 8 9 10'),
   // Two roots that close around something.

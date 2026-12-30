@@ -68,10 +68,10 @@ void main() {
   h = min(h - .3*up - .25*old, min(1. - abs(vCard.x), min(vCard.y + .8, 2.1 - vCard.y))/.15 - .1); heat(h, uSolid, vUnder);
 }`;
 
-/** Two young leaves with a bud of light, which shoot up where the slash was and fold again. */
+/** Two young leaves with a bud of light, which shoot up where the slash was and fold again. They have room on their card for when they shoot up too far. */
 export const SPROUT = /* glsl */`in vec2 vCard; in float vUnder; flat in vec3 vHow;
 void main() {
-  float old = vHow.y, g = min(1., old/.16)*(1. + .25*exp(-pow((old - .2)/.05, 2.)))*(1. - smoothstep(.72, 1., old)); if (g < .05) discard; vec2 p = (vCard + vec2(0., .62))/g, r = vec2(-1., 0.);
+  float old = vHow.y, g = min(1., old/.16)*(1. + .25*exp(-pow((old - .2)/.05, 2.)))*(1. - smoothstep(.72, 1., old)); if (g < .05) discard; vec2 p = (vCard + vec2(0., .62))*1.35/g, r = vec2(-1., 0.);
   for (int k = 0; k < 2; k++) { float side = k == 0 ? -1. : 1.; vec2 q = rot(side*(.62 + .2*fract(vHow.z*(2.3 + float(k)))))*p; float t = q.y/1.35; if (t > 0. && t < 1.) { float d = .36*sin(3.1416*pow(t, .8)) - abs(q.x); r = over(r, vec2(d, d < .09 ? .1 : abs(q.x) < .05 ? .3 : q.x*side > 0. ? .62 : .45)); } }
   float bud = .2 - length(p - vec2(0., 1.25)); r = over(r, vec2(bud, bud < .05 ? .5 : 1.)); float stem = min(.06 - abs(p.x), min(p.y, 1.15 - p.y)); if (r.x <= 0.) r = vec2(stem, .15);
   if (r.x <= 0.) discard; paint(r.y);
@@ -154,8 +154,8 @@ export class FlyingSlashes {
     return goes;
   }
 
-  /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. Returns whether it is all there is to see of it, without any air. */
-  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = []): boolean {
+  /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. loses: how much it leaves, 1 for as much as usual. Returns whether it is all there is to see of it, without any air. */
+  show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = [], loses = 1): boolean {
     if (rows.length < 2) return e === 'fire';
     let s = this.all.get(key);
     if (!s) { const mesh = new THREE.Mesh(strip(), this.paint(e)); mesh.frustumCulled = false; mesh.renderOrder = 8; this.all.set(key, s = { e, mesh, shown: true, came: 0, sparked: 0 }); (e === 'fire' ? this.fire.scene : this.group).add(mesh); }
@@ -176,7 +176,7 @@ export class FlyingSlashes {
     if (burns) { u.uCame!.value = came; u.uSolid!.value = 1; u.uAcross!.value = FLOWN.across; u.uInner!.value = FLOWN.inner; this.passes(key, rows, came, now); } else { u.uCame!.value = came; u.uWide!.value = broadest; u.uSolid!.value = Math.min(1, u.uSolid!.value * FLOWN.others * Math.min(1, 2 * (1 - over))); }
     if (this.kindles && over < 0.8) for (let i = 0; i < n; i += 3) { const { edge } = rows[Math.round(i * (rows.length - 1) / (n - 1))]!; this.kindles([e, ...also], edge.x, edge.z, 0.75); }
     // What it loses comes from anywhere along it but its very ends.
-    const each = EACH[e] / Math.max(0.01, dir === null ? RINGS.loses : FLOWN.drips);
+    const each = EACH[e] / Math.max(0.01, (dir === null ? RINGS.loses : FLOWN.drips) * loses);
     for (; s.came + each < came; s.came += each) {
       const { edge, inner } = rows[Math.floor((0.1 + 0.8 * Math.random()) * (rows.length - 1))]!; at.lerpVectors(edge, inner, Math.random()); const out = dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z); if (dir !== null) at.addScaledVector(back, came - s.came - each);
       this.loses(e, at, out); for (const other of also) if (Math.random() < EACH[e] / EACH[other]) this.loses(other, at, out);
@@ -219,7 +219,7 @@ export class FlyingSlashes {
     this.drops.push({ e: 'fire', x, y, z, vx: Math.sin(dir) * on + Math.cos(dir) * off, vy: 1 + 3.5 * Math.random(), vz: Math.cos(dir) * on - Math.sin(dir) * off, size: 0.07 + 0.06 * Math.random(), seed: Math.random() * 90, lies: -1, lasts: 0.22 + 0.3 * Math.random(), spark: true });
   }
   private loses(e: Element, at: THREE.Vector3, dir: number) { if (e === 'fire') this.drips(at, dir); else if (e === 'life') this.grows(at); this.leaves?.(e, at, dir); }
-  private grows({ x, z }: THREE.Vector3) { this.drops.push({ e: 'life', x, y: aboveYou(x, z) + 0.05, z, vx: 0, vy: 0, vz: 0, size: 0.17 + 0.09 * Math.random(), seed: Math.random() * 90, lies: 0, lasts: 0.8 + 0.5 * Math.random() }); }
+  private grows({ x, z }: THREE.Vector3) { this.drops.push({ e: 'life', x, y: aboveYou(x, z) + 0.05, z, vx: 0, vy: 0, vz: 0, size: 0.23 + 0.12 * Math.random(), seed: Math.random() * 90, lies: 0, lasts: 0.8 + 0.5 * Math.random() }); }
   private drips({ x, y, z }: THREE.Vector3, dir: number) {
     if (this.drops.length >= DROPS) this.drops.shift();
     const long = ++this.left % STAYS === 0, on = 1 + 2.5 * Math.random(), off = (Math.random() - 0.5) * 1.2, size = long ? 0.23 + 0.05 * Math.random() : 0.11 + 0.12 * Math.random();
