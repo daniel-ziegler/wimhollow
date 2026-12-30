@@ -1,5 +1,6 @@
 // Choosing a home for the Homeward Button: nobody can be stranded there or get past a closed way with it, the first choice is free and only once, and another one is paid once, at Ondalo's.
 import { expect, it } from 'vitest';
+import { westBy } from '../src/rules/moved';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { chosenHome, homeNear, HOMEWARD, isShutOff, MOVES } from '../src/rules/features/homeward';
 import { FEATURES } from '../src/rules/features';
@@ -31,7 +32,7 @@ it('is only where people can stand and walk to everything else, and never behind
   };
   const few = every(false);
   expect(few.length).toBeGreaterThan(100);
-  expect(homeNear(adventure, ada, fromMarket(0, 20), true)).toBe('closed');
+  expect(homeNear(adventure, ada, fromMarket(0, 20, westBy(map)), true)).toBe('closed');
   clearMist(adventure);
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   const homes = every(true);

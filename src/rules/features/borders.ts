@@ -40,6 +40,13 @@ function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
     const across = near.find(o => (o.x - at.x) * (one.x - at.x) + (o.z - at.z) * (one.z - at.z) < -2.5);
     gates.push(at); stones.push({ ...one, look: 'watcher' }); if (across) stones.push({ ...across, look: 'leaner' });
   }
+  // And at the far end of a bridge that no path leads to.
+  for (const { x, z, cos: c, sin: s, long } of wild!.decks ?? []) for (const side of [1, -1]) {
+    const end = (out: number, aside = 0): Spot => ({ x: Math.round((x + side * (long + out) * c + aside * s) * 100) / 100, z: Math.round((z - side * (long + out) * s + aside * c) * 100) / 100 }), at = end(2);
+    if (long <= 0 || hardness(hardGround(land, at.x, at.z)) <= hardness(hardGround(land, 2 * x - at.x, 2 * z - at.z)) || path(at.x, at.z) < 6) continue;
+    const [one, across] = [-1, 1].map(way => [2.2, 2.8, 3.4].flatMap(aside => [2, 2.8, 1.2, 3.6].map(out => end(out, way * aside))).find(fits));
+    if (one) stones.push({ ...one, look: 'watcher' }); if (across) stones.push({ ...across, look: 'leaner' });
+  }
   // The rest at uneven distances, a little off the line.
   for (const at of edge) {
     const own = noise(at.x / 7, at.z / 7, 911), x = Math.round((at.x + (own - 0.5) * 3) * 100) / 100, z = Math.round((at.z + (noise(at.x / 7, at.z / 7, 912) - 0.5) * 3) * 100) / 100;

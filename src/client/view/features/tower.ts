@@ -1,6 +1,6 @@
 // The end of the alpha, in the ruined market: the old lantern tower lights up, warm light runs out over the square, and spirits of the old people come back to it and wave. They stay for as long as the world does.
 import * as THREE from 'three';
-import { fromMarket, TOWER, towerSpot } from '../../../rules/market';
+import { fromMarket, TOWER, towerSpot } from '../../market-place';
 import { between as smooth, clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { SHINES, towerOf } from '../../tower';
@@ -87,7 +87,7 @@ class TowerScene implements Scene {
   private readonly lights = new Lights();
   private warmth: Warmth | null = null;
   private spirits: Spirit[] = [];
-  private readonly spot = towerSpot();
+  private get spot() { return towerSpot(); }
   /** When you saw it light up, or long ago. null: it is dark. */
   private litAt: number | null = null;
   private dark = false;

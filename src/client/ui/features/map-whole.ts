@@ -2,7 +2,7 @@
 // The live game's address never does, whatever was merged to it: there the map shows only what you have seen. It changes only what this browser draws, so nobody counts as having been anywhere.
 import type { Coast } from '../../../rules/coast';
 import { noise } from '../../../rules/forest';
-import { marketOf } from '../../../rules/market';
+import { marketOf } from '../../market-place';
 import { middleOfSquare, pastOf, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, mountainOf, onMountain } from '../../../rules/mountain';

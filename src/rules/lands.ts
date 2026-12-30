@@ -28,6 +28,7 @@ import { GAPS_FURTHER, withSolidRocks } from './solid-rocks';
 import { TO_FURTHER_HOLLOW, trailTo, withTrail } from './trail';
 import { withTraderBeach } from './trader-beach';
 import { withWholePonds } from './whole-ponds';
+import { withWiderField } from './wider-field';
 import { FURTHER_LEFT, withPondsMoved, withWaterfall } from './waterfall';
 import { withIntroTrail } from './intro-land';
 import { withMarket } from './market';
@@ -77,6 +78,8 @@ const riverWest = (dirt = WIDE_DIRT) => withCoast(beforeCoast(dirt), RIVER_WEST)
 const mantisAt = (spot: { x: number; z: number }, land: WorldMap): WorldMap => ({ ...land, mantis: { ...land.mantis!, ...spot } });
 /** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
 const divided = (deeper = false, drawn = false, up = withMountain) => mantisAt(FURTHER_IN, withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb))));
+
+const dividedWhole = () => withWholePonds(withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large')))));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
@@ -157,7 +160,9 @@ export const LANDS = {
   /** The same with the trader's beach shut off by a cliff, with a gate that opens from the beach. See trader-beach.ts. */
   'divided-7': () => withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large')))),
   /** The same with two ponds whole that ended in a straight line. See whole-ponds.ts. */
-  'divided-8': () => withWholePonds(withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large'))))),
+  'divided-8': () => dividedWhole(),
+  /** The same with a field nearly twice as large on the start plateau, everything west of it further off, and a third bridge out of the start. See wider-field.ts. */
+  'divided-9': () => withWiderField(dividedWhole()),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
   /** The same with a few trees and a pond, for ?test=craft. */

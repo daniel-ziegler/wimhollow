@@ -6,7 +6,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Thing } from '../src/rules/things';
 import { goalPlaces, landWithDoorsOpen, marketStops, type Spot } from './goal-places';
 
-const land = landWithDoorsOpen(LANDS[WORLDS.divided]()), places = goalPlaces(land), stops = marketStops(), ahead = waysAhead(WORLDS.divided);
+const land = landWithDoorsOpen(LANDS[WORLDS.divided]()), places = goalPlaces(land), stops = marketStops(land.map), ahead = waysAhead(WORLDS.divided);
 const find = (from: Spot, to: Spot, known: readonly Way[] = []) => { const route = new Route(land, from, to, known); while (!route.found) route.search(50); return route; };
 const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Whether someone can stand there, or right beside it, because people slide past what they graze. */
