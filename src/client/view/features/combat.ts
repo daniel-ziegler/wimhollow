@@ -1,4 +1,5 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
+import { snapOf } from './snaps';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
@@ -64,6 +65,7 @@ import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
 import { hex, LOOK, type Element } from '../../pack/look';
 import { fourOf, looseOnly } from '../../makings/mix';
 import { TINTS, tintOf, wind } from '../wind/looks';
+import { tinted } from '../wind/burst';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -201,18 +203,19 @@ class Foe {
     const { sway, hop: high0, lasts } = reactsOf(imp.kind), hop = high0 * softOf(imp), up = hop ? hop * Math.sin(Math.PI * clamp((now - this.movedAt) / 1000 / (0.3 * lasts || 1))) : 0;
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
-    const far = Math.hypot(tilt.x, tilt.z);
+    const far = Math.hypot(tilt.x, tilt.z), snap = imp.state === 'dead' ? null : snapOf(imp.id, now);
     // How it holds itself comes on slowly, so that nothing jumps when it begins to attack.
     const holds = imp.rank ? postureOf(imp, now) : null;
     if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
     const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x, up + bounce, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x + (snap ? Math.sin(snap.dir) * snap.far : 0), up + bounce, imp.z + (snap ? Math.cos(snap.dir) * snap.far : 0)), Math.atan2(tilt.x, tilt.z), far);
     if (this.leant) tip(matrix, imp.facing, this.leant);
+    if (snap) tip(matrix, snap.dir, snap.lean);
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
@@ -1350,9 +1353,12 @@ class CombatScene implements Scene {
       case 'tired': case 'sprout': bits.throw('dust', 6, h.x, h.z, 0, Math.PI, 1.9, DUST); break;
       case 'bit': case 'fell': case 'woke': {
         const at = this.game.people.get(h.who)?.shown;
-        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32, now);
-        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7, now);
-        if (at) bits.throw('petal', h.t === 'woke' ? 12 : 13, at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
+        // A blow that takes a lot looks like it: from 25 on up to twice as large at 85.
+        const hard = h.t === 'woke' ? 0 : clamp(((h.did ?? 0) - 25) / 60);
+        if (h.t !== 'woke' && h.who === this.game.you) this.jolt(h.dir, 0.32 * (1 + 0.8 * hard), now);
+        if (at && h.t !== 'woke') this.star(at.x - Math.sin(h.dir) * 0.25, 0.75, at.z - Math.cos(h.dir) * 0.25, 0.7 * (1 + hard), now);
+        if (at && h.t !== 'woke' && hard > 0.2) { airOf(this.game).ring({ x: at.x, z: at.z, far: 1 + 0.9 * hard, at: now, ends: now + 200, from: 0.3, tint: tinted([0xfffaf0, 0xf0c79a]) }); bits.throw('dust', Math.round(8 * hard), at.x, at.z, h.dir, 1.2, 3.4, DUST); }
+        if (at) bits.throw('petal', h.t === 'woke' ? 12 : Math.round(13 * (1 + hard)), at.x, at.z, h.t === 'woke' ? 0 : h.dir, h.t === 'woke' ? Math.PI : 0.9, h.t === 'woke' ? 2.4 : 3.6, h.t === 'woke' ? FRESH : WARM);
         break;
       }
       case 'tuft': {

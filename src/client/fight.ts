@@ -146,7 +146,7 @@ export type Happening =
   | { t: 'struck'; by: number; what: Matter; x: number; z: number; weapon: WeaponName }
   /** Something heavy comes down on the ground. weight: 1 for the whole boss. */
   | { t: 'drop'; x: number; z: number; weight: number }
-  | { t: 'bit' | 'fell'; who: number; dir: number }
+  | { t: 'bit' | 'fell'; who: number; dir: number; /** How much it took. */ did?: number }
   | { t: 'woke'; who: number }
   /** A thrown weapon is back in the hand. */
   | { t: 'caught'; by: number; x: number; z: number }
@@ -408,7 +408,7 @@ export class Fight {
       this.hurts.set(who, { at: now, dir: num(m.dir) });
       if (who === you) { this.health = health; this.safeUntil = now + HERO.safe; if (!this.pairs) this.wish = null; /* The second slash of a pair still comes. */ this.stop = { left: OUCH, imps: [] }; }
       if (!health) { this.down.add(who); this.fell.set(who, now); }
-      this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir) });
+      this.news_.push({ t: health ? 'bit' : 'fell', who, dir: num(m.dir), did: num(m.did) });
     } else if ('drained' in m) {
       const who = num(m.drained), health = num(m.health);
       if (who === you) this.health = health;
