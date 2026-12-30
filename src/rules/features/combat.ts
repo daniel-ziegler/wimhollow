@@ -52,9 +52,7 @@ export interface Weapon {
   line?: number;
   /** Whoever is at least this part of the weapon's own reach away is hit by the tip, which does so many times the damage. */
   tip?: { from: number; harder: number };
-  /** With this, only someone who holds the button, or presses again within so many milliseconds, goes on with the combo. Any slower press is the first move again. */
-  hurry?: number;
-  /** So many milliseconds have to pass from the beginning of any move until the first one can begin again. Going on with the combo needs no such wait. */
+  /** So many milliseconds have to pass from the beginning of any move until the first one can begin again. Going on with the combo needs no such wait, see `chainOf`. */
   pause?: number;
   /** The combo, one after another. time: until the next can begin. contact: when it lands. stagger: how far it brings a foe with a stagger bar toward falling. Imps have none. push: about 6.5 for each tile.
    * reach and arc: instead of the weapon's own. charges: the server follows the blow until it lands and hits one after the other. Quick cuts without it are decided as they land too, all at once.
@@ -73,8 +71,7 @@ export const WEAPONS = {
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
   /** Players see it as the Wooden Sword. */
-  // The first slash is over at once, and clicks at a calm pace, slower than about four and a half a second, repeat it, good for hitting something at the right moment. Because of its pause that does only about half as much harm in the same time as the combo.
-  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, hurry: 220, pause: 600, moves: [
+  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, pause: 600, moves: [
     { time: 330, contact: 145, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
     { time: 345, contact: 168, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
     { time: 860, contact: 400, damage: 16, stagger: 24, push: 5.25, pull: 0.3, reach: 1.69, charges: true },
@@ -108,7 +105,7 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, hurry: 450, pause: 760, moves: [
+  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, pause: 760, moves: [
     { time: 495, contact: 190, damage: 13.5, stagger: 11, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 350, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
@@ -156,7 +153,7 @@ export const WEAPONS = {
     { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
   ] },
   /** Two quick slashes, a breath, two more, and then it flies out, comes back, and hits both ways. How it flies is THROW in shield.ts, and the next strike waits until it is caught. */
-  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, hurry: 450, pause: 670, moves: [
+  silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
     { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
     { time: 670, contact: 127, damage: 7, stagger: 8, push: 1.2, pull: 0.15 },
     { time: 240, contact: 138, damage: 7, stagger: 8, push: 1.2, pull: 0.15, leads: true },
@@ -200,9 +197,16 @@ export const HERO = {
   /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: FALLS, safeAwake: REVIVE.land * 1000 + CALM,
-  /** The combo goes on if the next press comes this soon after the last could end, or this soon after a dash. Without a dash it is short, so that only quick clicks go on with it. */
-  chain: 230, dashed: 350,
+  /** A combo goes on at least this soon after a dash, or longer if `chainOf` says so. */
+  dashed: 350,
 } as const;
+/** When a combo goes on, the same for every weapon. part: once the next hit could come, people have this part of the weapon's usual time between two hits to press. Whoever is slower begins the combo again. least: never less than this, in milliseconds. */
+export const COMBO = { part: 0.75, least: 230 };
+/** How long that is for this weapon, in milliseconds. quick: how fast they swing with all that they wear, but not what quickens a single swing, such as a dash. The browser decides by it, and the server allows for messages that come late. */
+export function chainOf(name: WeaponName, quick = 1): number {
+  const { moves }: Weapon = WEAPONS[name];
+  return Math.max(COMBO.least, COMBO.part * moves.reduce((sum, move) => sum + move.time, 0) / moves.length / quick);
+}
 /** The Bluebell: how far a friend may be, in tiles, and what all Bluebells around someone come to at most. */
 export const SHELTER = { reach: 4, most: 0.3 } as const;
 const TUFT = { chance: 0.2, certain: 5 };
@@ -532,12 +536,12 @@ class Fight {
     if (blow?.quick) this.strike(player, blow.dir, now, blow.weapon, blow.move, (blow.to && this.by(player, blow.to)) || undefined);
     if (blow?.sweep?.met.size && blow.sweep.stood) this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move, blow.sweep.stood, blow.power, blow.sweep, blow.sweep.was + ONE_BY_ONE.near);
     // The browser says whether it was soon enough, so this only has to be no stricter.
-    const goesOn = hero.move >= 0 && hero.move < WEAPONS[hero.weapon].moves.length && now <= hero.free + HERO.chain + FINALE.waits + LATE;
-    hero.kept = goesOn ? { weapon: hero.weapon, move: hero.move, finale: hero.finale, until: now + DASHED + LATE } : hero.kept && now <= hero.kept.until ? { ...hero.kept, until: now + DASHED + LATE } : null;
+    const chain = chainOf(hero.weapon, hero.quick), goesOn = hero.move >= 0 && hero.move < WEAPONS[hero.weapon].moves.length && now <= hero.free + chain + FINALE.waits + LATE;
+    hero.kept = goesOn ? { weapon: hero.weapon, move: hero.move, finale: hero.finale, until: now + DASHED + chain + LATE } : hero.kept && now <= hero.kept.until ? { ...hero.kept, until: now + DASHED + chain + LATE } : null;
     hero.move = -1; hero.free = Math.min(hero.free, now); hero.again = Math.min(hero.again, now); this.settle(hero); hero.flurry = []; hero.leaps = now + DASHED;
   }
 
-  /** first: they pressed too late for the combo to go on. The browser decides that, see `hurry` and HERO.chain, so that uneven messages don't, and this only has to be no stricter. on: it goes on after a dash, see Kept. flows: they pressed while they still dashed, see OPENER in way-numbers.ts. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
+  /** first: they pressed too late for the combo to go on. The browser decides that, see `chainOf`, so that uneven messages don't, and this only has to be no stricter. on: it goes on after a dash, see Kept. flows: they pressed while they still dashed, see OPENER in way-numbers.ts. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
   punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, answers = false, on = false, flows = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(player, hero, now); hero.ahead = true; }
@@ -546,7 +550,7 @@ class Fight {
     if (hero.downUntil || now < hero.free - 120 || lacksQuiver(wornBy(adventure, player)) || EMPTY_HANDED.has(player) || (isAway(adventure, player) && !CATCHES.now(adventure, player))) return;
     // Out of the block it goes at once, and after a clean one straight to the last blow.
     const slot = shieldSlot(wornBy(adventure, player)), raised = isRaised(adventure, player), answer = answers && slot === 'weapon' && now < hero.answers;
-    const last = weapon.moves.length - 1, opens = out && hero.opens && !answer, kept = on && !answer && !opens && hero.kept?.weapon === name && now <= hero.kept.until ? hero.kept : null, was = kept ?? hero, goesOn = kept !== null || !answer && !opens && !first && now <= hero.free + HERO.chain + LATE + (hero.finale && hero.finale < hero.finales ? FINALE.waits : 0), finale = goesOn ? nextFinale(was.move === last, was.finale, hero.finales) : 0;
+    const last = weapon.moves.length - 1, opens = out && hero.opens && !answer, kept = on && !answer && !opens && hero.kept?.weapon === name && now <= hero.kept.until ? hero.kept : null, was = kept ?? hero, goesOn = kept !== null || !answer && !opens && !first && now <= hero.free + chainOf(name, hero.quick) + LATE + (hero.finale && hero.finale < hero.finales ? FINALE.waits : 0), finale = goesOn ? nextFinale(was.move === last, was.finale, hero.finales) : 0;
     const next = answer || opens ? last : finale ? was.move : goesOn ? (was.move + 1) % weapon.moves.length : 0;
     if (!next && !finale && now < hero.again - 120) return;
     if (answer) hero.answers = 0;
