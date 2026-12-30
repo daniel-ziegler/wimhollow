@@ -87,8 +87,16 @@ export function crowdText({ foes, still, apart, boss, only, half }: Crowd): stri
   return [...(all.length || boss ? all : ['none']), ...(boss ? [boss] : []), ...(only ? [`only.${only.of}.${only.attack}`] : []), ...(half && boss === 'wartlock' ? ['half'] : []), ...(still ? ['still'] : []), ...(apart ? ['apart'] : [])].join(',');
 }
 
+/** The main hands with a blade or a head, which a patch's Fireball and knives come off. */
+const THROWN_BY = ['moonsliver', 'thorn_sword', 'harvest_sickle', 'acorn_maul', 'bellringer', 'greatsword', 'frostfang', 'edelweiss_spear', 'storm_staff', 'cloud_staff'] as const satisfies readonly ItemId[];
+type ThrowsId = `throws_${(typeof THROWN_BY)[number]}`;
+/** The same few patches around each of them: every 4th hit throws a Fireball and three knives. Picking another one of them keeps the patches, see sewnFor(). */
+const THROWS = Object.fromEntries(THROWN_BY.map(weapon => [`throws_${weapon}`, { name: 'Every 4th hit throws', pieces: [[weapon, 0, weapon === 'acorn_maul' || weapon === 'bellringer' ? 0 : 1, 0], ['blue_pendant', 2, 4, 3], ['leather_boots', 4, 0, 1], ['woodpecker', 4, 5, 3], ['domino', 4, 3, 2], ['fireball_patch', 3, 4, 0], ['knife_patch', 3, 3, 0], ['bead_string', 1, 2, 0], ['glass_bead', 2, 3, 1]] }])) as unknown as { readonly [I in ThrowsId]: { readonly name: string; readonly pieces: readonly Row[] } };
+export const isThrows = (id: string | null | undefined): id is ThrowsId => !!id && Object.hasOwn(THROWS, id);
+
 /** Whole boards to try with one click, for patches that work in ways the four places between gear can't show. The gear is part of them. */
 const SEWN = {
+  ...THROWS,
   suns: { name: 'Suns on patches', pieces: [['moonsliver', 4, 4, 2], ['yellow_pendant', 4, 3, 0], ['leather_boots', 2, 0, 2], ['fire_patch', 5, 6, 2], ['ladybird', 5, 5, 2], ['sun_button', 5, 4, 0], ['mosquito', 3, 4, 0], ['sun_button', 5, 3, 1], ['sunflower', 6, 3, 1]] },
   roomy: { name: 'Room for more patches', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['mosquito', 2, 2, 0]], room: [[2, 3], [2, 4], [3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [3, 5], [5, 2], [6, 2], [5, 4], [6, 4]] },
   keen: { name: 'Simple ones', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 2, 0, 0], ['leather_boots', 5, 3, 0], ['fire_patch', 3, 5, 3], ['mosquito', 2, 2, 0], ['lucky_penny', 2, 3, 0], ['dragonfly', 5, 1, 3], ['pocket_watch', 0, 0, 0]] },
@@ -216,6 +224,11 @@ export const sewnName = (id: SewnId): string => SEWN[id].name;
 export function sewnFeel(id: SewnId): Feel {
   const of = (slot: WearSlot) => rowsNow(SEWN[id].pieces).find(([item]) => wornIn(item) === slot)?.[0] ?? null;
   return feelOf({ weapon: of('weapon'), offhand: of('offhand'), pendant: of('pendant'), boots: of('boots'), joints: {}, board: id })!;
+}
+/** Another main hand with the same patches around it, where there is a board for that. */
+export function sewnFor(feel: Feel): Feel {
+  const id = `throws_${feel.weapon}`;
+  return isThrows(feel.board) && isThrows(id) ? unsewn({ ...feel, board: id }) : feel;
 }
 /** The same without its board, if somebody chose other gear or patches since. */
 export function unsewn(feel: Feel): Feel {
