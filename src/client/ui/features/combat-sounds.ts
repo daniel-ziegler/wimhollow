@@ -128,6 +128,20 @@ export class FightSounds {
     };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
+    // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
+    if ('kind' in h && h.kind === 'drizzlepot') {
+      const gulp = (when: number, deep: number, loud: number) => { tone(when, 0.16, 130 * deep, 420 * deep, loud, 'sine'); hiss(when + 0.05, 0.14, 500, 1300, loud * 0.5, 0.03); };
+      switch (h.t) {
+        case 'swell': gulp(t, 1.2 * p, 0.16); return;
+        case 'toot': hiss(t, 0.6, 2400, 1100, 0.3, 0.06); return;
+        case 'brace': [0.3, 0.6, 0.9].forEach((d, i) => gulp(t + d, 0.62 + i * 0.16, 0.5)); hiss(t, 1.4, 250, 1500, 0.4, 1.1); tone(t + 1.32, 0.3, 120, 42, 0.8); return;
+        case 'wind': gulp(t, 0.7 * p, 0.4); hiss(t + 0.1, 0.75, 400, 2600, 0.3, 0.65); return;
+        case 'blow': hiss(t, 0.7, 3200, 900, 0.95, 0.01); hiss(t, 0.65, 700, 300, 0.6, 0.02); tone(t, 0.25, 160, 55, 0.6); return;
+        case 'snarl': gulp(t, 0.6 * p, 0.45); gulp(t + 0.22, 0.75 * p, 0.45); return;
+        case 'crouch': [0, 0.22, 0.42, 0.58, 0.7].forEach((d, i) => gulp(t + d, 0.55 + i * 0.12, 0.35)); return;
+        case 'snap': hiss(t, 0.5, 2600, 500, 1, 0.005); tone(t, 0.35, 150, 40, 1); return;
+      }
+    }
     switch (h.t) {
       case 'pulse': {
         // Only a staff with life in it sings.

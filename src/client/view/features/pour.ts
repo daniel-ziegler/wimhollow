@@ -12,7 +12,7 @@ float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)))*43758.5453); }
 /** Goes around without a seam: n cells around, any number along. */
 float round2(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); float a = mod(i.x, n), b = mod(i.x + 1., n); return mix(mix(h2(vec2(a, i.y)), h2(vec2(b, i.y)), f.x), mix(h2(vec2(a, i.y + 1.)), h2(vec2(b, i.y + 1.)), f.x), f.y); }`;
 /** Where it is at t, and which way it runs. */
-const WAY = /* glsl */`uniform vec3 uA, uB; uniform float uRise;
+const WAY = /* glsl */`uniform vec3 uA, uB; uniform float uRise, uFat;
 vec3 way(float t) { vec3 p = mix(uA, uB, t); p.y += uRise*4.*t*(1. - t); return p; }`;
 
 function tubeShape() {
@@ -28,7 +28,7 @@ void main() {
   float t = position.x, a = position.y*6.2831853, s = t*uLong;
   vec3 p = way(t), ahead = normalize(way(t + .01) - way(t - .01)), side = normalize(cross(ahead, vec3(0., 1., 0.))), up = cross(side, ahead);
   // Swells run down along it, and it gets wider and rougher the further it falls.
-  float r = mix(${THIN}, ${THICK}, t*t*.6 + t*.4)*(1. + .17*sin(s*5.5 - uTime*${(FAST * 5.5).toFixed(1)}) + (.25 + .75*t)*(round2(vec2(position.y*5., s*2.2 - uTime*${(FAST * 2.2).toFixed(1)}), 5.) - .5));
+  float r = mix(${THIN}, ${THICK}, t*t*.6 + t*.4)*(1. + .17*sin(s*5.5 - uTime*${(FAST * 5.5).toFixed(1)}) + (.25 + .75*t)*(round2(vec2(position.y*5., s*2.2 - uTime*${(FAST * 2.2).toFixed(1)}), 5.) - .5))*uFat;
   vN = side*cos(a) + up*sin(a); vP = vec2(position.y, t);
   gl_Position = projectionMatrix*modelViewMatrix*vec4(p + vN*r, 1.);
 }`;
@@ -80,7 +80,7 @@ void main() {
 const SHADE_VERTEX = /* glsl */`${WAY} varying vec2 vP;
 void main() { float t = position.x, s = position.y*2. - 1.; vec3 p = mix(uA, uB, t), w = normalize(cross(vec3(uB.x - uA.x, 0., uB.z - uA.z), vec3(0., 1., 0.))); vP = vec2(t, s); float high = way(t).y;
   // It falls away from the light, further the higher the water is.
-  gl_Position = projectionMatrix*modelViewMatrix*vec4(p.x + w.x*s*.24 + high*.16, .035, p.z + w.z*s*.24 - high*.1, 1.); }`;
+  gl_Position = projectionMatrix*modelViewMatrix*vec4(p.x + w.x*s*.24*uFat + high*.16, .035, p.z + w.z*s*.24*uFat - high*.1, 1.); }`;
 const SHADE_FRAGMENT = /* glsl */`uniform float uHead, uTail; varying vec2 vP;
 void main() { float a = (1. - smoothstep(.35, 1., abs(vP.y)))*step(uTail, vP.x)*step(vP.x, uHead); gl_FragColor = vec4(.10, .16, .28, a*.3); }`;
 
@@ -89,7 +89,7 @@ let made: ReturnType<typeof shapes> | null = null;
 
 export class Pour {
   readonly group = new THREE.Group();
-  private readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uRise: { value: 1 }, uTime: { value: 0 }, uLong: { value: 1 }, uHead: { value: 0 }, uTail: { value: 0 }, uShow: { value: 0 }, uBig: { value: 1 } };
+  private readonly u = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uRise: { value: 1 }, uTime: { value: 0 }, uLong: { value: 1 }, uHead: { value: 0 }, uTail: { value: 0 }, uShow: { value: 0 }, uBig: { value: 1 }, uFat: { value: 1 } };
   private readonly crown: THREE.Mesh; private readonly paints: THREE.ShaderMaterial[];
   private head = 0; private ends = -1;
   constructor() {
@@ -102,17 +102,24 @@ export class Pour {
   get lands() { return this.head >= 1 && (this.ends < 0 || this.ends < ENDS); }
   /** Lets go of the mouth: what is in the air still comes down. */
   stop() { if (this.ends < 0) this.ends = 0; }
-  /** from: the mouth. to: on the ground. head: how much of the way it has come. Returns false once nothing is left of it. */
-  frame(seconds: number, from: THREE.Vector3 | null, to: { x: number; y: number; z: number }, head: number, big: number): boolean {
+  /** from: the mouth. to: on the ground. head: how much of the way it has come. rise: how much higher than its ends the middle is, if not as usual. fat: how many times as thick. tail: how much of the way its end has come, for water that is thrown and doesn't run on. Returns false once nothing is left of it. */
+  frame(seconds: number, from: THREE.Vector3 | null, to: { x: number; y: number; z: number }, head: number, big: number, { rise, fat = 1, tail: own }: { rise?: number; fat?: number; tail?: number } = {}): boolean {
     const { u } = this;
     if (from && this.ends < 0) u.uA.value.copy(from);
     u.uB.value.set(to.x, to.y, to.z); this.head = Math.max(this.head, head);
     if (this.ends >= 0) this.ends += seconds;
-    const gap = Math.max(0.3, Math.hypot(to.x - u.uA.value.x, to.z - u.uA.value.z)), tail = this.ends < 0 ? -0.2 : clamp(this.ends / ENDS) * 1.2;
-    u.uTime.value += seconds; u.uRise.value = RISES + STEEP * gap; u.uLong.value = Math.hypot(gap, u.uA.value.y) + u.uRise.value; u.uHead.value = this.head >= 1 ? 1.2 : this.head; u.uTail.value = tail; u.uBig.value = big;
+    const gap = Math.max(0.3, Math.hypot(to.x - u.uA.value.x, to.z - u.uA.value.z)), tail = own !== undefined && this.ends < 0 ? own : this.ends < 0 ? -0.2 : clamp(this.ends / ENDS) * 1.2;
+    u.uTime.value += seconds; u.uFat.value = fat; u.uRise.value = rise ?? RISES + STEEP * gap; u.uLong.value = Math.hypot(gap, u.uA.value.y) + u.uRise.value; u.uHead.value = this.head >= 1 ? 1.2 : this.head; u.uTail.value = tail; u.uBig.value = big;
     this.crown.position.set(to.x, to.y, to.z); u.uShow.value = clamp(u.uShow.value + seconds * (this.lands ? 12 : -7));
     this.group.visible = this.head > 0;
     return this.ends < ENDS + 0.2;
+  }
+  /** Only the crown, once and as large as this: water that bursts up all around a spot. age: in seconds. Returns false once it is over. */
+  bursts(age: number, at: { x: number; z: number }, wide: number): boolean {
+    const { u } = this, big = wide / 0.84;
+    u.uTime.value = Math.min(age, 0.42); u.uHead.value = u.uTail.value = -9; u.uShow.value = 1; u.uBig.value = big;
+    this.crown.position.set(at.x, 0.05, at.z); this.group.visible = age < 0.42;
+    return this.group.visible;
   }
   free() { for (const p of this.paints) p.dispose(); }
 }
