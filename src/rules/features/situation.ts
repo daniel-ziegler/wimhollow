@@ -18,6 +18,7 @@ import { attackOf, holdBack, isGiant, showOnly, type GiantId, type OneAttack } f
 import { bossesOf, callBoss, sendBossesOff } from './bosses';
 import { fullHealth, kindOf } from './kinds';
 import { endToad, halveToad, toadOf, wakeToad } from './toad';
+import { setLinked } from './first-energy';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
 const AGAIN_MS = 2500;
@@ -85,6 +86,7 @@ export class Situation {
     if (adventure.gear && worn.length) has.needle = 1;
     adventure.give(player, has);
     freely.add(adventure);
+    if (adventure.land.map.empty && worn.length) setLinked(adventure, player, asked.get('first') === null);
     // As it is right after the first giant: two pockets, and nothing on them.
     if (asked.get('first') !== null) wearAll(adventure, player, Object.fromEntries(worn.map(item => [wornIn(item), item])));
     else if (adventure.gear && worn.length) {

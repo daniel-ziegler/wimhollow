@@ -14,6 +14,8 @@ export const FIRST_PATCH = 'ladybird' satisfies RecipeId;
 export const WITH_NEEDLE: readonly RecipeId[] = [FIRST_PATCH, 'cloth_heart'];
 /** Energy begins with a pendant, and those come from bosses: the blue one from the Wartlock and the yellow one from the Bellwether. Whatever is of no use without one (`needsPendant` in patchwork.ts) waits until the group knows either of them. */
 export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant'];
+/** Someone's first pendant brings them these two patches right away, whatever steps of patch-order.ts are open, so that people see what its energy is for. In a playtest nobody knew. Each works alone between any gear and the pendant, and the special part of each is dropped by a boss to everyone: the Ember by the Wartlock, who also guards the pendant, and the Living Thread by the Seamantis before it. */
+export const WITH_PENDANT = ['fireball_patch', 'healing_patch'] as const satisfies readonly RecipeId[];
 /** For planters with a frame, see planters.ts. */
 const TRINKET_RECIPES: readonly RecipeId[] = ['reed_cloth', 'sun_catcher', 'moonlight', 'butterfly', 'falling_star', 'tortoise', 'scarecrow', 'giant_melon'];
 /** Whatever can be cooked, whichever of them someone picks first. Gem fruit is no food. */
