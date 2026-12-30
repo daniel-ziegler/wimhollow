@@ -22,9 +22,6 @@ import { AMOUNTS, placeOf, share } from './area-mix';
 import { isOut, upThere } from './gathering-wide';
 import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
 import { gainXp, XP } from './levels';
-import { FIND_TEACHES, KNACK } from '../professions';
-import { hasKnack } from './skills';
-import { found } from './found';
 
 /** How often a page of a recipe lies beside a wild plant, until all pages of that place are found. */
 const PAGE = 0.08;
@@ -119,8 +116,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   if (sickle) tellReap(adventure, player, sickle, plant, [plant], swung);
   adventure.remove(plant);
   if (plant.kind === LAST) adventure.remember(LAST_NOTE, [[plant.x, plant.z], ...lastPicked(adventure)].slice(0, SPARE.many));
-  adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) + (hasKnack(adventure, player, 'ghost_hands') ? KNACK.extra : 0) }), [seed]: 1 + Number(adventure.random() < extra) + (hasKnack(adventure, player, 'seed_pockets') ? KNACK.extra : 0) });
-  found(adventure, player, crop, FIND_TEACHES.plant);
+  adventure.give(player, { ...underMoon(adventure, player, { [fruit]: WILD.fruit + more + Number(givesMore(adventure, player)) }), [seed]: 1 + Number(adventure.random() < extra) });
   justFound(adventure, player, fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain', player))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest', player);

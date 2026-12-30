@@ -1,11 +1,9 @@
 // The window of a profession: its level, and the two knacks at each big jump, of which you pick one. A click on a level at the top of the bag opens it. The rules are in rules/features/knacks.ts.
 import type { KnackNews } from '../../../rules/features/knacks';
-import type { SkillNews } from '../../../rules/features/skills';
 import { BIG, CRAFTS, FROM, isCraft, isKnack, KNACKS, knacksAt, levelAt, smallsText, SWAP, titleOf, type Craft } from '../../../rules/professions';
 import { learned, picked } from '../../skills';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
-import { hearSkill } from '../skill-up';
 import './knacks.css';
 import type { StartScreen } from './screen';
 
@@ -51,6 +49,6 @@ export const knacks: StartScreen = app => {
   }, true);
   return {
     welcome() { picked.clear(); show(null); },
-    news(news) { if ('learned' in (news as object)) { hearSkill(news as unknown as SkillNews); draw(); return; } const now = news as unknown as KnackNews; picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); draw(); cookbook.heard(); },
+    news(news) { const now = news as unknown as KnackNews; picked.clear(); for (const id of now.picked) if (isKnack(id)) picked.add(id); draw(); cookbook.heard(); },
   };
 };

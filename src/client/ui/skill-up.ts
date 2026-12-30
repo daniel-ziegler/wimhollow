@@ -2,7 +2,7 @@
 import { hands } from '../hands';
 import { BIG, bringsAt, CRAFTS, isBigJump, levelAt, titleOf } from '../../rules/professions';
 import { menus } from './menus-on';
-import type { SkillNews } from '../../rules/features/skills';
+import type { Learning, SkillNews } from '../../rules/features/skills';
 import { learned } from '../skills';
 import { cookbook } from './cooking-page';
 import { moments } from './moments';

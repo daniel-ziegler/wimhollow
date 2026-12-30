@@ -312,11 +312,9 @@ export const map: StartScreen = app => {
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
-      // Finds show only around you, on the big map too.
-      if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss || place.go ? 1.1 : place.small ? 0.6 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }

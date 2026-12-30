@@ -16,7 +16,6 @@ import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import { cookStageOf, smellsSoup } from '../../cook';
 import { farmMarks, hasWonHere } from '../../goals';
-import { findsNear } from '../../finds-near';
 import type { Game } from '../../game';
 import { HOME } from '../../home';
 import { hasUsed, shrineFor } from '../../levels';
@@ -34,8 +33,6 @@ export interface MapPlace {
   line?: string;
   /** A bigger icon. */
   boss?: true;
-  /** A smaller icon, for what there is a lot of. */
-  small?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
   /** Also where nobody has been yet. */
@@ -117,6 +114,5 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
   game => stones(game, false),
-  game => findsNear(game).map(({ x, z, name, hidden }) => ({ x, z, name, icon: hidden ? 'cache' as const : 'sprig' as const, small: true as const, unseen: true as const })),
 ];
 export const placesOn = (game: Game): MapPlace[] => PLACES.flatMap(of => of(game));

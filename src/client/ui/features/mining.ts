@@ -45,7 +45,7 @@ export const mining: StartScreen = app => {
   window.addEventListener('blur', () => { key = false; rocks.letGoOfAll(); });
 
   return {
-    news(news) { if ('learned' in (news as object)) hearSkill(news as unknown as SkillNews); },
+    news(news) { if ('learned' in (news as object)) hearSkill('mining', news as SkillNews); },
     offer(): Offer | null {
       const near = rocks.closest;
       if (!near || danger()) return null;
