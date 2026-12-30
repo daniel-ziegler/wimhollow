@@ -108,7 +108,7 @@ export const SPLIT = { on: 1, anew: 0.25, warns: 0.6 };
 export const CIRCLE = { follows: 0.9 };
 /** What it does to a group, on trial in the lab (?test=wartlock-crowd) and off in the game. from: for so many people. One or two people always get the fight as it was.
  * pause: how long it rests between attacks, compared with before. stuns: how much bigger its stun bar is. harm: how much more its blows hurt. every: after so many other attacks comes one of these three. */
-export const CROWD = { on: false, from: 3, pause: 0.6, stuns: 1.6, harm: 1.15, every: 2 };
+export const CROWD: { on: boolean; from: number; pause: number; stuns: number; harm: number; every: number; /** Set by a button of the lab: it does this one next, as soon as it is done with what it does. */ next: 'lob' | 'great' | 'hunt' | null } = { next: null, on: false, from: 3, pause: 0.6, stuns: 1.6, harm: 1.15, every: 2 };
 /** Fire for everyone: a circle follows each person, and stops when it `throws`. A fireball comes down in each after `falls`, and the ground burns for `burns`. So people have to stay apart, or they stand in each other's. It throws `times`, and `more` below half its health, with `again` between a landing and the next circles. Below half its health its staff also does it once by itself while the claw goes on, `alone` seconds after the last one. */
 export const LOB = { throws: 1.1, falls: 0.65, again: 0.3, times: 2, more: 1, ends: 0.6, radius: 2.2, damage: 22, burns: 2.5, alone: 6 };
 /** The great fire: it stands still, and a ball grows over it until it bursts at `lands`. It goes out early once people have dealt this share of its full health meanwhile (`needs`), and then the Wartlock is stunned. Whoever is within `radius` when it bursts is hurt, so running out of it or a dash at the right moment also saves people. Small fire falls every `spits` seconds meanwhile. It comes `first` seconds after the fight begins, and not again for `waits`. */
@@ -335,7 +335,8 @@ function chooseForGroup(adventure: Adventure, b: Boss, near: readonly Player[], 
 /** Only the smash can come twice in a row. Each of these is as likely as its number. */
 function choose(adventure: Adventure, b: Boss, target: Player, near: readonly Player[]) {
   const only = onlyOf(adventure, 'wartlock') as ToadAct | null;
-  if (chooseForGroup(adventure, b, near, only)) return;
+  const next = CROWD.next; CROWD.next = null;
+  if (chooseForGroup(adventure, b, near, next ?? only)) return;
   const away = far(b, target), rain = b.rainAt <= 0 ? 2 : 0, { most, early } = adventure.gear ? TOAD.gear : TOAD.casts;
   const casts = away < TOAD.shoots && b.claws > 0 && (b.claws >= most || adventure.random() < early);
   const all: [ToadAct, number][] = casts ? [[rain ? 'rain' : 'fire', 1]]
@@ -469,6 +470,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
     b.bored = 0;
     const closest = holder ?? near[0]!, away = far(b, closest), way = wayTo(b, closest);
     if (b.rest > 0) b.rest = Math.max(0, b.rest - (fight.foe?.mind?.slowed ?? 1));
+    if (CROWD.next) b.rest = 0;
     if (b.rest === 0 && away < TOAD.fire.range - 1) { choose(adventure, b, closest, near); if (b.rest === 0) return; }
     if (away > 2.2) {
       if (b.act !== 'walk') begin(b, 'walk');

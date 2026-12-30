@@ -28,6 +28,8 @@ export function readCrowd(text: string | null) {
     if (k && rest.length && Number.isFinite(value)) k.set(Math.min(k.max, Math.max(k.min, value)));
   }
 }
+/** The buttons that start one of the three right away. */
+export const STARTS = [['Fire for everyone', 'lob'], ['Great fire', 'great'], ['Rush at the healer', 'hunt']] as const;
 /** changed: after each move. It counts from its next attack. choices: what stands above the sliders. */
 export function crowdKnobs(changed: () => void, choices: HTMLElement) {
   const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div');
