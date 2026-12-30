@@ -16,7 +16,7 @@ import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { silkRow, type Turned } from '../silk-row';
-import { isFiner, isSilk } from '../../../rules/features/silk';
+import { isFiner, SILKS } from '../../../rules/features/silk';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
@@ -425,8 +425,8 @@ export const bag: StartScreen = app => {
     // What people wear and fight with comes before the patches for it.
     const ordered = [...fits.filter(([item]) => slotFor(item)), ...fits.filter(([item]) => !slotFor(item))].map(([, drawn]) => drawn).join('');
     // The row that turns silk goes along with the silks when those are picked.
-    const silks = game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : '', silkFits = picks && fits.some(([item]) => isSilk(item));
-    const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || '<p class="nothing">Nothing like that in here.</p>'}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
+    const silks = game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : '', silkFits = silks !== '' && picks && SILKS.some(id => game.bag[id] && lit(id));
+    const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || (silkFits ? '' : '<p class="nothing">Nothing like that in here.</p>')}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
     const below = (items: readonly ItemId[]) => items.filter(item => !picks || !lit(item)), left = (all: readonly (readonly [ItemId | undefined, string])[]) => all.map(([item, drawn]) => (picks && item && lit(item) ? '' : drawn)).join('');
     return `${kinds([...new Set([...cells.flatMap(c => c?.item ?? []), ...rest])])}
       <section class="with-gear whole-names neat"><header>${group ? `<h2 class="showing">Showing ${KINDS_OF[group].toLowerCase()} <button type="button" data-group="all">Show all</button></h2>` : `<h2>Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b></h2>`}
