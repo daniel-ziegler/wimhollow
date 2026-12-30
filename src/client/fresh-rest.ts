@@ -24,6 +24,7 @@ export interface FreshRest {
 }
 /** What matters most for a playtest first. */
 const LINES: readonly FreshRest[] = [
+  { id: 'glow-trail', by: 'Tobias', where: 'lab', task: 'LuP8q', opens: 'stage=trader&at=284,246&glowtrail', name: 'Glow caps: follow the floating one', line: 'A large glow cap floats close to you in the Mushroom Hollow. Press E at it and follow it to a ring of glow caps. Pick the ring, or leave it and follow on to a larger one. The third ring is guarded.', about: 'You searched for glow caps for half an hour. Now one trail gives 3, 6 or 12 of them in about a minute, and you choose when to stop. Another one comes half a minute after the last trail ended. It works the same whether picked plants grow back or not.' },
   { id: 'camp-town', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=town', name: 'Camp: Kettle Cliff (large)', line: 'A whole imp town on a cliff, about three times as large as the others. Two ways lead in, two quiet fires let you rest, a gate opens a short way back, and the chief waits at the top.' },
   { id: 'camp-supper', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=supper', name: 'Camp: Supper under the Rock (small)', line: 'One group of imps in a nook under a rock face, for on the way to somewhere else.' },
   { id: 'camp-pier', by: 'Tobias', where: 'lab', task: 'GDXMG', opens: 'test=camps&isle=pier', name: 'Camp: The Lone Pier (small)', line: 'Snare imps on a pier of their own. Come off the boards before the nets fly.' },
