@@ -44,7 +44,7 @@ export type Plan = { ok: true; to: Place; swap?: { item: ItemId; to: Place }; jo
 
 export const samePlace = (a: Place, b: Place) => a.in === b.in && ('cell' in a && 'cell' in b ? a.cell === b.cell : 'slot' in a && 'slot' in b ? a.slot === b.slot : true);
 const no = (why: string): Plan => ({ ok: false, why });
-const OFF_FIRST = 'Take it off first', FULL = 'Your bag is full';
+const OFF_FIRST = 'Take it off first', FULL = 'Your inventory is full';
 /** Why something never goes into a chest. */
 export const whyStays = (item: ItemId) => (canPutDown(item) ? 'Patches stay on your Patchwork' : 'This always stays with you');
 
@@ -71,7 +71,11 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
     case 'worn': {
       if (from.in === 'worn' || wearOf(item) !== to.slot) return no('It doesn’t go here');
       const was = heldIn(all.worn, to.slot);
-      return was === item ? null : { ok: true, to, ...(was && { swap: { item: was, to: { in: 'gear' } } }) };
+      if (was === item) return null;
+      // What someone wore goes where this came from, and out of a chest both need the inventory for a moment.
+      if (from.in !== 'chest') return { ok: true, to, ...(was && { swap: { item: was, to: from } }) };
+      const free = freeFor(all.bag, -1, near);
+      return free === null ? no(FULL) : { ok: true, to, ...(was && { swap: { item: was, to: { in: 'bag', cell: free } } }) };
     }
     case 'bar': {
       if (from.in === 'worn') return no(OFF_FIRST);
@@ -92,9 +96,13 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
       if (!takesSpace(item)) { const slot = from.in === 'chest' ? all.bar.findIndex(s => s?.item === item) : -1; return slot >= 0 ? { ok: true, to: { in: 'bar', slot }, joins: count } : { ok: true, to: { in: 'gear' } }; }
       const cell = to.in === 'bag' ? to.cell : -1, there = all.bag[cell];
       if (from.in === 'bag') return cell < 0 ? null : { ok: true, to, ...(there && { swap: { item: there.item, to: from } }) };
+      // Onto other gear for the same place: that is put on instead.
+      if (from.in === 'worn' && there && wearOf(there.item) === from.slot) return { ok: true, to, swap: { item: there.item, to: from } };
+      const slot = all.bar.indexOf(null);
+      if (from.in === 'worn' && !all.bag.includes(null) && slot >= 0) return { ok: true, to: { in: 'bar', slot } };
       const free = freeFor(all.bag, cell, near), into = from.in === 'chest' ? comesInto('bag', all, held, cell, near) : free === null ? null : { ok: true as const, to: { in: 'bag' as const, cell: free } };
       if (into) return into;
-      if (!there || (from.in === 'chest' && !canStore(there.item))) return no(FULL);
+      if (!there || from.in === 'worn' || (from.in === 'chest' && !canStore(there.item))) return no(FULL);
       return there.item === item ? no(FULL) : { ok: true, to, swap: { item: there.item, to: from } };
     }
     case 'chest': {

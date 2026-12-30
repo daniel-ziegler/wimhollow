@@ -8,7 +8,7 @@ import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, ty
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
-import { hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
+import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
 import { chestSpot } from './building-plan';
 import { isDown } from './combat';
 import type { WimLineId } from '../wim-lines';
@@ -79,7 +79,7 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
   return true;
 }
-const FULL = 'Your bag and your bar are full. Put things in a storage chest, or drop some.';
+const FULL = 'Your inventory is full. Put things in a storage chest, or drop some.';
 /** Whether at least one more of an item fits in someone's bag. If not, it tells them. */
 export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boolean {
   if (roomOf(adventure, player, item) > 0) return true;
@@ -94,7 +94,7 @@ export function leave(adventure: Adventure, player: Player, items: Items) {
     const spot = landing(adventure, player, player.x, player.z);
     adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
   }
-  adventure.say(player, `Your bag is full. On the ground: ${listItems(items).map(([item, count]) => `${count} × ${ITEMS[item].name}`).join(', ')}.`);
+  adventure.say(player, `Your inventory is full. On the ground: ${listItems(items).map(([item, count]) => `${count} × ${ITEMS[item].name}`).join(', ')}.`);
 }
 /** Someone takes as much of a pile as fits, and the rest stays. */
 function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
@@ -201,7 +201,7 @@ export const storage: Feature = {
     if (chest?.kind !== 'storage_chest' || !isNear(chest, player) || !adventure.land.reaches(player, chest) || isDown(adventure, player)) return;
     // Its window is still open for whoever walked off and came back.
     hold(adventure, player.id, chest.id);
-    if (match === true) { store(adventure, player, chest, matching(chest, adventure.bag(player), slotsOf(adventure, player).bar)); return; }
+    if (match === true) { store(adventure, player, chest, matching(chest, carried(adventure, player), slotsOf(adventure, player).bar)); return; }
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
       if (!fits.length) { if (stored(chest)) adventure.say(player, FULL); return; }

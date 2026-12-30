@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { RECIPES, roomFor, type ItemId, type Items } from '../items';
 import type { Player } from '../world';
-import { slotsOf } from './bag';
+import { carried, slotsOf } from './bag';
 import type { Feature } from './feature';
 import { levelOf, madeFirst } from './levels';
 
@@ -53,12 +53,12 @@ export const silkSteps = (bag: Readonly<Items>, finer: Finer, up: boolean): numb
 
 /** Turns silk into the next finer or plainer one, wherever someone is. all: as much as they have and as fits. Whatever doesn't fit stays as it is, so that none of it falls on the ground. */
 function turnSilk(adventure: Adventure, player: Player, finer: Finer, up: boolean, all: boolean): void {
-  const { from, takes, to, gives } = stepOf(finer, up), bag = adventure.bag(player), { bar } = slotsOf(adventure, player), has = silkSteps(bag, finer, up);
+  const { from, takes, to, gives } = stepOf(finer, up), bag = carried(adventure, player), { bar } = slotsOf(adventure, player), has = silkSteps(bag, finer, up);
   const fits = (n: number) => roomFor({ ...bag, [from]: bag[from]! - n * takes }, to, bar) >= n * gives;
   if (has < 1) return;
   let some = all ? has : 1;
   while (some > 0 && !fits(some)) some--;
-  if (!some) { adventure.say(player, 'Your bag has no room for that silk.'); return; }
+  if (!some) { adventure.say(player, 'Your inventory has no room for that silk.'); return; }
   if (!adventure.take(player, { [from]: some * takes })) return;
   adventure.give(player, { [to]: some * gives });
   // The first of each counts as made, as it does at a workbench.

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import type { Packed } from '../src/rules/features/bag';
-import { isLoose, ITEM_IDS, listItems, roomFor, SPACES, spacesUsed, stackOf, type ItemId, type Items } from '../src/rules/items';
+import { ITEM_IDS, listItems, roomFor, SPACES, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { EMPTY_BAR, NO_SLOTS, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
@@ -111,7 +111,7 @@ describe('more than one stack', () => {
 });
 
 describe('a full bag', () => {
-  const loose = ITEM_IDS.filter(isLoose);
+  const loose = ITEM_IDS.filter(takesSpace);
   const counts = (bag: Items, slots: Slots, item: ItemId) => stacksIn(bag, slots, item).map(stack => stack.count).sort((a, b) => b - a);
   it('takes something new for as long as a slot of the bar is free, and every slot and space holds one stack at most', () => {
     let seed = 7; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };

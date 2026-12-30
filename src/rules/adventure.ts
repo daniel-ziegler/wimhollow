@@ -3,13 +3,13 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
-import { settled, slotsOf } from './features/bag';
+import { fitting } from './features/bag';
 import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { holds, isRecipeId, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -124,13 +124,8 @@ export class Adventure {
   goneOf(player: Player): Readonly<Partial<Record<GoneId, number>>> { return this.gone.get(this.key(player)) ?? {}; }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
-    const fits: Items = {}, rest: Items = {};
-    let bag = this.bag(player), slots = slotsOf(this, player);
-    for (const [item, count] of listItems(items)) {
-      const some = Math.min(count, roomFor(bag, item, slots.bar));
-      if (some > 0) { const next = { ...bag, [item]: (bag[item] ?? 0) + some }; fits[item] = some; slots = settled(this, next, slots, bag); bag = next; }
-      if (some < count) rest[item] = count - some;
-    }
+    const fits = fitting(this, player, items), rest: Items = {};
+    for (const [item, count] of listItems(items)) if (count > (fits[item] ?? 0)) rest[item] = count - (fits[item] ?? 0);
     this.changeBag(player, fits, 1);
     if (listItems(rest).length) leave(this, player, rest);
   }

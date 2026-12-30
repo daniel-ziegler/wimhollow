@@ -23,7 +23,7 @@ export interface Host {
   putIn(item: ItemId, some: number, stack?: Stack): void; takeOut(item: ItemId, some: number, to: number | 'bag'): void;
   drop(item: ItemId, stack?: Stack): void;
   /** Whether a click on gear is all it takes to put it on. */ wearsAtOnce(item: ItemId): boolean;
-  /** Hears about every click on a place. True if that is all it does, so that nothing is taken up. */ chooses(item: ItemId | null, from: Place['in'] | null): boolean;
+  /** Hears about every click on a place. True if that is all it does, so that nothing is taken up. */ chooses(item: ItemId | null): boolean;
   say(text: string): void; draw(): void;
   /** Opens the page of the Cooking Book. */ reads(): void;
 }
@@ -56,8 +56,8 @@ export function carrying(host: Host) {
   const inBag = (): (Lying | null)[] => laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
   /** A few pockets more than it has things, because a chest never gets full. */
   const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
-  /** What takes no pocket: how many of it aren't worn. In the bar it lies there. */
-  const spare = (item: ItemId) => (host.bag()[item] ?? 0) - (Object.values(host.worn()).includes(item) ? 1 : 0);
+  /** What takes no pocket. In the bar it lies there. */
+  const spare = (item: ItemId) => host.bag()[item] ?? 0;
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
   const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
@@ -166,7 +166,7 @@ export function carrying(host: Host) {
       if (moves(e)) showsAgain(e, place, 1, plan.since); else e.style.transform = place(0.5, 1).transform;
     }
     // Below the pockets, as in the patchwork: nothing ever lies over them.
-    says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : joins ? `Goes onto the stack ${is.to.in === 'chest' ? 'in the chest' : is.to.in === 'bar' ? 'in your bar' : 'in your bag'}` : '', !!is && !is.ok);
+    says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : joins ? `Goes onto the stack ${is.to.in === 'chest' ? 'in the chest' : is.to.in === 'bar' ? 'on your hotbar' : 'in your inventory'}` : '', !!is && !is.ok);
   }
   function says(text: string, no = false) { const line = main.querySelector('.hint .will'); if (line) { line.textContent = text; line.classList.toggle('no', no); } }
 
@@ -195,7 +195,7 @@ export function carrying(host: Host) {
     } else if (to.in === 'ground') { host.drop(item, stack ?? { count, slot: null, started: false }); return; }
     else if (to.in === 'chest') { if (!joins) wish(chestOf(), item, to.cell); host.putIn(item, count, stack); }
     else if (to.in === 'worn') { if (from.in === 'chest') host.takeOut(item, 1, 'bag'); host.wear(item, to.slot); }
-    else if (from.in === 'worn') host.takeOff(from.slot);
+    else if (from.in === 'worn') { if (to.in === 'bag') wish('bag', item, to.cell); if (swap) host.wear(swap.item, from.slot); else host.takeOff(from.slot); }
     else if (from.in === 'chest') {
       if (swap) host.putIn(swap.item, other?.count ?? 1, other);
       if (to.in === 'bag' && !joins) wish('bag', item, to.cell);
@@ -220,7 +220,7 @@ export function carrying(host: Host) {
   /** Shift and a click, or two clicks: to the other side at once. That is the chest while one is open, and otherwise the bar or what you wear. */
   function across(h: Held & { stack?: Stack }) {
     const all = around(), chest = host.chest(), slot = all.bar.indexOf(null), cells = (n: number) => Array.from({ length: n }, (_, i) => i);
-    const to: Place | null = h.from.in === 'chest' || h.from.in === 'worn' ? { in: 'bag', cell: -1 } : chest ? { in: 'chest', cell: -1 } : h.from.in === 'bar' ? { in: 'bag', cell: -1 } : h.from.in === 'gear' && wearOf(h.item) ? { in: 'worn', slot: wearOf(h.item)! } : slot >= 0 ? { in: 'bar', slot } : null;
+    const to: Place | null = h.from.in === 'chest' || h.from.in === 'worn' ? { in: 'bag', cell: -1 } : chest ? { in: 'chest', cell: -1 } : host.gear() && wearOf(h.item) ? { in: 'worn', slot: wearOf(h.item)! } : h.from.in === 'bar' ? { in: 'bag', cell: -1 } : slot >= 0 ? { in: 'bar', slot } : null;
     const p = to ? planFor(h, to, all, cells(Math.max(all.bag.length, all.chest?.length ?? 0))) : null;
     let_(); ghost.hidden = true;
     if (p) go(p, h); else if (!to) host.say(`${NOWHERE}.`);
@@ -236,9 +236,9 @@ export function carrying(host: Host) {
       if (p) { if (!p.ok) { host.say(`${p.why}.`); return; } go(p, was); }
       let_(); return;
     }
-    if (host.chooses(h?.item ?? null, place?.in ?? null)) return;
+    if (host.chooses(h?.item ?? null)) return;
     if (h?.item === 'recipe_book' && !host.chest()) { host.reads(); return; }
-    if (h && place!.in === 'gear' && !host.chest() && wearOf(h.item) && host.wearsAtOnce(h.item)) return;
+    if (h && place!.in !== 'worn' && !host.chest() && wearOf(h.item) && host.wearsAtOnce(h.item)) return;
     take(h); at = touch ? null : point;
   }
   hud.addEventListener('pointerdown', e => {
