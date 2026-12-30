@@ -24,8 +24,8 @@ export const titleOf = (craft: Craft, level: number) => `${rankOf(craft, level)}
 /** How many small jumps someone has behind them. */
 export const smallsAt = (level: number) => level - 1 - BIG.filter(big => level >= big).length;
 // ---- what the levels bring ----
-/** For each small jump. cooking: how much more often a dish comes out boosted. farming: how much faster grows what they plant. */
-export const SMALL = { cooking: 0.05, farming: 0.05 } as const;
+/** For each small jump. cooking: how much more often a dish comes out tasty, and with it delicious. farming: how much faster grows what they plant. */
+export const SMALL = { cooking: 0.02, farming: 0.05 } as const;
 export const smallOf = (craft: keyof typeof SMALL, learned: number) => smallsAt(levelAt(craft, learned)) * SMALL[craft];
 /** Every small jump of gathering brings more of everything, and one of these in turn. luck: how much likelier rare finds are. gold: how much wider the part of each blow is that counts as perfect. sees: finds show on the map from so many tiles further away. pace: how much faster people walk outside fights. */
 export const TURNS = { luck: 0.15, gold: 0.05, sees: 10, pace: 0.03 } as const;
@@ -75,8 +75,8 @@ interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its pic
 /** The ids are saved. */
 export const KNACKS = {
   second_helping: { craft: 'cooking', at: 4, name: 'Ghost cook', text: `A ghost cooks along: 1 in ${oneOf(KNACK.second)} dishes brings a second one`, item: 'dewberry_compote' },
-  warm_glow: { craft: 'cooking', at: 4, name: 'Warm glow', text: `${KNACK.glow * 100} more in 100 dishes come out boosted`, item: 'star_stew' },
-  long_glow: { craft: 'cooking', at: 7, name: 'Long glow', text: 'Boosted dishes last 3 times as long for you, not twice', item: 'cloud_pudding' },
+  warm_glow: { craft: 'cooking', at: 4, name: 'Warm glow', text: `${KNACK.glow * 100} more in 100 dishes come out tasty`, item: 'star_stew' },
+  long_glow: { craft: 'cooking', at: 7, name: 'Long glow', text: 'Tasty and delicious dishes last half as long again for you', item: 'cloud_pudding' },
   last_pinch: { craft: 'cooking', at: 7, name: 'One more pinch', text: `1 in ${oneOf(KNACK.pinch)} spices is still there after you cook with it`, item: 'silk_soup' },
   big_appetite: { craft: 'cooking', at: 10, name: 'Big appetite', text: `${KNACK.foods} foods work at once for you`, item: 'picnic_skillet' },
   shared_table: { craft: 'cooking', at: 10, name: 'Shared table', text: 'What you eat also works for friends close by', item: 'three_berry_pie' },
@@ -120,7 +120,7 @@ export const knacksAt = (craft: Craft, at: Big) => KNACK_IDS.filter(id => KNACKS
 /** What the jump to this level brings, for players. */
 export function bringsAt(craft: Craft, level: number): string {
   if (isBigJump(level)) { const names = knacksAt(craft, level).map(id => KNACKS[id].name); return `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}`; }
-  if (craft === 'cooking') return `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted`;
+  if (craft === 'cooking') return `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out tasty`;
   if (craft === 'farming') return `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
   const turn = ORDER[(smallsAt(level) - 1) % ORDER.length]!;
   return `${pc(YIELD.more / YIELD.first)} more of everything, and ${{ luck: `rare finds get ${pc(TURNS.luck)} likelier`, gold: `the gold part of each blow gets ${pc(TURNS.gold)} wider`, sees: `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, pace: `you walk ${pc(TURNS.pace)} faster outside fights` }[turn]}`;
@@ -133,7 +133,7 @@ export function smallsText(craft: Craft, level: number): string {
     return [...(more ? [`${pc(more)} more of everything`] : []), `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`gold parts are ${pc(gold)} wider`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
   }
   const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
-  return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out boosted`;
+  return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out tasty`;
 }
 
 // ---- what teaches ----

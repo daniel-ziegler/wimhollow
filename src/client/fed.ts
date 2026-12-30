@@ -2,7 +2,7 @@
 import type { FoodNews } from '../rules/features/food';
 import { eater } from './skills';
 import { afterEating, buffsNow, canEat, type Buffs, type Eaten, type FoodId } from '../rules/food';
-import { SPICE, type Seasoned, type SpiceId } from '../rules/spices';
+import { SPICE, spicesIn, type Season, type Seasoned, type SpiceId } from '../rules/spices';
 import type { Game } from './game';
 
 /** Times are by this page's clock. */
@@ -13,12 +13,12 @@ export const fedOf = (game: Game, who = game.you): Fed => inGame(game).get(who) 
 export const buffsOf = (game: Game, who?: number): Buffs => buffsNow(fedOf(game, who).eaten, performance.now());
 
 /** Whether a dish with this spice works for someone. */
-const hasSpice = (game: Game, id: SpiceId) => fedOf(game).eaten.some(e => e.season === id && e.until > performance.now());
+const hasSpice = (game: Game, id: SpiceId) => fedOf(game).eaten.some(e => spicesIn(e.season).includes(id) && e.until > performance.now());
 
 const seasoned = new WeakMap<Game, Seasoned>();
 export const hearSeasoned = (game: Game, now: Seasoned) => { seasoned.set(game, now); };
-/** The spice on the dish of this kind that you eat next. */
-export const spiceOn = (game: Game, food: FoodId): SpiceId | undefined => seasoned.get(game)?.[food]?.[0];
+/** The spices on the dish of this kind that you eat next. */
+export const spiceOn = (game: Game, food: FoodId): Season | undefined => seasoned.get(game)?.[food]?.[0];
 
 /** Whom the guiding light has just led to a place. The drawing says so, and the screen, which may send something, tells the rules. */
 export const LED = new WeakSet<Game>();

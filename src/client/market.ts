@@ -1,11 +1,10 @@
 // How far you are on the way to the ruined market, for the goals and Wim. The rules are in rules/features/market.ts.
 import type { MarketStage } from '../rules/features/market';
-import { ARRIVES, DOOR, fromMarket } from '../rules/market';
+import { ARRIVES, BEFORE_GATE, DOOR, fromMarket } from './market-place';
 import type { Thing } from '../rules/things';
 import { wayOffBeach } from './beach-gate';
 import type { Game } from './game';
 import { mendStageOf } from './mending';
-import { BEFORE_GATE } from '../rules/features/mending';
 
 const stages = new WeakMap<Game, MarketStage | null>();
 export const hearMarket = (game: Game, stage: MarketStage | null) => { stages.set(game, stage); };

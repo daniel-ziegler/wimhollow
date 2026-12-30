@@ -1,7 +1,7 @@
 // Chopping, at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
-// The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, the salad is a fine one.
+// The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, a better version is likelier.
 import type { Adventure } from '../adventure';
-import { FINE_SALAD, type DishId } from '../dishes';
+import type { DishId } from '../dishes';
 import type { ItemId, Items } from '../items';
 import { can, stepOf } from '../station';
 import { farFrom, type Thing } from '../things';
@@ -57,7 +57,7 @@ export const slicing: Feature = {
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, player, board, plain) : plain, second = bringsSecond(adventure, player);
+      const board = at(round.table), item = board ? luckOf(adventure, player, board, 'star_salad', { well: done === 'fine' }) : 'star_salad', second = bringsSecond(adventure, player);
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
       adventure.give(player, { [item]: second ? 2 : 1 });

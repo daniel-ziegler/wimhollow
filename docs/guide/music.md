@@ -2,7 +2,7 @@
 
 `client/music.ts` plays quiet songs without an end, from `public/music/`. They begin with the first press after the world shows, and rest while the page is hidden or the music is off.
 
-- **Every region has its own two songs** (`SONGS`), which share one instrument, one beat and a short call. All of them share the tune of `calm-theme`, and bells:
+- **Every region has its own two songs** (`SONGS`), and the Mushroom Hollow a third, `hollow-waltz`. A region's two share one instrument, one beat and a short call. All of those share the tune of `calm-theme`, and bells. The third ones have a tune, a beat and a key of their own, because Becca wanted something new (30 December 2026), and no bassoon, clarinet or horns: heard low, they sounded like a trombone and Becca hated that. They are `hollow3` and so on in `scripts/region-songs.py`:
 
 | Region | Instrument and beat | Bells | Files |
 | --- | --- | --- | --- |
@@ -19,7 +19,8 @@
 | `meadow-walk` | The near woods, the Boulder Brook, the Giant Flowers |
 | `meadow-trees` | The Giant Trees, the Birch Grove |
 | `hollow-tiptoe` | The Mushroom Hollow from its beginning to the end of its neck, and the Shelf Stumps |
-| `hollow-glowing` | All that opens up behind it: Mushroom Forest, Puffball Field, Glowing Deeps |
+| `hollow-waltz` | The Mushroom Forest |
+| `hollow-glowing` | The rest of what opens up behind the neck: Puffball Field, Glowing Deeps |
 | `mountain-sun` | The lower mountain: its foot, larches, old bridges, hot springs |
 | `mountain-heights` | The higher one: firs, frozen lake, Crystal Ravine, High Peaks |
 | `shore-low-tide` | The trader's beach |

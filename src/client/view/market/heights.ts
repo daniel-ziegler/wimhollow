@@ -1,6 +1,7 @@
 // How high the ground of the ruined market is. The rules only know where people can walk. mountain/ground.ts asks here first.
 import * as THREE from 'three';
-import { fromMarket, marketOf, onMarket, type MarketShape } from '../../../rules/market';
+import { fromMarket, marketOf, onMarket } from '../../market-place';
+import type { MarketShape } from '../../../rules/market';
 import { again } from '../decoded';
 import usual from './pictures/ground.webp';
 import large from './pictures-divided/ground.webp';
@@ -8,7 +9,7 @@ import mended from './pictures-divided/mended-ground.webp';
 
 /** What the picture covers: as the rules' grid, but twice as fine. */
 let left = 0, back = 0, each = 0.1, wide = 0, deep = 0;
-const values = { uRuins: { value: null as THREE.Texture | null }, uHasRuins: { value: 0 }, /** Where its first square begins. */ uRuinsFrom: { value: new THREE.Vector2() } }, middle = fromMarket(0, 0), n = (v: number) => v.toFixed(2);
+const values = { uRuins: { value: null as THREE.Texture | null }, uHasRuins: { value: 0 }, /** Where its first square begins. */ uRuinsFrom: { value: new THREE.Vector2() }, /** Its middle on the map. */ uRuinsAt: { value: new THREE.Vector2() } };
 let high: Float32Array | null = null, asked: Promise<void> | undefined;
 
 async function load(shape: MarketShape, rebuilt = false) {
@@ -22,7 +23,7 @@ async function load(shape: MarketShape, rebuilt = false) {
   high = y;
   const texture = new THREE.DataTexture(y, wide, deep, THREE.RedFormat, THREE.FloatType);
   texture.needsUpdate = true;
-  values.uRuins.value?.dispose(); values.uRuins.value = texture; values.uRuinsFrom.value.set(left, back); values.uHasRuins.value = 1;
+  values.uRuins.value?.dispose(); values.uRuins.value = texture; values.uRuinsFrom.value.set(left, back); values.uHasRuins.value = 1; const { x, z } = fromMarket(0, 0); values.uRuinsAt.value.set(x, z);
 }
 /** Loads it once, for land with the market. */
 export const marketGround = (shape: MarketShape) => (asked ??= again(() => load(shape)));
@@ -32,8 +33,8 @@ export const hasMarketGround = () => high !== null;
 
 export const HIGHS = {
   values,
-  glsl: /* glsl */`uniform sampler2D uRuins; uniform float uHasRuins; uniform vec2 uRuinsFrom;
-float inRuins(vec2 p) { if (uHasRuins < .5) return 0.; vec2 d = p - vec2(${n(middle.x)}, ${n(middle.z)}); ivec2 at = ivec2(floor((vec2(dot(d, vec2(.7431, -.6691)), dot(d, vec2(.6691, .7431))) - uRuinsFrom)/.1)), size = textureSize(uRuins, 0);
+  glsl: /* glsl */`uniform sampler2D uRuins; uniform float uHasRuins; uniform vec2 uRuinsFrom, uRuinsAt;
+float inRuins(vec2 p) { if (uHasRuins < .5) return 0.; vec2 d = p - uRuinsAt; ivec2 at = ivec2(floor((vec2(dot(d, vec2(.7431, -.6691)), dot(d, vec2(.6691, .7431))) - uRuinsFrom)/.1)), size = textureSize(uRuins, 0);
   return at.x < 0 || at.y < 0 || at.x >= size.x || at.y >= size.y ? 0. : texelFetch(uRuins, at, 0).r; }`,
   /** How high someone stands there. 0 everywhere else. */
   at(x: number, z: number): number {

@@ -44,6 +44,8 @@ export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What only goes into planters. A gem seed goes into the grass too. */
 export const PLANTER_SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem').map(id => CROPS[id].seed);
+/** These have left the kitchen and the wild. Their seeds from before can still be planted. */
+export const OLD_CROPS: readonly CropId[] = ['moonmorel', 'elderberry', 'buckwheat'];
 export const isCropId = (value: unknown): value is CropId => typeof value === 'string' && Object.hasOwn(CROPS, value);
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 /** What loves the dark grows so many times as fast in the nights of an open planter, the only time when it grows there. So it takes about half again as long as under a cover, and not three times. */
@@ -73,14 +75,14 @@ export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harves
 /** A plant that stays has only its leaves left: it goes back to this stage. */
 export const CUT_TO = 1;
 
-/** The crops that also grow wild, by the kind of thing. Three are named after plants that left the game: saved worlds have them, so something else grows there now. Picking one gives so much `fruit` and always a seed, and the plant is gone for good: Becca wants people to grow more at home instead of running around for it. */
+/** The crops that also grow wild, by the kind of thing. Some are named after plants that nobody cooks with any more: saved worlds have them, so something else grows there now. Picking one gives so much `fruit` and always a seed, and the plant is gone for good: Becca wants people to grow more at home instead of running around for it. */
 export const WILD = { fruit: 2 } as const;
 /** Whether people can grow this at home, from this seed or as this plant. Whatever they can is gone from the wild once somebody has taken it, in worlds with planters. */
 export const isGrown = (item: ItemId): boolean => CROP_IDS.some(id => CROPS[id].seed === item || CROPS[id].fruit === item);
 export const WILD_CROPS = {
-  wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
-  wild_elderberry: 'elderberry', wild_lantern_gourd: 'acorn_squash', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
-  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'bellsquash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moonmorel',
+  wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'bilberry', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
+  wild_elderberry: 'unicorn_carrot', wild_lantern_gourd: 'acorn_squash', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
+  wild_bilberry: 'bilberry', wild_buckwheat: 'bilberry', wild_button_squash: 'bellsquash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'bilberry',
 } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];

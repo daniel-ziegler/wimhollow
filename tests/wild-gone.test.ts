@@ -37,7 +37,8 @@ it('lets a friend who comes late make the first sword and the first dish when ev
   const ada = w.join('Ada', 'done');
   adventure.moveTo(ada, map.spawn.x + 100, map.spawn.z);
   w.wait(400_000);
-  expect(WILD_KINDS.filter(kind => !adventure.thingsOf(kind).length)).toEqual([]);
+  // Four kinds only stand in old saves.
+  expect(WILD_KINDS.filter(kind => !adventure.thingsOf(kind).length)).toEqual(['wild_moonmorel', 'wild_lantern_gourd', 'wild_button_squash', 'wild_moon_truffle']);
   expect(w.lying('gem_seed').length).toBeGreaterThan(0);
 
   // Each pick gives a seed, the second of a kind too, and all of it stays gone.
