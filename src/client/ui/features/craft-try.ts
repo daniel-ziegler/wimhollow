@@ -13,6 +13,7 @@ import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
+import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
@@ -122,6 +123,7 @@ export function craftPage(app: App) {
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
+    row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
@@ -154,6 +156,7 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
+        if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
         if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
         mark();
       }, 300);
