@@ -1,13 +1,16 @@
 // How scary Elites are, in the section "Enemies" of ?test=feel: with it or as before, and its sliders. The rules are in rules/features/kinds/dread.ts.
 import { BLOOM, DREAD, dreadAnew, SIGNS, FIERCE, HEAVY, NICKS, STURDY, STURDY_SMALL, useDread } from '../../../rules/features/kinds/dread';
+import { CHARM, CHARMS } from '../../view/features/charm';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
 const PART = 'Scarier Elites';
+/** Chosen with buttons, and kept in the link like a slider. */
+const LOOK: Slider = { part: PART, key: 'petal.look', name: `Bellstilt: the light around her petals (${CHARMS.map((c, i) => `${i}: ${c}`).join(', ')})`, min: 0, max: CHARMS.length - 1, step: 1, was: CHARM.look, get: () => CHARM.look, set: value => { CHARM.look = value; } };
 /** In the order of the buttons. */
 export const ELITES = ['imp', 'cub', 'thistlurk', 'netter', 'hive', 'totter', 'whirl', 'bellstilt', 'fleecer', 'oompaw', 'moletain'] as const;
 const one = <T extends object>(of: T, id: string, key: keyof T & string, name: string, min: number, max: number, step: number): Slider => ({ part: PART, key: `${id}.${key}`, name, min, max, step, was: Number(of[key]), get: () => Number(of[key]), set: value => { (of as Record<string, unknown>)[key] = value; dreadAnew(); } });
-const KNOBS: readonly Slider[] = [
+const KNOBS: readonly Slider[] = [LOOK,
   one(STURDY, 'sturdy', 'elite', 'Health of a large Elite (1: as before), for the next ones', 1, 6, 0.1), one(STURDY_SMALL, 'small', 'elite', 'Health of a small Elite, such as an imp or a cub', 1, 10, 0.1),
   one(FIERCE, 'fierce', 'elite', 'How hard every Elite hits (1: as before), for the next ones', 1, 3, 0.05), one(HEAVY, 'heavy', 'most', 'The most that one of their big blows takes', 34, 150, 1),
   one(NICKS, 'nicks', 'much', 'Small fast hits: how much they take (0: none)', 0, 3, 0.1), one(NICKS.by.elite!, 'nicks', 'every', 'Small fast hits of an Elite: from one to the next, in milliseconds', 400, 3000, 20),
@@ -42,7 +45,7 @@ export function readDread(text: string | null) {
 /** changed: after each move. choices: what stands above the sliders. */
 export function dreadKnobs(changed: () => void, ...choices: HTMLElement[]) {
   const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div');
-  title.textContent = PART; inside.className = 'feel-knobs'; inside.append(...choices, ...KNOBS.map(k => sliderLine(k, changed)));
+  title.textContent = PART; inside.className = 'feel-knobs'; inside.append(...choices, ...KNOBS.filter(k => k !== LOOK).map(k => sliderLine(k, changed)));
   element.append(title, inside);
   return element;
 }

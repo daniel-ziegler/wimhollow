@@ -88,7 +88,8 @@ export function closesIn(imp: Imp, step: KindStep, { damage, push, lands, zaps, 
       if (zaps) for (let d = 0.6; d < long; d += 0.3) if (step.adventure.land.stopsShot(imp.x + Math.sin(at.dir) * d, imp.z + Math.cos(at.dir) * d, 0.1)) { long = d; break; }
       imp.form = withoutWay(imp.form) + Math.round(long * 10) * ROOM;
     }
-    imp.facing = imp.dir;
+    // A Blarebell has often just slid away with its back to them.
+    if (zaps && t < C.wind - C.lock) step.turn(imp.dir, 14); else imp.facing = imp.dir;
     if (t < C.wind) return true;
     const long = wayIn(imp.form);
     memory.toX = imp.x + Math.sin(imp.dir) * long; memory.toZ = imp.z + Math.cos(imp.dir) * long; memory.flies = flightOf(C, imp.form);

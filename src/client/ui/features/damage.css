@@ -11,3 +11,4 @@
 .damage .ally { font-weight: 500; }
 /* A dark edge below gives them some weight on bright grass. */
 .damage .from { text-shadow: 0 .07em 0 var(--ink); }
+.damage .drawn canvas { display: block; }

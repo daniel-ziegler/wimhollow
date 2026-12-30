@@ -158,7 +158,9 @@ export class Threats {
       }
       case 'tending': {
         const m = message.news as unknown as TendNews;
-        if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        // Water for its friends hurts nobody.
+        if (m.t === 'aim' && m.harms) this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
+        if (m.t === 'rage') this.add(m.shape === 'lane' ? { shape: 'lane', x: m.x, z: m.z, way: m.way, long: m.long, wide: m.wide } : spot(m.x, m.z, m.wide), m.ms, m.ms + (m.shape === 'lane' ? m.flows : 100), m.harm);
         break;
       }
     }

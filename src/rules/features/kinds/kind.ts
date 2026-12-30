@@ -77,6 +77,8 @@ export interface Kind {
   opens?: true;
   /** The state that begins its attack once it is mad. Usually `wind`. */
   strikesBack?: ImpState;
+  /** A hit doesn't turn it around at once to whoever dealt it. */
+  keepsLooking?: boolean;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */
