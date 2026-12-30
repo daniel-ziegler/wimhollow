@@ -53,7 +53,8 @@ export type IsleNews =
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
-  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number])[] }
+  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
+  | { t: 'heals'; id: number }
   | { t: 'asleep'; ids: readonly number[] }
   | { t: 'begin' }
   | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };

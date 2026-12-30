@@ -2,23 +2,21 @@ import { far } from '../../numbers';
 import { fullHealth, kindOf } from '../kinds';
 import { FRONT, type Camp, type LampLook, type Stage, type Who } from './stage';
 
-/** What each lamp does for the leader. heals: this part of its health each second. */
-const RED = { every: 3600, warns: 1100, radius: 1.9, damage: 18 }, GOLD = { every: 15_000, most: 3 }, TEAL = { heals: 0.02 }, HITS = 5;
-/** What the chest has for each lamp that still burns when the leader falls. */
-const BRAVE = { violet_silk: 1 };
+/** What each lamp does for the leader. Red: fire falls on everyone who fights it. Gold: a shell lets only `through` of every blow in. Green: every so often a wave of light gives back `heals` of all its health. HITS: how many blows put a lamp out. */
+const RED = { every: 2300, warns: 1000, radius: 2.1, damage: 26 }, GOLD = { through: 0.4 }, TEAL = { every: 2600, heals: 0.09 }, HITS = 5;
 const LAMPS: readonly { look: LampLook; at: readonly [number, number]; crew: readonly Who[]; says: string }[] = [
   // Wild beasts in their den on the ledge.
-  { look: 'lampred', at: [-18.8, 1.4], says: 'The red lamp is out: no more fire from the sky.', crew: [['cub', 'elite', -17.6, -1], ['cub', 'veteran', -13.6, -2.4], ['cub', 'veteran', -19.6, -4]] },
+  { look: 'lampred', at: [-18.8, 1.4], says: 'The red lamp is out: no more fire falls.', crew: [['cub', 'elite', -17.6, -1], ['cub', 'veteran', -13.6, -2.4], ['cub', 'veteran', -19.6, -4]] },
   // Imps in an outpost on the island.
-  { look: 'lampgold', at: [21.6, -4.4], says: 'The gold lamp is out: nobody comes to help any more.', crew: [['netter', 'elite', 20.4, -6.6], ['imp', 'veteran', 16.8, -7.6], ['imp', 'veteran', 20.6, -10.4]] },
+  { look: 'lampgold', at: [21.6, -4.4], says: 'The gold lamp is out: its shell is gone.', crew: [['netter', 'elite', 20.4, -6.6], ['imp', 'veteran', 16.8, -7.6], ['imp', 'veteran', 20.6, -10.4]] },
   // Those of the dark in the hollow.
-  { look: 'lampteal', at: [-14.4, 17.6], says: 'The green lamp is out: the leader no longer heals.', crew: [['hive', 'elite', -13.4, 14.8], ['imp', 'veteran', -16.6, 12.8], ['imp', 'veteran', -10.8, 13.4]] },
+  { look: 'lampteal', at: [-14.4, 17.6], says: 'The green lamp is out: nothing heals the leader any more.', crew: [['hive', 'elite', -13.4, 14.8], ['imp', 'veteran', -16.6, 12.8], ['imp', 'veteran', -10.8, 13.4]] },
 ];
 
 export const lamps: Camp = {
   name: 'Three Lamps', people: 'Three or four',
-  line: 'The leader sits on the hill, and three lamps make it stronger: red on the ledge brings fire from the sky, gold on the island calls helpers, green in the hollow heals it. Split up or go round together. Each lamp that still burns when the leader falls adds a Violet silk.',
-  gives: { violet_silk: 2, golden_acorn: 4, thistle_tuft: 8 }, rare: true, bonus: 'One more Violet silk for each lamp that still burns when the leader falls',
+  line: 'Three beams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. Follow a beam to its lamp and put it out. A strong group can also go straight for the leader. The chest is the same either way.',
+  gives: { violet_silk: 2, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
   build(s: Stage) {
     // A small guard where the three ways part.
     s.put('crates', 4.4, -9.6, FRONT); s.put('logseat', -3.4, -9, FRONT + 0.2); s.squad([['imp', 'veteran', -1.4, -9.4], ['imp', 'scrapper', 1.6, -8.8]], { near: 5 });
@@ -28,8 +26,8 @@ export const lamps: Camp = {
     for (const [r, u] of [[-18, 14.8], [-10.6, 15.6], [-15.4, 10.6]] as const) s.put('caps', r, u);
     // The leader's seat on the hill.
     s.put('throne', 0, 12.6, FRONT); s.put('banner', -3, 12.8); s.put('banner', 3, 12.8); s.put('bunting', -5.6, 13, FRONT - 0.15); s.put('bunting', 5.6, 13, FRONT + 0.15); s.put('fire', -4.6, 4.4); s.put('fire', 4.8, 4.4); s.put('warrug', 0, 7.4, FRONT); s.put('drum', -4.6, 9.2, FRONT + 0.25); s.put('rack', 4.8, 9.4, FRONT - 0.25); s.put('logseat', 6.2, 2, FRONT + 0.7);
-    const lit = new Set<LampLook>(), boss = s.squad([['imp', 'champion', 0, 7.6]], { near: 7 }), leader = boss.foes[0], extra = s.squad([], { near: 30 });
-    const link = () => s.news({ t: 'links', links: leader && leader.hp > 0 ? LAMPS.flatMap(({ look, at }) => (lit.has(look) ? [[...Object.values(s.at(...at)) as [number, number], look, leader.id] as const] : [])) : [] });
+    const lit = new Set<LampLook>(), boss = s.squad([['imp', 'champion', 0, 7.6]], { near: 7 }), leader = boss.foes[0];
+    const link = () => s.news({ t: 'links', links: leader && leader.hp > 0 ? LAMPS.flatMap(({ look, at }) => (lit.has(look) ? [[...Object.values(s.at(...at)) as [number, number], look, leader.id, Object.values(s.at(0, 7.6)) as [number, number]] as const] : [])) : [] });
     for (const { look, at, crew, says } of LAMPS) {
       lit.add(look); s.squad(crew, { near: 6 });
       const lamp = s.put(look, ...at);
@@ -37,26 +35,25 @@ export const lamps: Camp = {
       const off = s.target(lamp, 0.7, () => { if (++hits < HITS) return; off(); lit.delete(look); s.change(lamp, 'lampout'); s.says = says; s.news({ t: 'sound', what: 'out' }); link(); });
     }
     link();
-    s.says = 'Three lamps burn. The leader sits on the hill between them.';
-    let fire = 0, call = 0, ends = false;
+    s.says = 'Three beams hold the leader up. Follow them to the lamps.';
+    let fire = 0, heal = 0, ends = false, had = leader?.hp ?? 0;
     s.lastChest(0, 10);
     s.each(() => {
       if (!leader) return;
       if (leader.hp <= 0) {
         if (ends) return;
-        ends = true; link();
-        if (lit.size) s.extra = { violet_silk: BRAVE.violet_silk * lit.size };
-        s.says = lit.size ? `The leader fell with ${lit.size} of its lamps still burning. The chest has more for that.` : 'The leader fell. Open the chest.';
+        ends = true; link(); s.says = 'The leader fell. Open the chest.';
         return;
       }
       const full = fullHealth(kindOf(leader), leader, true);
-      if (leader.target === null) { fire = s.now + 2500; call = s.now + 5000; return; }
-      if (lit.has('lampteal')) leader.hp = Math.min(full, leader.hp + full * TEAL.heals / 20);
+      if (lit.has('lampgold') && leader.hp < had) leader.hp = had - (had - leader.hp) * GOLD.through;
+      if (leader.target === null) { fire = s.now + 2000; heal = s.now + TEAL.every; had = leader.hp; return; }
+      if (lit.has('lampteal') && s.now >= heal) { heal = s.now + TEAL.every; if (leader.hp < full) { leader.hp = Math.min(full, leader.hp + full * TEAL.heals); s.news({ t: 'heals', id: leader.id }); } }
+      had = leader.hp;
       if (lit.has('lampred') && s.now >= fire) {
         fire = s.now + RED.every;
         for (const p of s.able.filter(p => far(p, leader) < 14)) { const mark = { shape: 'spot', x: p.x, z: p.z, radius: RED.radius } as const; s.warn(mark, RED.warns, () => { s.news({ t: 'burst', x: mark.x, z: mark.z, radius: RED.radius }); s.strike(mark, { damage: RED.damage, foes: 0 }); }); }
       }
-      if (lit.has('lampgold') && s.now >= call) { call = s.now + GOLD.every; for (const r of [-4, 4]) if (extra.left < GOLD.most) s.foe(extra, ['imp', 'scrapper', r, 10]); }
     });
   },
 };
