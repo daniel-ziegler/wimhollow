@@ -18,12 +18,13 @@ const MANY = 12, LIGHT = 0xfff3c0;
 /** up: how far off the ground. wide, tall: how much it is stretched. fade: from 0 to 1 how much time is over, and from 1 to 2 how far it has gone. work: from 0 to 1 how far the trunk is gold, and to 2 the crown. */
 export interface Stance { up: number; wide: number; tall: number; fade: number; work: number }
 /** One tree. flown: how far each butterfly is out. */
-export interface Own { x: number; y: number; z: number; r: number; size: number; wood: RareWood; faded: number; knock: number; work: number; gives: number | null; flees: number | null; flown: number[]; popped?: boolean }
+export interface Own { x: number; y: number; z: number; r: number; size: number; wood: RareWood; faded: number; knock: number; work: number; gives: number | null; flees: number | null; flown: number[]; crown: readonly (readonly number[])[]; popped?: boolean }
 const RIGHT = new THREE.Vector3(TO_CAMERA.z, 0, -TO_CAMERA.x).normalize(), HIGHER = new THREE.Vector3().crossVectors(TO_CAMERA, RIGHT).normalize();
 
 export function stanceOf(o: Own, now: number): Stance {
   const way = wayNow(), s: Stance = { up: 0, wide: 1, tall: 1, fade: o.faded, work: Math.min(1, o.work) }, held = o.faded * (1 - 0.6 * o.knock);
   if (way === 1) s.fade = held;
+  if (way > 3) s.fade = clamp(o.faded - 0.05 * o.knock);
   if (way === 2) s.fade = o.flown.reduce((n, k) => n + (k > 0.05 ? 1 : 0), 0) / MANY;
   if (way === 3) { s.fade = 0; s.up = 1.75 * held + (held > 0.05 ? 0.05 * Math.sin(now / 260) : 0); s.tall = 1 - 0.09 * o.knock; s.wide = 1 + 0.05 * o.knock; }
   if (o.gives !== null) {
@@ -33,6 +34,7 @@ export function stanceOf(o: Own, now: number): Stance {
   }
   if (o.flees !== null) {
     const t = now - o.flees, squat = Math.sin(Math.PI * clamp(t / 420)), off = clamp((t - 340) / 1500);
+    if (way > 3) { s.fade = 1 + clamp(t / 1300); s.tall = 1 + 0.06 * Math.sin(Math.PI * clamp(t / 1000)); }
     if (way === 1) { s.fade = 1 + clamp((t - 200) / 1100); s.tall = 1 + 0.07 * Math.sin(Math.PI * clamp(t / 1300)); }
     if (way === 2) { s.up = 0.12 * squat + 17 * off ** 2.2; s.tall = 1 + 0.05 * squat + 0.05 * clamp(off * 4); s.wide = 1 - 0.04 * clamp(off * 4); s.fade = 1; }
     if (way === 3) { s.up = 1.75 * (1 - squat * 0.75) + 22 * off ** 2; s.tall = 1 - 0.2 * squat + 0.3 * smooth(clamp(off * 3)); s.wide = 1 + 0.12 * squat - 0.14 * smooth(clamp(off * 3)); }
@@ -61,6 +63,7 @@ export class Ways {
       const l = this.made.left.shape.index; if (l) { const a = l.array; for (let i = 0; i < a.length; i += 3) { const k = a[i]!; a[i] = a[i + 1]!; a[i + 1] = k; } } else for (const name of Object.keys(this.made.left.shape.attributes)) { const at = this.made.left.shape.getAttribute(name), n = at.itemSize, a = at.array; for (let i = 0; i < a.length; i += 3 * n) for (let k = 0; k < n; k++) { const v = a[i + k]!; a[i + k] = a[i + n + k]!; a[i + n + k] = v; } }
       this.group.add(...Object.values(this.made).map(b => b.group)); }
     const m = this.made!, out: Record<string, THREE.Matrix4[]> = { left: [], right: [], body: [], root0: [], root1: [], ring: [], hole: [] }, s = stanceOf(o, now), M = () => new THREE.Matrix4();
+    if (way === 5) this.edge(o, s, now); else if (this.line) this.line.visible = false;
     if (way === 2) this.flock(o, s, now, seconds, out);
     const circle = (y: number, r: number, k = 1) => { if (r > 0.02) out.ring!.push(M().makeTranslation(o.x, o.y + y, o.z).scale(new THREE.Vector3(r, k, r))); };
     if (way === 3 && s.up > 0.03) {
@@ -69,11 +72,27 @@ export class Ways {
       // It stands on rings of light, which rise under it.
       if (s.up < 3) for (let i = 0; i < 3; i++) { const q = (now / 1100 + i / 3) % 1; circle(0.08 + q * s.up * 0.8, o.r * (1.7 - 0.7 * q) * Math.min(1, s.up * 3) * Math.min(1, (1 - q) * 4), 1 - 0.6 * q); }
     }
-    const since = o.flees !== null ? now - o.flees - (way === 1 ? 200 : 340) : o.gives !== null ? now - o.gives - ENDS.pops : -1;
+    const since = o.flees !== null ? now - o.flees - (way === 1 || way > 3 ? 200 : 340) : o.gives !== null ? now - o.gives - ENDS.pops : -1;
     // Where it stood, the ground answers.
     if (since > 0 && since < 520) { const q = since / 520; circle(0.4, 0.6 + 2.2 * out3(q), 2.2 * (1 - q)); }
-    if (way !== 1 && o.knock > 0.02) circle(0.3, 0.5 + 1.5 * (1 - o.knock) * (way === 3 ? 1 : 0), 1.6 * o.knock * (way === 3 ? 1 : 0) + 0.001);
+    if ((way === 2 || way === 3) && o.knock > 0.02) circle(0.3, 0.5 + 1.5 * (1 - o.knock) * (way === 3 ? 1 : 0), 1.6 * o.knock * (way === 3 ? 1 : 0) + 0.001);
     for (const [key, places] of Object.entries(out)) m[key as keyof typeof m].place(places);
+  }
+  private line: THREE.Mesh | null = null; private lineOf: Own | null = null;
+  /** A line of light around the crown, where it ended before it began to go. It runs out from the top down as the time does. */
+  private edge(o: Own, s: Stance, now: number) {
+    if (this.lineOf !== o) {
+      this.lineOf = o; if (this.line) this.group.remove(this.line);
+      const flat = o.crown.map(([x, y, z, r]) => { const at = new THREE.Vector3(x, y, z); return [at.dot(RIGHT), at.dot(HIGHER), r! * 1.12] as const; }), mid = [flat.reduce((n, b) => n + b[0], 0) / flat.length, flat.reduce((n, b) => n + b[1], 0) / flat.length] as const, many = 320;
+      const far = Array.from({ length: many }, (_, i) => { const a = i / many * Math.PI * 2, ux = Math.sin(a), uy = Math.cos(a); return Math.max(0.2, ...flat.map(([x, y, r]) => { const dx = x - mid[0], dy = y - mid[1], along = dx * ux + dy * uy, off = Math.abs(dx * uy - dy * ux); return off < r ? along + Math.sqrt(r * r - off * off) : 0; })); });
+      const round = far.map((_, i) => [-7, -5, -3, -1, 1, 3, 5, 7].reduce((n, k) => n + far[(i + k + many) % many]! / 8, 0)), at: number[] = [], add = (i: number, k: number) => { const a = (i % many) / many * Math.PI * 2, r = (round[i % many]! + 0.12 + k * 0.075) * o.size, p = new THREE.Vector3().addScaledVector(RIGHT, mid[0] * o.size + Math.sin(a) * r).addScaledVector(HIGHER, mid[1] * o.size + Math.cos(a) * r); at.push(p.x, p.y, p.z); };
+      // From the bottom up on both sides, so that it can be drawn only as far as there is time left.
+      for (let j = 0; j < many; j++) { const i = j % 2 ? many / 2 - (j + 1) / 2 : many / 2 + j / 2; add(i, -1); add(i + 1, -1); add(i + 1, 1); add(i, -1); add(i + 1, 1); add(i, 1); }
+      this.line = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)), new THREE.MeshBasicMaterial({ color: LIGHT, side: THREE.DoubleSide, transparent: true, depthWrite: false, depthTest: false })); this.line.frustumCulled = false; this.line.renderOrder = 11;
+    }
+    const line = this.line!; if (!line.parent) this.group.add(line); const k = o.gives !== null ? 1 - clamp((now - o.gives) / 300) : o.flees !== null ? 1 - clamp((now - o.flees) / 350) : clamp(o.faded * 12);
+    line.geometry.setDrawRange(0, Math.round(160 * (o.gives !== null ? 1 : 1 - clamp(o.faded))) * 12);
+    line.position.set(o.x, o.y, o.z); line.visible = k > 0.01; (line.material as THREE.MeshBasicMaterial).opacity = 0.96 * k * (s.fade > 0.75 ? 0.75 + 0.25 * Math.sin(now / 60) : 1);
   }
   private flock(o: Own, s: Stance, now: number, seconds: number, out: Record<string, THREE.Matrix4[]>) {
     const left = o.gives !== null ? 0 : Math.min(MANY, Math.floor(o.faded * MANY + 0.35)), M = () => new THREE.Matrix4();

@@ -354,6 +354,15 @@ ${HIGH_GLSL}${SLOPE}
             // Above the line every leaf is light and runs up out of the tree, one after the other.
             float past = aAt.y - line - (own - .5)*.7; if (crown && past > 0.) { float k = fract(uTime*.62 + own*17.); vFade = 1.2; stays = step(own, .75 - .35*over)*(1. - k)*smoothstep(0., .12, k)*1.25*(1. - smoothstep(.6, 1., over)); rises = k*(2.2 + 1.6*own + 5.*over); } else if (crown) vFade = step(-.22, past);
             if (leaf < .5 && crown) { vHeart.z = smoothstep(-.35, .15, aAt.y - line)*1.1; vFade = 0.; stays = 1.; rises = 0.; } if (!crown) vHeart.z = smoothstep(-.1, .3, aAt.y - line)*1.1*step(2.4, aAt.y); }
+          if (uWay > 3.5) {
+            // Bit by bit: first single leaves, mostly from the top, and then more and more of them. Each turns to light, lets go and flies up. gone: how much of the crown is off. turn: when this leaf goes. A perfect blow brings the last ones back.
+            float gone = .015*min(1., fade*20.) + .78*pow(fade, 2.) + .5*min(1., over*1.6), tall = clamp((aAt.y - 2.3)/4.6, 0., 1.), turn = .5*(1. - tall) + .5*own, p = (gone - turn*.93)/(.04 + .045*gone);
+            if (crown && leaf > .5) { vFade = step(-.25, p); float q = clamp(p, 0., 1.); stays = (1. + .35*smoothstep(-.25, 0., p)*(1. - q))*(1. - q*q); rises = q*q*(2.2 + 1.8*own) + q*.5; }
+            if (leaf < .5) vHeart.z = (crown ? 1. : step(2.4, aAt.y))*1.15*smoothstep(0., .5, gone - .5*(1. - tall) - .02);
+            // A ring of light runs up through what is left, and comes faster and faster.
+            if (uWay > 5.5 && fade > 0. && over <= 0. && crown && leaf > .5) { float beat = fract(2.2/(1.12 - fade)); vFade = max(vFade, step(abs(beat*1.5 - .15 - tall - (own - .5)*.1), .075)); }
+            if (over > 0.) vRare.y = mix(4., -.6, smoothstep(.1, .55, over));
+          }
           if (uWay > 1.5 && uWay < 2.5 && crown && own < .62) { stays = 1. - step(floor(own/.62*12.) + .5, fade*12.); if (leaf < .5) { stays = 1.; vHeart.z = fade*.45; } }
         } else { vFade = fade*.5 + .75*smoothstep(.55, .9, fade);
         if (fade > 0. && crown) { float own = .06 + .94*hash(floor(aAt.xz*7.) + floor(aAt.y*7.)*3.1); vFade = max(fade*.35, smoothstep(own - .22, own, fade)); stays = 1. - smoothstep(own - .05, own, fade); }

@@ -420,6 +420,8 @@ export class ForestView implements LandView {
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) { const chunk = this.chunks.get(this.key(a, b)); if (chunk) this.again(chunk); }
   }
   /** A tree that people are cutting stands like this now. null: it is over, and the tree stands or lies as the land says. */
+  /** The round parts of its crown, next to its foot, each with how far it reaches. */
+  crownOf(item: Scenery) { return this.crowns[item.kind as 'oak' | 'hollowtree']?.[this.version(item, item.kind as Shape)] ?? []; }
   hold(item: Scenery, how: Held | null) {
     const before = this.held.get(item.id);
     if (item.kind === 'grand') this.areas?.hold(item, how);

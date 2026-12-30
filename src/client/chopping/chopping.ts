@@ -666,7 +666,7 @@ export class Chopping implements Scene {
     const up = clamp((this.now - t.grown) / 620), parted = t.state === 'falls' || t.state === 'lies';
     t.held = true;
     if (wayNow() && isRare(t.it.wood)) {
-      let o = this.owns.get(t); if (!o) this.owns.set(t, o = { x: t.x, y: t.y, z: t.z, r: t.r, size: t.it.item.size, wood: t.it.wood, faded: 0, knock: 0, work: 0, gives: null, flees: null, flown: [] });
+      let o = this.owns.get(t); if (!o) this.owns.set(t, o = { x: t.x, y: t.y, z: t.z, r: t.r, size: t.it.item.size, wood: t.it.wood, faded: 0, knock: 0, work: 0, gives: null, flees: null, flown: [], crown: this.forest?.crownOf(t.it.item) ?? [] });
       const f = this.fadedOf(t); o.faded += (f - o.faded) * 0.16; o.knock = Math.max(0, o.knock * 0.9 - 0.004); if (o.gives === null) o.work += (t.work - o.work) * 0.2; o.gives = t.state === 'gives' ? t.since : null; o.flees = t.state === 'flees' ? t.since : null;
       const s = stanceOf(o, this.now);
       this.forest?.hold(t.it.item, { size: 1, lean: 0, dir: 0, x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted: false, off: 0, fade: Math.floor(s.work * 50) * 4 + s.fade, up: s.up, wide: s.wide, tall: s.tall });
