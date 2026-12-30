@@ -146,6 +146,7 @@ export class Threats {
         const m = message.news as unknown as ToadNews;
         if (m.t === 'ball') this.add(spot(m.to[0], m.to[1], TOAD.fire.blast), Math.hypot(m.to[0] - m.x, m.to[1] - m.z) / TOAD.fire.speed * 1000, 900, TOAD.fire.damage);
         else if (m.t === 'burst') this.add(spot(m.x, m.z, TOAD.burn.radius), 0, TOAD.burn.lasts * 1000, TOAD.burn.damage);
+        else if (m.t === 'calm') this.heard = this.heard.filter(h => h.lands <= this.adventure.now);
         else if (m.t === 'drop') this.add(spot(m.x, m.z, m.r ?? TOAD.rain.radius), TOAD.rain.falls * 1000, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, TOAD.rain.damage * (m.r ? 2 : 1));
         break;
       }
