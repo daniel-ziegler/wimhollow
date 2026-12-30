@@ -784,7 +784,7 @@ class Fight {
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
     if (unseen) (imp.grazed ??= new Map()).set(key, adventure.now); else imp.hitBy.add(key);
     let did: number;
-    if (calm && !imp.shell && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
+    if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(did), ...(far && { far }), ...(imp.thrown?.at === adventure.now && { to: [round(imp.thrown.to.x), round(imp.thrown.to.z)], ms: imp.thrown.ms, ends: imp.thrown.at + imp.thrown.ms, ...(imp.thrown.flies && { flies: true }) }) });
     if (imp.hp === 0) this.ended(imp);

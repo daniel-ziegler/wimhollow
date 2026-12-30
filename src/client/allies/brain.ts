@@ -48,7 +48,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.shell ? 1 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);
@@ -291,11 +291,9 @@ export class Ally {
 
   /** What they do with their hands. */
   private act(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>, busy: boolean) {
-    const { adventure, now, random, heard, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
+    const { adventure, now, random, up } = scene, me = this.player, weapon: Weapon = WEAPONS[name], punch = (dir: number, more = {}) => FEATURES.combat.ask!(adventure, me, { punch: dir, seen: now - 100, ...more });
     // Held by something: out of that first. Whoever fights with a blade also cuts friends out of a net.
-    const tie = heard.tied.get(me.id), by = tie !== undefined && impsIn(adventure).get(tie);
     if (isNetted(adventure, me)) { punch(target ? wayFrom(me, target) : me.facing); return; }
-    if (by) { punch(wayFrom(me, by), { at: [me.x + Math.sin(wayFrom(me, by)) * 0.7, me.z + Math.cos(wayFrom(me, by)) * 0.7] }); return; }
     const caught = weapon.reach < 4 ? up.find(p => p !== me && isNetted(adventure, p) && far(p, me) < weapon.reach + 0.4) : undefined;
     if (caught) { punch(wayFrom(me, caught)); return; }
     if (now >= this.restsAt) { this.restsAt = now + 900; this.rests = random() > this.play.busy; }
