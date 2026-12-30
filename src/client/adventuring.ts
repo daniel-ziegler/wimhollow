@@ -13,6 +13,7 @@ import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { farToUse, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
 import { Errand, gathers } from './errand';
+import type { ToBench, WayToBench } from './to-bench';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
@@ -115,6 +116,7 @@ export class Adventuring implements App {
   onScreen(at: { x: number; y: number; z: number }) { return this.view.onScreen(at); }
   shelter(trees: readonly Scenery[]) { this.view.forest?.shelter(trees); }
   hold(item: ItemId | null) { this.held = item; }
+  walkToBench(way: WayToBench, finds: ToBench, arrives: () => void) { this.errand.walk(way, finds, bench => { arrives(); this.links.send({ t: 'use', id: bench.id }); }); }
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
