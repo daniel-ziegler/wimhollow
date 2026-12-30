@@ -14,13 +14,14 @@ import { FIGURES } from './figures';
 import { heavies } from './heavies';
 import { snaps } from './snaps';
 import type { FeatureView, Scene } from './scene';
+import { rimOf, throws } from './bellstilt-figure';
 import { Charms, type Charm } from './charm';
 import { Wisps, wispTint, type Wisp, type WispTint } from './wisps';
 
 /** What each one's small light is made of: honey, thistles, the breath of a flower. A Bellstilt has none, and shoots a small petal full of light. */
 const LIGHTS: Record<string, WispTint> = { hive: wispTint(0xfffbd6, 0xffce5a, 0xb8691c), netter: wispTint(0xfbffe0, 0xb9dc74, 0x4f8a4c), oompaw: wispTint(0xfff4dc, 0xffa96a, 0xc04a3a) };
 const BIG = 0.27, LONG = 0.95, CHEST = 0.8, SCRATCH = 230;
-interface Shot { x: number; y: number; z: number; who: number; at: number; lands: number; tint: WispTint | null; seed: number; side: number }
+interface Shot { /** Of a Bellstilt, on whose rim it hangs, beside her face, until it is flung off. */ rim?: number; x: number; y: number; z: number; who: number; at: number; lands: number; tint: WispTint | null; seed: number; side: number }
 interface Bite { by: number; who: number; at: number; told: boolean }
 
 /** Three curved scratches beside each other, as flat as they are drawn. */
@@ -51,10 +52,14 @@ function live(game: Game): Scene {
       if (m.t === 'hit') { if (marks.length < 24) mark(m.who, now); return; }
       if (!imp) return;
       const dir = Math.atan2(who.x - imp.x, who.z - imp.z);
-      snaps.set(m.by, { at: now, dir, shot: !!m.shot });
+      const flings = !!m.shot && imp.kind === 'bellstilt';
+      // A Bellstilt swings its bell instead.
+      if (!flings) snaps.set(m.by, { at: now, dir, shot: !!m.shot });
+      // A large throw goes on, if she is in the middle of one.
+      if (flings && !(now < (throws.get(m.by)?.lets ?? 0) + 150)) throws.set(m.by, { from: now, lets: now + NICKS.draws, let: now + NICKS.draws, dir, small: true });
       if (!m.shot) { bites.push({ by: m.by, who: m.who, at: now + NICKS.draws - 70, told: false }); return; }
       const k = sizeOf(imp), out = FIGURES[imp.kind].wide * k;
-      shots.push({ x: imp.x + Math.sin(dir) * out, y: up(imp) + FIGURES[imp.kind].tall * k * 0.62, z: imp.z + Math.cos(dir) * out, who: m.who, at: now + NICKS.draws, lands: now + m.in, tint: LIGHTS[imp.kind] ?? null, seed: Math.random() * 6, side: Math.random() < 0.5 ? 1 : -1 });
+      shots.push({ ...(flings && { rim: m.by }), x: imp.x + Math.sin(dir) * out, y: up(imp) + FIGURES[imp.kind].tall * k * 0.62, z: imp.z + Math.cos(dir) * out, who: m.who, at: now + NICKS.draws, lands: now + m.in, tint: LIGHTS[imp.kind] ?? null, seed: Math.random() * 6, side: Math.random() < 0.5 ? 1 : -1 });
     },
     frame(now) {
       big.frame(now);
@@ -70,6 +75,11 @@ function live(game: Game): Scene {
       shots = shots.filter(s => now < s.lands && game.people.has(s.who));
       const list: Wisp[] = [], charmed: Charm[] = [];
       for (const s of shots) {
+        if (s.rim !== undefined) {
+          const t = clamp(1 - (s.at - now) / NICKS.draws), rim = fight.imps.has(s.rim) ? rimOf(s.rim, s.side * 0.9, 0.15 * t) : null;
+          if (rim) { s.x = rim.x; s.y = rim.y; s.z = rim.z; if (now < s.at) charmed.push({ ...rim, big: BIG * 0.7 * t, petal: 0.3 * (0.4 + 0.6 * t), long: 0.4, seed: s.seed }); }
+          if (now >= s.at) delete s.rim;
+        }
         if (now < s.at) continue;
         const to = game.people.get(s.who)!.shown, at = (t: number) => { const gx = to.x - s.x, gz = to.z - s.z, off = Math.sin(Math.PI * t) * 0.13 * s.side; return { x: s.x + gx * t + gz * off, y: mix(s.y, CHEST + up(to), smooth(t)) + 0.35 * Math.sin(Math.PI * t), z: s.z + gz * t - gx * off }; };
         const t = clamp((now - s.at) / Math.max(1, s.lands - s.at)), p = at(t), q = at(t + 0.03), flat = Math.hypot(q.x - p.x, q.z - p.z);
