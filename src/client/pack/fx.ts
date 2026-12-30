@@ -26,8 +26,8 @@ const is = (e: Element, ...kinds: number[]) => kinds.includes(kindOf(e)) || (kin
 const flower = (e: Element) => (kindOf(e) === 47 ? 53 : growth(e) ? kindOf(e) + 10 : 25);
 /** Those that burn in the living fire itself, wherever something stands or lies. */
 const burns = (e: Element) => is(e, 0, 4), icy = (e: Element) => is(e, 2, 11, 23);
-/** How a beam that stays is drawn, read again in every picture but for `wisps`. thick: 1 is as thick as other beams of life. wisps: how many fly along each tile. big: their size. spread: how far they stray from the beam. high: how far the beam lies over the middle of them, in tiles. */
-export interface Streams { thick: number; wisps: number; big: number; spread: number; high: number }
+/** How a beam that stays is drawn, read again in every picture but for `wisps`. thick: 1 is as thick as other beams of life. wisps: how many fly along each tile. big: their size. spread: how far they stray from the beam. high: how far the beam lies over the middle of them, in tiles. steady: 1 if only the pulses of `wave` run along it. */
+export interface Streams { thick: number; wisps: number; big: number; spread: number; high: number; steady?: number }
 /** What each kind of life is made of. `beam`: how thick its beam is, if it has one, and its colors from the edge in. `flow`: how many small things stream along each tile, and how big they are. `held`: they are leaves that stay where they grew. `level`: they don't turn over. `tail`: each draws a line behind it. `far`: how far they stray. */
 interface Growth { beam: number; colors?: readonly [string, string, string]; flow: number; big: number; far: number; held?: boolean; level?: boolean; tail?: boolean }
 const GROWTH: Partial<Record<number, Growth>> = {
@@ -642,14 +642,14 @@ export class Effects {
       }, end);
     }
   }
-  /** Goes from one to the other for as long as `now` gives something. shown: how much of the way it covers. wave: where health runs along it, from 0 to 1. */
-  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null } | null, own: Streams) {
+  /** Goes from one to the other for as long as `now` gives something. shown: how much of the way it covers. wave: where health runs along it, from 0 to 1. swell and lands: as in Shine. */
+  stream(e: Element, a: () => End, b: () => End, now: () => { shown: number; wave: number | null; swell?: number; lands?: number } | null, own: Streams) {
     const l = LOOK[e], turn = Math.random() * 6.283; this.ends = () => !now(); this.leans(e, a, b, 1e9, () => now()?.shown ?? null);
     this.grown(e, 1e9, 1, Math.max(2, Math.hypot(b().x - a().x, b().z - a().z)), age => {
       const { shown, wave } = now() ?? { shown: 0, wave: null }, p = a(), q = b(), far = Math.hypot(q.x - p.x, q.z - p.z) || 0.01, side = { x: (q.z - p.z) / far, z: -(q.x - p.x) / far }, time = age / 1000 * l.speed;
       return { head: shown, tail: 0, big: t => 1 + (wave === null ? 0 : 0.9 * Math.exp(-(((t - wave) * 5) ** 2))) * own.big, path: t => { const pin = Math.sin(Math.PI * clamp(t)) ** 0.6 * 0.1 * l.rough * own.spread, w = t * far * 3 - time * 5 + turn; return new THREE.Vector3(p.x + (q.x - p.x) * t + side.x * Math.sin(w) * pin, p.y + (q.y - p.y) * t - own.high * Math.sin(Math.PI * clamp(t)) + Math.cos(w) * pin * 0.8, p.z + (q.z - p.z) * t + side.z * Math.sin(w) * pin); } };
     }, own.wisps / ((growth(e)?.flow ?? 1) * l.grain), () => own.spread);
-    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, wave } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, wave, open: there, left: there }; }, () => own.thick);
+    if (kindOf(e) === 47) this.shine(e, a, b, 1e9, 0.8, () => { const { shown, ...pulse } = now() ?? { shown: 0, wave: null }, there = clamp((shown - 0.8) / 0.2); return { tail: 0, head: shown, ...pulse, steady: own.steady ?? 0, open: there, left: there }; }, () => own.thick);
     this.ends = undefined;
   }
   /** Circles around somebody and rises, for as long as `now` gives how much of it shows. */

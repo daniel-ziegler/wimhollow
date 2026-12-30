@@ -5,10 +5,11 @@ import { STAFF, type HealingNews } from '../../../rules/features/healing';
 import { elementsOf } from '../../elements';
 import { fightOf, msOf } from '../../fight';
 import type { Game } from '../../game';
+import { hands } from '../../hands';
 import { mixOf } from '../../makings/mix';
 import { LOOK } from '../../pack/look';
 import { tuned } from '../../tune';
-import { BLOOM_BEAM, onAgain } from '../bloom-beam';
+import { BLOOM_BEAM, onAgain, PULSE } from '../bloom-beam';
 import { LittleFlowers } from '../little-flowers';
 import { blossoms } from '../people';
 import { StaffLight } from '../staff-light';
@@ -33,8 +34,8 @@ const shieldSign = () => {
   pen.save(); pen.clip(shape(0.78)); pen.fillStyle = GUARD_TONES[1]; pen.fillRect(0, 0, 80, 160); pen.fillStyle = '#6cc05a'; pen.fillRect(80, 0, 80, 160); pen.restore();
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false });
 };
-/** What your own staff says when it finds nobody: once, and again only after so many milliseconds without trying. higher: above the puffs of the staff. */
-const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.62, higher: 1.4, again: 3000 };
+/** What your own staff says each time it tries and finds nobody. A new word takes the place of the last one. higher: above the puffs of the staff. small: on a small screen, where the other would be too small to read. */
+const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.44, small: 0.6, higher: 1 };
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -66,6 +67,11 @@ function live(game: Game): Scene {
   const target = (b: Beam) => (b.to !== null ? game.people.get(b.to)?.shown : b.foe !== null && b.foe <= 0 ? fight.boss : fight.imps.get(b.foe!));
   /** Where the light of someone's staff comes from. Whoever is off the screen isn't drawn and has no tip, so it comes from where they stand: from the corner of the land, a beam would be so long that it got hundreds of fireflies. */
   const tipOf = (who: number) => { const at = game.people.get(who)?.shown, tip = blossoms.get(who); return at && { x: at.x + (tip?.x ?? 0), y: tip?.y ?? 1.15, z: at.z + (tip?.z ?? 0) }; };
+  /** What runs along a beam now. Each pulse arrives as it hits, and that of the Finisher is larger, gathers at the tip first and flares up where it lands. */
+  const pulseOf = (b: Beam, now: number) => {
+    const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, end = STAFF.pulses.length - 1, { at } = STAFF.pulses[end]!, nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), since = now - b.at - at * quick, gathers = clamp((since + WAVE + PULSE.before) / PULSE.before);
+    return { wave: nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, swell: nth === end ? PULSE.last : PULSE.each, lands: since >= 0 && !b.ended ? PULSE.lands * (1 - clamp(since / PULSE.after)) ** 2 : 0, tip: 1 + PULSE.gathers * (since < -WAVE ? smooth(gathers) : 1 - clamp((since + WAVE) / 140)) };
+  };
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
   const shine = (who: number, since: number) => {
     const mine = () => { const b = beams.get(who); return b?.since === since && heals(who, b) ? b : null; };
@@ -76,14 +82,11 @@ function live(game: Game): Scene {
     elements.life.push(fx => fx.stream('life', staff, aim, () => {
       const b = mine(), now = performance.now();
       if (!b) return null;
-      const quick = b.ms / WEAPONS.bloom_staff.moves[0].time;
-      return { shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)), wave: STAFF.pulses.map(p => (now - b.at - p.at * quick + WAVE) / WAVE).find(k => k >= 0 && k <= 1) ?? null };
+      return { ...pulseOf(b, now), shown: clamp((now - since) / REACHES) * (1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO)) };
     }, BLOOM_BEAM));
   };
   /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */
   const idle = new Set<number>(), fizzles = new Map<number, { at: number; part: number }>(), AHEAD = 170, READY = 600;
-  /** When yours last tried and found nobody. */
-  let tried = -Infinity;
   const light = new StaffLight(), lit = new Map<number, number>(); group.add(light.group);
   /** The beam of a staff without life, and the glow at the tip of any that is on. */
   const glowing = (now: number, passed: number) => {
@@ -95,13 +98,12 @@ function live(game: Game): Scene {
       lit.set(who, much);
       const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
       const tries = fizzles.get(who);
-      if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { if (who === game.you) { if (now - tried > NOBODY.again) word(who, NOBODY.text, now, NOBODY.color, NOBODY.size); tried = now; } light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
-      light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : much, now, passed);
+      if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { if (who === game.you && tries.part === 1) { const had = counts.findIndex(c => c.who === who && c.size !== undefined); if (had >= 0) group.remove(counts.splice(had, 1)[0]!.sprite); word(who, NOBODY.text, now, NOBODY.color, hands.touch ? NOBODY.small : NOBODY.size); } light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
+      light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : b && !b.ended ? much * pulseOf(b, now).tip : much, now, passed);
       if (!b || !to || heals(who, b)) continue;
-      const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
-      const nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), wave = nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, big = nth === STAFF.pulses.length - 1;
+      const stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
       // It lets go of the staff first, and what is left of it still arrives.
-      light.beam(who, element, from, to, { tail: 1 - stays, head: shown, wave, open: clamp((shown - 0.8) / 0.2), left: stays }, big ? 1 + 0.6 * Math.sin(Math.PI * wave!) : 1, now, FACING);
+      light.beam(who, element, from, to, { ...pulseOf(b, now), steady: BLOOM_BEAM.steady, tail: 1 - stays, head: shown, open: clamp((shown - 0.8) / 0.2), left: stays }, now, FACING);
     }
     light.end(now);
   };
