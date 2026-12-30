@@ -1,0 +1,6 @@
+/* The stack that takes in what you put on it, and how many those were. */
+#hud .gained { outline: 3.5px solid #ffd98a; outline-offset: 2px; z-index: 2; }
+#carry .more { position: absolute; left: 0; top: 0; transform: translate(-50%, -62%); padding: .1rem .5rem .14rem; border: 2.5px solid var(--ink, #1d1830); border-radius: 1rem; background: #ffd98a; color: var(--ink, #1d1830); font: 600 1.05rem/1.15 Fredoka, sans-serif; white-space: nowrap; }
+/* While something is held that would join a stack. */
+#hud .joins { outline: 3.5px solid #ffd98a !important; outline-offset: 2px; }
+#hud .joins::before { content: ""; position: absolute; z-index: 1; inset: 0; border-radius: inherit; background: rgb(255 227 161 / .3); pointer-events: none; }

@@ -8,7 +8,7 @@ import { NO_SLOTS, rearrange, slotsWith, stacksIn, used as usedUp, without, type
 import { isDishId, type DishId } from '../../../rules/dishes';
 import { isFood } from '../../../rules/food';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
-import { canPutDown, canStore, contents } from '../../../rules/features/storage';
+import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
@@ -661,11 +661,13 @@ export const bag: StartScreen = app => {
     if (!canStore(item)) { note = keeps(item); return; }
     if (some < 1) return;
     if (stack && stack.slot !== null && some >= stack.count) lay(without(game.bag, slotted, stack.slot));
+    carry.expects('chest', item, some);
     app.ask('storage', { chest: chestWindow.on, put: item, count: some, from: stack?.slot ?? null });
   }
   /** Takes some out of it. With a slot of the bar they go there. */
   function takeOut(item: ItemId, some: number, slot: number | 'bag' | null = null) {
     if (some < 1) return;
+    carry.expects('mine', item, some);
     app.ask('storage', { chest: chestWindow.on, take: item, count: some, bag: true });
     if (typeof slot === 'number' && slot !== FRESH && !toolOf(item)) app.ask('bag', { item, slot, swap: false, from: null, started: false });
   }
@@ -829,7 +831,7 @@ export const bag: StartScreen = app => {
     if (data.away !== undefined && bagShut) { show(false); return; }
     if (data.away !== undefined) { apart = false; kept.write('board-apart', false); draw(); return; }
     const at = chest();
-    if (at && (data.match !== undefined || data.all !== undefined)) { app.ask('storage', { chest: at.id, ...(data.all === undefined ? { match: true } : { all: true }) }); draw(); return; }
+    if (at && (data.match !== undefined || data.all !== undefined)) { for (const [item, n] of listItems(data.all === undefined ? matchingIn(at, game.bag, bar) : contents(at))) carry.expects(data.all === undefined ? 'chest' : 'mine', item, n); app.ask('storage', { chest: at.id, ...(data.all === undefined ? { match: true } : { all: true }) }); draw(); return; }
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; shown = dish = null; trail = []; }
