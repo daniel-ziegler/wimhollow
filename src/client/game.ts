@@ -112,6 +112,8 @@ export class Game {
   get me() { return this.people.get(this.you); }
   /** Where you are by the rules, as opposed to where you're drawn. */
   get position(): Body { return this.body; }
+  /** Where you are drawn. `position` goes in steps, so a label or light over you that follows that would shake. */
+  get drawnAt(): { x: number; z: number } { return this.me?.shown ?? this.body; }
 
   receive(m: ServerMessage, now: number) {
     switch (m.t) {

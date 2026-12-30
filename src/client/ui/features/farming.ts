@@ -70,10 +70,10 @@ export const farming: StartScreen = app => {
     if (holds) return holds;
     const pail = pailOf(game.bag);
     if (!game.gear || !pail || busy() || app.aimed || performance.now() < fills) return null;
-    const now = Date.now(), { x, z } = game.position;
+    const now = Date.now();
     const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.ofKind('planter'), p), now)) : null;
     if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
-    if (water < PAILS[pail] && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
+    if (water < PAILS[pail] && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x: game.drawnAt.x, y: 1.5, z: game.drawnAt.z }, use: () => app.ask('farming', { fill: true }) };
     return null;
   }
   return {
