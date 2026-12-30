@@ -84,8 +84,8 @@ export const WEAPONS = {
   greatsword: { reach: 2.1, arc: 1.9, most: 10, hearts: 0, from: 5, moves: [
     { time: 590, contact: 310, damage: 13, stagger: 10, push: 2.4, pull: 0.3, charges: true },
     { time: 580, contact: 280, damage: 13, stagger: 10, push: 2.4, pull: 0.3, charges: true },
-    { time: 1040, contact: 470, damage: 23, stagger: 25, push: 4.5, pull: 0.4, reach: 2.3, arc: Math.PI, charges: true },
-  ], special: { time: 900, contact: 415, damage: 22, stagger: 24, push: 0, pull: 0, reach: 2.2, arc: 0.45, charges: true } },
+    { time: 1190, contact: 630, damage: 27, stagger: 28, push: 5, pull: 0.45, reach: 2.3, arc: 2.85, charges: true },
+  ], special: { time: 920, contact: 345, damage: 10, stagger: 24, push: 0, pull: 0, reach: 2.6, arc: 1.15, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.2, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
   harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
@@ -983,6 +983,8 @@ export const harm = (adventure: Adventure, player: Player, who: Imp | Foe, damag
 };
 /** Holds a small enemy on the spot for so long. Returns false for a big one, and for one that was stunned less than STUN_AGAIN ago, or less than `rests`. */
 export const stun = (adventure: Adventure, who: Imp | Foe, ms: number, rests?: number): boolean => 'kind' in who && fightIn(adventure).imps.stun(who, ms, rests);
+/** Throws an enemy through the air to a place, and leaves it dizzy there, see Imps. */
+export const toss = (adventure: Adventure, who: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean => fightIn(adventure).imps.toss(who, to, ms, dizzy);
 /** Gives someone health back who isn't knocked out. Returns how much they were missing of it. It is quiet, and nobody minds: healing.ts has what belongs to a weapon that heals. */
 export const heal = (adventure: Adventure, player: Player, amount: number): number => fightIn(adventure).heal(player, amount);
 /** Everything that can be hit within so many tiles of a spot, the nearest first. */

@@ -67,7 +67,7 @@ export type Does =
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
   /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
-  | { readonly k: 'push' | 'pull' } | { readonly k: 'move'; readonly far: number }
+  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
   | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'both' } | { readonly k: 'gain'; readonly much: number }
@@ -147,6 +147,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'taunt': return `Taunts ${who}`;
     case 'slow': return `slows ${who} and their attacks by ${pct(does.part)}${per}`;
     case 'push': return `pushes ${who} away`;
+    case 'toss': return `throws ${who} over your head, and the fall behind you deals ${n(round(does.much))} damage to them`;
     case 'pull': return `pulls ${who} together in front of you`;
     case 'move': return `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
