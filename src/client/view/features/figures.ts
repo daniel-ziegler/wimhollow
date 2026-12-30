@@ -12,9 +12,7 @@ import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
-import { ARMY } from '../../../rules/features/kinds/conkerer';
 import { barkStrip, BarkguardFigure } from './barkguard-figure';
-import { ConkererFigure, conkerStrip, tallOfConker } from './conkerer-figure';
 import { closerStrip, closing } from './closer-strip';
 import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
@@ -68,7 +66,6 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => (closing(imp) ? closerStrip(imp) : whirlStrip(imp)), fluff: BODIES.thistlurk.colors },
-  conkerer: { make: () => new ConkererFigure(), wide: 0.5, tall: 1.7, tallNow: tallOfConker, frail: imp => imp.form === ARMY, lane: conkerStrip, fluff: BODIES.conkerer.colors },
   huffball: { make: () => new HuffballFigure(), wide: 0.5, tall: 1.3, tallNow: tallOfHuff, lane: huffStrip, fluff: BODIES.huffball.colors },
   prismhorn: { make: () => new PrismhornFigure(), wide: 0.5, tall: 1.75, tallNow: tallOfPrism, lane: prismStrip, fluff: BODIES.prismhorn.colors },
   barkguard: { make: () => new BarkguardFigure(), wide: 0.6, tall: 1.6, lane: barkStrip, fluff: BODIES.barkguard.colors },
