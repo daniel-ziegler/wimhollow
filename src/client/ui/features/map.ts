@@ -24,7 +24,7 @@ import { drawIcon } from './map-icons';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
-import { squaresOf, WHOLE } from './map-whole';
+import { hintsOf, squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
 import { MORE_TIPS, Tip } from '../tip';
@@ -38,6 +38,8 @@ const ACROSS = 58, BIG_ACROSS = 60;
 const LEAST = 0.6, MOST = 3.5, BIG_MOST = 14;
 /** Whoever has seen no more squares of the land than this has only just begun. */
 const FEW = 12;
+/** The big map has room for the clouds above the start once you have seen land this near to them, in tiles. */
+const CLOUDS_SHOW = 70;
 /** One press of + or −. */
 const STEP = 1.5;
 /** The map is drawn this often, in milliseconds. Walking moves it by about a point each time. */
@@ -125,7 +127,7 @@ export const map: StartScreen = app => {
     const done = () => picture?.map === land && picture.pathed === pathed;
     if (done()) return;
     if (picture?.map !== land) picture = null;
-    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
+    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
     const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
@@ -231,6 +233,13 @@ export const map: StartScreen = app => {
     for (const { x, z } of [me, ...shownOf().map(middleOfSquare)]) {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
+    }
+    // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
+    // Whoever has only just begun, far below them, still sees their own land large.
+    const seen = top;
+    if (!WHOLE) for (const { x, z } of hintsOf(game.land.map).map(middleOfSquare)) {
+      const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
+      if (a > left - SQUARE && a < right + SQUARE && b > seen - CLOUDS_SHOW) top = Math.min(top, b);
     }
     const a = (left + right) / 2, b = (top + bottom) / 2, room = SQUARE * 2.4;
     const fits = Math.min(wide / Math.max(BIG_ACROSS, right - left + room), high / Math.max(BIG_ACROSS * high / wide, bottom - top + room)), scale = fits * bigZoom;
@@ -423,7 +432,7 @@ export const map: StartScreen = app => {
       const m = news as MapNews;
       hearExplored(game, m); stale = true;
       if (WHOLE) return;
-      if (m.all) picture?.forget();
+      if (m.all && picture) { picture.forget(); picture.reveal(hintsOf(picture.map)); }
       picture?.reveal(m.seen);
     },
     key(code) {
