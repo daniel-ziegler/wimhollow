@@ -23,7 +23,7 @@ import { chargeOf, halfOf, PRISM, sizeOf as prismSize } from '../../rules/featur
 import { digNow } from '../../rules/features/kinds/grumpeak';
 import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
-import { cutOf, IMPS } from '../../rules/features/kinds/lighter';
+import { againOf, stillOf, cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
 import { leapOf as whirlsOf, LURK } from '../../rules/features/kinds/thistlurk';
 import { SLAM, slamOf } from '../../rules/features/kinds/totter';
@@ -70,9 +70,9 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
     case 'imp': {
       const { far, arc } = cutOf(size * reach);
       if (state === 'slash') return wedge(far, arc, imp.since + IMPS.lands);
-      const long = state === 'wind' ? IMPS.wind * (imp.mad ? QUICK : 1) : IMPS.again, lands = after(long) + IMPS.lands;
+      const long = state === 'wind' ? IMPS.wind * (imp.mad ? QUICK : 1) : againOf(), lands = after(long) + IMPS.lands;
       // It runs at people until shortly before.
-      return wedge(far + Math.min(1.2, Math.max(0, lands - now - IMPS.lock) / 1000 * IMPS.runs), arc, lands);
+      return wedge(far + Math.min(1.2, Math.max(0, lands - now - stillOf()) / 1000 * IMPS.runs), arc, lands);
     }
     case 'cub': { const { far, arc } = pawOf(size * reach, form); return state === 'peek' ? wedge(far, arc, after(warnOf(form)) + CHASE.lands) : state === 'slash' ? wedge(far, arc, imp.since + CHASE.lands) : null; }
     // Whoever hits it as it comes throws it back, so only its own way is dangerous.

@@ -5,6 +5,7 @@ import { CUB, prowlers } from './cub';
 import { isScary, SIGNS } from './dread';
 import { inFan, type Kind } from './kind';
 import { moreOf } from './more';
+import { endsBig, LONGER, longer, rounds } from './tells';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4.
  * near: how near someone has to be for it to come. runs: how fast it comes after you, and `chases` how fast it still does with its paw raised.
@@ -16,9 +17,9 @@ export const pawOf = (size: number, form = 0) => (form === REND ? { far: CHASE.f
 /** `form` for the last slash of an Elite, which tears far ahead, and for its slashes before that, which it draws back for longer (dread.ts). */
 export const REND = 1, DRAWN = 2;
 /** How long it shows a slash. */
-export const warnOf = (form: number) => CHASE.wind + (form === REND ? SIGNS.cub.shows : form === DRAWN ? SIGNS.cub.longer : 0);
+export const warnOf = (form: number) => CHASE.wind + (form === REND ? SIGNS.cub.shows + longer(LONGER.cub.rend) : form === DRAWN ? SIGNS.cub.longer + longer(LONGER.cub.drawn) : longer(LONGER.cub.wind));
 /** For how long before it lands it doesn't turn any more. */
-export const lockOf = (form: number) => (form === REND ? SIGNS.cub.lock : CHASE.lock);
+export const lockOf = (form: number) => (form === REND ? SIGNS.cub.lock + longer(LONGER.cub.lock) : CHASE.lock);
 const harmOf = (form: number) => CHASE.damage * (form === REND ? SIGNS.cub.hits : form === DRAWN ? SIGNS.cub.quick : 1);
 
 export const THISTLE_CUB: Kind = Object.defineProperties({
@@ -52,8 +53,8 @@ export const THISTLE_CUB: Kind = Object.defineProperties({
           const fan = pawOf(step.size * step.reach, imp.form), from = { x: memory.fromX!, z: memory.fromZ! };
           for (const p of step.adventure.players.values()) if (inFan(from, imp.dir, fan, p) && step.may(p) && sees(p) && step.hurt(p, harmOf(imp.form))) imp.bitten = true;
         }
-        if (t >= CHASE.slash && who && memory.cuts! < moreOf('cub', imp.rank)) { memory.cuts!++; imp.form = isScary(imp) && memory.cuts === moreOf('cub', imp.rank) ? REND : isScary(imp) ? DRAWN : 0; imp.dir = to(who); set('peek'); return true; }
-        if (t >= CHASE.slash) { memory.rests = imp.bitten ? CHASE.rest : CHASE.again; set('tired'); }
+        if (t >= CHASE.slash && who && memory.cuts! < moreOf('cub', imp.rank)) { memory.cuts!++; imp.form = isScary(imp) && memory.cuts === moreOf('cub', imp.rank) && endsBig(imp) ? REND : isScary(imp) ? DRAWN : 0; imp.dir = to(who); set('peek'); return true; }
+        if (t >= CHASE.slash) { memory.rests = (imp.bitten ? CHASE.rest : CHASE.again) - longer(LONGER.cub.wind); set('tired'); }
         return true;
       case 'tired':
         slow(9);
@@ -73,6 +74,7 @@ export const THISTLE_CUB: Kind = Object.defineProperties({
         turn(to(who), 14);
         if (far(who) < CHASE.start * step.reach) {
           imp.dir = to(who); memory.cuts = 0; imp.form = isScary(imp) ? DRAWN : 0; set('peek');
+          if ((imp.state as string) === 'peek') rounds(imp);
           // Others are at it, so it runs around you until it is its turn.
           if (imp.state === 'chase') go(3, to(who) + (imp.id % 2 ? 1.7 : -1.7));
         } else go(CHASE.runs, to(who));
