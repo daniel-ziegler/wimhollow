@@ -275,7 +275,7 @@ interface Hero {
   /** Where the last blow of those began. */
   began: { x: number; z: number };
   /** A blow on its way that is decided when it lands. */
-  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** So many times as strong as usual. */ power?: number; /** What it does instead of a blow. */ run?: () => void; /** Where the pull of the swing has taken them by then, counted as Player.pulled. */ to?: readonly [number, number]; /** It lands at the end of a dash, and waits a little for the last steps of it. */ dashes?: boolean; /** It hits one after the other, see blade-way.ts. */ sweep?: Sweep } | null;
+  blow: { at: number; dir: number; seen: number; weapon: Weapon; move: Weapon['moves'][number]; /** So many times as strong as usual. */ power?: number; /** What it does instead of a blow. */ run?: () => void; /** A quick cut, which a dash doesn't break off. */ quick?: true; /** Where the pull of the swing has taken them by then, counted as Player.pulled. */ to?: readonly [number, number]; /** It lands at the end of a dash, and waits a little for the last steps of it. */ dashes?: boolean; /** It hits one after the other, see blade-way.ts. */ sweep?: Sweep } | null;
 }
 
 /** Something that isn't an imp but can be punched, such as a boss. Its place is read again at every punch. */
@@ -529,6 +529,7 @@ class Fight {
   private breaksOff(player: Player, hero: Hero, now: number) {
     // Whoever the blade had nearly come to is still hit, from where they stood, so that nobody feels cheated of a swing that had begun to hit.
     const { blow } = hero;
+    if (blow?.quick) this.strike(player, blow.dir, now, blow.weapon, blow.move, (blow.to && this.by(player, blow.to)) || undefined);
     if (blow?.sweep?.met.size && blow.sweep.stood) this.strike(player, blow.dir, blow.seen + now - blow.at, blow.weapon, blow.move, blow.sweep.stood, blow.power, blow.sweep, blow.sweep.was + ONE_BY_ONE.near);
     // The browser says whether it was soon enough, so this only has to be no stricter.
     const goesOn = hero.move >= 0 && hero.move < WEAPONS[hero.weapon].moves.length && now <= hero.free + HERO.chain + FINALE.waits + LATE;
@@ -566,7 +567,12 @@ class Fight {
         const blade = bladeOf(name, next);
         hero.blow = { at: now + (move.contact - into) / quick, dir, seen: seen + (move.contact - into) / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), swing: null, stood: null } }) };
       }
-      else this.strike(player, dir, seen, weapon, move, this.by(player, to, out ? adventure.dashEnds(player) : player));
+      else {
+        // It is decided by where enemies are on their screen as the blade lands, not as they press: a Whirligill gets a whole tile further in between, so the browser showed hits that never counted.
+        const lands = seen + (move.contact - into) / quick;
+        if (lands <= now) this.strike(player, dir, lands, weapon, move, this.by(player, to, out ? adventure.dashEnds(player) : player));
+        else hero.blow = { at: lands, dir, seen: lands, weapon, move, to: [...to], quick: true };
+      }
     }
   }
   /** Where someone will be once the pull of their swing has taken them this far. Their steps come a moment after the blow. */
