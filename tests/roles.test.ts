@@ -389,6 +389,24 @@ describe('healing', () => {
       if (staff === 'bloom_staff') expect(m.news('healing').some(n => n.glow === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
     }
   });
+  it('from the beam stops no attack and pushes nobody', () => {
+    for (const rank of [0, 3, 5]) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), foe = spawnFoe(m.adventure, 'oompaw', X, Z + 4, null, rank, 50)!;
+      m.run(700); let winds = 0, stopped = 0, was = foe.state, least = foe.hp; const full = foe.hp;
+      for (let t = 0; t < 9000; t += STEP_MS) {
+        (healthOf(m.adventure, ada) as { health: number }).health = 100;
+        if (t % 1800 === 0) { m.adventure.moveTo(ada, foe.x, foe.z - 4); m.punch(ada, 0, foe as unknown as Player); }
+        m.run(STEP_MS); least = Math.min(least, foe.hp);
+        if (foe.state !== was) { if (foe.state === 'wind') winds++; if ((was === 'wind' || was === 'brace') && (foe.state === 'hurt' || foe.state === 'plug')) stopped++; was = foe.state; }
+      }
+      expect(least).toBeLessThan(full - 80); expect(winds).toBeGreaterThan(1); expect(stopped).toBe(0);
+    }
+    const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), imp = m.imp(X, Z + 3); m.run(300);
+    imp.state = 'wind'; imp.since = m.adventure.now; const { x, z } = imp;
+    zap(m.adventure, ada, imp, 0, { damage: 1, stagger: 1, push: 0, light: 'last' }); expect([imp.state, imp.vx, imp.vz, imp.x, imp.z]).toEqual(['wind', 0, 0, x, z]);
+    imp.state = 'chase'; imp.row = 0; zap(m.adventure, ada, imp, 0, { damage: 1, stagger: 1, push: 0, light: 'light' }); expect(imp.state).toBe('chase');
+    zap(m.adventure, ada, imp, 0, { damage: 1, stagger: 1, push: 0, light: 'last' }); expect(imp.state).toBe('hurt');
+  });
   it('from a staff without Life never takes the beam from an enemy for a friend with full health', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), foe = m.imp(X + 3, Z + 1.2);
     m.run(300); m.punch(ada, 0, bo); m.run(100);
