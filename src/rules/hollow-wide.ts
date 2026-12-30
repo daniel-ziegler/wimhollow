@@ -11,7 +11,7 @@ import { FAMILIES_BEYOND, VINE_BEYOND } from './hollow-beyond';
 import { seeded, type Scenery, type Tile, type WorldMap } from './map';
 
 /** The middle that everything here is measured from. */
-const MIDDLE: Spot = { x: 178, z: 168 };
+export const MIDDLE: Spot = { x: 178, z: 168 };
 const COS = 0.7431, SIN = 0.6691; // the camera is turned by 42 degrees
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 
@@ -73,19 +73,21 @@ function depth(x: number, z: number): number {
   return deep;
 }
 
+/** Tiles to the shore of the nearest pool of this part, also where an older part begins and doesn't draw it. */
+export const poolsAt = (x: number, z: number) => {
+  const [r, u] = seenFrom(MIDDLE, x, z);
+  return Math.min(...POOLS.map(([right, up, wide, deep]) => (length((r - right) / wide, (u - up) / deep) - 1) * deep)) + (noise(x * 0.6, z * 0.6, 1021) - 0.5) * 1.1;
+};
+
 /** The same land with the widest Hollow. */
 export function withWiderHollow(land: WorldMap): WorldMap {
-  const at = MIDDLE, old = land.wild!, { size } = land, chunks = size / CHUNK, first = old.hollow!;
+  const at = MIDDLE, pools = poolsAt, old = land.wild!, { size } = land, chunks = size / CHUNK, first = old.hollow!;
   const wider = (x: number, z: number) => {
     const deep = depth(x, z);
     // The noise moves its edge by 3.5 at most, so further out or in than this it changes nothing.
     return deep < -5.6 ? 0 : deep > 5.6 ? 1 : Math.min(1, Math.max(0, (deep + (noise(x * 0.14, z * 0.14, 1011) - 0.5) * 7) / 4 + 0.5));
   };
   const hollow = (x: number, z: number) => Math.max(first(x, z), wider(x, z));
-  const pools = (x: number, z: number) => {
-    const [r, u] = seenFrom(at, x, z);
-    return Math.min(...POOLS.map(([right, up, wide, deep]) => (length((r - right) / wide, (u - up) / deep) - 1) * deep)) + (noise(x * 0.6, z * 0.6, 1021) - 0.5) * 1.1;
-  };
   const shore = (x: number, z: number) => (first(x, z) > 0 || wider(x, z) <= 0 ? old.shore(x, z) : Math.min(old.shore(x, z), pools(x, z)));
 
   // ---- what stands here ----

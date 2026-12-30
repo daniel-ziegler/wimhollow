@@ -10,7 +10,7 @@ type Spot = { x: number; z: number };
 
 /** One hit. far: with something thrown, such as fire. */
 /** soft: it only makes the enemy flinch, see Blow in combat.ts. */
-export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean }
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean; /** The beam of a staff, which stops no attack. */ readonly light?: 'light' | 'last' | undefined }
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
