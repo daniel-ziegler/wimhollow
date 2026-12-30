@@ -1,7 +1,8 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { cookLevel, COOKS } from '../../../rules/cooks';
+import { CRAFT_IDS, CRAFTS, FROM, levelAt, TOP, type Craft } from '../../../rules/professions';
+import { learned } from '../../skills';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
@@ -12,9 +13,8 @@ import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
-import { LEVEL_LOOK, newPocket } from '../../level-look';
+import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
-import { cookbook } from '../cooking-page';
 import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
@@ -61,11 +61,9 @@ export function craftPage(app: App) {
   const opens = (f: FreshCraft) => { if (!unfoldNamed(f.line) && f.recipe) unfold('recipes'); };
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
-  // ---- a level-up at a shrine, in three versions ----
-  if (about?.levels) LEVEL_LOOK.is = about.levels;
-  let from = 1;
-  const shrine = (level: number) => { from = level; newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) { LEVEL_LOOK.is = f.levels; shrine(1); } };
+  // ---- a level-up at a shrine ----
+  const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
@@ -112,6 +110,10 @@ export function craftPage(app: App) {
     loose('From bosses', all.filter(id => used.has(id) && itemInfo(id).group === 'tools' && !isRecipeId(id)), 1), loose('To place', all.filter(id => itemInfo(id).use && itemInfo(id).group === 'tools'), 1));
   const equipment = inside(...WEAR_SLOTS.map(slot => [slot, all.filter(id => wearOf(id) === slot)] as const).filter(([, some]) => some.length).map(([slot, some]) => loose(WEAR[slot], some, 1)), more('Patches', loose('', all.filter(isPatch), 1)));
 
+  // ---- the levels of the professions ----
+  const levelsOf = (craft: Craft) => { const to = (level: number, almost?: true) => { asks({ craft, level, ...(almost && { almost }) }); setTimeout(mark, 200); }, now = () => levelAt(learned[craft]);
+    return row(`Your ${CRAFTS[craft].name.toLowerCase()} level`, ...FROM.map((_, i) => pressed(button(`${i + 1}`, () => to(i + 1)), () => now() === i + 1)), button('Almost the next', () => { if (now() < TOP) to(now(), true); })).part; };
+
   // ---- cooking ----
   const cooking = inside(
     row('Click a dish to get what goes in', ...DISH_IDS.map(id => {
@@ -123,8 +125,10 @@ export function craftPage(app: App) {
     })).part,
     loose(`Ingredients and spices, ${SOME} for each click`, SPICE_IDS), loose('Ready to eat', ready, 1),
     row('Recipe book', button('Show every dish', () => asks({ dishes: 'all' })), button('All but one', () => asks({ dishes: 'almost' })), button('Empty it', () => asks({ dishes: 'none' }))).part,
-    row('Your cooking level', ...COOKS.map((_, i) => pressed(button(`${i + 1}`, () => { asks({ cook: i + 1 }); setTimeout(mark, 200); }), () => cookLevel(cookbook.learned) === i + 1))).part,
+    levelsOf('cooking'),
     row('What a dish does in a fight', button('Call an enemy', () => asks({ foe: true }))).part);
+
+  const outside = inside(...CRAFT_IDS.filter(craft => craft !== 'cooking').map(levelsOf));
 
   // ---- the place ----
   const place = inside(
@@ -133,7 +137,6 @@ export function craftPage(app: App) {
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
-    row('What a new level looks like', ...([['today', 'Today'], ['cloth', 'Patchwork opens'], ['light', 'Light into the bag']] as const).map(([is, name]) => pressed(button(name, () => { LEVEL_LOOK.is = is; shrine(from); }), () => LEVEL_LOOK.is === is))).part,
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
@@ -150,7 +153,7 @@ export function craftPage(app: App) {
   foot(sends.element); told = sends.again;
   section({ id: 'recipes', name: 'Recipes', side: 'right', element: inside(stages.part, pockets.part, inside(needs, lots)) });
   section({ id: 'cooking', name: 'Cooking', side: 'right', element: cooking });
-  section({ id: 'tools', name: 'Tools', side: 'right', element: tools });
+  section({ id: 'tools', name: 'Tools', side: 'right', element: inside(tools, outside) });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
   section({ id: 'equipment', name: 'Equipment', side: 'right', element: equipment });
   if (about && TEST === about.id) opens(about);

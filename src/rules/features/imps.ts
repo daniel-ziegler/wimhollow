@@ -113,8 +113,8 @@ export interface Imp {
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
   form: number;
-  /** A supporter made it stronger for a while: so many times the harm, and so many times as fast on its feet. See tending.ts. */
-  vigor?: { power: number; pace: number; until: number };
+  /** A supporter made it stronger for a while: so many times the harm, so many times as fast on its feet (pace) and with its attacks (haste), and only this part of every blow hurts it (tough). See tending.ts. */
+  vigor?: { power: number; pace: number; haste: number; tough: number; until: number };
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
@@ -174,6 +174,8 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
 
 /** So many times as much harm as usual, while a supporter makes it stronger. */
 export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1);
+/** Which part of a blow hurts it, while a supporter makes it stronger. */
+const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
 /** About how long ago people see enemies, for a hit that doesn't say it. */
 const SEEN_LATE = 130;
@@ -253,7 +255,7 @@ export class Imps {
   }
 
   set(imp: Imp, state: ImpState) {
-    imp.state = state; imp.since = this.adventure.now; imp.held = imp.heavy;
+    imp.state = state; imp.since = this.adventure.now; imp.held = imp.vigor && this.adventure.now < imp.vigor.until ? (imp.heavy ?? 1) * imp.vigor.haste : imp.heavy;
     // It has attacked, so hits can stop it again.
     if (state === 'tired') { imp.row = 0; imp.mad = false; }
   }
@@ -313,7 +315,7 @@ export class Imps {
 
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
-    const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
+    const own = kindOf(imp), blow = { ...hit, far }, comes = own.takes?.(imp, angle, blow) ?? hit.damage, toughness = toughOf(imp, this.adventure.now), took = comes > 0 && toughness < 1 ? Math.max(1, Math.round(comes * toughness)) : comes;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
@@ -382,6 +384,17 @@ export class Imps {
     return true;
   }
 
+  /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. */
+  toss(imp: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean {
+    const { now } = this.adventure;
+    if (imp.state === 'dead' || imp.state === 'sprout' || kindOf(imp).covered?.(imp)) return false;
+    imp.stun = { ms: ms + dizzy, again: now + ms + dizzy + STUN_AGAIN, over: now + ms + dizzy };
+    imp.vx = imp.vz = 0; imp.barrier = null;
+    this.set(imp, 'stunned');
+    imp.thrown = { tiles: far(imp, to), ms, flies: false, from: { x: imp.x, z: imp.z }, to: { x: to.x, z: to.z }, at: now, by: 0, saw: now, short: to.short, met: new Set(), aloft: true };
+    return true;
+  }
+
   /** Finds the gardens and homes again, and whether it is night. Call it before step(). */
   look() {
     this.gardens = gardensIn(this.adventure.things.values());
@@ -398,12 +411,12 @@ export class Imps {
       const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
       if (imp.thrown && isThrown(imp, this.adventure.now)) {
         // Straight to where it ends, also from a little further on, where it was by the time the server heard of the blow.
-        const { at, ms, to } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** 2;
+        const { at, ms, to, aloft } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** (aloft ? 1 : 2);
         imp.vx = (to.x - imp.x) * share / STEP; imp.vz = (to.z - imp.z) * share / STEP;
         this.move(imp, imp.vx * STEP, imp.vz * STEP);
         if (left <= STEP_MS / ms) imp.vx = imp.vz = 0;
       } else this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
-      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash') this.giveWay(imp);
+      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash' && !(imp.thrown?.aloft && isThrown(imp, this.adventure.now))) this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();

@@ -25,9 +25,11 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `land.md` | The map, the Mushroom Hollow, water, trees, plants, paths, rocks |
 | `puzzles.md` | Fence gardens, cairns, hints, the ruin and its tablet, goals, Wim |
 | `fighting.md` | Enemies, the Wartlock, weapons, health, the dash, the ending |
+| `effects.md` | Any effect: a hit, a buff, a warning, what a button does. The principles of good ones, and light on a person's body |
 | `makings.md` | How a hit, a trail or anything else of a fight looks: weapons, materials, elements and enemies are described once and mixed by rules |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
+| `league.md` | Nothing: read it before you measure whether builds or camps are balanced |
 | `texts.md` | Anything a tooltip says: items, patches, weapons, states, defined words. Nobody writes tooltips, they are generated from data |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
@@ -157,7 +159,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Damage numbers over enemies | | | `damage.ts`, `damage-try.ts` to try looks |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
-| The three rare enemies, one for each biome, only in the combat lab for now (`/?test=rare-clockmane`, `rare-huffball`, `rare-geodeer`) | `kinds/clockmane.ts`, `kinds/huffball.ts`, `kinds/geodeer.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts` | |
+| The four rare enemies, only in the combat lab for now (`/?test=rare-conkerer`, `rare-huffball`, `rare-prismhorn`, `rare-barkguard`), and the tentacles of the Huffball that hold people | `kinds/conkerer.ts`, `kinds/huffball.ts`, `kinds/prismhorn.ts`, `kinds/barkguard.ts`, `tendrils.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts`, `tendrils.ts` | `tendrils.ts` |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live, and which kinds live together in a camp | `dens.ts`, `camps.ts` | | |
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |

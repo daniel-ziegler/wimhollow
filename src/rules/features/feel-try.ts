@@ -453,7 +453,8 @@ export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare:
   const board = boardOfFeel(feel);
   if (!board) return;
   // One of them is larger than any that people can have.
-  liftPockets(adventure, player, Math.max(MOST_POCKETS, board.spaces.length));
+  // The first patch with energy is tried with as many pockets as people have when their first pendant comes, because all of them lie there by themselves.
+  liftPockets(adventure, player, feel.board === 'first_energy' ? board.spaces.length : Math.max(MOST_POCKETS, board.spaces.length));
   setLinked(adventure, player, feel.board !== 'first_energy');
   lay(adventure, player, { ...board, pieces: board.pieces.filter(p => !bare.some(slot => slot === wornIn(p.item))) });
   // The first setup takes the place of gear that nobody chose.

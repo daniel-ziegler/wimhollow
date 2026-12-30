@@ -1,7 +1,8 @@
 // Everything there is to try on one page, and what this browser thinks of each: not tried, tried, answered, or changed since then. The box at the top left shows it (newer.ts).
 // Only the lines of client/fresh.ts or fresh-craft.ts are here, because each of them brings all it needs. What else was merged (scripts/merged.ts) has nothing but a title: "Next" onto one of those left people with the gear and enemies of the one before, so it is only told below the list (ALSO).
-import { REST, TRY } from '../address';
+import { IN_COMBAT, REST, TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
+import { FRESH_CAMPS } from '../fresh-camps';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { FRESH_REST } from '../fresh-rest';
 import { doneTests, keepAnswered, takeBack, without } from './answered';
@@ -9,12 +10,12 @@ import { kept } from './pane';
 
 const CRAFT = TRY.includes('show=craft');
 /** Which of the three lists this page has. */
-export const PAGE = REST !== null ? 'rest' : CRAFT ? 'craft' : 'feel';
+export const PAGE = IN_COMBAT ? 'feel' : REST !== null ? 'rest' : CRAFT ? 'craft' : 'feel';
 const TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
 /** Pull requests from this one on are told by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; link?: { name: string; to: string }; round: number; old: boolean; by: string; folds?: true; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
+export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; link?: { name: string; to: string }; round: number; old: boolean; /** Another line asks about it too, so it isn't waiting by itself. */ within?: true; by: string; folds?: true; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
@@ -23,7 +24,7 @@ const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.
 /** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
 const LAB: readonly string[] = ['rank-looks', 'fire-plants', 'fire-split', 'whirl-rally', 'turn-slowly', 'tougher', 'radiance-circles', 'wind-boots', 'net-corner', 'lurk-first', 'silver-arc', 'smash-recovers', 'sheathed-clear', 'wind-holds', 'shadow-top', 'rain-barrel', 'patch-tips', 'windows', 'ladder', 'shadow-clone', 'energy-lines', 'energy-ring', 'stone-bounce', 'pocket-along', 'neighbors', 'clover', 'patch-types', 'bow-arms', 'build-healers', 'boom-boom', 'plain-marks', 'boots-ring', 'smooth-patchwork', 'sword-knives', 'build-moon', 'staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'shield-taps', 'sword-taps', 'snappy-cuts', 'shield-throw', 'patch-battery', 'patch-panel', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
 /** The list, all in one shape. */
-const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : FRESH;
+const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : [...FRESH_CAMPS, ...FRESH];
 /** What another line asks about too, or has asked, so that nobody is asked twice. */
 const covered = new Set(LINES.flatMap(f => f.covers ?? []));
 /** Down to this line of fresh.ts the lab shows its order, because what is new here was never merged. What LAB names comes after. */
@@ -34,7 +35,7 @@ const since = (id: string) => PAGE === 'rest' ? -LINES.findIndex(f => f.id === i
 export const LIST: readonly ToTry[] = [
   ...LINES.map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(f.where && { where: f.where }), ...(f.folds && { folds: f.folds }), ...(f.link && { link: f.link }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(covered.has(f.id) && !f.old && { within: true as const }), ...(f.where && { where: f.where }), ...(f.folds && { folds: f.folds }), ...(f.link && { link: f.link }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 
@@ -72,7 +73,7 @@ export function saidOf(f: ToTry): string {
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
 /** The other list, for whoever goes through both. Answers count in either. */
-const theirs = PAGE === 'rest' ? FRESH : PAGE === 'feel' ? FRESH_REST : null;
+const theirs = PAGE === 'rest' ? [...FRESH_CAMPS, ...FRESH] : PAGE === 'feel' ? FRESH_REST : null;
 export const OTHER = theirs && { name: PAGE === 'rest' ? 'Combat and Patchwork' : 'Everything else', link: PAGE === 'rest' ? '/?test=feel' : '/?test=rest', page: PAGE === 'rest' ? 'feel' as const : 'rest' as const,
   has: (id: string, round: number) => theirs.some(f => f.id === id && (f.round ?? 0) >= round),
   waiting: () => { const asked = new Set(theirs.flatMap(f => f.covers ?? [])); return theirs.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0))); } };
@@ -97,7 +98,7 @@ export const chosen = { id: '' };
 export function attempt(f: ToTry) {
   kept.write(TRIED, [...new Set([...kept.read<string[]>(TRIED) ?? [], mark(f)])].slice(-REMEMBERS));
   // Each of these is a page of its own.
-  if (without.loads?.has(f.id)) without.loads.go(f.id); else if (PAGE === 'rest') location.assign(`/?test=rest&item=${f.id}`); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
+  if (without.loads?.has(f.id)) without.loads.go(f.id); else if (PAGE === 'rest') location.assign(`/?test=rest&item=${f.id}`); else if (IN_COMBAT || FRESH_CAMPS.some(c => c.id === f.id)) location.assign(`/?test=${f.id}`); else if (CRAFT) tryCraft(f.id); else tryFresh(f.id);
 }
 export function keepSaid(f: ToTry, said: string) {
   kept.write(SAID, Object.fromEntries([...Object.entries(words()).filter(([id]) => id !== f.id), [f.id, { round: f.round, words: said.slice(0, 200) }]].slice(-REMEMBERS)));

@@ -34,7 +34,7 @@ const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly holl
   // It leads nobody.
   netter: {}, mender: {},
   // Rare ones that live nowhere yet (LAB_ONLY in kinds/index.ts).
-  clockmane: {}, huffball: {}, geodeer: {},
+  conkerer: {}, huffball: {}, prismhorn: {}, barkguard: {},
   // Nor do the supporters, who are only where a camp or the combat lab calls them.
   drizzlepot: {},
 };

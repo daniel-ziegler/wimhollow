@@ -12,12 +12,12 @@ import { RARE_ODDS } from './rarer';
 
 export { RARE_ODDS };
 
-export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur', clockmane: 'soft_fur', huffball: 'wobble_stone', geodeer: 'iron_nugget' };
+export const DROPS: { readonly [K in ImpKind]?: ItemId } = { cub: 'soft_fur', hive: 'beeswax', totter: 'wobble_stone', whirl: 'whirl_feather', bellstilt: 'bell_petal', fleecer: 'cloud_wool', oompaw: 'horn_chip', moletain: 'iron_nugget', thistlurk: 'soft_fur', conkerer: 'soft_fur', huffball: 'wobble_stone', prismhorn: 'iron_nugget', barkguard: 'branch' };
 /** What goes into a dish, on top of the usual drop. The first of a kind always has it, later ones this often, and Elites and everyone above always. */
 export const INGREDIENTS_OF: { readonly [K in ImpKind]?: Ingredient } = { imp: 'pilfered_sausage', hive: 'grumble_honey' };
 const TASTY = 0.25;
 /** The rarer second drop: from higher tiers only. There is one for the forest, one for whatever lives among mushrooms and one for the mountain, because one for each kind was more than anybody could keep apart. */
-export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'golden_mane', cub: 'golden_mane', hive: 'golden_mane', totter: 'whirl_eye', whirl: 'whirl_eye', bellstilt: 'whirl_eye', fleecer: 'mountain_heart', oompaw: 'mountain_heart', moletain: 'mountain_heart', netter: 'golden_mane', mender: 'golden_mane', thistlurk: 'golden_mane', clockmane: 'golden_mane', huffball: 'whirl_eye', geodeer: 'mountain_heart', drizzlepot: 'golden_mane' };
+export const RARE_DROPS: { readonly [K in ImpKind]: ItemId } = { imp: 'golden_mane', cub: 'golden_mane', hive: 'golden_mane', totter: 'whirl_eye', whirl: 'whirl_eye', bellstilt: 'whirl_eye', fleecer: 'mountain_heart', oompaw: 'mountain_heart', moletain: 'mountain_heart', netter: 'golden_mane', mender: 'golden_mane', thistlurk: 'golden_mane', conkerer: 'golden_mane', huffball: 'whirl_eye', prismhorn: 'mountain_heart', drizzlepot: 'golden_mane', barkguard: 'golden_mane' };
 /** What a boss sometimes gives again to whoever beats it another time. */
 export const TROPHIES = { wartlock: 'ember', seamantis: 'living_thread', bellwether: 'storm_pearl' } as const satisfies Record<string, ItemId>;
 /** The first of a kind always drops its thing, and later ones this often. */

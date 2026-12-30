@@ -5,6 +5,7 @@ import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE,
 import { ROUND_MS } from '../src/rules/daytime';
 import { BOUNTY } from '../src/rules/food';
 import { sow, takeBack } from '../src/rules/features/farming';
+import { keepPicked, setLearned } from '../src/rules/features/skills';
 import { wildCrops } from '../src/rules/features/wild-crops';
 import { ITEMS, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
@@ -40,6 +41,21 @@ describe('crops', () => {
       expect([id, got >= gives[0] && got <= gives[1]]).toEqual([id, true]);
       expect([id, adventure.things.get(planter.id)!.state.crop]).toEqual([id, again ? id : '']);
     }
+  });
+
+  it('are planted again by the Ghost gardener only with a seed out of the bag', () => {
+    const id = CROP_IDS.find(one => one !== 'gem' && !cropInfo(one).again && !lovesShade(one) && !cropInfo(one).only)!, { seed, grows } = cropInfo(id);
+    // Some crops give a seed back, so the same harvest without the ghost says how many there should be.
+    const harvest = (ghost: boolean) => {
+      const { adventure, join, wait } = start(), ada = join(), planter = adventure.add('planter', X + 1, Z, {})!;
+      setLearned(adventure, ada, 'farming', 60); if (ghost) keepPicked(adventure, ada, ['ghost_gardener']);
+      adventure.give(ada, { [seed]: 2 }); sow(adventure, ada, planter, seed);
+      for (let i = 0; i < 4; i++) wait(grows);
+      adventure.receive(ada, { t: 'use', id: planter.id });
+      return { seeds: adventure.bag(ada)[seed] ?? 0, crop: adventure.things.get(planter.id)!.state.crop };
+    }, plain = harvest(false);
+    expect(plain.crop).toBe('');
+    expect(harvest(true)).toEqual({ seeds: plain.seeds - 1, crop: id });
   });
 
   it('from spores grow only at night without a cover, and keep how far they are when it goes on or off', () => {

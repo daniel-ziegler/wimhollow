@@ -36,14 +36,14 @@ import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
 import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
-import { RELEASES, type Energy } from '../../../rules/spirit';
+import { type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
 import { hasPlaceFor } from '../../placing';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
-import { newPocket } from '../../level-look';
+import { newPocket } from '../../new-pocket';
 import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
@@ -98,7 +98,7 @@ const LEAST_TIP = 220;
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), get blue() { return energyCall(RELEASES.blue.fires >= 0.5 ? 'Press <kbd>Shift</kbd> to Surge' : 'Press <kbd>Shift</kbd>, then right click'); } };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
 /** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
@@ -654,8 +654,6 @@ export const bag: StartScreen = app => {
     move, wear, takeOff, putIn, takeOut, drop: dropFrom, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; }, draw, reads: () => cookbook.show(),
   });
   let showsBoard = false;
-  const boards = anyBoard();
-  if (boards) boards.heard = () => { if (open) draw(); };
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items')) draw(); };
   cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
   function draw() {
@@ -690,7 +688,7 @@ export const bag: StartScreen = app => {
     // The patchwork takes all the width there is, for what it does.
     if (open && wide !== (page === 'board')) { wide = page === 'board'; itemsPane.place(); }
     if ((own || page === 'board') && newPatches.size) { newPatches.clear(); kept.write('new-patches', []); draw(); return; }
-    const waits = (board?.waiting() || +newPocket.waits) + newPatches.size;
+    const waits = +newPocket.waits + newPatches.size;
     const pages = at ? ['items'] as const : (['items', 'board', 'recipes', 'cooking', 'outfits'] as const).filter(id => (id !== 'board' || (board && !own)) && (id !== 'cooking' || cookbook.has)), names = { items: at ? 'Your bag' : 'Items', board: `Patchwork<kbd aria-hidden="true">P</kbd>${waits ? sign(waits) : ''}`, recipes: `Recipes${isNew ? sign(isNew) : ''}`, cooking: 'Cooking', outfits: 'Outfits' };
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${page === id}">${names[id]}</button>`).join('')}</div>

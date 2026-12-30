@@ -26,7 +26,7 @@ function keyAt(ms: number): Key | null {
   const a: Key = KEYS[i - 1]!, b: Key = KEYS[i]!, q = (ms - a.at) / (b.at - a.at), t = b.at === 0 ? q * q : smooth(q);
   return Object.fromEntries(Object.keys(a).map(k => [k, mix(a[k as keyof Key], b[k as keyof Key], t)])) as Key;
 }
-const NONE: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
+export const NONE: More = { side: 0, x: 0, z: 0, give: 0, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [[0, 0, 0, 0], [0, 0, 0, 0]] };
 /** The same pose with this on top. */
 function over(pose: Pose | null, k: Key): Pose {
   const { more, blade, arms } = pose ?? {}, m = more ?? NONE, [l, r] = m.feet, { free } = m;
