@@ -27,6 +27,7 @@ import type { Player, World } from '../../rules/world';
 import { isShield } from '../../rules/items';
 import type { Role, Skill } from './roles';
 import type { Threat, Threats } from './threats';
+import { stageOf } from '../../rules/features/isles';
 import { isStraight, wayTo } from './way';
 
 /** How somebody plays. Times are in milliseconds. */
@@ -93,6 +94,8 @@ export class Ally {
   private was = { x: 0, z: 0, at: 0 }; private stuck = 0; private aside = 0; private asideUntil = 0;
   /** Until then they look for a way around, even where it seems straight. */
   private windsUntil = 0;
+  /** In a camp of the lab whoever fell walks back from the way in, as people do, and isn't brought along. */
+  private returns = false;
   private lowersAt = 0; private raises = 0; private raisedFor = '';
   private blocked = 0;
   /** For a test: how many attacks they saw and how many they missed. */
@@ -108,9 +111,10 @@ export class Ally {
 
   step(scene: Scene): void {
     const { adventure, world, now, leader, foes } = scene, me = this.player;
-    if (isDown(adventure, me)) { this.dash = 0; return; }
+    if (isDown(adventure, me)) { this.dash = 0; this.returns = !!stageOf(adventure); return; }
+    if (this.returns && far(me, leader) < 6) this.returns = false;
     const fighting = foes.filter(f => f.awake && far(f, me) < NEAR && (far(f, leader) < NEAR + 5 || f.target === me.id));
-    if (far(me, leader) > (fighting.length ? GONE : LOST)) { const at = adventure.land.nearestFree(leader.x + (this.nth % 2 ? 1.4 : -1.4), leader.z + 1); if (far(at, leader) < 4) adventure.moveTo(me, at.x, at.z); return; }
+    if (!this.returns && far(me, leader) > (fighting.length ? GONE : LOST)) { const at = adventure.land.nearestFree(leader.x + (this.nth % 2 ? 1.4 : -1.4), leader.z + 1); if (far(at, leader) < 4) adventure.moveTo(me, at.x, at.z); return; }
     if (this.dash) {
       world.receive(me, ++this.seq, [{ dx: Math.sin(this.dashWay), dz: Math.cos(this.dashWay), dash: this.dash }], me.face ?? me.facing);
       this.dash = this.dash < DASH.steps.length ? this.dash + 1 : 0;
@@ -266,7 +270,7 @@ export class Ally {
     if (!solid && !adventure.land.canWalk(want.x, want.z)) want = adventure.land.nearestFree(want.x, want.z);
     if (far(want, me) < near) return me;
     if (scene.now > this.windsUntil && isStraight(adventure.land, me, want)) { this.path = null; return want; }
-    if (!this.path || scene.now > this.path.at || far(this.path.to, me) < 0.4 || far(this.path.for, want) > 2) { const to = wayTo(adventure.land, me, want, solid || 0.45, this.leads ? 60_000 : 6000); this.path = { to: to ?? want, at: scene.now + (to ? 600 : 1500), for: want }; }
+    if (!this.path || scene.now > this.path.at || far(this.path.to, me) < 0.4 || far(this.path.for, want) > 2) { const to = wayTo(adventure.land, me, want, solid || 0.45, this.leads || this.returns ? 60_000 : 6000); this.path = { to: to ?? want, at: scene.now + (to && !this.returns ? 600 : 1500), for: want }; }
     return this.path.to;
   }
 
