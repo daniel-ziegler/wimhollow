@@ -327,6 +327,19 @@ describe('healing', () => {
     m.run(300); m.punch(ada, 0, bo); m.run(100);
     expect(m.news('healing').at(-1)).toMatchObject({ beam: ada.id, foe: foe.id, to: null });
   });
+  it('from a staff without Life goes to a friend with full health when nobody needs it more, and brings nothing', () => {
+    const last = (m: ReturnType<typeof meadow>) => m.news('healing').filter(n => 'beam' in n || 'turns' in n).at(-1);
+    // Nobody else is in reach, wherever the mouse is. It leaves for a friend who is hurt, and for an enemy.
+    for (const mouse of ['on them', 'nowhere'] as const) for (const comes of ['hurt', 'enemy'] as const) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z);
+      m.run(300); m.punch(ada, 0, mouse === 'on them' ? bo : undefined); m.run(1000);
+      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => 'heal' in n || 'balm' in n || 'glow' in n)).toBe(false);
+      if (comes === 'hurt') (healthOf(m.adventure, cy) as { health: number }).health = 5;
+      const foe = comes === 'enemy' ? m.imp(X, Z + 3) : null; m.run(200);
+      // Whoever points right at a friend, with the enemy far from the mouse, means that friend.
+      expect(last(m), `${mouse}, ${comes}`).toMatchObject(foe ? mouse === 'on them' ? { to: bo.id } : { turns: ada.id, foe: foe.id, to: null } : { turns: ada.id, to: cy.id, foe: null });
+    }
+  });
 });
 
 describe('levels', () => {

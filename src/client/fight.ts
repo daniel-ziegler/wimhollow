@@ -19,7 +19,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
-import { snapsTo } from '../rules/features/healing';
+import { meansFull, snapsTo } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { Behind } from './behind';
 import { dashOf } from './dash';
@@ -838,16 +838,20 @@ export class Fight {
   /** Whom your beam is on, as it is drawn (view/features/healing.ts). */
   beam: { to: number | null; foe: number | null } | null = null;
   /** Your beam goes over to whoever the mouse is on, at once. On nobody, it stays on a friend, and from an enemy it goes to the one nearest the mouse. friend: whom it can heal there. mouse: where it points, if it counts. Returns where they are, for the server. */
-  turnBeam(friend: number | null, mouse: { x: number; z: number } | null): { turn: readonly [number, number]; foe?: number } | null {
+  turnBeam(friend: number | null, mouse: { x: number; z: number } | null, life = false): { turn: readonly [number, number]; foe?: number } | null {
     const { beam, over, boss } = this, { people, position, you } = this.game, now = performance.now();
     if (!beam) return null;
     const big = this.bigOf(you), on = beam.foe === null ? null : Math.max(beam.foe, 0), foes = [...this.imps.values()].filter(imp => this.standing(imp)).map(imp => ({ who: imp.id, x: imp.x, z: imp.z, radius: kindOf(imp).target }));
     if (boss) foes.push({ who: 0, x: boss.x, z: boss.z, radius: boss.radius });
     const reaches = (o: { x: number; z: number; radius: number } | undefined) => !!o && Math.hypot(o.x - position.x, o.z - position.z) - o.radius <= WEAPONS.bloom_staff.reach * big;
-    const pal = over === null && friend !== null && !this.down.has(friend) ? people.get(friend)?.shown : undefined, healed = pal && reaches({ x: pal.x, z: pal.z, radius: PLAYER_RADIUS }) ? pal : null;
+    const pal = over === null && friend !== null && !this.down.has(friend) ? people.get(friend)?.shown : undefined, meant = pal && reaches({ x: pal.x, z: pal.z, radius: PLAYER_RADIUS }) ? pal : null;
+    // Without Life, a friend with full health gets it only by the server's rule (`meansFull`), and loses it to the nearest enemy once that no longer holds.
+    const isFull = (id: number | null) => id !== null && (people.get(id)?.well ?? 1) >= 1, near = life ? [] : foes.filter(reaches);
+    const needy = !life && [...people].some(([id, p]) => id !== you && !isFull(id) && !this.down.has(id) && Math.hypot(p.shown.x - position.x, p.shown.z - position.z) <= WEAPONS.bloom_staff.reach * big);
+    const healed = meant && (life || !isFull(friend) || (!needy && meansFull(meant, mouse, near))) ? meant : null, had = beam.to !== you && beam.to !== null && people.get(beam.to)?.shown, spare = !life && !!had && isFull(beam.to) && !meansFull(had, mouse, near);
     const pointed = over !== null && reaches(foes.find(f => f.who === over));
     // By itself it changes over only so often, because every time is a message.
-    const foe = healed ? null : pointed ? over : mouse && on !== null && now - this.turned > 120 ? snapsTo(foes, position, mouse, on, big) : null, at = healed ?? foes.find(f => f.who === foe);
+    const foe = healed ? null : pointed ? over : mouse && (on !== null || spare) && now - this.turned > 120 ? snapsTo(foes, position, mouse, on, big) : null, at = healed ?? foes.find(f => f.who === foe);
     if (!at || (healed ? friend === beam.to : foe === on)) return null;
     beam.to = healed ? friend : null; beam.foe = foe; this.turned = now;
     return { turn: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100], ...(foe && { foe }) };
