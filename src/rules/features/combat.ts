@@ -202,7 +202,7 @@ export const HERO = {
   dashed: 350,
 } as const;
 /** When a combo goes on, the same for every weapon. part: once the next hit could come, people have this part of the weapon's usual time between two hits to press. Whoever is slower begins the combo again. least: never less than this, in milliseconds. */
-export const COMBO = { part: 0.75, least: 230 };
+export const COMBO = { part: 2 / 3, least: 230 };
 /** How long that is for this weapon, in milliseconds. quick: how fast they swing with all that they wear, but not what quickens a single swing, such as a dash. The browser decides by it, and the server allows for messages that come late. */
 export function chainOf(name: WeaponName, quick = 1): number {
   const { moves }: Weapon = WEAPONS[name];
