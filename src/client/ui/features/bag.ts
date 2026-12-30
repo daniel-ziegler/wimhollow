@@ -17,7 +17,7 @@ import { cookingCard, isAboutDish, topCooking } from '../cooking-top';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { silkRow, type Turned } from '../silk-row';
-import { isFiner, isSilk } from '../../../rules/features/silk';
+import { isFiner, SILKS } from '../../../rules/features/silk';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves, shelfOf, type Shelf } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
@@ -442,8 +442,8 @@ export const bag: StartScreen = app => {
     // What people wear and fight with comes before the patches for it.
     const ordered = [...fits.filter(([item]) => slotFor(item)).sort(([a], [b]) => (top ? bySlot(a, b) : 0)), ...fits.filter(([item]) => !slotFor(item))].map(([, drawn]) => drawn).join('');
     // The row that turns silk goes along with the silks when those are picked.
-    const silks = game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : '', silkFits = picks && fits.some(([item]) => isSilk(item));
-    const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || '<p class="nothing">Nothing like that in here.</p>'}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
+    const silks = game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : '', silkFits = silks !== '' && picks && SILKS.some(id => game.bag[id] && lit(id));
+    const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || (silkFits ? '' : '<p class="nothing">Nothing like that in here.</p>')}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
     const below = (items: readonly ItemId[]) => items.filter(item => !picks || !lit(item)), left = (all: readonly (readonly [ItemId | undefined, string])[]) => all.map(([item, drawn]) => (picks && item && lit(item) ? '' : drawn)).join('');
     const all = kinds([...new Set([...cells.flatMap(c => c?.item ?? []), ...on, ...rest])]), showingOne = group ? `<h2 class="showing">Showing ${KINDS_OF[group].toLowerCase()} <button type="button" data-group="all">Show all</button></h2>` : '';
     const drawnCells = left(cells.map((c, i) => [c?.item, c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`]));
