@@ -111,7 +111,7 @@ const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygo
 const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
-export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void; /** The recipe that someone walked to the workbench for, and until when it is chosen as that opens. */ wants: { recipe: RecipeId; until: number } | null } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {}, wants: null };
+export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void; /** Opens the Cooking page at a dish. */ showDish(id: DishId): void; /** Shows the card of what has a `data-tip`, for a click on it. It stays for as long as the mouse does. */ showCard(on: HTMLElement): void; /** The recipe that someone walked to the workbench for, and until when it is chosen as that opens. */ wants: { recipe: RecipeId; until: number } | null } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {}, showDish() {}, showCard() {}, wants: null };
 
 /** For so long a tap shows where to find what a recipe still needs, in milliseconds. */
 const HINTED = 5000;
@@ -492,7 +492,7 @@ export const bag: StartScreen = app => {
   const boards = anyBoard();
   if (boards) boards.heard = () => { if (open) draw(); };
   cookbook.heard = () => { if (open && (page === 'cooking' || page === 'items')) draw(); };
-  cookbook.show = () => { if (!open) show(true); page = 'cooking'; shown = null; dish = 'how'; draw(); };
+  cookbook.show = (at?: DishId) => { if (!open) show(true); page = 'cooking'; shown = null; dish = at ?? 'how'; draw(); };
   function draw() {
     if (carry.moving) return;
     drawAll();
@@ -742,6 +742,13 @@ export const bag: StartScreen = app => {
     show(true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = id; dish = null; draw();
     main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'center' });
   };
+  handOver.showDish = id => {
+    leaveBench();
+    if (chest()) show(false);
+    bagShut = false; cookbook.show(id);
+    main.querySelector(`[data-dish="${id}"]`)?.scrollIntoView({ block: 'center' });
+  };
+  handOver.showCard = on => tip?.peek(on, TIP_MS);
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
   function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
   // Everything you can wear is among the weapons.
@@ -915,7 +922,7 @@ export const bag: StartScreen = app => {
       fly(item, from, to, () => { landed = item; draw(); to.isConnected && to.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 320); });
     });
   };
-  handOver.openBoard = () => { if (!canSew(game)) return; if (!open) show(true); if (!showsBoard) { page = 'board'; shown = null; draw(); } };
+  handOver.openBoard = () => { if (!canSew(game)) return; if (chest()) show(false); if (!open) show(true); if (!showsBoard) { page = 'board'; shown = null; draw(); } };
   handOver.takeUp = item => { if (inSlot(hand) === item) return; const slot = item === 'builders_wand' && game.gear ? WAND : item === made ? FRESH : bar.indexOf(item); if (slot >= 0) { hand = null; take(slot); } };
 
   return {
