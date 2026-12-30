@@ -1,7 +1,7 @@
 import { FRONT, type Camp, type Stage } from './stage';
 
 export const harbour: Camp = {
-  name: 'The Netmakers’ Harbour', people: 'Two to four',
+  name: 'The Netmakers’ Harbour', people: 'Two to four', size: 'medium',
   line: 'Snare imps live out on the water, where they knot their nets and smoke their fish. Boardwalks join their yards: over the market and the smokehouse, or straight over the small island at the right. Their nets reach across the water, so don’t stand still on the boards. The harbour master lives under the old ship.',
   gives: { blue_silk: 3, golden_acorn: 3, pale_silk: 4, gem_seed: 2 },
   build(s: Stage) {

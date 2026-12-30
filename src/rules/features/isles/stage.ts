@@ -7,6 +7,7 @@ import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
 import type { Player } from '../../world';
 import { isIn, type Mark } from '../bosses/marks';
+import { standUp } from '../combat';
 import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeImp, rouse, spawnFoe, stun, type Foe } from '../combat';
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
@@ -23,6 +24,8 @@ export interface Camp {
   /** What it is about, for whoever tries it. */
   readonly line: string;
   readonly people: string;
+  /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
+  readonly size: 'small' | 'medium' | 'large';
   readonly gives: Items;
   /** With a find that each person doesn't have yet, if there is one. */
   readonly rare?: true;
@@ -77,7 +80,7 @@ export class Stage {
   /** What else the chest gives, on top of what the camp always gives. */
   extra: Items = {};
   constructor(readonly adventure: Adventure, readonly id: IsleId, readonly camp: Camp) {
-    this.news({ t: 'begin' });
+    this.news({ t: 'begin' }); this.comes = GROUNDS[id].begins;
     for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const parts = Math.max(1, Math.round(Math.hypot(r - a, u - b))), turn = FRONT + Math.atan2(u - b, r - a) / (Math.PI / 2); for (let n = 0; n < parts; n++) this.put('boards', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn); }
     const drops = (adventure.land.map.wild?.drops ?? []).filter(d => d.stairs[0] && isleAt(d.stairs[0].x, d.stairs[0].z) === id);
     drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
@@ -180,6 +183,18 @@ export class Stage {
   private ends = false;
   /** The one that ends the camp, for once everyone in it is beaten. */
   lastChest(right: number, up: number, wild = false) { this.ends = true; this.chest(right, up, { wild, opened: () => this.finish() }); }
+  /** Where whoever fell comes back to. */
+  private comes: At = [0, 0];
+  /** A quiet fire: once nobody of these is left, whoever sits down there gets all of their health back, once, and people come back there from then on. */
+  rest(right: number, up: number, after: readonly Squad[], says: string) {
+    this.put('restfire', right, up, FRONT);
+    const rested = new Set<number>(), at = this.at(right, up);
+    let safe = false;
+    this.each(() => {
+      if (!safe) { if (after.some(q => q.left)) return; safe = true; this.says = says; }
+      for (const p of this.able) if (!rested.has(p.id) && far(p, at) < 2.6) { rested.add(p.id); standUp(this.adventure, p); this.comes = [right, up - 2]; this.news({ t: 'burst', ...at, radius: 2.2 }); this.news({ t: 'sound', what: 'coin' }); }
+    });
+  }
   readonly chests = new Map<number, { gives: Items | undefined; shut: (() => string | null) | undefined; opened: (() => void) | undefined }>();
   give(items: Items, rare = false) {
     for (const p of this.here) {
@@ -210,7 +225,7 @@ export class Stage {
   step() {
     const { adventure } = this;
     // Whoever woke up again after falling is brought back to the way in.
-    for (const p of adventure.players.values()) if (!isDown(adventure, p) && isleAt(p.x, p.z) !== this.id) { const { x, z } = onIsle(this.id, GROUNDS[this.id].begins); adventure.moveTo(p, x, z); }
+    for (const p of adventure.players.values()) if (!isDown(adventure, p) && isleAt(p.x, p.z) !== this.id) { const { x, z } = onIsle(this.id, this.comes); adventure.moveTo(p, x, z); }
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }
     for (const squad of this.squads) {
       const up = squad.foes.filter(f => f.hp > 0);

@@ -8,11 +8,11 @@ import { meadow } from './meadow';
 import { greatSolids } from './solid-rocks';
 import { along } from './trail';
 
-/** Each island has a square of its own in the sea, so many tiles wide, three in a row. */
+/** Each island has a square of its own in the sea, so many tiles wide, four in a row. */
 export const CELL = 128;
 /** How high the first step of a camp on a hill is, in tiles. Each further one is a little higher. */
 const STEP_HIGH = 1.9;
-const ROW = 3, SIZE = CELL * ROW;
+const ROW = 4, SIZE = CELL * ROW;
 /** So many tiles to the right on the screen, and so many up. */
 export type At = readonly [right: number, up: number];
 /** A strip of ground from one spot to another, this wide to each side. A round place has the same spot twice. */
@@ -50,7 +50,7 @@ interface Ground {
   /** What grows or lies there. The camp puts up the mushrooms, because only the Mushroom Hollow itself has them as scenery. */
   readonly stands: readonly (readonly [right: number, up: number, kind: SceneryKind, size?: number])[];
 }
-export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court'] as const;
+export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
@@ -129,10 +129,51 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     rims: [[[9.6, 9.6], [5, 10.4], [0, 10.7], [-5, 10.4], [-9.6, 9.6]]],
     stands: [[-5.4, -11, 'mushroom', 1.1], [5.6, -10.8, 'mushroom', 1.1], [-20.4, 1.4, 'mushroom', 1.1], [20.6, 1.2, 'mushroom'], [-12.6, 0, 'mushroom', 0.8], [12.6, 0, 'mushroom', 0.8], [-7.6, 21.6, 'mushroom', 1.2], [7.6, 21.8, 'mushroom', 1.1], [-8.8, 7.4, 'mushroom', 0.8], [8.8, 7.4, 'mushroom', 0.8]],
   },
+  // ---- small ones: a single group in an enclosure of its own ----
+  supper: {
+    // A nook under a rock face.
+    begins: [0, -17], woods: 3.4, ground: [[0, -17, 0, -12, 5.6], [0, 0, 0, 3, 12]],
+    paths: [[[0, -22], [0, -9], [1, -3]]], dust: [[-0.6, -1.4, 1.4, -1, 2.4]],
+    rims: [[[11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8]]], highs: [2.6],
+    greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2]],
+    stands: [[-4.8, -9.6, 'bush'], [5.2, -9.8, 'bush'], [9.4, -2.6, 'rock', 1.2]],
+  },
+  pier: {
+    begins: [-4, -17], ground: [[-6, -17, -1, -16, 5], [2.6, 5.4, 4.4, 6, 5.2]],
+    boards: [[0.8, -12.8, 3.4, -6.6], [-1.6, -5, 5.8, -5], [-1.6, -2.2, 5.8, -2.2], [2.8, -2, 3, 1.6]],
+    paths: [[[-4, -21], [-2, -15.6], [0.8, -12.8]], [[3, 1.4], [3.4, 5]]],
+    stands: [[-9.4, -17.4, 'bush'], [2, -18.4, 'rock', 0.9], [7.8, 7.4, 'bush'], [-1.2, 6.6, 'rock', 1]],
+  },
+  ring: {
+    begins: [0, -17], hollow: true, ground: [[0, -17, 0, -12, 5], [0, 0, 0, 1, 11]],
+    paths: [[[0, -21], [0, -8]]],
+    stands: [[-7.6, -5.4, 'mushroom', 1.2], [7.6, -5.2, 'mushroom', 1.1], [-9, 1, 'mushroom', 1.1], [9, 1.4, 'mushroom', 1.2], [-6.8, 6.8, 'mushroom', 1.2], [6.8, 7, 'mushroom', 1.1], [-3.6, -8.8, 'mushroom', 0.8], [3.8, -8.8, 'mushroom', 0.8], [-9.4, -2.4, 'mushroom', 0.8], [9.2, -2, 'mushroom', 0.8], [-8.8, 4.4, 'mushroom', 0.8], [8.6, 4.8, 'mushroom', 0.8]],
+  },
+  lair: {
+    // One rock with a flat top, where an old mother lies and looks out.
+    begins: [0, -20], rocky: true, ground: [[0, -20, 0, -14, 5.4], [0, -5, 0, -3, 10.4], [0, 5, 0, 6, 10]],
+    paths: [[[0, -24], [0, -12], [-3.4, -7], [-3.4, 2], [0, 6]]], dust: [[-0.4, 6, 0.8, 7, 2.6]],
+    stairs: ['ramp'], rims: [[[10.6, 1.6], [6, 0], [0, -0.7], [-5, -0.4], [-10.4, 1.4]]], highs: [STEP_HIGH],
+    greats: [[-5.8, -11.4, 1, 2.8], [6, -11, 7, 3], [-9.8, -6, 0, 3.2], [10, -5.6, 6, 3], [-8.6, 8, 10, 3.4], [8.8, 7.6, 4, 3.4], [-4.6, 12, 3, 3.6], [4.4, 12.4, 0, 3.8], [0, 13.4, 9, 3.2], [5.4, 5.6, 2, 2.2]],
+    stands: [[4.4, -13, 'rock', 1], [-4, -14, 'rock', 0.8]],
+  },
+  // ---- a large one: three times as much ground, with several ways ----
+  town: {
+    begins: [-18, -51],
+    // Three tongues of land in a bay, a long ledge above them, and the chief's rock.
+    ground: [[-20, -49, -15, -46, 6.8], [-20, -42, -20, -32, 7], [-27, -23, -25, -8, 9], [-14, -8, 14, -8, 6.6], [27, -22, 26, -8, 8.8], [-26, 8, -22, 11, 10.4], [-14, 10, 14, 10, 7.4], [-15, 0, 15, 0, 6], [24, 11, 27, 8, 10.4], [0, 14, 0, 22, 8], [0, 29, 0, 33, 11.6]],
+    boards: [[-11, -45, 2, -42.4], [2, -42.4, 11, -35.4], [11, -36, 20, -36], [11, -33.2, 20, -33.2], [11, -30.4, 20, -30.4], [18.6, -30, 24, -24.6]],
+    paths: [[[-19, -56], [-20, -46], [-20, -28], [-25, -22], [-24.6, -8], [-24.6, 8], [-12, 10], [0, 9.6], [12, 10], [24, 8], [24.4, -8], [24.8, -20], [23, -25]], [[-19, -47], [-11, -45]], [[-24.6, -8], [0, -8], [24.4, -8]], [[0, -8], [0, 9.6], [0, 24], [-1.6, 28], [1.6, 28], [0, 32]]],
+    dust: [[-26, -21, -23, -20, 2.4], [-1, -8.4, 1, -8, 2.6], [23, 8, 25, 9, 2.6], [0, 27, 0, 29, 3], [-22, -26, -18, -26, 1.8]],
+    stairs: ['stairhigh', 'stairlogs', 'stairlogs', 'stairlogs', 'stairhigh'], highs: [3.4, STEP_HIGH, 3.4],
+    rims: [[[-6, -24], [-11, -29.6], [-16, -32.4], [-20, -33], [-24, -32.6], [-31, -30], [-39, -24]], [[40, 6], [35, 0.6], [30, -1.4], [24, -2], [18, -1], [11, 2.4], [5, 4], [0, 4.2], [-5, 4], [-11, 2.4], [-18, -0.6], [-24, -1.4], [-31, -0.4], [-38, 5]], [[17, 25], [12, 20.6], [6, 18.4], [0, 18], [-6, 18.4], [-12, 20.6], [-17, 25]]],
+    greats: [[33.6, -24, 5, 2.8], [-34, -16, 3, 2.8], [-36, 13, 9, 3], [36.4, 13.4, 1, 3], [-12, 33.6, 6, 2.8], [12.4, 34.4, 4, 2.8]],
+    stands: [[-26, -50.4, 'bush'], [-14.6, -40, 'rock', 1.2], [-33.6, -9, 'bush'], [33, -8, 'bush'], [-10, -13, 'bush'], [10, -13.2, 'rock', 1.1], [-14, 15.4, 'bush'], [14, 15.6, 'bush'], [-8.6, 22.6, 'bush'], [8.8, 22.8, 'bush'], [-12.6, 6.6, 'rock', 1.1], [12.4, 6.4, 'bush'], [-34, 7.6, 'bush'], [34, 5.4, 'rock', 1.2], [-15.6, -12.6, 'rock', 1], [17.4, -5.6, 'bush'], [-31.8, -5, 'rock', 1.1], [31.6, -4.6, 'bush']],
+  },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
-const SQUARES: readonly IsleId[] = ['terraces', 'lamps', 'quiet', 'harbour', 'watch', 'den', 'court'];
+const SQUARES: readonly IsleId[] = ['terraces', 'lamps', 'quiet', 'supper', 'court', 'watch', 'den', 'pier', 'harbour', 'town', 'lair', 'ring'];
 export const middleOf = (id: IsleId) => { const i = SQUARES.indexOf(id); return { x: (i % ROW + 0.5) * CELL, z: (Math.floor(i / ROW) + 0.5) * CELL }; };
 /** A spot of an island by how it looks on the screen. */
 export const onIsle = (id: IsleId, [right, up]: At) => { const { x, z } = middleOf(id); return { x: x + 0.743 * right - 0.669 * up, z: z - 0.669 * right - 0.743 * up }; };
@@ -189,13 +230,14 @@ export function islesLand(): WorldMap {
     // Rocks where a step ends at the water, so that it doesn't look cut off.
     for (const rim of rimsOf(id)) if (Math.hypot(rim[0]![0] - rim.at(-1)![0], rim[0]![1] - rim.at(-1)![1]) > 2) for (const [side, end] of [[1, rim[0]!], [-1, rim.at(-1)!]] as const) for (const [out, down, size] of [[0.1, 2.5, 1.5], [0.3, 1.4, 1.35], [0.1, 0.3, 1.15]] as const) put('rock', onIsle(id, [end[0] + out * side, end[1] - down]), size);
     // Trees along its edge, but only where it ends up the screen from them, so that no treetop hides anybody.
-    for (let u = woods ? -43.5 : -30, n = 0; u < (woods ? 34 : 30); u += 2.1) for (let r = -28; r < 28; r += 2.1, n++) {
+    const large = id === 'town';
+    for (let u = large ? -60 : woods ? -43.5 : -30, n = 0; u < (large ? 46 : woods ? 34 : 30); u += 2.1) for (let r = large ? -39.9 : -28; r < (large ? 40 : 28); r += 2.1, n++) {
       const at = onIsle(id, [r + (chance(n, 1, salt) - 0.5) * 1.3, u + (chance(n, 2, salt) - 0.5) * 1.3]), here = shore(at.x, at.z), up = onIsle(id, [r, u + 2.2]), dry = here > 0.75 && here < (woods || 2);
       if (!dry || atRockFace(drops, at.x, at.z) || within(GROUNDS[id].bare ?? [], ...localOf(id, at.x, at.z)) > 0 || path(at.x, at.z) < 2.2 || scenery.some(s => Math.hypot(s.x - at.x, s.z - at.z) < Math.max(2, s.shape === undefined ? 0 : s.size))) continue;
       const behind = shore(up.x, up.z) < here - 1.4 || woods > 0, roll = chance(n, 3, salt), size = 0.85 + chance(n, 4, salt) * 0.3;
       const dark = purple(at.x, at.z) > 0.5;
       // None in front of a cliff that people should see.
-      const hides = woods > 0 && Math.abs(r) < 13 && u < -20;
+      const hides = (id === 'watch' && Math.abs(r) < 13 && u < -20) || (id === 'supper' && u < -6) || (large && u < 0);
       if (behind && !rocky && !hides) { if (roll < 0.85) put(dark ? 'hollowtree' : roll < 0.4 ? 'pine' : 'oak', at, size); } else if (roll < (rocky ? 0.3 : 0.2)) put(rocky || roll < 0.08 || dark ? 'rock' : 'bush', at, rocky ? size : 0.9);
     }
   }

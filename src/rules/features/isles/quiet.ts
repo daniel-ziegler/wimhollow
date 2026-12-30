@@ -13,7 +13,7 @@ const GATE = -15.4;
 const HITS = 6, NEXT = 11_000;
 
 export const quiet: Camp = {
-  name: 'The Too-Quiet Camp', people: 'Two or more',
+  name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium',
   line: 'The soup is hot, the washing is out, a chest stands in the middle, and nobody is at home. Open it and the gate falls shut, and they come out, hut after hut. Pull a hut down first, and whoever hides in it stumbles out dazed. Each one that you find is one wave fewer.',
   gives: { violet_silk: 1, blue_silk: 1, golden_acorn: 3, beeswax: 3, gem_seed: 3 },
   build(s: Stage) {
