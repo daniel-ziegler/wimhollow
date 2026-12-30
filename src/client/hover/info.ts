@@ -19,6 +19,8 @@ import type { View } from '../view/view';
 import { companionOf } from '../companion';
 import { ONDALO } from '../view/ondalo';
 import { traderIn } from '../trader';
+import { cookIn } from '../cook';
+import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
 import type { BossKind } from '../../rules/features/bosses';
@@ -26,7 +28,7 @@ import type { Shape } from './line';
 import { hands } from '../hands';
 
 export type Side = 'foe' | 'friend' | 'folk' | 'item';
-export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null }
+export interface Told { name: string; /** One or two words beside the name, or nothing. */ what: string; text: string; /** From 0 to 1. */ health: number | null; /** Its own picture, or null for a portrait. */ item: ItemId | null; /** What it holds or drops. */ has: ItemId | null; /** Of an enemy: its step on the ladder, which the card shows as its bar does. */ rank?: number }
 export interface Target {
   key: string; side: Side; id: number; x: number; z: number;
   /** In tiles: how high it stands, how far it reaches to each side, and how high its lowest point floats. */
@@ -67,6 +69,7 @@ const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: 
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
+  spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
   wild_elderberry: { tall: 1.5, wide: 0.4, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
@@ -101,7 +104,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null, rank: imp.rank };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');
@@ -120,7 +123,8 @@ export class Around {
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
-    const trades = traderIn(game);
+    const trades = traderIn(game), cooks = cookIn(game);
+    if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: 'Wears the lid of its own pot. Click to talk.', health: null, item: null, has: null }) });
     if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: 'Carries a little of everything. Click to trade.', health: null, item: null, has: null }) });
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });
     for (const thing of game.land.things.values()) {

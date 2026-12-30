@@ -3,6 +3,7 @@
 import { MORE, type MoreId } from '../../../rules/features/kinds/more';
 import { TIER_IDS } from '../../../rules/features/kinds/ranks';
 import type { ImpKind } from '../../../rules/features/kinds';
+import { CIRCLE, SPLIT } from '../../../rules/features/toad';
 import { STORM } from '../../../rules/features/bosses/bellwether';
 import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
@@ -14,6 +15,7 @@ import { RARE_ODDS } from '../../../rules/features/drops';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
+import { TURNING } from '../../../rules/features/kinds/turning';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
 import { button, inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
@@ -39,7 +41,9 @@ const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, mo
   ['blasts', 'oompaw', 'Blarebell', 'more blasts in a row', 3], ['moletain', 'moletain', 'Grumpeak', 'more charges in a row, if it misses', 4], ['rocks', 'netter', 'Snare imp', 'more rocks in a row', 4],
 ];
 const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
+const turning = (at: keyof typeof TURNING, name: string, min: number, max: number, step: number) => slider('all', 'All new versions', TURNING, at, name, min, max, step, 1, `turning-${at}`);
 const KNOBS: readonly Slider[] = [
+  turning('on', 'They turn slowly (1: yes, 0: as before)', 0, 1, 1), turning('attack', 'How fast they turn during an attack (3: half a turn in a second)', 0, 20, 0.5), turning('tower', 'The same for the Totterstack', 0, 30, 1), turning('free', 'How fast they turn otherwise', 1, 20, 0.5),
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARE_ODDS, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.01),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
   cub('start', 'Raises its paw this near, in tiles', 1, 5, 0.1), cub('wind', 'Warning, in seconds', 0.1, 1.5, 0.01, S), cub('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.01, S), cub('far', 'How far it slashes, in tiles', 0.8, 4, 0.05), cub('arc', 'How far around it slashes, to each side', 0.3, 3.1, 0.05),
@@ -47,6 +51,7 @@ const KNOBS: readonly Slider[] = [
   lurk('hp', 'Health', 5, 100, 1), lurk('damage', 'Damage', 0, 60, 1), lurk('speed', 'Speed', 1, 7, 0.1),
   lurk('wind', 'Warning, in seconds', 0.2, 1.5, 0.05, S), lurk('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.05, S), lurk('leap', 'How far it whirls, in tiles', 1, 5, 0.1), lurk('wide', 'How wide it cuts, to each side', 0.4, 1.4, 0.05), lurk('times', 'Whirls in a row, if it misses', 1, 5, 1),
   lurk('rest', 'Out of breath, in seconds', 0.2, 3, 0.05, S), lurk('dazed', 'Dazed after it was cracked open, in seconds', 0.2, 4, 0.1, S), lurk('hits', 'Hits until it closes up', 1, 10, 1), lurk('hides', 'Stays closed, in seconds', 0.3, 4, 0.1, S), lurk('shell', 'What small hits do while it is closed', 0, 1, 0.05),
+  lurk('first', 'Whirls before it closes up (1: yes, 0: as before)', 0, 1, 1),
   wool(WOOLS, 'hp', 'Health', 30, 400, 5), wool(bite, 'damage', 'Damage of a quick stitch', 0, 60, 1, 1, 'quick'), wool(bite, 'hard', 'Damage of the last stitch', 0, 80, 1), wool(WOOL, 'runs', 'Speed', 1, 8, 0.1),
   wool(bite.warns, 0, '1st stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'first'), wool(bite.warns, 1, '2nd stitch: warning, in seconds', 0.2, 1.5, 0.05, S, 'second'), wool(bite.warns, 2, 'Last stitch: warning, in seconds', 0.3, 2, 0.05, S, 'third'),
   // What the ground shows goes along with it.
@@ -69,10 +74,13 @@ const KNOBS: readonly Slider[] = [
   ...(['elite', 'master', 'champion'] as const).map(tier => stack(STACK.third.quicker as Record<typeof tier, number>, tier, `third-${tier}`, `${tier[0]!.toUpperCase()}${tier.slice(1)}: how much quicker the third slam is`, 1, 4, 0.1)), stack(STACK.third, 'rests', 'rests', 'Lies there before the third slam, in seconds', 0.2, 0.6, 0.01, S),
   stack(STACK, 'tired', 'tired', 'Lies there after the last slam, in seconds', 0.3, 4, 0.1, S),
   top(TOPS, 'hp', 'hp', 'Health (the Hollow makes it more)', 5, 80, 1), top(TOPS, 'damage', 'damage', 'Damage (the Hollow makes it more)', 0, 50, 1), top(TOPS, 'batted', 'batted', 'What it does to enemies when batted', 0, 80, 1),
+  top(TOPS, 'rallies', 'rallies', 'Comes right back if it is batted into nothing (1: yes, 0: always dizzy)', 0, 1, 1), top(TOPS, 'flies', 'flies', 'How far the last blow of a combo sends it, in tiles', 1, 8, 0.1),
+  top(TOPS, 'least', 'least', 'How far any other hit throws it back at least, in tiles', 0, 4, 0.1), top(TOPS, 'most', 'most', 'And at most, just before it reaches you, in tiles', 0, 5, 0.1),
   stilts(STILTS, 'hp', 'hp', 'Health (the Hollow makes it more)', 10, 120, 1), stilts(STILTS, 'again', 'again', 'From one cloud to the next, in seconds', 2, 15, 0.5, S), stilts(STILTS, 'petal', 'petal', 'Damage of a petal in all', 0, 60, 1), stilts(STILTS, 'hits', 'hits', 'Hits in a row that fell it', 1, 10, 1), stilts(STILTS, 'lies', 'lies', 'Lies there, in seconds', 0.5, 6, 0.1, S), stilts(STILTS, 'safe', 'safe', 'No hit stops it after that for, in seconds', 0, 10, 0.5, S),
   snare(SNARE, 'hp', 'hp', 'Health', 5, 100, 1), snare(SNARE, 'speed', 'speed', 'How fast it runs away', 1, 5, 0.1), snare(SNARE, 'near', 'near', 'Runs when you are this close, in tiles', 1, 6, 0.1), snare(SNARE, 'far', 'far', 'How far it throws, in tiles', 4, 11, 0.5),
   snare(SNARE, 'runs', 'runs', 'Runs for, in seconds', 0.3, 4, 0.1, S), snare(SNARE, 'breath', 'breath', 'Out of breath after that, in seconds', 0.3, 4, 0.1, S),
   snare(SNARE, 'wind', 'wind', 'Whirls its net before a throw, in seconds', 0.3, 2.5, 0.05, S), snare(NET, 'flies', 'flies', 'The net flies for, in seconds', 0.2, 2, 0.05, S), snare(NET, 'wide', 'wide', 'How wide it catches, in tiles to each side', 0.4, 2.5, 0.05),
+  snare(SNARE, 'corners', 'corners', 'Throws its net when cornered (1: yes, 0: only runs)', 0, 1, 1),
   snare(NET, 'damage', 'damage', 'Damage of a net', 0, 40, 1), snare(NET, 'cuts', 'cuts', 'Each hit on it takes off this share of the time left', 0, 0.5, 0.01), snare(NET, 'holds', 'holds', 'Held tight at first, in seconds', 0, 3, 0.1, S), snare(NET, 'slow', 'slow', 'Speed in it after that (1: as usual)', 0.1, 1, 0.05),
   snare(NET, 'lasts', 'lasts', 'Falls off by itself after, in seconds', 0.5, 8, 0.1, S), snare(SNARE, 'again', 'again', 'From one throw of it to the next, in seconds', 1, 20, 0.5, S), snare(NET, 'calm', 'calm', 'Nobody nets the same person again for, in seconds', 0, 20, 0.5, S),
   snare(ROCK, 'every', 'rock-every', 'Rock: from one to the next, in seconds', 0.5, 10, 0.1, S), snare(ROCK, 'calm', 'rock-calm', 'Rock: nobody throws at the same person again for, in seconds', 0, 10, 0.1, S), snare(ROCK, 'wind', 'rock-wind', 'Rock: warning, in seconds', 0.2, 2, 0.05, S),
@@ -81,6 +89,7 @@ const KNOBS: readonly Slider[] = [
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
+  slider('wartlock', 'Wartlock', CIRCLE, 'follows', 'How fast the circles follow (1: as fast as you walk)', 0, 4, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'on', 'Each fireball at a different person (1: yes, 0: all at one)', 0, 1, 1), slider('wartlock', 'Wartlock', SPLIT, 'anew', 'The next one after a throw begins this far into its charge, in seconds', 0, 0.8, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'warns', 'The circles of the others stop this long before the ball lands, in seconds', 0.2, 1, 0.05),
   ...climbs,
 ];
 
@@ -100,7 +109,7 @@ export function readRemade(text: string | null, on: boolean) {
   useRemade(first ? first === 'on' : on);
 }
 /** The sliders of one of them, or of `all`. changed: after each move. It counts from their next attack, and for health from the next one that comes. */
-export function remadeKnobs(kind: ImpKind | 'bellwether' | 'all', changed: () => void) {
+export function remadeKnobs(kind: ImpKind | 'bellwether' | 'wartlock' | 'all', changed: () => void) {
   const element = document.createElement('div'), mine = KNOBS.filter(k => k.key.startsWith(`${kind}.`));
   element.className = 'feel-knobs';
   const draw = () => element.replaceChildren(...(mine.length > 1 ? [button('Its sliders as they were', () => { for (const k of mine) k.set(k.was); draw(); changed(); })] : []), ...mine.map(k => sliderLine(k, changed)));

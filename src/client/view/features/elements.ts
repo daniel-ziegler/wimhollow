@@ -6,6 +6,8 @@ import { LIFE, LIGHTNING, type ElementNews, type Mark } from '../../../rules/fea
 import { elementsOf } from '../../elements';
 import { fightOf, sends } from '../../fight';
 import { fireballsOf } from '../../fireball';
+import { ELEMENTALS } from '../../../rules/elementals';
+import { SPIRIT } from '../../../rules/spirit';
 import type { Game, Person } from '../../game';
 import { POWERS, type Foe } from '../../makings/matter';
 import { looseOnly, mixOf } from '../../makings/mix';
@@ -96,7 +98,7 @@ class ElementScene implements Scene {
   }
   /** The picture of heat that every flame starts as, and what is on blades. */
   first() { const field = new Field(); field.wink({ x: 0, y: 0.5, z: 0 }); field.update(0.016); field.settle(); return [field.mesh, ...edges(), ...this.slashes.ready()]; }
-  onLand(land: ForestView) { this.ripples.view = land; }
+  onLand(land: ForestView) { this.ripples.view = land; this.slashes.kindles = (es, x, z, reach) => land.kindle(es, x, z, reach, (_dx, _dz, away) => 0.62 * (1 - away / reach)); }
   welcome() {
     this.ripples.clear(); this.slashes.clear();
     this.elements.clear(); this.growing.clear(); this.later.length = 0;
@@ -141,6 +143,8 @@ class ElementScene implements Scene {
     const { after } = POWERS[e]; if (!after) return;
     const { how, size } = after, ms = after.ms * mixOf('fists', e, kind).stays, [id, x, z] = mark;
     if (how === 'zap') { this.zap(mark, size); return; }
+    // With stacks of its own, only whoever takes more is wrapped in it (WRAP in stacks.ts), so nothing of it stays on the others.
+    if (how === 'clings' && SPIRIT.on && e !== 'frost' && ELEMENTALS[e].hold.marks) return;
     // Quick blows only keep it going.
     if ((this.held.get(id) ?? 0) > this.now) return; this.held.set(id, this.now + ms * 0.6);
     const fx = this.use(e, ms);
@@ -164,7 +168,7 @@ class ElementScene implements Scene {
     const tick = () => { if ((this.growing.get(id) ?? 0) < this.now) return; this.use('life', 700).lift('life', at, 1, 700); this.in(LIFE.every, tick); };
     this.in(LIFE.every, tick);
   }
-  /** What a slash that flies loses on its way. Drops of fire, stars and sprouts are drawn there by themselves (pack/flying-slash.ts). */
+  /** What a slash that flies loses on its way. Drops of fire and sprouts are drawn there by themselves (pack/flying-slash.ts). */
   private leaves(e: Element, { x, y, z }: End, dir: number) {
     const sin = Math.sin(dir), cos = Math.cos(dir), fx = this.use(e, 1200); this.ripples.pass(e, { x: x - sin * 0.5, z: z - cos * 0.5 }, { x, z }, 1, 0.9);
     if (e === 'lightning') fx.arcTo(e, () => ({ x, y, z }), () => ({ x: x + sin * 0.5, y: 0.03, z: z + cos * 0.5 }), 190, 0.55, 0.05);

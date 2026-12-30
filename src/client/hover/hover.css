@@ -17,9 +17,32 @@
 #hovered .has img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #hovered .well { box-sizing: border-box; min-width: 8rem; height: .42rem; margin: .15rem 0 .12rem; border: 1.5px solid #7a5130; border-radius: 1rem; background: #dcc9a0; overflow: hidden; }
 #hovered .well[hidden], #hovered.brief .text { display: none; }
+#hovered .well span { display: block; height: 100%; }
 #hovered .well i { display: block; height: 100%; background: var(--life); transition: width .14s ease-out; }
 #hovered.still .well i { transition: none; }
 #hovered .text { text-wrap: balance; }
+
+/* An enemy's card goes with its step on the ladder, as the bar over its head does: the same rim, red, pointed ends and sign (client/hover/rank-sign.ts). */
+#hovered[data-tier]:not([data-tier='grunt']) { border-width: 2px; box-shadow: 0 0 0 3px var(--shade), inset 0 0 0 2px var(--light), 0 0 0 5px var(--ink), 0 .45rem 0 rgb(29 24 48 / .34); }
+#hovered[data-tier]:not([data-tier='grunt']) .face { box-shadow: inset 0 0 0 .13rem var(--light), inset 0 0 0 .2rem var(--shade); }
+#hovered .life { display: flex; align-items: center; }
+#hovered[data-tier]:not([data-tier='grunt']) .life { margin: .2rem 0 .1rem; }
+#hovered .well { flex: 1; }
+#hovered .sign:empty, #hovered .level:empty { display: none; }
+#hovered .sign { flex: none; position: relative; z-index: 1; width: 1.75rem; height: 1.5rem; margin: -.3rem -.45rem -.25rem -.35rem; }
+#hovered .sign svg { display: block; width: 100%; height: 100%; }
+#hovered[data-tier='elite'] .sign, #hovered[data-tier='master'] .sign { width: 2.1rem; height: 1.81rem; margin: -.35rem -.45rem -.25rem -.4rem; }
+#hovered[data-tier='champion'] .sign { width: 2.4rem; height: 2.07rem; margin: -.3rem -.45rem -.2rem -.45rem; }
+#hovered .level { flex: none; padding: .1rem .42rem; border-radius: 1rem; background: #4a1c36; box-shadow: inset 0 0 0 1.5px #f5a53c; color: #ffd98a; font: 600 .85rem/1.1 Fredoka, sans-serif; }
+/* Built like the bar over its head (view/features/health-bar.ts): a thin rim around thick marks, and ends that are all rim. */
+#hovered[data-tier] .well { --ends: none; position: relative; z-index: 0; height: .75rem; padding: 2px; border: 0; border-radius: .2rem; background: var(--ink); clip-path: var(--ends); }
+#hovered[data-tier]:not([data-tier='grunt']) .well { height: 1.12rem; padding: 5px; }
+#hovered[data-tier]:not([data-tier='grunt']) .well::before { content: ''; position: absolute; z-index: -1; inset: 1.5px; border-radius: .12rem; background: linear-gradient(var(--light) 50%, var(--shade) 50%); clip-path: var(--ends); }
+#hovered[data-tier] .well span { position: relative; background: var(--empty); box-shadow: 0 0 0 1.5px var(--ink); }
+#hovered[data-tier] .well span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(100% - 1.5px), var(--ink) 0) 0 0 / calc((100% + 1.5px) / 14) 100%; }
+#hovered[data-tier] .well i { background: linear-gradient(rgb(255 255 255 / .3) 30%, transparent 30%) var(--full); }
+#hovered[data-tier]:is([data-tier='elite'], [data-tier='master'], [data-tier='champion']) .well { --ends: polygon(0 50%, .6rem 0, calc(100% - .6rem) 0, 100% 50%, calc(100% - .6rem) 100%, .6rem 100%); padding: 5px .95rem; border-radius: 0; }
+#hovered[data-tier]:is([data-tier='elite'], [data-tier='master'], [data-tier='champion']) .well::before { inset: 1.5px 3px; border-radius: 0; }
 
 /* A boss has its bar at the top already. It lights up while you point at the boss, and the card for anything else goes below it, as below a raid's. */
 .hover-aimed:is(#toad-bar, #boss-bar) { box-shadow: 0 0 0 3px #1d1830, 0 0 0 5px #f6cd72; }

@@ -1,3 +1,4 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { setupFiles: ['tests/setup.ts'], include: ['tests/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 60_000 } });
+// Making and walking a whole land takes half a minute on GitHub's slower machines.
+export default defineConfig({ test: { setupFiles: ['tests/setup.ts'], include: ['tests/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 60_000 } });

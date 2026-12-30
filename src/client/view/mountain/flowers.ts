@@ -1,5 +1,6 @@
 // The poppies, gentians and heather of the mountain. Each is its own small picture, painted ahead with the land (`__flowers` in concept/bake.js), so that it bends away from
 // whoever walks there just as the plants of the forest do: both read the same map of bent stems (forest/tread.ts).
+import { KINDLED_GLSL, KINDLE_GLSL, kindles } from '../forest/kindle';
 import * as THREE from 'three';
 import { fromMountain, GATE } from '../../../rules/mountain';
 import { pictureAt } from '../decoded';
@@ -48,7 +49,7 @@ export class Flowers {
     });
     this.spots = new Float32Array(plants.flatMap(([u, v, y]) => [u!, y! * COS - v! * SIN]));
     shape.instanceCount = plants.length;
-    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot, uBare; uniform sampler2D uTread; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
+    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aRoot, aCut, aCard; in vec2 aMore; uniform vec3 uPlot, uBare; uniform sampler2D uTread; ${KINDLED_GLSL} flat out vec4 vKindle; out float vUp; uniform float uShown[${cols * rows}]; ${BREEZE_GLSL}
 out vec2 vUv; out vec3 vWorld; out float vShown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
 /** How far a body bends what stands at a place. */
@@ -59,7 +60,7 @@ void main() {
   if (distance(aRoot.xz, uBare.xy) < uBare.z) vShown = 0.;
   float side = aCard.x + position.x*aCard.z, rise = aCard.y + position.y*aCard.w, tall = aCard.y + aCard.w, up = clamp(rise/tall, 0., 1.), stiff = aMore.x;
   // The same as for the plants of the forest: what is beside a body bends away from it, what is under it goes down, and a stem keeps its length.
-  vec4 tread = texture(uTread, aRoot.xz*${n(tread.across)}); vec2 push = bent(aRoot.xz + RIGHT.xz*side*.8);
+  vec4 tread = texture(uTread, aRoot.xz*${n(tread.across)}); vKindle = texture(uKindle, aRoot.xz*${n(tread.across)}); vUp = up; tread.a = max(tread.a, alight(vKindle)); vec2 push = bent(aRoot.xz + RIGHT.xz*side*.8);
   // Nobody walks into a shrub, so it feels whoever touches it from any side.
   if (stiff > .5) push += .55*(bent(aRoot.xz + vec2(.669, .743)*.4) + bent(aRoot.xz - vec2(.669, .743)*.4) + bent(aRoot.xz + RIGHT.xz*.4) + bent(aRoot.xz - RIGHT.xz*.4)); push *= smoothstep(.01, .05, length(push))*mix(1.5, 1., stiff);
   float bend = min(length(push), 1.3), high = up; vec2 aside = vec2(0.); if (bend > .02) { high = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
@@ -68,8 +69,8 @@ void main() {
   vec3 w = aRoot.xyz + RIGHT*(side + sway) + UPS*stood + vec3(aside.x, 0., aside.y)*tall; vWorld = (modelMatrix*vec4(w, 1.)).xyz; gl_Position = projectionMatrix*viewMatrix*vec4(vWorld, 1.);
   // Stacked as if each stood straight up where it grows. Close to a body they count as lying flat, so that none hides a face.
   vec3 stands = aRoot.xyz + (rise > 0. ? vec3(0., (1. - tread.a)*rise/${n(COS)} + .03, 0.) : vec3(UPS.x, 0., UPS.z)*rise/${n(SIN * SIN)} + vec3(0., .03, 0.)); gl_Position.z = (projectionMatrix*viewMatrix*modelMatrix*vec4(stands, 1.)).z;
-}`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; uniform sampler2D uPicture; ${land}
-void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; o = vec4(lit(c.rgb/c.a, vWorld), c.a*vShown); }`, { ...BARE, uTread: { value: tread.map }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
+}`, /* glsl */`in vec2 vUv; in vec3 vWorld; in float vShown; in float vUp; flat in vec4 vKindle; uniform sampler2D uPicture; ${land} ${KINDLE_GLSL}
+void main() { vec4 c = texture(uPicture, vUv); if (c.a*vShown < .08) discard; vec3 leaf = c.rgb/c.a; o = vec4(kindled(lit(leaf, vWorld), leaf, vKindle, vUp, fract(sin(dot(floor(vUv*180.), vec2(12.99, 78.23)))*43758.5)), c.a*vShown); }`, { ...BARE, uTread: { value: tread.map }, uKindle: { value: tread.kindle.map }, uKindles: { value: kindles }, uWind: wind, uPlot: plot, uShown: this.shown, uPicture: { value: null } }, { transparent: true }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -2.5;
     this.mesh.visible = false;
   }

@@ -1,12 +1,13 @@
 // Wim's memory of the market: once people have looked around there, Wim flies to the way into the round temple and waits. Coming close, or talking to him, shows four pictures of how it was, with his words, a song and a soft wind.
 // The words are in rules/wim-lines.ts, the song in memory-sounds.ts. Wim isn't in the pictures, because they are his own memory (Becca).
-import { REMEMBERS_AT } from '../../../rules/market';
+import { fromMarket, REMEMBERS_AT } from '../../../rules/market';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
 import { heightAt } from '../../view/mountain/ground';
-import { wimRows } from '../../wim-lines';
+import { holdRain } from '../../view/sky';
+import { wimRows, wimText } from '../../wim-lines';
 import { isCovered } from './companion';
 import { memorySounds } from './memory-sounds';
 import night from './memory/goodnight.webp';
@@ -21,10 +22,16 @@ const PICTURES: readonly { readonly name: string; readonly src: string; readonly
 ];
 /** In milliseconds, and in tiles. Becca wants people to wander around a bit first: so long, or until they are this near the temple by themselves, but Wim is beside them for at least `least`. */
 const WANDERS = { longest: 18_000, near: 12, least: 2500 };
-/** So close to Wim it begins, once Wim is there. */
-const CLOSE = 3.2, THERE = 0.4;
+/** So close to Wim it begins, once Wim is there, in tiles. Then he says that he remembers, and it opens so long after that, in milliseconds. */
+const CLOSE = 1.7, THERE = 0.4, SAYS = 2000;
 /** The scene, in milliseconds: the song begins, a new picture comes every four bars of it, each over `blends`, and the second row of words after `second`. Then the wind takes it away. */
-const SCENE = { song: 1700, each: 10_286, blends: 1500, first: 900, second: 2600, words: 900, ends: 41_770, gone: 1900 } as const;
+const SCENE = { song: 1700, each: 10_286, blends: 1500, first: 900, second: 2600, words: 900, ends: 41_770, gone: 1700 } as const;
+/** The last picture goes over into the same view of the ruins: its middle in the market, and how much of the land it shows from top to bottom, in tiles. They were drawn from the same spot (`city` in the picture's own code). So long the ruins stay like that, and so long the view takes back to you, in milliseconds. */
+const TOWN = { u: -7.4, tall: 54 } as const, RUINS = { stays: 1000, pace: 750, back: 3000 } as const;
+/** Down the screen the ground looks shorter by this. */
+const SLANT = Math.sin(Math.PI * 40 / 180);
+/** So long after people can move again Wim asks them something, in milliseconds. */
+const ASKS = 2000;
 const ease = (t: number) => { const s = Math.max(0, Math.min(1, t)); return s * s * (3 - 2 * s); };
 
 export function memoryScene(app: App) {
@@ -40,7 +47,7 @@ export function memoryScene(app: App) {
   });
   all.append(skip); document.getElementById('hud')!.append(all);
   /** Since when it runs, when it goes away, and since when nobody sees the page. */
-  let runs = false, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
+  let runs = false, view: 'you' | 'ruins' | 'back' = 'you', seenAt = '', asks = Infinity, opens = Infinity, from = 0, ends = 0, left = 0, wandered = 0, ready = false;
   const clock = () => (left || performance.now()) - from;
 
   /** The pictures and the song are only fetched once Wim flies off. */
@@ -50,29 +57,48 @@ export function memoryScene(app: App) {
     slides.forEach(({ picture }, i) => { picture.src = PICTURES[i]!.src; void picture.decode?.().catch(() => {}); });
     sounds.prepares();
   };
+  /** Wim says that he remembers, and a moment later it opens. */
+  const remembers = () => {
+    if (runs || opens < Infinity) return;
+    prepares(); opens = performance.now() + SAYS; wim.telling = true;
+    wim.remarks({ text: wimText('memory.begins'), needs: [] });
+  };
   const begins = () => {
     if (runs) return;
+    opens = Infinity; wim.telling = false;
     prepares();
-    runs = true; from = performance.now(); ends = SCENE.ends; left = 0;
+    runs = true; view = 'you'; seenAt = ''; from = performance.now(); ends = SCENE.ends; left = 0;
     slides.forEach(({ words }, i) => words.replaceChildren(...wimRows(PICTURES[i]!.line).map(text => { const row = document.createElement('p'); row.textContent = text; return row; })));
     wim.hush(); document.body.classList.add('remembering'); draw(); all.hidden = false;
     window.dispatchEvent(new Event('blur')); // lets go of every key and press
-    music.rest(true);
+    music.rest(true); holdRain(true);
     sounds.plays('in', 0, clock); sounds.plays('song', SCENE.song, clock); sounds.plays('out', SCENE.ends, clock);
   };
   const skips = () => {
     if (!runs || clock() >= ends) return;
     ends = clock(); sounds.stop('song', 1.2); sounds.stop('in', 0.4); sounds.plays('out', ends, clock);
   };
+  /** Looks at the ruins right where the picture shows the town. An upright screen has the picture larger and further up. */
+  const seesRuins = () => {
+    const size = `${innerWidth}x${innerHeight}`;
+    if (size === seenAt) return;
+    view = 'ruins'; seenAt = size;
+    const { width, height, top } = slides.at(-1)!.picture.getBoundingClientRect();
+    if (!width) return;
+    const tall = TOWN.tall * innerHeight / height, off = (top + height / 2) / innerHeight - 0.5;
+    app.look({ ...fromMarket(0, TOWN.u - off * tall / SLANT), wide: 4, deep: (tall - 0.6) / SLANT, pace: 1, alone: true });
+  };
   const over = () => {
+    if (view !== 'you') app.look(null);
+    view = 'you'; asks = performance.now() + ASKS;
     runs = false; all.hidden = true; document.body.classList.remove('remembering');
-    sounds.ends(); music.rest(false); skip.blur();
+    sounds.ends(); music.rest(false); holdRain(false); skip.blur();
     waitWithMemory(game, null); hearMemory(game, false); wim.awaits = null;
     app.ask('market', { remembered: true });
   };
   function draw() {
     const t = clock(), shows = ease((t - 300) / 1500) * (1 - ease((t - ends - 100) / 1600)), gone = 1 - shows;
-    all.style.opacity = String(shows); all.style.filter = gone > 0.001 ? `blur(${(gone * 14).toFixed(1)}px) brightness(${1 + gone * 0.5})` : ''; all.style.transform = gone > 0.001 ? `scale(${1 + gone * 0.06})` : '';
+    all.style.opacity = String(shows); all.style.filter = gone > 0.001 ? `blur(${(gone * 14).toFixed(1)}px) brightness(${1 + gone * 0.5})` : ''; all.style.transform = gone > 0.001 && t < ends ? `scale(${1 + gone * 0.06})` : '';
     slides.forEach(({ slide, words }, i) => {
       const since = t - (i === 0 ? 0 : SCENE.song + i * SCENE.each), next = i + 1 < slides.length ? t - SCENE.song - (i + 1) * SCENE.each : 0;
       slide.style.visibility = since >= 0 && next < SCENE.blends ? 'visible' : 'hidden';
@@ -99,17 +125,28 @@ export function memoryScene(app: App) {
     get runs() { return runs; },
     /** Call for each picture. speaks: Wim still has something to say about how the market looks now. */
     frame(elapsedMs: number, speaks: boolean) {
-      if (runs) { draw(); if (clock() > ends + SCENE.gone) over(); return; }
-      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; return; }
+      if (runs) {
+        draw();
+        // Whoever skips it before that comes straight back.
+        const t = clock(), clear = ends + SCENE.gone;
+        if (view !== 'back' && (view === 'ruins' || (t > SCENE.song + (PICTURES.length - 1) * SCENE.each + SCENE.blends && t < ends))) {
+          if (t < clear + RUINS.stays) seesRuins(); else { view = 'back'; app.look({ x: game.position.x, z: game.position.z, wide: 4, deep: 24, pace: RUINS.pace }); }
+        }
+        if (t > clear + (view === 'you' ? 0 : RUINS.stays + RUINS.back)) over();
+        return;
+      }
+      if (performance.now() > asks && wim.here && !wim.words && !isCovered()) { asks = Infinity; wim.remarks({ text: wimText('memory.asks'), needs: [] }); }
+      if (!remembersSoon(game)) { if (wim.awaits) { wim.awaits = null; waitWithMemory(game, null); } wandered = 0; if (opens < Infinity) { opens = Infinity; wim.telling = false; } return; }
       const { x, z } = game.position;
       if (!waitsToRemember(game)) {
         if (speaks || wim.words || !wim.here || isCovered()) return;
         wandered += Math.min(elapsedMs, 100);
         if (wandered < (Math.hypot(x - REMEMBERS_AT.x, z - REMEMBERS_AT.z) < WANDERS.near ? WANDERS.least : WANDERS.longest)) return;
-        waitWithMemory(game, begins); prepares();
+        waitWithMemory(game, remembers); prepares();
       }
       wim.awaits = { ...REMEMBERS_AT, y: heightAt(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
-      if (!isCovered() && Math.hypot(wim.at.x - REMEMBERS_AT.x, wim.at.z - REMEMBERS_AT.z) < THERE && Math.hypot(x - wim.at.x, z - wim.at.z) < CLOSE) begins();
+      if (performance.now() > opens) { if (!isCovered()) begins(); return; }
+      if (!isCovered() && Math.hypot(wim.at.x - REMEMBERS_AT.x, wim.at.z - REMEMBERS_AT.z) < THERE && Math.hypot(x - wim.at.x, z - wim.at.z) < CLOSE) remembers();
     },
   };
 }

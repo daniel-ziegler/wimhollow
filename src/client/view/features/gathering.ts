@@ -10,6 +10,7 @@ import { pieceAt } from '../../../rules/spots';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
+import { SILK_STARS } from '../gear/silk';
 import { shapeOfItem } from '../items';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -19,7 +20,7 @@ import type { FeatureView, Scene } from './scene';
 const FACING_YOU = 0.733;
 const HOP_MS = 380, GROW_MS = 450, SPARKLES = 3, SPARKLE_MS = 1700;
 /** How big an item lies in the world. The rest are 1. */
-const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, reed: 1.7, amber: 1.15, moon_moss: 1.1 };
+const SIZE: { readonly [I in ItemId]?: number } = { gem_seed: 1.45, branch: 1.25, stone: 1.35, chest_key: 1.5, golden_acorn: 1.3, reed: 1.7, amber: 1.15, moon_moss: 1.1, pale_silk: 0.9, blue_silk: 0.9, violet_silk: 0.9, golden_silk: 0.9 };
 /** How they lie: leaning back, so that you see them from the front and not from above, and rolled to one side. */
 const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: number] } = { gem_seed: [-0.25, 0], glow_gem: [-0.25, 0], thistle_tuft: [-0.3, 0], glowcap: [-0.22, 0], golden_acorn: [-0.35, 0], chest_key: [-0.35, -0.45], ...Object.fromEntries(Object.keys(GEAR_ITEMS).map(item => [item, [-0.35, 0]])) };
 /** Branches lie flat on the ground, so that they can point any way and still look right. The shape stands around a middle at this height. */
@@ -76,11 +77,11 @@ const MOVE = new THREE.Matrix4(), NONE: readonly THREE.Matrix4[] = [];
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
 /** A star with four long points, which looks the same from the camera's side at any turn. */
-export const sparkle = () => join([[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => bare(part(put(new THREE.OctahedronGeometry(0.1), [0, 0, 0], [0, 0, 0], [x!, y!, z!]), COLORS.golds[3]))));
+export const sparkle = (color: number = COLORS.golds[3]) => join([[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => bare(part(put(new THREE.OctahedronGeometry(0.1), [0, 0, 0], [0, 0, 0], [x!, y!, z!]), color))));
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), stars = new Batch(sparkle(), true);
-  const drawn = new Map<ItemId, { batches: Batch[]; bright: boolean }>();
+  const drawn = new Map<ItemId, { batches: Batch[]; bright: boolean }>(), rising = new Map<ItemId, { stars: Batch; places: THREE.Matrix4[] }>();
   /** By the number of the thing: whether it was gone, and when that changed. */
   const seen = new Map<number, { gone: boolean; since: number; round: number }>();
   /** Counts the pictures, to notice what is no longer there. */
@@ -100,7 +101,9 @@ function live(game: Game): Scene {
     let it = drawn.get(item);
     if (!it) {
       const { solid, glow } = shapeOfItem(item);
-      it = { batches: [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])], bright: glow !== undefined };
+      it = { batches: [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])], bright: glow !== undefined || item in SILK_STARS };
+      const own = SILK_STARS[item];
+      if (own) { const it = { stars: new Batch(sparkle(own.color), true), places: [] }; rising.set(item, it); group.add(it.stars.group); }
       group.add(...it.batches.map(b => b.group));
       drawn.set(item, it);
     }
@@ -139,6 +142,8 @@ function live(game: Game): Scene {
         const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
         places.push(place(x, high + floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
         if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
+        const own = SILK_STARS[state.item];
+        if (own) { rise(rising.get(state.item)!.places, own, x, high, z, id, now, size); continue; }
         for (let i = 0; i < SPARKLES; i++) {
           const clock = now / SPARKLE_MS + i / SPARKLES + id * 0.37, round = Math.floor(clock), k = clock - round, a = (round * 2.4 + i * 2.1 + id) % 6.283;
           shining.push(place(x + Math.sin(a) * 0.36 * size, high + 0.2 + k * 0.62 * size, z + Math.cos(a) * 0.36 * size, now / 900, Math.sin(k * Math.PI) * 0.95));
@@ -153,9 +158,20 @@ function live(game: Game): Scene {
       for (const reed of lying.get('reed') ?? []) sway(reed, now, game);
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? NONE, ids.get(item));
       stars.place(shining);
+      for (const it of rising.values()) { it.stars.place(it.places); it.places.length = 0; }
     },
   };
 }
+/** Stars of silk: each comes out of it, drifts up in a slow curl, twinkles on its way and goes out at the top. Some are small and quick, others large and slow. */
+function rise(places: THREE.Matrix4[], { count, high }: { count: number; high: number }, x: number, floor: number, z: number, id: number, now: number, size: number) {
+  for (let i = 0; i < count; i++) {
+    const large = 0.55 + 0.75 * chance(id, i, 31), clock = now / (1500 + 900 * large) + i / count + id * 0.37, round = Math.floor(clock), k = clock - round;
+    const along = (chance(id * 8 + i, round, 32) - 0.5) * 0.8, a = i * 2.1 + round * 1.7 + k * 3.2, out = 0.05 + 0.13 * k, twinkle = 0.8 + 0.2 * Math.sin(now / 95 + i * 1.9);
+    // Along the strand, which lies across the screen.
+    places.push(place(x + (along * SIDE + Math.sin(a) * out) * size, floor + (0.24 + along * 0.35 + k * high) * size, z + (-along * SIDE + Math.cos(a) * out) * size, now / 700 + i, Math.min(1, k * 5) * (1 - k) ** 0.6 * large * twinkle * 2.1));
+  }
+}
+const SIDE = Math.SQRT1_2;
 interface Pile { id: number; item: ItemId; x: number; z: number }
 /** On its way from where it lies, at 0, to whoever stands closest, at 1. */
 function hop(game: Game, x: number, z: number, s: number, turn: number, size: number, lies?: readonly [number, number]) {

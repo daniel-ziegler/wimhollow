@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
+import { TOPS } from '../../../rules/features/kinds/lighter';
+import { REMADE } from '../../../rules/features/kinds/remade';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
 import { reactsOf } from '../../../rules/features/reacts';
@@ -99,7 +101,7 @@ export class WhirlFigure {
   /** Where its step on the ladder shows. */
   get spots(): Spots[] {
     const { flash, body } = this;
-    return [{ flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },
+    return [{ own: { body: this.body }, flash, size: 0.8, head: { on: body, at: [0, 0.56, 0], wide: 0.2 }, brow: { on: body, at: [0.1, 0.38, 0.215], turn: 0.4 }, neck: { on: body, at: [0, 0.13, 0], wide: 0.13 }, back: { on: body, at: [0, 0.42, -0.2], wide: 0.17 },
       hands: this.arms.map((on, i) => ({ on, at: [i ? 0.16 : -0.16, -0.09, 0.08], way: [i ? 0.6 : -0.6, 0, 1] })) }];
   }
   get core(): Core { return { on: this.body, at: [0, 0.34, 0], wide: 0.27 }; }
@@ -112,7 +114,7 @@ export class WhirlFigure {
     switch (state) {
       // It winds itself up the wrong way, low on its point, and then it goes.
       case 'wind': { const q = clamp(t / WHIRLIGILL.wind), e = out3(Math.min(1, q * 1.4)); y = 0; tall = 1 - 0.16 * e; extra = -2.3 * e; blades = 0.7 * q; roll = Math.sin(now * 0.07) * 0.05 * q; pitch = UP; arms = 1.1 * e; break; }
-      case 'rush': case 'slash': whir = blades = 1; y = state === 'slash' ? 0.35 * Math.sin(clamp(t / WHIRL.fly.time) * Math.PI) : 0.03; tall = 1.05; arms = 1.35; break;
+      case 'rush': case 'slash': whir = blades = 1; y = state === 'slash' ? 0.35 * Math.sin(clamp(t / (REMADE.on ? TOPS.flight : WHIRL.fly.time)) * Math.PI) : 0.03; tall = 1.05; arms = 1.35; break;
       case 'tired': {
         // Slower and slower in wide circles, and then it finds its balance again.
         const q = clamp(t / WHIRLIGILL.tired), wide = 0.42 * (1 - smooth(clamp((q - 0.6) / 0.4))); y = 0; whir = 0;

@@ -338,6 +338,13 @@ export abstract class Boss {
   }
   /** For trying it: awake without what usually wakes it. */
   rouse() { if (this.act === 'home') this.wake(); }
+  /** For seeing it fall: it is dazed with its last bit of health until somebody hits it. Call it again and again. Whether it still stands. */
+  dazes(): boolean {
+    if (this.act === 'beaten' || this.gone) return false;
+    if (this.act !== 'stunned') { this.crowd = 1; this.stagger = 0; this.hitBy.clear(); this.begin('stunned'); }
+    this.health = 1; this.age = Math.min(this.age, steps(1));
+    return true;
+  }
   private play() {
     const { now, act } = this;
     if (act === 'home') { if (this.people.some(p => far(p, this) < this.wakesWithin && this.opens(p) && !isChatting(this.adventure, p))) this.wake(); return; }
@@ -350,7 +357,7 @@ export abstract class Boss {
     if (!who) { this.idle(); return; }
     this.bored = 0;
     const away = far(this, who);
-    if (this.rest > 0) this.rest--;
+    if (this.rest > 0) this.rest -= this.foe?.mind?.slowed ?? 1;
     else if (this.choose(who, away)) return;
     if (away > this.body + 0.75) {
       if (act !== 'walk') this.begin('walk');

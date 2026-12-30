@@ -30,7 +30,6 @@ import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } f
 import { inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
-import { OWN_MARK } from './own-mark';
 import { COLORS } from './palette';
 import { birchBow } from './gear/second-tier';
 import { harvestSickle, willowBow } from './gear/worn';
@@ -82,15 +81,15 @@ export function between(a: Blade, b: Blade, t: number): Blade {
   return { yaw: both(a.yaw, b.yaw), elev: both(a.elev, b.elev), wrist: both(a.wrist, b.wrist), roll: both(a.roll, b.roll), far: both(a.far, b.far), loose: both(a.loose, b.loose),
     hands: { yaw: both(a.hands?.yaw, b.hands?.yaw), elev: both(a.hands?.elev, b.hands?.elev) }, second: { at: both(a.second?.at, b.second?.at), firm: both(a.second?.firm, b.second?.firm) } };
 }
-/** Where a sword is worn: across the back, with its grip over the shoulder of the sword arm. */
-const WORN = { at: new THREE.Vector3(-9.5, 30.5, -7), turn: new THREE.Quaternion() };
+/** Where a sword is worn: across the back, with its grip behind the shoulder of the sword arm. It is so far behind them that it stays out of the hood, also as they walk and dash. */
+const WORN = { at: new THREE.Vector3(-12, 28.5, -12), turn: new THREE.Quaternion() };
 /** A longer one lies flatter, so that its point stays off the ground. */
 /** A spear lies across the back, held at its middle. */
 const WORN_SPEAR = { at: new THREE.Vector3(3, 17, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.65)) };
 /** The Silver Staff and Ram's bow are longer than people are high, so on the back they lie flatter and higher up, with their lower end above the ground. */
 const WORN_STAFF = { at: new THREE.Vector3(10, 24, -9.5), turn: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.1)) };
-const WORN_LONG = { at: new THREE.Vector3(-13, 32.5, -8.5), turn: new THREE.Quaternion() };
-for (const [worn, x, y, z] of [[WORN, 0.56, -0.79, -0.24], [WORN_LONG, 0.86, -0.5, -0.06]] as const) {
+const WORN_LONG = { at: new THREE.Vector3(-16, 28, -16.5), turn: new THREE.Quaternion() };
+for (const [worn, x, y, z] of [[WORN, 0.7, -0.71, -0.12], [WORN_LONG, 0.9, -0.44, -0.08]] as const) {
   const down = new THREE.Vector3(x, y, z).normalize(), behind = new THREE.Vector3(0, 0, -1), side = new THREE.Vector3().crossVectors(down, behind).normalize();
   worn.turn.setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, down, new THREE.Vector3().crossVectors(side, down)));
 }
@@ -734,10 +733,10 @@ export class PeopleView {
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       const px = (this.at.x + 1) / 2 * width, py = (1 - this.at.y) / 2 * height;
-      // Nobody's name covers what you time your blows by.
-      const nameless = person.id === you && !OWN_MARK.name;
-      for (const line of figure.halo) line.visible = nameless;
-      figure.label.hidden = !seen || nameless || free !== null && inTheWay(free, px, py, person.name);
+      // Nothing stands over yourself, and what hides you shows a line around you instead. Nobody's name covers what you time your blows by. On the way home, the stone or they are where their name was.
+      const own = person.id === you;
+      for (const line of figure.halo) line.visible = own;
+      figure.label.hidden = !seen || own || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6 || (free !== null && inTheWay(free, px, py, person.name));
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;

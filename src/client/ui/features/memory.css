@@ -1,5 +1,7 @@
 /* Wim's memory lies over the ruins. Each picture fades into one color at its edges, which fills the rest of the screen. */
 .remembering #hud > :not(#memory) { opacity: 0 !important; pointer-events: none !important; }
+#labels { transition: opacity .6s; }
+.remembering #labels { opacity: 0; }
 #memory { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: auto; container-type: size; user-select: none; -webkit-user-select: none; }
 #hud > #memory { transition: none; }
 #memory[hidden] { display: none; }
@@ -13,9 +15,11 @@
 #memory p { margin: 0; font: 600 max(1.15rem, calc(var(--wide) * .0235))/1.32 Fredoka, ui-rounded, system-ui, sans-serif; text-wrap: balance; text-shadow: 0 0 .35em var(--halo), 0 0 .35em var(--halo), 0 0 .7em var(--halo), 0 0 1.1em var(--halo); }
 /* An upright screen is too narrow for the whole picture, so it shows more of its middle, and the words get the room below. */
 @container (max-aspect-ratio: 1/1) {
-  #memory .slide { --wide: min(165cqw, 110cqh); }
-  #memory img { top: 44%; }
-  #memory .words { bottom: auto; top: calc(44cqh + var(--wide) * .5625 / 2 + .4rem); }
+  #memory .slide { --wide: min(165cqw, 110cqh); --middle: 44cqh; }
+  /* The town goes over into the ruins from the same spot, so it is large enough that no more land shows than there is. */
+  #memory .slide.town { --wide: max(100cqw, 110cqh); --middle: 46.5cqh; }
+  #memory img { top: var(--middle); }
+  #memory .words { bottom: auto; top: calc(var(--middle) + var(--wide) * .5625 / 2 + .4rem); }
   #memory p { font-size: clamp(1.25rem, 6.2cqw, 2.2rem); }
 }
 #memory .skip { position: absolute; top: calc(.9rem + env(safe-area-inset-top)); right: calc(.9rem + env(safe-area-inset-right)); min-height: 2.6rem; padding: .35rem 1.1rem; border: 0; border-radius: 1.3rem; background: rgb(24 28 52 / .38); color: #fff8e6; font: 600 1rem/1.2 Fredoka, ui-rounded, system-ui, sans-serif; box-shadow: none; transition: opacity .3s; }

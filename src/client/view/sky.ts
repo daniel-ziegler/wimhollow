@@ -36,12 +36,12 @@ const HOLLOW: Record<Phase, Light> = {
 /** The Glowing Deeps, where it is never quite day. */
 const DEEPS: Light = { ...DAY, tint: [0.3, 0.31, 0.6], top: [1.15, 1.1, 1.1], dark: 0.86 };
 
-/** A light that shows when it is dark. `flower` also makes the petals around it shine. */
-export interface Lamp { x: number; y: number; z: number; wide: number; color: Three; flower?: boolean }
+/** A light that shows when it is dark. `flower` also makes the petals around it shine. `even`: as clear far out as near it, and it ends soon after. */
+export interface Lamp { x: number; y: number; z: number; wide: number; color: Three; flower?: boolean; even?: boolean }
 /** A light fades out over this many times its `wide`. */
 export const FADE = 1.3;
 export const MOST_LAMPS = 28, MOST_MOONS = 4;
-export const LAMPLIGHT = { gold: [1.45, 0.86, 0.38], person: [0.95, 0.62, 0.36], blue: [0.42, 0.85, 1.35], mint: [0.4, 1.25, 0.95], pink: [1.35, 0.5, 0.9], rose: [1.25, 0.55, 0.62], violet: [0.95, 0.5, 1.4], pale: [0.92, 0.88, 0.66] } as const satisfies Record<string, Three>;
+export const LAMPLIGHT = { gold: [1.45, 0.86, 0.38], person: [0.95, 0.62, 0.36], blue: [0.42, 0.85, 1.35], mint: [0.4, 1.25, 0.95], pink: [1.35, 0.5, 0.9], rose: [1.25, 0.55, 0.62], violet: [0.95, 0.5, 1.4], pale: [0.92, 0.88, 0.66], spirit: [0.62, 0.98, 1.3] } as const satisfies Record<string, Three>;
 
 const EARLY = new THREE.Vector3(...LIGHT.from).normalize();
 /** Where the light comes from at dusk and at night. The shadows of trees at that time come from here too, see forest.ts. */
@@ -97,13 +97,20 @@ function clouded(light: Light, much: number): Light {
 }
 /** The fastest that the weather changes on the screen, for each second: the rain, the ground as it gets wet, and as it dries. */
 const TURNS = { rain: 0.3, wets: 0.17, dries: 0.08 };
+/** The same while a scene holds the rain back, and as it comes back afterwards: about 1 second to go, and 9 to be as strong as before. */
+const HELD = { goes: 1, comes: 0.11 };
+let held: 'dry' | 'back' | null = null;
+/** A scene wants no rain, to be seen or heard, until it says that it is over. Then the rain comes back slowly. The ground stays wet. */
+export const holdRain = (holds: boolean) => { held = holds ? 'dry' : held && 'back'; };
 let weathered = false;
 /** Follows the rain. Call it for each picture, before `shine`. A story and a kept time of day have no rain. */
 export function weather(elapsedMs: number, falls: boolean) {
   const now = kept === null && told === null && falls ? clock() : null, rain = now === null ? 0 : rainAt(now), wet = now === null ? 0 : wetAt(now), s = elapsedMs / 1000, { uRain, uWet } = SKY;
   if (!weathered) { weathered = true; uRain.value = rain; uWet.value = wet; return; }
   const toward = (is: number, to: number, up: number, down: number) => (to > is ? Math.min(to, is + up * s) : Math.max(to, is - down * s));
-  uRain.value = toward(uRain.value, rain, TURNS.rain, TURNS.rain); uWet.value = toward(uWet.value, wet, TURNS.wets, TURNS.dries);
+  uRain.value = held === 'dry' ? toward(uRain.value, 0, 0, HELD.goes) : toward(uRain.value, rain, held ? HELD.comes : TURNS.rain, TURNS.rain);
+  if (held === 'back' && uRain.value >= rain) held = null;
+  uWet.value = toward(uWet.value, wet, TURNS.wets, TURNS.dries);
 }
 
 function blend(a: Light, b: Light, t: number): Light {
@@ -132,8 +139,8 @@ export function shine(now: number | null, hollow: number, deeps = 0) {
 export function lightLamps(lamps: readonly Lamp[]) {
   const n = SKY.uLampCount.value = Math.min(lamps.length, MOST_LAMPS);
   for (let i = 0; i < n; i++) {
-    const { x, y, z, wide, color, flower } = lamps[i]!;
-    SKY.uLamps.value[i]!.set(x, y, z, wide * FADE); SKY.uLampColors.value[i]!.set(color[0], color[1], color[2], flower ? 1 : 0);
+    const { x, y, z, wide, color, flower, even } = lamps[i]!;
+    SKY.uLamps.value[i]!.set(x, y, z, wide * FADE); SKY.uLampColors.value[i]!.set(color[0], color[1], color[2], flower ? 1 : even ? -1 : 0);
   }
 }
 
@@ -165,19 +172,21 @@ export const showMoons = (moons: readonly (Spot & { size: number })[]) => SKY.uM
 
 /** Goes before SKY_GLSL in a fragment shader: less than one step of a screen's color, so that a slow fade in the dark shows no bands. */
 export const GRAIN_GLSL = '#define GRAIN (uDark > 0. ? (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5)/255. : 0.)\n';
+/** How strong a light is. f: 1 at the lamp and 0 at its end. kind: the last number of its color, below 0 for an even one. */
+export const FADES_GLSL = 'float fades(float f, float kind) { return kind < -.5 ? smoothstep(0., .42, f)*(.42 + .2*f) : f*f*f*.7; }\n';
 /** For shaders. They have to declare uMap and uMapBox, the map of the ground, before this. */
 export const SKY_GLSL = /* glsl */`
 #ifndef GRAIN
 #define GRAIN 0.
 #endif
 uniform sampler2D uLateMap; uniform vec4 uLamps[${MOST_LAMPS}], uLampColors[${MOST_LAMPS}]; uniform vec3 uTint, uTop; uniform float uDark, uMist, uLate; uniform int uLampCount;
-const vec2 ACROSS = vec2(.743, -.669), UPWARD = vec2(-.669, -.743);
+${FADES_GLSL}const vec2 ACROSS = vec2(.743, -.669), UPWARD = vec2(-.669, -.743);
 /** The sun on the ground at a place of the map. off moves the edge of the shade a little. */
 float sunOn(vec2 at, float early, float off, float low, float high) { float s = smoothstep(low, high, early + off); return uLate <= 0. ? s : mix(s, smoothstep(low, high, texture(uLateMap, at).r + off), uLate); }
 /** What the time of day and the lights around a place multiply colors by. Lights fade out evenly, without an edge. */
 vec3 lightOn(vec3 p) { if (uDark <= 0.) return vec3(1.);
   vec3 k = uTint*mix(vec3(1.), uTop, smoothstep(1.8, 1.83, p.y)*.4 + smoothstep(3.4, 3.43, p.y)*.6), glow = vec3(0.);
-  for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; vec3 d = (p - uLamps[i].xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(uLamps[i].w*uLamps[i].w); if (f > 0.) glow += uLampColors[i].rgb*(f*f*f*.7); }
+  for (int i = 0; i < ${MOST_LAMPS}; i++) { if (i >= uLampCount) break; vec3 d = (p - uLamps[i].xyz)*vec3(1., .75, 1.); float f = 1. - dot(d, d)/(uLamps[i].w*uLamps[i].w); if (f > 0.) glow += uLampColors[i].rgb*fades(f, uLampColors[i].w); }
   return k + glow*uDark*uDark; }
 /** A color in that light. Without light, colors turn a little gray. Under a colored light they take on its color, so that violet shows on green grass. */
 vec3 inLight(vec3 c, vec3 k) { if (uDark <= 0.) return c; float gray = dot(c, vec3(.3, .6, .1)), most = max(k.r, max(k.g, k.b));

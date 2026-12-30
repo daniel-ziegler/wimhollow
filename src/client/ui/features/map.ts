@@ -49,7 +49,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'furniture', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -302,11 +302,12 @@ export const map: StartScreen = app => {
     if (next && !(wim.here && wim.leading && (!wim.free || wim.toMarket))) {
       const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
       sign(p, big ? 1.15 : 1, 0, () => {
-        pen.beginPath(); pen.arc(0, 0, 5 + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        pen.beginPath(); pen.arc(0, 0, (next.sign ? 8 : 5) + along * 7, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = NEXT.blue; pen.lineWidth = 2.4; pen.stroke(); pen.globalAlpha = 1;
+        if (next.sign) { drawIcon(pen, next.sign.icon); return; }
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
-      shown.push({ place: { ...next, icon: 'shrine', name: 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+      shown.push({ place: { ...next, icon: 'shrine', name: next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
     }
     const goal = wim.here ? wim.leadsTo : null;
     if (goal) {

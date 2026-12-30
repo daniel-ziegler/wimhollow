@@ -12,7 +12,7 @@ import { chipName } from './speed';
 const SEND_MS = 120_000, LEAST_MS = 3000, LOOK_MS = 2000, MOST_WAITING = 5;
 /** The computer slept or the browser stopped the page. */
 const PAUSE_MS = 10_000;
-const BUILT: readonly ThingKind[] = ['workbench', 'planter', 'cooking_fire', 'storage_chest', 'lantern', 'wall', 'floor', 'door', 'stone_wall', 'stone_gate', 'rain_chain'];
+const BUILT: readonly ThingKind[] = ['workbench', 'planter', 'cooking_fire', 'storage_chest', 'lantern', 'spirit_lamp', 'wall', 'floor', 'door', 'stone_wall', 'stone_gate', 'rain_chain', 'furniture'];
 
 export class PlayWatch {
   private run = newRun();

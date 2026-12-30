@@ -38,7 +38,8 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   const ask = (what: Record<string, unknown>) => { waystones.ask!(adventure, you, what); }, near = (id: WaystoneId) => far(you, stone(id)) < 4;
   adventure.give(you, { glow_gem: 20, glowcap: 40 });
   const before = adventure.bag(you).glow_gem!;
-  ask({ go: 'hollow' }); expect(near('hollow')).toBe(false);
+  // All at once only where the team tries things.
+  ask({ all: true }); ask({ go: 'hollow' }); expect(near('hollow')).toBe(false); run(1500); expect(near('hollow')).toBe(false);
   // Ondalo's own costs nothing.
   run(500); expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach'] });
   // Behind the mist until that is gone.

@@ -175,12 +175,16 @@ export const GEAR_ITEMS = {
   /** In hand it builds like the wand does, see features/building.ts. */
   stone_wall: { name: 'Stone Wall', group: 'tools' },
   lantern: { name: 'Lantern', group: 'tools', use: 'Place' },
+  /** Ondalo sells its recipe, see features/trader.ts and spirit-lamp.ts. */
+  spirit_lamp: { name: 'Spirit Lamp', group: 'tools', use: 'Place' },
   pail: { name: 'Pail', group: 'tools' }, pail_lily: { name: 'Lily Pail', group: 'tools' },
   /** For the river, see features/canoe.ts. */
   canoe: { name: 'Canoe', group: 'tools', use: 'Place' },
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
+  /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
+  recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
   moon_piece: { name: 'Moon Piece', group: 'tools', own: true },
   dewberry_seed: { name: 'Dewberry seed', group: 'plants', use: 'Plant' },
@@ -302,6 +306,7 @@ export const GEAR_RECIPES = {
   cooking_fire: { makes: 'cooking_fire', needs: { branch: 6, stone: 5 } },
   stone_wall: { makes: 'stone_wall', needs: { stone: 1 } },
   lantern: { makes: 'lantern', needs: { branch: 3, stone: 2, beeswax: 2 } },
+  spirit_lamp: { makes: 'spirit_lamp', needs: { stone: 6, amber: 2, glow_gem: 3 } },
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
@@ -338,7 +343,7 @@ export const GEAR_RECIPES = {
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
   raindrop: { makes: 'raindrop', needs: { golden_silk: 3, glow_gem: 3, moonmorel: 3, star_sapphire: 1, black_opal: 1 } },
   bramble_thorn: { makes: 'bramble_thorn', needs: { blue_silk: 3, thistle_tuft: 3, branch: 1, star_iron: 1 } },
-  quick_feather: { makes: 'quick_feather', needs: { violet_silk: 3, whirl_feather: 3, reed: 2, owl_feather: 1, blue_egg: 1 } },
+  quick_feather: { makes: 'quick_feather', needs: { violet_silk: 2, whirl_feather: 3, reed: 2, owl_feather: 1 } },
   puffcap: { makes: 'puffcap', needs: { pale_silk: 3, glowcap: 5, moon_moss: 2 } },
   twin_cherry: { makes: 'twin_cherry', needs: { violet_silk: 3, dewberry: 6, bell_petal: 2, blue_amber: 1, sunstone: 1 } },
   grumpy_stone: { makes: 'grumpy_stone', needs: { blue_silk: 3, stone: 8, wobble_stone: 3, star_iron: 1 } },
@@ -381,7 +386,7 @@ export const GEAR_RECIPES = {
   tinderbox: { makes: 'tinderbox', needs: { golden_silk: 3, birch_wood: 3, stone: 4, glow_mushroom: 1, sunstone: 1 } },
   night_owl: { makes: 'night_owl', needs: { violet_silk: 3, moon_moss: 3, whirl_feather: 2, owl_feather: 1, ember_feather: 1 } },
   cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 3, thistle_tuft: 4 } },
-  quilted_heart: { makes: 'quilted_heart', needs: { violet_silk: 3, cloth_heart: 1, glow_gem: 8, bellsquash: 6, golden_acorn: 1, golden_leaf: 1 } },
+  quilted_heart: { makes: 'quilted_heart', needs: { violet_silk: 3, cloth_heart: 1, glow_gem: 8, bellsquash: 6, golden_acorn: 2 } },
   gem_heart: { makes: 'gem_heart', needs: { golden_silk: 3, quilted_heart: 1, glow_gem: 25, cloudberry: 6, star_sapphire: 1, sunstone: 1, ember: 1 } },
   // The newer patches. The strongest take something rare, and those that begin with an element take only what people have by the first Needle.
   fire_patch: { makes: 'fire_patch', needs: { pale_silk: 3, glow_gem: 2, branch: 2, amber: 1 } },
@@ -400,11 +405,11 @@ export const GEAR_RECIPES = {
   stag_beetle: { makes: 'stag_beetle', needs: { blue_silk: 3, birch_wood: 3, bark_curl: 2, golden_acorn: 1 } },
   lucky_penny: { makes: 'lucky_penny', needs: { blue_silk: 3, amber: 3, stone: 2, star_iron: 1 } },
   dragonfly: { makes: 'dragonfly', needs: { blue_silk: 3, reed: 4, whirl_feather: 2, owl_feather: 1 } },
-  hourglass: { makes: 'hourglass', needs: { violet_silk: 3, amber: 2, wobble_stone: 1, blue_amber: 1, black_opal: 1 } },
-  cuckoo_clock: { makes: 'cuckoo_clock', needs: { violet_silk: 3, birch_wood: 3, whirl_feather: 2, owl_feather: 1, blue_egg: 1 } },
-  pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 3, amber: 4, wobble_stone: 3, star_iron: 1, black_opal: 1 } },
-  spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 1, golden_leaf: 1 } },
-  grasshopper: { makes: 'grasshopper', needs: { violet_silk: 3, reed: 4, thistle_tuft: 3, owl_feather: 1, blue_egg: 1 } },
+  hourglass: { makes: 'hourglass', needs: { violet_silk: 1, amber: 2, wobble_stone: 1, blue_amber: 1 } },
+  cuckoo_clock: { makes: 'cuckoo_clock', needs: { violet_silk: 1, birch_wood: 3, whirl_feather: 2, owl_feather: 1 } },
+  pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
+  spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 2 } },
+  grasshopper: { makes: 'grasshopper', needs: { violet_silk: 1, reed: 4, thistle_tuft: 3, owl_feather: 1 } },
   hand_mirror: { makes: 'hand_mirror', needs: { violet_silk: 3, birch_wood: 2, amber: 3, blue_amber: 1, sunstone: 1 } },
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { golden_silk: 3, bellsquash: 8, beeswax: 2, sunstone: 1, golden_leaf: 1 } },
   sun_button: { makes: 'sun_button', needs: { blue_silk: 3, beeswax: 1, thistle_tuft: 2, blue_amber: 1 } },
@@ -416,7 +421,7 @@ export const GEAR_RECIPES = {
   bird_bath: { makes: 'bird_bath', needs: { violet_silk: 3, stone: 6, bell_petal: 1, moonstone: 1, blue_egg: 1 } },
   candle: { makes: 'candle', needs: { blue_silk: 3, beeswax: 4, glowcap: 2, red_resin: 1 } },
   rain_barrel: { makes: 'rain_barrel', needs: { blue_silk: 3, birch_wood: 5, bark_curl: 1, golden_acorn: 1 } },
-  swallow: { makes: 'swallow', needs: { violet_silk: 3, whirl_feather: 3, soft_fur: 1, owl_feather: 1, blue_egg: 1 } },
+  swallow: { makes: 'swallow', needs: { violet_silk: 2, whirl_feather: 3, soft_fur: 1, owl_feather: 1 } },
   full_moon: { makes: 'full_moon', needs: { blue_silk: 3, moon_moss: 4, amber: 2, blue_amber: 1 } },
   blood_thistle: { makes: 'blood_thistle', needs: { violet_silk: 3, thistle_tuft: 6, dewberry: 4, golden_acorn: 1, golden_leaf: 1 } },
   kettle_drum: { makes: 'kettle_drum', needs: { violet_silk: 3, birch_wood: 4, soft_fur: 2, star_iron: 1, golden_leaf: 1 } },

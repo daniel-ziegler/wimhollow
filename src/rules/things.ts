@@ -5,6 +5,7 @@ import { nearestAlong, stepOf } from './station';
 import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { nearestOnWall } from './wall-forms';
+import { nearestOnPiece, roundness } from './furniture';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
 export type ThingState = Record<string, string | number | boolean>;
@@ -72,8 +73,11 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
-  /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and lit is different for everyone, see features/waystones.ts. */
-  waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', lit: false } },
+  /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
+  mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
+  cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },
+  /** Whoever falls near one wakes up there. stone says which, by its name in waystones.ts, and powered, for whoever can travel to it, is different for everyone, see features/waystones.ts. */
+  waystone: { name: 'Waystone', radius: 0.5, state: { stone: '', powered: false } },
   /** The door to the ruined market. Once somebody has put a moon piece into it, it stays open. See features/market.ts. */
   /** The lantern tower in the ruined market. Once lit it stays so, and the old people's spirits stand around it. See features/tower.ts. */
   lantern_tower: { name: 'Old lantern tower', radius: 0.95, state: { lit: false } },
@@ -109,6 +113,8 @@ export const THINGS = {
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
   lantern: { name: 'Lantern', radius: 0.3, state: {}, use: () => 'Pick up' },
+  /** Its light keeps enemies from appearing, see spirit-lamp.ts. */
+  spirit_lamp: { name: 'Spirit Lamp', radius: 0.34, state: {}, use: () => 'Pick up' },
   /** For keeping things in. Its state also holds how many there are of each item, see features/storage.ts. */
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
@@ -124,6 +130,8 @@ export const THINGS = {
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
   /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
   hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
+  /** Any piece of furniture. piece says which, by its name in furniture.ts, way how it is turned, in eighths, and on is the table that it stands on. See features/furnishing.ts. */
+  furniture: { name: 'Furniture', radius: s => roundness(s), state: { piece: 'stone_seat', way: 0, on: 0 } },
   /** The example. See features/testing.ts. */
   test_lamp: { name: 'Test lamp', radius: 0.25, state: { lit: false, until: 0 }, use: s => (s.lit ? 'Put out' : 'Light') },
 } as const satisfies Record<string, ThingInfo>;
@@ -142,6 +150,7 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
     return { x: x + dx * on, z: z + dz * on };
   }
   if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
+  if (kind === 'furniture') return nearestOnPiece(thing, to);
   // Its two posts, on the corners of the plot that are left and right on the screen.
   if (kind === 'rain_chain') { const s = to.x - x > to.z - z ? 1 : -1; return { x: x + s * CHAIN_POST, z: z - s * CHAIN_POST }; }
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };

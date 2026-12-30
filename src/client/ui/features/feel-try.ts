@@ -18,7 +18,6 @@ import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
 import { REMADE_KINDS, readRemade, remadeKnobs, remadeMoved, remadeText, remadeWords } from './remade-knobs';
-import { FIRST } from '../../../rules/features/bosses/alike';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, useRemade } from '../../../rules/features/kinds/remade';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
@@ -58,7 +57,7 @@ import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './sta
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
 import type { App } from './screen';
 import { clearView, foot, section, unfoldNamed } from '../sides';
-import { USUAL, waysText } from '../../view/features/rank-ways';
+import { rankWays, TIER_WAYS, USUAL, waysText } from '../../view/features/rank-ways';
 import { endlessWaves } from './endless';
 import { foodTry } from './food-try';
 import { readiness } from './feel-ready';
@@ -191,7 +190,7 @@ export function feelPage(app: App) {
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
-  const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs' }); };
+  const befriend = (count: number) => { friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); app.ask('testing', { meet: crowdText(crowd) }); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
@@ -239,6 +238,8 @@ export function feelPage(app: App) {
   const steps = [...TIER_IDS.map(id => rankOf(id)), rankOf('champion', 5)];
   const allSteps = more('All steps of one side by side', row('', ...IMP_KIND_IDS.map(kind => { const fight: Crowd = { foes: steps.map(r => ({ kind, rank: r })), still: true, apart: true, boss: null }; return pressed(button(upper(plainOf(kind).one), () => meet(fight)), () => crowdText(crowd) === crowdText(fight)); })).part);
   fights.append(allSteps);
+  // How enemies show their step, and the way before it to compare.
+  fights.append(row('Rank shows', ...(['body', 'both'] as const).map(way => pressed(button(TIER_WAYS[way], () => { rankWays.tier = way; mark(); remember(); }), () => rankWays.tier === way))).part);
   fights.prepend(row('Click to add one',
     ...IMP_KIND_IDS.map(kind => spawns(() => upper(plainOf(kind).one), () => crowd.foes.filter(f => f.kind === kind).length, () => {
       if (crowd.foes.length >= MOST_FOES) { app.say(`No more than ${MOST_FOES} enemies fit here.`); return; }
@@ -249,17 +250,15 @@ export function feelPage(app: App) {
     // They stand beside you, and are hurt again a moment after they are well.
     spawns(() => 'Hurt friend', () => friends, () => { if (friends < MOST_FRIENDS) befriend(friends + 1); mark(); })).part);
   const giants = GIANT_IDS.map(id => pressed(button(GIANT_NAMES[id], () => meet({ ...crowd, boss: crowd.boss === id ? null : id, only: null })), () => crowd.boss === id));
-  // Starts the fight over, or whoever is there would keep the health it began with.
-  const first = row('Gentle first meeting: Wartlock and Tollstorm', ...([false, true] as const).map(on => pressed(button(on ? `${Math.round(FIRST.health * 100)}% health` : 'As in the game', () => { FIRST.on = on; meet(crowd); }), () => FIRST.on === on))).part;
-  fights.children[0]!.after(row('Giants, one at a time', ...giants).part, first);
+  fights.children[0]!.after(row('Giants, one at a time', ...giants).part);
   const inGroup = () => GROUPS.find(g => crowdText(crowdOf(g.fight)!) === crowdText(crowd)), why = document.createElement('p');
   marks.push(() => { const g = inGroup(); why.textContent = g?.says ?? ''; why.hidden = !g; });
   fights.prepend(row('Ready-made groups', ...GROUPS.map(g => pressed(button(g.name, () => meet(crowdOf(g.fight)!)), () => inGroup() === g))).part, why);
   // The enemies of the game, and the versions before them to compare. Whoever is there comes back as the other version.
   const versions = row('Which enemies', ...([true, false] as const).map(on => pressed(button(on ? 'As in the game' : 'Old versions', () => { useRemade(on); meet(crowd); }), () => REMADE.on === on))).part;
   // Each folds open by itself, and the one that is being tried is open: whom to fight it with, and its sliders.
-  const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether', HTMLDetailsElement>();
-  const newOne = (kind: ImpKind | 'bellwether', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
+  const fresh = document.createElement('div'), folds = new Map<ImpKind | 'bellwether' | 'wartlock', HTMLDetailsElement>();
+  const newOne = (kind: ImpKind | 'bellwether' | 'wartlock', name: () => string, fightsWith: readonly (readonly [string, string])[]) => {
     const fold = document.createElement('details'), title = document.createElement('summary');
     marks.push(() => { title.textContent = name(); });
     fold.append(title, row('', ...fightsWith.map(([says, fight]) => pressed(button(says, () => meet(crowdOf(fight)!)), () => crowdText(crowd) === crowdText(crowdOf(fight)!)))).part, remadeKnobs(kind, () => remember()));
@@ -267,7 +266,8 @@ export function feelPage(app: App) {
     return fold;
   };
   fresh.append(...REMADE_KINDS.map(kind => newOne(kind, () => upper(plainOf(kind).one), [['One', kind], ['Three', `${kind}*3`], ['With others', kind === 'cub' ? 'cub*2,hive,imp*2' : `${kind},imp*3`]])),
-    newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]));
+    newOne('bellwether', () => (REMADE.on ? 'Tollstorm, a giant' : 'Bellwether, a giant'), [['Fight it', 'bellwether']]),
+    newOne('wartlock', () => 'Wartlock, a giant', [['Fight it', 'wartlock'], ['From half its health', 'wartlock,half'], ['Only its fireballs', 'wartlock,only.wartlock.fire,half']]));
   const unfoldNew = (f: Fresh | null) => { for (const [kind, fold] of folds) if (f?.remade) fold.open = f.remade === kind; };
   const lands = row('Where an attack lands', ...([['Red, a few with a shape', false, true], ['All plain red', false, false], ['With drawings, as before', true, true]] as const).map(([says, on, some]) => pressed(button(says, () => { LAND.on = on; LAND.some = some; mark(); remember(); }), () => LAND.on === on && (on || LAND.some === some)))).part;
   fights.prepend(versions, lands, fresh);

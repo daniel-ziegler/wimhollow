@@ -13,14 +13,14 @@ vec3 lit(float bright) { vec3 c = mix(vShade, vLight, bright); c *= mix(vec3(.74
 /** A thin strand: bright, with a shaded lower side. a: strength. */
 const STRAND = /* glsl */`${COMMON}
 void main() { float e = abs(vUv.y), w = fwidth(vUv.y), a = 1. - smoothstep(1. - w*1.5, 1., e); o = vec4(lit(step(-.35, vUv.y)), a*vHow.y); }`;
-/** A gust that tears into streaks. x goes along the way of the blade in tiles, y from its edge (0) inward (1). a: strength, b: how much of it is still whole. */
+/** A gust that tears into streaks. x goes along the way of the blade in tiles, y from its edge (0) inward (1). a: strength, b: how much of it is still whole. With a seed below 0 it is made of light, and so as bright at night as by day. */
 const BRUSH = /* glsl */`${COMMON}
 void main() { float x = vUv.x, y = vUv.y, age = vHow.x, seed = vHow.w;
   float streak = noise(vec2(x*.8 + seed*9., y*7. + seed*31.)), fine = noise(vec2(x*2.2 - seed*5., y*19. + seed*13.)), n = streak*.65 + fine*.35;
   float d = 1.28 - y*.95 - age*1.15 - (1. - n)*(.4 + .6*age) - (1. - vHow.z)*.9, two = fwidth(y)*2., edge = y - max(two, .04 + .07*age*noise(vec2(x*.5, seed*7.)));
   // Both sides end by themselves, at least two dots of the screen before the strip does.
   d = min(min(d, edge*6.), (1. - two - y)*3.); float w = fwidth(d) + .001; if (d <= 0.) discard;
-  float bright = smoothstep(.2 - w, .2 + w, min(d, edge*3.4 + .12)); o = vec4(lit(bright), smoothstep(0., w*1.5, d)*mix(.62, 1., bright)*vHow.y); }`;
+  float bright = smoothstep(.2 - w, .2 + w, min(d, edge*3.4 + .12)); o = vec4(mix(lit(bright), screen(mix(vShade, vLight, bright)), seed < 0. ? .85 : 0.), smoothstep(0., w*1.5, d)*mix(.62, 1., bright)*vHow.y); }`;
 /** Bent grass shows its light side. It only makes the ground lighter, so grass, path and night stay what they are. y goes across the band, 0 at its front. */
 const GROUND = /* glsl */`${COMMON}
 void main() { float x = vUv.x, y = vUv.y, age = vHow.x, seed = vHow.w, n = noise(vec2(x*1.1 + seed*9., y*6. + seed*31.))*.6 + noise(vec2(x*3.4, y*13. + seed*7.))*.4;
