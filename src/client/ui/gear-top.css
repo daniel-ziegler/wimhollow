@@ -1,8 +1,11 @@
 /* The Items page with gear at the top and one card (gear-top.ts). In a narrow window and on a phone the card is below the list, and only there once something is chosen. */
 #hud#hud #bag .gear-top.with-gear.neat { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); column-gap: 14px; }
-#hud#hud #bag .gear-top .pockets { grid-area: 2 / 1; grid-template-columns: repeat(auto-fill, minmax(calc(184 * var(--p)), 1fr)); }
+#hud#hud #bag .gear-top .pockets { grid-area: 2 / 1; grid-template-columns: repeat(auto-fill, minmax(calc(170 * var(--p)), 1fr)); }
 #hud#hud #bag .gear-top > header .search { margin-left: 0; }
-#hud#hud #bag .gear-top > header .change { margin-left: auto; }
+#hud#hud #bag .gear-top > header .change { margin-left: auto; order: 1; }
+/* One row: the levels beside the search. */
+#hud#hud #bag .gear-top .your-levels { flex: 0 1 auto; }
+#hud#hud #bag .windowed .page:has(> .gear-top) { gap: 18px; }
 #hud#hud .gear-top .pockets > h3 { font-size: 1.05rem; color: #c9efe4; white-space: nowrap; }
 #hud#hud .gear-top .pockets > h3:not(:first-child) { margin-top: .55rem; }
 #hud .gear-top h3 b { font: inherit; color: var(--t3); }
@@ -30,6 +33,8 @@
 #hud#hud .telling h2 { min-width: 0; margin: 0; font: 600 1.25rem/1.1 Fredoka, sans-serif; color: var(--ink); text-shadow: none; }
 #hud#hud .telling header p { margin: .15rem 0 0; font: 800 .82rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }
 #hud .telling .says { flex: 1 1 auto; min-height: 0; overflow: hidden auto; margin-top: .55rem; padding-right: .2rem; scrollbar-width: thin; scrollbar-color: #cdb98d transparent; }
+/* Never half a line above the button: it fades out, and at the end there is room below the last one. */
+#hud#hud #bag .gear-top :is(.telling .says, .makes .tells) { padding-bottom: 1.3rem; background: none; mask-image: linear-gradient(#000 calc(100% - 1.7rem), transparent calc(100% - .1rem)); }
 #hud .telling footer { display: block; flex: none; margin-top: .6rem; }
 #hud#hud #bag .telling .do { display: flex; align-items: center; justify-content: center; gap: .6rem; box-sizing: border-box; width: 100%; min-height: 2.75rem; padding: .4rem 1rem .5rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: var(--button); box-shadow: inset 0 .28rem 0 var(--button-top), 0 .25rem 0 rgb(29 24 48 / .35); color: var(--ink); font: 600 1.2rem/1.1 Fredoka, sans-serif; text-shadow: none; cursor: pointer; }
 #hud#hud #bag .telling .do:hover { background: var(--button-top); }
@@ -47,12 +52,35 @@
 
 @container pane (max-width: 560px) {
   #hud#hud .gear-top .pockets > h3 { font-size: .95rem; gap: .4em; }
+  #hud#hud #bag .gear-top .your-levels { flex: 1 0 100%; order: 2; }
   #hud .telling header > i { width: 2.9rem; height: 2.9rem; }
   #hud#hud .telling footer p { display: none; }
   #hud .telling footer { margin-top: .4rem; }
 }
 @container pane (min-width: 561px) and (min-aspect-ratio: 1/1) {
-  #hud#hud #bag .gear-top.with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 34cqw, 350px); }
+  #hud#hud #bag .gear-top.with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 31cqw, 340px); }
   #hud#hud #bag .gear-top .telling, #hud#hud #bag .gear-top .telling.empty { grid-area: 2 / 2; display: flex; max-height: none; margin: 12px 14px 10px 0; padding: .8rem 1rem .9rem; }
   #hud#hud #bag .gear-top .telling .nothing { margin: auto; color: #7a5130; font-weight: 700; text-align: center; }
+}
+
+/* ---- the recipes ---- The same tabs, list and card. What a recipe needs always shows, and only what is said about it scrolls. */
+#hud#hud #bag .recipes.gear-top { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); padding: 12px 0 0; }
+#hud#hud #bag .recipes.gear-top > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; padding-right: .9rem; }
+#hud#hud #bag .recipes.gear-top .pockets { margin-top: 0; padding: 12px 10px 8px 8px; }
+#hud#hud #bag .recipes.gear-top .pocket.told { outline: 3px solid var(--cream); outline-offset: 1px; }
+#hud#hud #bag .gear-top .pocket em.is-ready { left: auto; right: calc(-6 * var(--p)); top: calc(-9 * var(--p)); padding: 0 .4rem; background: var(--cream); font-size: .68rem; line-height: 1.3; }
+#hud#hud #bag .gear-top .showing { display: flex; align-items: center; gap: .7rem; color: #ffd98a; font-size: 1.35rem; white-space: nowrap; }
+#hud#hud #bag .gear-top > header :is(.change, .showing button) { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
+#hud#hud #bag .gear-top > header :is(.change, .showing button):hover { background: var(--button-top); }
+#hud#hud #bag .gear-top .pocket.other:not(:hover, :focus-visible, .picked) { background: #214653; box-shadow: none; }
+#hud#hud #bag .gear-top:not(.opened) .makes .back { display: none; }
+#hud#hud #bag .gear-top .makes { max-height: none; min-height: 0; }
+#hud#hud #bag .gear-top .makes.none { display: none; }
+#hud#hud #bag .gear-top .makes .tells { flex: 1 1 auto; min-height: 3.5rem; margin-top: .4rem; }
+#hud#hud #bag .gear-top .makes .takes { flex: none; margin-top: .3rem; }
+#hud#hud #bag .gear-top .makes li { min-height: 1.85rem; }
+@container pane (max-width: 640px) { #hud#hud #bag .gear-top:not(.opened) .makes { display: none; } #hud#hud #bag .gear-top .makes header { padding-right: 2.9rem; } #hud#hud #bag .gear-top .makes header > :is(img, .no-picture) { width: 3.6rem; height: 3.6rem; } #hud#hud #bag .gear-top .makes header h3 { font-size: 1.2rem; } }
+@container pane (min-width: 641px) {
+  #hud#hud #bag .recipes.gear-top { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 31cqw, 340px); }
+  #hud#hud #bag .gear-top .makes { grid-area: 2 / 2; align-self: stretch; margin: 12px 14px 10px 0; border: 3px solid var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); }
 }
