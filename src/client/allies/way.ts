@@ -25,6 +25,8 @@ export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 600
     for (const [di, dj] of TURNS) {
       const k = key(i + di, j + dj);
       if (back.has(k) || !free(i + di, j + dj) || (di && dj && !(free(i + di, j) && free(i, j + dj)))) continue;
+      // Between two free spots there can still be the end of a fence.
+      if (!isStraight(land, head ? spot(now) : from, spot(k))) continue;
       back.set(k, now); queue.push(k);
     }
   }
