@@ -21,6 +21,10 @@ import { landFile, readLand } from './land-file';
 import { moveLand } from './move-land';
 import { beginWith, isNew, newWorldFile, type NewWorld } from './new-world';
 import { Room } from './room';
+import { keepIn, Rows } from '../client/solo/keep';
+import { Together } from '../client/allies/together';
+import { middleOf } from '../rules/daytime';
+import { KNOCKS, TOGETHER } from '../rules/together';
 import { Save, type Database, type Row } from './save';
 import { bringBack, keepCopy, startOver } from './start-over';
 import { WildSave } from './wild-save';
@@ -45,6 +49,8 @@ export class WorldHost extends DurableObject<Env> {
   private readonly world: WorldName;
   /** Only in a world for friends. */
   private readonly friends: FriendsSave | null;
+  /** The room where several people fight the camps (/?test=together). Nothing in it is saved. */
+  private readonly together: boolean;
   private knocking = 0;
   private readonly db: Database;
   /** Making a land takes seconds, so the one that the world stands on is kept for a reset, and while it moves the one before too. Nothing changes them. */
@@ -64,6 +70,8 @@ export class WorldHost extends DurableObject<Env> {
     const name = ctx.id.name ?? Object.keys(WORLDS).find(known => env.WORLD.idFromName(known).equals(ctx.id));
     // An alarm may come without a name too. Then only a friends' world has these tables.
     const friends = name === undefined || name.startsWith(FRIENDS) ? new FriendsSave(db) : null;
+    this.together = name === TOGETHER;
+    if (this.together) { this.friends = null; this.world = 'isles'; this.health = new Health(storage.kv, () => Date.now()); this.db = db; return; }
     if (!isWorldName(name) && !(friends && (name || friends.world))) throw new Error('No such world');
     this.friends = friends;
     this.world = isWorldName(name) ? name : friends!.world?.world ?? HOME;
@@ -123,7 +131,13 @@ export class WorldHost extends DurableObject<Env> {
     return map;
   }
 
+  /** Everything of it is in memory only. When the last one leaves and Cloudflare puts it to sleep, it is gone. */
+  private openTogether(): Room {
+    const { save, wild, adventure } = keepIn(new Rows(), WORLDS.isles);
+    return new Room(LANDS[WORLDS.isles](), save, () => Date.now(), wild, { save: adventure, testing: true, gear: true, random: Math.random, moment: () => middleOf('day'), failed: (what, error) => { console.error(`Error in ${what}`, error); this.health.failed(what, error); }, together: (world, adventure, tell) => new Together(world, adventure, tell) });
+  }
   private open(name: WorldName, db: Database): Room {
+    if (this.together) return this.openTogether();
     const wild = name === 'main' ? undefined : new WildSave(db, WORLDS[name]);
     const { friends } = this, adventure = ADVENTURES[name] && { save: new AdventureSave(db), ...ADVENTURES[name], random: Math.random, attempts: openAttempts(db), think: ADVENTURES[name].gear ? this.think() : undefined, failed: (what: string, error: unknown) => { console.error(`Error in ${what}. The rest of the world goes on`, error); this.health.failed(what, error); }, startOver: () => this.startOver(name, db), bringBack: () => this.bringBack(name, db),
       // Strangers play in these: no test tools, nothing written down for the team, and nobody who answers live.
@@ -182,7 +196,7 @@ export class WorldHost extends DurableObject<Env> {
     server.addEventListener('close', closed);
     server.addEventListener('error', closed);
     this.runTimer();
-    return new Response(null, { status: 101, webSocket: browser });
+    return new Response(null, { status: 101, webSocket: browser, ...(this.together && { headers: { 'Sec-WebSocket-Protocol': KNOCKS } }) });
   }
 
   private runTimer() {

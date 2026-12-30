@@ -256,6 +256,9 @@ export class Stage {
     this.give(all, this.camp.rare);
   }
 
+  /** For somebody who comes in later: what everyone else has heard already goes out once more. */
+  tellAgain() { this.told = this.asleep = ''; }
+
   private tell() {
     if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
