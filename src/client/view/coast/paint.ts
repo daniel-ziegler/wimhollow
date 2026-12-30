@@ -20,7 +20,9 @@ float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 float fbm(vec3 p) { return n3(p)*.55 + n3(p*2.1 + 7.)*.29 + n3(p*4.3 + 3.)*.16; }`;
 
 /** Painted by where it was made. A step inside the land is then moved toward the camera, see drops.ts. */
-export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w; }`;
+export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w;
+  // Such a step counts as lying nearly flat on the ground where it is seen, so that it is behind everything that stands there: whoever stands at its foot, and the plants on its rim.
+  if (modelMatrix[3].y > 0.) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w.xyz - uAway*((w.y - .012 - .02*w.y)/uAway.y), 1.)).z; }`;
 export const ROCK_FRAGMENT = /* glsl */`in vec3 vAt, vN, vLook; uniform sampler2D uBlades; uniform float uBladeStrength; ${NOISE}
 void main() {
   vec3 n = normalize(vN), at = vec3(vAt.x, 0., vAt.z); vec2 p = vAt.xz; vec3 k = lightOn(at); float mist = mistOn(at); int kind = int(vLook.y + .5);

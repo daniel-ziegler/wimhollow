@@ -1,5 +1,5 @@
 // Which small plants grow where. They're only for looks, so unlike trees they can be changed at any time.
-import { onStairs } from '../../../rules/divided-land';
+import { onStairs, SEEN_DOWN } from '../../../rules/divided-land';
 import { floraAt } from '../areas/flora';
 import { groundOf } from '../areas/things';
 import { chance, CHUNK, noise, type Wild } from '../../../rules/forest';
@@ -108,6 +108,32 @@ export const solidsUnder = ({ kind, x, z, size, look }: Scenery): Solid[] => kin
 const inHollow = (wild: Wild, x: number, z: number) => (wild.hollow?.(x, z) ?? 0) > 0.5;
 const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, grass can cover what is behind it
 const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
+/** How far from the foot of its rim a rock face comes out sideways, see coast/drops.ts. */
+const ROCK_OUT = 0.4;
+/** How far past the rim of a step in the land a place in and around a chunk is, where its rock face is drawn in front of it, or 0 where there is none. */
+function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) => number {
+  const DOWN = { x: 0.669, z: 0.743 }, west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number; front: number; aside: number; high: number }[] = [];
+  for (const { rim, high: tall } of wild.drops ?? []) for (let i = 1; i < rim.length; i++) {
+    const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, high = tall * SEEN_DOWN, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long, front = dz * DOWN.x - dx * DOWN.z;
+    // Where its front is turned away from the camera, nothing but the rim shows.
+    if (long > 0 && front > -0.15 && Math.max(ax, bx) > west - high - 1 && Math.min(ax, bx) < west + CHUNK + 1 && Math.max(az, bz) > north - high - 1 && Math.min(az, bz) < north + CHUNK + 1) some.push({ ax, az, dx, dz, long, front, aside: dx * DOWN.x + dz * DOWN.z, high });
+  }
+  return (x, z) => {
+    let past = 0;
+    for (const { ax, az, dx, dz, long, front, aside, high } of some) {
+      const off = (x - ax) * dz - (z - az) * dx, on = (x - ax) * dx + (z - az) * dz;
+      if (off <= 0) continue;
+      // The face is the rim moved down the screen by anything up to its height, and a little out from there. Between which of those does this place lie?
+      let from = 0, to = high;
+      for (const [least, most, each] of [[off - ROCK_OUT, off, front], [on - long, on, aside]] as const) {
+        if (Math.abs(each) < 1e-4) { if (least > 0 || most < 0) to = -1; continue; }
+        from = Math.max(from, Math.min(least / each, most / each)); to = Math.min(to, Math.max(least / each, most / each));
+      }
+      if (from <= to) past = Math.max(past, off);
+    }
+    return past;
+  };
+}
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
 /** Stones along the shore lie in groups with bare stretches between them. This is 0 on those and 1 in the middle of a group. */
 const strewnAt = (x: number, z: number) => Math.min(1, Math.max(0, (noise(x * 0.3, z * 0.3, 64) - 0.54) * 6));
@@ -153,6 +179,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
     const wide = kind === 'boulder' ? stoneWide(size) * 0.8 : SIZES[kind][0] * (kind === 'grass' ? 0.15 : 0.4), free = (s: Solid) => (s.x - x) ** 2 + (s.z - z) ** 2 > (s.r + wide) ** 2;
     return solids.every(free) && (kind === 'grass' || plain.every(free)) && (kind === 'boulder' || stones.every(free));
   };
+  const pastRim = rockFaces(wild, cx, cz);
   let n = 0;
   for (let layer = 0; layer < layers; layer++) {
     yield;
@@ -161,6 +188,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       if (onStairs(wild.drops, t.x + dx, t.z + dz)) continue;
+      if (pastRim(t.x + dx, t.z + dz) > 0.05) continue;
       // Nothing grows on sand, or hangs over the rim of a cliff.
       if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
