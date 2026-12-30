@@ -26,7 +26,7 @@ export function hasPost(id: number, own: ThingKind, beside: Beside, end: 0 | 1):
 }
 const ENDS = [0, 1] as const;
 /** The posts of a wall, as looks: 'post', its form and its end. */
-const postsOf = ({ id, kind, state }: Thing, beside: Beside) => ENDS.filter(end => hasPost(id, kind, beside, end)).map(end => ({ look: `post${formOf(state)}${end}`, end }));
+const postsOf = ({ id, kind, state }: Thing, beside: Beside) => ENDS.filter(end => hasPost(id, kind, beside, end)).map(end => ({ look: `post${formOf(state)}${end}` }));
 /** Where that post stands, and whether a look is one. */
 const postAt = (look: string): readonly [number, number] | null => {
   if (!look.startsWith('post')) return null;
@@ -91,19 +91,15 @@ const floorShape = () => join([-0.375, -0.125, 0.125, 0.375].flatMap((x, i) => [
   part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.58 : 0.4), woods[i % 2 ? 2 : 3], x, 0.025, i % 2 ? -0.205 : -0.295), part(new THREE.BoxGeometry(0.245, 0.05, i % 2 ? 0.4 : 0.58), woods[i % 2 ? 3 : 2], x, 0.025, i % 2 ? 0.295 : 0.205),
   ...[-0.45, 0.45].map(z => bare(part(new THREE.CylinderGeometry(0.016, 0.016, 0.056, 6), woods[0], x, 0.026, z)))]));
 
-/** How much of a wall still shows once it has slid down: enough to see where it is. */
-const STUB = 0.34;
 const shapes = {
-  // Each post is drawn by itself, because it stays up beside a wall that does.
   wall: {
-    look: s => `boards${formOf(s)}`, sinks: () => TALL - STUB, also: postsOf,
+    look: s => `boards${formOf(s)}`, opens: true, also: postsOf,
     draw: look => { const post = postAt(look); return { solid: post ? join(postShape(post)) : wallShape(Number(look.slice(6)) as Form) }; },
   },
   // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
   floor: { draw: look => (look ? { solid: cutFloor(look) } : { solid: floorShape() }) },
-  // Its beam goes all the way down, so that it doesn't lie across the doorway like a wall.
-  door: { look: s => (s.open ? 'open' : 'shut'), sinks: look => (look === 'beam' ? 1.7 : 1.5 - STUB), also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
-  // Low enough to look over, so it never slides down.
+  door: { look: s => (s.open ? 'open' : 'shut'), opens: true, also: () => [{ look: 'beam' }], draw: look => ({ solid: look === 'beam' ? join([doorBeam()]) : doorShape(look, false) }) },
+  // Low enough to look over, so it never opens around anyone.
   stone_wall: {
     look: s => `${Math.abs(Math.floor(Number(s.shape))) % STONE_SHAPES}${formOf(s)}`, also: postsOf,
     draw: look => { const post = postAt(look); return { solid: post ? put(pillar(), [post[0], 0, post[1]]) : stoneWall(Number(look[0]), Number(look[1]) as Form) }; },
