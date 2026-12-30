@@ -7,11 +7,13 @@ const HORN = { blows: 1500, hits: 3 }, SEES = 5.5, NOISE = { fight: 3.6, dash: 3
 
 export const watch: Camp = {
   name: 'The Sleeping Watch', people: 'One or more',
-  line: 'Imps have built a small village on a hill, and most of it sleeps. A guard at the gate runs for the horn by the stairs if it sees you. Go up group by group: the kitchen, the sleepers, then the chief. Whoever still sleeps when the chief fights comes to help.',
+  line: 'Imps have built a small village on top of a cliff, and most of it sleeps. Climb to the ledge and on to the gate. The guard there runs for the horn by the stairs if it sees you. Go up group by group: the kitchen, the sleepers, then the chief. Whoever still sleeps when the chief fights comes to help.',
   gives: { blue_silk: 1, golden_acorn: 2, gem_seed: 3, thistle_tuft: 4 },
   build(s: Stage) {
-    // The palisade closes the only way onto the hill, and rock faces part its three levels.
-    s.palisade([-10, -16.4], [-1.6, -14.8]); s.palisade([1.6, -14.8], [10, -16.4]); s.put('gatearch', 0, -14.8, FRONT);
+    // The way up the cliff: a totem at its foot, a ledge with a rail and a hoist for whatever is too heavy to carry, and a palisade along the top.
+    s.put('totem', -4, -31.6, FRONT); s.put('totem', -11.2, -30.4, FRONT + 0.2); s.put('crates', 4, -32.6, FRONT); s.put('cliffcloth', 1.6, -32.4, FRONT); s.put('cliffcloth', 4.8, -22.9, FRONT); s.put('cliffcloth', -4.8, -22.9, FRONT);
+    s.put('hoist', 8.4, -22.2, FRONT); s.put('crates', 10.9, -21.4, FRONT + 0.3); for (const [r, u, turn] of [[-2.6, -25.7, -0.04], [0.4, -25.8, 0], [3.4, -25.7, 0.03], [6.4, -25.3, 0.08]] as const) s.put('roperail', r, u, FRONT + turn);
+    s.palisade([-8, -15.2], [-4, -16.3], [-1.6, -16.4]); s.palisade([1.6, -16.4], [4, -16.3], [8, -15.2]); s.put('gatearch', 0, -16.3, FRONT);
     // The kitchen, with the lookout over the gate.
     s.put('lookout', 5, -12.2, FRONT); s.put('cookpot', -4.8, -9.4, FRONT); s.put('logseat', -7, -9.8, FRONT + 1); s.put('logseat', -4.6, -7.2, FRONT); s.put('crates', -8, -6.9, FRONT); s.put('crates', 8.6, -9.4, FRONT + 0.3);
     const horn = s.put('horn', 8, -6.4, FRONT);

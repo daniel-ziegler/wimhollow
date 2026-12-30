@@ -15,7 +15,7 @@ const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.s
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
 /** What the overview shows of the wider ones. */
-const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
+const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};

@@ -17,7 +17,7 @@ import { clamp } from '../../../rules/numbers';
 import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
-import { ISLE_SHAPES } from './isle-shapes';
+import { ISLE_SHAPES, hoard } from './isle-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -189,7 +189,7 @@ function live(game: Game): Scene {
   function locks(now: number) {
     const places: THREE.Matrix4[] = [], you = game.position;
     for (const { id, x, z, state } of game.land.ofKind('camp_chest')) {
-      if (state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
+      if (state.open || state.wild || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
       let one = kept.get(id);
       if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
       const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }, Number(state.near) || undefined));
@@ -230,7 +230,7 @@ export const regions = {
   shapes: {
     landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
-    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => { const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
+    camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
   },
   live,
 } satisfies FeatureView;
