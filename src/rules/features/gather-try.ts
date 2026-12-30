@@ -2,6 +2,8 @@
 import type { Adventure } from '../adventure';
 import { FROM, KNACK, knacksAt, levelAt, bigsOf } from '../professions';
 import type { Player } from '../world';
+import { listItems } from '../items';
+import { FROM_PARTS } from '../teaches';
 import { isGathering, setGathering } from '../gathers';
 import { far } from '../numbers';
 import { layRareTrees } from './chopping';
@@ -25,21 +27,29 @@ export function prepareGathering(adventure: Adventure) {
   if (isGathering(adventure)) return;
   setGathering(adventure, true); layFlax(adventure); layRareTrees(adventure); layDeepRocks(adventure);
 }
-/** A workbench close by, so that nobody has to go back to craft a bag or a tool. */
+/** What somebody needs to try it. Given before they see anything, so that the recipes it teaches bring no big card at the start. */
+export function kitForGathering(adventure: Adventure, player: Player) {
+  adventure.give(player, { axe_silver: 1, pick_silver: 1, thorn_sword: 1, leather_boots: 1, glow_gem: 20, branch: 30, amber: 9, dawnsilver: 6 });
+  for (const [part] of listItems(adventure.bag(player))) for (const recipe of FROM_PARTS[part] ?? []) adventure.learnAll(recipe);
+  // None counts as new, or the bag would open on its recipes and not where the levels are.
+  adventure.receive(player, { t: 'ask', feature: 'bag', ask: { old: adventure.recipesOf(player) } });
+}
+/** A workbench close by, so that nobody has to go back to craft a bag or a tool. Not so close that E means it and not the tree. */
 function bringBench(adventure: Adventure, player: Player) {
   if (adventure.thingsOf('workbench').some(bench => far(bench, player) < 12)) return;
-  for (const [dx, dz] of [[2, -2], [-2, 2], [3, 0], [0, 3], [-3, 0], [0, -3]] as const) { const spot = adventure.spotFor('workbench', player.x + dx, player.z + dz); if (spot) { adventure.add('workbench', spot.x, spot.z); return; } }
+  for (const [dx, dz] of [[4, 3], [-4, 3], [3, -4], [-3, -4], [5, 0], [0, 5], [-5, 0], [0, -5]] as const) { const spot = adventure.spotFor('workbench', player.x + dx, player.z + dz); if (spot) { adventure.add('workbench', spot.x, spot.z); return; } }
 }
+/** So close that E means it right away. */
+const NEXT_TO: Readonly<Record<PlaceId, number>> = { flax: 0.5, golden: 0.85, rose: 1.1, start: 0 };
 function goTo(adventure: Adventure, player: Player, place: PlaceId) {
   const all = place === 'flax' ? adventure.thingsOf('pickup').filter(t => t.state.item === 'brook_flax') : place === 'golden' ? adventure.thingsOf('rare_tree').filter(t => t.state.wood === 'golden') : adventure.thingsOf('ore_rock').filter(t => t.state.ore === 'rose_quartz');
   const to = place === 'start' ? trying.get(adventure) : all.filter(t => !t.state.gone).sort((a, b) => far(a, player) - far(b, player))[0];
   if (!to) return;
-  const at = place === 'start' ? to : adventure.land.nearestFree(to.x + 1.5, to.z + 1.5);
+  const at = place === 'start' ? to : adventure.land.nearestFree(to.x + NEXT_TO[place], to.z + NEXT_TO[place]);
   adventure.moveTo(player, at.x, at.z); bringBench(adventure, player);
 }
 export function startGathering(adventure: Adventure, player: Player) {
   trying.set(adventure, { x: player.x, z: player.z });
-  adventure.give(player, { axe_silver: 1, pick_silver: 1, thorn_sword: 1, leather_boots: 1, glow_gem: 20, branch: 30, amber: 9, dawnsilver: 6 });
   bringBench(adventure, player);
   adventure.news('knacks', { panel: true }, player);
 }

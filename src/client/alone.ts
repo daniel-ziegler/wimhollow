@@ -14,7 +14,7 @@ import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, 
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
 import { startTrails } from '../rules/features/glow-trail';
-import { prepareGathering, startGathering } from '../rules/features/gather-try';
+import { kitForGathering, prepareGathering, startGathering } from '../rules/features/gather-try';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
 import { isHintPlace, tryHints } from '../rules/features/hints-try';
@@ -169,7 +169,7 @@ export class Alone {
       this.behind = 0;
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)) }); // for trying it from a script
-    if (this.adventure && query.has('gather')) prepareGathering(this.adventure);
+    if (this.adventure && query.has('gather')) { prepareGathering(this.adventure); kitForGathering(this.adventure, this.you); }
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('wishes') || query.has('choice'))) forgetBuilds(this.adventure, this.you, query.has('choice'));

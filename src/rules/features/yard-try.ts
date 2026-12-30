@@ -149,6 +149,8 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('gathers' in ask && ask.gathers !== isGathering(adventure)) {
     setGathering(adventure, ask.gathers);
     for (const id of recipesOf(adventure.gear, true).filter(isRecipeOnTrial)) if (ask.gathers) adventure.learn(id); else adventure.forget(id);
+    // They come with the line that is tried, so no card has to say that they are new.
+    if (ask.gathers) adventure.receive(player, { t: 'ask', feature: 'bag', ask: { old: adventure.recipesOf(player) } });
     layYard(adventure);
     adventure.news('knacks', { trial: ask.gathers }, player);
     if (ask.gathers) tellLearned(adventure, player, 'gathering');
