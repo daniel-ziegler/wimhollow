@@ -6,7 +6,7 @@ import { STRAIGHT, type Form } from '../rules/wall-forms';
 
 export type WandTool = Piece | 'take';
 /** What a press would do at the pointer. */
-export type Aim = { build: Piece; plan: Plan; allowed: boolean; /** The same piece is there already. */ done: boolean } | { take: Thing };
+export type Aim = { build: Piece; plan: Plan; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean } | { take: Thing };
 
 class Building {
   /** Whether the wand is out, so that the ground is for building. */

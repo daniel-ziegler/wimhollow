@@ -8,7 +8,7 @@
 import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { goalsOf, hearGoals, type Goal } from '../../goals';
+import { goalsOf, hearGoals, isStory, storyFirst, type Goal } from '../../goals';
 import { isDishId } from '../../../rules/dishes';
 import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
 import { cookbook } from '../cooking-page';
@@ -88,9 +88,9 @@ export const goals: StartScreen = app => {
     li.animate(opens ? [none, all] : [all, none], { duration: opens ? 300 : GOES, easing: 'ease-in-out', fill: opens ? 'none' : 'forwards' });
   }
   const rowOf = (goal: Goal): Row => ({ name: nameOf(goal), goal, lit: null, done: null, going: null, li: document.createElement('li') });
-  /** Puts it where it belongs among those that show. */
+  /** Puts it where it belongs among those that show. The story also goes above one that has its tick and is no longer among all of them. */
   function put(row: Row, order: readonly string[]) {
-    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at);
+    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at || (isStory(row.goal) && !isStory(other.goal)));
     rows.splice(before < 0 ? rows.length : before, 0, row);
   }
   /** Goes on from the last picture: what comes, what is reached and what goes. */
@@ -108,6 +108,8 @@ export const goals: StartScreen = app => {
       if (goal && !goal.done) {
         // Undone again, such as when something was lost.
         if (row.done !== null) { row.done = row.going = null; row.lit = sinceNew = 0; for (const a of row.li.getAnimations()) a.cancel(); }
+        // Wim has just said where it is, so the goal says so too.
+        if (goal.id === 'mist' && goal.text !== row.goal.text) row.lit = sinceNew = 0;
         row.goal = goal;
       } else if (row.done === null) {
         if (!goal && row.goal.reached?.() === false) return false;
@@ -168,7 +170,7 @@ export const goals: StartScreen = app => {
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
     const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS);
-    if (show) follow(goalsOf(game, told), now); else last = now;
+    if (show) follow(storyFirst(goalsOf(game, told)), now); else last = now;
     // Without any goal left there is no box.
     box.hidden = !show || !rows.length;
     if (!show) { box.classList.remove('pop'); return; }

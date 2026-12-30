@@ -51,7 +51,8 @@ it('homes just outside send nobody in as they appear, and none is planned in the
   const first = world(), homes = first.dens.all.filter(d => !d.onMountain && !shinesOnHome(first.adventure.land, d)).filter((_, i) => i % 12 === 0), things = homes.map((h, i) => ({ id: 900_000 + i, kind: 'spirit_lamp' as const, x: h.x + 10, z: h.z + 10, state: {} }));
   const w = world({ things }, 11);
   expect(w.adventure.thingsOf('spirit_lamp').length).toBe(things.length);
-  for (const d of w.dens.all) for (const lamp of things) expect(far(d, lamp)).toBeGreaterThanOrEqual(LAMPLIGHT_REACH);
+  // Those near the start always have the same place. Under a lamp they look for a spot beside its light, or stay away, which the end of this test sees.
+  for (const d of w.dens.all.filter(d => !d.start)) for (const lamp of things) expect(far(d, lamp)).toBeGreaterThanOrEqual(LAMPLIGHT_REACH);
   for (const lamp of things.slice(0, 12)) { w.at(lamp.x, lamp.z); w.run(1500); }
   expect(w.born.size).toBeGreaterThan(0); expect(w.inside).toEqual([]);
 });

@@ -21,7 +21,7 @@ import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
-import { COOK_AT, hasCook } from '../cook';
+import { hasCook } from '../cook';
 import { thank } from './cook';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
@@ -115,7 +115,7 @@ export const STAGES: readonly Stage[] = [
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 4, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   {
-    id: 'cook', name: 'The mushroom cook', about: 'Wim smells soup: answer the riddle for your first cooking things', at: () => below(COOK_AT, 13, -5), level: 4, xp: 40, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
+    id: 'cook', name: 'The mushroom cook', about: 'Wim smells soup: answer the riddle for your first cooking things', at: () => ({ x: 281.5, z: 264 }), level: 4, xp: 40, stacks: ['cairns1'], learns: ['greatsword', 'acorn_maul', 'grasshopper'],
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 8, branch: 20, stone: 20, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
@@ -137,7 +137,7 @@ export const STAGES: readonly Stage[] = [
   },
   { id: 'trader', name: 'The trader', about: 'Ondalo on the beach, with enough to trade', at: a => { const spot = traderSpot(a.land.map)!; return { x: spot.x + 1.7, z: spot.z - 1.1 }; },
     // Enough for everything that it has, all three backpacks too.
-    bag: { birch_wood: 10, branch: 50, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 18, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
+    bag: { birch_wood: 10, branch: 60, stone: 14, reed: 30, thistle_tuft: 8, glow_gem: 28, amber: 5, glowcap: 8, beeswax: 12, bell_petal: 6 } },
 
   {
     id: 'moon-door', name: 'The moon door', about: 'Place the moon piece that the trader gave you', at: () => fromMarket(DOOR.r, DOOR.u + 6), market: 'go', gets: { homeward_button: 1, deeper_backpack: 1, moon_piece: 1 },

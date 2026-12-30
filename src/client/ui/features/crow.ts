@@ -3,7 +3,7 @@
 import { TRY } from '../../address';
 import { beside, cairnsIn } from '../../../rules/features/cairns';
 import { isHidden } from '../../../rules/features/views';
-import { CLUES, crowAt, FOOD, hintFor, isFree, type CrowMet, type CrowNews } from '../../../rules/features/crow';
+import { crowAt, FOOD, hasClue, hintFor, isFree, type CrowMet, type CrowNews } from '../../../rules/features/crow';
 import { HINT_PLACES } from '../../../rules/features/hints-try';
 import { FENCINGS } from '../../fencing';
 import { fightOf } from '../../fight';
@@ -62,7 +62,7 @@ export const crow: StartScreen = app => {
     if (stacking.near && crows.has(crowAt(stacking.place))) return stacking.hasHints && stacking.ready && !stacking.tip ? crowAt(stacking.place) : null;
     // Only in the closer view.
     if (!document.body.classList.contains('at-garden')) return null;
-    return FENCINGS.map(f => f.garden).find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && Number(garden(g.id)?.state.clues) < CLUES[g.id]!.order.length)?.id ?? null;
+    return FENCINGS.map(f => f.garden).find(g => crows.has(g.id) && Math.hypot(x - g.x, z - g.z) < reachOf(g) + NEAR && hasClue(g, garden(g.id)?.state.clues))?.id ?? null;
   }
   /** At every refusal, also when Undo is lit already. */
   function bounceUndo() {

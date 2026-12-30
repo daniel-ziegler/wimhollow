@@ -259,6 +259,7 @@ export class View {
   }
 
   /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
+  private wimAt(game: Game) { const { here, at } = companionOf(game); return here ? { x: at.x, y: at.y + this.lift, z: at.z } : null; }
   private wimIn(game: Game) {
     const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
     wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
@@ -366,7 +367,7 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
