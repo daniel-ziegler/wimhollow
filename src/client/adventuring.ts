@@ -153,7 +153,7 @@ export class Adventuring implements App {
     this.offer = null;
     const { x, z } = this.game.position;
     let far = this.target ? farToUse(this.target, { x, z }) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far) { this.offer = offer; far = offer.far; } }
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = offer.far; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -191,9 +191,9 @@ export class Adventuring implements App {
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
     this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
-  /** The closest thing that can be used right now. */
+  /** The closest thing that can be used right now, with no wall between you and it. */
   private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing));
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing));
   }
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {
@@ -204,7 +204,7 @@ export class Adventuring implements App {
     const thing = target?.side === 'item' ? this.game.land.things.get(target.id) : undefined;
     return thing && gathers(thing) ? thing : null;
   }
-  private reaches(thing: Thing) { return farToUse(thing, this.game.position) <= USE_REACH; }
+  private reaches(thing: Thing) { return farToUse(thing, this.game.position) <= USE_REACH && this.game.land.reaches(this.game.position, thing); }
   private inFight(now: number): boolean {
     const { x, z } = this.game.position, fight = fightOf(this.game), near = fight.nearest(x, z, IN_A_FIGHT, true);
     return near !== null && !(near === fight.boss && fight.boss.resting) || fight.busy(this.game.you, now) && fight.nearest(x, z, IN_REACH) !== null;

@@ -33,7 +33,8 @@ import { spiritOf } from '../../spirit';
 import { isSeed, SEED_POCKETS, takesSpace } from '../../../rules/items';
 import type { Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
-import { goesOver, hasPlaceFor, needsPlanter } from '../../placing';
+import { goesOver, needsPlanter } from '../../../rules/features/farming';
+import { hasPlaceFor } from '../../placing';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
@@ -989,7 +990,7 @@ export const bag: StartScreen = app => {
       countCall(elapsed);
       makeWay(now);
       const at = chest();
-      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4)) show(false);
+      if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
       // All that comes while you fight is said in one go after it.

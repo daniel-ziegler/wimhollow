@@ -6,6 +6,7 @@ import { FEATURES, type Feature, type FeatureName } from './features';
 import { settled, slotsOf } from './features/bag';
 import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
+import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
 import { holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
@@ -312,7 +313,7 @@ export class Adventure {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
-        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK) return;
+        if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK || !this.land.reaches(player, thing)) return;
         const users = this.features.filter(f => f.use?.[thing.kind]);
         for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
         if (!users.length) this.say(player, 'This does nothing yet.');
@@ -323,6 +324,7 @@ export class Adventure {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));
         if (!users.length) this.say(player, 'This does nothing yet.');

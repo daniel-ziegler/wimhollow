@@ -12,7 +12,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
-import { formOf, isEnd, LARGE_CURVE, tilesThrough } from './wall-forms';
+import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
@@ -23,6 +23,8 @@ export type Cleared = [chunk: number, low: number, high: number];
 /** Everything that people changed about wild land. The rest grows from its seed. */
 export interface Changes { felled: number[]; cleared: Cleared[] }
 /** What stops a shot besides walls: trees with a trunk, and stones at least this wide from their middle to their edge. */
+/** How much of a round stone counts as wall for `reaches`. The rows of stones that make a wall lie close enough for this, and nobody is stopped by a corner that they only graze. */
+const GRAZES = 0.8;
 const TRUNKS: ReadonlySet<SceneryKind> = new Set(['oak', 'pine', 'hollowtree']), LARGE = 0.45;
 const SHOT_HIGH = 0.8; // ground this high stops a shot
 /** tip: it is the end of a wall. */
@@ -309,6 +311,36 @@ export class Land {
   canShoot(from: { x: number; z: number }, to: { x: number; z: number }, radius: number): boolean {
     const parts = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
     for (let i = 1; i < parts; i++) if (this.stopsShot(from.x + ((to.x - from.x) * i) / parts, from.z + ((to.z - from.z) * i) / parts, radius)) return false;
+    return true;
+  }
+
+  /**
+   * Whether no wall is between someone and what they want to use up close: none that people built, no shut door, and none of a ruin, a cave or the market.
+   * Trees, rocks and furniture are no walls. Both sides ask it, after they have asked how far away it is. from: the body that walks, because everyone has their own caves.
+   */
+  reaches(from: { x: number; z: number }, to: Thing | { x: number; z: number }): boolean {
+    const thing = 'kind' in to ? to : null;
+    // The nearest point of a door can be its end, which the next wall around the corner shares.
+    const at = !thing || thingInfo(thing.kind).grid === 'edge' ? to : nearestOn(thing, from), far = Math.hypot(at.x - from.x, at.z - from.z);
+    if (far < 0.01) return true;
+    const dx = (at.x - from.x) / far, dz = (at.z - from.z) / far;
+    const passes = (s: Circle) => {
+      // What stands in the round spot of a stone is part of it, such as the tablet of a ruin.
+      if (Math.hypot(at.x - s.x, at.z - s.z) < s.radius) return true;
+      const on = Math.max(0, Math.min(far, (s.x - from.x) * dx + (s.z - from.z) * dz));
+      return Math.hypot(from.x + dx * on - s.x, from.z + dz * on - s.z) >= s.radius * GRAZES;
+    };
+    for (let tz = Math.floor(Math.min(from.z, at.z)) - 1; tz <= Math.max(from.z, at.z) + 1; tz++) for (let tx = Math.floor(Math.min(from.x, at.x)) - 1; tx <= Math.max(from.x, at.x) + 1; tx++) {
+      for (const wall of this.thingsOn(tx, tz)) {
+        if (wall === thing || wall.id === thing?.id) continue;
+        if (thingInfo(wall.kind).grid === 'edge') { const meet = solidRadius(wall) > 0 ? meets(wall, from, dx, dz) : null; if (meet !== null && meet < far - 0.02) return false; }
+        else if (wall.kind === 'ruin_stone' && solidRadius(wall) >= LARGE && !passes({ x: wall.x, z: wall.z, radius: solidRadius(wall) })) return false;
+      }
+      if (this.known(tx, tz)) for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && !passes(s)) return false;
+    }
+    for (const cave of this.cavesOf.get(from) ?? this.caves) if (Math.hypot(cave.x - from.x, cave.z - from.z) < cave.reach + far && !cave.solids.every(passes)) return false;
+    // The walls of the market are part of its painted ground. What stands against one counts as in front of it.
+    if (this.market) for (let on = 0.15; on < far - 0.5; on += 0.15) if (this.inMarket(from.x + dx * on, from.z + dz * on) && !this.hasRoom(from.x + dx * on, from.z + dz * on, 0.05)) return false;
     return true;
   }
 

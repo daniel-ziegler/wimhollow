@@ -61,7 +61,7 @@ export interface App {
  * thing: the number of a thing that it belongs to, which then gets the line.
  * hold: what a press on the button does at once, for something that people hold. Letting go of the button is then up to you, and `use` is only for E.
  * sign: a button of your own that shows instead of the usual one. It has the class `now` while E does this. */
-export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement; hold?(): void }
+export interface Offer extends Use { far: number; at: { x: number; y: number; z: number }; figure?: Object3D | null; thing?: number; use(): void; sign?: HTMLElement; hold?(): void; /** Works through a wall too. Without it nothing does, unless `far` is 0 because you are at it already. */ through?: true }
 
 /** One feature's buttons and panels. Leave out what you don't need. */
 export interface Screen {

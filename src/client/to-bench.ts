@@ -11,8 +11,8 @@ const NEAR = 50, LONGEST = 90, MOST = 10_000;
 const HOLDS_MS = 1000, BUDGET_MS = 2;
 
 export interface WayToBench { readonly thing: Thing; readonly steps: readonly Spot[] }
-/** Whether someone who stands there reaches the workbench, with a little to spare. */
-export const atBench = (bench: Thing, at: Spot) => farToUse(bench, at) < USE_REACH - 0.2;
+/** Whether someone who stands there reaches the workbench, with a little to spare and no wall in between. */
+export const atBench = (land: Land, bench: Thing, at: Spot) => farToUse(bench, at) < USE_REACH - 0.2 && land.reaches(at, bench);
 const long = (steps: readonly Spot[]) => steps.reduce((sum, s, i) => (i ? sum + Math.hypot(s.x - steps[i - 1]!.x, s.z - steps[i - 1]!.z) : 0), 0);
 
 /** Looks for the workbench with the shortest way, a little in each picture, and only while someone asks. */
@@ -54,14 +54,14 @@ export class ToBench {
         const thing = search.left.shift();
         // The rest are sorted by how far away they are, so none of them can have a shorter way.
         if (!thing || (search.best && Math.hypot(thing.x - search.from.x, thing.z - search.from.z) - USE_REACH >= long(search.best.steps))) { this.way = search.best; this.search = null; return; }
-        if (atBench(thing, search.from)) { this.way = { thing, steps: [] }; this.search = null; return; }
-        search.on = { thing, route: new Route(land, search.from, thing, [], MOST) };
+        if (atBench(land, thing, search.from)) { this.way = { thing, steps: [] }; this.search = null; return; }
+        search.on = { thing, route: new Route(land, search.from, thing, [], MOST, at => atBench(land, thing, at)) };
       }
       const { thing, route } = search.on;
       route.search(Math.max(0, until - performance.now()));
       if (!route.found) return;
       const end = route.steps.at(-1), length = long(route.steps);
-      if (end && atBench(thing, end) && length <= LONGEST && (!search.best || length < long(search.best.steps))) search.best = { thing, steps: route.steps };
+      if (end && atBench(land, thing, end) && length <= LONGEST && (!search.best || length < long(search.best.steps))) search.best = { thing, steps: route.steps };
       search.on = null;
     } while (performance.now() < until);
   }

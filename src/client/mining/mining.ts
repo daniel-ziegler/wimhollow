@@ -251,7 +251,7 @@ export class Mining implements Scene {
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
     const { x, z } = this.game.position; let best: Rock | null = null, far: number = ROCK_REACH;
-    for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far) { best = rock; far = d; } }
+    for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
     return best && { rock: best, far };
   }
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
@@ -263,7 +263,7 @@ export class Mining implements Scene {
     return { at: new THREE.Vector3(rock.x, 0, rock.z), ...size };
   }
   private readonly sizes = new WeakMap<RockKind, Omit<Clear, 'at'>>();
-  private near(rock: Rock, within: number = ROCK_REACH) { const { x, z } = this.game.position; return Math.hypot(x - rock.x, z - rock.z) < within; }
+  private near(rock: Rock, within: number = ROCK_REACH) { const { x, z } = this.game.position; return Math.hypot(x - rock.x, z - rock.z) < within && this.game.land.reaches(this.game.position, rock); }
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
@@ -306,7 +306,7 @@ export class Mining implements Scene {
   private standAt(rock: Rock) {
     const { x, z } = this.game.position, dir = Math.atan2(x - rock.x, z - rock.z);
     const at = (turn: number) => ({ x: rock.x + Math.sin(dir + turn) * BESIDE, z: rock.z + Math.cos(dir + turn) * BESIDE });
-    return [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map(at).find(to => this.game.land.isFree(to.x, to.z)) ?? at(0);
+    return [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI].map(at).find(to => this.game.land.isFree(to.x, to.z) && this.game.land.reaches(to, rock)) ?? at(0);
   }
   /** The step for the walk to a rock, or the one that people asked for by themselves. From the start of a swing until they let go, and the pickaxe is down, they stay where they are. */
   steer(own: Move | null): Move | null {

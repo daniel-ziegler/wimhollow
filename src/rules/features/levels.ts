@@ -195,7 +195,7 @@ export const levels: Feature = {
   ask(adventure, player, { shrine, xp }) {
     if (adventure.testing && typeof xp === 'number' && Number.isInteger(xp) && xp > 0 && xp <= 1000) gainXp(adventure, player, xp, 'fight');
     const thing = typeof shrine === 'number' ? adventure.things.get(shrine) : undefined;
-    if (thing?.kind !== 'shrine' || Math.hypot(thing.x - player.x, thing.z - player.z) > REACH) return;
+    if (thing?.kind !== 'shrine' || Math.hypot(thing.x - player.x, thing.z - player.z) > REACH || !adventure.land.reaches(player, thing)) return;
     const key = adventure.key(player), mine = mineOf(adventure, key), level = levelWith(mine.used);
     if (mine.used.includes(nameOf(thing)) || level >= MOST_LEVEL || mine.xp < xpUpTo(level + 1)) return;
     mine.used.push(nameOf(thing));

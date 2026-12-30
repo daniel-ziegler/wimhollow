@@ -64,7 +64,7 @@ export const hasLadle = (adventure: Adventure) => adventure.recall(LADLE_WON) ==
 /** For pages made to try it. */
 export function loseLadle(adventure: Adventure) { adventure.remember(LADLE_WON, null); adventure.news('cooking', { ladle: false }); }
 const itemsOf = (parts: readonly (Part | SpiceId)[]): Items => { const items: Items = {}; for (const one of parts) items[one] = (items[one] ?? 0) + 1; return items; };
-const near = (fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK;
+const near = ({ land }: Adventure, fire: Thing, player: Player) => farFrom(fire, player) <= USE_REACH + USE_SLACK && land.reaches(player, fire);
 
 /** A page of a recipe from this place that nobody knows yet, at random. For bosses, chests and other finds. Returns what it was, or null if there is none left. */
 export function findPage(adventure: Adventure, from: PageFrom, ...by: readonly Player[]): DishId | null {
@@ -192,7 +192,7 @@ function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], w
   const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : where, times = dish ? Math.max(1, Math.min(wants, batchOf(step))) : 1;
   if (how === 'board' || !can(step, how) || (with_ && step < SEASONS_FROM) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const once = with_ ? [...mix, with_] : mix, all = Array.from({ length: times }, () => once).flat();
-  if (fire.state.mix || isDown(adventure, player) || !near(fire, player) || !adventure.take(player, itemsOf(all))) return;
+  if (fire.state.mix || isDown(adventure, player) || !near(adventure, fire, player) || !adventure.take(player, itemsOf(all))) return;
   // Whatever happens until it is done, nothing is lost.
   keepPot(adventure, player, fire, all);
   jobsIn(adventure).set(fire.id, { player, mix, season: with_, times });
@@ -251,7 +251,7 @@ function settle(adventure: Adventure, fire: Thing) {
 }
 function grow(adventure: Adventure, player: Player, fire: Thing) {
   const step = stepOf(fire) + 1;
-  if (isDown(adventure, player) || !near(fire, player) || whyNotGrow(adventure.land, fire, adventure.bag(player), bookOf(adventure).made.length) || !adventure.take(player, STATION[step - 1]!.needs)) return;
+  if (isDown(adventure, player) || !near(adventure, fire, player) || whyNotGrow(adventure.land, fire, adventure.bag(player), bookOf(adventure).made.length) || !adventure.take(player, STATION[step - 1]!.needs)) return;
   adventure.change(fire, { step });
   settle(adventure, fire);
   addPages(adventure, WITH_STEP.slice(0, step).flat());

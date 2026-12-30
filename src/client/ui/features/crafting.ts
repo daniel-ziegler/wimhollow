@@ -264,7 +264,7 @@ export const crafting: StartScreen = app => {
       if (at === null) return;
       // Someone took the table away, or something carried you off.
       const table = game.land.things.get(at), { x, z } = game.position;
-      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK) show(null);
+      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(null);
     },
     still: () => at !== null,
   };

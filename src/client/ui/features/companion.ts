@@ -103,7 +103,7 @@ export const wim: StartScreen = (app: App) => {
       bubble.classList.toggle('fades', mine.fades);
       if (words) overWim(app, bubble, { x: mine.at.x + mine.drift.x, y: mine.at.y + OVER, z: mine.at.z + mine.drift.z }, keepClear(game));
     },
-    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
+    offer: () => (canTalk() ? { word: 'Talk', name: 'Wim', far: LAST, through: true, at: { x: mine.at.x, y: mine.at.y + OVER, z: mine.at.z }, use: talk, ...(mine.words && { sign: bubble }) } : null),
     // Once it is only company, it takes more than a stray E to make it talk.
     spare() { if (mine.here && !mine.telling && !mine.free && !isBusy() && !atPlant() && !isQuiet() && away() < reach()) talk(); },
     press: click,
