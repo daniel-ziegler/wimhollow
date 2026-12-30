@@ -1,12 +1,14 @@
 // The Items page with gear at the top and one card with a button, on trial: /?test=gear-on-top, or in dev mode by its button. bag.ts draws the list and does what the button says.
 import { ITEMS, type ItemId } from '../../rules/items';
-import { changePage, gearTop } from './gear-top-on';
+import { DEV } from './features/screen';
+import { changePage, gearTop, offerTop } from './gear-top-on';
 import { picture } from './pictures';
 import { rareMark } from './rare-look';
 import { kindHtml, nowText, tipBody } from './tip';
 import { withWords } from './words';
 import './gear-top.css';
 
+if (DEV) offerTop();
 export { changePage, gearTop };
 export const changeButton = () => (gearTop.offered ? `<button type="button" class="tidy change" data-at="change" data-change>${gearTop.on ? 'Page before' : 'New page'}</button>` : '');
 

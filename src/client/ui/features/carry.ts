@@ -79,7 +79,7 @@ export function carrying(host: Host) {
     if (place.in === 'worn') { const it = host.worn()[place.slot]; return it ? { item: it, count: 1, from: place } : null; }
     return item && place.in === 'gear' && spare(item) > 0 ? { item, count: spare(item), from: place } : null;
   }
-  const seen = (e: HTMLElement) => e.offsetWidth > 0;
+  const seen = (e: HTMLElement) => e.checkVisibility({ visibilityProperty: true });
   const middle = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
   /** Where a place is on the screen right now. */
   function elementOf(p: Place, item?: ItemId): HTMLElement | null {

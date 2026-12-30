@@ -271,7 +271,7 @@ export class Tip {
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
   private docksInBag(on: HTMLElement): boolean {
-    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') || on.closest('.telling') ? undefined : document.querySelector('#bag :is([data-tips], .telling)')?.getBoundingClientRect();
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') || on.closest('.telling') ? undefined : document.querySelector('#bag :is([data-tips], .telling):not([hidden])')?.getBoundingClientRect();
     if (!place?.width) return false;
     card.classList.add('in-place');
     card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;

@@ -40,7 +40,7 @@
     #hud#hud #bag :is(.makes > button:not(.back), .makes > .deeds > button) { min-height: 2.5rem; margin-top: .45rem; }
     #hud#hud #bag .makes .where { margin-top: .4rem; }
   }
-  #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 158px) / 8, 50px); }
+  #hud#hud .items.windowed nav button { height: clamp(28px, (100cqh - 246px) / 8, 50px); }
   /* With a chest open, what you wear is in the row below the panes. */
   #hud#hud #bag.with-chest .items.windowed .gear { display: none; }
   #hud#hud #bag.with-chest .items.windowed .hint { font-size: .8rem; line-height: 1.15; }
