@@ -110,13 +110,13 @@ function darken(adventure: Adventure, player: Player, element: Element, hits: re
   for (const { who, damage } of hits) hurt(adventure, player, who, damage * deeper(adventure, player, mine, who), element);
 }
 /** Their clone does the same swing, on whoever has the most of their stacks. For a swing that hit several, it goes by the hardest hit. */
-function clone(adventure: Adventure, player: Player, hits: readonly Struck[]) {
+function clone(adventure: Adventure, player: Player, hits: readonly Struck[], /** For a single hit that has it to itself: from which side it strikes, and then it is whoever was hit, however many stacks they have. */ way?: number) {
   const mine = worldOf(adventure).marks.get(player), item = buildOf(adventure, player).slots.weapon?.item, rules = mine && rulesFor(mine.of, bendsOf(adventure, player)).hold.marks;
   if (!mine || !item || !rules?.copies) return;
   choose(adventure, player, mine);
-  const [who] = mine.bonus, own = who && mine.on.get(who); if (!own || own.many < rules.from) return;
+  const [first] = mine.bonus, who = way === undefined ? first : hits[0]!.who, own = who && mine.on.get(who); if (!own || (way === undefined && own.many < rules.from)) return;
   const damage = Math.max(...hits.map(h => h.damage)) * rules.copies, { dir, move } = hits[0]!;
-  strike(adventure, player, { item, slot: 'weapon', move, element: 'shadow', dir, to: who, dark: Math.min(1, own.many / own.most) }, () => {
+  strike(adventure, player, { item, slot: 'weapon', move, element: 'shadow', dir, to: who, dark: Math.min(1, own.many / own.most), ...(way !== undefined && { way }) }, () => {
     if (isGone(adventure, who)) return;
     tell(adventure, { t: 'copy', by: player.id, at: markOf(who), part: round(own.many / own.most) }); hurt(adventure, player, who, damage * (1 + deeper(adventure, player, mine, who)), 'shadow');
   });
@@ -195,7 +195,7 @@ export const stacks: Feature = {
   left(adventure, player) { swings.get(adventure)?.delete(player); for (const all of worldOf(adventure).on.values()) for (const s of all.values()) s.fed.delete(player); worldOf(adventure).marks.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
-    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, hit.some(h => isLast(adventure, player, h.move))); clone(adventure, player, hit); } }
+    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, hit.some(h => isLast(adventure, player, h.move))); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); } }
     for (const [player, own] of world.marks) fade(adventure, player, own);
     for (const [who, all] of world.on) {
       for (const [element, s] of all) if (now >= s.until) all.delete(element);
