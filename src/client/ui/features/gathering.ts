@@ -1,7 +1,8 @@
-// A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear.
+// A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear. A special find gets a larger one that stays longer (ui/find-rank.ts).
 import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { canSew } from '../../sewing';
+import { findLine, findTry, RANK_STAYS, rankOf } from '../find-rank';
 import { isPatch, kindWord } from '../kinds';
 import { moments } from '../moments';
 import { soundFiles } from '../../sound-files';
@@ -28,21 +29,25 @@ export const gathering: StartScreen = ({ game }) => {
   /** What came already, but is still on its way on the screen. */
   const later = new Map<ItemId, number>();
 
-  function got(item: ItemId, count: number) {
+  function got(item: ItemId, count: number, stays?: number) {
     const sound = HEARD[item];
     if (sound && chestWindow.on === null) soundFiles.play(sound);
     let line = lines.get(item);
+    // What comes out of a chest was found before.
+    const rank = game.gear && chestWindow.on === null ? rankOf(item) : null;
     if (!line) {
       const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
-      element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${tag ? `<small>${tag}</small>` : ''}`;
+      if (rank) { element.className = 'find'; element.dataset.rank = rank; element.innerHTML = findLine(rank, picture(item, false, true), ITEMS[item].name); }
+      else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${tag ? `<small>${tag}</small>` : ''}`;
       list.append(element);
       lines.set(item, line = { element, count: 0, until: 0 });
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
-    line.count += count; line.until = performance.now() + STAYS;
-    line.element.querySelector('b')!.textContent = `+${line.count}`;
+    line.count += count; line.until = Math.max(line.until, performance.now() + (stays ?? (rank ? RANK_STAYS[rank] : STAYS)));
+    const number = line.element.querySelector('b')!; number.textContent = `+${line.count}`; number.classList.toggle('one', line.count === 1);
     const oldest = [...lines].sort(([, a], [, b]) => a.until - b.until);
     for (const [item, { element }] of oldest.slice(0, Math.max(0, lines.size - MOST))) { element.remove(); lines.delete(item); }
   }
+  findTry.showAll = () => { for (const [item, { element }] of lines) { element.remove(); lines.delete(item); } for (const item of ['golden_leaf', 'blue_egg', 'owl_feather', 'bark_curl'] as const) got(item, 1, 15_000); };
   return {
     // What you had already is no news.
     welcome() { before = tools = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },

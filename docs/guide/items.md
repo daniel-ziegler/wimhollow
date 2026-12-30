@@ -118,3 +118,7 @@ Read this before you change items, recipes, the bag or bar, equipment, placing, 
 ## Furniture
 
 The 55 pieces are no items and have no recipes. They are one kind of thing, `furniture`, whose state says which `piece` it is, its `way` (in eighths of a turn) and the table that it stands `on`. `rules/furniture.ts` has the packs, their prices at Ondalo and what each piece takes: `SHARES` says how much each of the eleven takes in all, and `stony` how much of that is stone. Browser and server ask the same `refusalOf` whether a piece fits, which also gives the reason in words. Moving a table takes along what stands on it. What someone puts away is kept for them (`kept` in the note `furnishing:<person>`), and so is what hung on a wall that is gone.
+
+## Special finds
+
+They have four steps, from Uncommon to Extremely rare (`client/ui/find-rank.ts`), which follow from the rules, so a new find has its step by itself. As one comes into the bag, its line at the lower left is larger and stays longer, and a small gem waits on the satchel until the bag is opened. What comes out of a chest gets the ordinary line. `/?test=finds` shows all four.
