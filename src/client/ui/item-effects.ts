@@ -93,7 +93,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
   })();
   // More elements than anything else takes, and stronger ones.
   const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
-  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more, ...(weapon.hurry ? [{ does: { k: 'restarts' } } satisfies Effect] : [])];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */

@@ -1,7 +1,7 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import { isItemId, isShield, lacksQuiver } from '../rules/items';
-import { alongLine, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
+import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
@@ -210,9 +210,10 @@ export class Fight {
   private offset: number | null = null;
   /** When you last asked for a punch. */
   private wish: number | null = null;
-  /** Whether that goes on with the combo, for a weapon with `hurry`, and when you last pressed. */
+  /** Where you were in your combo as you dashed. */
   private kept: Kept | null = null;
-  private goesOn = false; private pressedAt = -1e9;
+  /** When you last pressed. */
+  private pressedAt = -1e9;
   /** What the server says a punch of yours hit, while the fist is still on its way. It shows when the fist lands. */
   private answers: Record<string, unknown>[] = [];
   private stop: { left: number; imps: SeenImp[] } | null = null;
@@ -444,7 +445,8 @@ export class Fight {
         for (const answer of answers) this.receive(answer, now);
       }
       if (move.throws && !swing.thrown && now - swing.at >= move.contact) { swing.thrown = true; this.throws(who, swing); }
-      if (now - swing.at > move.time + 500 + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
+      // For as long as a press goes on with the combo.
+      if (now - swing.at > move.time + Math.max(500, chainOf(swing.weapon, this.quickOf(who)) + 50) + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
     }
     for (const [who, swing] of this.swings) if (swing.turns) this.turn(who, swing, swing.turns, now);
     // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
@@ -661,11 +663,14 @@ export class Fight {
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms * slowdown.now, imps: [] }; }
 
+  /** How long you have to go on with your combo once the next hit could come. */
+  private get chain() { return chainOf(this.weapon, this.quickOf(this.game.you)); }
+
   /** Someone dashes, which cuts their punch short, but not your combo. */
   dashed(who: number, now: number) {
     if (who === this.game.you) {
-      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + HERO.dashed;
-      if (last && last.move < WEAPONS[last.weapon].moves.length && now <= last.at + this.moveOf(last).time + HERO.chain + (last.flows ? FINALE.waits : 0)) this.kept = { weapon: last.weapon, move: last.move, finale: last.finale ?? 0, until };
+      const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + Math.max(HERO.dashed, this.chain);
+      if (last && last.move < WEAPONS[last.weapon].moves.length && now <= last.at + this.moveOf(last).time + this.chain + (last.flows ? FINALE.waits : 0)) this.kept = { weapon: last.weapon, move: last.move, finale: last.finale ?? 0, until };
       else this.kept = !last && kept && now <= kept.until ? { ...kept, until } : null;
     }
     this.swings.delete(who); this.looks.delete(who);
@@ -761,7 +766,6 @@ export class Fight {
     if (held && this.wish !== null) return;
     // The second slash of a pair comes anyway, and a press before it counts as that one.
     if (this.pairs && this.wish !== null) { if (!held) this.pressedAt = now; return; }
-    this.goesOn = held || now - this.pressedAt <= ((WEAPONS[this.weapon] as Weapon).hurry ?? Infinity);
     this.wish = now; this.wishes = held; this.pairs = false; this.slowed = 0;
     if (!held) { this.pressedAt = now; this.dropCharge?.(); }
   }
@@ -887,7 +891,7 @@ export class Fight {
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
     const own: Weapon = WEAPONS[this.weapon], answers = this.answering(now), kept = !last && !answers && !opens && this.kept?.weapon === this.weapon && now <= this.kept.until ? this.kept : null, was = kept ?? last,
-      goesOn = kept !== null || last !== undefined && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && this.goesOn && now <= over + HERO.chain + (last.flows ? FINALE.waits : 0), finale = goesOn ? nextFinale(was!.move === own.moves.length - 1, was!.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? was!.move : goesOn ? (was!.move + 1) % own.moves.length : 0;
+      goesOn = kept !== null || last !== undefined && !answers && !opens && last.weapon === this.weapon && last.move < own.moves.length && now <= over + this.chain + (last.flows ? FINALE.waits : 0), finale = goesOn ? nextFinale(was!.move === own.moves.length - 1, was!.finale ?? 0, this.built.get(you)?.finales ?? 0) : 0, move = answers || opens ? own.moves.length - 1 : finale ? was!.move : goesOn ? (was!.move + 1) % own.moves.length : 0;
     // Whoever presses while they dash goes right on into the last blow. Holding the button isn't enough.
     const timed = opens && this.weapon !== 'bloom_staff' && !this.wishes && wish >= dash.began && wish <= dash.ends, into = timed ? intoOf(own.moves[move]!) : 0;
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
@@ -908,7 +912,7 @@ export class Fight {
     this.looks.set(you, dir);
     this.swings.set(you, { weapon: this.weapon, dir, told: dir, move, at: now - into / quick, checked: false, quick, ...(into && { into }), ...(finale && { finale, flows }) });
     this.news_.push({ t: 'swing', who: you, move, weapon: this.weapon });
-    if (!finale && own.moves[move]?.leads) { this.wish = now; this.wishes = false; this.pairs = this.goesOn = true; }
+    if (!finale && own.moves[move]?.leads) { this.wish = now; this.wishes = false; this.pairs = true; }
     // Its weight pulls you along while the blade is on its way, see swing-pull.ts, but never into an enemy.
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
