@@ -15,7 +15,7 @@ const TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
 /** Pull requests from this one on are told by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; link?: { name: string; to: string }; round: number; old: boolean; by: string; folds?: true; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
+export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; link?: { name: string; to: string }; round: number; old: boolean; /** Another line asks about it too, so it isn't waiting by itself. */ within?: true; by: string; folds?: true; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
@@ -35,7 +35,7 @@ const since = (id: string) => PAGE === 'rest' ? -LINES.findIndex(f => f.id === i
 export const LIST: readonly ToTry[] = [
   ...LINES.map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(f.where && { where: f.where }), ...(f.folds && { folds: f.folds }), ...(f.link && { link: f.link }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(covered.has(f.id) && !f.old && { within: true as const }), ...(f.where && { where: f.where }), ...(f.folds && { folds: f.folds }), ...(f.link && { link: f.link }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 

@@ -5,6 +5,7 @@ import { FRONT, type Camp, type Stage } from './stage';
 const FLOOR = { at: [0, -1] as const, wide: 4.4, turns: 0.34 };
 
 export const court: Camp = {
+  idea: 'Do not wake the dance, the guests and the host at the same time.',
   name: 'The Mushroom Court', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'deadly',
   line: 'A feast in the Hollow, and nobody has invited you. Two Totterstacks keep the door, Whirligills dance in the great ring, and the guests sit in the bowers at both sides. Up at the high table a Bellstilt holds court, and claps for one more dance when you think that you have won.',
   gives: { violet_silk: 5, golden_acorn: 4, glowcap: 8 }, rare: true,

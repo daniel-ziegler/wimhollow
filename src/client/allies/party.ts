@@ -11,6 +11,8 @@ import { Threats } from './threats';
 
 export class Party {
   readonly allies: Ally[] = [];
+  /** What each of them is called, for their gear. */
+  readonly places: string[] = [];
   private readonly heard: Threats;
   /** leaves: whether those that sleep are left alone, as in a camp. */
   constructor(private readonly world: World, private readonly adventure: Adventure, private readonly leader: Player, readonly group: Group, private readonly leaves: boolean, private readonly random: () => number = Math.random) { this.heard = new Threats(adventure); }
@@ -18,7 +20,7 @@ export class Party {
   /** Takes somebody in who has just joined, and gives them what their place wears. */
   add(player: Player, place: Place) {
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
-    this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
+    this.places.push(place.name); this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
   }
   set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
 
