@@ -32,7 +32,7 @@ const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. cook: your cooking level, from 1. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { cook: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/level-look.ts). */ shrine: number };
+export type YardAsk = { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { cook: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
