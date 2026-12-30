@@ -6,6 +6,7 @@ import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketI
 import { cropFrom, cropInfo, lovesShade, OLD_CROPS, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { POT } from '../../rules/dishes';
 import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
+import { SALT } from '../../rules/cooks';
 import { FIXED, type Season } from '../../rules/spices';
 import { BOW } from '../../rules/features/bow';
 import { MAGPIE } from '../../rules/features/magpie';
@@ -255,6 +256,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
+  spirit_salt: () => [use('salts', { many: SALT.most }), use('salty')],
   recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };

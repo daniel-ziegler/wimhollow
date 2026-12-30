@@ -23,9 +23,13 @@ export const LADLE = 0.1;
 export const WELL = { tasty: 0.2, delicious: 1.5 } as const;
 /** Each spice leaves this part of the chance of a delicious dish. A tasty one stays as likely. */
 export const PER_SPICE = 0.75;
+/** Spirit salt, which is no spice. It makes a cook's own chances better, so whoever cooks well always gets more out of it. most: on one dish. tasty, delicious: how much likelier each is with that much, so 1 is twice as likely. The first bits do the most. */
+export const SALT = { item: 'spirit_salt', most: 10, tasty: 0.5, delicious: 2 } as const;
+export const isSaltCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= SALT.most;
 export interface Odds { tasty: number; delicious: number }
 /** How likely a dish comes out tasty, and how likely delicious, at this step of a station. The rest are plain. A delicious one is very rare: 1 in 200 for a beginner at their first fire, 1 in 25 for a master at the best kitchen. */
-export function oddsOf(step: number, learned: number, ladle: boolean, { spices = 0, well = false }: { spices?: number; well?: boolean } = {}): Odds {
+export function oddsOf(step: number, learned: number, ladle: boolean, { spices = 0, well = false, salt = 0 }: { spices?: number; well?: boolean; salt?: number } = {}): Odds {
   const tasty = STATION[step - 1]!.boost + COOKS[cookLevel(learned) - 1]!.boost + (ladle ? LADLE : 0), delicious = 0.005 + (tasty - STATION[0]!.boost) * 7 / 60;
-  return { tasty: tasty + (well ? WELL.tasty : 0), delicious: delicious * (well ? WELL.delicious : 1) * PER_SPICE ** spices };
+  const salted = 1 - (1 - salt / SALT.most) ** 2, best = Math.min(1, delicious * (well ? WELL.delicious : 1) * PER_SPICE ** spices * (1 + SALT.delicious * salted));
+  return { tasty: Math.min(1 - best, (tasty + (well ? WELL.tasty : 0)) * (1 + SALT.tasty * salted)), delicious: best };
 }

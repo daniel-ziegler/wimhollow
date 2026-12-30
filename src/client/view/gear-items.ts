@@ -58,7 +58,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, 
-  soft_fur: materials.softFur, beeswax: materials.beeswax, grumble_honey: materials.grumbleHoney, pilfered_sausage: materials.pilferedSausage, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
+  soft_fur: materials.softFur, beeswax: materials.beeswax, grumble_honey: materials.grumbleHoney, pilfered_sausage: materials.pilferedSausage, spirit_salt: materials.spiritSalt, wobble_stone: materials.wobbleStone, whirl_feather: materials.whirlFeather, cloud_wool: materials.cloudWool, horn_chip: materials.hornChip, iron_nugget: materials.ironNugget,
 };
 
 /** Where the fist holds what isn't held by its foot. */
