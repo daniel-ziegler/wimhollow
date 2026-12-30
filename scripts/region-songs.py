@@ -1,5 +1,5 @@
 """The songs of the regions, two for each, all built on the tune of the calm theme. All notes are here. docs/guide/music.md says how to make the files.
-Run: python3 scripts/region-songs.py NAME OUTDIR, where NAME is meadow1-pluck, meadow2-harp, hollow1, hollow2, mountain1, mountain2, shore1, shore2, meadow3, hollow3, mountain3, shore3, or the bosses' seamantis, wartlock or bellwether (needs fluidsynth, MuseScore_General, ffmpeg, numpy, scipy, mido)"""
+Run: python3 scripts/region-songs.py NAME OUTDIR, where NAME is meadow1-pluck, meadow2-harp, hollow1, hollow2, mountain1, mountain2, shore1, shore2, meadow3, hollow3, mountain3, or the bosses' seamantis, wartlock or bellwether (needs fluidsynth, MuseScore_General, ffmpeg, numpy, scipy, mido)"""
 import warnings; warnings.filterwarnings('ignore')
 import sys, os, re, random, subprocess, numpy as np, mido
 from scipy.io import wavfile
@@ -7,7 +7,7 @@ from scipy.signal import fftconvolve, butter, sosfilt
 NAME,_,WALK=sys.argv[1].partition('-'); OUT=sys.argv[2]+'/'+sys.argv[1];   # meadow1-harp, meadow1-pluck: what carries the Meadow's beat
 os.makedirs(OUT,exist_ok=True)
 SF='/usr/share/sounds/sf2/default-GM.sf2'; SR=44100; rng=random.Random(7); LEAD=1.0
-S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(116,4,44,.155),hollow3=(126,3,68,0),mountain3=(108,4,40,0),shore3=(96,4,36,.04),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
+S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(116,4,44,.155),hollow3=(126,3,68,0),mountain3=(108,4,40,0),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
 BPM,BB,NB,SWING=S[NAME]; LEN=NB*BB*60/BPM
 def T(x):
     w=int(x//1); f=x-w
@@ -394,10 +394,10 @@ def bellwether():   # a huge ram in a storm: horns in front, a gallop below, its
     for b,q,n in((7,1,'E6 G6 C7'),(11,2,'A5 D6 F6'),(15,1,'E6 G6 C7'),(23,1,'F6 C6 A5'),(27,1,'A5 C#6 E6 A6'),(29,2,'G6 Eb6 Bb5'),(35,1,'E6 G6 C7')): bells('glock',b,q,n,72,.5,1.5)
     swell('trem',4,86,120); swell('choir',4,90,118)
 
-# --- A third song for each region, with a tune, a beat and a key of its own (Becca, 30 December 2026). No plucked strings, so nothing can pass for a guitar. ---
-def meadow3():   # skipping: a swung step, someone whistles, a bassoon hops below, a xylophone plays in the middle
+# --- A third song for each region but the shore, with a tune, a beat and a key of its own (Becca, 30 December 2026). No guitar, no low horns, no bassoon or low clarinet. ---
+def meadow3():   # skipping: a swung step, someone whistles, a low marimba hops below, a xylophone plays in the middle
     global RT; RT=1.3
-    inst('whistle',78,-4.5,-.06,7500,.24); inst('ocarina',79,-3,.1,8500,.26); inst('xylo',13,-6.5,.25,8500,.22); inst('bassoon',70,-7,-.1,3500,.14); inst('marimba',12,-9,-.28,7000,.18)
+    inst('whistle',78,-4.5,-.06,7500,.24); inst('ocarina',79,-3,.1,8500,.26); inst('xylo',13,-6.5,.25,8500,.22); inst('hop',12,-6,-.1,3500,.14); inst('marimba',12,-9,-.28,7000,.18)
     inst('musicbox',10,-10.5,.38,12000,.3); inst('shaker','drums',-25,.35,8000,.1); inst('strings',49,-16,.1,5000,.25,.3)
     C={'D':'D3 F#4 A4 D5','G':'G2 G4 B4 D5','Gm':'G2 G4 Bb4 D5','A':'A2 E4 G4 C#5','Bm':'B2 F#4 B4 D5','F#m':'F#2 F#4 A4 C#5','E':'E3 E4 G#4 B4','Em':'E3 E4 G4 B4'}
     A2H='D D G Gm D A D D '; H='D G D A D D G G D D A A '+A2H+'Bm F#m G D Bm E A A G D G D Em D E A '+A2H
@@ -409,8 +409,8 @@ def meadow3():   # skipping: a swung step, someone whistles, a bassoon hops belo
     lead('whistle',A,4,72); lead('whistle',A2,12,74); lead('ocarina',B,20,74); lead('xylo',X,28,72); lead('whistle','|||r 2 A5 .5 B5 .5 A5 1||||r 2 E5 .5 G5 .5 A5 1',28,62)
     lead('whistle',A2,36,74); lead('xylo',HK.rstrip('|'),36,56,0); lead('xylo','r 2 A5 .5 E5 .5 C#5 1',3,58); lead('xylo','r 2 D5 .5 F#5 .5 A5 1',43,56)
     for t,d,b,c in chords(H,C):
-        bar=t//BB; put('bassoon',t,.45,b,68); put('bassoon',t+2,.45,b+7 if b+7<=52 else b-5,60)
-        if bar%4==3: put('bassoon',t+3,.4,b+4 if b not in(42,) else b+3,54); put('bassoon',t+3.5,.4,b+2,50)
+        bar=t//BB; put('hop',t,.45,b,68); put('hop',t+2,.45,b+7 if b+7<=52 else b-5,60)
+        if bar%4==3: put('hop',t+3,.4,b+4 if b not in(42,) else b+3,54); put('hop',t+3.5,.4,b+2,50)
         for q in(1,3):
             for n in c[:2] if bar<12 or 20<=bar<28 else c: put('marimba',t+q,.5,n,50)
         if bar>=4:
@@ -419,9 +419,9 @@ def meadow3():   # skipping: a swung step, someone whistles, a bassoon hops belo
             for n in c[:2]: put('strings',t,d,n,52,0)
     for b,q,n in((1,2,'B5 D6 G6'),(7,2,'G6 E6 D6'),(11,2,'E6 G6 A6'),(18,1,'D6 F#6 A6'),(23,2.5,'F#6 A6 D7'),(27,2,'C#6 E6 G6'),(42,1,'D6 F#6 A6')): bells('musicbox',b,q,n,48,.5,1)
 
-def hollow3():   # a waltz of toadstools: little bells turn over chords that slide into each other, the low clarinet hops and later sings
+def hollow3():   # a waltz of toadstools: little bells turn over chords that slide into each other, a low marimba hops, and warm vibraphone bells sing the middle. No clarinet: Becca disliked it
     global RT; RT=2.0
-    inst('celesta',8,-3,-.12,10000,.32); inst('clarinet',71,-3,.08,5500,.26); inst('hop',71,-8,.05,2600,.18); inst('vibes',11,-10,.28,7000,.3); inst('bottle',76,-10,-.25,4500,.36)
+    inst('celesta',8,-3,-.12,10000,.32); inst('song',11,-3,.08,6500,.32); inst('wood',12,-10,.22,7000,.28); inst('hop',12,-5.5,.05,3500,.18); inst('vibes',11,-10,.28,7000,.3); inst('bottle',76,-10,-.25,4500,.36)
     inst('taps','drums',-21,.35,5000,.3); inst('drops',108,-10.5,-.38,9000,.4); inst('halo',89,-18,0,2600,.3,.3)
     C={'F':'F3 A4 C5 E5','G':'F3 G4 B4 D5','Dm':'D3 F4 A4 C5','E':'E3 G#4 B4 D5','Am':'A3 A4 C5 E5','A':'A3 A4 C#5 E5','C':'C4 G4 C5 E5','Ab':'Ab3 Ab4 C5 Eb5','Fm':'F3 Ab4 C5 F5'}
     two=lambda s: ' '.join(x+' '+x for x in s.split())+' '
@@ -429,21 +429,21 @@ def hollow3():   # a waltz of toadstools: little bells turn over chords that sli
     O='A5 1 C6 1 E6 1|E6 2 C6 1|D6 2 B5 1|B5 3|A5 1 C6 1 E6 1|G6 2 E6 1|D6 3|r 3|F5 1 A5 1 D6 1|'
     A=O+'C6 2 A5 1|B5 1 G#5 1 B5 1|E5 2 r 1|A5 1 C6 1 B5 1|A5 1 E5 1 C5 1|E5 3|r 3'; A2=O+'F6 2 D6 1|E6 1 D6 1 B5 1|G#5 2 B5 1|A5 3|C#6 3|E6 3|r 3'
     B='G4 2 E4 1|C4 2 E4 1|Eb4 2 C4 1|Ab3 3|G4 2 E4 1|C5 2 G4 1|Ab4 2 Eb4 1|C4 3|A4 2 F4 1|C4 1 F4 1 A4 1|Ab4 2 F4 1|C4 3|E4 1 G4 1 C5 1|B4 2 G4 1|G#4 2 B4 1|E4 3'
-    lead('celesta',A,4,70); lead('celesta',A2,20,72); lead('clarinet',B,36,76); lead('celesta',A2,52,72)
+    lead('celesta',A,4,70); lead('celesta',A2,20,72); lead('song',B,36,76,12); lead('wood',B,36,56,12); lead('celesta',A2,52,72)
     lead('bottle','A4 3|C5 3|B4 3|G4 3|A4 3|C5 3|B4 3|D5 3|A4 3|D5 3|B4 3|G#4 3|A4 3|A4 3|C#5 3|r 3',52,62); lead('bottle','A4 3|C5 3|B4 3|G4 3',0,58)
     lead('celesta','|||r 1 C6 1 Eb6 1||||r 1 Eb6 1 C6 1||||r 1 F6 1 C6 1||||r 1 G#5 1 B5 1',36,54)
     for t,d,b,c in chords(H,C):
         bar=t//BB; put('hop',t,.7,b if bar%2==0 else b-5 if b-5>=52 else b+7 if b+7<=58 else b,64)
         for q in(1,2): 
-            for n in c[:2] if q==1 else c[1:]: put('vibes',t+q,.8,n-12 if 36<=bar<52 and n>74 else n,46 if q==1 else 42,.01)
+            for n in c[:2] if q==1 else c[1:]: put('vibes',t+q,.8,n-12 if 36<=bar<52 else n,46 if q==1 else 42,.01)
         if bar>=4 and bar%2: put('taps',t+1,.3,76,46,.008); put('taps',t+2,.3,77,42,.008)
         if bar>=20:
             for n in c[:2]: put('halo',t,d,n-12,52,0)
     for b,n in((11,'D6 G6 B6'),(19,'E6 C6 A5'),(27,'D6 G6 B6'),(35,'E6 A6 C#7'),(59,'B6 G6 D6'),(67,'C#7 A6 E6')): bells('drops',b,0,n,54,1,1)
 
-def mountain3():   # high air: one small pattern of bells goes round and round, the ground moves below it, and pan pipes leap over it
+def mountain3():   # high air: one small pattern of bells goes round and round, the ground moves below it, and a harp leaps over it. No horns, and pan pipes only in the middle, as Becca asked
     global RT; RT=2.6
-    lowhorns(); inst('panflute',75,-2.5,.06,8000,.36); inst('ring',11,-8,-.25,9000,.32); inst('ice',8,-13,.32,12000,.36); inst('glock',9,-15,-.38,11000,.42); inst('strings',48,-13,.05,4500,.32,.3)
+    inst('harp',46,-2,.06,11000,.34); inst('low',46,-8,-.1,5000,.26); inst('panflute',75,-8,.12,7000,.4); inst('ring',11,-8,-.25,9000,.32); inst('ice',8,-13,.32,12000,.36); inst('glock',9,-15,-.38,11000,.42); inst('strings',48,-13,.05,4500,.32,.3)
     inst('timpani',47,-16,0,2000,.3); inst('shaker','drums',-27,.35,8000,.15)
     C={'E':'E3 E4 G#4 B4','B':'B2 D#4 F#4 B4','C#m':'C#3 E4 G#4 C#5','A':'A2 E4 A4 C#5','G#':'G#2 E4 G#4 B4','F#m':'F#2 F#4 A4 C#5'}
     two=lambda s: ' '.join(x+' '+x for x in s.split())+' '
@@ -451,9 +451,10 @@ def mountain3():   # high air: one small pattern of bells goes round and round, 
     A='E5 1 B5 3|G#5 1 F#5 1 E5 2|F#5 1 D#5 3|r 2 B4 1 D#5 1|E5 1 C#6 3|B5 1 G#5 1 E5 2|F#5 1.5 E5 .5 C#5 2|r 4'
     A2='E5 1 B5 3|C#6 1 B5 1 G#5 2|F#5 1 D#5 1 F#5 2|r 2 F#5 1 G#5 1|G#5 1 E5 1 C#6 2|B5 1 G#5 1 E5 2|F#5 1 E5 1 A5 2|E5 3 r 1'
     B='C#6 3 B5 1|A5 1 B5 1 C#6 2|B5 3 G#5 1|E5 4|A5 3 G#5 1|F#5 1 G#5 1 A5 2|B5 4|r 2 B4 1 D#5 1'
-    lead('panflute',A,4,74); lead('panflute',A2,12,76); lead('panflute',B,20,77); lead('panflute',A2,28,75)
-    h=lambda s:'|'.join(s.split()); hum(h('B3 B3 A3 A3'),h('E3 E3 E3 E3'),0); hum(h('B3 B3 F#3 F#3 G#3 G#3 A3 A3'),h('E3 E3 B2 B2 C#3 C#3 E3 E3'),12); hum(h('A3 A3 B3 B3 A3 A3 B3 B3'),h('E3 E3 E3 E3 F#3 F#3 F#3 F#3'),20,4)
-    hum(h('B3 B3 F#3 F#3 G#3 G#3 A3 A3 B3 B3 A3 A3'),h('E3 E3 B2 B2 C#3 C#3 E3 E3 E3 E3 E3 E3'),28)
+    for z,bar,v in((A,4,74),(A2,12,77),(B,20,78),(A2,28,76)):
+        for t,d,n in mel(z,bar):
+            put('harp',t,d+1,n,v+(3 if t%4==0 else 0),.01); d>=2 and put('harp',t+.02,d+1,n-12,v-18,.01)
+    lead('panflute','C#5 4|E5 4|B4 4|E5 4|C#5 4|A4 2 C#5 2|D#5 4|F#5 2 r 2',20,66)
     P=V('B4 E5 F#5 B4 E5 F#5 B4 F#5')
     for t,d,b,c in chords(H,C):
         bar=t//BB
@@ -461,6 +462,7 @@ def mountain3():   # high air: one small pattern of bells goes round and round, 
             n=P[i]-(b==47 and P[i]%12==4); put('ring',t+i/2,.9,n,54 if i in(0,3,6) else 42,.006)
             if bar>=12 and i in(0,3,6): put('ice',t+i/2,1,n+12,48,.008)
             if 12<=bar<36: put('shaker',t+i/2,.3,82,48 if i in(0,3,6) else 32,.004)
+        put('low',t,3,b if b>=40 else b+12,58); put('low',t+1.5,2,c[0],46); put('low',t+3,1.5,c[1],46)
         if bar>=4:
             put('strings',t,d,b+12 if b<40 else b,56,0); put('strings',t,d,c[0],52,0)
             if 20<=bar<36: put('strings',t,d,c[2],50,0)
@@ -468,36 +470,11 @@ def mountain3():   # high air: one small pattern of bells goes round and round, 
     swell('strings',4,80,106)
     for b,q,n in((7,1,'F#6 D#6 B5'),(11,1,'E6 F#6 B6'),(15,0,'B6 F#6 D#6'),(19,3,'B5 E6'),(23,1,'B6 G#6 E6'),(27,0,'F#6 B6 D#7'),(31,0,'B6 F#6 D#6'),(37,1,'E6 G#6 B6'),(39,1,'B6 F#6 E6')): bells('glock',b,q,n,52,.5,1.5)
 
-def shore3():   # barefoot: a lazy sway off the beat on low marimba, a soft steel drum has the tune, a recorder answers
-    global RT; RT=1.5
-    inst('steel',114,-3,-.08,7000,.24); inst('recorder',74,-6.5,.14,7500,.28); inst('low',12,-4.5,.0,4500,.14); inst('marimba',12,-9,.3,7500,.2); inst('celesta',8,-11,-.35,12000,.32)
-    inst('shaker','drums',-24,.38,8000,.1); inst('taps','drums',-23,-.3,5000,.22); inst('strings',49,-15,.1,5000,.28,.3)
-    C={'C':'C3 E4 G4 C5','F':'F2 F4 A4 C5','G':'G2 D4 G4 B4','Am':'A2 E4 A4 C5','Em':'E3 E4 G4 B4'}
-    AH='C C F G C Am F/G C '; H='C F C G '+AH*2+'F G Em Am F G C C '+AH
-    O='G4 .5 C5 .5 E5 .5 G5 1 E5 .5 r 1|G4 .5 C5 .5 E5 .5 D5 1 C5 .5 r 1|A4 .5 C5 .5 F5 .5 A5 1 F5 .5 r 1|G5 1.5 D5 .5 r 2|'
-    A=O+'G4 .5 C5 .5 E5 .5 G5 1 E5 .5 r 1|A5 .5 G5 .5 E5 .5 C5 1 E5 .5 r 1|F5 1 A4 .5 C5 .5 B4 1 D5 1|C5 2 r 2'
-    A2=O+'E5 .5 E5 .5 r .5 D5 .5 C5 1 r 1|E5 1 C5 .5 A4 .5 C5 1 r 1|F5 .5 E5 .5 D5 .5 C5 .5 B4 .5 G4 .5 B4 1|C5 2 r 2'
-    B='A5 1.5 G5 .5 F5 1 C5 1|G5 1.5 F5 .5 D5 2|G5 1.5 E5 .5 B4 2|C5 1 E5 1 A5 2|A5 1.5 G5 .5 F5 1 A5 1|G5 1 B5 1 D6 2|C6 1.5 G5 .5 E5 2|r 4'
-    lead('steel',A,4,72); lead('steel',A2,12,74); lead('recorder',B,20,74); lead('steel',A2,28,74)
-    lead('recorder','|||r 2 B4 .5 D5 .5 G5 1||||r 2 E5 .5 G5 .5 C6 1',12,62); lead('recorder','E5 4|E5 4|C5 4|D5 3 r 1|E5 4|C5 4|A4 2 D5 2|E5 3 r 1',28,56)
-    lead('steel','|||r 1.5 E5 .5 C5 .5 A4 .5 r 1||||r .5 G4 .5 C5 .5 E5 .5 G5 1 r 1',20,58)
-    for t,d,b,c in chords(H,C):
-        bar=t//BB
-        for q,n,v in(((0,b,66),(1.5,b+7 if b+7<=52 else b-5,56),(3,b+12 if b<43 else b,56)) if d==4 else ((0,b,64),(1.5,b,52))): put('low',t+q,1,n,v,.008)
-        for q in((1,2.5,3.5) if d==4 else (1,)):
-            for n in c[:2] if bar<12 else c: put('marimba',t+q,.6,n,46,.008)
-        if 20<=bar<28:
-            for n in c[:2]: put('strings',t,d,n,52,0)
-    for bar in range(4,NB):
-        for i in range(8): put('shaker',bar*4+i/2,.3,82,46 if i%2 else 34,.004)
-        if bar>=12: put('taps',bar*4+1.5,.3,77,44,.004); put('taps',bar*4+3,.3,76,40,.004)
-    for b,q,n in((1,2,'A5 C6 F6'),(3,2,'D6 B5 G5'),(7,2.5,'B5 D6 G6'),(11,2,'C6 E6 G6'),(23,2.5,'E6 A6 C7'),(27,1.5,'G6 E6 D6 C6'),(31,2,'D6 G6 B6')): bells('celesta',b,q,n,48,.5,1)
-
 HARP={'Bb':'Bb3 D4 F4 Bb4 D5','Eb':'Eb4 G4 Bb4 Eb5','Dm':'D4 F4 A4 D5','Cm':'C4 Eb4 G4 C5','Gm':'G3 D4 G4 Bb4','F':'F3 C4 F4 A4 C5'}
 
 globals()[NAME]()
 for k in [k for k in stems if not stems[k]]: del stems[k]
-TUNE=dict(whistle=-13,bottle=-22,steel=11,bassoon=8)   # cents: these samples are a little off by themselves
+TUNE=dict(whistle=-13,bottle=-22)   # cents: these samples are a little off by themselves
 def render(k):
     prog,_,ch=INST[k]; c=9 if prog in('drums','orch') else 0; bank,prog=prog if isinstance(prog,tuple) else (0,prog); M=lambda ty,**a: mido.Message(ty,channel=c,**a); ev=[(0,2,M('control_change',control=7,value=110))]
     if c==0: ev+=[(0,0,M('control_change',control=0,value=bank)),(0,1,M('program_change',program=prog))]
