@@ -8,6 +8,7 @@ import type { Imp } from '../imps';
 import { soonAt } from './aim';
 import type { KindStep } from './kind';
 import { isFrom } from './ranks';
+import { isScary, SIGNS } from './dread';
 import { REMADE } from './remade';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -44,6 +45,15 @@ export const flightOf = ({ speed }: Closer, form: number) => Math.max(STEP_MS * 
 /** What a kind does with it. hits: what whoever is in its way takes, and how far it pushes them. lands: the circle hits, and not the way there. done: what it does when it is there. */
 export interface Arrival { damage: number; push: number; lands?: boolean; done(): void }
 
+/** An Elite imp goes right on with its leap after its slashes. True when it does. */
+export function leapsOn(imp: Imp, { adventure: { now }, who, to, set }: KindStep): boolean {
+  const { memory } = imp;
+  if (!isScary(imp) || !REMADE.on || !who || now < (memory.closes ?? 0)) return false;
+  set('crouch');
+  if (imp.state !== 'crouch') return false;
+  memory.closing = memory.leapt = 1; memory.closes = now + SIGNS.imp.again; imp.mad = true; imp.dir = to(who); imp.form = 0;
+  return true;
+}
 /** Call it first in a kind's think(). True when that was its step. `crouch` is the wind-up here, and `spring` the way there. */
 export function closesIn(imp: Imp, step: KindStep, { damage, push, lands, done }: Arrival): boolean {
   const { adventure: { now, players }, t, who, far, to, set } = step, { memory } = imp, C = closerOf(imp.kind)!;

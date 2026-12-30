@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
-import { LURK, SHUT, THISTLURK } from '../../../rules/features/kinds/thistlurk';
+import { isScary } from '../../../rules/features/kinds/dread';
+import { BACK, leapOf, LURK, SHUT, THISTLURK } from '../../../rules/features/kinds/thistlurk';
 import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -102,7 +103,7 @@ export class ThistlurkFigure extends Beast {
 }
 /** The way that it whirls along. */
 export function whirlStrip(imp: SeenImp): Strip | null {
-  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach, look: 'whirl' as const };
+  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: leapOf(imp, reach), wide: LURK.wide * reach, look: 'whirl' as const };
   if (imp.state === 'peek') return { ...strip, fill: clamp(imp.t / (LURK.wind - 60)), show: clamp(imp.t / 110), aims: true };
-  return imp.state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
+  return imp.state === 'slash' ? { ...strip, fill: 1, show: isScary(imp) && imp.form !== BACK ? 1 : 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
 }

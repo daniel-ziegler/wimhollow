@@ -1,15 +1,20 @@
 // What makes Elites scary, and everyone above them: more health, and one attack of each kind that is very hard to get away from, so that a group wants somebody who blocks and somebody who heals.
 // Every one of these still shows before it comes, and whoever runs away gets away. Off in the game until it was tried: only the combat lab turns it on (ui/features/dread-knobs.ts), and off, everything is as before.
 import type { ImpKind } from './index';
-import { FORGET, tierOf, type TierId } from './ranks';
+import { FORGET, isFrom, tierOf, type TierId } from './ranks';
 
 export const DREAD = { on: false };
 /** So many times the health that its step on the ladder gives it (strength.ts makes big kinds gain less there, so an Elite of those had hardly three times a Grunt's). Those above gain less here, because they have more already. */
 export const STURDY: { [K in TierId]?: number } = { elite: 1.6, master: 1.35, champion: 1.15 };
+/** The same for the small ones, whom a group beat within three seconds, before they had shown what they do. */
+export const STURDY_SMALL: { [K in TierId]?: number } = { elite: 2.4, master: 1.8, champion: 1.35 };
+const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'netter', 'whirl']);
 /** Whom all of this is about. */
-const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt']);
+const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
 export const isFeared = (kind: ImpKind) => FEARED.has(kind);
-export const sturdyOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? STURDY[tierOf(rank)] ?? 1 : 1);
+export const sturdyOf = (kind: ImpKind, rank: number): number => (DREAD.on && FEARED.has(kind) ? kind === 'bellstilt' && tierOf(rank) === 'elite' ? BLOOM.elite.sturdy : (SMALL.has(kind) ? STURDY_SMALL : STURDY)[tierOf(rank)] ?? 1 : 1);
+/** Whether this one has the attack of an Elite. */
+export const isScary = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }) => DREAD.on && FEARED.has(kind) && isFrom('elite', rank);
 /** Call it after any change of what makes them last longer. */
 export const dreadAnew = () => { for (const forget of FORGET) forget(); };
 export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dreadAnew(); } }
@@ -18,6 +23,29 @@ export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dr
  * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. A raised shield keeps the poison off. */
 export const BLOOM = {
   plain: { wide: 1.2, mends: 0.03, most: 1 },
-  elite: { wide: 1.45, mends: 0.09, most: 1.5, again: 5800 },
-  petal: { speed: 9, big: 2.4, blow: 8, harm: 1.3, locks: 150 },
+  elite: { wide: 1.45, mends: 0.09, most: 1.5, again: 5800, /** Instead of STURDY: her fight is the longest already, and more than this left three people with a shield and a healer no chance. */ sturdy: 1.4 },
+  petal: { speed: 9, big: 2.4, blow: 0, harm: 1.1, locks: 150 },
+};
+/** The one thing that an Elite of each other kind does, and nobody below it. Distances are in tiles, times in milliseconds, speeds in tiles per second. */
+export const SIGNS = {
+  /** The thistle imp leaps after whoever backed away from its slashes, as it does at people who shoot at it (closers.ts), and again only after so long. */
+  imp: { again: 3000 },
+  /** The last slash of the cub tears far ahead of it: so many times as far and only so wide, shown this much longer, and it lunges along. */
+  cub: { far: 1.9, arc: 0.4, shows: 150, lunge: 13 },
+  /** The Thistlurk whirls this much further, and straight back the same way. */
+  thistlurk: { longer: 1.25 },
+  /** The Grumblehive throws at so many people at once. */
+  hive: { at: 4 },
+  /** The third slam of the Totterstack is a sweep all around it, so far next to a slam, after this long. */
+  totter: { far: 1, wind: 800 },
+  /** Each time the Whirligill hits somebody it gets faster and wider by this part, `most` times, spins on for `longer`, and goes for the next one. */
+  whirl: { faster: 0.14, wider: 0.12, most: 4, longer: 900, hop: 380 },
+  /** The Woolgather leaps at everyone within `far`, one after the other. */
+  fleecer: { far: 8 },
+  /** The Blarebell pulls everybody within `far` toward it while it breathes in for its burst of air, which it does from `from` on. */
+  oompaw: { from: 5.5, far: 7, pull: 2.8 },
+  /** The Grumpeak sends a row of stones at so many people at once. */
+  moletain: { at: 3 },
+  /** The Snare imp nets so many at once, and always leaves one free to help. */
+  netter: { at: 2 },
 };

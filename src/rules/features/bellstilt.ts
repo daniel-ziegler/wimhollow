@@ -9,6 +9,7 @@ import { harmIn } from './difficulty';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
 import { GUARD, isRaised } from './shield';
+import { pulses } from './healer';
 import { mend, showMended, SUPPORTERS, TEND } from './tending';
 import { round } from '../numbers';
 
@@ -51,13 +52,16 @@ function fly(adventure: Adventure) {
 /** Whoever fights beside the one that cast it gets health back in there. Two clouds mend no more than one. Neither it, another Bellstilt nor anybody else who helps the others is mended, or they would keep each other up. */
 function mendIn(adventure: Adventure, clouds: readonly Cloud[]) {
   if (!clouds.length) return;
-  const mended: Imp[] = [];
+  const mended: Imp[] = [], much: [number, number][] = [];
   for (const imp of impsIn(adventure).values()) {
     if (imp.kind === 'bellstilt' || SUPPORTERS.has(imp.kind) || imp.state === 'dead' || imp.state === 'sprout' || imp.target === null) continue;
     const best = clouds.filter(c => inCloud(adventure.land, c, imp, adventure.now - c.opens)).sort((a, b) => b.mends!.part - a.mends!.part)[0]?.mends;
-    if (best && mend(adventure, imp, best.part * TEND.beat / 1000, best.most)) mended.push(imp);
+    const given = best ? mend(adventure, imp, best.part * TEND.beat / 1000, best.most) : 0;
+    if (given) { mended.push(imp); much.push([imp.id, given]); }
   }
   showMended(adventure, mended);
+  // The green number and the rings that rise around each, as from a Healer imp, so that people see whom to pull out of there.
+  if (much.length) pulses(adventure, clouds[0]!.by ?? mended[0]!, 0, much);
 }
 
 export const bellstilt: Feature = {

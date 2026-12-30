@@ -6,6 +6,7 @@ import { CRAGS, raise, stoneAt, takeTurn } from '../crag-stones';
 import { moreOf } from './more';
 import type { Loose } from './remade';
 import type { Imp, ImpState } from '../imps';
+import { isScary, SIGNS } from './dread';
 import type { Kind, KindStep } from './kind';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -65,7 +66,7 @@ export const MOLETAIN: Kind = {
 const anger = ({ charge }: Dig, { memory }: Imp) => 1 + (charge?.angrier ?? 0) * (memory.charges ?? 0);
 /** How far the stones stray from a straight line. */
 const STRAYS = 0.14;
-function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste }: KindStep) {
+function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste, may, far, to }: KindStep) {
   const { memory } = imp, { row, fence } = D, { now } = adventure, damage = blow(D.stone ?? CRAGS.stone.damage) * anger(D, imp);
   if (who && imp.hp < full * fence.below && now >= (memory.fence ?? 0)) {
     const toward = Math.atan2(imp.x - who.x, imp.z - who.z);
@@ -74,13 +75,18 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
     return;
   }
   memory.up = D.up;
-  const places = Array.from({ length: row.count }, (_, i) => {
-    // Not quite in a straight line.
-    const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * STRAYS;
-    return { x: imp.x + Math.sin(imp.dir) * d + Math.cos(imp.dir) * side, z: imp.z + Math.cos(imp.dir) * d - Math.sin(imp.dir) * side };
-  }), end = places.findIndex(at => !sees(at));
-  // It ends at the edge of a cliff or a wall.
-  raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS);
+  const send = (dir: number) => {
+    const places = Array.from({ length: row.count }, (_, i) => {
+      // Not quite in a straight line.
+      const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * STRAYS;
+      return { x: imp.x + Math.sin(dir) * d + Math.cos(dir) * side, z: imp.z + Math.cos(dir) * d - Math.sin(dir) * side };
+    }), end = places.findIndex(at => !sees(at));
+    // It ends at the edge of a cliff or a wall.
+    raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS);
+  };
+  send(imp.dir);
+  // An Elite sends a row at others as well, unless they stand in the first one.
+  if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < D.far + 1.5 && Math.abs(wrap(to(p) - imp.dir)) > 0.35).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.moletain.at - 1)) send(to(p));
 }
 
 const isInFront = ({ lane, slam }: Dig, off: number, gap: number) => (lane ? Math.cos(off) > 0 && Math.abs(Math.sin(off)) * gap < lane : Math.abs(off) < slam.arc);

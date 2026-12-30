@@ -1,6 +1,6 @@
 // "npm run balance:elites": one to four computer players, some with a shield or a Wooden Staff among them, against an Elite and its helpers, as they are in the game and as scary as kinds/dread.ts makes them.
 // Whoever falls is out for the rest of the fight, and once everybody has fallen it is lost. They leave clouds and step aside from what they see coming, so compare the numbers with each other and not with people.
-// "-- bellstilt.elite,imp*3 20 0.6" does that fight 20 times each, with players who see 60% of what comes. SET=bloom.petal.speed=8 tries another number. GEAR=4 takes the boards of level 4 (1, 4, 7 or 10).
+// "-- bellstilt.elite,imp*3 20 0.6" does that fight 20 times each, with players who see 60% of what comes. SET=bloom.petal.speed=8 tries another number. ONLY="shield sword staff" fights with that group alone. GEAR=4 takes the boards of level 4 (1, 4, 7 or 10), and enemies last as long as where people have those.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
 import { FEATURES } from '../../src/rules/features';
@@ -11,6 +11,7 @@ import { crowdOf } from '../../src/rules/features/feel-try';
 import { grudgesOf } from '../../src/rules/features/grudges';
 import { kindOf } from '../../src/rules/features/kinds';
 import * as dread from '../../src/rules/features/kinds/dread';
+import { lastsAt, PARTS } from '../../src/rules/features/kinds/lasting';
 import { provoke } from '../../src/rules/features/offhands-try';
 import { isRaised } from '../../src/rules/features/shield';
 import { refill } from '../../src/rules/features/spirit';
@@ -42,7 +43,7 @@ function fight(roles: readonly Role[], seed: number): Result {
   for (let i = 0; i < 24; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   for (const b of bots) { refill(adventure, b.p, 1000); const hero = healthOf(adventure, b.p) as { health: number; most: number }; b.had = hero.health = hero.most; }
   crowdOf(whom)!.foes.forEach(({ kind, rank }, i) => {
-    const a = i * 2.4, foe = spawnFoe(adventure, kind, spawn.x + 7 + Math.sin(a) * (i ? 2 : 0), spawn.z + Math.cos(a) * (i ? 2 : 0), null, rank), who = bots[i % bots.length]!.p;
+    const a = i * 2.4, foe = spawnFoe(adventure, kind, spawn.x + 7 + Math.sin(a) * (i ? 2 : 0), spawn.z + Math.cos(a) * (i ? 2 : 0), null, rank, lastsAt(kind, +level > 5 ? PARTS.late : +level > 2 ? PARTS.middle : 0, rank)), who = bots[i % bots.length]!.p;
     if (foe) { foe.hitBy.add(adventure.key(who)); grudgesOf(adventure).add(who, foe.id, 1); }
   });
   for (let t = 0; t < MOST; t += STEP_MS) {
@@ -86,7 +87,7 @@ function fight(roles: readonly Role[], seed: number): Result {
 }
 const PARTIES: Role[][] = [['sword'], ['sword', 'sword'], ['sword', 'staff'], ['shield', 'staff'], ['sword', 'sword', 'sword'], ['shield', 'sword', 'sword'], ['sword', 'sword', 'staff'], ['shield', 'sword', 'staff'], ['sword', 'sword', 'sword', 'sword'], ['shield', 'sword', 'sword', 'staff']];
 console.log(`${whom}, boards of level ${level}, sees ${skill}`);
-for (const party of PARTIES) {
+for (const party of PARTIES.filter(p => !process.env.ONLY || process.env.ONLY.split(',').includes(p.join(' ')))) {
   const told = [false, true].map(on => { dread.useDread(on); const runs = Array.from({ length: +times }, (_, i) => fight(party, i + 1)); return `${on ? 'new' : 'now'} won ${String(Math.round(runs.filter(r => r.won).length / runs.length * 100)).padStart(3)}% ${mean(runs.map(r => r.seconds)).toFixed(0).padStart(3)} s falls ${mean(runs.map(r => r.falls)).toFixed(1)} lost ${(mean(runs.map(r => r.lost)) * 100).toFixed(0).padStart(3)}% mended ${mean(runs.map(r => r.healed)).toFixed(1)}`; });
   console.log(`${`${party.length}: ${party.join(' ')}`.padEnd(30)} ${told.join('   |   ')}`);
 }
