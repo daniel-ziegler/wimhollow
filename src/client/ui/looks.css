@@ -1,4 +1,4 @@
-/* Three looks for the menus and the bars, on trial: Satchel linen, Wim's light and Night cloth. Tobias picked them out of ten. html[data-look] says which, see looks.ts.
+/* Looks for the menus and the bars, on trial: Satchel linen, Wim's light and Night cloth, which Tobias picked out of ten, and a softer one of each of the first two. html[data-look] says which, see looks.ts.
    Each look is only a list of values (--l-…), and the rules below them are the same for all. The patchwork keeps its own colors (.has-board), because Tobias asked for that. */
 html[data-look=linen] {
   --l-ink: #3f281c; --l-line: #4a2f22; --l-text: #3a2a22; --l-dim: #7d5836; --l-number: #3a2a22; --l-number-edge: #fbf1da;
@@ -16,6 +16,23 @@ html[data-look=linen] {
   --l-seeds: url("./looks/leather.webp") 0 0 / 300px; --l-seeds-text: #402a1b; --l-line-art: brightness(.32) sepia(1) saturate(1.4);
   --l-shape: brightness(0); --l-tag: #f0dbb2; --l-stage: #e6d3a6;
 }
+/* The Satchel without weave or grain: soft painted washes (looks/wash-….webp), broad light from above and a little shade below, as on a painted background. Tobias asked for it to feel like a soft, shaded picture book. */
+html[data-look=linen-soft] {
+  --l-ink: #5a3d2b; --l-line: #a87850; --l-text: #523a2c; --l-dim: #86644a; --l-number: #4a3225; --l-number-edge: #fffaf0;
+  --l-window: linear-gradient(rgb(255 236 200 / .38), transparent 30% 70%, rgb(150 88 52 / .2)), url("./looks/wash-honey.webp") 0 0 / 640px; --l-window-line: #a06f49; --l-window-shadow: inset 0 3px 0 rgb(255 240 212 / .55), 0 12px 30px rgb(52 34 20 / .32); --l-window-round: 30px; --l-stitch: transparent;
+  --l-full: url("./looks/wash-cream.webp") 0 0 / 640px; --l-page: linear-gradient(rgb(170 115 65 / .16), transparent 18px), url("./looks/wash-cream.webp") 0 0 / 640px; --l-page-line: #b98a60; --l-page-shadow: none;
+  --l-tab: linear-gradient(#c48f62, #b98357); --l-tab-text: #fff6e2; --l-tab-on: #f6ebd3; --l-tab-on-text: #523a2c;
+  --l-kind: none; --l-kind-text: #6d4a33; --l-kind-on: #c08a5e; --l-kind-on-text: #fff8e8;
+  --l-slot: linear-gradient(165deg, #fffdf6 38%, #f6e9cf); --l-slot-line: #e3cda5; --l-slot-shadow: 0 2px 5px rgb(140 95 50 / .16); --l-slot-stitch: transparent; --l-r: 34; --l-r2: 34;
+  --l-empty: rgb(190 145 90 / .15); --l-empty-shadow: none; --l-over: #fffef9; --l-pick: #c07c48;
+  --l-strip: #dfbd90; --l-strip-shadow: none; --l-strip-line: #cfa676; --l-strip-slot: linear-gradient(165deg, #fffcf3 38%, #f4e5c8);
+  --l-worn: #e9d2aa; --l-worn-shadow: none;
+  --l-field: rgb(255 252 243 / .8); --l-box: rgb(200 155 100 / .16);
+  --l-card: #fef9ee; --l-card-line: #e5d0aa; --l-card-shadow: 0 5px 16px rgb(130 85 45 / .17); --l-card-stitch: none; --l-card-text: #523a2c; --l-card-dim: #86644a; --l-card-box: #f3e4c6; --l-card-rule: #e6d3ae; --l-art: #f3e2c0;
+  --l-button: #f2dcb4; --l-button-top: #fbedd2; --l-key: #fff8e8; --l-fill: #dba04e; --l-fill-under: #e5d1a9;
+  --l-seeds: #ecd6b0; --l-seeds-text: #5a3d2b; --l-line-art: brightness(.42) sepia(1) saturate(1.2);
+  --l-shape: brightness(0); --l-tag: #f2dcb4; --l-stage: #e8d6ac;
+}
 html[data-look=light] {
   --l-ink: #2b4270; --l-line: #8fc3f0; --l-text: #2b4270; --l-dim: #5876a3; --l-number: #2b4270; --l-number-edge: #fff;
   --l-window: linear-gradient(#cfe8fb 64px, #f4fbff 64px 72%, #e8f5fe 0 88%, #d9eefb 0); --l-window-line: #9ccbf3; --l-window-shadow: 0 0 0 5px rgb(166 220 255 / .45), 0 0 28px 8px rgb(166 220 255 / .5); --l-window-round: 38px 31px 36px 33px / 32px 37px 30px 36px; --l-stitch: transparent;
@@ -31,6 +48,23 @@ html[data-look=light] {
   --l-button: #f2dfb6; --l-button-top: #faf0d8; --l-key: #fff; --l-fill: #6fb2ef; --l-fill-under: #cfe4f6;
   --l-seeds: #d9ecfa; --l-seeds-text: #2b4270; --l-line-art: brightness(.45) sepia(1) hue-rotate(180deg) saturate(1.6);
   --l-shape: brightness(0); --l-tag: #f2dfb6; --l-stage: #cfe6f8;
+}
+/* Wim's light as it falls through leaves in the evening: the same clean shapes, a darker and warmer page, and cream in place of white, because Tobias found the other too bright and a little like a hospital. */
+html[data-look=light-soft] {
+  --l-ink: #35506a; --l-line: #7fa3b5; --l-text: #34495e; --l-dim: #56707f; --l-number: #34495e; --l-number-edge: #fbf5e6;
+  --l-window: linear-gradient(rgb(235 240 220 / .22), transparent 40%), url("./looks/wash-sky.webp") 0 0 / 640px; --l-window-line: #7c9fb0; --l-window-shadow: 0 0 0 4px rgb(190 215 215 / .28), 0 12px 30px rgb(25 45 55 / .3); --l-window-round: 38px 31px 36px 33px / 32px 37px 30px 36px; --l-stitch: transparent;
+  --l-full: url("./looks/wash-mist.webp") 0 0 / 640px; --l-page: url("./looks/wash-mist.webp") 0 0 / 640px; --l-page-line: #8eafbc; --l-page-shadow: none;
+  --l-tab: #86a7b7; --l-tab-text: #fbf6e8; --l-tab-on: #e4e7da; --l-tab-on-text: #34495e;
+  --l-kind: none; --l-kind-text: #4c6878; --l-kind-on: #f4eedf; --l-kind-on-text: #34495e;
+  --l-slot: linear-gradient(165deg, #faf5e8 38%, #e9e6d5); --l-slot-line: #bfcfcc; --l-slot-shadow: none; --l-slot-stitch: transparent; --l-r: 38; --l-r2: 38;
+  --l-empty: rgb(115 150 145 / .17); --l-empty-shadow: none; --l-over: #fdf9ee; --l-pick: #5f97b5;
+  --l-strip: #b3cbd0; --l-strip-shadow: none; --l-strip-line: #9dbac3; --l-strip-slot: linear-gradient(165deg, #faf5e8 38%, #e9e6d5);
+  --l-worn: #c7d6cf; --l-worn-shadow: none;
+  --l-field: #f3eee1; --l-box: rgb(115 150 145 / .17);
+  --l-card: #f6f1e4; --l-card-line: #c3d0ca; --l-card-shadow: 0 4px 14px rgb(50 80 95 / .16); --l-card-stitch: none; --l-card-text: #34495e; --l-card-dim: #56707f; --l-card-box: #dde6e0; --l-card-rule: #cdd6cc; --l-art: #d3e0de;
+  --l-button: #eddbb6; --l-button-top: #f6e9cd; --l-key: #fbf5e6; --l-fill: #6fa3bd; --l-fill-under: #bccfd1;
+  --l-seeds: #cbd8cf; --l-seeds-text: #34495e; --l-line-art: brightness(.45) sepia(1) hue-rotate(165deg) saturate(1.1);
+  --l-shape: brightness(0); --l-tag: #eddbb6; --l-stage: #c6d9d6;
 }
 html[data-look=cloth] {
   --l-ink: #241c4d; --l-line: #1d1745; --l-text: #f7f2ff; --l-dim: #c9c1f5; --l-number: #fff; --l-number-edge: #1d1745;
@@ -164,9 +198,14 @@ html[data-look] {
 }
 
 /* Wim looks over the lower right corner of their own light. */
-html[data-look=light] #hud#hud#hud#hud #bag .items.pane.windowed { overflow: visible; }
-html[data-look=light] #hud#hud#hud#hud #bag .items.pane.windowed:not(:has(.by-chest))::after { content: ""; position: absolute; z-index: 2; right: -42px; bottom: -22px; width: 92px; height: 92px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-42 -40 84 84'%3E%3Ccircle r='40' cy='3' fill='%23bfe6ff' opacity='.35'/%3E%3Cpath d='M-4-37C-1-26 13-22 19-8 27 11 17 28 0 28S-27 12-20-7C-17-15-11-16-11-24-7-22-4-27-4-37Z' fill='%2386c4fb'/%3E%3Cpath d='M-3-26C0-18 10-16 14-5 21 10 13 23 0 23S-20 10-15-4C-12-11-6-12-6-19-4-19-3-22-3-26Z' fill='%23d8f0ff'/%3E%3Cellipse cy='12' rx='10' ry='8' fill='%23fff'/%3E%3Cellipse cx='-6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3Cellipse cx='6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
-html[data-look=light] #hud#hud#hud#hud #bag nav [aria-pressed=true] { box-shadow: 0 0 0 2px #9ccbf3; }
+html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag .items.pane.windowed { overflow: visible; }
+html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag .items.pane.windowed:not(:has(.by-chest))::after { content: ""; position: absolute; z-index: 2; right: -42px; bottom: -22px; width: 92px; height: 92px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-42 -40 84 84'%3E%3Ccircle r='40' cy='3' fill='%23bfe6ff' opacity='.35'/%3E%3Cpath d='M-4-37C-1-26 13-22 19-8 27 11 17 28 0 28S-27 12-20-7C-17-15-11-16-11-24-7-22-4-27-4-37Z' fill='%2386c4fb'/%3E%3Cpath d='M-3-26C0-18 10-16 14-5 21 10 13 23 0 23S-20 10-15-4C-12-11-6-12-6-19-4-19-3-22-3-26Z' fill='%23d8f0ff'/%3E%3Cellipse cy='12' rx='10' ry='8' fill='%23fff'/%3E%3Cellipse cx='-6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3Cellipse cx='6' cy='4' rx='2.7' ry='4.2' fill='%233c4470'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+html:is([data-look=light], [data-look=light-soft]) #hud#hud#hud#hud #bag nav [aria-pressed=true] { box-shadow: 0 0 0 2px #9ccbf3; }
+/* The softer two: rare things without a seam, with a thinner edge in their own color, and buttons with a softer line. */
+html:is([data-look=linen-soft], [data-look=light-soft]) {
+  #hud#hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other) { border-color: color-mix(in srgb, var(--rare) 82%, #fff) !important; background: linear-gradient(165deg, color-mix(in srgb, var(--rare-top) 32%, #fff) 20%, color-mix(in srgb, var(--rare-top) 88%, #fff)); }
+  #hud#hud#hud#hud#hud#hud#hud#hud :is(.pocket, .slot)[data-rare]:not(.other)::after { border-color: transparent; }
+}
 /* A star at each corner where the golden thread turns. */
 html[data-look=cloth] #hud#hud#hud#hud :is(#bag, #bench) .pane.windowed { overflow: visible; }
 html[data-look=cloth] #hud#hud#hud#hud :is(#bag, #bench) .pane.windowed::after { content: ""; position: absolute; z-index: 2; inset: -8px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") left top, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") right top, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") left bottom, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23fff7dc' d='M16 0 19 13 32 16 19 19 16 32 13 19 0 16 13 13Z'/%3E%3C/svg%3E") right bottom; background-size: 30px; background-repeat: no-repeat; pointer-events: none; }
