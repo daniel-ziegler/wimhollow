@@ -49,7 +49,11 @@ const OFF_FIRST = 'Take it off first', FULL = 'Your inventory is full';
 export const whyStays = (item: ItemId) => (canPutDown(item) ? 'Patches stay on your Patchwork' : 'This always stays with you');
 
 /** The free pocket that something goes to: the one under the pointer, or the nearest. near: all pockets, the nearest first. */
-const freeFor = (cells: readonly (Lying | null)[], cell: number, near: readonly number[]): number | null => (cell >= 0 && !cells[cell] ? cell : near.find(i => !cells[i]) ?? (near.length || !cells.includes(null) ? null : cells.indexOf(null)));
+function freeFor(cells: readonly (Lying | null)[], cell: number, near: readonly number[]): number | null {
+  const free = (i: number) => i < cells.length && !cells[i];
+  if (cell >= 0 && free(cell)) return cell;
+  return near.find(free) ?? cells.map((_, i) => i).find(free) ?? null;
+}
 /**
  * Where something goes that comes into the bag or a chest from the other one. The rules only count items, and fill up the started stack first, wherever that lies.
  * So it never goes to the free pocket under the pointer while there is one: people saw it land there and vanish. Only what is too much for that stack does.
@@ -90,7 +94,7 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
       if (from.in === 'chest' && !canStore(there.item)) return no(whyStays(there.item));
       // What goes without a pocket has no place to give in return.
       const back: Place = takesSpace(there.item) ? from.in === 'gear' || from.in === 'new' ? { in: 'bag', cell: -1 } : from : from.in === 'bag' ? { in: 'gear' } : from;
-      if (back.in === 'bag' && back.cell < 0) { const free = all.bag.indexOf(null); return free < 0 ? no(FULL) : { ok: true, to, swap: { item: there.item, to: { in: 'bag', cell: free } } }; }
+      if (back.in === 'bag' && (back.cell < 0)) { const free = all.bag.findIndex(s => !s); return free < 0 ? no(FULL) : { ok: true, to, swap: { item: there.item, to: { in: 'bag', cell: free } } }; }
       return { ok: true, to, swap: { item: there.item, to: back } };
     }
     case 'gear': case 'bag': {

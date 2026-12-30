@@ -43,7 +43,7 @@ export function carrying(host: Host) {
   // ---- what lies where ----
   const cells = new Map<string, readonly Kept[]>(TEST === null ? Object.entries(stored.read<Record<string, Kept[]>>('pockets') ?? {}) : []);
   let wishes: (Wish & { of: string; until: number })[] = [];
-  const wish = (of: string, item: ItemId, cell: number, leaves?: ItemId, fills = false) => { if (cell >= 0) wishes.push({ of, item, cell, leaves, fills, until: performance.now() + WAITS }); };
+  const wish = (into: string, item: ItemId, at: number, leaves?: ItemId, fills = false) => { if (at < 0) return; wishes.push({ of: into, item, cell: at, leaves, fills, until: performance.now() + WAITS }); };
   const chestOf = () => { const at = host.chest(); return at ? `chest-${at.id}` : ''; };
   function laid(of: string, stacks: readonly Lying[], least: number) {
     const now = performance.now(), had = cells.get(of) ?? [];
@@ -55,7 +55,9 @@ export function carrying(host: Host) {
     return next;
   }
   const mine = () => listItems(host.bag()).filter(([item]) => host.shows(item)).map(([item]) => item).sort(host.order);
-  const inBag = (): (Lying | null)[] => laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
+  function inBag(): (Lying | null)[] {
+    return laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
+  }
   /** A few pockets more than it has things, because a chest never gets full. */
   const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
   /** What takes no pocket. In the bar it lies there. */
@@ -63,7 +65,7 @@ export function carrying(host: Host) {
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
   const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), keeps: host.keeps(), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
-  function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
+  function tidy(chest: boolean) { if (chest) cells.delete(chestOf()); else cells.delete('bag'); wishes = []; let_(); host.draw(); }
 
   // ---- in hand ----
   let held: (Held & { stack?: Stack }) | null = null, press: { id: number; x: number; y: number; moving: boolean; place: Place | null; again: boolean; wide: number } | null = null;
@@ -138,7 +140,7 @@ export function carrying(host: Host) {
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
     for (const e of hud.querySelectorAll('.shuts, .takes')) e.classList.remove('shuts', 'takes');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
-    document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
+    document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('grabs', !!press?.moving); document.body.classList.toggle('dragging', !!press?.moving);
     if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
     const all = around(), source = elementOf(held.from, held.item);
     source?.classList.add('leaves');

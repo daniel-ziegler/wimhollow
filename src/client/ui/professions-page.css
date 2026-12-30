@@ -42,6 +42,13 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 #hud#hud #bag .professions .picks { margin-top: .6rem; }
 #hud#hud #bag .professions .picks h3 { margin-bottom: .3rem; font: 600 1rem/1.2 Fredoka, sans-serif; color: var(--paper); text-shadow: none; }
 #hud#hud #bag .professions .picks > div { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: .5rem; }
+/* Four to pick from stand in two rows. */
+#hud#hud #bag .professions .picks > div:has(> i + .pick + i) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#hud#hud #bag .professions .picks > div:has(> i + .pick + i) > i { display: none; }
+#hud#hud #bag .professions .track:has(li:nth-child(12)) { --dot: 1rem; }
+#hud#hud #bag .professions .track:has(li:nth-child(12)) li.big { --dot: 1.6rem; }
+#hud#hud #bag .professions .track:has(li:nth-child(12)) li.now { --dot: 1.9rem; }
+#hud#hud #bag .professions .track:has(li:nth-child(12)) li:not(.big, .now) b { font-size: 0; }
 #hud#hud #bag .professions .picks > div > i { align-self: center; font: 800 .85rem/1 Nunito, sans-serif; color: var(--t3); }
 #hud#hud #bag .professions .pick { display: grid; grid-template-columns: 2.3rem minmax(0, 1fr); align-items: center; align-content: center; gap: .2rem .6rem; min-width: 0; min-height: 3.9rem; padding: .5rem .65rem; border: 2px solid var(--l-card-rule, #1d1830); border-radius: .9rem; background: var(--l-card, #fff8e6); color: var(--l-card-text, #1d1830); text-align: left; text-shadow: none; }
 #hud#hud #bag .professions .pick > img { position: static; width: 2.3rem; height: 2.3rem; object-fit: contain; }
@@ -172,3 +179,6 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 /* On a phone the switch would cover the buttons for what is in hand. */
 @media (max-width: 760px) { body:has(#bag:not([hidden]) .hint :is(button, .refused)) #rare-switch { display: none; } }
 #hud#hud #bag .gear-top :is(.pockets, .found) > .nothing { grid-column: 1 / -1; }
+
+/* Sixteen levels leave less room for the names of the ranks. */
+#hud#hud #bag .professions .track:has(li:nth-child(12)) small { font-size: .62rem; }

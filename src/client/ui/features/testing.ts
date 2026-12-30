@@ -11,6 +11,9 @@ import { RESET_WORD, RETURN_WORD } from '../../../rules/features/testing';
 import { attemptsList } from './attempts';
 import { speedsList } from './speeds';
 import { HUNTING, huntTry } from './hunt-try';
+import { COMPARES, beforeTry } from './before-try';
+import { CHESTS, chestTry } from './chest-try';
+import { LOOKING, lookTry } from './look-try';
 import { NO_FILL } from '../no-fill';
 import { DEV, side, type App, type StartScreen } from './screen';
 import './testing.css';
@@ -58,6 +61,9 @@ export const testing: StartScreen = app => {
     side().append(b);
   }
   if (HUNTING) return huntTry(app);
+  if (LOOKING) return lookTry(app);
+  if (CHESTS) return chestTry(app);
+  if (COMPARES) return beforeTry();
   if (!DEV) return {};
   const panel = document.createElement('div');
   const button = (text: string, act: () => void) => {

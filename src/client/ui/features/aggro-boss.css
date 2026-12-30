@@ -1,0 +1,12 @@
+/* Beside the name of a boss, over the right end of its health. */
+.aggro-eye { position: absolute; right: .7rem; top: .35rem; width: 3.2rem; color: #fff3c0; }
+.aggro-eye.acts { color: #ff9a3c; }
+.aggro-eye svg { display: block; width: 100%; overflow: visible; }
+.aggro-eye .arrow { animation: aggro-out 1s ease-out infinite; }
+.aggro-eye[data-state="gaining"] .arrow { animation-name: aggro-in; }
+.aggro-eye.turns .arrow { animation-duration: .42s; }
+@keyframes aggro-out { from { transform: translateX(-3px); } to { transform: translateX(4px); } }
+@keyframes aggro-in { from { transform: translateX(4px); } to { transform: translateX(-3px); } }
+@media (prefers-reduced-motion: reduce) { .aggro-eye .arrow { animation: none; } }
+/* A phone has no room for it beside a name in the middle. */
+@media (max-width: 640px) { .aggro-eye { width: 2.6rem; } :is(#toad-bar, #boss-bar):has(.aggro-eye) strong { text-align: left; font-size: .9rem; } }

@@ -87,26 +87,26 @@ it('always comes into a full bar, with one extra space in a full bag that is gon
   const { adventure, ada, canoe } = beside(), step = () => FEATURES.bag.step!(adventure), bar = () => slotsOf(adventure, ada).bar;
   const over = () => spacesUsed(adventure.bag(ada), bar()) - spacesIn(adventure.bag(ada)), stacks = () => listItems(adventure.bag(ada)).filter(([id]) => takesSpace(id) && id !== 'canoe').length;
   const kinds = ITEM_IDS.filter(id => takesSpace(id) && !wearOf(id) && id !== 'canoe');
-  for (const id of kinds.slice(0, 27)) { adventure.give(ada, { [id]: stackOf(id) }); step(); }
+  for (const id of kinds.slice(0, 23)) { adventure.give(ada, { [id]: stackOf(id) }); step(); }
   const full = { ...adventure.bag(ada) }, put = () => adventure.receive(ada, { t: 'useItem', item: 'canoe', x: canoe()?.x ?? ada.x, z: canoe()?.z ?? ada.z });
-  expect([stacks(), over(), bar().includes(null)]).toEqual([27, 0, false]);
+  expect([stacks(), over(), bar().includes(null)]).toEqual([23, 0, false]);
   // Taken off the sand, with the last slot in hand: that one stays.
-  const last = bar()[8]!;
-  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 8 } });
+  const last = bar()[4]!;
+  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 4 } });
   adventure.change(canoe()!, { afloat: false });
   adventure.receive(ada, { t: 'use', id: canoe()!.id }); step();
-  expect(bar()[7]).toBe('canoe'); expect(bar()[8]).toBe(last);
+  expect(bar()[3]).toBe('canoe'); expect(bar()[4]).toBe(last);
   expect(adventure.bag(ada)).toEqual({ ...full, canoe: 1 }); expect(over()).toBe(1);
   // It is still so when they come back, and nothing more fits.
   adventure.left(ada); adventure.joined(ada);
   expect(over()).toBe(1);
-  adventure.give(ada, { [kinds[27]!]: 1 }); step();
-  expect(stacks()).toBe(27);
+  adventure.give(ada, { [kinds[23]!]: 1 }); step();
+  expect(stacks()).toBe(23);
   // There is no slot below for it, so it stays in the bar, and still nothing more fits.
-  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { slot: 7, item: null } }); step();
-  expect(over()).toBe(1); expect(bar()[7]).toBe('canoe'); expect(bar()).not.toContain(null);
-  adventure.give(ada, { [kinds[27]!]: 1 }); step();
-  expect(stacks()).toBe(27);
+  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { slot: 3, item: null } }); step();
+  expect(over()).toBe(1); expect(bar()[3]).toBe('canoe'); expect(bar()).not.toContain(null);
+  adventure.give(ada, { [kinds[23]!]: 1 }); step();
+  expect(stacks()).toBe(23);
   // Back into the bar, onto the river, and all is as before.
   adventure.take(ada, { canoe: 1 }); step(); adventure.give(ada, { canoe: 1 }); step();
   expect(over()).toBe(1);

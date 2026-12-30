@@ -1,7 +1,15 @@
 /* Each number hangs on a point over an enemy's head, which the view keeps in its place on the screen. */
+/* A lighter cut of the game's letters, only for these numbers. */
+@font-face { font-family: "Fredoka"; font-weight: 500; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-500-normal.woff2") format("woff2"); }
 .damage { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .damage b { --ink: #1d1830; position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 1.05rem/1 Nunito, sans-serif; transform: translate(-50%, -50%); }
 .damage .soft { text-shadow: 0 0 3px var(--ink), 0 0 3px var(--ink), 0 1px 3px var(--ink); }
 .damage .round { font-family: Fredoka, Nunito, sans-serif; font-weight: 600; -webkit-text-stroke: .15em var(--ink); paint-order: stroke fill; }
 /* Big ones have a line as thin as the others, not one that grows with them. */
 .damage .round.strong { -webkit-text-stroke-width: .09em; }
+/* Where it comes from: a sign before the number, and one stroke below an ability's. */
+.damage b > svg:not(.stroke) { width: .95em; height: .95em; margin-right: .12em; vertical-align: -.13em; overflow: visible; -webkit-text-stroke: 0; }
+.damage .stroke { position: absolute; left: -12%; top: 82%; width: 124%; height: .34em; overflow: visible; }
+/* A dark edge below gives them some weight on bright grass. */
+.damage .from { text-shadow: 0 .07em 0 var(--ink); }
+.damage .drawn canvas { display: block; }

@@ -1,0 +1,74 @@
+# What makes a good effect
+
+Read this before you make or change any effect: a hit, a buff, a warning, something that a button does. These are the principles. `looks.md` has the art style, `makings.md` how effects of a fight are put together from parts, and `tuning.md` how to give one sliders.
+
+**First say in one sentence what happens, and draw that.** "Energy runs out of the pendant into your body and makes you stronger" is an effect. "A circle and some sparks" is a sign that something happened. If you could swap the effect with that of another ability and nobody would notice, begin again.
+
+## Where it is
+
+- **On whoever it is about.** What makes a person stronger shows on their body, and what hurts an enemy shows on that enemy. A ring on the ground says "this area", so use one only when the area matters: a warning, a reach, a place to stand in.
+- **It has a source and goes somewhere.** From the pendant over the body into the weapon. From the shield over the head into the person.
+- **It works on the material** and doesn't lie over it: metal glows, thistle burns, cloth catches the light at its edge.
+- **No words where a picture will do.** Numbers are for amounts.
+
+## When it is
+
+- **Three parts:** it gathers (60 to 120 ms), it happens (80 to 200 ms, the brightest moment), it settles (200 to 500 ms). The body moves along with it. What the player pressed starts in the first picture, also while it gathers.
+- **What lasts is much quieter than how it began**, about half as strong or less, and it ends by fading for 300 to 500 ms. The question for it is "can I see it when I look?", not "do I notice it all the time?".
+- **Once is enough.** Something that is there already and is given again goes on. It doesn't begin again.
+
+## How much
+
+In a fight, people look for these, in this order: attacks they must avoid, themselves, their own hits, then everything else. An effect may not be louder than what stands before it.
+
+- **Your own hits are the loudest.** Those of others are about two thirds as large (`OTHERS` in `hit-looks.ts`).
+- **What people read stands still.** Health bars, names and signs don't bounce or shake. A bar lights up for a moment when it loses something, and that is all.
+- **Large bodies move less.** A small imp is thrown about, and a giant only flinches (`softFor` in `view/features/reacts.ts`). Weight is what makes them feel large.
+- **Many hits are not many times the movement.** Quick blows after each other don't start the flinch or the white flash over.
+- **Several effects on one body share it** (`SHARES` in `pack/worn.ts`). Four elements may not be four times as busy.
+- **An effect that stays on a body leaves most of it bare**, and the face always, so that people see who it is and what it is about to do. A thin edge and something small now and then are enough. Sparks all over a body were too much.
+- **A few clear shapes** in place of many small ones. Take pieces away until it no longer says what it should, and put the last one back.
+
+## What is thrown or shot comes out of the movement
+
+Tobias has said this many times, and it holds for everything that leaves a hand, a weapon or an enemy: the swing throws it. It is never a swing, and then a separate thing.
+
+- **It is there before it leaves.** It gathers or lies in the hand, on the tip or in the wind of the blade, and leaves from exactly there.
+- **It leaves at the fastest moment**, in the middle of the swing and not at its end. No gap, no second start, nothing that appears in front of the body. Draw it from the swing in this browser, and don't wait for the server's answer, which comes some 50 ms later.
+- **It goes with the grain.** Its curve, its streaks and its spin run the way the arm went. A sweep from right to left throws something that bends and streams from right to left, and the next swing, from the other side, the mirror image. A stab throws something long and straight.
+- **As fast as the tip at first**, and it doesn't jump in size as it lets go.
+- **The body follows through** in the same direction.
+
+Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
+
+## The element itself, not a shape in its color
+
+The most common mistake, and people have said so many times: a crescent, a ball or a star is drawn once, painted orange for fire and green for Life, and pushed across the land. It looks like something a child drew in a paint program and pasted on.
+
+- **Ask what the real thing would do there, and draw that.** Fire burns, and its tongues stream back. Lightning finds its way over the ground in a jagged line. Life makes a meadow spring up. Wind takes leaves along. Shadow creeps in long arms. Radiance falls from above.
+- **It happens where it is, and the front runs through it.** A plant grows out of its own spot and stays there while the next ones come up. Nothing finished slides over the ground.
+- **Each element needs a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors. But it stays the weapon's own attack: a wind blast is a wind blast with any element, which burns, runs or grows along its air.
+- **The world answers.** Grass bends, the ground lights up, leaves fly.
+- **It is never the same picture twice**, neither from one moment to the next nor from one shot to the next.
+
+The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
+
+## How it is drawn
+
+- **Flat colors in two or three clean steps**, from a dark edge to a light middle. No soft glow, no blur, no gradients. Thin ink lines on what is solid, such as a sign over the head.
+- **No trails of stars or loose glitter** behind or around anything.
+- **Nothing is cut off** at the edge of its shape (`npm run cut-off`).
+- **Colors mean something:** green helps and protects, yellow is a Rush, blue is a Surge, red on the ground is danger. Each element has its own in `pack/look.ts`. Light green over a red coat turns to mud, so put the color at the edge and only something pale on the inside.
+- **It has to be told apart without its color too**, by its shape or by how it moves.
+
+## Light on a person's body
+
+`view/body-light.ts` does that for everything that makes a person stronger. Call `lightUp(who)` and set how much there is of it in each picture. Its paint is `inkBody` in `view/ink.ts`, which stays inside the shape of the body and leaves the face clear. `power` is energy from the pendant (Shift, `features/release.ts`) and `guard` is protection (`features/healing.ts`), which also has a coating around the whole figure (`inkCoat` in `view/ink.ts`). An edge around somebody goes outside their ink line and never on the inside of it: a rim worked out from which way the cloth faces breaks into dots as they turn, with the dark line still around it. Something new of this kind goes there and not around the person.
+
+## Before you call it done
+
+1. Take pictures of it at exact moments beside each other (`scripts/film.mjs`), next to how it was before. Each picture should show clearly which part of it this is.
+2. Look at it in the middle of a fight with several people and several elements, and not only alone on the meadow.
+3. Look at it by day, at night, and as small as on a phone.
+4. Compare it with the pictures of the art style: does it look as if the same person drew it?
+5. People who ask their device for less movement get the light without the movement of the body.

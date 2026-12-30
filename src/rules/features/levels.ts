@@ -96,6 +96,13 @@ const waited = new WeakSet<Player>();
 const tell = (adventure: Adventure, player: Player, { xp, used }: Mine, gain?: number) => adventure.news('levels', { xp, used: [...used], ...(gain && { gain }), ...(isLater(adventure, player) && { later: true as const }) } satisfies LevelNews, player);
 
 export const levelOf = (adventure: Adventure, player: Player): number => levelWith(mineOf(adventure, adventure.key(player)).used);
+/** For pages made for trying: they are at least at this level, without any shrine. */
+export function lift(adventure: Adventure, player: Player, level: number) {
+  const mine = mineOf(adventure, adventure.key(player));
+  while (levelWith(mine.used) < Math.min(level, MOST_LEVEL)) mine.used.push(`lifted${mine.used.length}`);
+  mine.xp = Math.max(mine.xp, xpUpTo(levelWith(mine.used)));
+  tell(adventure, player, mine);
+}
 /** How many pockets someone's board has: 2 to begin with, and one more for each level. */
 export const pocketsOf = (adventure: Adventure, player: Player): number => 1 + levelOf(adventure, player);
 /** Whether someone has the XP for their next level, and a shrine left for it. */
@@ -144,6 +151,13 @@ export function madeMove(adventure: Adventure, player: Player, puzzle: Thing): v
 export function solvedBefore(adventure: Adventure, puzzle: Thing): void { allOf(adventure).puzzles.delete(puzzle.id); }
 /** What solving a puzzle gives someone who goes by themselves. */
 export const solvedAlone = (adventure: Adventure, player: Player, puzzle: Thing) => gainXp(adventure, player, puzzleXp(puzzle, XP.solved), 'puzzle');
+
+/** For pages where a level-up is tried: they are at this level, with all the XP for the next, and have used no shrine that still stands. */
+export function readyAt(adventure: Adventure, player: Player, level: number): void {
+  const key = adventure.key(player), used = Array.from({ length: level - 1 }, (_, i) => `before${i}`), xp = xpUpTo(level + 1) + 10;
+  allOf(adventure).people.set(key, { xp, used, saved: xp, savedAt: adventure.now });
+  tell(adventure, player, mineOf(adventure, key));
+}
 
 const nameOf = (shrine: Thing) => String(shrine.state.name);
 /** Works for every thing that has `solved` in its state, so new puzzles need nothing. */

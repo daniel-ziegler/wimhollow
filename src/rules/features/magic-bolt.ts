@@ -12,6 +12,7 @@ import { heal } from './healing';
 import { wrap, type Imp } from './imps';
 import { soak } from './stacks';
 import { tellTier } from './tier-news';
+import { dealsAs } from './sources';
 
 /** Two numbers: for a quick press, and for a full charge. Distances in tiles. */
 type Grows = readonly [quick: number, full: number];
@@ -96,7 +97,7 @@ const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, 
 /** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Any other element on the staff leaves one, with the first. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
 function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false, stacks = Infinity } = {}) {
   const { by: player, heard, piece } = press, damage = round(press.damage * part), move = heard.size ? 0 : LAST;
-  if (soft) harm(adventure, player, who, damage); else zap(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
+  if (soft) dealsAs('ability', () => { harm(adventure, player, who, damage); }); else zap(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
   const has = press.stacks.get(who) ?? 0; press.stacks.set(who, has + 1);
   if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements.slice(0, 1), [{ who, damage }]); return; }
   heard.add(who);

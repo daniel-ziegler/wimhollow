@@ -37,3 +37,6 @@ html[data-look] {
 @media (max-width: 660px) { #hud.unfolds .slot.fresh { margin-bottom: calc(var(--up) + 1.5rem); } }
 /* A tooltip beside the rows is more important than the switches for trying looks. */
 body:has(#hud.unfolds) #rare-switch { z-index: 29; }
+/* How many in this slot are boosted, on a small golden star at its upper left. */
+.slot .better { position: absolute; left: 3%; top: 2%; z-index: 2; display: grid; place-items: center; width: 42%; height: 42%; font-size: .72em; line-height: 1; color: #4b2c07; -webkit-text-stroke: 0; text-shadow: none; pointer-events: none; }
+.slot .better::before { content: ''; position: absolute; inset: 0; z-index: -1; background: #ffd76a; clip-path: polygon(50% 0, 63% 25%, 92% 17%, 79% 44%, 100% 62%, 72% 68%, 70% 98%, 50% 77%, 30% 98%, 28% 68%, 0 62%, 21% 44%, 8% 17%, 37% 25%); filter: drop-shadow(0 1px 0 #7a4a12); }

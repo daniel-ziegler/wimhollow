@@ -16,10 +16,12 @@ import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second.
- * bow: how far to the side it curves at the most, out on the side of the hand that throws and back on the other. caught: this close it is back in the hand. lost: this far away it is back at once. */
-export const THROW = { wait: 500, far: 6, out: 17, home: 13, bow: 0.6, wide: 0.6, caught: 0.6, lost: 20 };
+ * bow: how far to the side it curves at the most, out on the side of the hand that throws and back on the other. hits: so many small hits everyone gets that it passes, and again on its way back, one after the other so that each can be seen. more: so many come on top with twice the attack speed, see cutsOf. They are for whatever works with each hit, such as stacks, and do little by themselves. caught: this close it is back in the hand. lost: this far away it is back at once. */
+export const THROW = { wait: 500, far: 6, out: 26, home: 21, bow: 0.6, wide: 0.6, hits: 2, more: 4, caught: 0.6, lost: 20 };
+/** How many hits everyone gets in one pass. Every 25% of attack speed is one more. */
+export const cutsOf = (quick: number) => Math.max(1, Math.min(8, Math.round(THROW.hits + THROW.more * (quick - 1))));
 /** How fast it goes now, in tiles for each second: slower and slower toward the far end, and faster again on its way home, so that it turns around softly. left: how far it still goes out. home: for how many milliseconds it has been on its way back, or null. */
-export const throwPace = (left: number, home: number | null) => (home === null ? THROW.out * (0.16 + 0.84 * clamp(left / 2.6) ** 0.7) : THROW.home * (0.12 + 0.88 * clamp(home / 260)));
+export const throwPace = (left: number, home: number | null) => (home === null ? THROW.out * (0.16 + 0.84 * clamp(left / 2.6) ** 0.7) : THROW.home * (0.12 + 0.88 * clamp(home / 180)));
 /** Where a thrown sickle is. x, z: on the straight way out and home, and at: where it really is, in a slight curve beside that. far: how long the way is that it is on. home: for how many milliseconds it has been on its way back, or null. way: which way it goes. */
 export interface Hurled { x: number; z: number; at: { x: number; z: number }; dir: number; way: number; left: number; far: number; home: number | null }
 export const hurled = (x: number, z: number, dir: number, far: number): Hurled => ({ x, z, at: { x, z }, dir, way: dir, left: far, far, home: null });
@@ -67,13 +69,17 @@ export type RightNews =
   | { t: 'out'; by: number; x: number; z: number; dir: number; element: Element | null }
   | { t: 'home'; by: number; x: number; z: number }
   | { t: 'caught'; by: number }
+  /** One of its hits, the `nth` of `of` in this pass, on an enemy that stands here. The browser shows those that it sees coming by itself. */
+  | { t: 'cut'; by: number; /** 0 for a boss. */ id: number; x: number; z: number; dir: number; nth: number; of: number }
   | { t: 'charge'; by: number; on: boolean };
 const tell = (adventure: Adventure, news: RightNews) => adventure.news('rightClicks', news as unknown as Note);
 
+/** Tiny hits that somebody still gets from a sickle that is passing. */
+interface Cuts { by: Player; who: Imp | Foe; piece: SlotBuild; dir: number; left: number; of: number; /** Not one of this pass yet. */ fresh: boolean; /** Its first hit counts as the end of a combo. */ last: boolean; push: number }
 interface Thrown { by: Player; piece: SlotBuild; flies: Hurled; hit: Set<Imp | Foe>; struck: boolean }
-interface State { thrown: Map<Player, Thrown>; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
+interface State { thrown: Map<Player, Thrown>; cuts: Cuts[]; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
-const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { thrown: new Map(), holding: new Map(), jumps: new Map() }).get(adventure)!;
+const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { thrown: new Map(), cuts: [], holding: new Map(), jumps: new Map() }).get(adventure)!;
 const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
 const wideOf = (who: Imp | Foe) => ('radius' in who ? who.radius : 0.3);
 /** A right click counts as the last blow of the combo, once for each press. */
@@ -97,24 +103,45 @@ function back(adventure: Adventure, one: Thrown) {
   if (stateOf(adventure).thrown.delete(one.by)) tell(adventure, { t: 'caught', by: one.by.id });
   EMPTY_HANDED.delete(one.by);
 }
-function fly(adventure: Adventure, one: Thrown) {
-  const { by, piece, flies } = one, { at } = flies;
-  if (isDown(adventure, by) || gap(at, by) > THROW.lost || weaponOf(wornBy(adventure, by)) !== 'harvest_sickle') { back(adventure, one); return; }
-  const turned = flyOn(flies, by, 50, (x, z) => adventure.land.stopsShot(x, z, 0.05)), out = flies.home === null || turned, dir = out ? flies.dir : flies.way;
-  const damage = tenth(WEAPONS.harvest_sickle.special.damage * might(adventure, by, piece)), wide = THROW.wide * piece.bigger;
-  for (const who of enemiesNear(adventure, at, wide + 2)) {
-    if (one.hit.has(who) || gap(at, who) - wideOf(who) > wide) continue;
-    one.hit.add(who);
-    const first = !one.struck, { stagger, push } = WEAPONS.harvest_sickle.special; one.struck = true;
-    zap(adventure, by, who, dir, { damage, stagger, push: out ? push : 0, still: true });
-    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: first ? lastOf('harvest_sickle') : 0 });
-    if (first) for (const heard of SWUNG) heard(adventure, { player: by, damage, dir, move: lastOf('harvest_sickle') });
+const cutOf = (adventure: Adventure, by: Player, piece: SlotBuild) => round(WEAPONS.harvest_sickle.special.damage * might(adventure, by, piece));
+/** Its hits land one after another while it goes through somebody. Only the first of a pass pushes and staggers, or nobody could do anything while it hits them. */
+function cut(adventure: Adventure, one: Cuts) {
+  const { by, who, piece, dir } = one, { stagger } = WEAPONS.harvest_sickle.special;
+  for (let i = Math.ceil(one.of / 3); i > 0 && one.left > 0; i--) {
+    if (!enemiesNear(adventure, who, 0.1).includes(who)) { one.left = 0; return; }
+    const damage = cutOf(adventure, by, piece); one.left--;
+    tell(adventure, { t: 'cut', by: by.id, id: 'row' in who ? who.id : 0, x: round(who.x), z: round(who.z), dir: round(dir), nth: one.of - one.left - 1, of: one.of });
+    zap(adventure, by, who, dir, { damage, stagger: one.fresh ? stagger : 0, push: one.fresh ? one.push : 0, still: true, ...(!one.fresh && { light: 'light' as const }) });
+    // Nobody loses patience over the tiny ones: a pass counts as one hit for that.
+    if (!one.fresh && 'row' in who && who.row > 0) who.row--;
+    one.fresh = false;
+    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: one.last ? lastOf('harvest_sickle') : 0, apart: true }); one.last = false;
   }
-  if (turned) {
-    // It turns without having met anyone, which counts as a swing all the same, as for every other right click.
-    if (!one.struck) for (const heard of SWUNG) heard(adventure, { player: by, damage, dir: flies.dir, move: lastOf('harvest_sickle') });
-    one.hit.clear(); one.struck = true; tell(adventure, { t: 'home', by: by.id, x: round(at.x), z: round(at.z) });
-  } else if (flies.home !== null && gap(flies, by) <= THROW.caught) back(adventure, one);
+}
+/** What it touches where it is now. */
+function meets(adventure: Adventure, one: Thrown, out: boolean) {
+  const { by, piece, flies } = one, dir = out ? flies.dir : flies.way, wide = THROW.wide * piece.bigger;
+  for (const who of enemiesNear(adventure, flies.at, wide + 2)) {
+    if (one.hit.has(who) || gap(flies.at, who) - wideOf(who) > wide) continue;
+    one.hit.add(who);
+    const first = !one.struck, of = cutsOf(piece.quicker); one.struck = true;
+    stateOf(adventure).cuts.push({ by, who, piece, dir, left: of, of, fresh: true, last: first, push: out ? WEAPONS.harvest_sickle.special.push : 0 });
+    if (first) for (const heard of SWUNG) heard(adventure, { player: by, damage: cutOf(adventure, by, piece), dir, move: lastOf('harvest_sickle') });
+  }
+}
+function fly(adventure: Adventure, one: Thrown) {
+  const { by, piece, flies } = one;
+  if (isDown(adventure, by) || gap(flies.at, by) > THROW.lost || weaponOf(wornBy(adventure, by)) !== 'harvest_sickle') { back(adventure, one); return; }
+  // It goes more than a tile in one step of the world, so it looks around a few times on the way.
+  for (let i = 0; i < 5; i++) {
+    const turned = flyOn(flies, by, 10, (x, z) => adventure.land.stopsShot(x, z, 0.05));
+    meets(adventure, one, flies.home === null || turned);
+    if (turned) {
+      // It turns without having met anyone, which counts as a swing all the same, as for every other right click.
+      if (!one.struck) for (const heard of SWUNG) heard(adventure, { player: by, damage: cutOf(adventure, by, piece), dir: flies.dir, move: lastOf('harvest_sickle') });
+      one.hit.clear(); one.struck = true; tell(adventure, { t: 'home', by: by.id, x: round(flies.at.x), z: round(flies.at.z) });
+    } else if (flies.home !== null && gap(flies, by) <= THROW.caught) { back(adventure, one); return; }
+  }
 }
 
 // ---- What is held to charge it ----
@@ -172,7 +199,7 @@ SWUNG.push((adventure, { player }) => { if (adventure.now - (stateOf(adventure).
 
 export const rightClicks: Feature = {
   gear: true,
-  left(adventure, player) { const { thrown, holding, jumps } = stateOf(adventure); thrown.delete(player); holding.delete(player); jumps.delete(player); EMPTY_HANDED.delete(player); },
+  left(adventure, player) { const state = stateOf(adventure), { thrown, holding, jumps } = state; state.cuts = state.cuts.filter(c => c.by !== player); thrown.delete(player); holding.delete(player); jumps.delete(player); EMPTY_HANDED.delete(player); },
   /** They began to hold the button, or gave it up. cut: that ended a swing. far: how far they are about to jump. The press itself comes right after this. */
   ask(adventure, player, { hold, cut, far }) {
     const { holding, jumps } = stateOf(adventure);
@@ -185,8 +212,10 @@ export const rightClicks: Feature = {
     tell(adventure, { t: 'charge', by: player.id, on: true });
   },
   step(adventure) {
-    const { thrown, holding } = stateOf(adventure);
+    const state = stateOf(adventure), { thrown, holding } = state;
     for (const one of [...thrown.values()]) fly(adventure, one);
+    for (const one of state.cuts) cut(adventure, one);
+    state.cuts = state.cuts.filter(c => c.left > 0);
     for (const player of [...holding.keys()]) if (!holds(adventure, player)) letGo(adventure, player);
   },
 };

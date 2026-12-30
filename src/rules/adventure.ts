@@ -9,7 +9,8 @@ import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, isRecipeId, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
+import { isGathering } from './gathers';
+import { holds, isRecipeId, isRecipeOnTrial, listItems, nextOf, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -154,6 +155,7 @@ export class Adventure {
   knew(recipe: RecipeId) { return this.recipes.has(recipe); }
   /** Teaches the group, which is everyone but those who still go along the longer first trail by themselves. by: whose find it was, if it wasn't everyone's, so that only they get the big card. Returns false if they knew it already. */
   learn(recipe: RecipeId, by: readonly Player[] = []): boolean {
+    if (!this.has(recipe)) return false;
     if (this.isOwn(recipe)) {
       const keys = new Set([...this.known, ...[...this.players.values()].map(p => this.key(p))]);
       return [...keys].filter(key => !isKeyOnOwn(this, key) && this.learnOwn(key, recipe, by)).length > 0;
@@ -166,6 +168,8 @@ export class Adventure {
   }
   /** For a message to this person about something that these found: whose find it was, or nothing if it is their own or nobody's. */
   finderFor(player: Player, by: readonly Player[]): { by?: number } { return by.length && !by.includes(player) ? { by: by[0]!.id } : {}; }
+  /** Some recipes are only there where gathering is on trial. */
+  private has(recipe: RecipeId): boolean { return !isRecipeOnTrial(recipe) || isGathering(this); }
   private hasNew(recipe: RecipeId): boolean {
     if (this.recipes.has(recipe)) return false;
     this.recipes.add(recipe);
@@ -190,6 +194,7 @@ export class Adventure {
   hasLearned(player: Player, recipe: RecipeId) { return isOnOwn(this, player) || this.isOwn(recipe) ? this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe) : this.knows(recipe) || (isEachOwn(this) && this.ownRecipes(this.key(player)).includes(recipe) && !isPast(recipe)); }
   /** Teaches this person alone while they go by themselves, where everyone's puzzles are their own (`isEachOwn`), and always with patches. Otherwise the group. */
   learnFor(player: Player, recipe: RecipeId): boolean {
+    if (!this.has(recipe)) return false;
     if (!isOnOwn(this, player) && (!isEachOwn(this) || this.isOwn(recipe))) return this.isOwn(recipe) ? this.learnOwn(this.key(player), recipe) : this.learn(recipe, [player]);
     if (this.hasLearned(player, recipe)) return false;
     this.keepOwn(this.key(player), [recipe]);
@@ -318,7 +323,7 @@ export class Adventure {
         break;
       }
       case 'useItem': {
-        const { item, x, z } = message;
+        const { x, z } = message, item = this.bag(player)[message.item] ? message.item : nextOf(this.bag(player), message.item);
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }

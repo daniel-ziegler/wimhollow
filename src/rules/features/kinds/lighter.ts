@@ -1,6 +1,8 @@
 // New versions that are only touched up, because people like these four as they are: the thistle imp, the Totterstack, the Whirligill and the Bellstilt.
 // Each keeps its look, its name and its attacks, and gets one more thing that people can use against it.
+import { follow } from './aim';
 import { BELLSTILT_KIND, stilted } from './bellstilt';
+import { closesIn, leapsOn } from './closers';
 import { IMP } from './imp';
 import { inFan, isHeavy, QUICK, type Kind } from './kind';
 import { moreOf } from './more';
@@ -22,6 +24,9 @@ export const NEW_IMP: Kind = Object.defineProperties({
   ...IMP, form: 0,
   think(imp, step) {
     const { t, who, goal, slow, set, to, far } = step, { memory } = imp;
+    follow(imp, who);
+    // It lands with its blade first, and goes on fighting from there.
+    if (closesIn(imp, step, { damage: IMPS.damage, push: 0.5, lands: true, done: () => { set(memory.leapt ? 'tired' : 'chase'); memory.leapt = 0; } })) return true;
     if (imp.state !== 'peek' && imp.state !== 'slash') imp.form = 0;
     // In a raid it jumps at walls and plants, as every imp did.
     if (imp.state === 'wind' ? imp.barrier !== null || (!who && goal !== null) : imp.state !== 'peek' && imp.state !== 'slash') return false;
@@ -33,7 +38,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
         for (const p of step.adventure.players.values()) if (inFan(from, imp.dir, fan, p) && step.may(p) && step.sees(p)) step.hurt(p, IMPS.damage, memory.cuts === SLASHES + moreOf('imp', imp.rank) ? 1 : 0.3);
       }
       if (t < IMPS.cut) return true;
-      if (memory.cuts! >= SLASHES + moreOf('imp', imp.rank) || !who) set('tired'); else { imp.form = memory.cuts! % 2 ? SECOND : THIRD; set('peek'); }
+      if (memory.cuts! >= SLASHES + moreOf('imp', imp.rank) || !who) { if (!leapsOn(imp, step)) set('tired'); } else { imp.form = memory.cuts! % 2 ? SECOND : THIRD; set('peek'); }
       return true;
     }
     if (!who) { set('chase'); return true; }

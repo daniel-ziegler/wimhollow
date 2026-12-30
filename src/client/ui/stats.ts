@@ -13,7 +13,8 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
-import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { trial } from '../skills';
+import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
 import { aboutRight, rightKnown } from './right-known';
 import { RATE } from './rate';
@@ -102,7 +103,9 @@ RATE.bends = () => made()?.bends ?? [];
 export const pieceNow = (item: ItemId): SlotBuild | null => { const { wear } = itemInfo(item), piece = wear ? made()?.slots[wear] : null; return piece?.item === item ? piece : null; };
 const changed = (piece: SlotBuild | null) => !!piece && JSON.stringify(numbersOf(piece)) !== JSON.stringify(numbersOf(plain(piece.item)));
 /** Whether you have a needle. Without one, nothing says a word about the board. */
-export const sews = () => (who()?.bag.needle ?? 0) > 0;
+export const sews = () => SEWS.always || (who()?.bag.needle ?? 0) > 0;
+/** For a page about patches where nobody has a bag. */
+export const SEWS = { always: false };
 
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
@@ -128,7 +131,7 @@ export function statTable(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => !isPast(id) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
   // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);

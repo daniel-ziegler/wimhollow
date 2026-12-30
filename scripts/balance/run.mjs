@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const what = process.argv.includes('--farm') ? 'farm.ts' : process.argv.includes('--groups') ? 'groups.ts' : process.argv.includes('--strongholds') ? 'strongholds.ts' : process.argv.includes('--camps') ? 'camps.ts' : process.argv.includes('--tiers') ? 'tiers.ts' : process.argv.includes('--patchwork') ? 'boards.ts' : 'run.ts'; process.argv = process.argv.filter(a => a !== '--farm' && a !== '--groups' && a !== '--strongholds' && a !== '--camps' && a !== '--tiers' && a !== '--patchwork');
+const KINDS = { league: 'league', read: 'league-read', roster: 'roster-make', pick: 'roster-pick', allies: 'allies', gains: 'gains', farm: 'farm', professions: 'professions', strongholds: 'strongholds', isles: 'isles', builds: 'builds-run', elements: 'elements', combos: 'combos', groups: 'groups', mantis: 'mantis', wartlock: 'wartlock', camps: 'camps', tiers: 'tiers', elites: 'elites', stuns: 'stuns', patchwork: 'boards' };
+const asked = Object.keys(KINDS).find(kind => process.argv.includes(`--${kind}`)), what = `${asked ? KINDS[asked] : 'run'}.ts`; process.argv = process.argv.filter(a => a !== `--${asked}`);
 const folder = mkdtempSync(join(tmpdir(), 'balance-')), file = join(folder, 'run.mjs');
 try {
   await build({ input: fileURLToPath(new URL(what, import.meta.url)), platform: 'node', logLevel: 'silent', output: { file, format: 'esm' } });

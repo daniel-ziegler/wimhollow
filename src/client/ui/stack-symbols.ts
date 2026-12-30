@@ -34,6 +34,12 @@ function levelsOf(element: Element, most: number): readonly number[] {
   return made;
 }
 
+/** Only the shape, full and with its line, for beside a number. */
+export function plainSymbol(element: Element, color: string): string {
+  const { d, wide } = SHAPES[element], shape = (paint: string, around: number) => (wide ? `<path d="${d}" fill="none" stroke="${paint}" stroke-width="${wide + 2 * around}"/>` : `<path d="${d}" fill="${paint}" stroke="${paint}" stroke-width="${2 * around}"/>`);
+  return `<svg viewBox="-3 -3 30 30" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${shape(INK, 2.2)}${shape(color, 0)}</svg>`;
+}
+
 let ids = 0;
 /** color: of what is filled. light: of the rim that a full one gets. */
 export function stackSymbol(element: Element, many: number, most: number, color: string, light: string): string {

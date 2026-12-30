@@ -2,9 +2,10 @@
 //
 // For other features: contents(), putIn() and takeOut(). They save and tell everyone. If you take a chest down, call
 // takeOut() first, or what is inside is lost.
+import { endOuting } from './found';
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, versionsOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -73,10 +74,9 @@ function landing({ land, things }: Adventure, player: Player, x: number, z: numb
 }
 /** Puts all that someone has of an item on the ground, or up to `most`, in one pile that anyone can take. False if they have none. */
 export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number, most = Infinity): boolean {
-  const count = Math.min(most, adventure.bag(player)[item] ?? 0);
-  if (count < 1 || !adventure.take(player, { [item]: count })) return false;
-  const spot = landing(adventure, player, x, z);
-  adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+  const items = outOf(adventure.bag(player), item, most);
+  if (!listItems(items).length || !adventure.take(player, items)) return false;
+  for (const [id, count] of listItems(items)) { const spot = landing(adventure, player, x, z); adventure.add('loot', spot.x, spot.z, { item: id, count, placed: true }); }
   return true;
 }
 const FULL = 'Your inventory is full. Put things in a storage chest, or drop some.';
@@ -112,7 +112,7 @@ export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
 export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => Number(chest.state[item]) > 0 && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
+  Object.fromEntries(listItems(bag).filter(([item]) => versionsOf(item).some(id => Number(chest.state[id]) > 0) && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
@@ -125,10 +125,11 @@ function warn(adventure: Adventure, player: Player, before: number) {
 function store(adventure: Adventure, player: Player, chest: Thing, items: Items, from?: unknown) {
   const before = stored(chest);
   for (const [item, count] of listItems(items)) {
-    const some = Math.min(count, adventure.bag(player)[item] ?? 0);
+    const out = outOf(adventure.bag(player), item, count), some = listItems(out).reduce((sum, [, n]) => sum + n, 0);
     if (some < 1 || !canStore(item)) continue;
-    partWith(adventure, player, item, some, from, () => adventure.take(player, { [item]: some }) && (putIn(adventure, chest, item, some), true));
+    partWith(adventure, player, item, some, from, () => { if (!adventure.take(player, out)) return false; for (const [id, n] of listItems(out)) putIn(adventure, chest, id, n); return true; });
   }
+  if (stored(chest) > before) endOuting(adventure, player);
   if (stored(chest) > before) warn(adventure, player, before);
 }
 
@@ -214,9 +215,10 @@ export const storage: Feature = {
       if (!canStore(put)) { adventure.say(player, 'Patches stay in your Patchwork. You can drop one there for a friend.'); return; }
       store(adventure, player, chest, { [put]: count }, from);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
-      const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));
-      if (some > 0) adventure.give(player, { [take]: some });
-      if (some > 0 && bag === true) staysInBag(adventure, player, take);
+      const out = outOf(contents(chest), take, Math.min(count, roomOf(adventure, player, take))), any = listItems(out).length > 0;
+      for (const [id, n] of listItems(out)) takeOut(adventure, chest, id, n);
+      if (any) adventure.give(player, out);
+      if (any && bag === true) staysInBag(adventure, player, take);
     }
   },
 };

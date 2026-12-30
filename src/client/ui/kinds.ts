@@ -12,7 +12,7 @@ import { sews } from './stats';
 import { classOf } from './item-class';
 import { rarityOf } from '../../rules/rare';
 import { gemArt } from './find-rank';
-import { rareNow } from './rare-look';
+import { rareNow } from './rare-now';
 export { isPatch };
 
 export type Kind = 'gear' | 'charm' | 'connector' | 'heart' | 'boss' | 'tool' | 'material';

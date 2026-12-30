@@ -4,14 +4,13 @@
 // up first and fills up first. A slot holds one stack, so an item can have several. What has no slot is in the bag.
 import { takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksOf, wearOf, type ItemId, type Items } from './items';
 
-export const SLOTS = 9;
+/** The hotbar: the first five slots of the inventory. The four places for what people wear stand beside them, so that both together are as wide as a row of nine. It was nine before, see `shorter` in features/bag.ts for what lay in the others. */
+export const SLOTS = 5;
 export type Bar = readonly (ItemId | null)[];
-export let EMPTY_BAR: Bar = Array<null>(SLOTS).fill(null);
+export const EMPTY_BAR: Bar = Array<null>(SLOTS).fill(null);
 /** part: the slots with the started stack of their item. Of an item with none there, it is in the bag, or in its last slot once all of its stacks have one. */
 export interface Slots { bar: Bar; part: readonly number[]; /** The item that each slot is kept for, if any. Nothing else ever lies there, also once that item ran out. Tobias asked for it. */ keeps?: Bar }
-export let NO_SLOTS: Slots = { bar: EMPTY_BAR, part: [] };
-/** Only for trying a bar with fewer slots (features/one-bar-try.ts). Everywhere else it has all of them. */
-export function sizeBar(slots: number) { EMPTY_BAR = Array<null>(slots).fill(null); NO_SLOTS = { bar: EMPTY_BAR, part: [] }; }
+export const NO_SLOTS: Slots = { bar: EMPTY_BAR, part: [] };
 
 type Bag = Readonly<Items>;
 /** The item that a slot waits for: it is kept for that one and empty. */
