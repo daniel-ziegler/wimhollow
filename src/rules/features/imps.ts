@@ -117,8 +117,8 @@ export interface Imp {
   readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
   readonly hitBy: Set<string>;
-  /** Whose first hit it felt without seeing where it came from, see `hides` in food.ts. */
-  grazed?: Set<string>;
+  /** Whose first hit it felt without seeing where it came from, and when, see `hides` in food.ts. */
+  grazed?: Map<string, number>;
   /** Where it was lately, to judge a punch by what that player saw. */
   readonly trail: { at: number; x: number; z: number }[];
 }
@@ -127,9 +127,11 @@ export interface Imp {
  * When an enemy gives up. Each kind's `roam` says how far from its home people can be. Someone who stays within `close` of
  * it is followed `more` tiles further, and there it ends for good: it never sets a foot beyond that. Then it walks home and
  * gets `part` of its health back every `heals`. Whoever hits it can be hit back for `minds`, wherever they stand.
+ * What still burns someone's enemy once they are further away than `lingers`, which no weapon reaches, isn't held against them,
+ * so that nobody who ran away is followed for as long as it burns.
  * One that was sent somewhere, as in a raid, has no leash.
  */
-export const LEASH = { more: 6, close: 3, minds: 3200, heals: 200, part: 0.05, there: 2.5 } as const;
+export const LEASH = { more: 6, close: 3, minds: 3200, lingers: 16, heals: 200, part: 0.05, there: 2.5 } as const;
 /** How much of the Hollow is around a spot, from 0 in the forest to 1: people have left it below `people`, and a kind that `staysInHollow` keeps to where there is more than `enemy`. */
 const HOLLOW_EDGE = { people: 0.5, enemy: 0.8 } as const;
 /** It can give up in these. It ends an attack first. */
@@ -310,11 +312,11 @@ export class Imps {
     if (!dead) { const k = slides(reacts.slide), much = slides(1) / (1 - slides(1)) * (1 - k) / k; imp.vx *= much; imp.vz *= much; }
   }
 
-  /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. Returns whether that was the end of it. */
-  sting(imp: Imp, damage: number): boolean {
+  /** Harm that comes on top of a blow, such as a burn. It pushes nobody and stops nothing. minds: whether it is held against someone. Returns whether that was the end of it. */
+  sting(imp: Imp, damage: number, minds = true): boolean {
+    if (minds) { imp.returning = false; imp.provoked = this.adventure.now; }
     if (kindOf(imp).covered?.(imp)) return false;
     imp.hp = Math.max(0, Math.round((imp.hp - damage) * 10) / 10);
-    imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.hp > 0) return false;
     imp.barrier = null;
     this.set(imp, 'dead');
@@ -528,6 +530,8 @@ export class Imps {
     switch (imp.state) {
       case 'sprout': slow(9); if (t >= own.sprout) this.set(imp, goal ? 'chase' : 'idle'); break;
       case 'idle': {
+        // Whoever harmed it, with whatever and from wherever, or whom it still has a grudge against. Only a blow that pushes wakes it by itself.
+        if (!imp.rests && this.target(imp)) { this.set(imp, 'chase'); break; }
         // It strolls a little, stops, and strolls on, never far from where it grew.
         if (now >= imp.stroll.until) {
           const a = this.adventure.random() * TAU, r = this.adventure.random() * (this.isNight ? NIGHT.strolls : 3);
