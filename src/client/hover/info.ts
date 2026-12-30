@@ -42,8 +42,6 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   netter: 'It knits. Not scarves.',
   mender: 'It smells of camomile tea.',
   drizzlepot: 'It never goes anywhere without water.',
-  sipcap: 'Always thirsty.',
-  coddlehen: 'Have you eaten? Are you warm enough?',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
   clockmane: 'Please don’t make a wish.',

@@ -36,7 +36,7 @@ const CREWS: { readonly [K in ImpKind]: { readonly forest?: Crews; readonly holl
   // Rare ones that live nowhere yet (LAB_ONLY in kinds/index.ts).
   clockmane: {}, huffball: {}, geodeer: {},
   // Nor do the supporters, who are only where a camp or the combat lab calls them.
-  drizzlepot: {}, sipcap: {}, coddlehen: {},
+  drizzlepot: {},
 };
 
 /** Who lives in this home, or null for a pack of its own kind. way: tiles from the start. room: how much there is around it, as `roomAt` says. */
