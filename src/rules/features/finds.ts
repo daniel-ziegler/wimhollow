@@ -19,6 +19,10 @@ import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
 import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
+import { FIND_TEACHES } from '../professions';
+import { found, haulOf, luckOf } from './found';
+import { isGathering } from '../gathers';
+import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
@@ -117,11 +121,13 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
-function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
+function find(adventure: Adventure, player: Player, id: number, look: string, gives: { readonly [I in ItemId]?: number }) {
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * (isGathering(adventure) ? luckOf(adventure, player) : 1) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = haulOf(adventure, player, gives, timesOf(adventure, player, 'cache', id));
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
+  found(adventure, player, 'hideaway', FIND_TEACHES.hideaway);
+  hunted(adventure, player, 'cache', id);
   gainXp(adventure, player, XP.gather, 'gather');
   adventure.news('bag', { got: lucky ?? (Object.keys(gives)[0] as ItemId) }, player);
 }
@@ -141,7 +147,7 @@ export const finds: Feature = {
       if (thing.state.open) return;
       const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
-      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
+      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, thing.id, String(thing.state.look), gives);
       if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);
     },
   },

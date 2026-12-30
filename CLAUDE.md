@@ -29,6 +29,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `makings.md` | How a hit, a trail or anything else of a fight looks: weapons, materials, elements and enemies are described once and mixed by rules |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
+| `league.md` | Nothing: read it before you measure whether builds or camps are balanced |
 | `texts.md` | Anything a tooltip says: items, patches, weapons, states, defined words. Nobody writes tooltips, they are generated from data |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
@@ -233,6 +234,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
+| Gathering as one profession with 16 levels, half the yield, the gatherer's bag, rare trees and two new rocks, all of it only in worlds on trial (`&gather`, `/?test=ten-levels`) | `../gathers.ts` is the switch, `found.ts`, `gather-try.ts`, `../professions.ts` | | `knacks.ts`, `going.ts` |
+| Rare trees, on trial too, three of each kind: the Golden Tree of the meadow, the Moon Tree of the Mushroom Hollow and the Ember Pine of the mountain. Everyone within 14 tiles gets all that one gives. They fade from the first blow, and are off to another place if people are too slow (`/?test=rare-trees`) | `rare-trees.ts` for where they stand and go, `chopping.ts`, `../chopping.ts`, `../rare-tree.ts`, `../fleeting.ts` | drawn by the forest itself (`rares` in `client/view/forest/forest.ts`), their spirits in `client/chopping/spirit.ts` and `trail.ts` | `chopping.ts`, `map-places.ts` |
 | Eating, only in worlds with gear: each plant has a buff of its own, up to three foods work at once, and people can eat at any time (`/?test=buffs`) | `food.ts`, `fed.ts`, numbers in `../food.ts` | `food.ts`, `client/view/food-lights.ts` | `food.ts`, `ui/buff-signs.ts` |
 | The bee of Honey-Glazed Carrots, which helps what grows in planters, only in worlds with gear (`/?test=honey`) | `bee.ts` | `bee.ts` | |
 | What the sausage, egg and cheese that enemies drop do in a fight once cooked, only in worlds with gear (`/?test=larder`) | `larder.ts`, `lure.ts` | `larder.ts` | |

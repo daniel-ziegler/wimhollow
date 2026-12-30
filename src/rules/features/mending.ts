@@ -33,7 +33,7 @@ function makeRoom(adventure: Adventure) {
   const { land } = adventure, inside = (at: { x: number; z: number }) => land.inMarket(at.x, at.z) && !land.hasRoom(at.x, at.z, PLAYER_RADIUS);
   for (const player of adventure.players.values()) if (inside(player)) { const { x, z } = land.nearestFree(player.x, player.z); adventure.moveTo(player, x, z); }
   for (const thing of [...adventure.things.values()]) {
-    if (!/^(wild_|ore_rock|pickup|loot)/.test(thing.kind) || !inside(thing)) continue;
+    if (!/^(wild_|ore_rock|rare_tree|pickup|loot)/.test(thing.kind) || !inside(thing)) continue;
     adventure.remove(thing);
     if (thing.kind === 'loot') { const { x, z } = land.nearestFree(thing.x, thing.z); adventure.add('loot', x, z, thing.state); }
   }

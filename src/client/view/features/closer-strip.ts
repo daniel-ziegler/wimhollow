@@ -14,9 +14,9 @@ export const wayDone = (imp: SeenImp) => clamp(imp.t / flightOf(closerOf(imp.kin
 export function closerStrip(imp: SeenImp): Strip | null {
   if (!closing(imp) || imp.kind === 'imp') return null;
   const C = closerOf(imp.kind)!, { size = 1, reach = 1 } = kindOf(imp).power ?? {}, long = wayIn(imp.form), lands = imp.kind === 'totter', wide = C.wide * reach * (lands ? size : 1), done = wayDone(imp);
-  const at = { long: lands ? 0 : long, wide, ahead: lands ? long : 0, look: C.steers ? 'whirl' as const : 'plain' as const };
+  const at = { long: lands ? 0 : long, wide, ahead: lands ? long : 0, look: imp.kind === 'thistlurk' ? 'whirl' as const : 'plain' as const };
   if (imp.state === 'crouch') return { ...at, fill: clamp(imp.t / (C.wind - 60)), show: clamp(imp.t / 110), aims: true };
-  // One that turns after you takes the ground right in front of it along.
-  if (C.steers) return { ...at, long: Math.min(2.6, 0.6 + long * (1 - done)), fill: 1, show: 1 - done ** 4, aims: true };
-  return { ...at, fill: 1, show: 1 - done ** (lands ? 12 : 3), aims: false };
+  // The whirl and the zap are there at once, so the ground has nothing more to say. Only a jump still has to come down.
+  if (!lands) return null;
+  return { ...at, fill: 1, show: 1 - done ** 12, aims: false };
 }
