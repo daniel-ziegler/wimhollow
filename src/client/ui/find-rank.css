@@ -38,7 +38,7 @@
 .find .rank span { -webkit-text-stroke: .27em #1d1830; paint-order: stroke fill; }
 .find .rank .gem { width: 1.3em; height: 1.3em; }
 
-/* Over the tree or rock where it fell out. */
+/* Over the tree or rock where a friend found it. */
 :is(#chopping, #mining) .found.find { display: grid; justify-items: center; gap: .12em; padding: .7em 1.4em .75em; color: var(--text); font-size: calc(1rem * var(--big)); }
 
 /* A stone on the satchel until you open your bag. */

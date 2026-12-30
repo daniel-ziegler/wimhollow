@@ -505,7 +505,8 @@ export class Chopping implements Scene {
     const look = REVEAL[rarity], { you, people } = this.game;
     this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
     this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
-    this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, to === you ? '' : `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    // A label with its name would cover the light, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
+    if (to !== you) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
     this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
   }
   /** What is still up there goes into the bag. */

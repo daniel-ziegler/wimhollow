@@ -26,7 +26,7 @@ export class Panel {
     struck.replaceChildren('Chipped', el('small', '', 'Too many bad blows')); struck.className = 'struck chipped'; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 80)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now() + 700;
   }
-  /** A rare find, for this long. */
+  /** A friend's rare find, for this long. */
   tell(name: string, over: string, look: 'rare' | 'epic', at: Spot, stays: number, under: string) {
     const { found } = this;
     found.innerHTML = foundLabel(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
