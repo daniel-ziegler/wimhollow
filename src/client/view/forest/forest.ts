@@ -420,8 +420,6 @@ export class ForestView implements LandView {
     for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) { const chunk = this.chunks.get(this.key(a, b)); if (chunk) this.again(chunk); }
   }
   /** A tree that people are cutting stands like this now. null: it is over, and the tree stands or lies as the land says. */
-  /** The round parts of its crown, next to its foot, each with how far it reaches. */
-  crownOf(item: Scenery) { return this.crowns[item.kind as 'oak' | 'hollowtree']?.[this.version(item, item.kind as Shape)] ?? []; }
   hold(item: Scenery, how: Held | null) {
     const before = this.held.get(item.id);
     if (item.kind === 'grand') this.areas?.hold(item, how);
@@ -808,13 +806,13 @@ export class ForestView implements LandView {
   }
 
   private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
-  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, up = 0, wide = 1, tall = 1 }: Held) {
+  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, wide = 1, tall = 1 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
     e[4]! += x * item.size; e[6]! += z * item.size;
     const foot = PLACE.set(e[12]!, e[13]!, e[14]!).clone();
     out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size * wide, size * tall, size * wide)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
-    out.elements[12]! += foot.x + Math.sin(dir) * off; out.elements[13]! += foot.y + high - sink + up; out.elements[14]! += foot.z + Math.cos(dir) * off;
+    out.elements[12]! += foot.x + Math.sin(dir) * off; out.elements[13]! += foot.y + high - sink; out.elements[14]! += foot.z + Math.cos(dir) * off;
     e[3] = rustle; e[7] = parted ? CUT : 0; e[11] = fade;
     return out;
   }
