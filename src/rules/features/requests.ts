@@ -7,6 +7,7 @@ import { GIFT_EVERY, handsOver, isWishId, isWishPlace, paidFor, PLACES_OF_WISHES
 import type { Items } from '../items';
 import type { Player } from '../world';
 import { isDown } from './combat';
+import { knowsCooking } from './cook-stage';
 import { anyPage, giveBook, lessSeasoned } from './cooking';
 import type { Feature } from './feature';
 import { besideTrader } from './trader';
@@ -65,13 +66,13 @@ export function hastenRequests(adventure: Adventure, ms: number) {
 export const requests: Feature = {
   gear: true,
   joined(adventure, player) { const asked = askedOf(adventure, player); if (asked) tell(adventure, player, asked); },
-  /** { hear } the first time that someone looks at its requests. They stand on the Cooking page of the bag too, so whoever has no recipe book yet gets it now.
+  /** { hear } the first time that someone looks at its requests. They stand on the Cooking page of the bag too, so whoever has no recipe book yet gets it now, except where it comes from the cook in the Mushroom Hollow and they haven't done that quest.
    *  { bring } hands over what one of them is about. */
   ask(adventure, player, { hear, bring: place }) {
     if (isDown(adventure, player) || !besideTrader(adventure, player)) return;
     if (hear === true) {
       if (adventure.recall(noteOf(adventure, player))) return;
-      if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
+      if (knowsCooking(adventure, player) && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
       keep(adventure, player, { now: Object.fromEntries(PLACES_OF_WISHES.map(p => [p, { id: next(adventure, p, []), from: 0 }])) as Asked['now'], done: [], many: 0 });
     } else if (isWishPlace(place)) bring(adventure, player, place);
   },
