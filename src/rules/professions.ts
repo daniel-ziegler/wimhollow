@@ -148,4 +148,6 @@ export const cropTeaches = (grew: number, day: number) => Math.max(1, Math.round
 /** Points for what people find in the wild. What lies around everywhere, such as branches and stones, teaches nothing. */
 export const FIND_TEACHES = { plant: 1, hideaway: 2, rare: 2, common: 1 } as const;
 /** How often a wild plant hides something, before any luck. Only in the lab for now, because heirloom seeds and starlit fruit belong to farming. */
-export const HIDES = { heirloom_seed: 1 / 50, starlit_fruit: 1 / 1000 } as const;
+export const HIDES = { heirloom_seed: 1 / 100, starlit_fruit: 1 / 2000 } as const;
+/** What a sure rare find is where no tree or rock says it, such as at a wild plant: one after the other for each person, so that heirloom seeds stay special. */
+export const SURE = ['clover', 'golden_acorn', 'owl_feather', 'heirloom_seed'] as const satisfies readonly ItemId[];

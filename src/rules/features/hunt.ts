@@ -58,7 +58,7 @@ export const tellMark = (adventure: Adventure, player: Player) => tell(adventure
 /** How many times as much this one gives them. */
 export const timesOf = (adventure: Adventure, player: Player, of: Mark['of'], id: number) => { const { target } = huntOf(adventure, player); return target?.id === id && (target.of === 'tree') === (of === 'tree') && hasKnack(adventure, player, 'marked') ? KNACK.mark.gives : 1; };
 /** They took it. find: what the long trail brings there. */
-export function hunted(adventure: Adventure, player: Player, of: Mark['of'], id: number, find: ItemId = 'heirloom_seed') {
+export function hunted(adventure: Adventure, player: Player, of: Mark['of'], id: number, find?: ItemId) {
   const hunt = huntOf(adventure, player), trail = hasKnack(adventure, player, 'long_trail');
   if (hunt.target?.id !== id || (hunt.target.of === 'tree') !== (of === 'tree')) return;
   hunt.target = null; hunt.next = trail ? 0 : adventure.now + KNACK.mark.again;

@@ -9,7 +9,6 @@ import { isDown } from './combat';
 import { endOuting, flowOf, paceOf } from './found';
 import { askGathering, isTrying } from './gather-try';
 import { stepHunt, tellMark } from './hunt';
-import { inCombat } from './in-combat';
 import { hasKnack } from './skills';
 import { pick as pluck } from './wild-crops';
 import { keepPicked, pickedBy, pointsOf, tellLearned } from './skills';
@@ -39,7 +38,7 @@ export const knacks: Feature = {
       if (flow.chain !== was.chain || flow.run !== was.run || flow.kinds !== was.kinds || flow.out !== was.out) { told.set(player, flow); adventure.news('knacks', { flow: { ...flow } }, player); }
       if (flow.out && isDown(adventure, player)) endOuting(adventure, player);
       stepHunt(adventure, player);
-      if (flow.run >= KNACK.run.full && hasKnack(adventure, player, 'on_the_go') && !inCombat(adventure, player) && !isDown(adventure, player)) inPassing(adventure, player);
+      if (flow.run >= KNACK.run.full && hasKnack(adventure, player, 'on_the_go') && !isDown(adventure, player)) inPassing(adventure, player);
     }
   },
   /** { pick } with the id of a knack. The first at each level is free, and a swap costs something. */

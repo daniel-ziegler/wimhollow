@@ -21,6 +21,7 @@
 #knacks [data-pick].on { background: #cdc8ff; cursor: default; }
 #knacks [data-pick]:disabled { opacity: 1; background: #e4dfd6; box-shadow: none; cursor: default; color: #5d5468; }
 #knacks [data-pick]:focus-visible { outline: 3px solid #3fc7b4; outline-offset: 2px; }
+#knacks .more { display: none; justify-self: center; min-height: 2.75rem; padding: .4rem 1.2rem; border: 3px solid var(--ink); border-radius: 1rem; background: #e5cea8; color: var(--ink); font: 700 1rem/1.2 Nunito, sans-serif; box-shadow: 0 .2rem 0 var(--ink); cursor: pointer; }
 #knacks .shut { position: absolute; right: -.7rem; top: -.7rem; width: 2.75rem; height: 2.75rem; min-height: 0; padding: .6rem; border: 3px solid var(--ink); border-radius: 50%; background: #e5cea8; color: var(--ink); cursor: pointer; }
 #knacks .shut svg { display: block; width: 100%; height: 100%; }
 @media (max-width: 600px) {
@@ -30,4 +31,9 @@
   #knacks h3 { display: flex; align-items: baseline; gap: .6rem; }
   #knacks section > div { grid-template-columns: 1fr; gap: .4rem; }
   #knacks [data-pick] { min-height: 3.6rem; padding: .4rem .6rem; }
+}
+/* Small screens show one level at a time, and all of them after a tap. */
+@media (max-width: 600px), (max-height: 500px) {
+  #knacks .more { display: block; }
+  #knacks:not(.whole) section:not(.now) { display: none; }
 }

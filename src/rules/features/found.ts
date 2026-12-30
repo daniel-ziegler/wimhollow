@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Grade } from '../chopping';
 import { listItems, stackOf, type ItemId, type Items } from '../items';
-import { beatOf, chainAfter, flies, HIDES, KNACK, luckFrom, NO_FLOW, paceFrom, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
+import { beatOf, chainAfter, flies, HIDES, KNACK, luckFrom, NO_FLOW, paceFrom, SURE, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
 import { placeOf } from './area-mix';
 import { heal, healthOf } from './combat';
@@ -13,11 +13,11 @@ import { hasKnack, learnedOf, teachAll } from './skills';
 
 const hasOf = (adventure: Adventure, player: Player) => (id: KnackId) => hasKnack(adventure, player, id);
 
-/** last: when they last struck or gathered something. since: perfect blows in a row since the last one that brought a find. kinds: different kinds in a row. out: things gathered on this outing, which is saved. areas: how many of them in each area. owed: the parts of things that they haven't got yet. It isn't saved. */
-interface Doing { chain: number; since: number; run: number; last: number; kinds: string[]; out: number; areas: Map<string, number>; owed: Map<ItemId, number> }
+/** last: when they last struck or gathered something. since: perfect blows in a row since the last one that brought a find. kinds: different kinds in a row. out: things gathered on this outing, which is saved. areas: how many of them in each area. owed: the parts of things that they haven't got yet. sure: how many sure finds at plants they had. It isn't saved. */
+interface Doing { chain: number; since: number; run: number; last: number; kinds: string[]; out: number; areas: Map<string, number>; owed: Map<ItemId, number>; sure: number }
 const all = new WeakMap<Adventure, Map<string, Doing>>(), outNote = (key: string) => `outing:${key}`;
 function doingOf(adventure: Adventure, player: Player): Doing {
-  const people = all.get(adventure) ?? new Map<string, Doing>(), key = adventure.key(player), doing = people.get(key) ?? { chain: 0, since: 0, run: 0, last: -Infinity, kinds: [], out: Number(adventure.recall(outNote(key))) || 0, areas: new Map(), owed: new Map() };
+  const people = all.get(adventure) ?? new Map<string, Doing>(), key = adventure.key(player), doing = people.get(key) ?? { chain: 0, since: 0, run: 0, last: -Infinity, kinds: [], out: Number(adventure.recall(outNote(key))) || 0, areas: new Map(), owed: new Map(), sure: 0 };
   all.set(adventure, people); people.set(key, doing);
   if (adventure.now - doing.last > KNACK.run.within) doing.run = 0;
   if (adventure.now - doing.last > KNACK.chain.waits) doing.chain = doing.since = 0;
@@ -65,8 +65,8 @@ export function haulOf(adventure: Adventure, player: Player, items: Readonly<Ite
 /** What lies around one by one is never less than that. */
 export const atLeast = (adventure: Adventure, player: Player, item: ItemId, many: number): Items => (shareOf(adventure, player) <= 1 ? { [item]: many } : haulOf(adventure, player, { [item]: many }));
 
-/** Something rare that is no luck. */
-export function bring(adventure: Adventure, player: Player, item: ItemId) {
+/** Something rare that is no luck. Without an item it is the next of `SURE`. */
+export function bring(adventure: Adventure, player: Player, item: ItemId = SURE[doingOf(adventure, player).sure++ % SURE.length]!) {
   adventure.give(player, { [item]: 1 });
   adventure.news('bag', { got: item }, player);
 }
@@ -84,7 +84,7 @@ export function hiddenIn(adventure: Adventure, player: Player): ItemId | null {
 }
 
 /** One more is gathered. find: what it brings where a knack makes a find sure. */
-export function found(adventure: Adventure, player: Player, kind: string, points: number, find: ItemId = 'heirloom_seed') {
+export function found(adventure: Adventure, player: Player, kind: string, points: number, find?: ItemId) {
   if (!adventure.gear) return;
   const doing = doingOf(adventure, player), has = hasOf(adventure, player);
   const area = areaOf(adventure, player), { heals, from, finds } = KNACK.out;

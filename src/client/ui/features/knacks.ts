@@ -20,32 +20,35 @@ export const knacks: StartScreen = app => {
   // Not in #hud, where an open bag takes every click from what else is there.
   document.body.append(box);
   const going = goingSigns(app);
-  let craft: Craft | null = null, from: string | null = null;
+  let craft: Craft | null = null, from: string | null = null, whole = false;
 
   function draw() {
     if (!craft) return;
     const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], small = smallsText(craft, level), pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
-    const rows = bigsOf(craft).map(at => {
+    // On a phone only this one shows at first: where a pick is still open, or else the last one reached.
+    const bigs = bigsOf(craft), now = bigs.find(at => level >= at && !knacksAt(craft!, at).some(id => picked.has(id))) ?? bigs.filter(at => level >= at).at(-1) ?? bigs[0];
+    const rows = bigs.map(at => {
       const all = knacksAt(craft!, at), open = level >= at, mine = all.find(id => picked.has(id));
       const one = (id: KnackId) => { const on = open && id === mine, swap = open && mine !== undefined && !on, { name, text, item } = KNACKS[id];
         return `<button type="button" data-pick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!open || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b>${text}</span><em>${on ? 'Yours' : swap ? `Swap for ${SWAP.glow_gem} Gem fruit` : open ? 'Pick' : `Level ${at}`}</em></button>`; };
-      return `<section class="${open ? '' : 'later'}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${all.length}">${all.map(one).join('')}</div></section>`;
+      return `<section class="${open ? '' : 'later'}${at === now ? ' now' : ''}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${all.length}">${all.map(one).join('')}</div></section>`;
     });
     const down = box.querySelector('.all')?.scrollTop ?? 0, focus = (document.activeElement as HTMLElement | null)?.dataset?.pick;
-    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${small ? `<p class="soft">${small}</p>` : ''}${craft === 'gathering' ? `<p class="soft">${RUN_TEXT}. ${OUT_TEXT}.</p>` : ''}${rows.join('')}</div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
+    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${small ? `<p class="soft">${small}</p>` : ''}${craft === 'gathering' ? `<p class="soft">${RUN_TEXT}. ${OUT_TEXT}.</p>` : ''}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
+    box.classList.toggle('whole', whole);
     box.querySelector('.all')!.scrollTop = down;
     if (focus) box.querySelector<HTMLElement>(`[data-pick="${focus}"]`)?.focus();
   }
   function show(what: Craft | null) {
     if (!what && !craft) return;
-    const back = from; craft = what; box.hidden = !what; from = what ? `${what}-level` : null;
+    const back = from; craft = what; whole = false; box.hidden = !what; from = what ? `${what}-level` : null;
     if (what) { draw(); box.focus(); } else if (back) document.querySelector<HTMLElement>(`#bag [data-at="${back}"]`)?.focus();
   }
   // Before the bag's own listeners, for which a click on a sign means nothing.
   addEventListener('click', e => { const to = (e.target as Element | null)?.closest?.<HTMLElement>('#bag .your-levels [data-craft]')?.dataset.craft; if (isCraft(to)) { e.preventDefault(); e.stopImmediatePropagation(); show(to); } }, true);
   box.addEventListener('click', e => {
     const on = e.target as Element, pick = on.closest<HTMLElement>('[data-pick]')?.dataset.pick;
-    if (on === box || on.closest('.shut')) show(null); else if (isKnack(pick) && !picked.has(pick)) app.ask('knacks', { pick });
+    if (on === box || on.closest('.shut')) show(null); else if (on.closest('.more')) { whole = !whole; draw(); box.querySelector<HTMLElement>('.more')?.focus({ preventScroll: true }); if (!whole) box.querySelector('.all')!.scrollTop = 0; } else if (isKnack(pick) && !picked.has(pick)) app.ask('knacks', { pick });
   });
   addEventListener('keydown', e => {
     if (!craft) return;
