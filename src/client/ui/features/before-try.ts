@@ -1,13 +1,11 @@
 // A switch between Before and New for lines of the second list whose change is small (/?test=rest). Take a line out once it is decided.
 import { REST } from '../../address';
-import { OWN_MARK } from '../../view/own-mark';
 import { side, type Screen } from './screen';
 import './look-try.css';
 import './before-try.css';
 
 const TRIES: Readonly<Record<string, { readonly name: string; readonly before: (is: boolean) => void }>> = {
   'small-goals': { name: 'Goals box', before: is => document.documentElement.classList.toggle('goals-before', is) },
-  'no-name': { name: 'Your name', before: is => { OWN_MARK.name = is; } },
 };
 const now = TRIES[REST ?? ''];
 export const COMPARES = now !== undefined;

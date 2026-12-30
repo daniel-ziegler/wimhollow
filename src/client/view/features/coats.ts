@@ -30,6 +30,7 @@ export const COATS: { readonly [K in ImpKind]: { readonly [T in Exclude<TierId, 
   huffball: { scrapper: only([0xe3c08e, 0xe0a868], [0x9a6fb0, 0x9a5aa0]), veteran: only([0xe3c08e, 0xe08a58], [0x9a6fb0, 0x9a3f80]), elite: only([0xe3c08e, 0xd0585a], [0x9a6fb0, 0x7a2458]), master: only([0xe3c08e, 0x7a5ab0], [0x9a6fb0, 0x3f8f9a]), champion: only([0xe3c08e, 0x3e3658], [0x9a6fb0, 0xd0503a]) },
   geodeer: { scrapper: only([0x8b90a6, 0x848aa2], [0xb06fe0, 0x8a78e8]), veteran: only([0x8b90a6, 0x78809c], [0xb06fe0, 0x4f8ff0]), elite: only([0x8b90a6, 0x68708e], [0xb06fe0, 0x2fc0d0]), master: only([0x8b90a6, 0x565c80], [0xb06fe0, 0xf060a8]), champion: only([0x8b90a6, 0x443f56], [0xb06fe0, 0xf07a2a]) },
   netter: { scrapper: [0x3f9a8a], veteran: [0x2f8a90], elite: [0x2a7096], master: [0x2f4f9a], champion: [0x24304e] },
+  mender: { scrapper: [0xc8904a], veteran: [0xc06a3a], elite: [0xb0404a], master: [0x7a3a8a], champion: [0x3a2c4a] },
 };
 /** How far the coat turns to its color. */
 const MUCH = 0.88;

@@ -30,7 +30,6 @@ import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } f
 import { inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
-import { OWN_MARK } from './own-mark';
 import { COLORS } from './palette';
 import { birchBow } from './gear/second-tier';
 import { harvestSickle, willowBow } from './gear/worn';
@@ -734,10 +733,10 @@ export class PeopleView {
       figure.joined?.follow();
       const seen = Math.abs(this.at.x) < 1.1 && Math.abs(this.at.y) < 1.1;
       const px = (this.at.x + 1) / 2 * width, py = (1 - this.at.y) / 2 * height;
-      // Nobody's name covers what you time your blows by. On the way home, the stone or they are where their name was.
-      const nameless = person.id === you && !OWN_MARK.name;
-      for (const line of figure.halo) line.visible = nameless;
-      figure.label.hidden = !seen || nameless || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6 || free !== null && inTheWay(free, px, py, person.name);
+      // Nothing stands over yourself, and what hides you shows a line around you instead. Nobody's name covers what you time your blows by. On the way home, the stone or they are where their name was.
+      const own = person.id === you;
+      for (const line of figure.halo) line.visible = own;
+      figure.label.hidden = !seen || own || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6 || (free !== null && inTheWay(free, px, py, person.name));
       figure.label.classList.toggle('you', person.id === you);
       // A friend who is hurt shows how much health they have left, so that whoever heals sees who needs it.
       const well = person.id === you ? 1 : Math.round(person.well * 50) / 50;

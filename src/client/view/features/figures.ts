@@ -61,6 +61,7 @@ function jumpStrip(imp: SeenImp): Strip {
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; /** One touch is enough for it as it is now, so it has no health bar. */ frail?(imp: SeenImp): boolean; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
+  mender: { make: () => new ImpFigure(false, true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.mender.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => closerStrip(imp) ?? whirlStrip(imp), fluff: BODIES.thistlurk.colors },
   clockmane: { make: () => new ClockmaneFigure(), wide: 0.55, tall: 2, tallNow: tallOfClock, frail: imp => imp.form === SEED, lane: clockStrip, fluff: BODIES.clockmane.colors },

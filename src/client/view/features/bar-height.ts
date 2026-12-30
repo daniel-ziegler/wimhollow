@@ -9,6 +9,7 @@ import { rankWays } from './rank-ways';
 const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
   imp: [1.6, 1.62, 1.72, 1.8, 1.92, 1.98],
   netter: [1.42, 1.45, 1.5, 1.7, 1.82, 1.95],
+  mender: [1.6, 1.62, 1.72, 1.8, 1.92, 1.98],
   cub: [1.3, 1.32, 1.4, 1.5, 1.56, 1.64],
   thistlurk: [1.38, 1.38, 1.5, 1.66, 1.74, 1.86],
   hive: [1.95, 2, 2.05, 2.15, 2.25, 2.45],
