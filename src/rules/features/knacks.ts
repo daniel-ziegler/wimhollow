@@ -5,9 +5,12 @@ import type { Player } from '../world';
 import type { Feature } from './feature';
 import { far } from '../numbers';
 import { wildCrop } from '../crops';
+import { isItemId } from '../items';
+import { roomOf } from './bag';
 import { isDown } from './combat';
 import { endOuting, flowOf, paceOf } from './found';
 import { askGathering, isTrying } from './gather-try';
+import { gathering, isSought } from './gathering';
 import { stepHunt, tellMark } from './hunt';
 import { hasKnack } from './skills';
 import { pick as pluck } from './wild-crops';
@@ -25,7 +28,11 @@ const told = new WeakMap<Player, Flow>();
 /** Picks a wild plant that they run past, one in each step. */
 function inPassing(adventure: Adventure, player: Player) {
   const x = Math.floor(player.x), z = Math.floor(player.z);
-  for (let b = z - 1; b <= z + 1; b++) for (let a = x - 1; a <= x + 1; a++) for (const thing of adventure.land.thingsOn(a, b)) if (wildCrop(thing) && !thing.state.gone && far(thing, player) <= KNACK.run.reach) { pluck(adventure, player, thing); return; }
+  for (let b = z - 1; b <= z + 1; b++) for (let a = x - 1; a <= x + 1; a++) for (const thing of adventure.land.thingsOn(a, b)) {
+    if (thing.state.gone || far(thing, player) > KNACK.run.reach) continue;
+    if (wildCrop(thing)) { pluck(adventure, player, thing); return; }
+    if (isSought(thing) && isItemId(thing.state.item) && roomOf(adventure, player, thing.state.item) > 0) { gathering.use!.pickup!(adventure, player, thing); return; }
+  }
 }
 
 export const knacks: Feature = {

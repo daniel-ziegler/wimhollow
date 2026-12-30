@@ -33,7 +33,7 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
-import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { deeper, energyIn, GATHER_BAGS, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
@@ -181,7 +181,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 };
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
-  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
+  gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, brook_flax: { from: 'brook' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
   starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
@@ -253,7 +253,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
-  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
+  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: deeper() })], gather_bag: () => [use('gathers', { many: GATHER_BAGS.gather_bag })], gather_bag_amber: () => [use('gathers', { many: GATHER_BAGS.gather_bag_amber })], gather_bag_silver: () => [use('gathers', { many: GATHER_BAGS.gather_bag_silver })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 

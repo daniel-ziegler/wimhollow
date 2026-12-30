@@ -2,7 +2,7 @@
 import { CROPS, WILD_KINDS, wildCrop } from '../rules/crops';
 import { treesOf, WOODS } from '../rules/chopping';
 import { ORES, isOre } from '../rules/mining';
-import { RARE_LYING } from '../rules/features/gathering';
+import { isSought, RARE_LYING } from '../rules/features/gathering';
 import { isItemId, ITEMS } from '../rules/items';
 import { far } from '../rules/numbers';
 import { seesFrom } from '../rules/professions';
@@ -21,7 +21,7 @@ function nameOf(thing: Thing): string | null {
   if (crop) return state.gone ? null : ITEMS[CROPS[crop].fruit].name;
   if (kind === 'hideaway') return state.open ? null : 'Hiding place';
   if (kind === 'ore_rock') return !state.gone && isOre(state.ore) && ORES[state.ore].prized && hasKnack('treasure_map') ? ORES[state.ore].name : null;
-  return isItemId(state.item) && !state.gone && RARE_LYING.includes(state.item) ? ITEMS[state.item].name : null;
+  return isItemId(state.item) && !state.gone && (RARE_LYING.includes(state.item) || isSought(thing)) ? ITEMS[state.item].name : null;
 }
 export function findsNear(game: Game): readonly Find[] {
   const now = performance.now();

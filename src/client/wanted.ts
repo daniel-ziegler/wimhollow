@@ -2,7 +2,7 @@
 // What it needs from the world is in rules/features/builds.ts, and its page in client/ui/features/wanted.ts.
 import { BUILDS, type Build } from '../rules/builds';
 import { LESSONS, priceOf } from '../rules/features/trader';
-import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import { deeper, DEEPER_GATHERING, ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
 import { hasWaystones, priceOf as stonePrice, WAYSTONE_IDS, waystoneOf } from '../rules/waystones';
 import { areaOf, buildsNow, knowsPiece, placesFor, seenOf, wide } from './builds';
 import type { Game } from './game';
@@ -27,7 +27,7 @@ export function wishesOf(game: Game): Wish[] {
   if (!buildsNow.on || !buildsNow.wishes) return [];
   const { bag, recipes } = game, all: Wish[] = [];
   const button = priceOf('homeward_button', bag), pack = priceOf('deeper_backpack', bag);
-  if (pack) all.push({ id: `backpack-${bag.deeper_backpack ?? 0}`, name: ITEMS.deeper_backpack.name, item: 'deeper_backpack', gets: 'Nine more spaces for everything you carry', needs: listItems(pack), from: 'ondalo' });
+  if (pack) all.push({ id: `backpack-${bag.deeper_backpack ?? 0}`, name: ITEMS.deeper_backpack.name, item: 'deeper_backpack', gets: `${deeper()} more spaces in your inventory, and ${DEEPER_GATHERING} in your gatherer’s bag`, needs: listItems(pack), from: 'ondalo' });
   if (button) all.push({ id: 'button', name: ITEMS.homeward_button.name, item: 'homeward_button', gets: 'Takes you home from anywhere', needs: listItems(button), from: 'ondalo' });
   for (const build of BUILDS as readonly Build[]) for (const { piece, as } of seenOf(game, build)) {
     if (as === 'yours') continue;

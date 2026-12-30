@@ -29,7 +29,7 @@ export const isPiece = (recipe: string) => BUILDS.some(({ pieces }) => pieces.so
 
 /** Where each of their materials is, in words. */
 export const WHERE: { readonly [I in ItemId]?: string } = {
-  moon_moss: 'Shelf Stumps, on the ground and on enemies', glowcap: 'Mushroom Hollow and around it', owl_feather: 'Green trees, or the camp in the Shelf Stumps', whirl_feather: 'Whirligills, Puffball Field', reed: 'Beside water, most at Boulder Brook',
+  moon_moss: 'Shelf Stumps, on the ground and on enemies', glowcap: 'Mushroom Hollow and around it', owl_feather: 'Green trees, or the camp in the Shelf Stumps', whirl_feather: 'Whirligills, Puffball Field', reed: 'Beside water, most at Boulder Brook', brook_flax: 'Boulder Brook, behind Ondalo’s beach',
   branch: 'On the ground in the forest, and from trees', stone: 'On the ground, and from rocks', birch_wood: 'Green trees', oak_wood: 'Purple trees in the Mushroom Hollow', amber: 'Amber rocks', bark_curl: 'Green trees', glow_gem: 'Plant gem seeds and pick what grows', beeswax: 'Grumblehives, most in the Giant Flowers', bell_petal: 'Bellstilts, Glowing Deeps',
   ember_feather: 'White birches, or the camp in the Birch Grove', pale_silk: 'Veteran enemies', blue_silk: 'Elite enemies, or 4 pale silk', violet_silk: 'Bosses, the camp in the Birch Grove, or 4 blue silk',
 };

@@ -8,6 +8,7 @@ import { far } from '../numbers';
 import { KNACK } from '../professions';
 import type { Player } from '../world';
 import { bring } from './found';
+import { isSought } from './gathering';
 import { hasKnack } from './skills';
 
 export interface Mark { x: number; z: number; /** What stands there. */ of: 'tree' | 'rock' | 'plant' | 'cache' }
@@ -29,6 +30,7 @@ function* targets(adventure: Adventure, player: Player): Generator<Target> {
   if (axe) for (const tree of treesOf(land).values()) if (!land.felled.has(tree.id) && cuts(axe, tree.wood) && !isHeld(land, tree)) yield { id: tree.id, x: tree.x, z: tree.z, of: 'tree' };
   if (bestPick(bag)) for (const { id, x, z, state } of adventure.thingsOf('ore_rock')) if (!state.gone) yield { id, x, z, of: 'rock' };
   for (const kind of WILD_KINDS) for (const thing of adventure.thingsOf(kind)) if (wildCrop(thing) && !thing.state.gone) yield { id: thing.id, x: thing.x, z: thing.z, of: 'plant' };
+  for (const thing of adventure.thingsOf('pickup')) if (isSought(thing) && !thing.state.gone) yield { id: thing.id, x: thing.x, z: thing.z, of: 'plant' };
   for (const { id, x, z, state } of adventure.thingsOf('hideaway')) if (!state.open) yield { id, x, z, of: 'cache' };
 }
 /** Goes on with the search. Returns true once it has all there is. */

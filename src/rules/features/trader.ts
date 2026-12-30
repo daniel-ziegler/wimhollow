@@ -10,13 +10,13 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 
 /** What it has, and what it wants for the first of each, the second and so on. Nobody gets more of one than it has prices.
- * It rubs beeswax into its pack against the rain, and bell petals look like the flower that it woke up in. Those come from Bellstilts, so they are only in the later prices. */
+ * It weaves its bags from brook flax, which grows close to its beach. Tobias wanted one plant in one place for them, as glowcaps are for traveling, and few other things that lie around anyway. */
 export const WARES = {
   homeward_button: [{ glow_gem: 3, glowcap: 5 }],
   deeper_backpack: [
-    { reed: 8, branch: 12, glow_gem: 4, beeswax: 3 },
-    { reed: 10, branch: 16, glow_gem: 5, beeswax: 4, bell_petal: 2 },
-    { reed: 12, branch: 20, glow_gem: 6, beeswax: 5, bell_petal: 4 },
+    { brook_flax: 8, branch: 12 },
+    { brook_flax: 12, branch: 16 },
+    { brook_flax: 16, branch: 20 },
   ],
 } as const satisfies { readonly [I in ItemId]?: readonly Items[] };
 /** Recipes that it teaches, and what it wants for each. */
