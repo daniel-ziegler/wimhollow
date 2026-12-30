@@ -2,6 +2,7 @@
 // Every kind that people meet before the Wartlock has at least `least`, from the first imps on. From the middle of the game on it goes by the danger of the home they come from (tier-spread.ts), which is the level of its area and how far a group has come.
 // Tobias tried it in the lab and liked it. `on: false` takes all of it back. Nothing of it is saved.
 import type { ImpKind } from './index';
+import { sturdyOf } from './dread';
 import { TIER_IDS } from './ranks';
 import { clamp, mix } from '../../numbers';
 
@@ -32,7 +33,8 @@ export const isPart = (value: unknown): value is Part => typeof value === 'strin
 
 /** So many times its usual health an enemy of this kind and rank has where it is this dangerous, whether or not it is on. strong: in a stronghold. */
 export function lastsAt(kind: ImpKind, danger: number, rank = 0, strong = false): number {
-  const least = strong ? 1 : LASTING.least[kind] ?? LASTING.least.others;
+  // An Elite whose own numbers in dread.ts give it more health already has the final ones there, so it never gets `least` on top.
+  const least = strong || sturdyOf(kind, rank) > 1 ? 1 : LASTING.least[kind] ?? LASTING.least.others;
   if (rank < (LASTING.spared[kind] ?? 0)) return least;
   const { by, share } = LASTING, next = by.findIndex(([from]) => danger < from), last = by.at(-1)!;
   const times = next === 0 ? by[0]![1] : next < 0 ? last[1] : mix(by[next - 1]![1], by[next]![1], clamp((danger - by[next - 1]![0]) / (by[next]![0] - by[next - 1]![0])));

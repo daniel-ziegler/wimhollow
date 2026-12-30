@@ -19,7 +19,7 @@ const KNOBS: readonly Slider[] = [
   one(SIGNS.totter, 'totter', 'far', 'Totterstack: how far its sweep reaches (1: as its slam)', 0.6, 1.6, 0.05), one(SIGNS.totter, 'totter', 'wind', 'Totterstack: how long the sweep shows, in milliseconds', 300, 1600, 50),
   one(SIGNS.whirl, 'whirl', 'faster', 'Whirligill: how much faster with each hit', 0, 0.4, 0.02), one(SIGNS.whirl, 'whirl', 'wider', 'Whirligill: how much wider with each hit', 0, 0.4, 0.02),
   one(SIGNS.oompaw, 'horn', 'pull', 'Blarebell: how fast it pulls people closer (they walk 4.4)', 0, 5, 0.2), one(SIGNS.oompaw, 'horn', 'far', 'Blarebell: from how far it pulls', 3, 10, 0.5),
-  one(SIGNS.moletain, 'peak', 'at', 'Grumpeak: how many rows of stones at once', 1, 4, 1), one(SIGNS.netter, 'net', 'at', 'Snare imp: how many nets, or rocks, at once', 1, 3, 1), one(SIGNS.netter, 'net', 'again', 'Snare imp: how soon its next nets come (1: as another)', 0.3, 1, 0.05), one(SIGNS.netter, 'net', 'wide', 'Snare imp: how wide its nets are (1: as another)', 0.6, 2, 0.05),
+  one(SIGNS.moletain, 'peak', 'at', 'Grumpeak: how many rows of stones at once', 1, 4, 1), one(SIGNS.netter, 'net', 'at', 'Snare imp: how many nets, or rocks, at once', 1, 3, 1), one(SIGNS.netter, 'net', 'again', 'Snare imp: how soon its next nets come (1: as another)', 0.3, 1, 0.05), one(SIGNS.netter, 'net', 'wide', 'Snare imp: how wide its nets are (1: as another)', 0.6, 2, 0.05), one(SIGNS.netter, 'net', 'hits', 'Snare imp: how hard its nets and rocks hit (1: as another)', 1, 4, 0.1),
 ];
 export const dreadMoved = () => KNOBS.filter(isMoved);
 /** What the entry began with, which counts as unchanged. */

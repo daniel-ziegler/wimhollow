@@ -10,7 +10,7 @@ export const STURDY: { [K in TierId]?: number } = { elite: 3.2, master: 2.4, cha
 export const STURDY_SMALL: { [K in TierId]?: number } = { elite: 6, master: 4.2, champion: 2.8 };
 const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'thistlurk', 'netter', 'whirl']);
 /** So many times as much harm by every blow, on top of what their step on the ladder gives. No blow gets over MOST_BLOW (strength.ts) by it. */
-export const FIERCE: { [K in TierId]?: number } = { elite: 1.9, master: 1.7, champion: 1.5 };
+export const FIERCE: { [K in TierId]?: number } = { elite: 1.6, master: 1.45, champion: 1.3 };
 /** Whom all of this is about. */
 export const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
 export const isFeared = (kind: ImpKind) => FEARED.has(kind);
@@ -49,6 +49,6 @@ export const SIGNS = {
   oompaw: { from: 5.5, far: 7, pull: 2.8 },
   /** The Grumpeak sends a row of stones at so many people at once. */
   moletain: { at: 3 },
-  /** The Snare imp nets so many at once, always leaves one free to help, and has its next nets ready after this part of the usual time. It hurls its rocks at as many. Its nets are so many times as wide, and fly to where people are going. */
-  netter: { at: 3, again: 0.65, wide: 1.35 },
+  /** The Snare imp nets so many at once, always leaves one free to help, and has its next nets ready after this part of the usual time. It hurls its rocks at as many. Its nets are so many times as wide, fly to where people are going, and a second one follows to where they dodged. Both hit so many times as hard. */
+  netter: { at: 3, again: 0.65, wide: 1.35, hits: 2.2 },
 };
