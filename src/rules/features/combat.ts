@@ -269,7 +269,7 @@ interface Hero {
   /** They already punched out of a dash whose first step is still to come, so that one doesn't cut the punch short. */ ahead: boolean;
   /** Until when one attack may come out of their dash. */ leaps: number;
   /** How many steps later than usual they can still dodge, and the blow that waits for it. */
-  late: number; waits: { steps: number; dashes: number; damage: number; dir: number; push: number; foe?: number | undefined } | null;
+  late: number; waits: { steps: number; dashes: number; damage: number; dir: number; push: number; foe?: number | undefined; /** It hurts nobody and does this instead. */ then?: () => void } | null;
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
@@ -435,7 +435,7 @@ class Fight {
     if (player.dodge) hero.bites = [];
     const { waits } = hero;
     if (waits && player.dashes !== waits.dashes) { hero.waits = null; hero.safeUntil = Math.max(hero.safeUntil, now + LET_OFF); }
-    else if (waits && --waits.steps <= 0) { hero.waits = null; this.wound(player, hero, waits.damage, waits.dir, waits.push, waits.foe); }
+    else if (waits && --waits.steps <= 0) { hero.waits = null; if (waits.then) waits.then(); else this.wound(player, hero, waits.damage, waits.dir, waits.push, waits.foe); }
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; if (!hero.ahead) this.breaksOff(player, hero, now); hero.ahead = false; }
     else if (hero.ahead && !adventure.dashComes(player)) hero.ahead = false;
     const { blow } = hero;
@@ -540,6 +540,17 @@ class Fight {
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
     return true;
+  }
+
+  /** Something that hurts nobody but does something to them, like a zap. A dash gets out of it, also one that was only just in time, and a shield held up toward it stops it. It keeps no other blow away. */
+  touch(player: Player, dir: number, foe: number, then: () => void) {
+    const { adventure } = this, hero = this.hero(player), off = this.looks(player) - dir - Math.PI;
+    if (hero.downUntil || player.dodge || adventure.now < hero.safeUntil || hero.waits) return;
+    threaten(adventure, player);
+    if (isRaised(adventure, player) && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) <= GUARD.arc) return;
+    if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) return;
+    if (hero.late && player.boots && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage: 0, dir, push: 0, foe, then };
+    else then();
   }
 
   /** Nothing hurts them for so many milliseconds, and enemies leave them alone. */
@@ -947,6 +958,8 @@ export const hurtPlayer = (adventure: Adventure, player: Player, damage: number,
 export const drainPlayer = (adventure: Adventure, player: Player, damage: number, own = false) => { fightIn(adventure).drain(player, damage, own); };
 /** A small hit in passing, see nicks.ts. Returns whether it reached them. */
 export const nickPlayer = (adventure: Adventure, player: Player, damage: number, dir: number): boolean => fightIn(adventure).nick(player, damage, dir);
+/** Reaches someone without hurting them, unless they dash or hold a shield up toward it. then: what it does to them. */
+export const touchPlayer = (adventure: Adventure, player: Player, dir: number, foe: number, then: () => void) => { fightIn(adventure).touch(player, dir, foe, then); };
 /** Not while someone is knocked out, or has only just woken up. */
 export const canBeHurt = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player) && !player.dodge;
 /** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
