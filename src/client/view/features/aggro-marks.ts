@@ -8,13 +8,14 @@ import { AGGRO_SIGNS, SIGN_INK, type AggroSign } from '../../aggro-signs';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { barHeight } from './bar-height';
+import { makeRoom, orderOf, type Bar } from './bar-room';
 import { FACING } from './combat';
 import { frameOver, wideFor } from './health-bar';
 import { besideBar } from './rank-badges';
 import { rankWays } from './rank-ways';
 
 /** The glow: its color, how far it reaches in tiles, and how wide its bright edge is. */
-const GLOW = { color: 0xff2a1c, far: 0.3, edge: 0.05 };
+const GLOW = { color: 0xff2a1c, far: 0.17, edge: 0.05 };
 /** One blink in milliseconds: while it may change, and while the enemy already turns. */
 const BLINKS = { usual: 700, turns: 300 };
 /** A symbol in tiles, on a screen where a tile is `usual` points wide. On smaller ones it gets larger, up to `most` times, so that it can still be read. */
@@ -50,8 +51,6 @@ void main() {
   private readonly sign = new THREE.Mesh(PLANE, paintOf('anger'));
   private much = 0; private before = 0;
   constructor() {
-    // The glow is behind all bars, so that it never covers what a bar says, and symbols are in front of them.
-    this.glow.renderOrder = 4.5; this.sign.renderOrder = 5.5;
     this.glow.frustumCulled = this.sign.frustumCulled = false; this.group.quaternion.copy(FACING); this.group.add(this.glow, this.sign);
   }
   /** wide, high: half of the bar. left: how far the sign of its rank stands out. tile: how many points a tile is wide on the screen. */
@@ -66,6 +65,8 @@ void main() {
     // It pops up once, as the enemy turns to you.
     this.sign.position.x = half.wide + size * 0.5; this.sign.scale.setScalar(size * (1 + (still ? 0 : 0.6 * Math.exp(-(now - seen.since) / 110))));
   }
+  /** Each glow is right behind its own bar and over those of everyone else, so that it is clear whose it is. */
+  layer(front: number) { const order = orderOf(front); this.glow.renderOrder = order.glow; this.sign.renderOrder = order.sign; }
   meshes() { return [this.glow, this.sign]; }
   dispose() { this.glow.material.dispose(); }
 }
@@ -82,11 +83,23 @@ export class AggroMarks {
   hear(all: readonly Aggro[]) { this.watch.hear(all); }
   clear() { this.watch.clear(); }
 
+  /** Bars that would cover each other make room, also those of enemies that are after somebody else. */
+  private room(now: number) {
+    const bars: Bar[] = [], body = rankWays.tier === 'body', size = SIGN.size * Math.min(SIGN.most, Math.max(1, SIGN.usual / this.tile)), { seen } = this.watch;
+    for (const imp of this.fight.imps.values()) {
+      const rank = body ? imp.rank : 0, wide = wideFor(fullHealth(kindOf(imp), imp, !!imp.gear), rank), high = frameOver(rank), scale = body ? largerOf(imp) : 1, s = seen.get(imp.id);
+      bars.push({ imp, shows: !!imp.barred && imp.hp > 0, yours: !!s, left: (wide / 2 + high + (rank ? besideBar(0, rank) * -1 : 0)) * scale, right: (wide / 2 + high + (s && s.state !== 'gaining' ? size : 0)) * scale, high: high * scale });
+    }
+    makeRoom(bars, now - this.before); this.before = now;
+  }
+  private before = 0;
+
   frame(now: number) {
     const { fight: { boss, imps }, watch, marks } = this, { seen } = watch;
     watch.frame(now, boss && !boss.resting ? BOSS_IDS[boss.name] : null);
     for (const imp of imps.values()) imp.fought = watch.knows(imp.id);
     for (const [id, one] of marks) if (!seen.has(id) || !imps.has(id)) { this.group.remove(one.group); one.dispose(); marks.delete(id); }
+    this.room(now);
     for (const [id, s] of seen) {
       const imp = imps.get(id);
       if (!imp) continue;
@@ -97,7 +110,7 @@ export class AggroMarks {
       }
       const body = rankWays.tier === 'body', rank = body ? imp.rank : 0, wide = wideFor(fullHealth(kindOf(imp), imp, !!imp.gear), rank), high = frameOver(rank);
       mark.group.visible = !!imp.barred; mark.group.position.set(imp.x, barHeight(imp), imp.z); mark.group.scale.setScalar(body ? largerOf(imp) : 1);
-      mark.show(s, { wide: wide / 2 + high - 0.04, high, left: rank ? Math.max(0, -wide / 2 - besideBar(wide, rank)) : 0 }, this.tile, now, this.calm.matches);
+      mark.layer(imp.front ?? 0); mark.show(s, { wide: wide / 2 + high - 0.04, high, left: rank ? Math.max(0, -wide / 2 - besideBar(wide, rank)) : 0 }, this.tile, now, this.calm.matches);
     }
   }
 }

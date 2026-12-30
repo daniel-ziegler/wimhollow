@@ -59,6 +59,7 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { restOf, slower, softFor, WHITE_RESTS } from './reacts';
 import { frameOver, HealthBar, wideFor } from './health-bar';
 import { barHeight } from './bar-height';
+import { orderOf } from './bar-room';
 import { badgeOf, besideBar } from './rank-badges';
 import { coatFor } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
@@ -138,7 +139,7 @@ class Marks {
     if (this.badge) { this.badge.renderOrder = 6; this.group.add(this.badge); }
     this.stars = stars && new THREE.Mesh(stars, BANG);
     if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
-    this.bang.renderOrder = 6;
+    this.bang.renderOrder = 6.95;
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
@@ -147,6 +148,7 @@ class Marks {
     this.health.show(imp.hp, hp, imp.hitAt, now);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
+    this.bar.renderOrder = imp.front === undefined ? 5 : orderOf(imp.front).bar; if (this.badge) this.badge.renderOrder = imp.front === undefined ? 6 : orderOf(imp.front).badge;
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // It never jumps with a blow: it is what people read, so it only lights up a little (health-bar.ts). The bar of a Champion grows with the body, and its sign too.
