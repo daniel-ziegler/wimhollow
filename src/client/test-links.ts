@@ -17,6 +17,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  // A tree and a rock beside you, for how a blade drags through them and marks them.
+  'land-cuts': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&party=none&at=27.2,45.6',
   // Trees, puddles and a pond on a rainy day, for what blows do to them.
   'wet-grove': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&at=26.8,46.6&when=rain',
   rain: 'world=gear&show=rain&at=88.5,133&quiet',
@@ -33,6 +35,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
   // Enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=lamps begins at that one.
   camps: 'world=isles&show=camps&quiet',
+  // The same camps for several people at once, on the server. The key stands behind the # of the link.
+  together: 'world=isles&show=camps&quiet&together',
   hunting: 'world=divided&show=hunt&quiet',
   // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
   'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',

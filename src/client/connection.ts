@@ -1,6 +1,7 @@
 import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
 import type { WorldName } from '../rules/lands';
 import { Drops } from './drops';
+import { KNOCKS } from '../rules/together';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
 export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh' | 'gone' | 'removed';
@@ -38,7 +39,9 @@ export class Connection {
     /** Where you are, once you have been in the world. */
     private readonly at: () => { x: number; z: number } | null = () => null,
     /** A world for friends instead of one that has a name (friends.ts). */
-    private readonly friends: { readonly id: string; readonly secret: string } | null = null) {
+    private readonly friends: { readonly id: string; readonly secret: string } | null = null,
+    /** The key of the camps for several people (/?test=together), which are a room of their own. */
+    private readonly key: string | null = null) {
     this.watch = window.setInterval(() => this.check(), 1000);
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
@@ -91,7 +94,7 @@ export class Connection {
 
   private open() {
     this.lastHeard = performance.now(); this.openedAt = null; this.inside = false;
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
+    const at = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, socket = this.key !== null ? new WebSocket(`${at}/api/together`, [KNOCKS, this.key]) : new WebSocket(`${at}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
     this.socket = socket;
     socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); const hello: ClientMessage = { t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) };
       // In what is said and not in the address, because addresses are written down in many places.
@@ -130,7 +133,7 @@ export class Connection {
 
   /** A refused WebSocket doesn't say why, so after a few failures ask whether our pass still works. */
   private async reopen() {
-    if (this.failures >= 3 && !this.friends) {
+    if (this.failures >= 3 && !this.friends && this.key === null) {
       const state = await status();
       if (this.stopped || this.socket) return;
       if (state === 'outside' || state === 'not-set-up') { this.end('outside'); return; }

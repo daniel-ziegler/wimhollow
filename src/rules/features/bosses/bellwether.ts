@@ -307,6 +307,8 @@ export class Bellwether extends Boss {
         this.met.add(p.id);
         this.hurt(p, this.does.charge, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
       }
+      // Somebody's shield stopped it.
+      if (this.stunned) return;
       if (this.run_ < long) return;
       this.run_ = long; this.age = steps(goes) + 1;
       if (into) { this.did('crash', into, way); this.stun('stuck'); return; }
@@ -385,7 +387,7 @@ export class Bellwether extends Boss {
         l.facing += Math.min(0.2, Math.max(-0.2, turnTo(l.facing, way)));
         if (far(l, p) < lamb.sees) {
           this.set(l, 'crouch', l.from, { x: p.x, z: p.z });
-          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, look: 'storm' });
+          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, others: true, look: 'storm' });
           return;
         }
         for (const o of [...this.lambs.filter(o => o !== l).map(o => ({ x: o.x, z: o.z, radius: 0.6 })), ...this.solids(), { x: this.x, z: this.z, radius: this.body }]) { const off = turnTo(way, wayTo(l, o)); if (far(l, o) < o.radius + 0.9 && Math.abs(off) < 1.4) way = wayTo(l, o) - Math.sign(off || 1) * 1.6; }

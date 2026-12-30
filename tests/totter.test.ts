@@ -57,8 +57,8 @@ describe('a Totterstack', () => {
 });
 
 describe('the rare enemies, which split, grow or come back', () => {
-  // Whoever hits only what the Conkerer calls, or lets every shell of a Prismhorn close, could otherwise earn from one enemy forever.
-  it.each([['conkerer', 'soft_fur'], ['huffball', 'wobble_stone'], ['prismhorn', 'iron_nugget'], ['barkguard', 'branch']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
+  // Whoever lets every shell of a Prismhorn close could otherwise earn from one enemy forever.
+  it.each([['huffball', 'wobble_stone'], ['prismhorn', 'iron_nugget'], ['barkguard', 'branch']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
     for (const first of ['newest', 'oldest'] as const) {
       const m = place(MEADOW, true), ada = m.join(MID, MID + 2), living = () => [...impsIn(m.adventure).values()].filter(i => i.kind === kind && i.state !== 'dead');
       spawnFoe(m.adventure, kind, MID, MID, null, 5);

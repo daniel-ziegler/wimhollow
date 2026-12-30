@@ -7,6 +7,7 @@ import { far } from '../numbers';
 import type { Player } from '../world';
 import { drainPlayer, hurtPlayer, impsIn, isDown } from './combat';
 import type { Feature } from './feature';
+import { STUNNED } from './stopped';
 import type { Imp } from './imps';
 import { mend, showMended } from './tending';
 
@@ -80,6 +81,13 @@ function letGo(adventure: Adventure, c: Cling, torn: boolean) {
   all.calm.set(keyOf(c.by, c.who), adventure.now + TENDRIL.calm);
   tell(adventure, { t: 'loose', by: c.by.id, who: c.who.id, torn });
 }
+
+// Those that are still on their way go back. One that holds somebody already keeps its hold.
+STUNNED.push((adventure, imp) => {
+  const all = worlds.get(adventure), off = all?.flying.filter(f => f.by === imp) ?? [];
+  if (all && off.length) all.flying = all.flying.filter(f => f.by !== imp);
+  for (const { who } of off) { all!.calm.set(keyOf(imp, who), adventure.now + TENDRIL.calm); tell(adventure, { t: 'miss', by: imp.id, who: who.id }); }
+});
 
 export const tendrils: Feature = {
   joined(adventure, player) { for (const c of allIn(adventure).clings) say(adventure, c, {}, player); },
