@@ -5,14 +5,13 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { BARK, BARKGUARD, rushOf, slamOf } from '../../../rules/features/kinds/barkguard';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, Beast, faceOn, join, lathe, O, part, past, put, TAU, type P } from './beast';
 import type { Strip } from './figures';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const BODY = 0xdca873, BARKS = 0x8a5f42, DARK = 0x6a4632, PLANK = 0x9c6c48, RIM = 0x5a3a2c, WOOD = 0xfbe4b8, RING = 0xe8b478, GLOW = 0xff9a5a, CAP = 0xf2703f, SPOTS = 0xfff0c8, LEAF = 0xe0a03a, BROW = 0x54341f, BLUSH = 0xd98a62;
 const HEAD: Egg = { at: [0, 0.92, 0], size: [0.42, 0.36, 0.4] };
@@ -89,7 +88,7 @@ export class BarkguardFigure extends Beast {
       default:
     }
     const ease = Math.min(1, seconds * rush); this.pitch += (pitch - this.pitch) * ease; this.rise += (rise - this.rise) * ease; this.out += (out - this.out) * ease; this.tip += (tip - this.tip) * ease;
-    const jolt = sinceHit < 0.5 ? reactsOf(imp.kind).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.08 * jolt, full = Math.max(0.01, size);
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.08 * jolt, full = Math.max(0.01, size);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.set(full / Math.sqrt(tall), full * tall, full / Math.sqrt(tall));
     this.whole.position.y = up; this.whole.rotation.z = roll; this.trunk.rotation.x = this.pitch;
     // The shield turns over its lower edge, and gives a little with every hit.
@@ -100,7 +99,7 @@ export class BarkguardFigure extends Beast {
     this.feet.forEach((f, i) => { const w = Math.sin(this.stride + (i === 0 || i === 3 ? 0 : Math.PI)) * go; f.position.y = Math.max(0, w) * 0.09; f.position.z = (i < 2 ? 0.1 : -0.2) + 0.09 * w; });
     const seen: Look = look === 'ouch' || sinceHit < 0.16 ? 'ouch' : look;
     for (const name of LOOKS) this.faces[name].visible = name === seen;
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, sinceHit), hot);
   }
 }
 /** The fan in front of it that its shield comes down on, and the way that it runs. */

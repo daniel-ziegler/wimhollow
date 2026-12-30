@@ -313,7 +313,7 @@ export class Chopping implements Scene {
     const all: { t: Grown; far: number }[] = [], trees = treesOf(land);
     if (trees.size) for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) for (const s of land.standing(Math.floor(x) + a, Math.floor(z) + b)) {
       const t = woodOf(s) && trees.get(s.id); if (!t) continue;
-      const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t)) all.push({ t, far: d - t.wide });
+      const d = Math.hypot(t.x - x, t.z - z); if (d < reachOf(t) && land.reaches(this.game.position, t)) all.push({ t, far: d - t.wide });
     }
     this.around = { at: this.now, all: all.sort((p, q) => p.far - q.far).map(o => o.t) };
     return this.around.all;
@@ -348,7 +348,7 @@ export class Chopping implements Scene {
   }
   private here() { const { tree: t } = this.mine; return t && t.state === 'stands' && !t.fell && t.waits === null && this.near(t.it) && this.cuttable(t.it) ? t : null; }
   /** more: this much further than in reach. */
-  private near(t: Grown, more = 0) { const { x, z } = this.game.position; return Math.hypot(x - t.x, z - t.z) < reachOf(t) + more; }
+  private near(t: Grown, more = 0) { const { x, z } = this.game.position; return Math.hypot(x - t.x, z - t.z) < reachOf(t) + more && this.game.land.reaches(this.game.position, t); }
 
   /** A press on a tree in reach: a blow from wherever people stand. */
   down(it: Grown) {
@@ -507,8 +507,8 @@ export class Chopping implements Scene {
     const look = REVEAL[rarity], { you, people } = this.game;
     this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
     this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
-    // A card with its name would cover the light, so your own find only shines, and gathering.ts names it at the bar once it is in the bag.
-    if (to !== you && !this.mine.tree) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    // A label with its name would cover the light, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
+    if (to !== you) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
     this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
   }
   /** What is still up there goes into the bag. */

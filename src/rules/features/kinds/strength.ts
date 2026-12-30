@@ -24,7 +24,7 @@ export function blowOf(kind: Kind, damage: number, gear: boolean): number {
   // Those that hit hard already get less on top, as with health.
   const more = (kind.power.damage - 1) * (0.5 + 0.5 * shareOf(kind.hp * place(kind, gear).health));
   const all = Math.min(MOST_BLOW, plain * (1 + more));
-  return Math.max(plain, Math.round(Math.max(all, Math.min(MOST_BLOW, all * (kind.fierce ?? 1))) * (1 + ABOVE.damage * kind.power.above)));
+  return Math.max(plain, Math.round(Math.max(all, Math.min(kind.heavy ?? MOST_BLOW, all * (kind.fierce ?? 1))) * (1 + ABOVE.damage * kind.power.above)));
 }
 /** How hard a mix is, for whoever picks enemies up to a limit: a plain imp is 1. It counts how long it lasts, how hard it hits and what else it can do. */
 export function threatOf(kind: Kind, plain: number, gear: boolean): number {

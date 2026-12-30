@@ -1,0 +1,48 @@
+/* Rare things, see rare-look.ts. --rare: the tile, dark enough for white words. --rare-top: its light edge. --rare-pale: words and stage. */
+[data-rare=uncommon], .find[data-rank=uncommon] { --rare: #3d8a3f; --rare-top: #a5e08a; --rare-pale: #e2f8d6; }
+[data-rare=rare], .find[data-rank=rare] { --rare: #2c62b8; --rare-top: #8cc0ff; --rare-pale: #dcecff; }
+[data-rare=superb], .find[data-rank=superb] { --rare: #7440bb; --rare-top: #cfa8ff; --rare-pale: #eee0ff; }
+[data-rare=epic], .find[data-rank=epic] { --rare: #a85a0a; --rare-top: #ffcf55; --rare-pale: #fff0bd; }
+
+/* 1. The whole tile. */
+html[data-rare-look=tile] #hud#hud :is(#bag, #bench) .pocket[data-rare]:not(.other) { background: var(--rare); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--rare-top), inset 0 calc(18 * var(--p)) 0 var(--ink); }
+html[data-rare-look=tile] #hud#hud .slot[data-rare] { background: var(--rare); box-shadow: inset 0 calc(13 * var(--p)) 0 var(--rare-top), inset 0 calc(16 * var(--p)) 0 var(--ink); }
+html[data-rare-look=tile] #hud :is(.slot, .pocket)[data-rare]::after { border-color: var(--rare-top); opacity: .8; }
+
+/* 2. A wide frame inside the ink line, and the tile as everywhere. */
+html[data-rare-look=frame] #hud#hud :is(#bag, #bench) .pocket[data-rare]:not(.other) { box-shadow: inset 0 0 0 calc(13 * var(--p)) var(--rare-top), inset 0 0 0 calc(17 * var(--p)) var(--ink); }
+html[data-rare-look=frame] #hud#hud .slot[data-rare] { box-shadow: inset 0 0 0 calc(11 * var(--p)) var(--rare-top), inset 0 0 0 calc(14 * var(--p)) var(--ink); }
+html[data-rare-look=frame] #hud :is(.slot, .pocket)[data-rare]::after { display: none; }
+html[data-rare-look=frame] #hud#hud#hud #bag .pocket[data-rare] > span:not(.no-picture) { bottom: calc(20 * var(--p)); padding-inline: calc(17 * var(--p)); }
+
+/* 3. The cut stone that the line of a find has, behind the picture. */
+html[data-rare-look=stone] #hud :is(.slot, .pocket)[data-rare]:not(.other)::before { content: ""; position: absolute; left: 50%; top: calc(24 * var(--p)); width: calc(116 * var(--p)); height: calc(116 * var(--p)); translate: -50% 0; background: linear-gradient(135deg, var(--rare-top) 50%, var(--rare) 50%); clip-path: polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%); }
+html[data-rare-look=stone] #hud .slot[data-rare]:not(.other)::before { top: calc(16 * var(--p)); width: calc(98 * var(--p)); height: calc(98 * var(--p)); }
+
+/* The card and the tooltip: its step on a label in its color, the same in every look, and the picture on the same tile. */
+html[data-rare-look] #hud#hud .rare-word { display: inline-flex; align-items: center; gap: .35rem; padding: .1rem .6rem .1rem .3rem; border: 2px solid #1d1830; border-radius: 1rem; background: var(--rare-top); color: #1d1830; font-weight: 800; }
+html[data-rare-look] #hud#hud .rare-word svg { flex: none; width: 1.25rem; height: 1.25rem; }
+html[data-rare-look=tile] #hud#hud .telling header > i[data-rare] { background: var(--rare); box-shadow: inset 0 .35rem 0 var(--rare-top), inset 0 .45rem 0 var(--ink); }
+html[data-rare-look=frame] #hud#hud .telling header > i[data-rare] { padding: 0; box-shadow: inset 0 0 0 .28rem var(--rare-top), inset 0 0 0 .38rem var(--ink); }
+html[data-rare-look=stone] #hud#hud .telling header > i[data-rare] { padding: 0; background: linear-gradient(135deg, var(--rare-top) 50%, var(--rare) 50%); box-shadow: none; }
+
+/* The line of a find: the thing lies on the same tile as it will in the bag. */
+html:is([data-rare-look=tile], [data-rare-look=frame]) #gathered .find .art { box-sizing: border-box; border: 3px solid var(--ink); border-radius: .75em .75em 1.2em 1.2em; }
+html:is([data-rare-look=tile], [data-rare-look=frame]) #gathered .find .art:is(::before, ::after) { display: none; }
+html[data-rare-look=tile] #gathered .find .art { padding-top: .35em; background: var(--rare); box-shadow: inset 0 .38em 0 var(--rare-top), inset 0 .48em 0 var(--ink); }
+html[data-rare-look=frame] #gathered .find .art { background: #2f7f83; box-shadow: inset 0 0 0 .3em var(--rare-top), inset 0 0 0 .4em var(--ink); }
+
+/* ---- the switch on the page for trying it ---- At the lower right, beside the satchel, where nothing else is. On a phone it shows only while the bag is open, as one button. */
+#rare-switch { position: fixed; z-index: 60; right: 8px; bottom: 8px; display: grid; grid-template-columns: auto auto; gap: 4px; padding: 6px 8px 8px; border: 3px solid #1d1830; border-radius: 1.2rem; background: #fbf3dc; color: #1d1830; font: 600 clamp(.72rem, 1vw, .9rem)/1 Fredoka, sans-serif; white-space: nowrap; }
+#rare-switch[hidden] { display: none; }
+#rare-switch b { align-self: center; padding-left: .4rem; font: inherit; }
+#rare-switch button { min-height: 1.7rem; padding: 0 .6rem; border: 2px solid #1d1830; border-radius: 1rem; background: #ead2a8; box-shadow: none; color: inherit; font: inherit; text-shadow: none; cursor: pointer; }
+#rare-switch button:hover { background: #f6e6c6; }
+#rare-switch button[aria-pressed=true] { background: #2f7f83; color: #fff; }
+#rare-switch .finds { order: -1; }
+#rare-switch b { order: -2; }
+@media (max-width: 760px) {
+  #rare-switch { display: block; padding: 3px; right: 6px; bottom: 6px; }
+  #rare-switch :is(b, .finds, [aria-pressed=false]) { display: none; }
+  body:not(:has(#bag:not([hidden]))) #rare-switch { display: none; }
+}

@@ -144,13 +144,13 @@ it('keeps everyone as close to their next level as they were when a level took l
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   const map = LANDS[WORLDS.gear](), save = new AdventureSave(db);
   // Ben carries nothing and never made a workbench. The numbers of back then: level 4 began at 300, level 5 at 500.
-  for (const [key, xp] of [['ada', 500], ['ben', 400]] as const) { if (key === 'ada') save.bag(key, 'branch', 1); save.note(`levels:xp:${key}`, xp); save.note(`levels:shrines:${key}`, ['forest1', 'forest2', 'hollow1']); }
+  for (const [key, xp] of [['ada', 500], ['ben', 400], ['cleo', 299]] as const) { if (key === 'ada') save.bag(key, 'branch', 1); save.note(`levels:xp:${key}`, xp); save.note(`levels:shrines:${key}`, ['forest1', 'forest2', 'hollow1']); }
   for (let times = 0; times < 2; times++) {
     const room = new Room(map, new Save(db), () => 1e12, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
-    for (const name of ['Ada', 'Ben']) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
-    const adventure = room['adventure']!, [ada, ben] = [...adventure.players.values()];
-    expect([levelOf(adventure, ada!), levelOf(adventure, ben!)]).toEqual([4, 4]);
-    expect([canLevelUp(adventure, ada!), canLevelUp(adventure, ben!)]).toEqual([true, false]);
+    for (const name of ['Ada', 'Ben', 'Cleo']) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    const adventure = room['adventure']!, [ada, ben, cleo] = [...adventure.players.values()];
+    expect([levelOf(adventure, ada!), levelOf(adventure, ben!), levelOf(adventure, cleo!)]).toEqual([4, 4, 4]);
+    expect([canLevelUp(adventure, ada!), canLevelUp(adventure, ben!), canLevelUp(adventure, cleo!)]).toEqual([true, false, false]);
     expect(adventure.recall('levels:xp:ben')).toBe((xpUpTo(4) + xpUpTo(5)) / 2);
   }
 });

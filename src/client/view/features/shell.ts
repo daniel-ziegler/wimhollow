@@ -35,7 +35,7 @@ function live(game: Game): Scene {
   group.add(...parts.map(p => p.group), bits.mesh);
   let before = 0;
   return {
-    group, early: true,
+    group, grounded: true, early: true,
     welcome() { states.clear(); },
     news(news) {
       const { by, back, broke } = news as unknown as ShellNews, now = performance.now(), who = game.people.get(by)?.shown;

@@ -5,14 +5,13 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { chargeOf, COPY, PRISM, PRISMHORN, splintersOf } from '../../../rules/features/kinds/prismhorn';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import type { Egg } from '../face';
 import { Model } from '../model';
 import { ball, Beast, faceOn, hump, join, O, onFace, past, TAU, type P } from './beast';
 import type { Strip } from './figures';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const GEM = 0xa183ea, LIGHT = 0xb79cf4, SIDE = 0x8b70dc, DEEP = 0x7a5fd0, PALE = 0xe2d4ff, ROCK = 0x8b90a6, DARK = 0x6a6f88, SNOW = 0xf4f8fb, BROW = 0x5a4aa0, BLUSH = 0xf0a0c8, WARM = 0xffc45a, COLD = 0x8fe0ff;
 const BODY: Egg = { at: [0, 0.68, 0], size: [0.45, 0.46, 0.43] };
@@ -91,7 +90,7 @@ export class PrismhornFigure extends Beast {
       default:
     }
     const ease = Math.min(1, seconds * rush); this.pitch += (pitch - this.pitch) * ease; this.low += (low - this.low) * ease; this.lowers += (lowers - this.lowers) * ease;
-    const jolt = sinceHit < 0.5 ? reactsOf(imp.kind).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.12 * jolt, full = Math.max(0.01, size);
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.12 * jolt, full = Math.max(0.01, size);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing + spin; this.group.scale.set(full / Math.sqrt(tall), full * tall, full / Math.sqrt(tall));
     this.whole.position.y = up; this.trunk.position.y = -this.low; this.trunk.rotation.set(this.pitch, 0, roll);
     this.horn.rotation.x = mix(0.42, 1.36, this.lowers); this.horn.position.set(0, mix(0.98, 0.9, this.lowers), mix(0.24, 0.33, this.lowers));
@@ -102,7 +101,7 @@ export class PrismhornFigure extends Beast {
     light.visible = shines > 0.05 && !(copy && (state === 'tumble' || state === 'dead')); light.scale.setScalar(0.94 + 0.1 * clamp(shines));
     const seen: Look = look === 'ouch' || sinceHit < 0.16 ? 'ouch' : look;
     for (const name of LOOKS) this.faces[name].visible = name === seen;
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, sinceHit), hot);
   }
 }
 /** The way that it charges, and the circle of splinters around a wrong one. */

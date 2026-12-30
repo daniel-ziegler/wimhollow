@@ -177,7 +177,7 @@ export function seedWheel(app: App, about: (planter: Thing) => string | null) {
       const thing = planter === null ? undefined : game.land.things.get(planter);
       if (!thing) return;
       const { x, z } = game.position;
-      if (fightOf(game).isDown || Math.hypot(thing.x - x, thing.z - z) > USE_REACH + USE_SLACK || (!danger && angry())) shut(); else place();
+      if (fightOf(game).isDown || Math.hypot(thing.x - x, thing.z - z) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, thing) || (!danger && angry())) shut(); else place();
     },
   };
 }

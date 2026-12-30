@@ -1,6 +1,6 @@
 // Who holds a shield up, and what it stops. What else happens with it is in guard.ts. It is a file of its own because combat.ts asks it too.
 import type { Adventure } from '../adventure';
-import { shieldSlot, type ItemId, type Worn } from '../items';
+import { isShield, shieldSlot, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 
 /** Every number of holding up a shield, whichever it is. Its taunt is TAUNT in grudges.ts. */
@@ -27,10 +27,12 @@ export const GUARD = {
   soon: 60, least: 260,
 } as const;
 /** What each shield gives whoever wears it, all the time and without holding it up. */
-export interface Gives { health: number; /** See `lessBy`. */ armor: number }
-export const SHIELDS = { acorn_shield: { health: 60, armor: 10 }, silver_shield: { health: 100, armor: 25 } } satisfies { [I in ItemId]?: Gives };
-const NOTHING: Readonly<Gives> = { health: 0, armor: 0 };
+export interface Gives { health: number; /** See `lessBy`. */ armor: number; /** Added to the Grudge of all that it does, together with patches. What GRUDGE.shielded does for strikes comes on top. */ grudge: number }
+export const SHIELDS = { acorn_shield: { health: 60, armor: 10, grudge: 0.2 }, silver_shield: { health: 100, armor: 25, grudge: 0.2 } } satisfies { [I in ItemId]?: Gives };
+const NOTHING: Readonly<Gives> = { health: 0, armor: 0, grudge: 0 };
 export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in ItemId]?: Gives })[item] ?? SHIELDS.acorn_shield;
+/** The Grudge that a piece has by itself, without any patch: 1 for anything but a shield. */
+export const ownGrudge = (item: ItemId): number => 1 + (isShield(item) ? givesOf(item).grudge : 0);
 export function givenBy(worn: Worn): Readonly<Gives> { const slot = shieldSlot(worn), item = slot && worn[slot]; return item ? givesOf(item) : NOTHING; }
 /** What part of each hit armor takes off. Every point makes health last 1% longer against hits, so more of it is always worth the same and nobody ever becomes invulnerable. */
 export const lessBy = (armor: number) => armor / (100 + armor);

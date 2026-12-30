@@ -12,11 +12,11 @@ import { MENDER_KIND } from './mender';
 export const SAP = {
   hp: 24, speed: 2.4,
   /** Its vine. It raises its staff for `raises`, for a friend this near (`reach`) who has at most `hurt` of its health left. Then it `gives` with every beat, for `lasts` at most, and lets go when the friend is further away than `holds`. */
-  raises: 350, reach: 8, hurt: 0.97, holds: 10, every: 500, gives: 0.1, lasts: 6000, rests: 600,
+  raises: 350, reach: 8, hurt: 0.97, holds: 10, every: 500, gives: 0.3, lasts: 6000, rests: 600,
   /** Its ring: when at least `many` have at most `low` of their health left within `wide` of it. own: what it gives itself. */
-  many: 2, low: 0.8, wide: 4.6, warns: 950, all: 0.25, own: 0.05, again: 5000,
+  many: 2, low: 0.8, wide: 4.6, warns: 950, all: 0.75, own: 0.05, again: 5000,
   /** So long after a hit stopped it until it begins again, and the most that one friend gets in a fight. */
-  stopped: 1300, most: 1.5,
+  stopped: 1300, most: 4.5,
   /** While the vine flows it walks after a friend who is further away than `beside`, this fast. */
   strolls: 2, beside: 3.6,
   /** It keeps between `near` and `far` from whoever it goes for. When they come closer, it runs for `runs` at most and then catches its breath for `breath`. It never runs while it mends, so it is easy to catch. */

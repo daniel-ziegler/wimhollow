@@ -1,6 +1,6 @@
 // The elements that somebody's hits put on an enemy (rules/features/stacks.ts) show on its body, and nowhere else: the more stacks, the more of the body they take. There are no signs around it to count.
 // One paint does all six, so that any mix of them is one more call to the graphics chip for each enemy. Each has a manner of its own that tells it apart without its color:
-// Fire chars it and glows in the cracks, Lightning runs over it, Life grows up on it, Wind runs around it in bands, Shadow climbs up from the feet, and Radiance shines out at its edge.
+// Fire chars it and glows in the cracks, Lightning edges it in a zigzag and snaps now and then, Life grows up on it, Wind runs around it in bands, Shadow climbs up from the feet, and Radiance shines out at its edge.
 import * as THREE from 'three';
 import { ELEMENT_IDS, type Element } from '../../rules/patchwork';
 import { cover, type Fused } from '../view/fused';
@@ -9,6 +9,8 @@ import { linear, NOISE } from './field';
 
 /** What an enemy wears: how far it is taken by each element, in the order of ELEMENT_IDS, from 0 to 1 and a little more with more than five stacks. */
 export interface Wears { has: number[]; /** How much wind stokes its fire. */ stoked: number; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number }
+/** How much less each element takes for every other one that is there too. */
+const SHARES = 0.3;
 /** How much of the body each one takes, for the sliders of ?test=feel. */
 export const SHOWS: Record<Element, number> = { fire: 1, lightning: 1, life: 1, wind: 1, shadow: 1, radiance: 1 };
 
@@ -57,11 +59,12 @@ void main() {
     float lane = up*3.2 + around + .1*sin(around*12.566 + uTime*2.), row = floor(lane), f = abs(fract(lane) - .5), run = fract(around*1. + row*.37 - uTime*(.55 + .1*mod(row, 3.))), far = min(.97, .22 + .55*s + .4*uHeld), wide = (.06 + .15*s)*(1. + .7*uHeld)*smoothstep(0., .5, run/far)*smoothstep(1., .8, run/far);
     if (run < far && f < wide) { float k = clamp(uStoked*3., 0., 1.); lay(f < wide*.5 ? mix(uTones[11], uTones[2], k) : f < wide*.8 ? mix(uTones[10], uTones[1], k) : mix(uTones[9], uTones[0], k), .95); }
   }
-  // Lightning: a current that jumps from place to place. Shortly before it strikes, all of the body is under it.
+  // Lightning: a thin zigzag at its edge that stays, and one short spark that snaps somewhere now and then, more often the more there is of it. Never a net over all of the body.
   s = uHas[1]; if (s > .01) {
-    float beat = floor(uTime*(7. + 7.*s)), where = n3(p*1.7 + beat*3.1); vec3 q = p*3.3 + beat*vec3(3.7, 5.3, 1.9); float a = abs(n3(q) - .5), b = abs(n3(q*1.7 + 9.) - .5), l = min(a, b*1.3);
-    if (s > .3) lay(uTones[3]*.5, .75*min(1., s*1.1 - .2));
-    if (where < .22 + .62*s && l < .05) lay(l < .02 ? uTones[5] : uTones[4], 1.);
+    float zig = abs(fract(p.y*3.6 + around*5.) - .5), rim = edge - (1.02 - .36*min(1.1, s) + .26*zig);
+    if (rim > 0.) lay(rim > .13 ? uTones[5] : uTones[4], .95);
+    float pace = 1. + 1.1*min(1.2, s), beat = floor(uTime*pace), on = fract(uTime*pace)/pace;
+    if (on < .13) { float where = n3(p*1.9 + beat*3.1), l = abs(n3(p*3.1 + beat*vec3(3.7, 5.3, 1.9)) - .5); if (where < .36 && l < .05) lay(l < .022 ? uTones[5] : uTones[4], 1.); }
   }
   if (all.a < .01) discard;
   o = vec4(screen(all.rgb), all.a*uSolid);
@@ -78,8 +81,9 @@ export const samples = () => [true, false].map(parts => new THREE.Mesh(new THREE
 /** Sets a paint to what somebody wears. Returns whether anything shows. */
 function dress(own: THREE.ShaderMaterial, wears: Wears | undefined, facing: number, seed: number, now: number): boolean {
   if (!wears?.has.some(n => n > 0.01)) return false;
-  const u = own.uniforms;
-  ELEMENT_IDS.forEach((e, i) => { (u.uHas!.value as number[])[i] = wears.has[i]! * SHOWS[e]; });
+  // Several at once share the body, so that an enemy with four of them isn't four times as busy.
+  const u = own.uniforms, share = 1 / (1 + SHARES * Math.max(0, wears.has.filter(n => n > 0.05).length - 1));
+  ELEMENT_IDS.forEach((e, i) => { (u.uHas!.value as number[])[i] = wears.has[i]! * SHOWS[e] * share; });
   u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
   return true;
 }

@@ -3,7 +3,6 @@ import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
-import { LEVEL_LOOK } from '../../level-look';
 import { canSew } from '../../sewing';
 import { LevelUp } from '../level-up';
 import { moments } from '../moments';
@@ -57,7 +56,7 @@ export const levels: StartScreen = app => {
     if (hides) return null;
     const { x, z } = game.position, fight = fightOf(game);
     let best: Thing | null = null, far = REACH;
-    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far) { best = thing; far = d; } }
+    for (const thing of game.land.ofKind('shrine')) { const d = Math.hypot(thing.x - x, thing.z - z); if (d < far && game.land.reaches(game.position, thing)) { best = thing; far = d; } }
     return best && !fight.isDown && !fight.nearest(x, z, ANGRY, true) ? best : null;
   }
   const canUse = (shrine: Thing) => !hasUsed(game, shrine) && standingOf(game).ready > 0;
@@ -69,14 +68,14 @@ export const levels: StartScreen = app => {
     side().append(more);
   }
   return {
-    welcome() { newer.forget(); newAt = gotAt = -Infinity; },
+    welcome() { newer.stop(); newAt = gotAt = -Infinity; },
     news(news) {
       if ('up' in (news as object)) {
         const { up, level, shrine } = news as LevelUpNews;
         if (up !== game.me?.id) return;
         const at = game.land.things.get(shrine);
         // Without a needle there is no patchwork to show yet.
-        if (LEVEL_LOOK.is !== 'today' && canSew(game) && at) { newer.begin(level, at); justUsed = shrine; newAt = performance.now(); return; }
+        if (canSew(game) && at) { newer.begin(level, at); justUsed = shrine; newAt = performance.now(); return; }
         moments.tell({ title: `Level ${level}!`, rows: [{ picture: RING, name: '+1 pocket', text: canSew(game) ? undefined : 'Saved until you have a needle' }] });
         newAt = performance.now();
         return;

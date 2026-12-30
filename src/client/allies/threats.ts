@@ -49,7 +49,7 @@ export interface Threat {
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
 /** These throw things or put them on the ground, and that shows by itself. */
-const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot', 'sipcap', 'coddlehen']);
+const THROWS: ReadonlySet<string> = new Set(['netter', 'hive', 'bellstilt', 'mender', 'drizzlepot']);
 /** In the middle of a blow, which `isWinding` doesn't say. */
 const STRIKES: ReadonlySet<ImpState> = new Set(['pounce', 'slash', 'spring', 'snap', 'slap', 'rush']);
 
@@ -64,7 +64,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
   const closer = memory.closing ? closerOf(imp.kind) : null;
   if (closer) {
     const long = wayIn(form), flies = flightOf(closer, form), lands = state === 'crouch' ? after(closer.wind) + flies : imp.since + flies;
-    return imp.kind === 'imp' ? spot(ahead(at, dir, state === 'crouch' ? long : 0.5), closer.wide * size, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
+    return imp.kind === 'imp' || imp.kind === 'totter' ? spot(ahead(at, dir, state === 'crouch' ? long : long * Math.max(0, imp.since + flies - now) / flies), closer.wide * size * reach, lands) : lane(long + 0.5, closer.wide * size, state === 'crouch' ? after(closer.wind) : now);
   }
   switch (imp.kind) {
     case 'imp': {
@@ -125,7 +125,7 @@ export class Threats {
   /** What showed once and was then gone from the rules: what flies, burns or was announced. */
   private heard: Threat[] = [];
   private serial = 0;
-  /** Whom a Sipcap's thread holds, and which one it is. */
+  /** Whom a tendril holds, and which enemy it is. */
   readonly tied = new Map<number, number>();
   constructor(private readonly adventure: Adventure) {}
 
@@ -153,8 +153,6 @@ export class Threats {
       case 'tending': {
         const m = message.news as unknown as TendNews;
         if (m.t === 'aim') this.add(spot(m.x, m.z, m.wide), m.ms, m.ms + 100, 8);
-        else if (m.t === 'thread') this.tied.set(m.who, m.by);
-        else if (m.t === 'snap') for (const [who, by] of this.tied) if (by === m.by) this.tied.delete(who);
         break;
       }
     }

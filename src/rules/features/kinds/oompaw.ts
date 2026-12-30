@@ -2,13 +2,13 @@
 // lightning, much too fast to run from, which comes off a wall once. When it comes straight back into its horn, the horn is
 // plugged. When you stay close it shoots you back with a burst of air and breathes in for its blast at once, or it slides away.
 import { moveBy } from '../crag-moves';
-import { blow, CRAGS, mirrorsIn, stoneAt, stonesComing, takeTurn } from '../crag-stones';
+import { blow, CRAGS, mirrorsIn, numb, stoneAt, stonesComing, takeTurn } from '../crag-stones';
 import { blastWay, besideLine, offMirrors, type Mirror, type Shot, type Way } from '../horn-blast';
 import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { follow } from './aim';
-import { closesIn } from './closers';
+import { closesIn, CLOSERS } from './closers';
 import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
@@ -110,8 +110,8 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
   const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = H;
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
   follow(imp, who);
-  // It breathes in as it gets there, for its burst of air.
-  if (closesIn(imp, step, { damage: H.gust ?? 0, push: 1, done: () => { if (who) imp.dir = to(who); set('brace'); imp.mad = true; } })) return true;
+  // Its blast follows at once, and no arrow stops that one.
+  if (closesIn(imp, step, { damage: CLOSERS.zap.damage, push: 0, zaps: { met: p => numb(adventure, p, CLOSERS.zap.lasts, CLOSERS.zap.pace) }, done: () => { memory.trick = 0; if (who) imp.dir = to(who); set('wind'); imp.mad = true; } })) return true;
   /** Slides away from you, or to whichever side has the most room. due: it is its turn to, however long ago the last one was. */
   const slip = (due = false) => {
     if (!who || far(who) >= slide.near + 1 || (!due && now < (memory.slide ?? 0))) return false;

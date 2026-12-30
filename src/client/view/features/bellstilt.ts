@@ -1,14 +1,16 @@
 // The Bellstilt's poison: the violet puffs of a cloud that spreads, the petals that fly at
 // people, and the bubbles around someone who is poisoned.
 import * as THREE from 'three';
-import { BELLSTILT, CLOUD_RADIUS as WIDE, reachAt, spread, type BellstiltNews } from '../../../rules/features/bellstilt-cloud';
+import { BELLSTILT, CLOUD_RADIUS as WIDE, hitsAt, reachAt, spread, type BellstiltNews } from '../../../rules/features/bellstilt-cloud';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { petal, piece } from '../face';
 import { Batch, SOLID } from '../ink';
-import { bare, join, part, put } from '../shapes';
+import { bare, join, part } from '../shapes';
 import { airOf } from '../wind/wind';
 import { castAt, DEEP, PALE, PETAL, shotAt } from './bellstilt-figure';
+import { isScary } from '../../../rules/features/kinds/dread';
+import { Wisps, wispTint, type Wisp } from './wisps';
 import type { FeatureView, Scene } from './scene';
 import { clamp, smooth } from '../../../rules/numbers';
 
@@ -33,19 +35,6 @@ const dart = () => join([
   ...[1, -1].flatMap(s => [bare(piece(petal(10, 6), DEEP, [0, s * 0.03, -0.28], [Math.PI / 2, 0, 0], [0.13, 0.54, 0.05])), bare(piece(petal(10, 6), PALE, [0, s * 0.045, -0.2], [Math.PI / 2, 0, 0], [0.05, 0.38, 0.05]))]),
   piece(new THREE.IcosahedronGeometry(1, 2), VENOM, [0, 0, -0.33], [0, 0, 0], [0.11, 0.11, 0.11]),
 ]);
-/** What an Elite shoots: three petals wound into a pointed bud, as dark as its bell, which drills through the air with its tip first. inside: how wide the smooth one under it is, which shows as stripes in the grooves. */
-function wound(inside: number, from = 0, to = 1) {
-  const rows = 26, sides = 60, shape = new THREE.CylinderGeometry(1, 1, 1, sides, rows, false), p = shape.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const t = from + (to - from) * (0.5 - p.getY(i)), a = Math.atan2(p.getX(i), p.getZ(i)), cap = Math.hypot(p.getX(i), p.getZ(i)) < 0.5 ? 0 : 1;
-    // t: 0 at its tip. Widest a little behind the middle, and drawn together at its end.
-    const wide = 0.25 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.95) + 0.008, turn = ((a - t * 2.6) * 3 / TAU % 1 + 1) % 1, ridge = 0.68 + 0.32 * Math.pow(Math.sin(Math.PI * turn), 0.65), r = cap * wide * (inside || ridge);
-    p.setXYZ(i, -Math.sin(a) * r, Math.cos(a) * r, 0.5 - t * 0.98);
-  }
-  shape.computeVertexNormals();
-  return shape;
-}
-const bud = () => join([part(wound(0), 0x5548cf), bare(part(wound(0.8), 0xc9b2ff)), part(put(new THREE.ConeGeometry(0.06, 0.24, 12), [0, 0, 0.5], [Math.PI / 2, 0, 0]), ACID)]);
 /** How high petals fly. */
 const HEIGHT = 0.7, DART = 0.86;
 /** A puff comes out every so many tiles, and is gone when the petal is this far ahead. */
@@ -67,50 +56,16 @@ void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uT
 }`,
 };
 
-/** What a large petal pulls behind it: one tapered stream of poison with an ink edge, in tiles. */
-const STREAM = { back: 0.3, long: 3.2, wide: 0.62, most: 24 };
-const streamPaint = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 } },
-  vertexShader: 'attribute vec3 aIs; varying vec3 vIs; void main() { vIs = aIs; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
-  // vIs: how far behind the petal from 0 to 1, how far to the side from -1 to 1, and how long it is.
-  fragmentShader: /* glsl */`varying vec3 vIs; uniform float uTime;
-void main() {
-  float s = vIs.x, back = s*vIs.z, sway = s*(.26*sin(back*3.1 - uTime*13.) + .12*sin(back*6.7 - uTime*19.)), a = abs(vIs.y - sway), px = fwidth(vIs.y)*1.2;
-  float body = .70*pow(1. - s, .75)*smoothstep(-.02, .07, s + .02), d = a - body;
-  // It tears into two tongues at its end.
-  float gap = .34*smoothstep(.5, 1., s), split = gap - abs(vIs.y - sway*1.3); if (s > .5) d = max(d, split);
-  float alpha = 1. - smoothstep(-px, 0., d);
-  if (alpha < .01) discard;
-  vec3 c = mix(vec3(.64, .37, .86), vec3(.81, .68, .92), 1. - smoothstep(-px, 0., a - body*.52));
-  c = mix(c, vec3(.79, .93, .42), 1. - smoothstep(-px, 0., a - body*.2*(1. - s*1.5)));
-  c = mix(c, vec3(.27, .13, .36), smoothstep(-.12 - px, -.12, d));
-  gl_FragColor = vec4(c, alpha*(1. - smoothstep(.8, 1., s)*.5));
-  #include <colorspace_fragment>
-}` });
-/** All of them in one mesh. */
-function streamMesh() {
-  const g = new THREE.BufferGeometry(), index: number[] = [];
-  for (let i = 0; i < STREAM.most; i++) { const a = i * 4; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-  for (const name of ['position', 'aIs']) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(STREAM.most * 12), 3).setUsage(THREE.DynamicDrawUsage));
-  g.setIndex(index); g.setDrawRange(0, 0);
-  const mesh = new THREE.Mesh(g, streamPaint()); mesh.frustumCulled = false; mesh.renderOrder = 5;
-  return mesh;
-}
-/** Its four corners, turned to the camera, which always looks from the same side. */
-const TO_CAMERA = new THREE.Vector3(0.5, 0.75, 0.55).normalize(), along = new THREE.Vector3(), across = new THREE.Vector3();
-function stream(d: Dart, x: number, z: number, long: number, age: number, list: number[][]) {
-  if (list.length >= STREAM.most || long < 0.1) return;
-  along.set(Math.sin(d.dir), 0, Math.cos(d.dir)); across.crossVectors(along, TO_CAMERA).normalize();
-  const wide = STREAM.wide * d.big / 2.4 * clamp(age / 0.12);
-  list.push([0, 1].flatMap(s => [-1, 1].flatMap(q => [x - along.x * long * s + across.x * wide * q, HEIGHT + across.y * wide * q, z - along.z * long * s + across.z * wide * q, s, q, long])));
-}
+/** What an Elite shoots: a light as violet as her poison, which gathers under her bell while she aims. big: how large next to what it hits, rises: how high up it begins, comes: how long until it is down at its own height. */
+const LIGHT = { tint: wispTint(0xf1ffc9, 0xc3a2f5, 0x6f45c8), big: 0.95, long: 2.7, high: 1.28, ahead: 0.42, comes: 0.24 };
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), fumes = new Batch(fume(), true), petals = new Batch(dart(), true), buds = new Batch(bud(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
+  const group = new THREE.Group(), clouds = new Map<number, Cloud>(), puffs = new Batch(puff(), true), bubbles = new Batch(bubble(), true), fumes = new Batch(fume(), true), petals = new Batch(dart(), true), darts = new Map<number, Dart>(), sick = new Map<number, number>();
   // Where one has slammed down: a ring of torn air runs out over the ground (view/wind/burst.ts), and drops of poison fly.
   let slams: { id: number; x: number; z: number; at: number; told: boolean }[] = [];
   let splashes: { x: number; z: number; at: number; size: number }[] = [];
   let shown = false;
-  const tails = streamMesh(); group.add(tails);
+  const lights = new Wisps(), gathers = new Map<number, number>(); group.add(lights.mesh);
 
   /** The cloud's own area, with a straight side along a wall. */
   const area = () => {
@@ -164,22 +119,27 @@ function live(game: Game): Scene {
       const m = message as BellstiltNews, now = performance.now();
       if (m.t === 'cloud') { add(m); if (m.by && m.opens > 0) { castAt.set(m.by, { from: now, opens: now + m.opens }); slams.push({ id: m.id, x: m.x, z: m.z, at: now + m.opens, told: false }); } else for (const s of slams) if (s.id === m.id) { s.x = m.x; s.z = m.z; } }
       else if (m.t === 'stop') { slams = slams.filter(s => s.id !== m.id); drop(m.id); castAt.delete(m.by); }
-      else if (m.t === 'aims') shotAt.set(m.by, now + BELLSTILT.petal.aims);
-      else if (m.t === 'petal') { darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now, speed: m.speed ?? SPEED, big: m.big ?? 1 }); shotAt.set(m.by, now); }
+      else if (m.t === 'aims') { shotAt.set(m.by, now + BELLSTILT.petal.aims); const imp = fightOf(game).imps.get(m.by); if (imp && isScary(imp)) gathers.set(m.by, now); }
+      else if (m.t === 'petal') { gathers.delete(m.by); darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now, speed: m.speed ?? SPEED, big: m.big ?? 1 }); shotAt.set(m.by, now); }
       else if (m.t === 'gone') { splashes.push({ x: m.x, z: m.z, at: now, size: (m.hit ? 1.5 : 1) * Math.min(1.3, darts.get(m.id)?.big ?? 1) }); darts.delete(m.id); }
       else if (m.left > 0) sick.set(m.who, now + m.left); else sick.delete(m.who);
     },
     frame(now) {
-      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length > 0;
+      const busy = clouds.size + darts.size + sick.size + splashes.length + slams.length + gathers.size > 0;
       if (!busy && !shown) return;
-      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [], streams: number[][] = [], drills: THREE.Matrix4[] = [];
+      const lumps: THREE.Matrix4[] = [], balls: THREE.Matrix4[] = [], flying: THREE.Matrix4[] = [], smoke: THREE.Matrix4[] = [], shining: Wisp[] = [];
       for (const [id, d] of darts) {
         const age = (now - d.at) / 1000, far = age * d.speed;
         // Its end was lost on the way.
         if (far > FLIES + 1) { darts.delete(id); continue; }
         const x = d.x + Math.sin(d.dir) * far, z = d.z + Math.cos(d.dir) * far, grown = 0.5 + 0.5 * clamp(age / 0.1);
-        (d.big > 1 ? drills : flying).push(new THREE.Matrix4().compose(spot.set(x, HEIGHT, z), turn.setFromEuler(new THREE.Euler(0, d.dir, age * 9, 'YXZ')), scale.setScalar(grown * DART * d.big)));
-        if (d.big > 1) { const back = STREAM.back * d.big; stream(d, x - Math.sin(d.dir) * back, z - Math.cos(d.dir) * back, Math.min(far, STREAM.long), age, streams); continue; }
+        if (d.big > 1) {
+          // It leaves from under the bell, and has come down to where people are after a moment.
+          const down = smooth(clamp(age / LIGHT.comes)), late = (BELLSTILT.petal.from - LIGHT.ahead) * (1 - down), big = hitsAt({ strong: { speed: d.speed, big: d.big, blow: 0 } }) * LIGHT.big;
+          shining.push({ x: x - Math.sin(d.dir) * late, y: HEIGHT + (LIGHT.high - HEIGHT) * (1 - down) + 0.05 * Math.sin(age * 9), z: z - Math.cos(d.dir) * late, dir: d.dir, big, long: Math.min(LIGHT.long, 0.5 + far), seed: d.at % 100, gone: clamp((far - FLIES + 0.8) / 0.8), tint: LIGHT.tint });
+          continue;
+        }
+        flying.push(new THREE.Matrix4().compose(spot.set(x, HEIGHT, z), turn.setFromEuler(new THREE.Euler(0, d.dir, age * 9, 'YXZ')), scale.setScalar(grown * DART * d.big)));
         // Puffs of poison that it leaves hanging in the air. Each stays where it came out, drifts up and shrinks away.
         for (let i = Math.floor(far / PUFFED); i >= 0 && i > (far - TRAIL) / PUFFED; i--) {
           const at = i * PUFFED, t = (far - at) / TRAIL, side = Math.sin(i * 2.4 + d.at) * 0.1 * (0.4 + t), size = (0.075 + 0.04 * ((i * 0.618) % 1)) * smooth(clamp(t * 6)) * (1 - t * t);
@@ -187,6 +147,11 @@ function live(game: Game): Scene {
         }
       }
       
+      for (const [by, at] of gathers) {
+        const imp = fightOf(game).imps.get(by), t = (now - at) / BELLSTILT.petal.aims;
+        if (!imp || t >= 1 || (imp.state !== 'chase' && t > 0.2)) { gathers.delete(by); continue; }
+        shining.push({ x: imp.x + Math.sin(imp.facing) * LIGHT.ahead, y: LIGHT.high, z: imp.z + Math.cos(imp.facing) * LIGHT.ahead, dir: imp.facing, big: 0.1 + 0.5 * smooth(t), long: 0.5, seed: at % 100, tint: LIGHT.tint });
+      }
       slams = slams.filter(s => now - s.at < SLAM);
       for (const s of slams) {
         if (now < s.at) continue;
@@ -233,10 +198,8 @@ function live(game: Game): Scene {
           if (size > 0.006) balls.push(matrix(c.x + Math.sin(way) * away, 0.1 + t * 1.15, c.z + Math.cos(way) * away, 0, size));
         }
       }
-      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying], [buds, drills]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
-      const at = tails.geometry.getAttribute('position') as THREE.BufferAttribute, is = tails.geometry.getAttribute('aIs') as THREE.BufferAttribute;
-      streams.forEach((s, i) => { for (let k = 0; k < 4; k++) { at.setXYZ(i * 4 + k, s[k * 6]!, s[k * 6 + 1]!, s[k * 6 + 2]!); is.setXYZ(i * 4 + k, s[k * 6 + 3]!, s[k * 6 + 4]!, s[k * 6 + 5]!); } });
-      tails.visible = streams.length > 0; tails.geometry.setDrawRange(0, streams.length * 6); at.needsUpdate = is.needsUpdate = true; tails.material.uniforms.uTime!.value = (now / 1000) % 1000;
+      for (const [batch, list] of [[puffs, lumps], [bubbles, balls], [fumes, smoke], [petals, flying]] as const) { if (!batch.group.parent) group.add(batch.group); batch.place(list); }
+      lights.show(shining, now);
       shown = busy;
     },
   };

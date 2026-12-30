@@ -67,8 +67,6 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   netter: matter('Thistle and vines', [0x3f9d8f, 0x8fdcc0, 0xe6f2b0, 0x7c5a3a], [['petal', 7], ['leaf', 7]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   mender: matter('Camomile', [0xfffaf0, 0xf6ecd4, 0xf2b63d, 0xd9a86a], [['petal', 10], ['leaf', 4]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   drizzlepot: matter('Wet leaves', [0x7fb24f, 0x94c45a, 0xd9527a, 0x6fd0e0], [['leaf', 8], ['drop', 5, [0x6fd0e0, 0xdff8fa]]], { burns: 0.4, leads: 0.8, lives: 1, wet: 0.9 }),
-  sipcap: matter('Mushroom', [0x9c3f72, 0xc45c8c, 0xf9dcc8, 0xf0dcc4], [['spore', 7], ['chip', 5]], { hard: 0.2, burns: 0.5, leads: 0.6, lives: 0.8, wet: 0.5 }),
-  coddlehen: matter('Feathers', [0xf1f4f7, 0xc3d3e6, 0xffffff, 0x7fa3cc], [['petal', 9], ['wool', 5]], { burns: 0.9, leads: 0.4, lives: 0.4 }),
   cub: matter('Thistle down', [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a], [['petal', 7], ['wool', 5]], { burns: 1, leads: 0.4, lives: 0.8 }),
   thistlurk: matter('Golden petals', [0xffc93f, 0xf0962f, 0x5f9a4c, 0x4b8643], [['petal', 10], ['leaf', 4]], { burns: 1, leads: 0.4, lives: 1 }),
   clockmane: matter('Dandelion clock', [0xfffaf0, 0xe9e2d2, 0xd9a05c, 0xb5773f], [['wool', 8, [0xfffaf0, 0xf3ecdc]], ['petal', 4, [0xd9a05c, 0xb5773f]]], { burns: 1, leads: 0.4, lives: 0.8 }),

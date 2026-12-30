@@ -17,6 +17,7 @@ import { LOOK, ORIGINAL, type Element, type Paint } from './look';
 import { BOX_VERTEX, HEAT, HEATS, ONE_FLAME, OneFlame, UNDER } from './one-flame';
 import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
+import { coreOf } from './stone';
 import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
 
@@ -284,7 +285,7 @@ class Trail {
   /** Moves it on, and says where its light is and how strong. */
   frame(ms: number, now: number, me: Spot, turn: number) {
     if (this.move < 0) return null;
-    this.ms += ms; const blade = tipOf(this.weapon), grown = grownOf(this.weapon), cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
+    this.ms += ms; const core = coreOf(this.weapon), blade = core ? core.y + 0.04 : tipOf(this.weapon), grown = grownOf(this.weapon), cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
     if (t < end) this.where = { x: me.x, z: me.z, turn };
     if (t > end + fade) { this.stop(); return null; }
     this.mesh.visible = t > cut.from + 8; if (!this.mesh.visible) return null;
@@ -301,7 +302,7 @@ class Trail {
       this.way.setXY(i * 2, along, -OUT); this.way.setXY(i * 2 + 1, along, IN);
     }
     this.at.needsUpdate = this.way.needsUpdate = true; this.mesh.material = this.paints.of(this.e); tune(this.mesh.material, this.e, now, left);
-    const { uFrom, uTo } = this.mesh.material.uniforms; uFrom!.value = from; uTo!.value = along;
+    const { uFrom, uTo, uWide } = this.mesh.material.uniforms; if (core) uWide!.value *= 0.45; uFrom!.value = from; uTo!.value = along;
     return { x: px, y: Math.max(0.3, py), z: pz, power: 0.8 * left };
   }
 }
@@ -341,7 +342,9 @@ export class Coat {
   frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number, trails = true) {
     const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
     this.group.visible = !!held && !!weapon;
-    const hot = this.group.visible && !!WAKES[e!]; if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
+    // A stone has its own look (stone.ts). Only what a swing leaves in the air is part of the one fire, and nothing is there at rest.
+    const stone = !!weapon && !!coreOf(weapon); for (const { mesh } of this.parts) mesh.visible = !stone;
+    const hot = this.group.visible && !!WAKES[e!] && (!stone || roused > 0.05 || !!this.wakes?.all.some(w => w.mesh.visible)); if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
     if (!e || !held || !weapon) { if (this.e) { this.e = null; this.sure = false; for (const w of this.wakes?.all ?? []) w.clear(); } return null; }
     const shape = silhouetteOf(weapon, held.shape), { box, map, thick, parts } = shape;
     if (shape !== this.traced || e !== this.e) { this.traced = shape; this.sure = false; this.wake(e, parts.length); }

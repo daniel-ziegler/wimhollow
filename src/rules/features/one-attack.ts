@@ -41,11 +41,6 @@ export const ATTACKS = {
     rush: { name: 'Runs you over', tip: 'Stay a few steps away.', holds: (imp, now) => { soon(imp, 'rushes', now + 900); } },
   },
   drizzlepot: { pool: { name: 'Pours a pool', tip: 'Hit it while it tips over or pours.' } },
-  sipcap: { thread: { name: 'Ties you to it and drinks', tip: 'Stand on the mark, then swing toward it three times or walk away.' } },
-  coddlehen: {
-    egg: { name: 'Puts a hurt friend into an egg', tip: 'It needs a friend beside it that is hurt.', holds: imp => { imp.memory.ball = NEVER; } },
-    ball: { name: 'Throws snowballs', holds: imp => { imp.memory.ready = NEVER; } },
-  },
   cub: { rush: { name: 'Runs after you and slashes' } },
   thistlurk: { whirl: { name: 'Whirls along a line, twice if it misses' } },
   hive: {
@@ -76,7 +71,7 @@ export const ATTACKS = {
   },
   wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' }, lob: { name: 'Fire for everyone' }, great: { name: 'Great fire', tip: 'Hit it until the fire goes out, or run out of the circle.' }, hunt: { name: 'Rush at whoever heals', tip: 'Stand a few steps away from it.' } } satisfies Partial<Record<ToadAct, Attack>>,
   seamantis: {
-    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, quilt: { name: 'Quilt on the ground' },
+    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, weave: { name: 'Bands woven over the ground' },
   },
   bellwether: {
     butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, jab: { name: 'Quick jab' },

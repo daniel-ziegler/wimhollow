@@ -3,7 +3,7 @@
 import { BELLSTILT, cloudsIn, dropCloud, followCaster, shootPetal, tell } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import { follow, soonAt } from './aim';
-import { BLOOM, DREAD } from './dread';
+import { BLOOM, breathes, DREAD } from './dread';
 import { friendsOf, healthLeft } from '../tending';
 import type { Kind, KindStep } from './kind';
 import { moreOf } from './more';
@@ -55,7 +55,7 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
         memory.shot ??= now + petal.first;
         // A hit while it aimed made it miss its moment, so it aims again.
         if (memory.aims && now > memory.shot + 100) { memory.aims = 0; memory.shot = now + petal.aims; }
-        if (!memory.aims && now >= memory.shot - petal.aims && gap < petal.range && adventure.land.canShoot(imp, who, 0.05)) {
+        if (!memory.aims && now >= memory.shot - petal.aims && !(strong && breathes(imp, now)) && gap < petal.range && adventure.land.canShoot(imp, who, 0.05)) {
           memory.aims = 1; memory.aimX = who.x; memory.aimZ = who.z; memory.shot = Math.max(memory.shot, now + petal.aims);
           tell(adventure, { t: 'aims', by: imp.id });
         }
@@ -80,7 +80,7 @@ export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep)
         // Too many hits in a row bring it here by itself. Without a cloud ready it only gets away.
         if (now < (memory.next ?? 0)) { imp.row = 0; imp.mad = false; set('chase'); return true; }
         const at = who ?? goal, close = at !== null && far(at) < cloud.near;
-        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close && !memory.felled ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), wide, mends).opens; memory.next = now + (strong ? BLOOM.elite.again : own.again);
+        memory.dropped = imp.since; memory.firm = 0; memory.began = now; memory.opens = dropCloud(adventure, imp.x, imp.z, imp, (close && !memory.felled ? cloud.rushed : cloud.warns) / step.haste, step.blow(cloud.damage), wide, mends).opens; memory.next = now + (strong ? BLOOM.elite.again : own.again); if (strong) memory.quiet = memory.opens + cloud.lasts;
         // A higher one makes whoever it goes for move too.
         if (who && moreOf('clouds', imp.rank)) dropCloud(adventure, who.x, who.z, imp, (cloud.warns + LATER) / step.haste, step.blow(cloud.damage), wide * UNDER, mends);
       }

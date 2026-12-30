@@ -6,14 +6,13 @@ import type { Spots } from './rank-looks';
 import { tierOf, type TierId } from '../../../rules/features/kinds/ranks';
 import { kindOf } from '../../../rules/features/kinds';
 import { HUFF, HUFFBALL, landsAt, leapOf, sizeOf, stingOf } from '../../../rules/features/kinds/huffball';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, part, past, put, TAU, type P } from './beast';
 import type { Strip } from './figures';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const SKIN = 0xe3c08e, WART = 0xc99a68, PALE = 0xfbeccb, RAY = 0x9a6fb0, INNER = 0xd3b0dc, BROW = 0xa8754a, BLUSH = 0xe88f7a, GLOW = 0xffc45a;
 const BODY: Egg = { at: [0, 0.4, 0], size: [0.42, 0.38, 0.4] };
@@ -100,7 +99,7 @@ export class HuffballFigure extends Beast {
     }
     if (!this.wide) this.wide = wide;
     const ease = Math.min(1, seconds * rush); this.wide += (wide - this.wide) * Math.min(1, seconds * rush); this.flat += (flat - this.flat) * ease;
-    const jolt = sinceHit < 0.5 ? reactsOf(imp.kind).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = this.flat * (1 - 0.18 * jolt), broad = 1 / Math.sqrt(tall);
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = this.flat * (1 - 0.18 * jolt), broad = 1 / Math.sqrt(tall);
     this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(Math.max(0.01, shown * this.wide)); this.group.visible = shown > 0.01;
     this.whole.position.y = up / this.wide; this.whole.rotation.set(pitch, 0, roll);
     this.round.scale.set(broad * puff, tall * puff, broad * puff); this.round.position.y = 0.06;
@@ -126,7 +125,7 @@ export class HuffballFigure extends Beast {
     });
     const seen: Look = state !== 'swell' && sinceHit < 0.16 ? 'ouch' : look;
     for (const name of LOOKS) this.faces[name].visible = name === seen;
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, now), hot);
   }
 }
 export const tallOfHuff = (imp: SeenImp) => 1.4 * HUFF.body[sizeOf(imp.form)]! + 0.1;
