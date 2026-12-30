@@ -72,6 +72,7 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
     if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
     if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
+    if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
     if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
   }

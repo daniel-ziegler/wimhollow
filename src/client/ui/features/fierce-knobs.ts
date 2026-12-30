@@ -24,7 +24,7 @@ const GUARDS: readonly Slider[] = [{ ...one(GUARD, 'guard', 'stops', 'What part 
 export const fierceMoved = () => [...KNOBS, ...GUARDS].filter(isMoved);
 /** What the entry began with, which counts as unchanged. */
 let begun = false;
-export const fierceWords = () => [...(FIERCE.on === begun ? [] : [FIERCE.on ? 'Tollstorm: the harder fight' : 'Tollstorm: as in the game now']), ...inWords('', [...KNOBS, ...GUARDS])];
+export const fierceWords = () => [...(FIERCE.on === begun ? [] : [FIERCE.on ? 'Tollstorm: multiplayer' : 'Tollstorm: solo']), ...inWords('', [...KNOBS, ...GUARDS])];
 /** What an entry of fresh.ts begins with. */
 export function fierceFor(f: Fresh | null) { begun = f?.fierce === true; useFierce(begun); }
 /** "new,squall.times.9" for the address. */

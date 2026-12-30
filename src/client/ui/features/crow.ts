@@ -15,7 +15,6 @@ import { itemInfo, type ItemId } from '../../../rules/items';
 import { stacking } from '../../stacking';
 import { crows, visitor } from '../../view/features/crow';
 import { picture } from '../pictures';
-import { hasKnack } from '../../skills';
 import './crow.css';
 import type { StartScreen } from './screen';
 
@@ -47,7 +46,7 @@ export const crow: StartScreen = app => {
   const cairns = () => cairnsIn(game.land.ofKind('cairns'), stacking.place);
   const atStones = () => at === crowAt(stacking.place);
   const food = (): ItemId => (atStones() ? FOOD.cairns : FOOD.garden);
-  const free = () => { const puzzle = at === null ? undefined : atStones() ? cairns() : garden(at); return puzzle !== undefined && (isFree(puzzle.state) || hasKnack('crows_friend')); };
+  const free = () => { const puzzle = at === null ? undefined : atStones() ? cairns() : garden(at); return puzzle !== undefined && isFree(puzzle.state); };
   const has = () => at !== null && (free() || (game.bag[food()] ?? 0) > 0);
   function feed() {
     const now = performance.now();

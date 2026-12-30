@@ -345,7 +345,7 @@ export class Imps {
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return took; }
     // Whoever hits it from behind stays behind it.
-    if (!turnsSlowly(imp)) imp.facing = angle + Math.PI;
+    if (!turnsSlowly(imp) && !own.keepsLooking) imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');

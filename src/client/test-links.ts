@@ -43,6 +43,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',
+  // A full chest that fills again by itself beside an empty one, with buttons for what is in it, day and night.
+  'chest-open': 'show=chests&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
   // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.

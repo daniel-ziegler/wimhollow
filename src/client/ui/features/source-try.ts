@@ -6,6 +6,7 @@ import type { App } from './screen';
 import { button, inside, row, type marking } from './try-parts';
 
 const SAYS: Readonly<Record<Way, string>> = {
+  joined: 'Every number begins where the blow lands and jumps to the place of its source. The letters say what it was, without signs.',
   both: 'A sign and a path of its own for each source.',
   signs: 'All numbers rise over the head. The sign and the color say where they come from.',
   paths: 'No signs. Where a number starts and how it moves says where it comes from.',

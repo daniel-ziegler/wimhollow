@@ -1,4 +1,4 @@
-// Lights that fly: a small bright orb with three thin petals of light that wind around each other behind it. The Bellstilt's Elite shoots a large one, and what strong enemies shoot in passing is a small one (nicks.ts).
+// Lights that fly: a small bright orb with three thin petals of light that wind around each other behind it. Strong enemies shoot them in passing (nicks.ts).
 // Each is one flat picture turned to the camera, in clean steps of color, so it is as wide as what it hits and still lets people see what is behind it.
 import * as THREE from 'three';
 import { clamp } from '../../../rules/numbers';

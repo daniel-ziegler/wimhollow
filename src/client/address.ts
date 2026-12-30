@@ -4,7 +4,7 @@ import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
-import { FRESH_CAMPS } from './fresh-camps';
+import { FIRST, FRESH_CAMPS } from './fresh-camps';
 import { FRESH_REST } from './fresh-rest';
 import { TEST_LINKS } from './test-links';
 
@@ -14,9 +14,9 @@ const answers = (): string[] => { try { return JSON.parse(localStorage.getItem('
 function restOf(): (typeof FRESH_REST)[number] | null {
   const test = typed.get('test');
   if (__TRY__ || ALPHA || typed.has('alpha') || test === null) return null;
-  const done = answers(), waits = (f: (typeof FRESH_REST)[number]) => !f.old && !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0));
-  // The camps stand first in the list for combat, so its plain link opens one of them while any waits.
-  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 ? FRESH_CAMPS.find(waits) ?? null : null);
+  const done = answers(), waits = (f: { readonly id: string; readonly round?: number; readonly old?: true }) => !f.old && !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0));
+  // The camps stand first in the list for combat, so its plain link opens one of them while any waits, unless something of the usual page comes before them.
+  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 && !(FIRST && waits(FIRST)) ? FRESH_CAMPS.find(waits) ?? null : null);
   return [...FRESH_REST, ...FRESH_CAMPS].find(f => f.id === typed.get('item')) ?? FRESH_REST.find(waits) ?? FRESH_REST.find(f => !f.old) ?? null;
 }
 const rest = restOf();

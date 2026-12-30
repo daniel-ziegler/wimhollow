@@ -1,49 +1,78 @@
-// The levels of what people get better at by doing it: cooking, farming, gathering, woodcutting and mining. All of them share the same ten levels, names and points, and differ only in what teaches and what a level brings.
-// Small jumps bring the same small thing again and again. Every third one is a big jump, which costs more and lets people pick one of two knacks. A level never closes anything.
+// The levels of what people get better at by doing it: gathering, farming and cooking. Gathering is wood, stone and all that grows or lies hidden in the wild, and has sixteen levels. The others have ten.
+// Small jumps bring the same small things again and again. Every third one is a big jump, which costs more and lets people pick one knack, of three in gathering and of two in the others. A level never closes anything.
 import type { ItemId } from './items';
 
-export const CRAFTS = {
-  cooking: { name: 'Cooking', who: 'cook' }, farming: { name: 'Farming', who: 'farmer' }, gathering: { name: 'Gathering', who: 'gatherer' }, woodcutting: { name: 'Woodcutting', who: 'woodcutter' }, mining: { name: 'Mining', who: 'miner' },
-} as const;
+export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, farming: { name: 'Farming', who: 'farmer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
 export type Craft = keyof typeof CRAFTS;
 export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];
 export const isCraft = (value: unknown): value is Craft => typeof value === 'string' && Object.hasOwn(CRAFTS, value);
 
-/** The points that each level begins at. Saves hold the points and not the level. Cooking had five levels before, from 0, 10, 35, 80 and 160 points, and nobody's number may get smaller. Every number is a guess. */
-export const FROM = [0, 10, 25, 60, 85, 115, 180, 225, 275, 400] as const;
-export const TOP = FROM.length;
+/** The points that each level begins at. Saves hold the points and not the level. Cooking had five levels before, from 0, 10, 35, 80 and 160 points, and nobody's number may get smaller. `npm run balance:professions` says how long each takes. */
+const TEN = [0, 10, 25, 60, 85, 115, 180, 225, 275, 400] as const;
+export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], farming: TEN, cooking: TEN };
+export const topOf = (craft: Craft) => FROM[craft].length;
 /** From 1. */
-export const levelAt = (learned: number) => FROM.filter(from => learned >= from).length;
+export const levelAt = (craft: Craft, learned: number) => FROM[craft].filter(from => learned >= from).length;
 /** The levels that a big jump leads to, and what people are called from there on. */
-export const BIG = [4, 7, 10] as const;
+const BIG = [4, 7, 10, 13, 16] as const;
 export type Big = (typeof BIG)[number];
 export const isBigJump = (level: number): level is Big => (BIG as readonly number[]).includes(level);
-const RANKS = ['Apprentice', 'Journeyman', 'Expert', 'Master'] as const;
-export const rankOf = (level: number) => RANKS[BIG.filter(big => level >= big).length]!;
-export const titleOf = (craft: Craft, level: number) => `${rankOf(level)} ${CRAFTS[craft].who}`;
+export const bigsOf = (craft: Craft): readonly Big[] => BIG.filter(big => big <= topOf(craft));
+const RANKS = { 10: ['Apprentice', 'Journeyman', 'Expert', 'Master'], 16: ['Apprentice', 'Journeyman', 'Adept', 'Expert', 'Artisan', 'Master'] } as const;
+export const rankOf = (craft: Craft, level: number) => RANKS[topOf(craft) as keyof typeof RANKS][bigsOf(craft).filter(big => level >= big).length]!;
+export const titleOf = (craft: Craft, level: number) => `${rankOf(craft, level)} ${CRAFTS[craft].who}`;
 /** How many small jumps someone has behind them. */
 export const smallsAt = (level: number) => level - 1 - BIG.filter(big => level >= big).length;
 // ---- what the levels bring ----
-/** For each small jump. cooking: how much more often a dish comes out boosted. farming: how much faster grows what they plant. gathering: from how many tiles further away finds show on their map. The others: how much more often a tree or rock gives one more piece. */
-export const SMALL: Readonly<Record<Craft, number>> = { cooking: 0.05, farming: 0.05, gathering: 6, woodcutting: 0.1, mining: 0.1 };
-export const smallOf = (craft: Craft, learned: number) => smallsAt(levelAt(learned)) * SMALL[craft];
+/** For each small jump. cooking: how much more often a dish comes out boosted. farming: how much faster grows what they plant. */
+export const SMALL = { cooking: 0.05, farming: 0.05 } as const;
+export const smallOf = (craft: keyof typeof SMALL, learned: number) => smallsAt(levelAt(craft, learned)) * SMALL[craft];
+/** Every small jump of gathering brings more of everything, and one of these in turn. luck: how much likelier rare finds are. gold: how much wider the part of each blow is that counts as perfect. sees: finds show on the map from so many tiles further away. pace: how much faster people walk outside fights. */
+export const TURNS = { luck: 0.15, gold: 0.05, sees: 10, pace: 0.03 } as const;
+type Turn = keyof typeof TURNS;
+const ORDER = Object.keys(TURNS) as Turn[];
+/** What the small jumps up to this level add up to. */
+const sumOf = (turn: Turn, level: number) => Math.max(0, Math.ceil((smallsAt(level) - ORDER.indexOf(turn)) / ORDER.length)) * TURNS[turn];
+/** How much of what stands in WOODS, ORES, WILD and HOLDS someone gets: first at level 1, and more with each small jump, so that it is all of it at level 8. Players read how much more it is than at level 1. */
+export const YIELD = { first: 0.5, more: 0.1 } as const;
+const yieldAt = (level: number) => YIELD.first + smallsAt(level) * YIELD.more;
+const gatherer = (learned: number) => levelAt('gathering', learned);
+export const yieldFrom = (learned: number) => yieldAt(gatherer(learned));
 /** From how many tiles away finds show on the map of someone who has only begun. */
-export const SEES = 12;
-export const seesFrom = (learned: number, farEyes: boolean) => (SEES + smallOf('gathering', learned)) * (farEyes ? KNACK.far : 1);
+export const SEES = 20;
+type Has = (id: KnackId) => boolean;
+export const seesFrom = (learned: number) => SEES + sumOf('sees', gatherer(learned));
+/** What people are in the middle of. chain: perfect blows in a row, from one tree or rock to the next. run: things gathered shortly after each other. kinds: different kinds in a row. out: things gathered on this outing. */
+export interface Flow { readonly chain: number; readonly run: number; readonly kinds: number; readonly out: number }
+export const NO_FLOW: Flow = { chain: 0, run: 0, kinds: 0, out: 0 };
+/** How many times as likely rare finds are. */
+export const luckFrom = (learned: number, has: Has, { chain, run, out }: Flow) => (1 + sumOf('luck', gatherer(learned))) * (1 + (has('hot_streak') ? Math.min(KNACK.chain.most, chain) * KNACK.chain.luck : 0) + (has('lucky_run') ? Math.min(KNACK.run.full, run) * KNACK.run.luck : 0) + (has('far_from_home') ? Math.min(KNACK.out.most, Math.floor(out / KNACK.out.each)) * KNACK.out.luck : 0));
+/** How many times as fast they walk outside fights, with what boots do on top. The server and the browser both walk with this, so the server says when it changes. */
+export const paceFrom = (learned: number, has: Has, { run }: Flow) => 1 + sumOf('pace', gatherer(learned)) + (has('tailwind') ? Math.min(KNACK.run.full, run) * KNACK.run.pace : 0);
+/** How many times as wide the gold part of their next blow is. */
+export const wideFrom = (learned: number, has: Has, { chain }: Flow) => 1 + sumOf('gold', gatherer(learned)) + (has('in_flow') ? Math.min(KNACK.chain.most, chain) * KNACK.chain.gold : 0);
+/** A chain after one more blow. A good one keeps it without adding to it. The server and the browser both count with this. Losing only one after a miss would keep every chain full for good, see `npm run balance:professions`. */
+export const chainAfter = (chain: number, blow: 'perfect' | 'good' | 'early' | 'late', has: Has) => (blow === 'perfect' ? chain + 1 : blow === 'good' ? chain : has('unbroken') ? Math.floor(chain / 2) : 0);
+/** How many times as hard the blow hits that made the chain this long. */
+export const beatOf = (chain: number, blow: string, has: Has) => (blow === 'perfect' && chain % KNACK.chain.beat === 0 && has('fifth_beat') ? KNACK.chain.hits : 1);
+/** Whether the first blow at a tree or rock is perfect, however it was timed. */
+export const flies = (has: Has, { run }: Flow) => run >= KNACK.run.full && has('flying_start');
 
 // ---- the picks ----
-/** Knacks: at each big jump people pick one of two, and later they can swap it for the other. ghost: how much of a perfect blow a ghost of the axe adds, and pick: one of the pickaxe. row: how many blows in a row it takes. each and most: how much likelier each blow in a row makes a find, and in all. rain: one watering counts as so many. wide: how far one watering reaches, in tiles. beside: how near the plants are that a harvest helps, and ahead: by how much of their time. star and tenth: every how many harvests or finds bring something. extra: how much more a wild plant gives. holds: how many times as much is in a hiding place. */
+/** Knacks: at each big jump people pick one, and later they can swap it for the other. rain: one watering counts as so many. wide: how far one watering reaches, in tiles. beside: how near the plants are that a harvest helps, and ahead: by how much of their time. star and tenth: every how many harvests or finds bring something. chain: for each perfect blow in a row, how much likelier finds and how much wider the gold part get, and how many count at most, every how many one hits so many times as hard, every how many bring a find, and how long the chain waits for the next blow, in milliseconds. run: how soon the next thing has to follow, in milliseconds, how many make it full, how much each of those adds, every how many bring a find, and how close a wild plant has to be to be picked in passing. mark: how many times as much a marked thing gives, how long the next mark takes, how long one stays, how far away it is, in tiles, and every how many bring a find. out: every how many things make finds so much likelier, and how often at most, every how many heal a heart, how many in each area give more and how many times as much, how much more each full stack gives and how many count, and from how many things on every how many bring a find. kinds: how many different ones in a row bring a find. */
 export const KNACK = {
-  ghost: 1, pick: 0.6, row: 2, streak: { each: 0.25, most: 2 }, stump: 0.25, moonlit: 60_000, domino: 0.5,
   second: 0.2, glow: 0.15, lasts: 1.5, foods: 4, pinch: 0.5, table: 8,
-  rain: 2, wide: 4, beside: 1.6, ahead: 0.25, star: 12, extra: 1, holds: 2, far: 2, tenth: 10,
+  rain: 2, wide: 4, beside: 1.6, ahead: 0.25, star: 12,
+chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 30, waits: 120_000 },
+  run: { within: 25_000, full: 5, pace: 0.04, luck: 0.1, finds: 15, reach: 1.2 }, mark: { gives: 3, again: 120_000, stays: 600_000, near: 70, far: 110, finds: 2 }, kinds: 4,
+  out: { each: 10, luck: 0.1, most: 10, heals: 10, first: 3, times: 2, stack: 0.05, stacks: 10, from: 50, finds: 10 },
 } as const;
 /** What a swap costs. The first pick is free. */
 export const SWAP = { glow_gem: 1 } as const;
+const pc = (part: number) => `${Math.round(part * 100)}%`;
 const oneOf = (part: number) => Math.round(1 / part);
-const streak = `Each one in a row makes rare finds ${Math.round(KNACK.streak.each * 100)}% likelier, up to twice as likely`;
 interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its picture. */ item: ItemId }
-/** The ids are saved. The first two of each level are what people pick from. */
+/** The ids are saved. */
 export const KNACKS = {
   second_helping: { craft: 'cooking', at: 4, name: 'Ghost cook', text: `A ghost cooks along: 1 in ${oneOf(KNACK.second)} dishes brings a second one`, item: 'dewberry_compote' },
   warm_glow: { craft: 'cooking', at: 4, name: 'Warm glow', text: `${KNACK.glow * 100} more in 100 dishes come out boosted`, item: 'star_stew' },
@@ -57,61 +86,69 @@ export const KNACKS = {
   star_harvest: { craft: 'farming', at: 7, name: 'Star harvest', text: `Every ${KNACK.star}th crop you pick brings a Starlit Fruit`, item: 'starlit_fruit' },
   golden_morning: { craft: 'farming', at: 10, name: 'Golden morning', text: 'The first crop you plant each day turns golden', item: 'heirloom_seed' },
   wide_rain: { craft: 'farming', at: 10, name: 'Cloud in a pail', text: 'One watering reaches all planters around you', item: 'pail_lily' },
-  ghost_hands: { craft: 'gathering', at: 4, name: 'Ghost hands', text: `A ghost picks along: every wild plant gives ${KNACK.extra} more fruit`, item: 'dewberry' },
-  seed_pockets: { craft: 'gathering', at: 4, name: 'Seed pockets', text: `Every wild plant gives ${KNACK.extra} more seed`, item: 'dewberry_seed' },
-  double_bottom: { craft: 'gathering', at: 7, name: 'Double bottom', text: 'Every hiding place holds twice as much for you', item: 'soft_fur' },
-  crows_friend: { craft: 'gathering', at: 7, name: 'Friend of the crow', text: 'The crow at the puzzles gives you every hint for free', item: 'golden_acorn' },
-  far_eyes: { craft: 'gathering', at: 10, name: 'Far eyes', text: 'Finds show on your map from twice as far away', item: 'owl_feather' },
-  lucky_tenth: { craft: 'gathering', at: 10, name: 'Tenth find', text: `Every ${KNACK.tenth}th wild plant or hiding place brings an Heirloom Seed`, item: 'heirloom_seed' },
-  ghost_axe: { craft: 'woodcutting', at: 4, name: 'Ghost axe', text: 'After each perfect blow, a ghost of your axe strikes too', item: 'axe_silver' },
-  in_rhythm: { craft: 'woodcutting', at: 4, name: 'In rhythm', text: `Every ${KNACK.row}nd perfect blow in a row knocks a piece of wood loose`, item: 'birch_wood' },
-  shaken_loose: { craft: 'woodcutting', at: 7, name: 'Shaken loose', text: `${streak.replace('one', 'perfect blow')}`, item: 'golden_leaf' },
-  under_stump: { craft: 'woodcutting', at: 7, name: 'Under the stump', text: `1 in ${oneOf(KNACK.stump)} stumps you clear hides a find`, item: 'golden_acorn' },
-  clean_cut: { craft: 'woodcutting', at: 10, name: 'One clean cut', text: 'One perfect blow fells a green tree', item: 'axe_amber' },
-  domino: { craft: 'woodcutting', at: 10, name: 'Domino', text: 'A tree you fell cuts halfway through the next one', item: 'branch' },
-  ghost_pick: { craft: 'mining', at: 4, name: 'Ghost pickaxe', text: 'After each perfect blow, a ghost of your pickaxe strikes too', item: 'pick_silver' },
-  ringing_stone: { craft: 'mining', at: 4, name: 'Ringing stone', text: `Every ${KNACK.row}nd good blow in a row knocks a piece loose`, item: 'stone' },
-  bright_seam: { craft: 'mining', at: 7, name: 'Bright seam', text: `${streak.replace('one', 'good blow')}`, item: 'star_iron' },
-  moonlit_rocks: { craft: 'mining', at: 7, name: 'Moonlit rocks', text: 'Rocks you break at night are back after a minute', item: 'moonstone' },
-  clean_break: { craft: 'mining', at: 10, name: 'One clean break', text: 'One perfect blow breaks a plain or amber rock', item: 'pick_amber' },
-  hidden_heart: { craft: 'mining', at: 10, name: 'Hidden heart', text: 'Every plain rock holds 1 amber, and every amber rock 1 silver', item: 'amber' },
+  // Four ways to gather: chains of perfect blows, runs, the hunt, and outings that go on for long. Each changes what people do. What only makes a number bigger belongs into the small jumps.
+  hot_streak: { craft: 'gathering', at: 4, name: 'Hot streak', text: `Each perfect blow in a row makes rare finds ${pc(KNACK.chain.luck)} likelier, up to ${KNACK.chain.most}, for plants too`, item: 'golden_leaf' },
+  tailwind: { craft: 'gathering', at: 4, name: 'Tailwind', text: `Each thing you gather in a run makes you ${pc(KNACK.run.pace)} faster outside fights, up to ${KNACK.run.full}`, item: 'cloud_wool' },
+  marked: { craft: 'gathering', at: 4, name: 'Marked', text: `One tree, rock or plant far off is marked for you and gives ${KNACK.mark.gives} times as much. The next mark comes after ${KNACK.mark.again / 60_000} minutes`, item: 'owl_feather' },
+  far_from_home: { craft: 'gathering', at: 4, name: 'Far from home', text: `Every ${KNACK.out.each} things on an outing make rare finds ${pc(KNACK.out.luck)} likelier, up to ${KNACK.out.each * KNACK.out.most} things`, item: 'deeper_backpack' },
+  in_flow: { craft: 'gathering', at: 7, name: 'In the flow', text: `The more perfect blows in a row, the wider the gold part, up to ${pc(KNACK.chain.gold * KNACK.chain.most)}`, item: 'pick_amber' },
+  flying_start: { craft: 'gathering', at: 7, name: 'Flying start', text: `From ${KNACK.run.full} things in a run on, your first blow at each tree and rock is perfect`, item: 'axe_amber' },
+  treasure_map: { craft: 'gathering', at: 7, name: 'Treasure map', text: 'Rocks with ore and the finest trees show on your map', item: 'amber' },
+  trail_snack: { craft: 'gathering', at: 7, name: 'Trail snack', text: `Every ${KNACK.out.heals}th thing on an outing heals a heart`, item: 'dewberry' },
+  unbroken: { craft: 'gathering', at: 10, name: 'Unbroken', text: 'A miss ends only half of your perfect blows in a row, not all', item: 'glowing_heartwood' },
+  on_the_go: { craft: 'gathering', at: 10, name: 'On the go', text: `From ${KNACK.run.full} things in a run on, you pick wild plants just by running past`, item: 'leather_boots' },
+  sixth_sense: { craft: 'gathering', at: 10, name: 'Sixth sense', text: 'The edge of your small map shows the way to the closest find beyond it', item: 'blue_egg' },
+  new_ground: { craft: 'gathering', at: 10, name: 'New ground', text: `The first ${KNACK.out.first} things in each area on an outing give twice as much`, item: 'edelweiss' },
+  fifth_beat: { craft: 'gathering', at: 13, name: 'Fifth beat', text: `Every ${KNACK.chain.beat}th perfect blow in a row hits twice as hard`, item: 'axe_silver' },
+  lucky_run: { craft: 'gathering', at: 13, name: 'Lucky run', text: `Each thing you gather in a run makes rare finds ${pc(KNACK.run.luck)} likelier, up to ${KNACK.run.full}`, item: 'clover' },
+  collector: { craft: 'gathering', at: 13, name: 'Collector', text: `${KNACK.kinds} different kinds in a row bring a sure rare find`, item: 'golden_acorn' },
+  full_pack: { craft: 'gathering', at: 13, name: 'Full pack', text: `Each full stack you carry gives ${pc(KNACK.out.stack)} more of everything you gather, up to ${KNACK.out.stacks} stacks`, item: 'storage_chest' },
+  full_chain: { craft: 'gathering', at: 16, name: 'Full chain', text: `Every ${KNACK.chain.finds} perfect blows in a row bring a sure rare find`, item: 'pick_silver' },
+  wind_walker: { craft: 'gathering', at: 16, name: 'Wind walker', text: `Every ${KNACK.run.finds}th thing you gather in a run brings a sure rare find`, item: 'clover_boots' },
+  long_trail: { craft: 'gathering', at: 16, name: 'Long trail', text: `One thing far off is always marked for you and leads straight to the next. Every ${KNACK.mark.finds}nd one holds a sure rare find`, item: 'star_sapphire' },
+  grand_tour: { craft: 'gathering', at: 16, name: 'Grand tour', text: `From ${KNACK.out.from} things on an outing on, every ${KNACK.out.finds}th brings a sure rare find`, item: 'silver_acorn' },
 } as const satisfies Record<string, Knack>;
+/** What a run is, for players. */
+export const RUN_TEXT = `A run goes on while you gather or strike something every ${KNACK.run.within / 1000} seconds`;
+export const OUT_TEXT = 'An outing goes on until you put something into a chest, go home with the Homeward Button or lose your last heart';
 export type KnackId = keyof typeof KNACKS;
 export const KNACK_IDS = Object.keys(KNACKS) as KnackId[];
 export const isKnack = (value: unknown): value is KnackId => typeof value === 'string' && Object.hasOwn(KNACKS, value);
 export const knacksAt = (craft: Craft, at: Big) => KNACK_IDS.filter(id => KNACKS[id].craft === craft && KNACKS[id].at === at);
-/** How many times as likely a row of blows makes a find. row: with this blow. */
-export const streakLuck = (row: number) => Math.min(KNACK.streak.most, 1 + row * KNACK.streak.each);
 
 // ---- in words ----
-const oneIn = (part: number) => Math.round(1 / part);
-const SMALL_TEXT: Readonly<Record<Craft, string>> = {
-  cooking: `1 more in ${oneIn(SMALL.cooking)} dishes comes out boosted`,
-  farming: `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`,
-  gathering: `Finds show on your map from ${SMALL.gathering} tiles further away`,
-  woodcutting: `1 more in ${oneIn(SMALL.woodcutting)} trees gives an extra piece of wood`,
-  mining: `1 more in ${oneIn(SMALL.mining)} rocks gives an extra piece`,
-};
 /** What the jump to this level brings, for players. */
-export const bringsAt = (craft: Craft, level: number) => (isBigJump(level) ? `Pick one of two: ${knacksAt(craft, level).map(id => KNACKS[id].name).join(' or ')}` : SMALL_TEXT[craft]);
+export function bringsAt(craft: Craft, level: number): string {
+  if (isBigJump(level)) { const names = knacksAt(craft, level).map(id => KNACKS[id].name); return `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}`; }
+  if (craft === 'cooking') return `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted`;
+  if (craft === 'farming') return `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
+  const turn = ORDER[(smallsAt(level) - 1) % ORDER.length]!;
+  return `${pc(YIELD.more / YIELD.first)} more of everything, and ${{ luck: `rare finds get ${pc(TURNS.luck)} likelier`, gold: `the gold part of each blow gets ${pc(TURNS.gold)} wider`, sees: `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, pace: `you walk ${pc(TURNS.pace)} faster outside fights` }[turn]}`;
+}
 /** What the small levels have brought so far, for players, or nothing yet. */
 export function smallsText(craft: Craft, level: number): string {
-  const much = smallsAt(level) * SMALL[craft];
-  if (craft === 'gathering') return `Rare plants and hiding places show on your map from ${SEES + much} tiles away`;
-  const all = Math.round(much * 100);
-  if (craft === 'farming') return all ? `What you plant grows ${all}% faster` : '';
-  const what = { cooking: 'dishes come out boosted', woodcutting: 'trees give an extra piece of wood', mining: 'rocks give an extra piece' }[craft];
-  return all ? `${all}${craft === 'cooking' ? ' more' : ''} in 100 ${what}` : '';
+  if (craft === 'gathering') {
+    const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level);
+    const more = smallsAt(level) * YIELD.more / YIELD.first;
+    return [...(more ? [`${pc(more)} more of everything`] : []), `finds show on your map from ${SEES + sumOf('sees', level)} tiles away`, ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`gold parts are ${pc(gold)} wider`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
+  }
+  const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
+  return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out boosted`;
 }
 
 // ---- what teaches ----
 /** Points for the first tree or rock of a kind, on top of what each gives. */
 export const FIRST_OF_KIND = 5;
 /** Points for a tree or rock by its kind, and for doing it well. Whoever helped learns as much. */
-export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3 } as const;
-export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3 } as const;
+/** Harder ones take many times longer (hardness.ts), so they teach much more: with the right tool they are the quicker way to learn. */
+export const TREE_TEACHES = { birch: 1, oak: 4, redwood: 8, golden: 10, moon: 12, ember: 12 } as const;
+export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 4, rose_quartz: 8, nightglass: 12 } as const;
 export const WELL_TEACHES = 1;
 /** Points for a crop by how long it grew: one for each half day of the game, so that no crop is the best one to learn with. Gem plants teach nothing, because they are ready again every minute. One in wet soil teaches as much more as anything done well. */
 export const cropTeaches = (grew: number, day: number) => Math.max(1, Math.round(grew / (day / 2)));
 /** Points for what people find in the wild. What lies around everywhere, such as branches and stones, teaches nothing. */
 export const FIND_TEACHES = { plant: 1, hideaway: 2, rare: 2, common: 1 } as const;
+/** How often a wild plant hides something, before any luck. Only in the lab for now, because heirloom seeds and starlit fruit belong to farming. */
+export const HIDES = { heirloom_seed: 1 / 100, starlit_fruit: 1 / 2000 } as const;
+/** What a sure rare find is where no tree or rock says it, such as at a wild plant: one after the other for each person, so that heirloom seeds stay special. */
+export const SURE = ['clover', 'golden_acorn', 'owl_feather', 'heirloom_seed'] as const satisfies readonly ItemId[];
