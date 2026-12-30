@@ -14,6 +14,10 @@ export const others = { strength: asked >= 0 && asked <= 1 ? asked : OTHERS, you
 const mine: IUniform<number> = { value: 1 }, theirs: IUniform<number> = { value: others.strength };
 export function setOthers(strength: number) { others.strength = theirs.value = strength; }
 
+/** A small heart over a friend who has little health left, in place of the name and bar that were there. below: from how little on, as a part of all their health. It goes a little above that. In the address: `&hurt=0.5`, and 0 leaves it out. */
+const from = Number.parseFloat(query.get('hurt') ?? '');
+export const hurtSign = { on: from !== 0, below: from > 0 && from <= 1 ? from : 0.35, gone: 0.07 };
+
 let quiet = false;
 export const isOther = (who: number | null | undefined): boolean => typeof who === 'number' && who !== others.you;
 /** Until the next call, everything is what this person does. null: nobody's, or an enemy's. */

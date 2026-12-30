@@ -1,4 +1,5 @@
 // The petals of light that the Wooden Staff puts around people. They are flung out with its blast, are drawn back in, and weave around the body on two bands that cross, each with a trail of light.
+import { fewer, hush, share, small } from '../others';
 import * as THREE from 'three';
 import type { Element } from '../../rules/features/build';
 import { clamp } from '../../rules/numbers';
@@ -46,10 +47,10 @@ function starShape() {
 }
 
 /** Whose they are now. at: when they came. until: when they go. */
-export interface Circle { at: number; until: number; element: Element | null }
+export interface Circle { at: number; until: number; element: Element | null; /** Somebody else has them, so they are smaller and glow less (client/others.ts). */ quiet: boolean }
 interface Star { at: number; lasts: number; size: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; color: THREE.Color }
 /** One that flies off as they burst. */
-interface Loose { at: number; from: THREE.Vector3; way: number; far: number; seed: number; colors: Colors }
+interface Loose { at: number; from: THREE.Vector3; way: number; far: number; seed: number; colors: Colors; quiet: boolean }
 const MANY = 6, MOST = 120, STARS = 160, TAIL = 520, POINTS = 22, FLIES = 520;
 /** They are flung out this far, and are back at the body after so many milliseconds. */
 const FLUNG = 2.1, BACK = 620;
@@ -81,11 +82,11 @@ export class MagicPetals {
     return to.set(Math.sin(turn) * r, 0.72 + weaves * Math.sin(a * 2 + band) * clamp(t * 2), Math.cos(turn) * r);
   }
   /** They fly off to all sides. */
-  burst(at: { x: number; z: number }, { at: since, element }: Circle, far: number, now: number) {
-    const colors = colorsOf(element);
+  burst(at: { x: number; z: number }, { at: since, element, quiet }: Circle, far: number, now: number) {
+    const colors = colorsOf(element); hush(quiet);
     for (let i = 0; i < MANY; i++) {
-      const from = this.place(i, now, since); this.loose.push({ at: now, from: new THREE.Vector3(at.x + from.x, from.y, at.z + from.z), way: Math.atan2(from.x, from.z), far, seed: i, colors });
-      for (let k = 0; k < 5; k++) this.star(at.x + from.x, from.y, at.z + from.z, 2.4, now, colors);
+      const from = this.place(i, now, since); this.loose.push({ at: now, from: new THREE.Vector3(at.x + from.x, from.y, at.z + from.z), way: Math.atan2(from.x, from.z), far, seed: i, colors, quiet });
+      for (let k = fewer(5); k > 0; k--) this.star(at.x + from.x, from.y, at.z + from.z, 2.4, now, colors);
     }
   }
   private star(x: number, y: number, z: number, speed: number, now: number, colors: Colors) {
@@ -97,14 +98,15 @@ export class MagicPetals {
   private put(at: THREE.Vector3, size: number, color: THREE.Color, glow: THREE.Color, facing: THREE.Quaternion) {
     if (this.n >= MOST) return;
     const { one } = this; one.updateMatrix(); this.petals.setMatrixAt(this.n, one.matrix); this.petals.setColorAt(this.n, color);
-    one.position.copy(at); one.quaternion.copy(facing); one.scale.setScalar(size * 0.95 * this.look.glow); one.updateMatrix(); this.glows.setMatrixAt(this.n, one.matrix); this.glows.setColorAt(this.n++, this.color.copy(glow).multiplyScalar(0.4));
+    one.position.copy(at); one.quaternion.copy(facing); one.scale.setScalar(size * 0.95 * this.look.glow); one.updateMatrix(); this.glows.setMatrixAt(this.n, one.matrix); this.glows.setColorAt(this.n++, this.color.copy(glow).multiplyScalar(0.4 * share()));
   }
   frame(now: number, worn: Iterable<readonly [Circle, { x: number; z: number }]>, air: Wind, facing: THREE.Quaternion) {
     const { size } = this.look, { one } = this, at = new THREE.Vector3(), mix = new THREE.Color(); this.n = 0;
     for (const [circle, who] of worn) {
+      hush(circle.quiet);
       const colors = colorsOf(circle.element), left = (circle.until - now) / 1000, ends = clamp(left / 0.3), fades = left < 1.5 ? 0.82 + 0.18 * Math.sin(now / 60) : 1;
       for (let i = 0; i < MANY; i++) {
-        const grown = clamp((now - circle.at) / 140) * ends * fades * size; if (grown <= 0) continue;
+        const grown = clamp((now - circle.at) / 140) * ends * fades * size * small(); if (grown <= 0) continue;
         this.place(i, now, circle.at, at); at.x += who.x; at.z += who.z;
         // The tip leads a little upward and the inside looks at the body, and it rocks like something that floats.
         one.position.copy(at); one.rotation.set(-0.35 + 0.35 * Math.sin(now / 430 + i * 2.1), Math.atan2(at.x - who.x, at.z - who.z), 0.95 + 0.3 * Math.sin(now / 610 + i * 1.3), 'YXZ'); one.scale.setScalar(grown); one.translateY(-0.5 * grown);
@@ -118,11 +120,13 @@ export class MagicPetals {
     }
     this.loose = this.loose.filter(l => now - l.at < FLIES);
     for (const l of this.loose) {
-      const t = (now - l.at) / FLIES, go = 1 - (1 - t) ** 3, way = l.way + go * 0.7, grown = size * (1 - t ** 3) * 1.1;
+      hush(l.quiet);
+      const t = (now - l.at) / FLIES, go = 1 - (1 - t) ** 3, way = l.way + go * 0.7, grown = size * (1 - t ** 3) * 1.1 * small();
       const where = (g: number, to: THREE.Vector3) => { const w = l.way + g * 0.7; return to.set(l.from.x + Math.sin(w) * l.far * g, l.from.y + 0.35 * Math.sin(Math.PI * g), l.from.z + Math.cos(w) * l.far * g); };
       where(go, at); one.position.copy(at); one.rotation.set(1.1, way, now / 90 + l.seed, 'YXZ'); one.scale.setScalar(grown); this.put(at, grown, l.colors.petal[l.seed % l.colors.petal.length]!, l.colors.glow, facing);
       air.ribbon(Array.from({ length: POINTS }, (_, p): RibbonPoint => { const back = 1 - p / (POINTS - 1); return { p: where(Math.max(0, go - back * 0.45), new THREE.Vector3()), gone: back * 1.4, age: t, wide: 0.13 * size * 2 * (1 - back) + 0.004 }; }), 0.7 * (1 - t), l.seed * 0.17, l.colors.tint);
     }
+    hush(false);
     this.stars = this.stars.filter(s => now - s.at < s.lasts);
     this.stars.forEach((s, i) => {
       const t = (now - s.at) / s.lasts, k = (now - s.at) / 1000, slows = (1 - Math.exp(-3 * k)) / 3;
