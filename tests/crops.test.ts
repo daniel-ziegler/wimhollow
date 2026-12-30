@@ -1,4 +1,5 @@
 // The farm's crops: each grows and gives what it says, all of them grow somewhere in the wild, and mushrooms from the Hollow give spores.
+import { eat } from '../src/rules/features/food';
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD, WILD_CROPS, WILD_KINDS, type WildKind } from '../src/rules/crops';
@@ -64,7 +65,7 @@ describe('crops', () => {
   it('that grow wild give three times as much under a harvest moon, ten times and no more, and garden plants never do', () => {
     const { adventure, join, wait } = start(), ada = join(), kind = Object.keys(WILD_CROPS)[0] as keyof typeof WILD_CROPS, fruit = CROPS[WILD_CROPS[kind]!].fruit;
     adventure.give(ada, { shining_harvest_moon_crepes: 1 });
-    adventure.receive(ada, { t: 'ask', feature: 'food', ask: { eat: 'shining_harvest_moon_crepes' } }); wait(50);
+    eat(adventure, ada, 'shining_harvest_moon_crepes'); wait(50);
     const gets = (id: number) => { const before = adventure.bag(ada)[fruit] ?? 0; adventure.receive(ada, { t: 'use', id }); wait(50); return (adventure.bag(ada)[fruit] ?? 0) - before; };
     adventure.receive(ada, { t: 'use', id: adventure.add('planter', X - 1, Z, { crop: 'dewberry', stage: RIPE }).id }); wait(50);
     expect(Array.from({ length: 11 }, () => { const plant = adventure.add(kind, X + 1, Z, {}), many = gets(plant.id); adventure.remove(plant); return many; })).toEqual([...Array<number>(10).fill(WILD.fruit * BOUNTY), WILD.fruit]);

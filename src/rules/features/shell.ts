@@ -13,6 +13,8 @@ export interface ShellNews { by: number; back: number; broke?: true }
 /** From when on the shell of each person can take a hit. */
 const states = new WeakMap<Adventure, Map<Player, number>>();
 const whole = (adventure: Adventure) => states.get(adventure) ?? states.set(adventure, new Map()).get(adventure)!;
+/** Whose pie works. A broken shell takes as long as ever to come back, also when they ate something else in between. */
+const had = new WeakSet<Player>();
 function wait(adventure: Adventure, player: Player, back: number, broke = false) {
   whole(adventure).set(player, adventure.now + back);
   adventure.news('shell', { by: player.id, back, ...(broke && { broke }) } satisfies ShellNews as unknown as Note);
@@ -24,17 +26,17 @@ WARDS.push((adventure, player) => {
   wait(adventure, player, SHELL.back, true);
   return true;
 });
-HURT.push((adventure, player) => { if (whole(adventure).has(player)) wait(adventure, player, SHELL.back); });
+HURT.push((adventure, player) => { if (fedOf(player).shell && whole(adventure).has(player)) wait(adventure, player, SHELL.back); });
 
 export const shell: Feature = {
   gear: true,
   joined(adventure, player) { for (const [other, from] of whole(adventure)) if (from > adventure.now) adventure.news('shell', { by: other.id, back: from - adventure.now } satisfies ShellNews as unknown as Note, player); },
-  left(adventure, player) { whole(adventure).delete(player); },
+  left(adventure, player) { whole(adventure).delete(player); had.delete(player); },
   step(adventure) {
     const all = whole(adventure);
     for (const player of adventure.players.values()) {
       const has = !!fedOf(player).shell;
-      if (has && !all.has(player)) wait(adventure, player, SHELL.grows); else if (!has) all.delete(player);
+      if (has && !had.has(player)) { had.add(player); wait(adventure, player, Math.max(SHELL.grows, (all.get(player) ?? 0) - adventure.now)); } else if (!has) had.delete(player);
     }
   },
 };
