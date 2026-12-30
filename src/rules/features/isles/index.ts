@@ -13,7 +13,7 @@ import { den } from './den';
 import { harbour } from './harbour';
 import { lamps } from './lamps';
 import { quiet } from './quiet';
-import { Stage, type Camp } from './stage';
+import { Stage, TRIED, type Camp } from './stage';
 import { lair, pier, ring, supper } from './small';
 import { terraces } from './terraces';
 import { town } from './town';
@@ -27,8 +27,9 @@ export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 const SETS: readonly SewnId[] = ['keen', 'panel5', 'quick', 'keen'];
 export function dressForCamps(adventure: Adventure, player: Player, friend: number) { prepareFeel(adventure, player); wearFeel(adventure, player, sewnFeel(SETS[friend % SETS.length]!)); }
 
-/** Everyone goes to the way into this camp, with all of their health, and the camp is as it is at night. */
-export function enter(adventure: Adventure, id: IsleId) {
+/** Everyone goes to the way into this camp, with all of their health, and the camp is as it is at night. ranks: so many higher or lower than it is meant to be. */
+export function enter(adventure: Adventure, id: IsleId, ranks = 0) {
+  TRIED.ranks = Math.max(-3, Math.min(5, Math.round(ranks) || 0));
   stages.get(adventure)?.clear();
   OPENERS.set(adventure, (player, thing) => openChest(adventure, player, thing));
   const { x, z } = onIsle(id, GROUNDS[id].begins);

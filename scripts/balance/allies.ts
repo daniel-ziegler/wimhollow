@@ -52,7 +52,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: GEAR }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
-  if (camp) enter(adventure, camp);
+  if (camp) enter(adventure, camp, Number(process.env.RANKS ?? 0));
   for (let i = 0; i < 200 && !camp; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   if (boss === 'toad') wakeToad(adventure, spawn as never, true);
   else if (boss) { for (const p of players) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); callBoss(adventure, boss, { x: spawn.x, z: spawn.z }); }
