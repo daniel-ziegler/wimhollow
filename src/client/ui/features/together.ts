@@ -35,7 +35,7 @@ export const togetherTry: StartScreen = app => {
   const allies = make('div', 'picks');
   allies.append(make('b', 'strength', 'Computer allies'), ...ALLIES.map(([role, text]) => button(text, () => { if (news) ask({ ally: role, on: !news.roles.includes(role) }); }, () => news?.roles.includes(role) === true)));
   const build = make('div', 'picks'); build.append(make('b', 'strength', 'Your build'), cards.all);
-  box.append(title, about, row, all, build, fills, allies, strong, who); panel.append(box, says); side().append(panel);
+  box.append(title, about, row, all, allies, build, fills, strong, who); panel.append(box, says); side().append(panel);
   const clock = () => { const s = Math.max(0, Math.floor(((took ?? performance.now()) - began) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const show = () => {
     if (!news) return;
