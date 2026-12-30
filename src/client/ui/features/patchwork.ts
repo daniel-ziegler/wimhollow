@@ -5,7 +5,7 @@ import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, drawOf, FIELD, fits, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
+import { cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { attachedOn, chainOn, changes, rowsOf, shinesOn, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
@@ -30,7 +30,9 @@ import { underlined } from '../words';
 import { newPocket } from '../../level-look';
 import { hearSewn } from '../../sewing';
 import './patchwork.css';
-import type { Energy } from '../../../rules/spirit';
+import { SPIRIT, type Energy } from '../../../rules/spirit';
+import { WITH_PENDANT } from '../../../rules/teaches';
+import { spiritOf } from '../../spirit';
 import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
 import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
@@ -39,7 +41,7 @@ import { appears, auras, back, bridge, edgeLit, LAYERS, GROUND, halo, LINE, line
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { FREE, mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
-import { dusk, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom, withPockets } from './patchwork-place';
+import { dusk, powers, roomForPiece, roomForPocket, ShowsHow, TINT, tints, verdict, whyNoRoom, withPockets } from './patchwork-place';
 import { stepsTip, sumCards } from './patchwork-sum';
 import type { StartScreen } from './screen';
 import { drawnIn } from '../drawn';
@@ -546,6 +548,60 @@ export const patchwork: StartScreen = app => {
     return `<svg viewBox="${x - 6} ${y - 6} ${w + 12} ${h + 12}" aria-hidden="true"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="30" fill="#4b478c" stroke="${INK}" stroke-width="7"/><rect x="${x + 11}" y="${y + 11}" width="${w - 22}" height="${h - 22}" rx="21" fill="none" stroke="#ffdf9a" stroke-width="3.4" stroke-dasharray="10 8" stroke-linecap="round"/>`
       + `${linen(board.spaces)}${at ? `<path class="to-come" d="${edge}" fill="none" stroke="#a2f3e0" stroke-width="3" stroke-dasharray="7 7"/><g class="comes-on">${linen([at])}</g>` : ''}${pieces}${at ? `<path class="lit-edge" pathLength="100" d="${edge}"/>` : ''}</svg>`;
   }
+  /** What a pendant is for, until somebody has ever connected a patch that needs its energy, which the world remembers. pendant: its squares. patch: the one to put beside it, and what lies there then. Null patch: they have none to put there. swap: what makes room for it, only where nothing else works. move: where the pendant goes first, because no pocket beside it is free but another one is. */
+  interface Goes { item: ItemId; at: Cell; turn: number; cells: readonly Cell[] }
+  interface Energizes { pendant: readonly Cell[]; patch: Goes & { swap?: Swap } | null; move?: Goes & { free: boolean } }
+  let energized: { on: Board; owns: string; is: Energizes | null } | null = null;
+  function energizes(): Energizes | null {
+    const first = SPIRIT.on && !fights ? spiritOf(game).first : null;
+    if (!first || first.linked || firstPatch()) return null;
+    const has = held && energized?.on === board ? null : spare().filter(({ item }) => isPatch(item) && drawOf(item)).map(({ item }) => item), owns = has?.join() ?? energized!.owns;
+    if (energized?.on !== board || energized.owns !== owns) energized = { on: board, owns, is: energizesNow(has!) };
+    return energized.is;
+  }
+  function energizesNow(has: readonly ItemId[]): Energizes | null {
+    const { cores, flows } = work(board), id = cores.pendant?.placed, worn = id === undefined ? undefined : board.pieces[id];
+    if (!worn || !energyIn(worn.item) || flows.some(f => f.draws)) return null;
+    const pendant = cellsOf(worn), beside = pendant.flatMap(([x, y]) => WAYS.map(([dx, dy]): Cell => [x + dx, y + dy])).filter(c => inField(c) && !pendant.some(p => keyOf(...p) === keyOf(...c)));
+    /** How much works on a board where this patch gets energy and does something, or null. */
+    const muchOn = (b: Board, at: number) => { const does = work(b); return does.flows.some(f => f.to === at && f.draws) && !whyNot(b, at, does) ? working(b) : null; };
+    // Those that came with the pendant first.
+    const items = [...has].sort((a, b) => +(WITH_PENDANT as readonly ItemId[]).includes(b) - +(WITH_PENDANT as readonly ItemId[]).includes(a));
+    const beside_ = (item: ItemId, swaps: boolean): Energizes['patch'] => {
+      const h: Held = { what: 'piece', item, from: -1, over: false };
+      let most = -Infinity, patch: Energizes['patch'] = null;
+      for (const at of beside) for (const tried of swaps ? [swap(h, at)] : [0, 1, 2, 3].map(t => attempt(h, at, t, 0))) {
+        if (!tried?.ok || !tried.placed) continue;
+        const { placed, board: after } = tried, much = muchOn(after, after.pieces.findIndex(p => p.item === item && p.x === placed.x && p.y === placed.y));
+        if (much !== null && much - (tried.swap?.bags.length ?? 0) * 100 > most) { most = much - (tried.swap?.bags.length ?? 0) * 100; patch = { item, at: tried.cells[0]!, turn: placed.turn, cells: tried.cells, ...(tried.swap && { swap: tried.swap }) }; }
+      }
+      return patch;
+    };
+    /** Where the pendant would touch a pocket that this patch fits in. off: a patch that would make way for it, or -1 for free pockets only. */
+    const moved = (item: ItemId, off: number): { much: number; to: Goes } | null => {
+      const pieces = board.pieces.filter((_, i) => i !== id && i !== off), base = { ...board, pieces };
+      let found: { much: number; to: Goes } | null = null;
+      for (const k of roomForPiece(base, item, [0])) for (let turn = 0; turn < 4; turn++) {
+        const patch: Placed = { item, x: k % FIELD, y: Math.floor(k / FIELD), turn };
+        if (!fits(base, patch)) continue;
+        const full = { ...base, pieces: [...pieces, patch] };
+        for (const [x, y] of cellsOf(patch)) for (const [dx, dy] of WAYS) {
+          const placed: Placed = { ...worn, x: x + dx, y: y + dy };
+          if (!fits(full, placed)) continue;
+          // As close to where it lies as it can stay.
+          const much = muchOn({ ...full, pieces: [...full.pieces, placed] }, pieces.length), score = much === null ? -Infinity : much - Math.hypot(placed.x - worn.x, placed.y - worn.y) / 100;
+          if (score > (found?.much ?? -Infinity)) { const cells = cellsOf(placed); found = { much: score, to: { item: worn.item, at: cells[0]!, turn: worn.turn, cells } }; }
+        }
+      }
+      return found;
+    };
+    // Nobody should wonder whether they lose a patch, so a free pocket comes first, also where the pendant has to move for it.
+    for (const item of items) { const patch = beside_(item, false); if (patch) return { pendant, patch }; }
+    for (const item of items) { const to = moved(item, -1)?.to; if (to) return { pendant, patch: null, move: { ...to, free: true } }; }
+    for (const item of items) { const patch = beside_(item, true); if (patch) return { pendant, patch }; }
+    for (const item of items) { const best = board.pieces.flatMap((p, i) => (isPatch(p.item) ? moved(item, i) ?? [] : [])).sort((a, b) => b.much - a.much)[0]; if (best) return { pendant, patch: null, move: { ...best.to, free: false } }; }
+    return { pendant, patch: null };
+  }
 
   // ---- drawing ----
   /** The line below the field. While nothing is in hand, it says what F does to the patch that the mouse is on. */
@@ -654,7 +710,7 @@ export const patchwork: StartScreen = app => {
     const h = held, preview = h && hover && !fights ? best(h, hover) : null, shown = preview?.ok ? preview.board : board, does_ = work(shown);
     const moving = !!drag?.moving, home = moving && !!preview && isHome(h!, preview);
     good ??= h ? lights(h) : new Set();
-    const first = firstPatch();
+    const first = firstPatch(), lesson = energizes(), shows = first ?? lesson?.patch ?? lesson?.move;
     const button = (x: number, y: number, used: boolean) => `<g transform="translate(${x} ${y})"><circle r="5.6" fill="${used ? '#ffc93d' : '#fbf3dc'}" stroke="${LINE}" stroke-width="2"/>${used ? `<path d="M-1.7 1.7L1.7 -1.7" stroke="#8a4b1c" stroke-width="2.4" stroke-linecap="round"/>` : `<circle r="1.5" fill="#cdbb95"/>`}</g>`;
     // Dots only where nothing says better what has room: on the open field they looked like places for patches.
     const grid = h?.what !== 'group' ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
@@ -700,6 +756,7 @@ export const patchwork: StartScreen = app => {
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && latest !== 'list' ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
       no,
+      lesson && !(moving && preview?.ok) ? powers([lesson.pendant, ...[lesson.patch ?? lesson.move].flatMap(to => (to ? [to.cells] : []))]) : '',
       // What is picked shows above everything that is sewn, and only the handles above that.
       ringed,
       grips.map((c, i) => handle(c, handleOf(shown, c), i)).join(''),
@@ -732,11 +789,15 @@ export const patchwork: StartScreen = app => {
       : h?.what === 'piece' && reads(h) ? `Drag it to move it. ${isEven(h.item) ? '' : `R turns it${pieceOf(h.item)!.over ? ', F turns it over' : ''}. `}Delete takes it off.`
       : h && room && !room.size && !(h.what === 'piece' && h.from >= 0) ? h.what === 'piece' && !pieceOf(h.item)!.free ? `There is no room for the ${ITEMS[h.item].name}. ${fresh ? 'Put a new pocket on first, or drop it on another patch to swap.' : 'Drop it on another patch to swap the two.'}` : 'There is no room for it.'
       : h?.what === 'piece' && h.from < 0 && first ? 'Put it on a square with a plus.'
+      : h?.what === 'piece' && h.from < 0 && lesson?.patch?.item === h.item ? 'Put it beside your pendant, where it glows.'
       : h ? h.what === 'piece' ? touch ? underlined(chosenText(h.item, h.from)) : `The ${ITEMS[h.item].name} goes on ${pieceOf(h.item)!.free ? 'the purple field, beside your pockets' : 'an empty pocket'}. ${isEven(h.item) ? '' : `The scroll wheel or R turns it${pieceOf(h.item)!.over ? ', and ' : '.'}`}${pieceOf(h.item)!.over ? 'F turns it over.' : ''}` : 'The pocket goes on any tinted square.'
       : latest ? latest === 'list' ? '<b>Drag your new pocket onto the patchwork.</b>' : '<b>This pocket is new.</b> Put one more patch in it.'
       : first ? `<b>Drag the ${ITEMS[first.item].name} into a white pocket.</b>`
       : !shown.pieces.some(p => isPatch(p.item)) ? `<b>Your patchwork is magic cloth. It copies what you wear.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, pointing at a copy, and your real gear gets its power.' : 'Craft a patch and put it in a pocket to give your gear more power.'}`
+      : lesson?.patch ? `<b>Drag the ${ITEMS[lesson.patch.item].name} beside your pendant.</b><br>${lesson.patch.swap?.bags.length ? `You keep the ${lesson.patch.swap.bags.map(p => ITEMS[p.item].name).join(' and the ')}: it goes back to your patches.` : 'It runs on your pendant’s energy.'}`
+      : lesson?.move ? `<b>Drag your pendant beside ${lesson.move.free ? 'the empty pocket' : 'your patches'}.</b><br>It powers patches that touch it.`
       : loose.length ? loose[0]!
+      : lesson ? `<b>Your pendant powers patches that touch it.</b><br>Craft a ${WITH_PENDANT.map(id => ITEMS[id].name).join(' or a ')} at a workbench.`
       : '';
     said = line; tell();
     does.hidden = !h || moving || fights;
@@ -772,18 +833,19 @@ export const patchwork: StartScreen = app => {
       more.length ? `<p class="extra"><b>Only one of each fits.</b> You also have: ${more.length > 2 ? `${more.reduce((sum, { n }) => sum + n, 0)} more patches` : more.map(({ item, n }) => `${n} × ${ITEMS[item].name}`).join(', ')}.</p>` : '']);
     follow();
     // Not as a part of the button, because taking away the button that was just pressed makes the browser place the whole page first.
-    for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && first?.item === item && !h); }
-    if (latest === 'list' && !h) showPocket(); else if (first && !h) showHow(first); else how.hide();
+    for (const b of tray.querySelectorAll<HTMLElement>('[data-spare], [data-used]')) { const item = (b.dataset.spare ?? b.dataset.used) as ItemId, spare = !!b.dataset.spare; b.classList.toggle('on', spare && chosenItem === item); b.classList.toggle('gets', bagged.has(item)); b.classList.toggle('first', spare && shows?.item === item && !h); b.classList.toggle('powered', spare && !first && shows?.item === item && !h); }
+    if (latest === 'list' && !h) showPocket(); else if (shows && !h) showHow(shows); else how.hide();
   }
   /** The board is still being sewn on, until then. */
   let sewnAt = 0;
   function showHow(first: NonNullable<ReturnType<typeof firstPatch>>) {
-    const button = tray.querySelector<HTMLElement>(`[data-spare="${first.item}"]`), box = svg.getBoundingClientRect(), one = box.width / (FIELD * Q + 12);
+    // A pendant that moves starts from where it lies.
+    const lies = isPatch(first.item) ? -1 : board.pieces.findIndex(p => p.item === first.item), button = lies < 0 ? tray.querySelector<HTMLElement>(`[data-spare="${first.item}"]`) : svg.querySelector<SVGGElement>(`[data-piece="${lies}"]`), box = svg.getBoundingClientRect(), one = box.width / (FIELD * Q + 12);
     if (!button || !box.width) return;
     const [x, y] = first.at.map(n => 6 + (n + 0.5) * Q) as [number, number];
     // The patch may be further down in the list. Only the list scrolls to it.
     const list = tray.getBoundingClientRect(), its = button.getBoundingClientRect(), beyond = (from: number, to: number, a: number, b: number) => (to > b ? to - b : from < a ? from - a : 0);
-    tray.scrollBy(beyond(its.left, its.right, list.left, list.right), beyond(its.top, its.bottom, list.top, list.bottom));
+    if (lies < 0) tray.scrollBy(beyond(its.left, its.right, list.left, list.right), beyond(its.top, its.bottom, list.top, list.bottom));
     how.show(alone(first.item, first.turn), button.getBoundingClientRect(), { x: box.left + x * one, y: box.top + y * one }, Q * 2 * one, Math.max(300, sewnAt - performance.now()));
   }
   /** The same hand as for the first patch, for a pocket that waits. */
@@ -792,7 +854,7 @@ export const patchwork: StartScreen = app => {
     if (!button || !at || !box.width) return;
     how.show(`<svg viewBox="-32 -32 128 128" aria-hidden="true">${linen([[0, 0]])}</svg>`, button.getBoundingClientRect(), { x: box.left + (6 + (at[0] + 0.5) * Q) * one, y: box.top + (6 + (at[1] + 0.5) * Q) * one }, Q * 2 * one, 500);
   }
-  new ResizeObserver(() => { if (!open || held) return; if (latest === 'list') { showPocket(); return; } const first = firstPatch(); if (first) showHow(first); }).observe(field);
+  new ResizeObserver(() => { if (!open || held) return; if (latest === 'list') { showPocket(); return; } const first = firstPatch() ?? (e => e?.patch ?? e?.move)(energizes()); if (first) showHow(first); }).observe(field);
 
   // ---- doing ----
   const take = (h: Held | null, square?: number) => {
@@ -828,18 +890,24 @@ export const patchwork: StartScreen = app => {
   }
   /** Keeps hold of the piece where it now lies, so that it can be turned or moved on. */
   function put(tried: Try, keep: boolean) {
-    const h = held!, first = h.what === 'piece' && isPatch(h.item) && firstPatch();
+    const h = held!, first = h.what === 'piece' && isPatch(h.item) && firstPatch(), lesson = h.what === 'piece' && energizes();
     change(tried.board);
     const swap = tried.swap ?? tried.pushes;
     if (swap) dropped = { swap, placed: tried.placed };
     if (h.what === 'group') { take(tried.group!); return; }
     if (h.what === 'piece') { turns.delete(h.item); overs.delete(h.item); }
     const again = keep && h.what === 'piece' ? board.pieces.findIndex(p => p.item === h.item && p.x === tried.placed!.x && p.y === tried.placed!.y) : -1;
-    take(again >= 0 && h.what === 'piece' && !first ? { ...h, from: again } : null);
+    take(again >= 0 && h.what === 'piece' && !first && !lesson ? { ...h, from: again } : null);
     if (h.what === 'piece') { newest = tried.placed; accuse(board.pieces.findIndex(p => p.item === h.item && p.x === tried.placed!.x && p.y === tried.placed!.y)); }
     if (first) {
       const id = board.pieces.findIndex(p => p.item === first.item), does = doesHere(attachedOn(board).filter(a => a.from === id)).join('');
       praise = does ? `<b>Your first patch is on!</b>${does}` : '';
+    }
+    else if (lesson) {
+      // The next step has a hand of its own.
+      if (lesson.move) how.opens();
+      const id = work(board).flows.find(f => f.draws)?.to;
+      if (id !== undefined) praise = `<b>Connected! Your pendant powers the ${ITEMS[board.pieces[id]!.item].name}.</b><br>${whyNot(board, id) ?? ''}`;
     }
   }
   /** A patch was put on that does nothing because of something else: for a moment a thread runs from it to that, with a ring around it. */

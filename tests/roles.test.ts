@@ -439,7 +439,7 @@ describe('what puzzles teach', () => {
     for (let i = 1; i <= 40; i++) for (const kind of ['garden', 'cairns']) teach(m.adventure, `${kind}${i}`);
     for (let i = 0; i < 1000; i++) trickle(m.adventure, ada);
     expect(empty()).toEqual([]); expect(m.adventure.knows('blue_pendant') || m.adventure.knows('yellow_pendant')).toBe(false);
-    m.adventure.give(ada, { ember: 1, blue_pendant: 1 }); m.run(200); expect(m.adventure.knows('blue_pendant')).toBe(true); expect(empty()).toEqual([]);
+    m.adventure.give(ada, { ember: 1, blue_pendant: 1 }); m.run(200); expect(m.adventure.knows('blue_pendant')).toBe(true); expect(empty().sort()).toEqual(['fireball_patch', 'healing_patch']);
     open(); for (let i = 0; i < 1000; i++) trickle(m.adventure, ada);
     expect(empty()).toEqual(expect.arrayContaining(['firecracker', 'fireball_patch', 'healing_patch', 'knife_patch'])); expect(empty()).not.toContain('bolt_patch'); expect(m.adventure.knows('yellow_pendant')).toBe(false);
     m.adventure.give(ada, { storm_pearl: 1 }); m.run(200); expect(m.adventure.knows('yellow_pendant')).toBe(true);

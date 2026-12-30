@@ -227,6 +227,12 @@
 /* The very first patch: its button breathes, and a hand shows where it goes. */
 .patchwork { position: relative; }
 #hud #bag .patchwork .tray .first { animation: new-pocket .9s ease-in-out infinite alternate; }
+/* The first patch that needs a pendant's energy: it, its place and the pendant breathe together, in blue. */
+#hud #bag .patchwork .tray .powered { outline: 3px solid #3f9cf5; outline-offset: -2px; }
+.patchwork .powers { fill: none; stroke: #3f9cf5; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; animation: powers .9s ease-in-out infinite alternate; }
+.patchwork .powers .under { stroke: #e2f3ff; stroke-width: 12; stroke-opacity: .75; }
+@keyframes powers { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .patchwork .powers { animation: none; } }
 #hud #bag .patchwork .tray .new.later { animation: none; opacity: .5; }
 .patchwork .shows-how { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .patchwork .shows-how[hidden] { display: none; }
