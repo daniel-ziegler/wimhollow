@@ -14,7 +14,7 @@ const TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
 /** Pull requests from this one on are told by themselves. */
 const SINCE = 584;
 export type State = 'new' | 'changed' | 'tried' | 'done';
-export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; round: number; old: boolean; by: string; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
+export interface ToTry { id: string; name: string; line: string; /** What it is and what feedback would help, for whoever wants to know more. */ about: string; round: number; old: boolean; by: string; folds?: true; tests?: 'running' | 'done'; /** What became better after it was first merged. */ better: string; /** What was merged for it, the newest first. */ news: readonly { title: string; at: number }[]; said: string; /** Whether the normal game has it already. Only the list of everything else says so. */ where?: 'prototype' | 'lab' }
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
@@ -23,16 +23,18 @@ const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.
 /** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
 const LAB: readonly string[] = ['rank-looks', 'fire-plants', 'fire-split', 'whirl-rally', 'turn-slowly', 'tougher', 'radiance-circles', 'wind-boots', 'net-corner', 'lurk-first', 'silver-arc', 'smash-recovers', 'sheathed-clear', 'wind-holds', 'shadow-top', 'rain-barrel', 'patch-tips', 'windows', 'ladder', 'shadow-clone', 'energy-lines', 'energy-ring', 'stone-bounce', 'pocket-along', 'neighbors', 'clover', 'patch-types', 'bow-arms', 'build-healers', 'boom-boom', 'plain-marks', 'boots-ring', 'smooth-patchwork', 'sword-knives', 'build-moon', 'staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'shield-taps', 'sword-taps', 'snappy-cuts', 'shield-throw', 'patch-battery', 'patch-panel', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
 /** The list, all in one shape. */
-const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab' }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : FRESH;
+const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true }[] = PAGE === 'rest' ? FRESH_REST : CRAFT ? FRESH_CRAFT : FRESH;
 /** What another line asks about too, or has asked, so that nobody is asked twice. */
 const covered = new Set(LINES.flatMap(f => f.covers ?? []));
+/** Down to this line of fresh.ts the lab shows its order, because what is new here was never merged. What LAB names comes after. */
+const TOP = PAGE === 'feel' ? LINES.findIndex(f => f.id === 'patch-tips') : 0;
 /** When it was new or last worth another look. What is older than the history stands behind, as in the file. */
-const since = (id: string) => PAGE === 'rest' ? -LINES.findIndex(f => f.id === id) : LAB.includes(id) ? Number.MAX_SAFE_INTEGER - LAB.indexOf(id) : __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
+const since = (id: string) => PAGE === 'rest' ? -LINES.findIndex(f => f.id === id) : LINES.findIndex(f => f.id === id) < TOP ? Number.MAX_SAFE_INTEGER - LINES.findIndex(f => f.id === id) : LAB.includes(id) ? Number.MAX_SAFE_INTEGER - TOP - LAB.indexOf(id) : __MERGED__.find(m => m.raises.includes(id))?.at ?? 0;
 /** The newest first, and only the newest of two lines with one id, which merging can leave behind. This order never changes while the page is open, whatever is tried or answered. */
 export const LIST: readonly ToTry[] = [
   ...LINES.map(f => {
     const first = __MERGED__.findLast(m => m.brings.includes(f.id)), better = __MERGED__.find(m => m.betters === f.id && showsHere(m));
-    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(f.where && { where: f.where }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
+    return { at: since(f.id), id: f.id, name: f.name, line: f.line, about: f.about ?? '', round: f.round ?? 0, old: !!f.old || covered.has(f.id), ...(f.where && { where: f.where }), ...(f.folds && { folds: f.folds }), by: f.by ?? first?.by ?? '', ...(f.tests && { tests: f.tests }), better: better?.title ?? '', news: __MERGED__.filter(m => m.betters === f.id || m.raises.includes(f.id) || m.brings.includes(f.id)).map(m => ({ title: m.title, at: m.at })).sort((a, b) => b.at - a.at), said: f.said ?? '' };
   }),
 ].filter((f, i, all) => !all.some((o, j) => o.id === f.id && (o.round > f.round || (o.round === f.round && j < i)))).sort((a, b) => b.at - a.at);
 
