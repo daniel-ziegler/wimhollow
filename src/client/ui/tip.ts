@@ -357,6 +357,9 @@ export class Tip {
     this.card.classList.toggle('points', !this.timer && !coarse() && this.card.querySelector('u[data-tip]') !== null);
     // What only holds for this one, such as how many of a patch are free.
     if (on.dataset.note) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">${on.dataset.note}</p>`);
+    // A word in a number of the patchwork also says what that number comes from.
+    const from = item!.startsWith('word-') && on.closest<HTMLElement>('[data-parts]')?.dataset.parts;
+    if (from) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">From ${from}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);

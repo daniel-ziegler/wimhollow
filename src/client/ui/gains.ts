@@ -15,8 +15,8 @@ import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
 
-/** from: which patch, or null for the bonus of a tag. */
-export interface Part { from: number | null; name: string; value: string; tag?: Tag }
+/** from: which patch, or null for the bonus of a tag. That one has `by`, all the patches that count for it, and names them. */
+export interface Part { from: number | null; name: string; value: string; tag?: Tag; by?: readonly number[] }
 /** One thing that adds up. to: the piece it is for, or null for you. much: the same as value as a number, to compare. less: smaller is better. */
 export interface Stat { sort: string; name: string; /** Its words behind the value: "+15% damage below 35% health". */ word: string; value: string; much: number; less?: true; to: WearSlot | null; parts: Part[]; /** The same without what tags add, because a page that shows their bonuses says that there. Null if nothing else adds to it. */ own: { value: string; much: number } | null }
 /** What one patch does that is no number among the stats. bad: a price or a penalty. */
@@ -40,11 +40,13 @@ const FACTS: Readonly<Record<string, string>> = { quicker: 'speed', bigger: 'ran
 const said = (effects: readonly Effect[]) => linesOf(effects).map(l => l.html).join(', ');
 /** What a patch does, with whatever is bad about it in a line of its own. */
 const addedBy = (from: number, patch: ItemId, effects: readonly Effect[]): Added[] => { const bad = effects.filter(e => toneOf(e) === 'pays'), good = effects.filter(e => !bad.includes(e)); return [...(good.length ? [{ from, patch, text: said(good) }] : []), ...(bad.length ? [{ from, patch, text: said(bad), bad: true as const }] : [])]; };
+/** "2 × Cloth Heart, Seedling and Bluebell". */
+const listed = (all: readonly string[]) => { const names = [...new Set(all)].map(name => { const n = all.filter(o => o === name).length; return n > 1 ? `${n} × ${name}` : name; }); return [names.slice(0, -1).join(', '), ...names.slice(-1)].filter(Boolean).join(' and '); };
 const tidy = (n: number) => Math.round(n * 1000) / 1000;
 
 export function gainsOf(board: Board): Gains {
   const does = work(board), { cores, tags } = does, { slots } = buildFrom(board, wornOn(board)), attached = attachedOn(board, does), sum = sumOf(board), stats: Stat[] = [];
-  const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, step: number, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, name: `${step} ${TAG_NAMES[tag]}`, value }] : []);
+  const nameOf = (from: number) => ITEMS[board.pieces[from]!.item].name, bonus = (tag: Tag, value: string): Part[] => (stepOf(tags[tag].count) ? [{ from: null, tag, by: [...tags[tag].from], name: `${listed([...tags[tag].from].map(nameOf))}: ${tags[tag].count} ${TAG_NAMES[tag]}`, value }] : []);
   const add = (sort: string, name: string, much: number, value: string, to: WearSlot | null, parts: Part[], less = false, own: number | null = null, say: (n: number) => string = signed) => {
     if (Math.abs(much) < 0.001) return;
     // Before tags are shown, nothing else on the page says what they add.
@@ -64,7 +66,7 @@ export function gainsOf(board: Board): Gains {
     const strong = core.stronger * (core.twice && slot !== 'boots' ? 1 + TWICE.part : 1) - 1;
     add('stronger', upper(both), strong, signed(strong), slot, [...of('stronger'), ...(slot === 'boots' ? [] : core.added.flatMap(({ from, change }): Part[] => (change?.twice ? [{ from, name: nameOf(from), value: signed(TWICE.part) }] : []))), ...(slot === 'weapon' ? pays.map(a => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.stronger) })) : [])]);
     add('efficacy', NAMES.efficacy, core.efficacy - 1, signed(core.efficacy - 1), slot, of('efficacy'));
-    const storm = bonus('lightning', 2, signed(BONUS.lightning.quicker * tags.lightning.much));
+    const storm = bonus('lightning', signed(BONUS.lightning.quicker * tags.lightning.much));
     // What the tags add to it is the last part of one sum, before anything that makes it wait.
     const adds = storm.length ? BONUS.lightning.quicker * tags.lightning.much : 0, sums = 1 + adds + core.added.reduce((n, { change }) => n + (change?.quicker ?? 0), 0), alone = core.quicker * (sums - adds) / sums;
     if (slot === 'weapon') add('quicker', NAMES.speed, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...storm], false, alone - 1);
@@ -74,7 +76,7 @@ export function gainsOf(board: Board): Gains {
     else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...storm, ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...cools, ...faster].map((p): Part => ({ ...p, value: '' })), true, 1 / alone - 1);
     waits[slot] = [...of('quicker'), ...storm, ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...cools, ...faster].map((p): Part => ({ ...p, value: '' }));
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
-    add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', 2, signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
+    add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
