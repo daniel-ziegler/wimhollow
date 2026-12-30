@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -124,11 +124,14 @@ it('a patch without the light or wind it needs stops, and a Sun Button takes Eff
   expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
-it('beads that lay in pockets stay where they are, and those pockets wait for a new place', () => {
+it('beads that lay in pockets stay where they are, and those pockets go somewhere else', () => {
   const old = { spaces: [[3, 4], [3, 5], [4, 3], [5, 3], [6, 3], [2, 2]], pieces: [['moonsliver', 0, 0, 1], ['yellow_pendant', 3, 3, 0], ['leather_boots', 5, 5, 1], ['glass_bead', 3, 4, 0], ['firecracker', 3, 5, 0], ['bead_string', 4, 3, 0]] };
   const bag = { moonsliver: 1, yellow_pendant: 1, leather_boots: 1, glass_bead: 1, firecracker: 1, bead_string: 1 }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 11);
   expect(pack(now).pieces.map(String).sort()).toEqual(old.pieces.map(String).sort());
   expect(now.spaces).toEqual([[3, 5], [2, 2]]);
+  const all = withAllPockets(now, 6);
+  expect(all.pieces).toEqual(now.pieces); expect(all.spaces.slice(0, 2)).toEqual(now.spaces); expect(all.spaces.length).toBe(6);
+  expect(settle(all, bag, wornOn(all), 6)).toEqual(all);
   expect(pack(settle(now, bag, wornOn(now), 11))).toEqual(pack(now));
 });
 

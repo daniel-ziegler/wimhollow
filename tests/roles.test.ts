@@ -67,6 +67,15 @@ describe('the board', () => {
     expect(board.pieces.filter(p => p.item === 'cloth_heart').length).toBeLessThanOrEqual(1);
     expect(board.spaces.length).toBeLessThanOrEqual(pocketsOf(m.adventure, ada));
   });
+  it('always has every pocket on it: those that waited in an old save go on, and nobody can take one off', () => {
+    const m = meadow(), old = { spaces: [[3, 2], [4, 2]], pieces: [['thorn_sword', 2, 1, 0], ['cloth_heart', 3, 2, 0]] };
+    m.adventure.remember('levels:xp:ada', xpUpTo(5)); m.adventure.remember('levels:shrines:ada', ['a', 'b', 'c', 'd']); m.adventure.remember('patchwork:board:ada', old);
+    const ada = m.join('Ada', X, Z, 'needle', 'thorn_sword', 'cloth_heart'), many = pocketsOf(m.adventure, ada), board = boardOf(m.adventure, ada);
+    expect(many).toBeGreaterThan(2); expect(board.spaces.length).toBe(many);
+    expect(board.spaces.slice(0, 2)).toEqual(old.spaces);
+    m.ask(ada, 'patchwork', { board: old as unknown as Record<string, unknown> });
+    expect(pack(boardOf(m.adventure, ada)).pieces).toEqual(old.pieces); expect(boardOf(m.adventure, ada).spaces.length).toBe(many);
+  });
   it('comes back the same from a save, and nothing broken gets in', () => {
     for (const id of ['tank', 'healer', 'sickle', 'damage', 'fire', 'alone'] as const) {
       const board = laidBoard(id); expect(unpack(JSON.parse(JSON.stringify(pack(board))))).toEqual(board);

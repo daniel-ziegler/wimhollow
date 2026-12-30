@@ -1,7 +1,6 @@
 // What the line at the top offers on the page for gathering and crafting (/?test=craft), like fresh.ts for combat: what changed, and what to have in the bag to try it.
 // Each line is a link too: /?test=chest opens the page with it chosen. Add a line here instead of making a page of your own (docs/guide/test-links.md).
 
-import type { LevelLook } from './level-look';
 
 /** Which recipes people know: those of the start, with the first tools, with the first bosses beaten, or all of them. */
 export type Stage = 0 | 1 | 2 | 3;
@@ -16,8 +15,8 @@ export interface FreshCraft {
   bag: string;
   /** These enemies come with its link, as `foes=` writes it in the address. */
   foes?: string;
-  /** A shrine stands there, and you are about to level up at it: how that then looks (level-look.ts). */
-  levels?: LevelLook;
+  /** A shrine stands there, and you are about to level up at it: how that looks (ui/level-up.ts). */
+  levels?: true;
   /** All recipes without this. */
   stage?: Stage;
   /** This recipe is chosen. */
@@ -38,8 +37,7 @@ const TOOLS = 'axe_silver,pick_silver,pail,deeper_backpack';
 export const FIRST_BAG = `${TOOLS},dewberry_seed*3,bellsquash_seed*3,moonmorel_seed*3,cloudberry_seed*3,gem_seed*3,branch*10,stone*10`;
 /** The newest first. */
 export const FRESH_CRAFT: readonly FreshCraft[] = [
-  { id: 'level-cloth', name: 'Level up: your patchwork opens at the shrine', line: 'Walk up to the shrine and press E. Then open your patchwork with P. For another go, press “Your first level” at the left.', about: 'Playtesters didn’t understand what a level had given them: one more pocket on the patchwork. Today a small card at the lower left says “+1 pocket” for a few seconds, and nothing on the closed bag says that the pocket still waits. Here the light of the shrine goes into you, a small picture of your own patchwork opens above the shrine, and the new pocket is sewn on right there. Then it flies into the bag, which keeps a mark until you look. The pocket really is on your patchwork then, and you can still move it. Under Time and finds, “What a new level looks like” switches to today’s or the other version. Useful to hear: do you know what you got, and is it too much over the shrine?', bag: `${TOOLS},needle,thorn_sword,leather_boots,ladybird*2,cloth_heart`, levels: 'cloth', stage: 1, tests: 'done' },
-  { id: 'level-light', name: 'Level up: the light goes into your bag', line: 'Walk up to the shrine and press E. Then open your patchwork with P and drag the new pocket on. For another go, press “Your first level” at the left.', about: 'The quieter answer to the same problem. No card and no picture of the patchwork: the light of the shrine goes into you, then from you into your bag, and a sign there says “+1 pocket”. The bag keeps a mark until you look. The pocket waits in the list, as today, and a hand shows once where to drag it. Under Time and finds, “What a new level looks like” switches to today’s or the other version. Useful to hear: is this enough to know what you got, or do you need to see the patchwork?', bag: `${TOOLS},needle,thorn_sword,leather_boots,ladybird*2,cloth_heart`, levels: 'light', stage: 1, tests: 'done' },
+  { id: 'level-cloth', round: 2, name: 'Level up: the new pocket is sewn on, and stays', line: 'Walk up to the shrine and press E. Then open your patchwork with P, drag the new pocket about, and try to take it off. For another go, press “Your first level” at the left.', about: 'You picked this one: your patchwork opens above the shrine, and the new pocket is sewn on. Now pockets also stay on the patchwork for good. You can move them there, but not take them off, and there are none in the list at the left any more. Pockets that people had saved up go on by themselves. Useful to hear: do new pockets go on in a good place?', bag: `${TOOLS},needle,thorn_sword,leather_boots,ladybird*2,cloth_heart`, levels: true, stage: 1, tests: 'running' },
   { id: 'silk-strands', name: 'Silk: loose strands, with sparkles that float up', line: 'Look at the four silks in your hotbar. Then drag them from there onto the grass, walking on between them: each floats a little, and sparkles in its own color rise from it, as they do when an enemy leaves it.', about: 'Silk looked like a thick figure eight, almost like a number. Now it is loose threads that flow side by side: one for Pale, two for Blue, three for Violet and four for Golden, the last two with a thread of light. The better the silk, the more sparkles rise from it, and the higher. The threads are few and thick, so that they stay clear on the ground, where silk is slightly smaller now. Names, drops and costs are the same. Useful to hear: do you see at once that it is silk, and can you tell the four apart?', bag: `${TOOLS},pale_silk*8,blue_silk*4,violet_silk*2,golden_silk`, tests: 'done' },
   { id: 'recipe-costs', round: 2, name: 'Spirit silk, and four tiers of patches', line: 'Under Recipes at the right: pick a few patches and look at what they take. Each is sewn with 3 silk of its tier, Pale, Blue, Violet or Golden, and better ones take rare finds too. The Raindrop, one of the best, is picked.', bag: `${TOOLS},pale_silk*8,blue_silk*4,violet_silk*2`, recipe: 'raindrop', tests: 'done', said: 'Feels good', old: true },
   { id: 'craft-in-hand', name: 'Hotbar: what you craft is in your hand', line: 'Craft a Planter at the workbench. It goes into a free slot of the hotbar and is selected. The extra slot at the end only comes when all nine are full: fill the hotbar, then craft something else.', bag: `${TOOLS},branch*60,stone*60,birch_wood*20,reed*10`, recipe: 'planter', tests: 'done' },
