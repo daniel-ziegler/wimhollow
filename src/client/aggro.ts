@@ -4,11 +4,6 @@ import { AGGRO, type Aggro } from '../rules/features/grudges';
 import { fightOf } from './fight';
 import type { Game } from './game';
 
-/** The symbol beside the red glow, still to be picked in /?test=aggro. */
-export const AGGRO_WAYS = { anger: 'Anger mark', swords: 'Crossed swords', target: 'Target', glow: 'Only the glow' } as const;
-export type AggroWay = keyof typeof AGGRO_WAYS;
-export const aggroLook: { way: AggroWay } = { way: 'anger' };
-
 /** mine: it is after you. losing: it still is, and somebody else is about to have it. gaining: you are about to have it. */
 export type AggroState = 'mine' | 'losing' | 'gaining';
 export interface Seen {

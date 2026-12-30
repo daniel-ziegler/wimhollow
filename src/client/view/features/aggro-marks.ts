@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { BOSS_IDS, type Aggro } from '../../../rules/features/grudges';
 import { fullHealth, kindOf, largerOf } from '../../../rules/features/kinds';
-import { aggroLook, aggroOf, type Seen } from '../../aggro';
-import { AGGRO_SIGNS, SIGN_INK, type AggroSign } from '../../aggro-signs';
+import { aggroOf, type Seen } from '../../aggro';
+import { AGGRO_SIGN } from '../../aggro-sign';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { barHeight } from './bar-height';
@@ -19,20 +19,18 @@ const GLOW = { color: 0xff2a1c, far: 0.17, edge: 0.05 };
 /** One blink in milliseconds: while it may change, and while the enemy already turns. */
 const BLINKS = { usual: 700, turns: 300 };
 /** A symbol in tiles, on a screen where a tile is `usual` points wide. On smaller ones it gets larger, up to `most` times, so that it can still be read. */
-const SIGN = { size: 0.46, usual: 60, most: 1.4 };
+const SIGN = { size: 0.35, usual: 60, most: 1.4 };
 
 const PLANE = new THREE.PlaneGeometry(1, 1), PIXELS = 128;
-const paints = new Map<AggroSign, THREE.MeshBasicMaterial>();
-function paintOf(sign: AggroSign): THREE.MeshBasicMaterial {
-  let paint = paints.get(sign);
+let paint: THREE.MeshBasicMaterial | undefined;
+function signPaint(): THREE.MeshBasicMaterial {
   if (paint) return paint;
-  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!, { lines, wide, color } = AGGRO_SIGNS[sign]; canvas.width = canvas.height = PIXELS;
+  const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!, { lines, wide, color, ink } = AGGRO_SIGN; canvas.width = canvas.height = PIXELS;
   // A little room around it, so that nothing is cut off at the edge.
   c.scale(PIXELS / 38, PIXELS / 38); c.translate(3, 3); c.lineCap = c.lineJoin = 'round';
-  for (const [stroke, w] of [[SIGN_INK.color, wide + SIGN_INK.wide], [color, wide]] as const) { c.strokeStyle = stroke; c.lineWidth = w; for (const line of lines) c.stroke(new Path2D(line)); }
+  for (const [stroke, w] of [[ink.color, wide + ink.wide], [color, wide]] as const) { c.strokeStyle = stroke; c.lineWidth = w; for (const line of lines) c.stroke(new Path2D(line)); }
   const map = new THREE.CanvasTexture(canvas); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-  paints.set(sign, paint = new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
-  return paint;
+  return paint = new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
 }
 
 class Mark {
@@ -48,19 +46,18 @@ void main() {
   #include <colorspace_fragment>
 }`,
   }));
-  private readonly sign = new THREE.Mesh(PLANE, paintOf('anger'));
+  private readonly sign = new THREE.Mesh(PLANE, signPaint());
   private much = 0; private before = 0;
   constructor() {
     this.glow.frustumCulled = this.sign.frustumCulled = false; this.group.quaternion.copy(FACING); this.group.add(this.glow, this.sign);
   }
   /** wide, high: half of the bar. left: how far the sign of its rank stands out. tile: how many points a tile is wide on the screen. */
   show(seen: Seen, half: { wide: number; high: number; left: number }, tile: number, now: number, still: boolean) {
-    const has = seen.state !== 'gaining', near = seen.state !== 'mine', beat = seen.turns ? BLINKS.turns : BLINKS.usual, { way } = aggroLook;
+    const has = seen.state !== 'gaining', near = seen.state !== 'mine', beat = seen.turns ? BLINKS.turns : BLINKS.usual;
     const wave = still ? 0.5 : 0.5 + 0.5 * Math.cos((now - seen.since) / beat * Math.PI * 2), much = near ? 0.2 + 0.8 * wave : 1;
     this.much += (much - this.much) * (1 - Math.exp(-Math.min(100, now - this.before) / 50)); this.before = now;
     this.u.uHalf.value.set(half.wide + half.left / 2, half.high); this.glow.position.x = -half.left / 2; this.u.uMuch.value = this.much;
-    this.sign.visible = has && way !== 'glow';
-    if (way !== 'glow') this.sign.material = paintOf(way);
+    this.sign.visible = has;
     const size = SIGN.size * Math.min(SIGN.most, Math.max(1, SIGN.usual / tile));
     // It pops up once, as the enemy turns to you.
     this.sign.position.x = half.wide + size * 0.5; this.sign.scale.setScalar(size * (1 + (still ? 0 : 0.6 * Math.exp(-(now - seen.since) / 110))));
