@@ -51,7 +51,7 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** Her large attacks, which Tobias asked for because she was too easy: needles in all directions, a big circle around her, and bands woven over the whole clearing. ?test=feel has sliders for these.
  * on: only in the combat lab for now, so the game has her as she was. first: her blows are as weak as at a first meeting there, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
-export const LARGE = { on: false, first: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | Big, every: 1, pause: 0.5, rests: 0.7 };
+export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | Big, every: 1, pause: 0.5, rests: 0.7 };
 /** Needles fly out from her in all directions, one of them at you, and then again through the gaps. With `more` once more below half her health.
  * rays: how many at once. lands, next: how long the first and each further one is announced, in seconds. speed: in tiles a second. wide: to each side. */
 export const BURST = { rays: 8, lands: 1, next: 0.85, times: 3, more: 1, speed: 14, wide: 0.28, from: 0.9, long: 10, ends: 0.6, hurts: HEAVY };
@@ -149,7 +149,7 @@ export class Seamantis extends Boss {
       this.bigs = [];
     }
     return {
-      swat: away < swat.radius - 0.3 ? 2 : 0, slash: away < 5 && this.isReady('slash') ? 5 : 0, pounce: this.isReady('pounce') ? 4 : 0, snip: away < snip.long - 1 ? (tied ? 9 : 4) : 0, sew: away > 2.6 && away < sew.long - 1 ? 4 : 0,
+      swat: !this.chases && away < swat.radius - 0.3 ? 2 : 0, slash: away < 5 && this.isReady('slash') ? 5 : 0, pounce: this.isReady('pounce') ? 4 : 0, snip: away < snip.long - 1 ? (tied ? 9 : 4) : 0, sew: away > 2.6 && away < sew.long - 1 ? 4 : 0,
       tie: !tied && away < 9 && this.isReady('tie') ? 6 : 0, shade: this.weak && !this.gentle && !this.shade && away < 9 && this.isReady('shade') ? 5 : 0,
     };
   }
@@ -173,7 +173,7 @@ export class Seamantis extends Boss {
   private aimed = 0;
   /** They come on top of what she does otherwise, so she doesn't rest long after one. */
   protected override done(spent?: number) { super.done(spent); if (LARGE.on) this.rest *= LARGE.rests; }
-  private rested() { this.done(0); this.rest = steps(LARGE.pause); }
+  private rested() { this.done(this.chases ? undefined : 0); if (!this.chases) this.rest = steps(LARGE.pause); }
   /** One layer of what she weaves, as bands beside each other within a circle. */
   private layer(lands: number, across: boolean) {
     const { apart, wide, radius } = WEAVE, way = this.woven + (across ? Math.PI / 2 : 0), mid = this.target && this.people.includes(this.target) ? this.target : this, n = Math.floor(radius * 0.9 / apart);
@@ -186,14 +186,14 @@ export class Seamantis extends Boss {
   private woven = 0;
   protected override begins(act: string) {
     if (act === 'burst' || act === 'hem' || act === 'weave') { this.others = 0; this.landed = 0; this.bigs = this.bigs.filter(b => b !== act); }
-    else if (act !== 'hop' && act !== 'wait' && act !== 'walk' && act !== 'rise' && act !== 'home' && !this.stuns.has(act)) this.others++;
+    else if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && act !== 'rise' && act !== 'home' && !this.stuns.has(act)) this.others++;
     if (act === 'burst') { if (this.target) this.facing = wayTo(this, this.target); this.volley(BURST.lands, false); }
     if (act === 'hem') this.warn({ shape: 'spot', x: round(this.x), z: round(this.z), radius: HEM.radius }, HEM.lands, m => { this.hurtIn(m, HEM.hurts, 1.2); this.did('hem'); });
     if (act === 'weave') { this.woven = this.target ? wayTo(this, this.target) + Math.PI / 4 : 0; this.layer(WEAVE.lands, false); }
     const { swat, slash, snip, sew, tie, shade, pounce } = MANTIS;
     if (act === 'slash') { this.wait(act, slash.again); this.sweep(0); }
     if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; }
-    if (act !== 'hop' && act !== 'wait' && act !== 'walk' && !this.stuns.has(act)) this.hops = this.adventure.random() < MANTIS.hop.often;
+    if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && !this.stuns.has(act)) this.hops = !this.chases && this.adventure.random() < MANTIS.hop.often;
     if (act === 'swat') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: swat.radius, arc: swat.arc }, swat.lands, m => { this.hurtIn(m, LIGHT, 1.4); this.did('swat'); }, { turns: true });
     if (act === 'snip') { this.cutFrom = 0; this.twice = this.weak; this.side = this.adventure.random() < 0.5 ? -1 : 1; this.stitches(snip.lands); }
     if (act === 'sew') this.seam(this.weak ? [-2, -1, 0, 1, 2] : [-1, 0, 1], sew.lands);
@@ -221,6 +221,8 @@ export class Seamantis extends Boss {
   }
   protected override get light() { return this.away; }
   protected override get harder() { return LARGE.on; }
+  protected override get chases() { return super.chases && LARGE.chases; }
+  protected override get hurried() { return LARGE.next !== null; }
   /** She is over you before she drops, and then comes straight down. */
   protected override glide(t: number) { if (!LARGE.on || this.act !== 'pounce') return t; const q = Math.min(1, t / 0.7); return q * q * (3 - 2 * q); }
   private stitches(lands: number) {

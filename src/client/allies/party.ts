@@ -36,6 +36,8 @@ export class Party {
     const { adventure, world, heard, random, group, gone } = this, allies = this.allies.filter(a => !gone.has(a.player)), leader = gone.has(this.leader) ? allies.find(a => !isDown(adventure, a.player))?.player ?? this.leader : this.leader, { now } = adventure, all = foesIn(adventure, false);
     const foes = all.length || this.leaves ? all : foesIn(adventure, true), roles = new Map(allies.map(a => [a.player, a.role] as const));
     const scene: Scene = { adventure, world, now, leader, foes, threats: heard.now(), heard, allies, random, up: [...new Set([leader, ...allies.map(a => a.player)])].filter(p => !isDown(adventure, p) && !gone.has(p)), roleOf: p => roles.get(p) ?? group.mine };
+    // The balance scripts count that way themselves.
+    for (const ally of this.allies) if (gone.has(ally.player)) ally.returns = false;
     for (const ally of allies) ally.step(scene);
   }
 }

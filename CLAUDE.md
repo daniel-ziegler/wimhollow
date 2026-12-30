@@ -159,7 +159,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Damage numbers over enemies | | | `damage.ts`, `damage-try.ts` to try looks |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
-| The four rare enemies, only in the combat lab for now (`/?test=rare-clockmane`, `rare-huffball`, `rare-prismhorn`, `rare-barkguard`), and the tentacles of the Huffball that hold people | `kinds/clockmane.ts`, `kinds/huffball.ts`, `kinds/prismhorn.ts`, `kinds/barkguard.ts`, `tendrils.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts`, `tendrils.ts` | `tendrils.ts` |
+| The four rare enemies, only in the combat lab for now (`/?test=rare-conkerer`, `rare-huffball`, `rare-prismhorn`, `rare-barkguard`), and the tentacles of the Huffball that hold people | `kinds/conkerer.ts`, `kinds/huffball.ts`, `kinds/prismhorn.ts`, `kinds/barkguard.ts`, `tendrils.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts`, `tendrils.ts` | `tendrils.ts` |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live, and which kinds live together in a camp | `dens.ts`, `camps.ts` | | |
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
