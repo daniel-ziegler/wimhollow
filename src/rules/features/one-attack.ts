@@ -25,6 +25,12 @@ export const ATTACKS = {
     net: { name: 'Throws a net', tip: 'Stand still for it, then swing: every hit frees you sooner.', holds: imp => { imp.memory.rock = NEVER; } },
     rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
   },
+  clockmane: { pounce: { name: 'Pounces' } },
+  huffball: {
+    leap: { name: 'Leaps', holds: imp => { if (imp.memory.next) imp.memory.next = NEVER; } },
+    grow: { name: 'Grows and bursts', holds: (imp, now) => { if (imp.memory.next) soon(imp, 'next', now + 900); } },
+  },
+  geodeer: { charge: { name: 'Charges' } },
   cub: { rush: { name: 'Runs after you and slashes' } },
   thistlurk: { whirl: { name: 'Whirls along a line, twice if it misses' } },
   hive: {

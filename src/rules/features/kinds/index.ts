@@ -2,11 +2,14 @@
 import type { ImpState } from '../imps';
 import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
+import { CLOCKMANE } from './clockmane';
 import { CUB } from './cub';
 import { FLEECER } from './fleecer';
+import { GEODEER } from './geodeer';
 import { GLUEHIVE } from './gluehive';
 import { GRUMPEAK } from './grumpeak';
 import { HIVE } from './hive';
+import { HUFFBALL } from './huffball';
 import { IMP } from './imp';
 import { NEW_BELLSTILT, NEW_IMP, NEW_TOTTER, NEW_WHIRL } from './lighter';
 import type { Kind } from './kind';
@@ -24,16 +27,30 @@ import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, clockmane: CLOCKMANE, huffball: HUFFBALL, geodeer: GEODEER } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
+/** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
+export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['clockmane', 'huffball', 'geodeer']);
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT };
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
-export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number }): Kind => (imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind));
+export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number; readonly form?: number }): Kind => {
+  const own = imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind), wide = imp.form === undefined ? 1 : own.bodyOf?.(imp.form) ?? 1;
+  return wide === 1 ? own : sized(own, wide);
+};
+const bySize = new WeakMap<Kind, Map<number, Kind>>();
+/** The same one, so many times as wide. */
+function sized(own: Kind, wide: number): Kind {
+  let all = bySize.get(own);
+  if (!all) bySize.set(own, all = new Map());
+  let made = all.get(wide);
+  if (!made) all.set(wide, made = Object.create(own, { radius: { value: own.radius * wide }, target: { value: own.target * wide } }) as Kind);
+  return made;
+}
 /** What it does before a blow lands. */
 const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch', 'snarl', 'brace', 'emerge']);
 /** Whether it is about to attack. */

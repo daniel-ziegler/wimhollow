@@ -91,6 +91,10 @@ export interface Kind {
   ofRank?(rank: number): Partial<Kind>;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
   full?(imp: { readonly form: number }): number;
+  /** How large it is in this form, next to its `radius` and `target`, for one that grows or has small parts. */
+  bodyOf?(form: number): number;
+  /** A part that it only called up: it brings nothing, and doesn't have to be beaten too. Such a part goes by itself once the rest is beaten. */
+  extra?(imp: { readonly form: number }): boolean;
   /** Whether it is out of reach even for what harms without a blow, such as a burn. */
   covered?(imp: Imp): boolean;
   /** Whether hits don't stop it just now. */
