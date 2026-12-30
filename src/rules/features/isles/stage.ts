@@ -18,7 +18,7 @@ import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
 /** Who is there and where: its kind, its step on the ladder, and the spot. */
-export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number];
+export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number, /** So much of the health that its step would give it, for camps of few people. */ lasts?: number];
 /** For how many people a camp is, and what everyone there gets for it. It is there once a night, so it is worth more than a camp that is soon full again. */
 export interface Camp {
   readonly name: string;
@@ -146,7 +146,7 @@ export class Stage {
     return squad;
   }
   /** One more for a squad. goal: where it walks as long as nobody hits it. */
-  foe(squad: Squad, [kind, tier, right, up]: Who, { goal, lasts = 1 }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
+  foe(squad: Squad, [kind, tier, right, up, part = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     const { adventure } = this, want = this.at(right, up), rank = Math.max(0, rankOf(tier) + HIGHER[DREAD.on ? 'scary' : 'plain'][this.id] + TRIED.ranks);
     for (let i = 0; i < 40; i++) {
       const out = Math.sqrt(i) * 0.4, x = want.x + Math.sin(i * 2.4) * out, z = want.z + Math.cos(i * 2.4) * out, imp = spawnFoe(adventure, kind, x, z, goal ? { goal, reach: 0 } : null, rank, lastsAt(kind, DANGER, rank) * lasts);

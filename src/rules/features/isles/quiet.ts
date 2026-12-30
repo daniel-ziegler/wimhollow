@@ -3,10 +3,10 @@ import type { LandmarkLook } from '../../things';
 import { FRONT, type Camp, type Stage, type Who } from './stage';
 
 const HUTS: readonly { at: At; look: LandmarkLook; who: readonly Who[] }[] = [
-  { at: [-13, -2.4], look: 'hut', who: [['imp', 'veteran', -10.8, -4], ['imp', 'veteran', -12.4, -5], ['imp', 'scrapper', -11, -2.4]] },
-  { at: [13, -2.4], look: 'hutpatched', who: [['netter', 'veteran', 12.4, -5], ['imp', 'veteran', 10.8, -4], ['imp', 'scrapper', 11, -2.4]] },
-  { at: [-6, 10.6], look: 'hutpatched', who: [['imp', 'elite', -5.6, 8.2], ['imp', 'veteran', -4, 9]] },
-  { at: [6, 10.6], look: 'hut', who: [['netter', 'veteran', 5.6, 8.2], ['imp', 'veteran', 4, 9]] },
+  { at: [-13, -2.4], look: 'hut', who: [['imp', 'veteran', -10.8, -4], ['imp', 'scrapper', -12.4, -5], ['imp', 'scrapper', -11, -2.4]] },
+  { at: [13, -2.4], look: 'hutpatched', who: [['netter', 'veteran', 12.4, -5], ['imp', 'scrapper', 10.8, -4], ['imp', 'scrapper', 11, -2.4]] },
+  { at: [-6, 10.6], look: 'hutpatched', who: [['imp', 'elite', -5.6, 8.2], ['imp', 'scrapper', -4, 9]] },
+  { at: [6, 10.6], look: 'hut', who: [['netter', 'veteran', 5.6, 8.2], ['imp', 'scrapper', 4, 9]] },
 ];
 /** Below this somebody is outside the gate. */
 const GATE = -15.4;
@@ -37,7 +37,7 @@ export const quiet: Camp = {
       const waits = all.filter(t => t.full), up = all.reduce((sum, t) => sum + (t.squad?.left ?? 0), 0);
       if (waits.length && s.now >= Math.min(next, up ? Infinity : next - NEXT + 2500)) { waits[0]!.empty(false); next = s.now + NEXT; s.says = waits.length > 1 ? `They come out of their huts! ${waits.length - 1} more ${waits.length === 2 ? 'is' : 'are'} full.` : 'That was the last hut.'; return; }
       if (waits.length || up) return;
-      if (!last) { last = true; s.later(1500, () => { boss = s.squad([['imp', 'master', 0, 13.4], ['netter', 'elite', 2.6, 13]], { near: 40 }); s.says = 'Here comes the chief who thought of it.'; }); return; }
+      if (!last) { last = true; s.later(1500, () => { boss = s.squad([['imp', 'master', 0, 13.4], ['netter', 'veteran', 2.6, 13]], { near: 40 }); s.says = 'Here comes the chief who thought of it.'; }); return; }
       if (boss && !boss.left) { shutAt?.fall(); s.finish('You beat the trap. The gate is open again.'); }
     });
   },

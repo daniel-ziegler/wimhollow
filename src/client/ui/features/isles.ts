@@ -1,9 +1,10 @@
 // The page where enemy camps are tried (/?test=camps): which camp, alone or with friends, start over, and what is going on. The rules are in rules/features/isles/.
 // The bar at the top asks about each camp by itself (newer.ts), because each has a line in fresh-rest.ts.
 import { query, REST, TRY } from '../../address';
-import { CAMPS } from '../../../rules/features/isles';
-import type { IsleNews } from '../../../rules/features/isles/stage';
-import { ISLE_IDS, isIsle, onIsle, type At, type IsleId } from '../../../rules/isles-land';
+import { CAMPS, IN_ORDER } from '../../../rules/features/isles';
+import { setHarder } from '../../../rules/features/kinds/ranks';
+import type { Camp, IsleNews } from '../../../rules/features/isles/stage';
+import { isIsle, onIsle, type At, type IsleId } from '../../../rules/isles-land';
 import { ITEMS, type ItemId } from '../../../rules/items';
 import type { Group } from '../../allies/roles';
 import { askAbout, without } from '../answered';
@@ -19,13 +20,18 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '
 /** How strong the enemies are, next to what the camp is meant to have: so many ranks higher. */
 const STRENGTHS: readonly (readonly [number, string, string])[] = [[-1, 'Easier', 'Everyone is one rank lower'], [0, 'Planned', 'How the camp is meant to be'], [1, 'Harder', 'Everyone is one rank higher'], [2, 'Hardest', 'Everyone is two ranks higher']];
 
+/** How a group that plays well and wears what people have by then fares. Measured with the AI groups (docs/guide/league.md). */
+const KINDS: Readonly<Record<Camp['kind'], string>> = { struggle: 'A struggle. A good group gets through.', hard: 'Hard. Even a good group loses here now and then.', deadly: 'Deadly. A good group mostly loses here.' };
+
 /** What the overview shows of the wider ones. */
 const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
+  // The camps are set for the harder enemies.
+  setHarder(1);
   const small = matchMedia('(max-width: 740px), (max-height: 500px)').matches;
-  let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? 'watch', seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
+  let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? IN_ORDER[0]!, seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
   const panel = make('div', 'isles-try'), box = make('details'), name = make('summary'), line = make('p'), facts = make('p', 'facts'), says = make('p', 'says'), row = make('div', 'row'), all = make('div', 'all'), picks = new Map<IsleId, HTMLButtonElement>();
   panel.id = 'isles-try'; box.open = !small;
   let ranks = Math.max(-2, Math.min(3, Math.round(Number(query.get('ranks'))) || 0));
@@ -33,8 +39,8 @@ export const isles: StartScreen = app => {
   const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
-    name.textContent = `${ISLE_IDS.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
-    facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
+    name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
+    facts.replaceChildren(make('b', '', `${KINDS[camp.kind].split('. ')[0]}. `), `${KINDS[camp.kind].split('. ')[1]} Meant for level ${camp.level}.`, document.createElement('br'), make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
   };
   const clock = () => { const s = Math.floor(((took ?? performance.now()) - began) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -49,9 +55,9 @@ export const isles: StartScreen = app => {
   }
   /** From above, all at once, to see how it is laid out. */
   const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, SEEN[now]?.at ?? [-4, -1.5]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: SEEN[now]?.wide ?? 50, deep: SEEN[now]?.deep ?? 61 } : null); };
-  const step = (by: number) => go(ISLE_IDS[(ISLE_IDS.indexOf(now) + by + ISLE_IDS.length) % ISLE_IDS.length]!);
+  const step = (by: number) => go(IN_ORDER[(IN_ORDER.indexOf(now) + by + IN_ORDER.length) % IN_ORDER.length]!);
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
-  ISLE_IDS.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
+  IN_ORDER.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
   row.append(button('Start over', () => go(now, false)), whole); all.prepend(back); all.append(next);
   const strong = make('div', 'picks'), levels = STRENGTHS.map(([by, text, title]) => { const b = button(text, () => { ranks = by; press(); go(now, false); }); b.title = title; return { by, b }; });
   const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };

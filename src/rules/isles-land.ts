@@ -135,7 +135,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     begins: [0, -17], woods: 3.4, ground: [[0, -17, 0, -12, 5.6], [0, 0, 0, 3, 12]],
     paths: [[[0, -22], [0, -9], [1, -3]]], dust: [[-0.6, -1.4, 1.4, -1, 2.4]],
     rims: [[[14.4, -0.4], [11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8], [-14.4, -0.4]]], highs: [2.6],
-    greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2]],
+    greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2], [-12.4, 0.3, 2, 2], [12.4, 0.3, 6, 2]],
     stands: [[-4.8, -9.6, 'bush'], [5.2, -9.8, 'bush'], [9.4, -2.6, 'rock', 1.2]],
   },
   pier: {
@@ -184,8 +184,6 @@ export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 |
 /** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
 export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 /** How far up the screen a place of an island is. */
-/** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
-export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
 /** How far to the right of its middle that is. */
 export const sideOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[0];
