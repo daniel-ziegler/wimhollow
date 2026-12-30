@@ -1,7 +1,6 @@
 // The new Healer imp: a lanky camomile. Its head is the blossom, its body a thin stem with leaves for a skirt and a shawl, and it walks on roots.
 // In its long right arm it holds a branch that is still growing, with a bud that opens and shines while it mends (features/healer.ts draws the vine that flows from there).
 import * as THREE from 'three';
-import { reactsOf } from '../../../rules/features/reacts';
 import { NEW_MENDER, RING, SAP } from '../../../rules/features/kinds/new-mender';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -10,7 +9,7 @@ import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, past, TAU, type Mood } from './beast';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const HUES = { stem: 0x9a6b42, dark: 0x6e4a32, leaf: 0x3f8a4c, pale: 0x86bf5a, white: 0xfffaf0, shade: 0xeadfca, gold: 0xf4bd3f, amber: 0xd98f2a, light: 0xd8ffa0, bud: 0x9be86a } as const;
 /** Everything stands this high: the hips, the shoulders, the middle of the head. */
@@ -81,7 +80,7 @@ export class MenderFigure extends Beast {
   }
   get core(): Core { return { on: this.body, at: [0, 1.2, 0], wide: 0.2 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / 2.2);
+    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = clamp(imp.speed / 2.2);
     // Like a stem in the wind, more in the head than in the feet.
     let pitch = 0, roll = Math.sin(time * 1.3) * 0.035, look = 0, nod = Math.sin(time * 1.3 - 0.7) * 0.06, tilt = Math.sin(time * 0.9) * 0.08, tall = 1 + Math.sin(time * 2) * 0.012, y = 0, size = 1, mood: Look = 'calm', walk = 0;
     /** The staff: how far it is raised, and how far it points forward. The free arm: how far out it reaches, and how far forward. */
@@ -122,7 +121,7 @@ export class MenderFigure extends Beast {
     const swells = 0.05 + 0.05 * this.open + 0.012 * this.open * Math.sin(now / 70);
     this.bud.scale.setScalar(swells); this.petals.scale.set(1 + 1.5 * this.open, 1 - 0.25 * this.open, 1 + 1.5 * this.open);
     for (const m of LOOKS) this.faces[m].visible = m === mood;
-    this.light(whiteAt(imp.kind, sinceHit), 0);
+    this.light(whiteAt(imp, now), 0);
     if (!this.group.visible) TIPS.delete(imp.id); else { this.group.updateMatrixWorld(); this.bud.getWorldPosition(TIP); TIPS.set(imp.id, { x: TIP.x, y: TIP.y, z: TIP.z }); }
   }
 }

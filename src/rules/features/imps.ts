@@ -115,8 +115,6 @@ export interface Imp {
   form: number;
   /** A supporter made it stronger for a while: so many times the harm, and so many times as fast on its feet. See tending.ts. */
   vigor?: { power: number; pace: number; until: number };
-  /** It sits in an egg of ice, which takes every blow for it. */
-  shell?: { hp: number; readonly full: number };
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
@@ -315,7 +313,6 @@ export class Imps {
 
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
-    if (imp.shell) { imp.shell.hp -= hit.damage; imp.provoked = this.adventure.now; return hit.damage; }
     const own = kindOf(imp), blow = { ...hit, far }, took = own.takes?.(imp, angle, blow) ?? hit.damage;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
@@ -369,7 +366,6 @@ export class Imps {
   sting(imp: Imp, damage: number, minds = true): boolean {
     if (minds) { imp.returning = false; imp.provoked = this.adventure.now; }
     if (kindOf(imp).covered?.(imp)) return false;
-    if (imp.shell) { imp.shell.hp -= damage; return false; }
     imp.hp = Math.max(0, Math.round((imp.hp - damage) * 10) / 10);
     if (imp.hp > 0) return false;
     imp.barrier = null;
@@ -379,7 +375,7 @@ export class Imps {
   /** Holds it on the spot. Returns false for one that was stunned a moment ago. rests: how long after the last one it can be stunned by this, if it isn't as usual. */
   stun(imp: Imp, ms: number, rests?: number): boolean {
     const { now } = this.adventure;
-    if (imp.state === 'dead' || imp.state === 'sprout' || imp.shell || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
+    if (imp.state === 'dead' || imp.state === 'sprout' || now < (rests === undefined ? imp.stun.again : imp.stun.over + rests)) return false;
     imp.stun = { ms, again: now + ms + STUN_AGAIN, over: now + ms };
     imp.vx = imp.vz = 0; imp.barrier = null; imp.thrown = undefined;
     this.set(imp, 'stunned');
@@ -389,7 +385,7 @@ export class Imps {
   /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. */
   toss(imp: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean {
     const { now } = this.adventure;
-    if (imp.state === 'dead' || imp.state === 'sprout' || imp.shell || kindOf(imp).covered?.(imp)) return false;
+    if (imp.state === 'dead' || imp.state === 'sprout' || kindOf(imp).covered?.(imp)) return false;
     imp.stun = { ms: ms + dizzy, again: now + ms + dizzy + STUN_AGAIN, over: now + ms + dizzy };
     imp.vx = imp.vz = 0; imp.barrier = null;
     this.set(imp, 'stunned');
@@ -407,7 +403,7 @@ export class Imps {
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       const was = { facing: imp.facing, dir: imp.dir };
-      if (imp.shell) imp.vx = imp.vz = 0; else if (!this.leash(imp)) this.think(imp);
+      if (!this.leash(imp)) this.think(imp);
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
       const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
@@ -418,7 +414,7 @@ export class Imps {
         this.move(imp, imp.vx * STEP, imp.vz * STEP);
         if (left <= STEP_MS / ms) imp.vx = imp.vz = 0;
       } else this.move(imp, imp.vx * STEP * pace, imp.vz * STEP * pace);
-      if (!imp.shell && imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash' && !(imp.thrown?.aloft && isThrown(imp, this.adventure.now))) this.giveWay(imp);
+      if (imp.state !== 'dead' && imp.state !== 'pounce' && imp.state !== 'scoot' && imp.state !== 'sprout' && imp.state !== 'slash' && !(imp.thrown?.aloft && isThrown(imp, this.adventure.now))) this.giveWay(imp);
       const { now } = this.adventure;
       imp.trail.push({ at: now, x: imp.x, z: imp.z });
       while (imp.trail[0]!.at < now - KEEP_TRAIL) imp.trail.shift();

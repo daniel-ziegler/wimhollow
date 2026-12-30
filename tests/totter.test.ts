@@ -56,9 +56,9 @@ describe('a Totterstack', () => {
   });
 });
 
-describe('the rare enemies, which split or grow', () => {
-  // Whoever leaves the lion's cubs alone, or a half of the stag, could otherwise earn from one enemy forever.
-  it.each([['clockmane', 'soft_fur'], ['huffball', 'wobble_stone'], ['geodeer', 'iron_nugget']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
+describe('the rare enemies, which split, grow or come back', () => {
+  // Whoever leaves the lion's flowers alone, or hits only the wrong Prismhorns, could otherwise earn from one enemy forever.
+  it.each([['clockmane', 'soft_fur'], ['huffball', 'wobble_stone'], ['prismhorn', 'iron_nugget'], ['barkguard', 'branch']] as const)('a Champion %s ends, and brings its reward once', (kind, find) => {
     for (const first of ['newest', 'oldest'] as const) {
       const m = place(MEADOW, true), ada = m.join(MID, MID + 2), living = () => [...impsIn(m.adventure).values()].filter(i => i.kind === kind && i.state !== 'dead');
       spawnFoe(m.adventure, kind, MID, MID, null, 5);

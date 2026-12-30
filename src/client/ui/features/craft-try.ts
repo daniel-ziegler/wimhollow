@@ -12,7 +12,7 @@ import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
-import { LEVEL_LOOK, newPocket } from '../../level-look';
+import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
 import { findTry } from '../find-rank';
@@ -61,16 +61,14 @@ export function craftPage(app: App) {
   const opens = (f: FreshCraft) => { if (!unfoldNamed(f.line) && f.recipe) unfold('recipes'); };
   const give = (item: ItemId, n: number) => { asks({ give: { [item]: n } }); };
 
-  // ---- a level-up at a shrine, in three versions ----
-  if (about?.levels) LEVEL_LOOK.is = about.levels;
-  let from = 1;
-  const shrine = (level: number) => { from = level; newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) { LEVEL_LOOK.is = f.levels; shrine(1); } };
+  // ---- a level-up at a shrine ----
+  const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -133,7 +131,6 @@ export function craftPage(app: App) {
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
-    row('What a new level looks like', ...([['today', 'Today'], ['cloth', 'Patchwork opens'], ['light', 'Light into the bag']] as const).map(([is, name]) => pressed(button(name, () => { LEVEL_LOOK.is = is; shrine(from); }), () => LEVEL_LOOK.is === is))).part,
     row('Slow motion', slowButtons()).part);
 
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
@@ -165,6 +162,7 @@ export function craftPage(app: App) {
         // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (about) shrineFor(about);
+        if (about?.book) asks({ book: true });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);

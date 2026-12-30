@@ -132,8 +132,8 @@ export const isWait = ({ does, when, next }: Effect) => does.k === 'stat' && !wh
 /** What gear pays that lies where a patch has its red arrow. */
 export const priceEffect = (slot: WearSlot): Does => (slot === 'weapon' ? stat('both', PRICE.stronger) : slot === 'pendant' && SPIRIT.on ? stat('flow', 1 / PRICE.wait - 1) : stat('cooldown', PRICE.wait - 1));
 const PAYS: Effect = { at: 'back', does: { k: 'by', of: [['weapon', priceEffect('weapon')], ['boots', priceEffect('boots')], ['pendant', { k: 'stat', stat: 'flow', by: 1 / PRICE.wait - 1 }]] } };
-/** What sets a patch off, and how often at most. */
-const SETS: Effect = { at: 'starts', what: 'special', does: { k: 'sets' } };
+/** On the patch itself the gear at its green arrow stands in front, by its Special, instead of "On Trigger". */
+const bySpecial = (e: Effect): Effect => (e.when === 'trigger' || typeof e.when === 'object' && 'nth' in e.when && e.when.of ? { ...e, special: true } : e);
 
 /** What a triggered patch gives the piece in front of it. much: with its Efficacy. */
 export function momentDoes(gives: 'stronger' | 'sooner' | 'mends', slot: WearSlot, much = 1): Pick<Effect, 'does' | 'to' | 'within' | 'next'> {
@@ -141,6 +141,7 @@ export function momentDoes(gives: 'stronger' | 'sooner' | 'mends', slot: WearSlo
   if (gives === 'stronger') return { does: stat('both', (MOMENT.stronger - 1) * much), next: slot === 'weapon' ? 'combo' : 'use' };
   return { does: slot === 'pendant' && SPIRIT.on ? { k: 'gain', much: GIVES.bee * much } : { k: 'sooner', ms: MOMENT.sooner * much, ...(slot === 'boots' && { of: 'dash' as const }) } };
 }
+const casts = (item: ItemId, much: number, power: number, many?: number): Effect => ({ does: { k: 'spell', item, ...(many && { many }), does: { k: 'damage', much: much * power } }, to: 'nearest' });
 /** What a patch in a chain does once something sets it off. */
 export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, power = 1): Effect[] {
   const when = 'trigger' as const, damage = (much: number, more: Partial<Effect>): Effect => ({ when, does: { k: 'damage', much: much * power }, ...more });
@@ -150,11 +151,12 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
     case 'echoes': return [{ when, does: { k: 'repeat', part: CHAIN.echo.part * power } }];
     case 'grows': return [{ when, does: { k: 'chain', by: CHAIN.grows * power } }];
     case 'stores': return [{ when: { nth: CHAIN.jar, of: 'trigger' }, does: { k: 'chain', by: CHAIN.stored * power } }];
+    // One sentence for what it is, and whatever else it does in short. All of them go to the nearest enemy, see aim() in features/chains.ts.
     case 'casts': switch (spell) {
-      case 'fireball': return [damage(THROW.damage, { to: 'first' }), damage(THROW.near, { to: 'others', within: THROW.blast }), { when, does: { k: 'stack', state: 'fire', many: 1 }, to: 'hit' }];
-      case 'bolt': return [damage(THROW.damage, { to: 'nearest' }), damage(THROW.near, { to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach })];
-      case 'heals': return [{ when, does: { k: 'heal', much: LIFE.heals * power }, to: 'needy' }, { when, does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
-      case 'knives': return [damage(KNIVES.damage, { to: 'first', times: FAN.many })];
+      case 'fireball': return [casts('fireball_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, within: THROW.blast, state: 'fire' } }];
+      case 'bolt': return [casts('bolt_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, more: LIGHTNING.jumps, within: LIGHTNING.reach } }];
+      case 'heals': return [{ does: { k: 'spell', item: 'healing_patch', does: { k: 'heal', much: LIFE.heals * power } }, to: 'needy' }, { does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
+      case 'knives': return [casts('knife_patch', KNIVES.damage, power, FAN.many)];
     }
   }
   return [];
@@ -193,7 +195,6 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     if ('moment' in sewn) {
       const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', rests: MOMENT.every };
       if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, next: sewn.moment === 'mends' ? 'use' : 'either' });
-      all.unshift(SETS);
     }
     if ('area' in sewn) {
       const to = sewn.to === 'all' ? 'any' : sewn.to;
@@ -209,14 +210,14 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
     const starts = chain.starts === 'hits' ? { nth: CHAIN.hits } : chain.starts === 'kills' ? 'kill' as const : 'hurt' as const, does = chain.does, each = does === 'passes' ? 'each' as const : 'front' as const;
     if (chain.starts) all.push({ when: starts, does: { k: 'triggers', at: 'front' } });
     else {
-      all.push(...chainEffects(chain));
+      // Without a moment of its own a line belongs to the spell above it.
+      all.push(...chainEffects(chain).map((e): Effect => ({ when: 'trigger', ...e })));
       if (does !== 'uses') all.push({ when: does === 'stores' ? { nth: CHAIN.jar, of: 'trigger' } : 'trigger', does: { k: 'triggers', at: each } });
-      all.unshift(SETS);
     }
   }
   if (bends) all.push(...(binds ? [{ at, what: 'element', does: { k: 'most', state: 'its', by: bends.most ?? 0 } } satisfies Effect] : bendEffects(bends)));
   if (item === 'rainbow_ribbon') all.push({ does: { k: 'tags' } });
-  return all;
+  return all.map(bySpecial);
 }
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 /** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */

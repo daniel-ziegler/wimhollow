@@ -1,6 +1,7 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
+import { ownGrudge } from './shield';
 import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
@@ -109,9 +110,9 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
-    if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
+    if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, grudge: ownGrudge(item), elements: own ? [own] : [], element: own ?? null }; }
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }) };
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }

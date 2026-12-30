@@ -24,6 +24,7 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { buildGoals } from './builds';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { REMEMBERS_AT } from '../rules/market';
@@ -39,7 +40,7 @@ import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
 import { INTRO_SPOTS } from '../rules/intro-land';
-import { canSew, hasSewn } from './sewing';
+import { canSew, hasPocketFor, hasSewn } from './sewing';
 import { spiritOf } from './spirit';
 
 /** Somewhere that sparkles: its middle, how far the sparkles reach across and down the screen and up, in tiles, and how many show at once. */
@@ -64,6 +65,8 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
+  /** You asked for it yourself, so the map shows this one first (builds.ts). */
+  chosen?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
   hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
@@ -111,6 +114,7 @@ function lightsGoal(game: Game, told: GoalsNews): Goal[] {
 export const hasOrUsed = (bag: Game['bag'], item: ItemId): boolean => Boolean(bag[item]) || RECIPE_IDS.some(id => item in RECIPES[id].needs && hasOrUsed(bag, RECIPES[id].makes));
 /** So many patches somebody has, sewn on or not. */
 const patchesIn = (game: Game) => listItems(game.bag).reduce((sum, [item, count]) => sum + (isPatch(item) ? count : 0), 0);
+const HEARTS = ['cloth_heart', 'quilted_heart', 'gem_heart'] as const satisfies readonly ItemId[];
 /** The recipes that everyone has with their Needle. */
 const EASY = ['cloth_heart', 'ladybird'] as const satisfies readonly RecipeId[];
 /** Crafting this, in as few words as that takes. Its name opens the recipe book there, which says what it needs, and the places are where the next of that comes from. */
@@ -121,11 +125,14 @@ function craftGoal(game: Game, recipe: RecipeId, another = false): Pick<Goal, 't
   const places = !item ? near('workbench') : item === 'glow_gem' ? near('planter', t => cropOf(t) === 'gem') : item === 'branch' ? () => [] : (): Place[] => (first ? [{ x: first[0], z: first[1], wide: 6, deep: 4, tall: 0.8, count: 12 }] : []);
   return { text: `Craft ${another ? 'another' : /^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, crafts: [recipe], places };
 }
-/** Right after the first trail, one after the other: the Cloth Heart, which brings people to more imps, and a second Ladybird, whose first the Seamantis gave them. Its pocket comes with the level after that. Another third patch is as good, and whoever is further than that needs neither. */
+/** Right after the first trail, one after the other: the Cloth Heart, which brings people to more imps, sewing it on, and only then a second Ladybird, whose first the Seamantis gave them. In a playtest the second one came while the heart was still in the bag. The Ladybird's pocket comes with the level after that. Another third patch is as good, and whoever is further than that needs neither. */
 function patchGoals(game: Game, told: GoalsNews): Goal[] {
-  if (told.won || standingOf(game).level > 2 || !canSew(game) || !EASY.every(r => game.recipes.has(r))) return [];
-  const hasHeart = () => Boolean(game.bag.cloth_heart || game.bag.quilted_heart || game.bag.gem_heart), hasMore = () => Boolean(game.bag.fire_patch) || patchesIn(game) >= 3;
+  const { level } = standingOf(game);
+  if (told.won || level > 2 || !canSew(game) || !EASY.every(r => game.recipes.has(r))) return [];
+  const hasHeart = () => HEARTS.some(heart => game.bag[heart]), isOn = () => hasSewn(game, ...HEARTS), hasMore = () => Boolean(game.bag.fire_patch) || patchesIn(game) >= 3;
   if (!hasHeart()) return [{ ...craftGoal(game, 'cloth_heart'), done: false, id: 'heart', reached: hasHeart, about: 'now.patch' }];
+  // Whoever has no free pocket for it, or went on without it, isn't held up.
+  if (game.bag.cloth_heart && !isOn() && hasPocketFor(game, 'cloth_heart') && !(hasMore() && (level > 1 || game.bag.fire_patch))) return [{ text: 'Sew your Cloth Heart on, under Patchwork in your bag', names: { ...byName(['cloth_heart']), Patchwork: 'patchwork' }, done: false, id: 'heart-on', reached: isOn, about: 'now.sew', places: () => [] }];
   return hasMore() ? [] : [{ ...craftGoal(game, 'ladybird', true), done: false, id: 'patch', reached: hasMore, about: 'now.patch' }];
 }
 /** Whether someone has been in the Mushroom Hollow's puzzle already, or is far enough for it anyway. */
@@ -331,7 +338,8 @@ export function whereNext(game: Game): Place | null {
   const told = TOLD.get(game);
   if (!game.intro || !told) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  return goalsOf(game, told).filter(goal => !goal.done && !goal.aside).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+  const open = goalsOf(game, told).filter(goal => !goal.done && !goal.aside), chosen = open.filter(goal => goal.chosen);
+  return (chosen.length ? chosen : open).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -498,7 +506,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

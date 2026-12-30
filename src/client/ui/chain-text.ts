@@ -1,4 +1,4 @@
-// Chains of patches. A whole chain is told on what starts it, step by step, because that is what it changes: "Finisher: 1. deals 14 damage to the first enemy in its way. 2. …".
+// Chains of patches. A whole chain is told on what starts it, step by step, because that is what it changes: "Finisher: 1. triggers a Fireball that deals 14 damage to the nearest enemy. 2. …".
 // The gear that a chain uses says nothing about it. It runs through a chain as features/chains.ts does, so the numbers have all the Efficacy that a chain picks up on its way.
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import type { ItemId, WearSlot } from '../../rules/items';

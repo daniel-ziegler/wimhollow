@@ -1,6 +1,6 @@
 // The words and the ring of stamina that show while people mine. All of it is in #mining, over the world and under every window.
 import type { Quality } from '../../rules/mining';
-import { friendsFind } from '../ui/find-rank';
+import { foundLabel } from '../ui/find-rank';
 import './mining.css';
 
 const WORDS: Record<Quality, string> = { perfect: 'Perfect!', good: 'Good', early: 'Too early', late: 'Too late' };
@@ -29,7 +29,7 @@ export class Panel {
   /** A friend's rare find, for this long. */
   tell(name: string, over: string, look: 'rare' | 'epic', at: Spot, stays: number, under: string) {
     const { found } = this;
-    found.innerHTML = friendsFind(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
+    found.innerHTML = foundLabel(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
     found.style.left = `${within(at.x, found.offsetWidth / 2 + 8)}px`; found.style.top = `${Math.max(150, at.y)}px`; this.told = performance.now() + stays;
   }
   /** It goes at once, for whoever begins to work. */

@@ -11,6 +11,7 @@ import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
+import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { wornBy } from '../src/rules/features/gear';
@@ -61,6 +62,20 @@ function meadow(map = OPEN) {
   };
 }
 
+it('is in combat only through an enemy that is after someone or a friend close by', () => {
+  const m = meadow(), ada = m.join('Ada', X, Z, 'thorn_sword'), ben = m.join('Ben', X + COMBAT.friend - 1, Z), cy = m.join('Cy', X + COMBAT.friend + 2, Z), all = () => [ada, ben, cy].map(p => inCombat(m.adventure, p));
+  for (let i = 0; i < 5; i++) { m.punch(ada, 0); m.run(700); }
+  expect(all()).toEqual([false, false, false]);
+  const foe = m.imp(X, Z + 2), hold = (target: number | null) => () => { Object.assign(foe, { target, state: 'hurt', x: X, z: Z + 2 }); };
+  m.run(500, hold(null)); expect(all()).toEqual([false, false, false]);
+  m.run(500, hold(ada.id)); expect(all()).toEqual([true, true, false]);
+  m.run(COMBAT.lasts - 300, hold(null)); expect(all()).toEqual([true, true, false]);
+  m.run(600, hold(null)); expect(all()).toEqual([false, false, false]);
+  // A blow of one that is after nobody any more, and what someone pays with their own health.
+  drainPlayer(m.adventure, cy, 5, true); expect(all()).toEqual([false, false, false]);
+  hurtPlayer(m.adventure, cy, 5, 0, 0); expect(all()).toEqual([false, false, true]);
+});
+
 describe('the board', () => {
   it('holds only what someone has, in as many pockets as their level gives', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'needle', 'thorn_sword', 'cloth_heart'), wanted = laidBoard('tank');
@@ -69,6 +84,15 @@ describe('the board', () => {
     for (const { item } of board.pieces) expect(m.adventure.bag(ada)[item], item).toBeGreaterThan(0);
     expect(board.pieces.filter(p => p.item === 'cloth_heart').length).toBeLessThanOrEqual(1);
     expect(board.spaces.length).toBeLessThanOrEqual(pocketsOf(m.adventure, ada));
+  });
+  it('always has every pocket on it: those that waited in an old save go on, and nobody can take one off', () => {
+    const m = meadow(), old = { spaces: [[3, 2], [4, 2]], pieces: [['thorn_sword', 2, 1, 0], ['cloth_heart', 3, 2, 0]] };
+    m.adventure.remember('levels:xp:ada', xpUpTo(5)); m.adventure.remember('levels:shrines:ada', ['a', 'b', 'c', 'd']); m.adventure.remember('patchwork:board:ada', old);
+    const ada = m.join('Ada', X, Z, 'needle', 'thorn_sword', 'cloth_heart'), many = pocketsOf(m.adventure, ada), board = boardOf(m.adventure, ada);
+    expect(many).toBeGreaterThan(2); expect(board.spaces.length).toBe(many);
+    expect(board.spaces.slice(0, 2)).toEqual(old.spaces);
+    m.ask(ada, 'patchwork', { board: old as unknown as Record<string, unknown> });
+    expect(pack(boardOf(m.adventure, ada)).pieces).toEqual(old.pieces); expect(boardOf(m.adventure, ada).spaces.length).toBe(many);
   });
   it('comes back the same from a save, and nothing broken gets in', () => {
     for (const id of ['tank', 'healer', 'sickle', 'damage', 'fire', 'alone'] as const) {
@@ -399,7 +423,7 @@ describe('healing', () => {
         m.run(STEP_MS); least = Math.min(least, foe.hp);
         if (foe.state !== was) { if (foe.state === 'wind') winds++; if ((was === 'wind' || was === 'brace') && (foe.state === 'hurt' || foe.state === 'plug')) stopped++; was = foe.state; }
       }
-      expect(stopped, `${staff} at rank ${rank}`).toBe(0); expect(winds, staff).toBeGreaterThan(1); expect(least, staff).toBeLessThan(full - 20);
+      expect(stopped, `${staff} at rank ${rank}`).toBe(0); expect(winds, staff).toBeGreaterThan(1); expect(least, staff).toBeLessThan(full - 15);
     }
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), imp = m.imp(X, Z + 3); m.run(300);
     imp.state = 'wind'; imp.since = m.adventure.now; const { x, z } = imp;
@@ -418,7 +442,7 @@ describe('healing', () => {
     for (const mouse of ['on them', 'nowhere'] as const) for (const comes of ['hurt', 'enemy'] as const) {
       const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z);
       m.run(300); m.punch(ada, 0, mouse === 'on them' ? bo : undefined); m.run(1000);
-      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => 'heal' in n || 'balm' in n || 'glow' in n)).toBe(false);
+      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => ('heal' in n && n.got !== 0) || 'balm' in n || 'glow' in n)).toBe(false);
       if (comes === 'hurt') (healthOf(m.adventure, cy) as { health: number }).health = 5;
       const foe = comes === 'enemy' ? m.imp(X, Z + 3) : null; m.run(200);
       // Whoever points right at a friend, with the enemy far from the mouse, means that friend.

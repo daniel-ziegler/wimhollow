@@ -130,6 +130,8 @@ export const goals: StartScreen = app => {
     if (!next) { coming = null; return; }
     const name = nameOf(next), mine = companionOf(game);
     if (coming?.name !== name) coming = { name, free: 0, spoke: null };
+    // Where Wim keeps quiet, what has nothing to do with the story there waits until you are back, with his words about it.
+    if (next.aside && next.leads && mine.keepsQuiet) return;
     coming.free += free;
     if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
     const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);

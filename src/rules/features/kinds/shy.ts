@@ -1,5 +1,5 @@
-// What the three supporters (drizzlepot.ts, sipcap.ts, coddlehen.ts) have in common: they stay behind their friends, back away from whoever comes close, and a blow stops
-// whatever they are casting. From Elite on it takes three, and they get out of reach with one quick leap, because otherwise nobody would ever have to go after them.
+// How a supporter such as the Drizzlepot keeps out of trouble: it stays behind its friends, backs away from whoever comes close, and a blow stops
+// whatever it is casting. From Elite on it takes three, and it gets out of reach with one quick leap, because otherwise nobody would ever have to go after it.
 import type { Player } from '../../world';
 import type { Imp, ImpState } from '../imps';
 import type { Kind, KindStep } from './kind';
@@ -32,10 +32,10 @@ export function cast(imp: Imp, state: ImpState, set: KindStep['set']) { imp.memo
 /** Which way is clear, the nearest to `way`. */
 const clearWay = (imp: Imp, { adventure: { land } }: KindStep, way: number, long: number) =>
   [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2].map(a => way + a).find(a => [0.6, 1.2, 1.8, long].every(d => land.isFree(imp.x + Math.sin(a) * d, imp.z + Math.cos(a) * d)));
-/** Keeps its distance from someone. leaps: whether a higher one of this kind gets away with a leap. Returns true when that was its step. */
-export function keepsBack(imp: Imp, who: Player, step: KindStep, leaps: boolean): boolean {
+/** Keeps its distance from someone. A higher one gets away with a leap. Returns true when that was its step. */
+export function keepsBack(imp: Imp, who: Player, step: KindStep): boolean {
   const { memory } = imp, { now } = step.adventure, gap = step.far(who), away = step.to(who) + Math.PI;
-  if (leaps && isFrom('elite', imp.rank) && gap < SHY.from && now >= (memory.leapt ?? 0)) {
+  if (isFrom('elite', imp.rank) && gap < SHY.from && now >= (memory.leapt ?? 0)) {
     const way = clearWay(imp, step, away, SHY.leap);
     if (way !== undefined) { memory.leapt = now + SHY.again; memory.ran = 0; imp.dir = way; step.set('scoot'); return true; }
   }
@@ -46,7 +46,7 @@ export function keepsBack(imp: Imp, who: Player, step: KindStep, leaps: boolean)
   step.turn(way, 14); step.go(3.1, way);
   return true;
 }
-/** The states that all three do in the same way. */
+/** Getting away and catching its breath. */
 export function rests(imp: Imp, { t, slow, set, who, turn, to }: KindStep): boolean {
   if (imp.state === 'scoot') {
     const speed = SHY.leap / (SHY.takes / 1000);

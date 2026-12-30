@@ -4,7 +4,6 @@ import * as THREE from 'three';
 import { ahead, reachOf, type Mark } from '../../../rules/features/bosses/marks';
 import { ON_GROUND } from '../ink';
 import { dropMark, fillMark, landMark, type LandMesh } from './land-marks';
-import { quiltMark } from './seamantis-large';
 import { stretch, stripMesh, type StripLook, type StripMesh } from './strip';
 import { GroundLightning } from './ground-lightning';
 import { isVolt, isZaps, VoltMarks } from './volt-marks';
@@ -34,8 +33,8 @@ export class Marks {
       this.group.add(bolts.group); this.storms.set(id, { bolts, age: 0, lands, off: -1 });
     }
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
-    if (mark.shape === 'ring' || mark.shape === 'spot' || mark.shape === 'quilt') {
-      const mesh = mark.shape === 'quilt' ? quiltMark(mark.x, mark.z, mark.radius, mark.size, mark.odd) : mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { deep: look === 'thunder' ? 1.8 : 1, reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
+    if (mark.shape === 'ring' || mark.shape === 'spot') {
+      const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { deep: look === 'thunder' ? 1.8 : 1, reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
     }
     const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';

@@ -1,4 +1,5 @@
 // Items lying in the world. Branches, stones and whatever else nobody can grow come back after a while. What people can plant is gone for good.
+import { campCircles } from '../camps-land';
 import { smallRuinsOn } from '../small-ruins';
 import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
@@ -20,7 +21,7 @@ import { isIntro } from './guide-steps';
 import type { Feature } from './feature';
 import { branchSpots, inHollow, mossSpots, mountainSpots, reedSpots, stoneSpots, type Spot } from './gathering-spots';
 import { SPREAD } from './area-mix';
-import { CALM, calmDown, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
+import { CALM, calmDown, clearExtraStones, hasStonesEnough, isCalmed, layAtPonds, layForGroup, mayReturn, POND_BACK_MS, returnsAt, tookExtra } from './gathering-more';
 import { isOut, WIDE_LYING } from './gathering-wide';
 import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
@@ -35,7 +36,9 @@ export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GR
 function backAfter(adventure: Adventure, thing: Thing): number {
   const item = thing.state.item as ItemId;
   if (adventure.gear && isGrown(item)) return 0;
-  return thing.state.pond ? POND_BACK_MS : isCalmed(adventure, thing) ? CALM.back : BACK_AFTER_MS[item] ?? 0;
+  // Stones at ponds come back soon only until the Seamantis was beaten.
+  if (thing.state.pond) return hasStonesEnough(adventure) ? BACK_AFTER_MS[item] ?? 0 : POND_BACK_MS;
+  return isCalmed(adventure, thing) ? CALM.back : BACK_AFTER_MS[item] ?? 0;
 }
 
 /** What grew where it lies: the fruit of crops, acorns and reeds. */
@@ -104,7 +107,7 @@ export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 /** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
-export const closedWithGear = (a: Adventure) => [...keepOut(a), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...campCircles(a.land.map), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {
@@ -192,7 +195,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   if (!adventure.recall('gathering:ponds')) { layAtPonds(adventure, closedWithGear(adventure), (x, z) => hidden(adventure.land, x, z)); adventure.remember('gathering:ponds', true); }
 }
 export const gathering: Feature = {
-  open(adventure) { laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
+  open(adventure) { clearExtraStones(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
     if (laying.get(adventure)?.next().done) laying.delete(adventure);

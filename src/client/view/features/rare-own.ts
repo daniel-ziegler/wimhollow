@@ -1,5 +1,5 @@
-// How the three rare enemies grow grander from Scrapper to Champion, as rank-own.ts does it for the others: more and larger seeds in the Clockmane's mane,
-// earthstars and small puffballs on the Huffball, and taller antlers and crystals on the Geodeer.
+// How the rare enemies grow grander from Scrapper to Champion, as rank-own.ts does it for the others: more and larger seeds in the Clockmane's mane,
+// rays and small puffballs on the Huffball, more horns and crystals on the Prismhorn, and thorns and iron on the Barkguard's shield.
 import * as THREE from 'three';
 import { petal } from '../face';
 import { ball, lathe, type Model, tube, type P } from '../model';
@@ -45,23 +45,33 @@ export function huffball(g: Growth, step: number) {
   if (step >= 4) g.onto(hole!, m => { m.mark(ball(10, 6), tip, [0, 0.14, 0], O, [0.06, 0.03, 0.06]); round(step === 5 ? 9 : 6, a => m.add(petal(5, 5), step === 5 ? tip : inner, [Math.sin(a) * 0.08, 0.12, Math.cos(a) * 0.08], [0.55, a, 0], [0.045, 0.15 + 0.02 * step, 0.018])); });
 }
 
-/** Once for each half, `n` is 0 for its left one. */
-export function geodeer(g: Growth, step: number, n: number) {
-  const { trunk, head } = g.own, s = n ? -1 : 1, gem = by(step, 0x8a78e8, 0x4f8ff0, 0x2fc0d0, 0xf060a8, 0xf07a2a), pale = by(step, 0xd0c8ff, 0xb8dcff, 0xb0f4f0, 0xffc4e4, 0xffe08a), rock = by(step, 0x7a809a, 0x6c7490, 0x5c6482, 0x4c5276, 0x3a354a), snow = step === 5 ? 0x6a6076 : 0xf4f8fb;
-  // More points on its antler, and at last a second beam that goes back.
-  g.onto(head!, m => {
-    ([[[s * 0.45, 0.8, -0.05], [0.3, 0, -s * 0.75], 1], [[s * 0.33, 0.47, -0.13], [-0.6, 0, -s * 0.3], 0.9], [[s * 0.46, 0.84, -0.03], [0.1, 0, s * 0.35], 1.2], [[s * 0.2, 0.33, -0.1], [-0.7, 0, -s * 0.1], 0.9], [[s * 0.42, 0.6, -0.12], [0.75, 0, -s * 0.5], 0.95]] as const).slice(0, step).forEach(([at, turn, k]) => shard(m, at, turn, 0.036 + 0.005 * step, (0.2 + 0.05 * step) * k, pale));
-    if (step >= 3) { const far = 0.75 + 0.09 * step; m.add(tube([[s * 0.13, 0.17, -0.06], [s * 0.28, 0.24, -0.25], [s * 0.55, 0.3 * far, -0.33], [s * 0.74 * far, 0.55 * far, -0.24]], t => 0.05 - 0.018 * t, 9, 5), gem); shard(m, [s * 0.73 * far, 0.53 * far, -0.25], [0.2, 0, -s * 0.3], 0.05, 0.3, pale); shard(m, [s * 0.5, 0.29 * far, -0.32], [0, 0, s * 0.1], 0.045, 0.28, pale); }
-    // A plate over its brow.
-    if (step >= 4) shard(m, [s * 0.05, 0.16, 0.12], [0.75, 0, -s * 0.18], 0.06, 0.26, gem);
-  });
+export function prismhorn(g: Growth, step: number) {
+  const { trunk, horn } = g.own, gem = by(step, 0x8a86ee, 0x5c9cf0, 0x35bccc, 0xf07ab8, 0xf0803a), pale = by(step, 0xd8d8ff, 0xc8e4ff, 0xb8f6f4, 0xffd0e8, 0xffe08a), rock = by(step, 0x7a809a, 0x6c7490, 0x5c6482, 0x4c5276, 0x3a354a);
+  // Smaller horns beside the first, like a crown, and a ring of crystals out of the bowl.
   g.onto(trunk!, m => {
-    // Crystals break out of its back, the largest over the shoulder.
-    for (let i = 0; i < step + 1; i++) { const z = 0.24 - i * 0.62 / (step + 1), k = 1 - 0.1 * i; shard(m, [s * 0.09, 0.2, z], [-0.4, 0, -s * (0.35 + 0.12 * (i % 2))], 0.05 + 0.006 * step, (0.17 + 0.06 * step) * k, i % 2 ? pale : gem); }
-    // Heavier stone on shoulder and hip.
-    if (step >= 2) for (const [y, z] of [[0.06, 0.24], [0.04, -0.28]] as const) m.add(new THREE.DodecahedronGeometry(1, 0), rock, [s * 0.23, y, z], [0.5, s, z], [0.09 + 0.012 * step, 0.12 + 0.014 * step, 0.13 + 0.012 * step]).add(ball(8, 5), snow, [s * 0.24, y + 0.1 + 0.012 * step, z], O, [0.08, 0.035, 0.1]);
-    // A beard of icicles, or of embers.
-    if (step >= 3) for (let i = 0; i < 3; i++) m.add(new THREE.ConeGeometry(0.035, 0.18 + 0.025 * step, 5).rotateX(Math.PI), step === 5 ? gem : pale, [s * 0.06, 0.24 - i * 0.12, 0.58 - i * 0.045]);
+    for (let i = 0; i < step; i++) for (const s of [-1, 1]) { const a = 0.5 + i * 0.52; shard(m, [Math.sin(a) * s * 0.3, 0.98 - i * 0.03, Math.cos(a) * 0.27], [Math.cos(a) * 0.55, 0, -Math.sin(a) * s * 0.55], 0.05 + 0.005 * step, (0.2 + 0.06 * step) * (1 - 0.08 * i), i % 2 ? pale : gem); }
+    if (step >= 2) round(5 + step, (a, i) => { if (Math.cos(a) < 0.75) shard(m, [Math.sin(a) * 0.45, 0.52, Math.cos(a) * 0.43], [Math.cos(a) * 1.15, 0, -Math.sin(a) * 1.15], 0.05, 0.13 + 0.045 * step, i % 2 ? gem : pale); });
+    if (step >= 4) round(6, a => m.add(new THREE.DodecahedronGeometry(1, 0), rock, [Math.sin(a) * 0.4, 0.4, Math.cos(a) * 0.38], [a, a, 0], [0.15, 0.1, 0.13]), 0.4);
   });
-  if (step >= 2) g.each('legs', m => { for (const a of [0.4, 1.7, 2.9]) shard(m, [Math.sin(a) * s * 0.05, -0.5, Math.cos(a) * 0.05], [-0.35, a * s, 0], 0.024, 0.1 + 0.022 * step, step >= 4 ? gem : rock); });
+  // The horn itself: branches from Elite on.
+  g.onto(horn!, m => { if (step >= 3) for (const s of [-1, 1]) shard(m, [s * 0.06, 0.24, 0], [0, 0, -s * 0.75], 0.045, 0.22 + 0.04 * step, gem); shard(m, [0, 0.5, 0], [0, 0, 0], 0.06, 0.3 + 0.07 * step, pale); });
+  if (step >= 2) g.each('boots', m => { for (const a of [-0.9, 0, 0.9]) shard(m, [Math.sin(a) * 0.12, 0.12, Math.cos(a) * 0.1 + 0.03], [0.8 * Math.cos(a), 0, -Math.sin(a)], 0.03, 0.1 + 0.02 * step, step >= 4 ? gem : rock); });
+}
+
+export function barkguard(g: Growth, step: number) {
+  const { trunk, shield } = g.own, thorn = by(step, 0xc98a54, 0xb8604a, 0xe0b050, 0xd8a0e0, 0xffa040), leaf = by(step, 0xe08a34, 0xd8602f, 0xc83a3a, 0xa45ac0, 0xff7a30), band = by(step, 0x5a3a2c, 0x4c3a3a, 0x8a8f9c, 0xb8bccb, 0xe0a848);
+  const out = (a: number, y: number, r: number): P => [Math.sin(a) * r, y, Math.cos(a) * r - 0.08];
+  // Thorns out of the shield, more and longer, and from Elite on bands of metal over it.
+  g.onto(shield!, m => {
+    const rows = by(step, [0.64], [0.27, 0.64], [0.27, 0.64], [0.2, 0.45, 0.7], [0.2, 0.45, 0.7]);
+    rows.forEach((y, k) => { for (let i = 0; i < 4 + (k % 2); i++) { const a = (i - (3 + k % 2) / 2) * 0.44; if (Math.abs(a) < 0.15 && Math.abs(y - 0.46) < 0.1) continue; m.in(out(a, y, 0.72), [Math.PI / 2, 0, 0], () => m.in(O, [0, 0, -a], () => m.add(new THREE.ConeGeometry(0.045 + 0.005 * step, 0.12 + 0.045 * step, 6).translate(0, 0.05 + 0.02 * step, 0), thorn))); } });
+    if (step >= 3) for (const y of [0.36, 0.56]) m.add(tube(Array.from({ length: 9 }, (_, i) => out((i - 4) * 0.22, y, 0.735)), () => 0.036, 20, 6), band);
+    // Horns on both upper corners.
+    if (step >= 2) for (const s of [-1, 1]) m.add(tube([out(s * 0.75, 0.68, 0.68), out(s * 0.95, 0.86 + 0.02 * step, 0.76), out(s * 0.85, 1.0 + 0.05 * step, 0.82)], t => (0.06 + 0.006 * step) * (1 - t) + 0.006, 9, 7), thorn);
+  });
+  // A crown of leaves and twigs.
+  g.onto(trunk!, m => {
+    round(3 + step * 2, (a, i) => m.add(petal(6, 6), i % 2 ? leaf : 0xf0b84a, [Math.sin(a) * 0.24, 1.24, Math.cos(a) * 0.22], [0.45, a, 0], [0.07, 0.2 + 0.03 * step, 0.026]));
+    if (step >= 3) for (const s of [-1, 1]) m.add(tube([[s * 0.2, 1.2, -0.05], [s * 0.36, 1.42, -0.1], [s * 0.34, 1.5 + 0.06 * step, 0]], t => 0.05 - 0.036 * t, 9, 6), 0x6a4632).add(tube([[s * 0.33, 1.38, -0.09], [s * 0.5, 1.46 + 0.02 * step, -0.02]], t => 0.036 - 0.026 * t, 6, 6), 0x6a4632);
+  });
 }

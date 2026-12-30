@@ -51,7 +51,7 @@ const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
-  if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || isHeld(adventure.land, it)) return;
+  if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || isHeld(adventure.land, it)) return;
   const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
@@ -77,7 +77,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */
 function clear(adventure: Adventure, player: Player, it: Tree) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { down, bare, stumps, people } = stateOf(adventure), until = down.get(id), last = people.get(player.id);
-  if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
+  if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
   people.set(player.id, { streak: 0, at: now, from: now });
   const before = stumps.get(id), blows = (before && now - before.at < HEALS ? before.blows : 0) + 1, left = STUMP.blows - blows;
   tell(adventure, { stump: id, by: player.id, axe, left });

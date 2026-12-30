@@ -8,7 +8,7 @@ import { cast, keepsBack, rests, SHY_KIND } from './shy';
 export const DRIZZLEPOT = {
   hp: 26, speed: 2.7,
   /** It tips over for `swells`, and then pours for `pours`. It pours at friends this near, and at people this near. */
-  swells: 950, pours: 2200, far: 7.5, friends: 9, again: 6500, rests: 900,
+  swells: 850, pours: 2200, far: 7.5, friends: 9, again: 4500, rests: 900,
 };
 /** How often the pool grows while it pours. */
 const GROWS = 4;
@@ -20,7 +20,7 @@ export const DRIZZLEPOT_KIND: Kind = {
     switch (imp.state) {
       case 'chase': {
         if (!who) return false;
-        if (keepsBack(imp, who, step, true)) return true;
+        if (keepsBack(imp, who, step)) return true;
         if (far(who) > DRIZZLEPOT.far || !sees(who)) return false;
         slow(10); turn(to(who), 8);
         if (t < 300 || now < (memory.ready ?? 0)) return true;
@@ -29,21 +29,21 @@ export const DRIZZLEPOT_KIND: Kind = {
         const spot = worst && healthLeft(adventure, worst) < 0.85 ? worst : friends.sort((a, b) => Math.hypot(a.x - who.x, a.z - who.z) - Math.hypot(b.x - who.x, b.z - who.z))[0] ?? who;
         memory.x = spot.x; memory.z = spot.z; memory.ready = now + (DRIZZLEPOT.again + DRIZZLEPOT.swells + DRIZZLEPOT.pours) / haste;
         cast(imp, 'swell', set);
-        memory.mark = aim(adventure, imp, 'pour', spot, TEND.pool.splash * reach, DRIZZLEPOT.swells / haste);
+        memory.mark = aim(adventure, imp, spot, TEND.pool.splash * reach, DRIZZLEPOT.swells / haste);
         return true;
       }
       case 'swell':
         slow(12); turn(to(at), 12);
         if (t * haste < DRIZZLEPOT.swells) return true;
-        splash(adventure, imp, at, TEND.pool.splash * reach, blow(TEND.pool.damage));
+        splash(adventure, imp, at, TEND.pool.splash * reach, blow(TEND.pool.damage), TEND.pool.push);
         landed(adventure, memory.mark!);
-        memory.grown = 0; memory.pool = spread(adventure, imp, 'pool', at, TEND.pool.splash * reach, TEND.pool.stays);
+        memory.grown = 0; memory.pool = spread(adventure, imp, at, TEND.pool.splash * reach, TEND.pool.stays);
         set('toot');
         return true;
       case 'toot': {
         slow(12); turn(to(at), 12);
         const grown = Math.min(GROWS, Math.floor(t / DRIZZLEPOT.pours * GROWS));
-        if (grown > memory.grown!) { memory.grown = grown; spread(adventure, imp, 'pool', at, (TEND.pool.splash + (TEND.pool.wide - TEND.pool.splash) * grown / GROWS) * reach, TEND.pool.stays, memory.pool); }
+        if (grown > memory.grown!) { memory.grown = grown; spread(adventure, imp, at, (TEND.pool.splash + (TEND.pool.wide - TEND.pool.splash) * grown / GROWS) * reach, TEND.pool.stays, memory.pool); }
         if (t >= DRIZZLEPOT.pours) { memory.rest = DRIZZLEPOT.rests; set('tired'); }
         return true;
       }
