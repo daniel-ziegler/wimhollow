@@ -12,6 +12,7 @@ import { plainSymbol } from '../stack-symbols';
 import { CREAM, GOLD, OVER, TALL, TINTS } from './damage-colors';
 import { EM, lettersFor, type Drawn } from './damage-letters';
 import type { App } from './screen';
+import { roomOver } from './stack-marks';
 
 export const WAYS = { joined: 'Places and paths', places: 'A place for each', paths: 'Only paths', both: 'Signs and paths', signs: 'Only signs', before: 'As before' } as const;
 export type Way = keyof typeof WAYS;
@@ -191,7 +192,7 @@ export class SourceNumbers {
     const at = (part: number, over = 0) => { n.part = part; n.over = over; };
     const hit = { x: -way.x * wide * 0.5, y: -way.y * wide * 0.35 };
     switch (n.from) {
-      case 'swing': case 'ability': at(1, OVER); { const low = up * 0.5 + OVER * tile; return { x0: hit.x, y0: low + hit.y, x: way.x * tile * 0.15, y: 0, rises: 24, waits: BORN, hops: tile * 0.12 }; }
+      case 'swing': case 'ability': at(1, OVER); { const low = up * 0.5 + OVER * tile; return { x0: hit.x, y0: low + hit.y, x: way.x * tile * 0.15, y: -this.lift(h.who, n), rises: 24, waits: BORN, hops: tile * 0.12 }; }
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 30 };
       case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 30 };
       case 'lightning': at(0.85); return { x0: out * 0.5, y0: -1.3 * tile, x: out, y: 0, rises: 10 };
@@ -199,6 +200,13 @@ export class SourceNumbers {
       case 'patch': case 'food': at(0.6); return { x0: -out - 0.5 * tile, y0: 0, x: -out, y: 0, rises: 12, hops: tile * 0.3 };
       case 'ally': at(0); return { x0: hit.x, y0: -up * 0.3, x: hit.x * 1.4, y: tile * 0.16, rises: -6, waits: 30 };
     }
+  }
+  /** So much higher does a blow's number go to be above the symbols of the elements on its enemy. Once anyone has some, all go that high, because the blow itself mostly brings the first. */
+  private lift(who: Harm['who'], n: Live) {
+    const imp = who === 'boss' ? undefined : this.fight.imps.get(who);
+    if (!imp || ![...this.elements.stacks.values()].some(({ has }) => has.length)) return 0;
+    const top = barHeight(imp) + roomOver(imp) + 0.62, from = this.app.onScreen({ ...n.at, y: barHeight(imp) + OVER }).y;
+    return Math.max(0, from - this.app.onScreen({ ...n.at, y: top }).y + n.h / 2);
   }
   /** Always the same place: blows over the head, elements to the right, patches and food to the left, friends at the feet. */
   private placed(n: Live): Path {

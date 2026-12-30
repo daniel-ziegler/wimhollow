@@ -123,7 +123,7 @@ export class Alone {
       this.send = m => { window.setTimeout(() => go(m), LAG / 2); return true; };
     }
     // The playground shows what fires, whichever feature says so.
-    if (FEEL) this.tell = message => { tell(message); if (message.t === 'news') dispatchEvent(new CustomEvent(HEARD, { detail: { feature: message.feature, news: message.news } })); };
+    if (FEEL) { const { tell: on } = this; this.tell = message => { on(message); if (message.t === 'news') dispatchEvent(new CustomEvent(HEARD, { detail: { feature: message.feature, news: message.news } })); }; }
     this.begin(at);
     window.setInterval(() => this.step(), STEP_MS);
   }
