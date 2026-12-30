@@ -1,6 +1,6 @@
 // The crow that gives hints. It sits beside a puzzle, and its first hint there is free. For each one after that it takes a rare find, from anyone, and everyone who shares the puzzle sees the answer.
 // The first time that someone finds what it eats, a crow comes by and says what it is for (client/ui/features/crow.ts).
-// At a fence garden it marks one furrow for good: crossed twigs where the fence doesn't go, or small pegs where it does.
+// At a fence garden it marks one furrow of the answer for good, with small pegs. The free hint is the next move from where the fence is right so far, and each paid one lies far from all that is known (`nextClue`).
 // At the cairns it shows one next move from the stones as they lie. If they can't be won from there it takes nothing, and says so.
 import { isEachOwn, isUp } from '../cave';
 import type { Adventure } from '../adventure';
@@ -18,7 +18,7 @@ import { changeGarden, changeStones, gardenFor, hasSolved, sharing, stonesFor } 
 import clues from './garden-clues.json';
 import type { Feature } from './feature';
 import type { Spot } from './gathering-spots';
-import { GARDENS, lineBetween, reachOf, toLand, type Garden } from './puzzle-board';
+import { GARDENS, lineBetween, reachOf, readFence, toLand, type Garden } from './puzzle-board';
 import { gardensOf, isCairnPlace, stepsAt, type CairnPlace } from './puzzle-places';
 import { far } from '../numbers';
 
@@ -26,27 +26,51 @@ import { far } from '../numbers';
 export const FOOD = { garden: 'golden_acorn', cairns: 'golden_acorn' } as const satisfies Record<string, ItemId>;
 
 /**
- * The furrows that it marks, one for each acorn, by their number in the board's `lines`. `answer` is the only fence that works, corner by corner, and says which marks are pegs.
- * The order decides how strong the hints are. First come furrows without a fence, chosen so that every acorn saves some work and none gives much away. At the last garden
- * someone who starts to draw and backs out at each dead end has 71 stretches to try, and after each acorn 56, 42, 33, 25, 19 and so on down to the 9 of the fence itself. Pegs come only after
- * those, because some of them give everything away. A board that changes needs a new list, and `clues` in saved worlds only counts how many were given.
- * Those of more-gardens.json are in garden-clues.json. A search made them: each hint without a fence leaves about 60% of what somebody would have to try, and pegs come once little is left.
+ * `answer` is the only fence that works, corner by corner. A board that changes needs a new one, or the crow lies.
+ * `order` is only for hints that were given before 30 December 2026, which are saved as how many there were: then the crow went through this list, and its first marks were crossed twigs where no fence goes.
+ * Never change it, or people's marks move. A new garden needs none. Those of more-gardens.json are in garden-clues.json.
  */
-export const CLUES: { readonly [garden: string]: { readonly answer: readonly number[]; readonly order: readonly number[] } } = {
+export const CLUES: { readonly [garden: string]: { readonly answer: readonly number[]; readonly order?: readonly number[] } } = {
   pen: { answer: [10, 8, 3, 0, 1, 2, 5, 6, 12], order: [9, 2, 16, 18, 10, 3, 0, 1, 8, 12, 5] },
   glen: { answer: [11, 4, 3, 2, 9, 17, 5, 1, 0, 6], order: [8, 16, 18, 10, 24, 1, 4, 7, 11, 12, 14, 20, 22, 28, 6, 0, 5, 23, 13, 2, 3, 15] },
   ...clues,
 };
-/** The furrows of each garden's answer. The crow is drawn in every picture and asks for them. */
-const fences = new WeakMap<Garden['board'], ReadonlySet<number>>();
+/** The furrows of each garden's answer, from the start post on. The crow is drawn in every picture and asks for them. */
+const ways = new WeakMap<Garden['board'], readonly number[]>();
+function wayOf({ id, board }: Garden): readonly number[] {
+  let way = ways.get(board);
+  if (!way) { const answer = CLUES[id]?.answer ?? []; ways.set(board, way = answer.slice(1).map((c, i) => lineBetween(board, answer[i]!, c))); }
+  return way;
+}
 export interface Clue { line: number; /** Whether the fence goes there. */ fence: boolean }
-/** The marks in a garden, in the order they came. */
-export function cluesIn({ id, board }: Garden, count: unknown): Clue[] {
-  const known = CLUES[id];
-  if (!known) return [];
-  let fence = fences.get(board);
-  if (!fence) fences.set(board, fence = new Set(known.answer.slice(1).map((c, i) => lineBetween(board, known.answer[i]!, c))));
-  return known.order.slice(0, Math.max(0, Number(count) || 0)).map(line => ({ line, fence: fence.has(line) }));
+/** The marks in a garden, in the order they came. `given` is what its state has in `clues`: the furrows as text, or a number from before, see `order`. */
+export function cluesIn(garden: Garden, given: unknown): Clue[] {
+  const way = wayOf(garden), lines = typeof given === 'string' ? given.split(',').filter(Boolean).map(Number) : (CLUES[garden.id]?.order ?? []).slice(0, Math.max(0, Number(given) || 0));
+  return lines.filter(line => garden.board.lines[line]).map(line => ({ line, fence: way.includes(line) }));
+}
+export const cluesText = (clues: readonly Clue[]) => clues.map(c => c.line).join();
+/** Whether it still has something to show there. */
+export const hasClue = (garden: Garden, given: unknown) => { const marks = cluesIn(garden, given); return wayOf(garden).some(line => !marks.some(m => m.line === line)); };
+/**
+ * The furrow that it marks next, for someone whose fence stands like this. null: all of the answer is marked.
+ * The first one is the next move after what is right so far. After that Becca wants places further on that people wouldn't come to soon: the one furthest along the fence from where it is right so far,
+ * from every mark and from its end. That is the middle of the longest stretch nobody knows. What they have drawn already comes last, because it would tell them little.
+ */
+export function nextClue(garden: Garden, given: unknown, fence: readonly number[]): number | null {
+  const way = wayOf(garden), { answer } = CLUES[garden.id]!, marks = cluesIn(garden, given), marked = new Set(marks.map(m => m.line));
+  const drawn = new Set(fence.slice(1).map((c, i) => lineBetween(garden.board, fence[i]!, c)));
+  let right = 0;
+  while (right < way.length && fence[right + 1] === answer[right + 1]) right++;
+  if (!marks.length) return way[right] ?? null;
+  const known = [right - 1, way.length, ...way.flatMap((line, i) => (marked.has(line) ? [i] : []))];
+  let best: number | null = null, most = -Infinity;
+  way.forEach((line, i) => {
+    if (marked.has(line)) return;
+    const away = Math.min(...known.map(k => Math.abs(k - i))) - (drawn.has(line) ? 100 : 0);
+    // Of two in the middle, the later one.
+    if (away >= most) { most = away; best = line; }
+  });
+  return best;
 }
 /** Whether the crow waits at a garden: any that can be solved now, if it has hints. `intro`: on the longer first trail no garden waits for another. */
 export const waitsAt = (garden: Garden, solved: (id: string) => boolean, intro: boolean) =>
@@ -66,7 +90,7 @@ export const hintsAt = (place: CairnPlace, step: number): boolean => { const sto
 /** What news call a place with cairns. */
 export const crowAt = (place: CairnPlace) => (place === 'cairns1' ? 'cairns' : place);
 /** Whether the next hint costs nothing: the first one at each puzzle, for each of those who solve it by themselves. */
-export const isFree = ({ clues, hint }: Thing['state']) => !Number(clues) && !hint;
+export const isFree = ({ clues, hint }: Thing['state']) => !clues && !hint;
 
 /** How the stones lie, as text. The hint is saved with it, so it shows whenever they lie that way again. */
 const lying = ({ spots }: Stones) => spots.map(pile => pile.join()).join('/');
@@ -95,14 +119,15 @@ function feedAtGarden(adventure: Adventure, player: Player, garden: Garden, clue
   // Two people can feed it at once. The second one's acorn is not for the hint that both saw missing.
   const state = thing && gardenFor(adventure, player, thing);
   if (!thing || !state || !isUp(state) || clues !== state.clues || far(player, garden) > reachOf(garden) + REACH) return;
-  const given = Number(state.clues);
-  if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro) || given >= CLUES[garden.id]!.order.length) return;
+  if (!waitsAt(garden, id => hasSolved(adventure, player, id), adventure.intro)) return;
+  const line = nextClue(garden, state.clues, readFence(garden.board, state.fence));
+  if (line === null) return;
   const free = isFree(state);
   if (!free && !adventure.take(player, { [FOOD.garden]: 1 })) return;
   // How people did without hints and with ten of them says different things about a puzzle, so each is written down.
-  adventure.attempts.hint(player, 'fence', garden.id, { ...cluesIn(garden, given + 1).at(-1)! });
+  adventure.attempts.hint(player, 'fence', garden.id, { line, fence: true });
   for (const p of sharing(adventure, player)) adventure.news('crow', { at: garden.id, fed: player.id, free }, p);
-  changeGarden(adventure, player, thing, { clues: given + 1 });
+  changeGarden(adventure, player, thing, { clues: cluesText([...cluesIn(garden, state.clues), { line, fence: true }]) });
 }
 /** The browser looks for the way, because that takes too long for the server. `way` is every move until it's won, and playing it through is quick. */
 function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: unknown, way: unknown) {
@@ -124,7 +149,7 @@ function feedAtCairns(adventure: Adventure, player: Player, thing: Thing, made: 
 
 export const crow: Feature = {
   joined(adventure, player) { adventure.news('crow', { met: metBy(adventure, player) }, player); },
-  /** { garden, clues }: ask it for a hint there, after so many. { place, made, way }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
+  /** { garden, clues }: ask it for a hint there, after these. { place, made, way }: at the cairns, after so many moves. { met }: it has told them what this food is for. */
   ask(adventure, player, { garden: id, clues, place = 'cairns1', made, way, met }) {
     const food = Object.values(FOOD).find(item => item === met), before = food && metBy(adventure, player);
     if (food) { if (!before!.includes(food)) adventure.remember(metNote(adventure, player), [...before!, food]); return; }

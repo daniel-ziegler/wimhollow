@@ -35,9 +35,11 @@ export class MistAround {
   get carries() { return this.clearedAt === null && this.light.has(this.game.you); }
   /** Whether the light still floats in the temple of the ruined market for you. */
   get waits() { const { market, mountain } = this.game.land.map; return Boolean(market && mountain && this.told) && this.clearedAt === null && !this.light.has(this.game.you); }
+  /** Whether Wim has told you that the mist is in the north. The goal says so from then on. null: the rules haven't said. */
+  north: boolean | null = null;
   /** Whether the rules have said who has it. */
   told = false;
-  clear() { this.told = false; this.asleep.clear(); this.shut = null; }
+  clear() { this.told = false; this.north = null; this.asleep.clear(); this.shut = null; }
   /** Whether there is nothing to see but white. */
   get white() { return this.cover >= 1; }
   /** Whether you sleep, or are not quite up yet. It begins the moment everything is white, so nobody turns around in there. */
