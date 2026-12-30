@@ -4,7 +4,7 @@
 import type { Adventure } from '../../adventure';
 import { campAt, capsOf, localTo, onSite, type CampSite } from '../../camps-land';
 import { nextNight } from '../../daytime';
-import { deckMiddle, GROUNDS, type At, type IsleId } from '../../isles-land';
+import { deckMiddle, GROUNDS, type At, type GameIsle, type IsleId } from '../../isles-land';
 import type { ItemId, Items } from '../../items';
 import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
@@ -44,7 +44,7 @@ export const noteOf = (id: IsleId) => `camp:${id}`;
 const HEARD = 60;
 /** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
     before, no group ever lost anyone in most of them. Small ones are for one or two as well, so the two that already hurt somebody alone get only one. */
-const HIGHER: { readonly [I in IsleId]: number } = { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1 };
+const HIGHER: { readonly [I in GameIsle]: number } = { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1 };
 const STRONG = TIER_IDS.indexOf('elite');
 /** Bosses of a camp take this part of their health from what the camp itself does, and all others that. */
 const TAKES = { strong: 0.12, small: 0.5 } as const;
@@ -188,7 +188,7 @@ export class Stage {
   /** Nobody, if they are beaten for today. */
   foe(squad: Squad, [kind, tier, right, up]: Who, { goal, lasts = 1 }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     if (this.bare || this.done || (this.building && this.beaten.squads.has(this.squads.indexOf(squad)))) return null;
-    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier) + HIGHER[this.id];
+    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier) + HIGHER[this.id as GameIsle];
     for (let i = 0; i < 40; i++) {
       const out = Math.sqrt(i) * 0.4, x = want.x + Math.sin(i * 2.4) * out, z = want.z + Math.cos(i * 2.4) * out, imp = spawnFoe(adventure, kind, x, z, goal ? { goal, reach: 0 } : null, rank, lastsAt(kind, this.danger, rank) * lasts);
       if (!imp) continue;

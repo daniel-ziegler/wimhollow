@@ -22,7 +22,9 @@ export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: numb
 /** For how many people a camp is, and what everyone there gets for it. It is there once a night, so it is worth more than a camp that is soon full again. */
 export interface Camp {
   readonly name: string;
-  /** What it is about, for whoever tries it. */
+  /** What it is about, in a few words: what a group has to do differently here than elsewhere. */
+  readonly idea: string;
+  /** The same at length, for whoever tries it. */
   readonly line: string;
   readonly people: string;
   /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
@@ -45,8 +47,8 @@ const DANGER = 0.4;
 /** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
     before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
 const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
-  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1 },
-  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0 },
+  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0 },
 };
 /** The same on top, for whoever tries them in the lab. */
 export const TRIED = { ranks: 0 };
@@ -157,6 +159,12 @@ export class Stage {
       return imp;
     }
     return null;
+  }
+  /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. */
+  again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
+    const rank = Math.max(0, rankOf(tier) + HIGHER[DREAD.on ? 'scary' : 'plain'][this.id] + TRIED.ranks), free = this.adventure.land.nearestFree(at.x, at.z), imp = spawnFoe(this.adventure, kind, free.x, free.z, null, rank, lastsAt(kind, DANGER, rank) * lasts);
+    if (imp) { imp.climbs = true; squad.foes.push(imp); const who = this.nearest(imp); if (who) rouse(this.adventure, [imp], who); }
+    return imp;
   }
   wake(squad: Squad, foes: readonly Imp[] = squad.foes) {
     if (foes.length === squad.foes.length) squad.sleeps = false;
