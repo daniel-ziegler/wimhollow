@@ -1,6 +1,6 @@
-// What the server says about your woodcutting and mining levels. A new level comes up as a small card once you put the tool down.
+// What the server says about your levels in every profession but cooking. A new level comes up as a small card, after chopping or mining once you put the tool down.
 import { bringsAt, CRAFTS, isBigJump, titleOf } from '../../rules/professions';
-import type { Learning, SkillNews } from '../../rules/features/skills';
+import type { SkillNews } from '../../rules/features/skills';
 import { learned } from '../skills';
 import { cookbook } from './cooking-page';
 import { moments } from './moments';
@@ -8,8 +8,9 @@ import { picture } from './pictures';
 
 /** Where people pick. */
 export const PICK_IT = 'Open your bag and click the level at the top.';
-const TOOL = { woodcutting: 'axe_silver', mining: 'pick_silver' } as const;
-export function hearSkill(craft: Learning, now: SkillNews) {
+const TOOL = { woodcutting: 'axe_silver', mining: 'pick_silver', farming: 'pail', gathering: 'golden_acorn' } as const;
+export function hearSkill(now: SkillNews) {
+  const { craft } = now;
   learned[craft] = now.learned;
   // An open bag shows the levels too.
   cookbook.heard();
