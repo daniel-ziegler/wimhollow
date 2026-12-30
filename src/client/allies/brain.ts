@@ -11,7 +11,6 @@ import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TAUNT, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
 import { fullHealth, isWinding, kindOf, threatOf } from '../../rules/features/kinds';
-import { ARMY } from '../../rules/features/kinds/conkerer';
 import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
@@ -53,7 +52,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.kind === 'conkerer' && imp.form === ARMY ? 1.5 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);

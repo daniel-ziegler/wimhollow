@@ -69,7 +69,6 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   drizzlepot: matter('Wet leaves', [0x7fb24f, 0x94c45a, 0xd9527a, 0x6fd0e0], [['leaf', 8], ['drop', 5, [0x6fd0e0, 0xdff8fa]]], { burns: 0.4, leads: 0.8, lives: 1, wet: 0.9 }),
   cub: matter('Thistle down', [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a], [['petal', 7], ['wool', 5]], { burns: 1, leads: 0.4, lives: 0.8 }),
   thistlurk: matter('Golden petals', [0xffc93f, 0xf0962f, 0x5f9a4c, 0x4b8643], [['petal', 10], ['leaf', 4]], { burns: 1, leads: 0.4, lives: 1 }),
-  conkerer: matter('Chestnut', [0xe0b04a, 0x9a4e2a, 0xf4dcae, 0xc98a32], [['chip', 8, [0xe0b04a, 0xc98a32]], ['petal', 3, [0xe8793a, 0xd8582f]]], { burns: 0.8, hard: 0.5, leads: 0.3 }),
   huffball: matter('Puffball', [0xf0dfc2, 0xd9b98c, 0xb98a62, 0x9a6fb0], [['spore', 12], ['chip', 2]], { burns: 0.8, leads: 0.5, lives: 0.7, wet: 0.3 }),
   barkguard: matter('Bark and soft wood', [0x8a5f42, 0xf0d2a0, 0x6a4632, 0xf2703f], [['chip', 10], ['petal', 3, [0xe0a03a, 0xf2703f]]], { burns: 1, hard: 0.6, leads: 0.2 }),
   prismhorn: matter('Stone and crystal', [0xa183ea, 0xe2d4ff, 0x7a5fd0, 0x8b90a6], [['chip', 10], ['drop', 4, [0xb06fe0, 0xe7b6ff]]], { hard: 0.9, shines: 0.6, glows: 0.4, leads: 0.4 }),

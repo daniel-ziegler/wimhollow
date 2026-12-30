@@ -3,8 +3,8 @@
 #chopping small { display: block; font-size: 15px; font-weight: 700; }
 /* What a blow was like. Only a perfect one is big and gold. */
 #chopping .struck { position: absolute; transform: translate(-50%, -70%) scale(.7); opacity: 0; display: grid; justify-items: center; white-space: nowrap; font-weight: 800; font-size: 15px; line-height: 1.1; color: #fff8e4; text-shadow: 0 0 3px #1d1830, 0 0 3px #1d1830, 0 2px 0 #1d1830; transition: opacity .25s, transform .25s; }
-#chopping .struck.miss { font-size: 18px; color: #ff9c86; }
-#chopping .struck.good { font-size: 18px; }
+#chopping .struck.miss { font-size: 20px; }
+#chopping .struck.good { font-size: 20px; }
 #chopping .struck.perfect { font-size: 30px; color: #ffd45f; -webkit-text-stroke: 6px #1d1830; paint-order: stroke fill; text-shadow: none; }
 #chopping .struck.perfect small { color: #fff8e4; -webkit-text-stroke: 4px #1d1830; paint-order: stroke fill; }
 #chopping .struck.shows { opacity: 1; transform: translate(-50%, -110%) scale(1); transition: opacity .06s, transform .18s cubic-bezier(.3, 1.8, .6, 1); }

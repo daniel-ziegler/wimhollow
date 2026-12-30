@@ -1,5 +1,5 @@
 // How the Huffball looks: a round puffball in the purple rays of an earthstar, which walks on wavy tentacles. The sting of a scorpion is on its head, and from Elite on it has more of them.
-// It is rounder and larger the more it has drunk. The tentacles that hold people are in tendrils.ts beside this.
+// It is rounder and larger the more it has drunk. Before it throws its tentacles, two long ones with barbed points rear up from its back, wide apart, which nothing else of it does. The ones that fly and hold people are in tendrils.ts beside this.
 import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
@@ -9,6 +9,7 @@ import { HUFF, HUFFBALL, landsAt, leapOf, sizeOf, stingOf } from '../../../rules
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, type Egg } from '../face';
+import { Batch } from '../ink';
 import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, part, past, put, TAU, type P } from './beast';
 import type { Strip } from './figures';
@@ -16,6 +17,19 @@ import { reactsFor, whiteAt } from './reacts';
 
 const SKIN = 0xe3c08e, WART = 0xc99a68, PALE = 0xfbeccb, RAY = 0x9a6fb0, INNER = 0xd3b0dc, BROW = 0xa8754a, BLUSH = 0xe88f7a, GLOW = 0xffc45a;
 const BODY: Egg = { at: [0, 0.4, 0], size: [0.42, 0.38, 0.4] };
+/** The two that it rears up. They stay drawn back for `holds` milliseconds after the server has thrown them, and then cross the whole way in the rest of the flight. So the shot is fast, and it still arrives when it hits.
+ * Places are for the right one, in its own size: where it grows, its bend and its end while they rise, and the same once they are drawn back. */
+export const SPEAR = { holds: 160, root: [0.26, 0.5, -0.05], up: [[0.6, 0.9, -0.1], [0.62, 1.4, -0.12]], back: [[0.8, 0.78, -0.32], [0.86, 1.3, -0.62]], head: 0.46, /** How much larger the points are once they are drawn back, and as they fly. */ large: 1.45 } as const satisfies Record<string, unknown>;
+export const POINT = 0xfff0f4, BARB = 0xff4f86;
+/** The barbed point, along +z from its socket. A few flat sides, so that its edges are sharp. It is drawn as bright at night as by day. */
+export function spearHead() {
+  const m = new Model(), h = SPEAR.head;
+  m.add(new THREE.ConeGeometry(0.15, h * 0.8, 4).rotateY(Math.PI / 4).scale(1, 1, 0.55), POINT, [0, 0, h * 0.6], [Math.PI / 2, 0, 0]);
+  for (const s of [-1, 1]) m.add(new THREE.ConeGeometry(0.065, 0.3, 4), BARB, [s * 0.15, 0, h * 0.12], [Math.PI / 2, s * 2.55, 0]);
+  return join(m.add(ball(10, 7), BARB, [0, 0, h * 0.14], O, [0.085, 0.08, 0.08]).parts);
+}
+/** One stretch of it, one tile long along +z, thinner toward the end. */
+export const spearArm = (skin: number, from: number, to: number, suckers = false) => join((suckers ? new Model().mark(ball(7, 5), INNER, [0, -0.9 * (from + to) / 2, 0.5], O, [from * 0.5, 0.03, 0.2]) : new Model()).add(tube([O, [0, 0, 0.5], [0, 0, 1]], t => from + (to - from) * t, 8, 8), skin).add(ball(9, 7), skin, [0, 0, 1], O, [to, to, to]).parts);
 type Look = 'calm' | 'cross' | 'ouch' | 'full';
 const LOOKS: readonly Look[] = ['calm', 'cross', 'ouch', 'full'];
 const onSkin = (a: number, up: number, out = 1): P => { const c = Math.cos(up), [w, h, d] = BODY.size; return [Math.sin(a) * c * w * out, BODY.at[1] + Math.sin(up) * h * out, Math.cos(a) * c * d * out]; };
@@ -43,17 +57,24 @@ function shapes() {
     const points = Array.from({ length: 6 }, (_, i): P => { const q = i / 5 - 0.5; return onSkin(a + q * long * Math.sin(way) + (i % 2 ? 0.07 : -0.07), up + q * long * Math.cos(way), 1.012); });
     cracks.mark(tube(points, t => 0.004 + 0.02 * Math.sin(Math.PI * t), 14, 5), GLOW);
   }
+  const spears = [...Array.from({ length: BENDS }, (_, i) => spearArm(RAY, 0.125 - 0.065 * i / BENDS, 0.125 - 0.065 * (i + 1) / BENDS, true)), spearHead()];
   const face = (look: Look) => join([...faceOn(BODY, look === 'full' ? 'cross' : look, { apart: 0.135, eyes: 0.1, w: look === 'full' ? 0.062 : 0.078, h: look === 'full' ? 0.066 : 0.092, brow: BROW, blush: BLUSH, cheek: look === 'full' ? [0.25, 0.0, 0.1] : [0.23, 0.005, 0.052] }), ...onFace(BODY, look === 'cross' ? 'frown' : look === 'calm' ? 'smile' : 'oh', -0.025, look === 'ouch' ? 0.055 : 0.042)]);
-  return { body: join(body.parts), rays: join(rays.parts), arm: join(arm.parts), tip: join(tip.parts), link: join(link.parts), sting: join(sting.parts), hole: join(hole.parts), cracks: join(cracks.parts), faces: Object.fromEntries(LOOKS.map(l => [l, face(l)])) as Record<Look, THREE.BufferGeometry> };
+  return { spears, body: join(body.parts), rays: join(rays.parts), arm: join(arm.parts), tip: join(tip.parts), link: join(link.parts), sting: join(sting.parts), hole: join(hole.parts), cracks: join(cracks.parts), faces: Object.fromEntries(LOOKS.map(l => [l, face(l)])) as Record<Look, THREE.BufferGeometry> };
 }
 let made: ReturnType<typeof shapes> | null = null;
 /** How many stings each step shows, where they grow, and how long one is while it rests, in tiles. */
 const TAILS: Record<TierId, number> = { grunt: 1, scrapper: 1, veteran: 1, elite: 2, master: 3, champion: 3 }, PLACES = [[0, 0], [-0.24, 0.45], [0.24, -0.45]] as const, LINKS = 3, LINK = 0.2, LONG = LINKS * LINK + 0.4;
+/** So many stretches make the bend of each one that it rears up. */
+const BENDS = 6;
+interface Spear { side: number; parts: THREE.Group[] }
+/** Whose long tentacles are up right now, by their number, so that their health bar goes above the points. */
+const rearing = new Set<number>();
+const ALONG = new THREE.Vector3(0, 0, 1), way3 = new THREE.Vector3();
 interface Tail { root: THREE.Group; joints: THREE.Group[]; skins: THREE.Group[] }
 
 export class HuffballFigure extends Beast {
-  private readonly whole; private readonly round; private readonly hole; private readonly cracks; private readonly star; private readonly arms: { root: THREE.Group; tip: THREE.Group; way: number }[]; private readonly tails: Tail[]; private readonly faces: Record<Look, THREE.Group>;
-  private stride = 0; private turn = 0; private was = ''; private out = 0; private lift = 0; private wide = 0; private flat = 1;
+  private readonly whole; private readonly round; private readonly hole; private readonly cracks; private readonly star; private readonly arms: { root: THREE.Group; tip: THREE.Group; way: number }[]; private readonly tails: Tail[]; private readonly spears: Spear[]; private readonly faces: Record<Look, THREE.Group>;
+  private stride = 0; private turn = 0; private was = ''; private out = 0; private lift = 0; private wide = 0; private flat = 1; private threw = false;
   constructor() {
     super();
     const s = made ??= shapes();
@@ -61,6 +82,7 @@ export class HuffballFigure extends Beast {
     this.add(s.body, this.round); this.hole = this.add(s.hole, this.round, [0, 0.76, 0]); this.cracks = this.add(s.cracks, this.round);
     this.faces = Object.fromEntries(LOOKS.map(l => [l, this.add(s.faces[l], this.round)])) as Record<Look, THREE.Group>;
     this.arms = Array.from({ length: 6 }, (_, i) => { const way = (i + 0.5) / 6 * TAU, root = this.add(s.arm, this.whole, [Math.sin(way) * 0.2, 0.1, Math.cos(way) * 0.2]), tip = this.add(s.tip, root, [0, 0, 0.32]); root.rotation.y = way; return { root, tip, way }; });
+    this.spears = [-1, 1].map(side => ({ side, parts: s.spears.map((shape, i) => { if (i < BENDS) return this.add(shape, this.whole); const at = this.joint(this.whole), point = new Batch(shape, true); point.place([new THREE.Matrix4()]); at.add(point.group); return at; }) }));
     this.tails = PLACES.map(([x]) => {
       const root = this.joint(this.round, [x, 0.7 - Math.abs(x) * 0.5, -0.1]), joints: THREE.Group[] = [], skins: THREE.Group[] = [];
       let to = root;
@@ -78,14 +100,20 @@ export class HuffballFigure extends Beast {
     const { state, t } = imp, size = sizeOf(imp.form), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, go = clamp(imp.speed / 2.2), full = size === HUFF.body.length - 1;
     this.stride += imp.speed * seconds * 2.6 / (0.7 + 0.3 * HUFF.body[size]!);
     /** wide: how large it is. flat: how tall next to that. puff: how far the ball swells out of its star. */
-    let wide = HUFF.body[size]!, flat = 1 + 0.02 * Math.sin(time * 2.4), puff = 1, up = Math.abs(Math.sin(this.stride)) * 0.1 * go, roll = Math.sin(this.stride) * 0.1 * go, pitch = 0, hot = 0, shown = 1, look: Look = 'calm', rush = 9, glow = full ? 0.75 + 0.25 * Math.sin(time * 5) : 0, lift = 0, back = 0, whips = false;
+    let wide = HUFF.body[size]!, flat = 1 + 0.02 * Math.sin(time * 2.4), puff = 1, up = Math.abs(Math.sin(this.stride)) * 0.1 * go, roll = Math.sin(this.stride) * 0.1 * go, pitch = 0, hot = 0, shown = 1, look: Look = 'calm', rush = 9, glow = full ? 0.75 + 0.25 * Math.sin(time * 5) : 0, lift = 0, back = 0, whips = false, rears = 0, draws2 = 0;
     const { sting, leap } = HUFF, winds = state === 'wind' ? sting.wind : sting.next;
     if (state === 'slash' && this.was !== 'slash') this.turn++;
+    if (state !== this.was) this.threw = state === 'chase' && this.was === 'swell';
     this.was = state;
     switch (state) {
-      case 'chase': look = full ? 'full' : 'cross'; break;
-      // Its tentacles rise and spread before they fly.
-      case 'swell': { const q = clamp(t / HUFF.raises); lift = smooth(clamp(q * 1.6)); puff = 1 + 0.08 * q; flat = 1 + 0.12 * q; look = 'full'; hot = 0.35 * q; roll = Math.sin(t * 0.05) * 0.06 * q; rush = 20; break; }
+      case 'chase':
+        look = full ? 'full' : 'cross';
+        // It holds them back a moment longer, and throws its whole body after them.
+        if (this.threw && t < SPEAR.holds) { rears = draws2 = 1; pitch = -0.34; flat = 0.86; look = 'full'; rush = 40; }
+        else if (this.threw && t < SPEAR.holds + 190) { pitch = 0.42 * (1 - clamp((t - SPEAR.holds - 90) / 100)); flat = 1.08; look = 'full'; rush = 60; }
+        break;
+      // Two long tentacles shoot up first, and then draw back. It leans back with them and gets low.
+      case 'swell': { const q = clamp(t / HUFF.raises); rears = past(clamp(q / 0.42)); draws2 = smooth(clamp((q - 0.45) / 0.55)); pitch = -0.08 * rears - 0.26 * draws2; flat = 1 + 0.08 * rears - 0.22 * draws2; look = 'full'; rush = 26; break; }
       // The sting draws back, and is out in no time.
       case 'wind': case 'peek': { const e = out3(clamp(t / (winds - sting.lock))); back = e; pitch = -0.2 * e; flat = 1 - 0.1 * e; look = full ? 'full' : 'cross'; hot = t > winds - sting.lock ? 0.4 : 0.08 * e; rush = 24; break; }
       case 'slash': whips = t < sting.out * 0.8; pitch = 0.28; look = full ? 'full' : 'cross'; rush = 45; break;
@@ -112,6 +140,23 @@ export class HuffballFigure extends Beast {
       root.rotation.set(-0.12 - 1.1 * this.lift - Math.max(0, Math.sin(wave)) * much, way + Math.cos(wave) * much * 0.7, 0);
       tip.rotation.set(0.2 - 0.7 * this.lift - Math.sin(wave - 1) * much, Math.sin(wave * 0.8 + 1) * (0.25 + 0.4 * go), 0);
     });
+    if (rears > 0.02) rearing.add(imp.id); else rearing.delete(imp.id);
+    // Out of its back, over a bend and up to the point, which looks where they will fly. The points get larger just before.
+    for (const { side, parts } of this.spears) {
+      const head = parts[BENDS]!, shows = rears > 0.02;
+      for (const p of parts) p.visible = shows;
+      if (!shows) continue;
+      const { root, up: risen, back: drawn } = SPEAR, spot = (k: 0 | 1) => [0, 1, 2].map(i => { const end = mix(risen[k][i]!, drawn[k][i]!, draws2), v = mix(root[i]!, end, Math.min(1.12, rears)); return i ? v : v * side; }) as unknown as P;
+      const a: P = [root[0] * side, root[1], root[2]], b = spot(0), c = spot(1);
+      // One smooth bend from a to c that b pulls outward.
+      const on = (q: number) => [0, 1, 2].map(i => (1 - q) ** 2 * a[i]! + 2 * q * (1 - q) * (b[i]! * 1.45 - (a[i]! + c[i]!) * 0.225) + q * q * c[i]!) as unknown as P;
+      for (let i = 0; i < BENDS; i++) {
+        const part = parts[i]!, from = on(i / BENDS), to = on((i + 1) / BENDS);
+        way3.set(to[0] - from[0], to[1] - from[1], to[2] - from[2]); const long = Math.max(0.001, way3.length()); part.position.set(...from); part.quaternion.setFromUnitVectors(ALONG, way3.divideScalar(long)); part.scale.set(1, 1, long);
+      }
+      const big = Math.min(1, rears) * (1 + (SPEAR.large - 1) * draws2);
+      head.position.set(...c); head.rotation.set(mix(-0.7, 0.12, draws2), -0.22 * side * draws2, 0); head.scale.setScalar(Math.max(0.001, big));
+    }
     this.out += ((whips ? 1 : 0) - this.out) * Math.min(1, seconds * (whips ? 60 : 16));
     const many = TAILS[tierOf(imp.rank)], next = (state === 'slash' ? this.turn : this.turn + 1) % many, { reach = 1 } = kindOf(imp).power ?? {};
     /** So long the sting has to get to reach the end of its strip, in its own size. */
@@ -128,7 +173,7 @@ export class HuffballFigure extends Beast {
     this.light(whiteAt(imp, now), hot);
   }
 }
-export const tallOfHuff = (imp: SeenImp) => 1.4 * HUFF.body[sizeOf(imp.form)]! + 0.1;
+export const tallOfHuff = (imp: SeenImp) => (rearing.has(imp.id) ? 2.1 : 1.4) * HUFF.body[sizeOf(imp.form)]! + 0.1;
 /** The lane of a sting, and the circle where it lands. */
 export function huffStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { state, t } = imp, { sting, leap } = HUFF;
