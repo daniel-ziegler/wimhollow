@@ -9,10 +9,10 @@ import { solidRadius, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { KNACK, ROCK_TEACHES, smallOf, streakLuck, WELL_TEACHES } from '../professions';
-import { hasKnack, learnedOf, teach, tellLearned, type SkillNews } from './skills';
-import { fedOf, underMoon } from './fed';
-import { isNight } from '../food';
+import { ROCK_TEACHES, WELL_TEACHES } from '../professions';
+import { fliesNow, found, haulOf, luckOf, struck, wideOf } from './found';
+import { hunted, timesOf } from './hunt';
+import { underMoon } from './fed';
 import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
 import { hasMined } from './guide';
@@ -22,10 +22,10 @@ import { rockSpots } from './mining-spots';
 /** work: how far along the rock is, from 0 to 1. streak: how many good blows in a row they have made with this one. */
 export interface BlowNews { blow: number; by: number; pick: PickId; quality: Quality; streak: number; work: number }
 /** A rock broke. helped: who gets something, and whether theirs is whole. finds: who found something rare in it. */
-export interface BrokeNews { broke: number; by: number; helped: [player: number, whole: boolean][]; finds: [player: number, rarity: Rarity][] }
+export interface BrokeNews { broke: number; by: number; helped: [player: number, whole: boolean, items: Items][]; finds: [player: number, rarity: Rarity][] }
 /** How far along rocks are, for someone who arrives, and 0 for one that nobody went on with. */
 export interface WorkNews { work: [rock: number, work: number][] }
-export type MiningNews = SkillNews | BlowNews | BrokeNews | WorkNews;
+export type MiningNews = BlowNews | BrokeNews | WorkNews;
 
 /** Pages made for trying can ask for a rare find in the next rocks. */
 export const wish: { find: Rarity | null } = { find: null };
@@ -51,29 +51,27 @@ function strike(adventure: Adventure, player: Player, thing: Thing, late: number
   if (!isOre(ore) || !pick || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK || !adventure.land.reaches(player, thing)) return;
   const last = people.get(player.id);
   if (last && now - last.from < BLOW.apart) return;
-  const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), quality = judge(off, ore, pick), streak = isGood(quality) ? before + 1 : 0;
-  // A master with that knack breaks any rock but silver with one perfect blow.
-  const work = quality === 'perfect' && ore !== 'dawnsilver' && hasKnack(adventure, player, 'clean_break') ? 1 : workOf(off, before, ore, pick, hasKnack(adventure, player, 'ghost_pick') ? KNACK.pick : 0);
-  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, BLOW.apart, now) : now });
   const rock = rocks.get(thing.id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = rock.parts.get(key) ?? { blows: 0, goods: 0, perfects: 0, work: 0 };
+  const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), timed = judge(off, ore, pick, wideOf(adventure, player));
+  // In a full run, the first one at each rock is perfect for whoever has that knack.
+  const quality = !part.blows && fliesNow(adventure, player) ? 'perfect' : timed, streak = isGood(quality) ? before + 1 : 0, work = workOf(off, before, ore, pick, quality) * struck(adventure, player, quality, FINDS[ore].rare);
+  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, BLOW.apart, now) : now });
   rocks.set(thing.id, rock); rock.parts.set(key, part);
   part.blows++; if (isGood(quality)) part.goods++; part.work += work; if (quality === 'perfect') part.perfects++;
   rock.work += work; rock.at = now;
   tell(adventure, { blow: thing.id, by: player.id, pick, quality, streak, work: Math.min(1, Math.round(rock.work * 1000) / 1000) });
-  if (streak && streak % KNACK.row === 0 && hasKnack(adventure, player, 'ringing_stone')) adventure.give(player, { [ore]: 1 });
   if (rock.work < DONE) return;
   rocks.delete(thing.id);
   const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, did }] : []; });
   const got = helped.map(({ who, did }) => {
-    const knows = learnedOf(adventure, who, 'mining'), chance = smallOf('mining', knows), more = chance && adventure.random() < chance ? 1 : 0;
-    const with_ = bestPick(adventure.bag(who)) ?? pick, find = wish.find ?? roll(oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, did.perfects / did.blows, (1 + (fedOf(who).luck ?? 0)) * (hasKnack(adventure, who, 'bright_seam') ? streakLuck(people.get(who.id)?.streak ?? 0) : 1)), adventure.random());
-    const whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, givesOf(ore, whole)) }; if (more) items[ore] = (items[ore] ?? 0) + more; if (find) items[FINDS[ore][find]] = 1;
-    return { who, find, items, whole };
+    const with_ = bestPick(adventure.bag(who)) ?? pick, find = wish.find ?? roll(oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, did.perfects / did.blows, luckOf(adventure, who)), adventure.random());
+    const whole = did.goods / did.blows >= WHOLE, items = haulOf(adventure, who, underMoon(adventure, who, givesOf(ore, whole)), timesOf(adventure, who, 'rock', thing.id)), usual = { ...items }; if (find) items[FINDS[ore][find]] = (items[FINDS[ore][find]] ?? 0) + 1;
+    return { who, find, items, usual, whole };
   });
   // The news comes first, so that screens know of a find before it is in the bag.
-  tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole] as [number, boolean]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
-  adventure.change(thing, { gone: true, until: now + (isNight(adventure.moment) && hasKnack(adventure, player, 'moonlit_rocks') ? KNACK.moonlit : ORES[ore].back) });
-  for (const { who, items, whole } of got) { for (const heard of BROKE) heard(adventure, who, ore, items); hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); const heart = ({ stone: 'amber', amber: 'dawnsilver', dawnsilver: null } as const)[ore]; if (heart && hasKnack(adventure, who, 'hidden_heart')) adventure.give(who, { [heart]: 1 }); gainXp(adventure, who, XP.harvest, 'harvest'); teach(adventure, who, 'mining', ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
+  tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole, g.usual] as [number, boolean, Items]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
+  adventure.change(thing, { gone: true, until: now + ORES[ore].back });
+  for (const { who, items, whole } of got) { for (const heard of BROKE) heard(adventure, who, ore, items); hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0), FINDS[ore].rare); hunted(adventure, who, 'rock', thing.id, FINDS[ore].rare); }
 }
 
 /** Told of everyone who helped with a rock as it breaks, and what they are about to get. */
@@ -104,7 +102,7 @@ export const mining: Feature = {
     });
     adventure.remember('mining:rocks', LAID);
   },
-  joined(adventure, player) { tellLearned(adventure, player, 'mining'); tell(adventure, { work: [...stateOf(adventure).rocks].map(([id, r]) => [id, Math.round(r.work * 1000) / 1000]) }, player); },
+  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).rocks].map(([id, r]) => [id, Math.round(r.work * 1000) / 1000]) }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },
   step(adventure) {
     const state = stateOf(adventure), { now } = adventure;

@@ -6,8 +6,6 @@ import { choppingOf } from '../../chopping/chopping';
 import { Panel } from '../../chopping/panel';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
-import type { SkillNews } from '../../../rules/features/skills';
-import { hearSkill } from '../skill-up';
 import { clickless, type Offer, type StartScreen } from './screen';
 
 /** With an angry enemy this close, a press fights. A peaceful one counts only when you could hit it from here. */
@@ -56,7 +54,6 @@ export const chopping: StartScreen = app => {
   }, true);
 
   return {
-    news(news) { if ('learned' in (news as object)) hearSkill(news as unknown as SkillNews); },
     offer(): Offer | null {
       const near = trees.closest, stump = trees.swings ? null : trees.closestStump, hews = trees.hewn;
       if (hews) return { word: 'Hold: Clear', name: 'Stump', far: 0, at: { ...trees.offerAt(hews), y: 1.1 }, sign: nothing, use() {} };

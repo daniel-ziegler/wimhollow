@@ -154,8 +154,8 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     for (const id of known) if (all.includes(id)) adventure.learn(id);
   }
   if ('dishes' in ask) { if (ask.dishes !== 'all') loseLadle(adventure); writeBook(adventure, { ...EMPTY_BOOK, made: ask.dishes === 'none' ? [] : DISH_IDS.filter(id => ask.dishes === 'all' || id !== 'dewberry_compote') }); }
-  if ('craft' in ask && isCraft(ask.craft) && FROM[ask.level - 1] !== undefined) {
-    const { craft, level, almost } = ask, learned = almost ? (FROM[level] ?? FROM[level - 1]! + 1) - 1 : FROM[level - 1]!;
+  if ('craft' in ask && isCraft(ask.craft) && FROM[ask.craft][ask.level - 1] !== undefined) {
+    const { craft, level, almost } = ask, learned = almost ? (FROM[craft][level] ?? FROM[craft][level - 1]! + 1) - 1 : FROM[craft][level - 1]!;
     if (craft === 'cooking') setSkill(adventure, player, { learned, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, learned);
   }
   if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);

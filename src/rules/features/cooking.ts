@@ -139,7 +139,7 @@ export function skillOf(adventure: Adventure, player: Player): Skill {
   return { learned: Number(note?.learned) || 0, made: (note?.made ?? []).filter(isDishId) };
 }
 export function setSkill(adventure: Adventure, player: Player, to: Skill) {
-  const before = levelAt(skillOf(adventure, player).learned), level = levelAt(to.learned);
+  const before = levelAt('cooking', skillOf(adventure, player).learned), level = levelAt('cooking', to.learned);
   adventure.remember(skillAt(adventure, player), to as unknown as Note);
   adventure.news('cooking', { learned: to.learned, ...(level > before && { level }) }, player);
 }
