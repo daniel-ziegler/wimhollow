@@ -10,6 +10,9 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { HOME } from '../../home';
+import { isShutOff, noHomes } from '../../../rules/features/homeward';
+import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
 import { whereNext } from '../../goals';
 import { raid } from '../../raid';
@@ -130,6 +133,7 @@ export const map: StartScreen = app => {
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
+    if (!to) HOME.over();
     big = to; drawnAt = 0;
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
@@ -139,7 +143,8 @@ export const map: StartScreen = app => {
     opener.setAttribute('aria-expanded', String(big));
   }
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
-  box.addEventListener('click', e => { if (dragged) return; const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  HOME.map = grow;
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
@@ -170,7 +175,7 @@ export const map: StartScreen = app => {
   /** The press moved the map, so the click at its end means nothing. */
   let dragged = false, went = 0;
   box.addEventListener('pointerdown', e => {
-    if (e.button || (e.target as Element).closest('.zooms, .shut')) return;
+    if (e.button || (e.target as Element).closest('.zooms, .shut, .home-card')) return;
     if (!fingers.size) { dragged = false; went = 0; }
     fingers.set(e.pointerId, fromMiddle(e));
   });
@@ -258,6 +263,14 @@ export const map: StartScreen = app => {
     }
   }
 
+  /** While you choose your home: what can't be it lies in the dark. */
+  function shade() {
+    const { land } = game, cleared = mistOf(game).clearedAt !== null, dark = new Path2D();
+    for (const { x, z, radius } of noHomes(land)) if (isSeen({ x, z })) { dark.moveTo(x + radius, z); dark.arc(x, z, radius, 0, 7); }
+    for (const square of shownOf()) { const { x, z } = middleOfSquare(square); if (isShutOff(land, { x, z }, cleared)) dark.rect(x - SQUARE / 2, z - SQUARE / 2, SQUARE, SQUARE); }
+    pen.fillStyle = '#1d1830a8'; pen.fill(dark);
+  }
+
   const size = sizeOf(canvas, () => draw());
   function draw() {
     const me = game.me, { wide, high } = size, sharp = Math.min(2, devicePixelRatio);
@@ -275,6 +288,7 @@ export const map: StartScreen = app => {
     pen.setTransform(k * RIGHT.x * sharp, k * DOWN.x * sharp, k * RIGHT.z * sharp, k * DOWN.z * sharp, canvas.width / 2, canvas.height / 2);
     pen.translate(-middle.x, -middle.z);
     if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
+    if (HOME.picking) shade();
     pen.fillStyle = WOOD; pen.fill(floors);
     pen.strokeStyle = INK; pen.lineWidth = Math.max(0.35, 1.4 / k); pen.stroke(walls);
 
@@ -371,6 +385,11 @@ export const map: StartScreen = app => {
         pen.font = '800 13px Nunito, ui-rounded, system-ui, sans-serif'; pen.textAlign = 'center';
         pen.strokeStyle = INK; pen.lineWidth = 4; pen.strokeText(person.name, 0, 21); pen.fillStyle = CREAM; pen.fillText(person.name, 0, 21);
       });
+    }
+    const { picking } = HOME;
+    if (picking?.at) {
+      const p = spot(picking.at), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, 1.5, 0, () => { pen.beginPath(); pen.arc(0, 0, 8 + along * 12, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = '#fff8e4'; pen.lineWidth = 2.6; pen.stroke(); pen.globalAlpha = 1; drawIcon(pen, 'home'); });
     }
     const ahead = { x: Math.sin(at.facing), z: Math.cos(at.facing) };
     sign(spot(at), 0.95, Math.atan2(ahead.x * RIGHT.x + ahead.z * RIGHT.z, -(ahead.x * DOWN.x + ahead.z * DOWN.z)), () => solid(ARROW, '#fff8e4', 1.8));

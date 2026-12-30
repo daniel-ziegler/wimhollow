@@ -12,6 +12,7 @@ import { canPutDown, canStore, contents } from '../../../rules/features/storage'
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
+import { HOME } from '../../home';
 import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
@@ -223,7 +224,7 @@ export const bag: StartScreen = app => {
   const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
@@ -295,7 +296,7 @@ export const bag: StartScreen = app => {
   /** By its id, because this is asked in every picture and looking through the page for it takes long. */
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading, .picking-home') || isShown('bench') || isShown('reward');
   /** What you looked at in the bag or at the workbench since you came. Its card still comes once that is closed. */
   const lookedAtNow = new Set<RecipeId>();
   const markOld = (recipes: RecipeId[]) => { for (const id of recipes) lookedAtNow.add(id); old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
