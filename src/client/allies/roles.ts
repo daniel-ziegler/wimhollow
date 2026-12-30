@@ -27,7 +27,7 @@ export const wearsIn = (place: Place, gear: GearStep): Feel => (gear === 'later'
 export const feelAs = ({ mine, gear }: Group): Feel => wearsIn(mine === 'damage' ? PLACES.sword : PLACES[mine], gear);
 /** Everyone but you: whatever of tank, healer and damage you don't play, and in a group of four one more who deals damage. */
 export function placesFor({ mine, size }: Group): Place[] {
-  const all: [Role, Place][] = [['tank', PLACES.tank], ['healer', PLACES.healer], ['damage', mine === 'damage' ? PLACES.archer : PLACES.sword]], rest = all.filter(([role]) => role !== mine).map(([, place]) => place);
+  const all: [Role, Place][] = [['tank', PLACES.tank], ['healer', PLACES.healer], ['damage', PLACES.sword]], rest = all.filter(([role]) => role !== mine).map(([, place]) => place);
   return size === 4 ? [...rest, PLACES.archer] : rest;
 }
 
