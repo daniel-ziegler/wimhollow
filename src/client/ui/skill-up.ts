@@ -1,0 +1,18 @@
+// What the server says about your woodcutting and mining levels. A new level comes up as a small card once you put the tool down.
+import { bringsAt, CRAFTS, isBigJump, titleOf } from '../../rules/professions';
+import type { Learning, SkillNews } from '../../rules/features/skills';
+import { learned } from '../skills';
+import { cookbook } from './cooking-page';
+import { moments } from './moments';
+import { picture } from './pictures';
+
+/** Where people pick. */
+export const PICK_IT = 'Open your bag and click the level at the top.';
+const TOOL = { woodcutting: 'axe_silver', mining: 'pick_silver' } as const;
+export function hearSkill(craft: Learning, now: SkillNews) {
+  learned[craft] = now.learned;
+  // An open bag shows the levels too.
+  cookbook.heard();
+  const { level } = now;
+  if (level) moments.tell({ title: isBigJump(level) ? `${titleOf(craft, level)}!` : `${CRAFTS[craft].name} level ${level}!`, rows: [{ picture: picture(TOOL[craft], false, true), name: bringsAt(craft, level) }], ...(isBigJump(level) && { after: PICK_IT }) });
+}
