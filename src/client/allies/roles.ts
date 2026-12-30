@@ -1,0 +1,43 @@
+// The three roles of a group, what each wears, and who fills which place. Only for trying fights in the lab.
+import { feelOf, sewnFeel, type Feel, type SewnId } from '../../rules/features/feel-try';
+import type { ItemId } from '../../rules/items';
+
+export const ROLES = ['tank', 'healer', 'damage'] as const;
+export type Role = (typeof ROLES)[number];
+export const SKILLS = ['average', 'good'] as const;
+export type Skill = (typeof SKILLS)[number];
+/** How many people a group has, with you. */
+export const SIZES = [2, 3, 4] as const;
+export type Size = (typeof SIZES)[number];
+/** first: only a weapon, a pendant and boots, as at the first bosses. later: the second weapons with a few patches. */
+export const GEARS = ['first', 'later'] as const;
+export type GearStep = (typeof GEARS)[number];
+/** mine: what you play yourself. */
+export interface Group { mine: Role; size: Size; skill: Skill; gear: GearStep }
+export const FIRST_GROUP: Readonly<Group> = { mine: 'damage', size: 4, skill: 'good', gear: 'later' };
+
+/** What someone in this place is called and wears. */
+export interface Place { role: Role; name: string; first: ItemId; later: SewnId }
+const PLACES = {
+  tank: { role: 'tank', name: 'Tank', first: 'acorn_shield', later: 'party_tank' }, healer: { role: 'healer', name: 'Healer', first: 'bloom_staff', later: 'party_healer' },
+  sword: { role: 'damage', name: 'Sword', first: 'thorn_sword', later: 'keen' }, archer: { role: 'damage', name: 'Archer', first: 'willow_bow', later: 'party_archer' },
+} as const satisfies Record<string, Place>;
+export const wearsIn = (place: Place, gear: GearStep): Feel => (gear === 'later' ? sewnFeel(place.later) : feelOf({ weapon: place.first, offhand: null, pendant: place.role === 'healer' ? 'blue_pendant' : 'yellow_pendant', boots: 'leather_boots', joints: {} })!);
+/** What you wear in a role. */
+export const feelAs = ({ mine, gear }: Group): Feel => wearsIn(mine === 'damage' ? PLACES.sword : PLACES[mine], gear);
+/** Everyone but you: whatever of tank, healer and damage you don't play, and in a group of four one more who deals damage. In a group of two that is only a healer, or a sword beside the healer. */
+export function placesFor({ mine, size }: Group): Place[] {
+  const all: [Role, Place][] = [['tank', PLACES.tank], ['healer', PLACES.healer], ['damage', PLACES.sword]], rest = all.filter(([role]) => role !== mine).map(([, place]) => place);
+  if (size === 2) return [mine === 'healer' ? PLACES.sword : PLACES.healer];
+  return size === 4 ? [...rest, PLACES.archer] : rest;
+}
+
+const isOne = <T extends string>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
+/** Reads "healer.4.good.first", in any order and with parts left out, or what a page asked for. Null for anything else. */
+export function groupOf(asked: unknown): Group | null {
+  if (typeof asked !== 'string') return null;
+  const group = { ...FIRST_GROUP };
+  for (const word of asked.split('.')) if (isOne(ROLES, word)) group.mine = word; else if (isOne(SKILLS, word)) group.skill = word; else if (isOne(GEARS, word)) group.gear = word; else if (isOne(SIZES.map(String), word)) group.size = Number(word) as Size; else return null;
+  return group;
+}
+export const groupText = ({ mine, size, skill, gear }: Group) => `${mine}.${size}.${skill}.${gear}`;

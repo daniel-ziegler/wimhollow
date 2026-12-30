@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Wears } from '../../pack/worn';
 import type { Core } from './cores';
-import { TOAD, type ToadAct } from '../../../rules/features/toad';
+import { GREAT, HUNT, LOB, TOAD, type ToadAct } from '../../../rules/features/toad';
 import { even, MARK } from '../face';
 import { fuse } from '../fused';
 import { ball, bar as barOf, blob, lerp, over, tube as tubeOf, v, type P } from './boss-figure';
@@ -231,6 +231,10 @@ export class ToadFigure {
     this.time += seconds; this.stride += moved * 3.4;
     this.going += ((moved > 0.0008 ? 1 : 0) - this.going) * Math.min(1, seconds * 8);
     this.jolt *= Math.exp(-seconds * 8);
+    // What it does to groups: it lifts its staff as for its rain, and crouches as before a rush, only longer.
+    if (act === 'lob') { act = 'rain'; age = age < LOB.throws ? Math.min(age * TOAD.rain.starts / 0.6, TOAD.rain.starts) : TOAD.rain.starts + TOAD.rain.pours + Math.min(TOAD.rain.ends, age - LOB.throws); }
+    else if (act === 'great') { const { starts, pours } = TOAD.rain; act = 'rain'; age = age < GREAT.lands ? Math.min(age, starts + ((age - starts) % (pours - 0.2))) : starts + pours + (age - GREAT.lands); }
+    else if (act === 'hunt') { act = 'dash'; age = age < HUNT.aims ? Math.min(age, TOAD.dash.aims - 0.05) : age - HUNT.aims + TOAD.dash.aims; }
     const { time, going, jolt } = this, breath = Math.sin(time * 1.9), haul = Math.sin(this.stride), step = Math.max(0, Math.cos(this.stride)) * going;
     // Standing, it hangs on its staff. Walking, it plants the staff ahead and hauls itself after it.
     let y = 0.12 + breath * 0.025 + Math.max(0, haul) * 0.16 * going, pitch = -0.2 + haul * 0.07 * going, roll = 0.09 + haul * 0.05 * going, turn = 0;

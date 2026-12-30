@@ -4,7 +4,7 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
-import { CHASE, pawOf } from '../../../rules/features/kinds/thistle-cub';
+import { CHASE, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
 import { reactsOf } from '../../../rules/features/reacts';
 import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -162,10 +162,12 @@ export class CubFigure {
   dispose() { this.flash.dispose(); this.claws.geometry.dispose(); this.claws.material.dispose(); }
 
   /** Three curved lines in the air where it slashed. They run from one side to the other and fade. */
-  private slashed(ms: number) {
+  private slashed(ms: number, tears = false) {
     const q = clamp((ms - (this.newer ? CHASE.lands - 30 : AMBUSH.swipe - 40)) / 240);
     this.claws.visible = q > 0 && q < 1;
     this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
+    // The last one of an Elite goes straight ahead, long and narrow, as the ground showed.
+    if (tears) { this.claws.rotation.y = mix(-0.3, 0.15, out3(q)); this.claws.scale.set(1.15, 1, 1.7 + 1.1 * out3(q)); }
   }
 
   /** Where its step on the ladder shows. */
@@ -236,7 +238,7 @@ export class CubFigure {
       leg.scale.y = mix(Math.max(0.35, (high - 0.035 - lift * 0.09) / LEG), 1, air);
     });
     legs(this.front, FRONT, false); legs(this.back, BACK, true);
-    this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0);
+    this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0, imp.form === REND);
     const sore = state === 'hurt' || state === 'dead' || !!imp.wince;
     this.faces.ouch.visible = sore; for (const m of ['calm', 'fierce', 'shut'] as const) this.faces[m].visible = !sore && mood === m;
     const blink = whiteAt(imp.kind, sinceHit);
@@ -246,7 +248,7 @@ export class CubFigure {
 }
 /** Where its slash hits. */
 export function pawStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = pawOf(size * reach), strip = { long: far, wide: 0, arc, look: 'paw' as const }, { state, t } = imp;
-  if (state === 'peek') return { ...strip, fill: clamp(t / CHASE.wind), show: clamp(t / 80), aims: true };
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = pawOf(size * reach, imp.form), strip = { long: far, wide: 0, arc, look: 'paw' as const }, { state, t } = imp;
+  if (state === 'peek') return { ...strip, fill: clamp(t / warnOf(imp.form)), show: clamp(t / 80), aims: true };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / 200), aims: false } : null;
 }

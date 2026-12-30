@@ -4,7 +4,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -39,6 +39,7 @@ import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { madeAhead } from './land-ahead';
+import { isWaiting, standStill, whileWaiting } from './waiting';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -211,8 +212,8 @@ const recorder = new Recorder({
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
 // In every world of the prototype, but not on the live game or a page for trying one thing.
-if (STAGE !== null || (!TRY && OURS)) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   notes.offer();
@@ -424,7 +425,7 @@ const LONGEST = { pictures: 12_000, smooth: APART ? 0 : 1500 };
 /** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
 function settle(elapsed: number) {
   // The screen for your look needs two pictures, which show it up close, before anyone may see it.
-  if (after >= 0) { if (++after === 2) reveal(); return; }
+  if (after >= 0) { if (++after === 2) { if (isWaiting()) standStill(reveal); else reveal(); } return; }
   const done = hurry(30);
   const growing = done < 1 || !!view.forest?.missing;
   view.blind = growing;
@@ -529,6 +530,7 @@ view.renderer.setAnimationLoop(() => {
     throw error;
   }
 });
+void whileWaiting(picture);
 function picture() {
   const now = performance.now(), elapsed = now - last;
   last = now; nextPicture();

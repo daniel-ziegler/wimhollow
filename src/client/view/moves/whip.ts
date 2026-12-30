@@ -70,9 +70,9 @@ const LIES = 130;
 export const ahead = (far: number) => LOOP.most * Math.tanh(far / LOOP.most);
 /** So much earlier, in milliseconds. */
 const LAGS = 45;
-/** One curve through all of them, which never goes past one where it turns back. */
-function through(keys: readonly (readonly [number, number])[]): (ms: number) => number {
-  const speed = keys.map(([ms, v], k) => { const had = keys[k - 1], next = keys[k + 1]; if (!had || !next) return 0; const a = (v - had[1]) / (ms - had[0]), b = (next[1] - v) / (next[0] - ms); return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
+/** One curve through all of them, which never goes past one where it turns back. sets: how fast it sets off, for each millisecond. */
+export function through(keys: readonly (readonly [number, number])[], sets = 0): (ms: number) => number {
+  const speed = keys.map(([ms, v], k) => { const had = keys[k - 1], next = keys[k + 1]; if (!had) return sets; if (!next) return 0; const a = (v - had[1]) / (ms - had[0]), b = (next[1] - v) / (next[0] - ms); return a * b <= 0 ? 0 : 2 * a * b / (a + b); });
   return ms => { let k = 0; while (k < keys.length - 2 && ms > keys[k + 1]![0]) k++; const [from, a] = keys[k]!, [to, b] = keys[k + 1]!, long = to - from; return curve(a, b, speed[k]! * long, speed[k + 1]! * long, clamp((ms - from) / long)); };
 }
 

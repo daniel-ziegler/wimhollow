@@ -9,12 +9,13 @@ import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
-import { query, TEST } from '../../address';
+import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { cookbook } from '../cooking-page';
+import { findTry } from '../find-rank';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
@@ -67,7 +68,7 @@ export function craftPage(app: App) {
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); shrineFor(f); app.say(f.line); clearView(); mark(); opens(f);
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -128,6 +129,7 @@ export function craftPage(app: App) {
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
+    row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
     row('Slow motion', slowButtons()).part);
 
@@ -135,7 +137,7 @@ export function craftPage(app: App) {
   const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
-  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
+  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started && REST === null) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });
@@ -162,7 +164,8 @@ export function craftPage(app: App) {
         if (about) shrineFor(about);
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
-        if (froze) app.say(frozeSays); else if (about) app.say(about.line);
+        if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
+        if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
         mark();
       }, 300);
     },

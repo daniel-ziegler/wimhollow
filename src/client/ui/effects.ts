@@ -160,7 +160,7 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
   return [];
 }
 
-/** Everything that a patch does, wherever it lies. mine: as in stateEffects. */
+/** Everything that a patch does, wherever it lies. mine: what the patches of whoever reads it change about elements. */
 export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[] {
   const info = pieceOf(item);
   if (!info) return [];
@@ -219,9 +219,9 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   return all;
 }
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
+/** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */
 /** What a Bramble Thorn costs you, whatever it points at. */
 export const pricksEffect = (by: number): Effect => ({ does: stat('hits', by), bad: true });
-/** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */
 export const kindledEffect = (by: number): Effect => ({ does: stat('burn', by) });
 /** What a patch changes about elements. */
 export function bendEffects({ on, most, hold, adds, plus, more }: Bend): Effect[] {

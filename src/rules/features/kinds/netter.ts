@@ -2,7 +2,11 @@
 // so that the others get them.
 // Between two nets it throws rocks. Whoever walks up to it makes it run, and it soon runs out of breath.
 import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
-import { QUICK, type Kind } from './kind';
+import { soonAt } from './aim';
+import { isScary, SIGNS } from './dread';
+import type { Player } from '../../world';
+import type { Imp } from '../imps';
+import { QUICK, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
 
 /** Distances are in tiles, times in milliseconds. */
@@ -22,6 +26,14 @@ export const SNARE = {
 /** How long its arm takes, once the net or the rock is out of its hands, and how long it stands there after a rock. */
 const THROWS = 300, STANDS = 450;
 
+/** An Elite's nets are wider, and fly to where the one it goes for will be if they walk on. */
+function netAt(imp: Imp, { adventure, who, to, far, blow, reach }: KindStep, p: Player) {
+  if (!isScary(imp)) return castNet(adventure, imp, p, blow(NET.damage), reach);
+  // Only how the one it goes for walks is known.
+  const { dir, far: long } = p === who ? soonAt(imp, p, NET.flies) : { dir: to(p), far: far(p) };
+  castNet(adventure, imp, p, blow(NET.damage * SIGNS.netter.hits), reach * SIGNS.netter.wide, { x: imp.x + Math.sin(dir) * long, z: imp.z + Math.cos(dir) * long });
+}
+
 export const NETTER: Kind = Object.defineProperties({
   one: 'Snare imp', many: 'Snare imps', some: 'A Snare imp',
   hp: 22, radius: 0.36, target: 0.6, speed: 3, stroll: 1, sight: 0, lose: 11, roam: 11.5, sprout: 750,
@@ -31,7 +43,8 @@ export const NETTER: Kind = Object.defineProperties({
   hurt: 520, dead: 700, temper: 3, madPush: 4, killPush: 7, together: 1, tufts: true,
   // Only where a camp or the combat lab calls it.
   forest: null,
-  think(imp, { adventure, t, who, set, slow, turn, go, to, far, may, sees, blow, reach, haste }) {
+  think(imp, step) {
+    const { adventure, t, who, set, slow, turn, go, to, far, may, sees, blow, reach, haste } = step;
     const { memory } = imp, { now, land } = adventure;
     switch (imp.state) {
       case 'chase': {
@@ -59,8 +72,13 @@ export const NETTER: Kind = Object.defineProperties({
         if (!who || far(who) > SNARE.far + 2 || !mayNet(adventure, who)) { set('chase'); return true; }
         turn(to(who), 12); imp.dir = to(who);
         if (t < SNARE.wind * (imp.mad ? QUICK : 1)) return true;
-        memory.ready = now + SNARE.again / haste; memory.rest = SNARE.rests;
-        castNet(adventure, imp, who, blow(NET.damage), reach);
+        memory.ready = now + SNARE.again / haste * (isScary(imp) ? SIGNS.netter.again : 1); memory.rest = SNARE.rests;
+        netAt(imp, step, who); if (isScary(imp)) { memory.volley = now; memory.again = 1; memory[`net${who.id}`] = now; }
+        // An Elite throws one at the next as well, but never at the last one who is free.
+        if (isScary(imp)) {
+          const free = [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < SNARE.far + 2 && !isNetted(adventure, p));
+          for (const p of free.filter(p => mayNet(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, Math.min(SIGNS.netter.at - 1, free.length - 1))) { netAt(imp, step, p); memory[`net${p.id}`] = now; }
+        }
         set('pounce');
         return true;
       // The same with a rock.
@@ -70,11 +88,18 @@ export const NETTER: Kind = Object.defineProperties({
         turn(to(who), 12); imp.dir = to(who);
         if (t < ROCK.wind) return true;
         memory.rock = now + ROCK.every / haste; memory.rest = STANDS;
-        castRock(adventure, imp, who, blow(ROCK.damage), reach);
+        castRock(adventure, imp, who, blow(ROCK.damage * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
+        if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < ROCK.far && !isNetted(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.netter.at - 1)) castRock(adventure, imp, p, blow(ROCK.damage * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
         set('snap');
         return true;
       case 'snap': case 'pounce':
         slow(12);
+        // An Elite sees where they dodge to, and throws a second net at each of them right there.
+        if (t >= THROWS && imp.state === 'pounce' && memory.again) {
+          memory.again = 0;
+          for (const p of adventure.players.values()) if (memory[`net${p.id}`] === memory.volley && may(p) && far(p) < SNARE.far + 3 && !isNetted(adventure, p)) netAt(imp, step, p);
+          imp.dir = who ? to(who) : imp.dir; set('pounce'); return true;
+        }
         // A higher one has another rock at hand.
         if (t >= THROWS && imp.state === 'snap' && who && memory.rocks! < moreOf('rocks', imp.rank)) { memory.rocks!++; imp.dir = to(who); set('snarl'); return true; }
         if (t >= THROWS) set('tired');

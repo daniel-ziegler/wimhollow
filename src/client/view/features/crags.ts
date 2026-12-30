@@ -26,6 +26,8 @@ import { FACING } from './combat';
 import { Fissures } from './fissure';
 import { biteOf, coatShape } from './fleecer-figure';
 import { ROCK } from './moletain-figure';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
+import { isScary, SIGNS } from '../../../rules/features/kinds/dread';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { FeatureView, Scene } from './scene';
 import { LAND } from './land-marks';
@@ -33,6 +35,7 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { corals, golds } = COLORS, EARTH = 0x7d5646, CREAM = golds[3];
+type Gust = 'toot' | 'brace' | 'crouch' | 'spring';
 type Point = readonly [x: number, z: number];
 const flat = (color: number, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND });
 /** A line that zigzags a little, as the ground splits. The points stay close to where the stones come up. */
@@ -260,12 +263,14 @@ function live(game: Game): Scene {
     });
   }
   // The burst of air all around, and the same air on its way in before that. What it looks like belongs to the wind (view/wind/burst.ts).
-  const air = airOf(game), puffing = new Map<number, 'toot' | 'brace'>();
-  function gust(imp: SeenImp, state: 'toot' | 'brace', now: number) {
+  const air = airOf(game), puffing = new Map<number, Gust>();
+  function gust(imp: SeenImp, state: Gust, now: number) {
     if (puffing.get(imp.id) === state) return;
     puffing.set(imp.id, state); const { toot } = hornNow(), pace = paceOf(imp), at = now - imp.t / pace, { x, z } = imp;
     if (state === 'toot') air.burst({ element: 'wind', x, z, from: 0.5, far: toot.reach * (kindOf(imp).power?.reach ?? 1) + 0.7, at, ends: at + toot.blows });
-    else air.burst({ element: 'wind', x, z, from: 0.35, far: 3, at, ends: at + toot.breath / pace, by: imp, inward: true, air: 0.8, things: 0.8 });
+    // It blows ahead, and flies the other way.
+    else if (state === 'spring') air.burst({ element: 'wind', x, z, from: 0.5, far: 4.2, at, ends: at + 620, dir: imp.facing, half: 0.5 });
+    else { const pulls = state === 'brace' && isScary(imp); air.burst({ element: 'wind', x, z, from: 0.35, far: pulls ? SIGNS.oompaw.far : 3, at, ends: at + (state === 'crouch' ? CLOSERS.oompaw.wind : toot.breath) / pace, by: imp, inward: true, air: pulls ? 1.6 : 0.8, things: pulls ? 1.6 : 0.8 }); }
   }
 
   const burst = (list: Bit[], x: number, y: number, z: number, count: number, speed: number, size: number, life: number) => { for (let i = 0; i < count; i++) { const a = Math.random() * TAU, v = speed * (0.4 + Math.random() * 0.7); list.push({ x, y, z, vx: Math.sin(a) * v, vy: speed * (0.4 + Math.random() * 0.8), vz: Math.cos(a) * v, at: performance.now(), life: life * (0.7 + Math.random() * 0.6), size: size * (0.6 + Math.random() * 0.8) }); } };
@@ -331,7 +336,7 @@ function live(game: Game): Scene {
         if (imp.kind === 'oompaw' && (imp.state === 'wind' || imp.state === 'blow')) {
           loud.add(imp.id); showStave(imp, now); if (imp.state === 'wind') charge(imp, now);
         }
-        if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace')) gust(imp, imp.state, now); else puffing.delete(imp.id);
+        if (imp.kind === 'oompaw' && (imp.state === 'toot' || imp.state === 'brace' || imp.state === 'crouch' || imp.state === 'spring')) gust(imp, imp.state, now); else puffing.delete(imp.id);
         if (imp.kind === 'fleecer' && (imp.state === 'snarl' || imp.state === 'snap')) { loud.add(imp.id); jaw(imp); }
         const dizzy = imp.state === 'topple' || imp.state === 'dizzy', high = imp.kind === 'bellstilt' ? 1.35 : imp.state === 'topple' ? 1 : imp.kind === 'fleecer' ? 1.45 : 1.75;
         if (dizzy) for (let i = 0; i < 4; i++) { const a = now * 0.004 + i / 4 * TAU; around.push(matrix(imp.x + Math.sin(a) * 0.55, high + Math.sin(a * 2) * 0.07, imp.z + Math.cos(a) * 0.55, [0, 0.733, now * 0.003 + i], 1.15)); }

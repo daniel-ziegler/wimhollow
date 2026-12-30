@@ -2,7 +2,7 @@
 import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
-import { kindOf, type ImpKind } from '../../../rules/features/kinds';
+import { kindOf, LAB_ONLY, type ImpKind } from '../../../rules/features/kinds';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
@@ -12,17 +12,24 @@ import { fuse } from '../fused';
 import { BellstiltFigure } from './bellstilt-figure';
 import type { Core } from './cores';
 import { growAhead, type Spots } from './rank-looks';
+import { SEED } from '../../../rules/features/kinds/clockmane';
+import { ClockmaneFigure, clockStrip, tallOfClock } from './clockmane-figure';
+import { closerStrip, closing } from './closer-strip';
 import { CubFigure, pawStrip } from './cub';
 import { FleecerFigure, leapStrip } from './fleecer-figure';
+import { deerStrip, GeodeerFigure } from './geodeer-figure';
 import { HogFigure } from './hogs';
 import { HiveFigure } from './hive-figure';
+import { HuffballFigure, huffStrip, tallOfHuff } from './huffball-figure';
 import { ImpFigure, slashStrip } from './imp';
 import type { Hand } from './throws';
 import { grumpeakStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
+import { MenderFigure } from './mender-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
+import { CoddlehenFigure, DrizzlepotFigure, SipcapFigure } from './supporter-figures';
 import { slamStrip, tallOfTotter, TotterFigure } from './totter';
 import { ToadFigure } from './toad-figure';
 import { ThistlurkFigure, whirlStrip } from './thistlurk-figure';
@@ -46,30 +53,36 @@ export interface Figure {
   dispose(): void;
 }
 /** The strip of ground that an attack will hit, from the middle of the enemy. fill: how close the attack is, from 0 to 1. aims: whether it still turns. */
-export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; /** For a swing: a fan, as far out as `long` and so far around to each side. */ arc?: number; fill: number; show: number; aims: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
+export interface Strip { long: number; /** How far it reaches to each side. */ wide: number; /** For a swing: a fan, as far out as `long` and so far around to each side. */ arc?: number; fill: number; show: number; aims: boolean; /** How far in front of it the middle of a fan is, if that isn't where it stands. */ ahead?: number; /** Whether it goes behind its back. */ back?: boolean; /** What it looks like, and from which side a blow comes. */ look?: StripLook; side?: 1 | -1 }
 /** What a plain jump will hit, as for an imp. */
 function jumpStrip(imp: SeenImp): Strip {
   const { leap, pounce, power } = kindOf(imp), jumps = imp.state === 'pounce';
   return { long: leap, wide: 0.5 * (power ? power.size * power.reach : 1), fill: jumps ? 1 : imp.t / windOf(imp), show: jumps ? 1 - clamp(imp.t / pounce) : clamp(imp.t / 110), aims: !jumps, look: 'leap' };
 }
 /** wide: how far its body reaches from its middle, down where the plants are. tall: where its health floats, in tiles. tallNow: the same for a kind that changes. fluff: the colors of what flies off, from what it is made of (client/makings/matter.ts). lane: whether the ground shows the way of its jump while it winds up, or its own strip. */
-export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
-  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
+export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; /** One touch is enough for it as it is now, so it has no health bar. */ frail?(imp: SeenImp): boolean; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
+  imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
-  mender: { make: () => new ImpFigure(false, true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.mender.colors },
+  mender: { make: () => (REMADE.on ? new MenderFigure() : new ImpFigure(false, true)), wide: 0.42, tall: 1.3, tallNow: () => (REMADE.on ? 2.05 : 1.3), lane: false, fluff: BODIES.mender.colors },
+  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
+  sipcap: { make: () => new SipcapFigure(), wide: 0.6, tall: 1.45, lane: false, fluff: BODIES.sipcap.colors },
+  coddlehen: { make: () => new CoddlehenFigure(), wide: 0.5, tall: 1.5, lane: false, fluff: BODIES.coddlehen.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
-  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: whirlStrip, fluff: BODIES.thistlurk.colors },
+  thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => closerStrip(imp) ?? whirlStrip(imp), fluff: BODIES.thistlurk.colors },
+  clockmane: { make: () => new ClockmaneFigure(), wide: 0.55, tall: 2, tallNow: tallOfClock, frail: imp => imp.form === SEED, lane: clockStrip, fluff: BODIES.clockmane.colors },
+  huffball: { make: () => new HuffballFigure(), wide: 0.5, tall: 1.3, tallNow: tallOfHuff, lane: huffStrip, fluff: BODIES.huffball.colors },
+  geodeer: { make: () => new GeodeerFigure(), wide: 0.5, tall: 2.35, lane: deerStrip, fluff: BODIES.geodeer.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },
-  totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: slamStrip, fluff: BODIES.totter.colors },
+  totter: { make: () => new TotterFigure(), wide: 0.46, tall: 2.3, tallNow: tallOfTotter, lane: imp => (closing(imp) ? closerStrip(imp) : slamStrip(imp)), fluff: BODIES.totter.colors },
   whirl: { make: () => new WhirlFigure(), wide: 0.4, tall: 1.15, lane: false, fluff: BODIES.whirl.colors },
   bellstilt: { make: () => new BellstiltFigure(), wide: 0.1, tall: 3.3, lane: false, fluff: BODIES.bellstilt.colors },
   fleecer: { make: () => (REMADE.on ? new WoolgatherFigure() : new FleecerFigure()), wide: 0.52, tall: 1.7, lane: leapStrip, fluff: BODIES.fleecer.colors },
-  oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: false, fluff: BODIES.oompaw.colors },
+  oompaw: { make: () => (REMADE.on ? new BlarebellFigure() : new OompawFigure()), wide: 0.54, tall: 1.95, lane: closerStrip, fluff: BODIES.oompaw.colors },
   moletain: { make: () => (REMADE.on ? new GrumpeakFigure() : new MoletainFigure()), wide: 0.85, tall: 2.35, lane: grumpeakStrip, fluff: BODIES.moletain.colors },
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
-const comes = (kind: string) => !APART || (query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
+const comes = (kind: string) => (!APART && !LAB_ONLY.has(kind as ImpKind)) || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
   ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },

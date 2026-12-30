@@ -2,21 +2,30 @@
 import type { ImpState } from '../imps';
 import { BLAREBELL } from './blarebell';
 import { BELLSTILT_KIND } from './bellstilt';
+import { CLOCKMANE } from './clockmane';
+import { CODDLEHEN_KIND } from './coddlehen';
 import { CUB } from './cub';
+import { fierceOf, sturdyOf } from './dread';
+import { DRIZZLEPOT_KIND } from './drizzlepot';
 import { FLEECER } from './fleecer';
+import { GEODEER } from './geodeer';
 import { GLUEHIVE } from './gluehive';
 import { GRUMPEAK } from './grumpeak';
 import { HIVE } from './hive';
+import { HUFFBALL } from './huffball';
 import { IMP } from './imp';
 import { NEW_BELLSTILT, NEW_IMP, NEW_TOTTER, NEW_WHIRL } from './lighter';
 import type { Kind } from './kind';
 import { MENDER_KIND } from './mender';
+import { NEW_MENDER } from './new-mender';
 import { MOLETAIN } from './moletain';
 import { NETTER } from './netter';
 import { OOMPAW } from './oompaw';
 import { REMADE } from './remade';
+import { HARDER } from './harder';
 import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
+import { SIPCAP_KIND } from './sipcap';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
 import { TOTTER } from './totter';
@@ -25,16 +34,30 @@ import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, clockmane: CLOCKMANE, huffball: HUFFBALL, geodeer: GEODEER, drizzlepot: DRIZZLEPOT_KIND, sipcap: SIPCAP_KIND, coddlehen: CODDLEHEN_KIND } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
+/** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
+export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['clockmane', 'huffball', 'geodeer']);
 /** New versions that are being tried, see remade.ts. */
-const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT };
+const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
 export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
-export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number }): Kind => (imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind));
+export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number; readonly form?: number }): Kind => {
+  const own = imp.rank || HARDER.much ? ranked(imp.kind, imp.rank ?? 0) : plainOf(imp.kind), wide = imp.form === undefined ? 1 : own.bodyOf?.(imp.form) ?? 1;
+  return wide === 1 ? own : sized(own, wide);
+};
+const bySize = new WeakMap<Kind, Map<number, Kind>>();
+/** The same one, so many times as wide. */
+function sized(own: Kind, wide: number): Kind {
+  let all = bySize.get(own);
+  if (!all) bySize.set(own, all = new Map());
+  let made = all.get(wide);
+  if (!made) all.set(wide, made = Object.create(own, { radius: { value: own.radius * wide }, target: { value: own.target * wide } }) as Kind);
+  return made;
+}
 /** What it does before a blow lands. */
 const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch', 'snarl', 'brace', 'emerge']);
 /** Whether it is about to attack. */
@@ -52,7 +75,7 @@ function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
   const own = plainOf(id), power = powerOf(id, rank), size = (1 + (power.size - 1) * shareOf(own.hp)) * largerOf({ kind: id, rank }), made: Kind = {
-    ...own, ...own.ofRank?.(rank), power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
+    ...own, ...own.ofRank?.(rank), power: { ...power, size }, sturdy: sturdyOf(id, rank), fierce: fierceOf(id, rank), radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,
     // A kind with its own answer to many hits keeps that.

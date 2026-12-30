@@ -1,7 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
-import { APART } from './address';
+import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -69,7 +69,7 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
-      if (APART && ELSEWHERE.has(name)) continue;
+      if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
@@ -101,6 +101,7 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
+  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
@@ -136,7 +137,7 @@ export class Adventuring implements App {
       case 'thing': case 'thingGone': this.view.things.stale = true; this.changed(); break;
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
-        for (const [name, part] of [...this.scenes, ...this.screens]) if (name === message.feature) part.news?.(message.news);
+        this.foretell(message.feature, message.news);
         if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;

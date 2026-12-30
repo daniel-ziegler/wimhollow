@@ -27,7 +27,7 @@ if (SPIRIT.on) {
     knobsFor(item, 'What patches cost', COSTS, { casts: ['Spells', 0, 60], uses: ['Slingshot', 0, 60], bursts: ['Firecracker', 0, 60], echoes: ['Echo Shell', 0, 60] });
   }
   knobsFor('yellow_pendant', 'Rush (Shift)', RELEASES.yellow, { costs: ['Energy it costs', 0, 30], gives: ['Energy for each swing that hits', 0, 40], quicker: ['How much faster your weapon is', 0, 1.5], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
-  knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], wait: ['Cooldown, ms', 0, 40000] });
+  knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 6], fires: ['Shift does the right click itself (1) or only charges it (0)', 0, 1], wait: ['Cooldown, ms', 0, 40000] });
   knobsFor('swallow', 'Swallow', ENERGY_PATCHES, { rests: ['Rest between two dashes that count, ms', 0, 5000] });
   knobsFor('full_moon', 'Full Moon', ENERGY_PATCHES, { plenty: ['Works from this part of your energy', 0, 1] });
   knobsFor('blood_thistle', 'Blood Thistle', ENERGY_PATCHES, { health: ['Health for each missing energy', 0, 3], spares: ['Never goes below this part of your health', 0, 1] });

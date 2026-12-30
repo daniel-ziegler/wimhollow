@@ -8,6 +8,8 @@ import type { DishId } from '../../rules/dishes';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
+import { choppingOf } from '../chopping/chopping';
+import { miningOf } from '../mining/mining';
 import type { Given } from './recipe-card';
 import './moments.css';
 
@@ -76,9 +78,11 @@ export const moments = {
     if (won) return foeAt === now || fight.hunted(game.you, x, z);
     return now - foeAt < CALMS || fight.fighting(now);
   },
+  /** Whether something big would be in the way: in a fight, and while people time their blows at a tree or a rock. Finds teach recipes, so that is when their cards come. */
+  inTheWay(game: Game, now: number, won = false): boolean { return moments.inFight(game, now, won) || choppingOf(game).working || miningOf(game).working; },
   /** Call it for every picture. covered: something else fills the screen. */
   frame(now: number, game: Game, covered: boolean) {
-    const waits = moments.inFight(game, now) || covered;
+    const waits = moments.inTheWay(game, now) || covered;
     if (now_ && waits && now < now_.until) {
       // Whoever has seen most of it doesn't need it again.
       if (now - now_.since < (now_.until - now_.since) / 2) waiting.unshift({ ...now_.moment, begins: undefined });

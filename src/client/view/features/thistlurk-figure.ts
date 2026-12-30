@@ -4,14 +4,17 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
-import { LURK, SHUT, THISTLURK } from '../../../rules/features/kinds/thistlurk';
+import { isScary } from '../../../rules/features/kinds/dread';
+import { BACK, leapOf, LURK, SHUT, THISTLURK } from '../../../rules/features/kinds/thistlurk';
 import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, O, onFace, part, past, put, TAU, type P } from './beast';
+import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { whiteAt } from './reacts';
 
 const GREEN = 0x5f9a4c, LEAF = 0x4b8643, ROOT = 0x3f7040, BROW = 0x35603a, GOLD = [0xffc93f, 0xf0962f] as const, TIP = 0xd4682a, BLUSH = 0xf28a5e;
@@ -74,6 +77,9 @@ export class ThistlurkFigure extends Beast {
         break;
       }
       case 'slash': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.06 + 0.1 * hump(t / LURK.whirl); spin = -1.6 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; break;
+      // For whoever shoots at it, the same from much further away: it winds itself up longer, and spins faster and faster.
+      case 'crouch': { const C = CLOSERS.thistlurk, e = out3(clamp(t / (C.wind - C.lock))), held = t > C.wind - C.lock; spread = 1.05 * e; tilt = mix(-0.4, -Math.PI / 2 + 0.12, smooth(e)); high = STANDS - 0.16 * e; spin = -3.2 * e; look = 'cross'; hot = held ? 0.45 : 0.12 * e; roll = held ? 0 : Math.sin(t * 0.05) * 0.06; rush = 22; break; }
+      case 'spring': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.02 + 0.1 * hump(wayDone(imp)); spin = -3.2 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; break;
       case 'tired': { const w = 1 - smooth(clamp((t - LURK.rest + 250) / 250)); spread = mix(0.95, 1.32, w); tilt = -0.5 + 0.12 * w; high = STANDS - 0.07 * w + Math.sin(time * 12) * 0.012 * w; roll = Math.sin(t * 0.006) * 0.14 * w; look = w > 0.3 ? 'ouch' : 'calm'; break; }
       case 'dizzy': { const w = clamp(t / 120); spread = 1.45; tilt = -0.35 + 0.1 * Math.sin(time * 5); high = STANDS + 0.22 * hump(t / 260) - 0.06 * w; roll = Math.sin(time * 6) * 0.2; look = 'ouch'; rush = 30; break; }
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / THISTLURK.hurt))); spread = 1.2; tilt = -0.4 - 0.5 * e; high += 0.1 * e; look = 'ouch'; rush = 30; break; }
@@ -97,7 +103,7 @@ export class ThistlurkFigure extends Beast {
 }
 /** The way that it whirls along. */
 export function whirlStrip(imp: SeenImp): Strip | null {
-  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: LURK.leap * reach, wide: LURK.wide * reach, look: 'whirl' as const };
+  const reach = kindOf(imp).power?.reach ?? 1, strip = { long: leapOf(imp, reach), wide: LURK.wide * reach, look: 'whirl' as const };
   if (imp.state === 'peek') return { ...strip, fill: clamp(imp.t / (LURK.wind - 60)), show: clamp(imp.t / 110), aims: true };
-  return imp.state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
+  return imp.state === 'slash' ? { ...strip, fill: 1, show: isScary(imp) && imp.form !== BACK ? 1 : 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
 }

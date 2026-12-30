@@ -4,8 +4,10 @@ import { STEP_MS, WALK_SPEED } from '../../config';
 import { ITEMS, type ItemId, type RecipeId } from '../../items';
 import type { Land } from '../../land';
 import { far } from '../../numbers';
+import { WITH_PENDANT } from '../../teaches';
 import type { Player } from '../../world';
 import { easeOut } from '../kinds/roomy';
+import { hadPendant } from '../patch-steps';
 import { wayAround } from '../way';
 import { ahead, turnTo, wayTo, type Spot } from './marks';
 
@@ -14,9 +16,9 @@ export const seconds = (count: number) => (count * STEP_MS) / 1000;
 /** At home it looks at whoever watches the screen. */
 export const HOMEWARD = Math.PI / 4;
 
-/** What someone is told about the part that a boss dropped. The recipe of its patch comes with a later step of the patches (patch-order.ts), so for most people it isn't there yet. */
+/** What someone is told about the part that a boss dropped. The recipe of its patch comes with the first pendant (`WITH_PENDANT`) or a later step of the patches (patch-order.ts), so for some people it isn't there yet. */
 export const aboutPart = (adventure: Adventure, player: Player, whose: 'Its' | 'Her', part: ItemId, patch: ItemId & RecipeId) =>
-  adventure.hasLearned(player, patch) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
+  adventure.hasLearned(player, patch) || ((WITH_PENDANT as readonly RecipeId[]).includes(patch) && hadPendant(adventure, player)) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
 
 /** So close to where a boss lives, in tiles, it waits for people to step aside before it comes back, and for so many seconds. Then its body moves them aside, or it would never come while a friend waits for it right there. */
 const ASIDE = { near: 3, waits: 8 } as const;
