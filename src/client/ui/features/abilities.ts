@@ -74,7 +74,7 @@ export const abilities: StartScreen = app => {
     else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;
-    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });
+    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
     return true;
   };
   const made = (slot: PressSlot) => {
@@ -242,7 +242,7 @@ export const abilities: StartScreen = app => {
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       const surge = energy() === 'blue' && releaseOf(game).surge;
-      signs.show('weapon', { surge, ...(fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing) });
+      signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
       const { shieldAgain } = fight, second = { surge, ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
