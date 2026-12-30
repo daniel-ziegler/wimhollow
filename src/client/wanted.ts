@@ -2,7 +2,7 @@
 // What it needs from the world is in rules/features/builds.ts, and its page in client/ui/features/wanted.ts.
 import { BUILDS, type Build } from '../rules/builds';
 import { LESSONS, priceOf } from '../rules/features/trader';
-import { deeper, DEEPER_GATHERING, ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import { deeper, DEEPER_GATHERING, ITEMS, listItems, RECIPES, replacedBy, type ItemId, type RecipeId } from '../rules/items';
 import { hasWaystones, priceOf as stonePrice, WAYSTONE_IDS, waystoneOf } from '../rules/waystones';
 import { areaOf, buildsNow, knowsPiece, placesFor, seenOf, wide } from './builds';
 import type { Game } from './game';
@@ -18,7 +18,7 @@ export interface Wish {
 }
 /** The wishes that you picked, and the one that has just come true. */
 export const wanted = { ids: new Set<string>() };
-const TOOLS: readonly (readonly [RecipeId & ItemId, string])[] = [['axe_amber', 'Cuts purple trees too, and rare finds fall out more often'], ['axe_silver', 'Cuts white birches too, and rare finds fall out much more often'], ['pick_amber', 'Fewer blows for each rock, and more rare finds'], ['pick_silver', 'Even fewer blows, and twice as many rare finds']];
+const TOOLS: readonly (readonly [RecipeId & ItemId, string])[] = [['axe_amber', 'Cuts purple trees too, and rare finds fall out more often'], ['axe_silver', 'Cuts white birches too, and rare finds fall out much more often'], ['pick_amber', 'Fewer blows for each rock, and more rare finds'], ['pick_silver', 'Even fewer blows, and twice as many rare finds'], ['axe_rose', 'Cuts Moon Trees and Ember Pines'], ['pick_rose', 'Breaks nightglass'], ['axe_night', 'One more piece of wood from every tree'], ['pick_night', 'One more piece from every rock']];
 /** How many waystones are offered at once. */
 const STONES = 3;
 
@@ -33,7 +33,7 @@ export function wishesOf(game: Game): Wish[] {
     if (as === 'yours') continue;
     all.push({ id: piece.patch, name: ITEMS[piece.patch].name, item: piece.patch, gets: piece.gets, needs: listItems(RECIPES[piece.patch].needs), from: 'bench', ...(!knowsPiece(game, piece) && { hint: { text: piece.hint, goal: piece.goal, places: () => areaOf(piece.area) } }) });
   }
-  for (const [tool, gets] of TOOLS) if (!bag[tool] && recipes.has(tool) && !(tool === 'axe_amber' && bag.axe_silver) && !(tool === 'pick_amber' && bag.pick_silver)) all.push({ id: tool, name: ITEMS[tool].name, item: tool, gets, needs: listItems(RECIPES[tool].needs), from: 'bench' });
+  for (const [tool, gets] of TOOLS) if (!bag[tool] && recipes.has(tool) && replacedBy(bag, tool) !== null) all.push({ id: tool, name: ITEMS[tool].name, item: tool, gets, needs: listItems(RECIPES[tool].needs), from: 'bench' });
   if (!recipes.has('spirit_lamp')) all.push({ id: 'spirit_lamp', name: ITEMS.spirit_lamp.name, item: 'spirit_lamp', gets: 'Its light keeps enemies away', needs: listItems(LESSONS.spirit_lamp), from: 'ondalo' });
   if (hasWaystones(game.land.map)) {
     const { bought } = waystonesOf(game), cost = (id: (typeof WAYSTONE_IDS)[number]) => stonePrice(id).glowcap!;

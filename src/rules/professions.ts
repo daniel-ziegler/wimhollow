@@ -140,8 +140,8 @@ export function smallsText(craft: Craft, level: number): string {
 /** Points for the first tree or rock of a kind, on top of what each gives. */
 export const FIRST_OF_KIND = 5;
 /** Points for a tree or rock by its kind, and for doing it well. Whoever helped learns as much. */
-export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3 } as const;
-export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3 } as const;
+export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3, golden: 4, moon: 5, ember: 5 } as const;
+export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3, rose_quartz: 4, nightglass: 5 } as const;
 export const WELL_TEACHES = 1;
 /** Points for a crop by how long it grew: one for each half day of the game, so that no crop is the best one to learn with. Gem plants teach nothing, because they are ready again every minute. One in wet soil teaches as much more as anything done well. */
 export const cropTeaches = (grew: number, day: number) => Math.max(1, Math.round(grew / (day / 2)));

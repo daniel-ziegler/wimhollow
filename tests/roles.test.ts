@@ -676,6 +676,15 @@ describe('cutting wood', () => {
     ada.x = X + 1.2; m.run(11 * MINUTES); expect(land.felled.has(1)).toBe(true);
     for (const who of [ada, bo, idle]) who.x = X - 3; m.run(3000); expect(land.felled.has(1)).toBe(false);
   });
+  it('gives a rare tree once to everyone close by, and it grows back', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'axe_silver'), idle = m.join('Bo', X + 5, Z), away = m.join('Cy', X + 25, Z), tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'golden' }), blow = { tree: -tree.id, off: 0, long: 500 };
+    const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0);
+    for (let i = 0; i < 60 && !tree.state.gone; i++) { m.run(900); m.ask(ada, 'chopping', blow); }
+    expect(tree.state.gone).toBe(true);
+    const had = has(); expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(had[2]).toBe(0);
+    m.run(900); m.ask(ada, 'chopping', blow); expect(has()).toEqual(had);
+    ada.x = X - 3; m.run(31 * MINUTES); expect(tree.state.gone).toBe(false);
+  });
   it('never grows back into what people built, and leaves alone what was felled for good', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_silver');
     m.adventure.fell(2);

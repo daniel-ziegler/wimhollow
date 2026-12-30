@@ -184,6 +184,8 @@ export const WIM_LINES = {
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),
   'how.gear.birch_wood': how('light wood', 'Cut green trees with an axe'), 'how.gear.oak_wood': how('purple wood', 'Cut the purple trees of the Mushroom Hollow with an Amber Axe'), 'how.gear.redwood': how('birch wood', 'Cut the white birches of the Birch Grove with a Silver Axe'),
   'how.gear.dawnsilver': how('dawnsilver', 'Break silver rocks on the mountain with a pickaxe'),
+  'how.gear.rose_quartz': how('rose quartz', 'Break the pink rocks of the Mushroom Hollow with a Silver Pickaxe'), 'how.gear.nightglass': how('nightglass', 'Break the dark rocks of the Glowing Deeps with a Rose Quartz Pickaxe'),
+  'how.gear.golden_wood': how('golden wood', 'Cut a Golden Tree with a Silver Axe. A few stand in the forest, and you see them from far away'), 'how.gear.moon_wood': how('moon wood', 'Cut a Moon Tree in the Mushroom Hollow with a Rose Quartz Axe'), 'how.gear.ember_wood': how('ember wood', 'Cut an Ember Pine on the mountain with a Rose Quartz Axe'),
   'how.gear.bark_curl': how('bark curls', 'Sometimes falls out of green trees while you cut them'), 'how.gear.owl_feather': how('owl feathers', 'Rarely falls out of green trees while you cut them'),
   'how.gear.clover': how('clover', 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them'),
   'how.gear.red_resin': how('birch sap', 'Rarely falls out of the white birches of the Birch Grove while you cut them'),

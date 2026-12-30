@@ -106,7 +106,7 @@ export const SEED_POCKETS = 30;
 export const takesSpace = (id: ItemId) => isLoose(id) && !isSeed(id);
 
 /** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
-export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver'], pick: ['pick_stone', 'pick_amber', 'pick_silver'], pail: ['pail', 'pail_lily'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
+export const TOOLS = { axe: ['axe_stone', 'axe_amber', 'axe_silver', 'axe_rose', 'axe_night'], pick: ['pick_stone', 'pick_amber', 'pick_silver', 'pick_rose', 'pick_night'], pail: ['pail', 'pail_lily'], wand: ['builders_wand'] } as const satisfies Record<string, readonly ItemId[]>;
 export type ToolSlot = keyof typeof TOOLS;
 export const TOOL_SLOTS = Object.keys(TOOLS) as ToolSlot[];
 export const toolSlotOf = (item: ItemId) => TOOL_SLOTS.find(slot => (TOOLS[slot] as readonly ItemId[]).includes(item));
@@ -146,7 +146,8 @@ export const gatherBagOf = (bag: Readonly<Items>): GatherBag | null => GATHER_BA
 /** What people pick, chop or mine. It goes into the gatherer's bag. What enemies drop and what people make doesn't, and seeds have their own bag. Whatever new grows, falls out of a tree or breaks out of a rock needs a word here. */
 const GATHERED: ReadonlySet<ItemId> = new Set<ItemId>([
   'branch', 'birch_wood', 'oak_wood', 'redwood', 'bark_curl', 'owl_feather', 'blue_egg', 'golden_leaf', 'clover', 'glow_mushroom', 'golden_acorn', 'silver_acorn', 'red_resin', 'ember_feather', 'glowing_heartwood',
-  'stone', 'amber', 'dawnsilver', 'star_iron', 'black_opal', 'blue_amber', 'sunstone', 'moonstone', 'star_sapphire',
+  'golden_wood', 'moon_wood', 'ember_wood',
+  'stone', 'amber', 'dawnsilver', 'rose_quartz', 'nightglass', 'star_iron', 'black_opal', 'blue_amber', 'sunstone', 'moonstone', 'star_sapphire',
   'glow_gem', 'glowcap', 'reed', 'brook_flax', 'moon_moss', 'edelweiss', 'starlit_fruit',
   'dewberry', 'bellsquash', 'moonmorel', 'cloudberry', 'starberry', 'elderberry', 'acorn_squash', 'unicorn_carrot', 'bilberry', 'buckwheat', 'heartbeet',
 ]);

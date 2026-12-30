@@ -7,7 +7,7 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import { chainText, countBlow, fliesNow, wider } from '../skills';
 import type { Thing } from '../../rules/things';
@@ -31,8 +31,8 @@ import { MiningSounds } from './sounds';
 import { aimAt, biting, falling, raised, type Aim } from './swing';
 
 /** Two rocks of each ore, by the `shape` that is saved with them. */
-const SIZES: Record<Ore, readonly (readonly [number, number, number])[]> = { stone: [[0.86, 0.9, 0.78], [0.82, 0.92, 0.76]], amber: [[0.84, 0.86, 0.74], [0.78, 1, 0.74]], dawnsilver: [[0.92, 0.98, 0.8], [0.86, 1.02, 0.78]] };
-const SEEDS: Record<Ore, readonly number[]> = { stone: [728, 762], amber: [711, 796], dawnsilver: [745, 813] };
+const SIZES: Record<Ore, readonly (readonly [number, number, number])[]> = { stone: [[0.86, 0.9, 0.78], [0.82, 0.92, 0.76]], amber: [[0.84, 0.86, 0.74], [0.78, 1, 0.74]], dawnsilver: [[0.92, 0.98, 0.8], [0.86, 1.02, 0.78]], rose_quartz: [[0.94, 1.02, 0.8], [0.88, 1.08, 0.8]], nightglass: [[0.94, 1.1, 0.8], [0.9, 1.16, 0.82]] };
+const SEEDS: Record<Ore, readonly number[]> = { stone: [728, 762], amber: [711, 796], dawnsilver: [745, 813], rose_quartz: [728, 813], nightglass: [796, 745] };
 
 /** Every time in milliseconds. */
 const FEEL = {
@@ -234,6 +234,8 @@ export class Mining implements Scene {
   private minerOf(id: number): Miner { let m = this.miners.get(id); if (!m) this.miners.set(id, m = { pick: 'pick_stone', arm: { up: 0, strain: 0 }, turn: 0, blow: null, last: null, rock: null, touched: -1e9 }); return m; }
   /** The pickaxe you would use, or null. */
   get pick() { return bestPick(this.game.bag); }
+  /** Whether it is good enough for this rock. */
+  breaks(rock: Rock) { return breaks(this.pick, rock.ore); }
   /** The rock under a point of the ground as the mouse sees it. */
   rockAt(ground: { x: number; z: number }): Rock | null {
     const from = new THREE.Vector3(ground.x, yours.lift, ground.z), off = new THREE.Vector3();
@@ -260,7 +262,7 @@ export class Mining implements Scene {
   private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
   /** Around the rock you mine, whose corners glint one after the other. Wim keeps clear of it (keep-clear.ts). */
   get clear(): Clear | null {
-    const rock = this.pick ? this.here() : null; if (!rock?.kind) return null;
+    const rock = this.here(); if (!rock?.kind) return null;
     let size = this.sizes.get(rock.kind);
     if (!size) { const all = rock.kind.at, up = all.map(p => p.dot(UPWARD)); this.sizes.set(rock.kind, size = { half: Math.max(...all.map(p => Math.abs(p.dot(ACROSS)))) + MID, low: Math.min(...up), high: Math.max(...up) + MID }); }
     return { at: new THREE.Vector3(rock.x, 0, rock.z), ...size };
@@ -270,8 +272,8 @@ export class Mining implements Scene {
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
-    if (!this.pick) return;
-    this.mine.pick = this.pick; this.isDown = holds;
+    const { pick } = this; if (!pick || !breaks(pick, rock.ore)) return;
+    this.mine.pick = pick; this.isDown = holds;
     if (!this.near(rock)) { this.go(rock); return; }
     this.adopt(rock);
     this.going = null; this.mine.touched = this.now;

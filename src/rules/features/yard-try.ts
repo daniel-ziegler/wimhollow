@@ -1,7 +1,7 @@
 // The playground for gathering and crafting (/?test=craft): one of everything to gather, close together, with the stations beside it. Only for a world that runs in one page.
 // Whatever is new shows up by itself: an ore in ORES, a crop in CROPS, a wild crop in WILD_CROPS, an item to pick up in BACK_AFTER_MS. For a new station, add a line to STATIONS.
 import type { Adventure } from '../adventure';
-import { RARITIES as IN_TREES } from '../chopping';
+import { RARE_WOODS, RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
 import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
@@ -28,7 +28,10 @@ import { FROM_MANTIS } from '../teaches';
 /** What people use, and where it stands: so many tiles to the right of the middle, and so many up the screen. */
 const STATIONS: readonly (readonly [kind: ThingKind, right: number, up: number, state?: { step: number }])[] = [['workbench', 0, 3.2], ['storage_chest', 2.4, 3], ['cooking_fire', -4, 2.2, { step: 4 }], ['trader', -6.2, 0.4]];
 /** Kinds that change by themselves after a while, and so can be hurried. */
-const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'gem_plant', ...WILD_KINDS];
+const GROWS: readonly ThingKind[] = ['planter', 'pickup', 'ore_rock', 'rare_tree', 'gem_plant', ...WILD_KINDS];
+
+/** One rare tree of each kind, at the sides and at the back. */
+const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], [-5, 13.5], [15, 9]];
 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
@@ -84,7 +87,8 @@ export function layYard(adventure: Adventure) {
   const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
-  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard(4 + row * 1.7, 0.2 + i * 1.9), { ore, shape: (i + row) % 3 }); });
+  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, (i < 3 ? 0.2 : 2.1) + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
+  RARE_WOODS.forEach((wood, i) => put('rare_tree', onYard(...RARE_AT[i]!), { wood }));
   layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);

@@ -1,9 +1,9 @@
 // The hunt of a gatherer: one tree, rock, wild plant or hiding place far off is marked for whoever has the knack Marked or Long trail (rules/professions.ts). Only they see it. It isn't saved.
 import type { Adventure } from '../adventure';
-import { bestAxe, cuts, isHeld, treesOf } from '../chopping';
+import { bestAxe, cuts, isCut, isHeld, rareTreesOf, treesOf } from '../chopping';
 import { wildCrop, WILD_KINDS } from '../crops';
 import type { ItemId } from '../items';
-import { bestPick } from '../mining';
+import { bestPick, breaks, isOre } from '../mining';
 import { far } from '../numbers';
 import { KNACK } from '../professions';
 import type { Player } from '../world';
@@ -24,11 +24,12 @@ const EACH = 800, ROW = 4096;
 const keyOf = (x: number, z: number) => Math.floor(x) * ROW + Math.floor(z);
 const huntOf = (adventure: Adventure, player: Player): Hunt => { const all = hunts.get(adventure) ?? new Map<string, Hunt>(), key = adventure.key(player), hunt = all.get(key) ?? { target: null, until: 0, next: 0, taken: 0, search: null }; hunts.set(adventure, all); all.set(key, hunt); return hunt; };
 
-const isThere = (adventure: Adventure, { id, of }: Target) => { if (of === 'tree') return !adventure.land.felled.has(id); const thing = adventure.things.get(id); return !!thing && !thing.state.gone && !thing.state.open; };
+const isThere = (adventure: Adventure, { id, of }: Target) => { if (of === 'tree') return !isCut(adventure.land, id); const thing = adventure.things.get(id); return !!thing && !thing.state.gone && !thing.state.open; };
 function* targets(adventure: Adventure, player: Player): Generator<Target> {
   const { land } = adventure, bag = adventure.bag(player), axe = bestAxe(bag);
-  if (axe) for (const tree of treesOf(land).values()) if (!land.felled.has(tree.id) && cuts(axe, tree.wood) && !isHeld(land, tree)) yield { id: tree.id, x: tree.x, z: tree.z, of: 'tree' };
-  if (bestPick(bag)) for (const { id, x, z, state } of adventure.thingsOf('ore_rock')) if (!state.gone) yield { id, x, z, of: 'rock' };
+  if (axe) for (const tree of [...rareTreesOf(land), ...treesOf(land).values()]) if (!isCut(land, tree.id) && cuts(axe, tree.wood) && !isHeld(land, tree)) yield { id: tree.id, x: tree.x, z: tree.z, of: 'tree' };
+  const pick = bestPick(bag);
+  if (pick) for (const { id, x, z, state } of adventure.thingsOf('ore_rock')) if (!state.gone && isOre(state.ore) && breaks(pick, state.ore)) yield { id, x, z, of: 'rock' };
   for (const kind of WILD_KINDS) for (const thing of adventure.thingsOf(kind)) if (wildCrop(thing) && !thing.state.gone) yield { id: thing.id, x: thing.x, z: thing.z, of: 'plant' };
   for (const thing of adventure.thingsOf('pickup')) if (isSought(thing) && !thing.state.gone) yield { id: thing.id, x: thing.x, z: thing.z, of: 'plant' };
   for (const { id, x, z, state } of adventure.thingsOf('hideaway')) if (!state.open) yield { id, x, z, of: 'cache' };

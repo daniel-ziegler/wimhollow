@@ -24,18 +24,24 @@ const RINGS = [[0.84, 0.06, 0.86, 0.46, 12], [0.62, 0.18, 0.8, 0.56, 13], [0.38,
 /** How much violet is in the pink, for each look. */
 const VIOLET = [1, 0.5, 0.15, 0.8, 1, 0.3, 0.45, 0.7, 0.2, 0.9, 0.7, 0, 0.35, 0.85, 1, 0.1];
 const THICK = 0.3, ROOTS = 5;
+/** The family of the rare one: tall, with five plates and one on top. */
+const MOON = 0;
 
 /** A color between two tones, so that a plate runs softly from light to dark. */
 const blendOf = (tones: readonly THREE.Color[], at: number) => { const k = Math.min(4.999, Math.max(0, at)), i = Math.floor(k); return tones[i]!.clone().lerp(tones[i + 1]!, k - i); };
 
-export function growHollowTrees(sun: THREE.Vector3, away: THREE.Vector3): { shapes: THREE.BufferGeometry[]; crowns: Blob[][] } {
-  const random = seeded(61), between = (a: number, b: number) => a + (b - a) * random();
+export const growHollowTrees = (sun: THREE.Vector3, away: THREE.Vector3) => grow(sun, away, TREE_LOOKS, 61, null);
+/** The rare one, with the same crooked trunk as the last family and leaves in these colors. */
+export function growMoonTree(sun: THREE.Vector3, away: THREE.Vector3, shades: readonly number[]): [THREE.BufferGeometry, Blob[]] { const { shapes, crowns } = grow(sun, away, 1, 611, shades); return [shapes[0]!, crowns[0]!]; }
+/** own: these colors for all of them, in place of pink and violet, and the family that the first one is of. */
+function grow(sun: THREE.Vector3, away: THREE.Vector3, many: number, seed: number, own: readonly number[] | null): { shapes: THREE.BufferGeometry[]; crowns: Blob[][] } {
+  const random = seeded(seed), between = (a: number, b: number) => a + (b - a) * random();
   const right = new THREE.Vector3().crossVectors(away, new THREE.Vector3(0, 1, 0)).normalize(), near = new THREE.Vector3(-away.x, 0, -away.z).normalize();
   const pink = STYLE.hollow.pink.map(c => new THREE.Color(c)), violet = STYLE.hollow.violet.map(c => new THREE.Color(c)), crowns: Blob[][] = [];
-  const shapes = Array.from({ length: TREE_LOOKS }, (_, look) => {
-    const { trunk, fork, plates } = FAMILIES[look % FAMILIES.length]!, side = look < FAMILIES.length ? 1 : -1, high = between(0.92, 1.1), b = new Builder();
+  const shapes = Array.from({ length: many }, (_, look) => {
+    const { trunk, fork, plates } = FAMILIES[own ? MOON : look % FAMILIES.length]!, side = look < FAMILIES.length ? 1 : -1, high = between(0.92, 1.1), b = new Builder();
     const spot = ([r, u, n]: Point) => new THREE.Vector3(0, u < 0.6 ? u : 0.6 + (u - 0.6) * high, 0).addScaledVector(right, r * side).addScaledVector(near, n);
-    const tones = pink.map((c, i) => c.clone().lerp(violet[i]!, VIOLET[look]!)), start = between(0, 6.28);
+    const tones = own ? own.slice(0, 6).map(c => new THREE.Color(c)) : pink.map((c, i) => c.clone().lerp(violet[i]!, VIOLET[look]!)), start = between(0, 6.28);
     const roots = Array.from({ length: ROOTS }, (_, i) => ({ turn: start + i * 1.257 + between(-0.22, 0.22), long: between(0.75, 1.25), wide: between(0.26, 0.34) }));
     const wideAt = (t: number) => THICK * (1 - 0.68 * t) * (1 + 0.05 * Math.sin(t * 34 + look));
     const main = new THREE.CatmullRomCurve3(trunk.map(spot)), stems = [main], limbs = [limb(main, 26, t => wideAt(t) * (1.02 + 0.55 * Math.max(0, 1 - t * 7) ** 2) + 0.012 * Math.sin(t * 21 + look), 'trunk', 0.2), ...roots.map((r, i) => { const x = Math.cos(r.turn), z = Math.sin(r.turn), l = 0.62 + 0.42 * r.long, bent = 0.22 * Math.sin(i * 2.3 + look); return limb(new THREE.CatmullRomCurve3([main.getPointAt(0.085).add(new THREE.Vector3(x * 0.05, 0, z * 0.05)), new THREE.Vector3(x * 0.29, 0.2, z * 0.29), new THREE.Vector3(x * l * 0.68 - z * bent * 0.4, 0.05, z * l * 0.68 + x * bent * 0.4), new THREE.Vector3(x * l - z * bent, -0.13, z * l + x * bent)]), 9, t => 0.16 - 0.1 * t, 'root', 0.24); })];
