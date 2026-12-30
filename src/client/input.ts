@@ -1,3 +1,4 @@
+import { keysDown } from './pace';
 import { stripAt } from './ui/sideways';
 import { wheelTurns } from './ui/wheel';
 import type { Body, Move } from '../rules/land';
@@ -114,6 +115,8 @@ export class Input {
     document.getElementById('hud')!.addEventListener('wheel', e => { if (!e.defaultPrevented && !keepsWheel(e.target)) wheel(e); }, { passive: false });
   }
 
+  /** Whatever kept keys from the world closed. Someone who pressed one to walk a moment before that and still holds it walks at once, and not only when the key repeats. */
+  again() { for (const code of keysDown) if (KEYS[code]) { this.held.add(code); this.goal = null; } }
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
 
   /** The direction for the next step, or null to stand still. */

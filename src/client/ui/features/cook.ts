@@ -80,7 +80,7 @@ export const cook: StartScreen = app => {
   /** A click on it or its pot, or on the ground right under it. */
   const click = (x: number, z: number) => {
     const at = cookIn(game);
-    if (!at || away() > REACH || isBusy()) return false;
+    if (!at || away() > REACH || !game.land.reaches(game.position, at) || isBusy()) return false;
     if (![0, 0.6, 1.2, 1.8].some(high => Math.hypot(x - at.x + DOWN.x * high / UP, z - at.z + DOWN.z * high / UP) < COOK.wide)) return false;
     talk();
     return true;

@@ -313,10 +313,11 @@ export abstract class Boss {
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), ...(thrown && !stagger && { extra: true }) });
     if (this.health === 0) {
-      this.call(true); this.ends(); this.begin('beaten'); bossPage(this.adventure, this.kind);
+      this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
+      bossPage(this.adventure, this.kind, [...this.owed]);
       for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
       // Saved, because the world may restart before the farewell is over.

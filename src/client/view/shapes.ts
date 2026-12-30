@@ -144,3 +144,14 @@ export function boulder(radius: number, seed: number, detail = 1): THREE.BufferG
 
 /** Soft, evenly lit paint, for the placeholder valley. */
 export const painted = () => new THREE.MeshLambertMaterial({ vertexColors: true });
+/** Leaves out the triangles that nobody can see: those without any width, as at the tip of a leaf, and those wholly under the ground. */
+export function trimmed(shape: THREE.BufferGeometry): THREE.BufferGeometry {
+  const at = shape.getAttribute('position'), index = shape.index, count = index?.count ?? at.count, kept: number[] = [], [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < count; i += 3) {
+    const [p, q, r] = [0, 1, 2].map(k => index?.getX(i + k) ?? i + k) as [number, number, number];
+    a.fromBufferAttribute(at, p); b.fromBufferAttribute(at, q); c.fromBufferAttribute(at, r);
+    if (Math.max(a.y, b.y, c.y) > -0.03 && b.sub(a).cross(c.sub(a)).lengthSq() > 1e-14) kept.push(p, q, r);
+  }
+  shape.setIndex(kept);
+  return shape;
+}

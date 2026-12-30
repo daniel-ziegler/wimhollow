@@ -66,7 +66,7 @@ export interface Cloud { readonly id: number; /** Who dropped it. */ readonly by
 export interface Petal { readonly id: number; readonly by: number; x: number; z: number; readonly dir: number; left: number; /** What it takes in all. */ readonly damage: number; readonly strong?: Strong | undefined }
 /** A faster, larger petal. blow: what it takes at once where it hits, on top of the poison. */
 /** How close one has to come to somebody's middle. */
-export const hitsAt = ({ strong }: Petal) => BELLSTILT.petal.hits + 0.33 * ((strong?.big ?? 1) - 1);
+export const hitsAt = ({ strong }: Pick<Petal, 'strong'>) => BELLSTILT.petal.hits + 0.33 * ((strong?.big ?? 1) - 1);
 export interface Strong { readonly speed: number; readonly big: number; readonly blow: number }
 interface Clouds { all: Cloud[]; petals: Petal[]; /** Who is poisoned: how many parts are still to come, and when the next one does. */ readonly sick: Map<Player, { parts: number; at: number; damage: number }>; next: number; /** When poison may hurt each person again. */ readonly again: WeakMap<Player, number> }
 const clouds = new WeakMap<Adventure, Clouds>();

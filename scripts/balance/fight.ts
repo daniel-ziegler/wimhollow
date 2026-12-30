@@ -77,7 +77,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         else if (n.t === 'burst') add(n.x, n.z, TOAD.burn.radius, 4000, 0);
         else if (n.t === 'drop') { if (n.r) lobbed = now; add(n.x, n.z, n.r ?? TOAD.rain.radius, 650 + (n.burns ?? 1) * 1000, n.r ? 200 : 350); }
       } else if (feature === 'guard' && n.block && n.clean) result.blocks++;
-      else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { result.healed[i]! += n.much; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + n.much; } }
+      else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { const got = n.got ?? n.much; result.healed[i]! += got; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + got; } }
       else if (feature === 'combat' && 'bit' in n) { const by = result.blame[doing()] ??= { harm: 0, hits: 0, at: [], downs: 0 }; by.hits++; by.at.push(now); if (n.health === 0) { result.downs++; by.downs++; } }
     },
   }, true, true);

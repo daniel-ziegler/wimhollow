@@ -206,7 +206,8 @@ export class Newer {
     const saved = make('span', 'saved'); if (after) saved.append('Saved', this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain'));
     const back = this.press('Back', this.earlier() ? `Back to “${this.earlier()!.name}”` : 'Nothing was tried before this', () => this.goBack()), next = this.following(now); back.disabled = !this.earlier();
     if (trying) {
-      const [good, notYet, already] = this.answers(now), said = saidOf(now);
+      const [good, notYet, already] = this.answers(now), said = saidOf(now), { link } = now;
+      if (link) buttons.append(this.press(link.name, 'Opens in a tab of its own', () => window.open(link.to, '_blank', 'noopener')));
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {

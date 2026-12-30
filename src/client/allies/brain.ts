@@ -48,7 +48,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.shell ? 1 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);

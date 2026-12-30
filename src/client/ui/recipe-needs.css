@@ -12,6 +12,7 @@
 :is(#bag, #bench) .jump:is(:hover, :focus-visible) u { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .15em; }
 #hud .quick { flex: none; border: 2px solid var(--ink); border-radius: 1.2rem; background: var(--button-top); color: var(--ink); font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1; cursor: pointer; }
 #hud .quick:hover { background: var(--gold2); }
+#hud .quick[aria-disabled="true"] { border-color: #a39a9c; background: #ece4d3; color: #7c7185; cursor: default; }
 :is(#bag, #bench) .whence { align-self: flex-start; display: flex; align-items: center; gap: .3em; border: 0; background: none; color: #7a5130; font-family: Fredoka, sans-serif; font-weight: 600; line-height: 1.2; cursor: pointer; }
 :is(#bag, #bench) .whence:hover { color: var(--ink); }
 :is(#bag, #bench) .whence svg { flex: none; width: .9em; }
@@ -31,14 +32,17 @@
 #bench .takes h4 { font-size: calc(23 * var(--c)); }
 #hud #bench .jump small { font-size: calc(18 * var(--c)); }
 #bench .jump { height: 100%; }
-#hud #bench .made-too:has(small) { height: calc(58 * var(--c)); }
-#hud #bench .quick { min-height: calc(38 * var(--c)); padding: 0 calc(16 * var(--c)); font-size: calc(23 * var(--c)); }
+/* A long name on a narrow card takes a second line, and the row grows with it. */
+#hud #bench .made-too:has(small) { height: auto; min-height: calc(58 * var(--c)); }
+/* As wide as with a number of two digits. */
+#hud #bench .quick { min-width: 4.7em; min-height: calc(38 * var(--c)); padding: 0 .25em; font-size: calc(23 * var(--c)); white-space: nowrap; }
+#bench .made-too > i { flex: none; }
 #bench .way { flex: none; }
 #bench .whence { padding: 0 0 calc(6 * var(--c)); font-size: max(22 * var(--c), .8rem); }
 /* Not wide enough for all three: the tab above says where you are. */
 @container pane (max-width: 900px) { #bench .finder { flex-wrap: nowrap; padding: 0 .3rem; } #hud #bench .finder h2 { display: none; } #bench .finder .only { white-space: nowrap; } }
 /* Fingers need more to hit. */
-:is(.by-touch #hud, #hud.by-touch) #bench .quick { min-height: min(2.4rem, 100%); padding: 0 .8rem; }
+:is(.by-touch #hud, #hud.by-touch) #bench .quick { min-height: min(2.4rem, 100%); }
 :is(.by-touch #hud, #hud.by-touch) #bag .makes .jump { min-height: 2.75rem; }
 @container pane (max-height: 520px) and (min-aspect-ratio: 6/5) {
   #bench .takes { grid-area: 2 / 1 / 4 / 2; margin: 0; padding-block: calc(4 * var(--c)); }

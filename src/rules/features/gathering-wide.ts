@@ -7,6 +7,7 @@ import { partsOf } from '../hollow-wide';
 import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
+import { inCanoesWay } from '../ride';
 import { AMOUNTS, ON_WIDE_MOUNTAIN, placeOf, share, type Place } from './area-mix';
 import { truffleSpots } from './crow';
 import { branchesUnder, inHollow, open, spread, vineCovers, type Hides, type Spot } from './gathering-spots';
@@ -63,7 +64,7 @@ export function startPond({ map: { tiles, size, wild } }: Land): number[][] {
   return pond.length ? [pond] : [];
 }
 /** Nothing grows where canoes slide onto the sand. */
-const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4); };
+const offTheLanding = ({ map }: Land) => { const landing = map.wild?.river?.ride?.landing ?? []; return (s: Spot) => landing.every(([x, z]) => far(s, { x, z }) > 4) && !(landing.length && far(s, { x: landing[0]![0], z: landing[0]![1] }) < 20 && inCanoesWay(map.wild!.river, s.x, s.z, 1.8)); };
 /** The reeds along the brook, and those of each pond, as far from each other as its shore allows. In the Hollow too. */
 function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly Spot[]): Spot[] {
   const { wild, size } = land.map, covered = vineCovers(land), free = open(land, closed, () => false);

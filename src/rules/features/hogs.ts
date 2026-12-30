@@ -109,7 +109,7 @@ class Hogs {
   /** Someone reaches out to one. It always works, also on one that is curled up. */
   pet(player: Player, id: number) {
     const hog = this.all.find(h => h.id === id), { now } = this.adventure;
-    if (!hog || hog.state === 'treat' || far(hog, player) > HOG.reach + USE_SLACK || isDown(this.adventure, player)) return;
+    if (!hog || hog.state === 'treat' || far(hog, player) > HOG.reach + USE_SLACK || !this.adventure.land.reaches(player, hog) || isDown(this.adventure, player)) return;
     hog.pets.set(player.id, { until: now + HOG.pet, x: player.x, z: player.z });
     hog.trusts.set(player.id, now + HOG.trust);
     if (hog.state !== 'pet') this.set(hog, 'pet', HOG.pet);
@@ -119,7 +119,7 @@ class Hogs {
   /** Someone holds out a treat. It takes one, unless it is full. */
   feed(player: Player, id: number, treat: ItemId) {
     const { adventure } = this, { now } = adventure, hog = this.all.find(h => h.id === id);
-    if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
+    if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || !adventure.land.reaches(player, hog) || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
     hog.pets.clear();
     hog.trusts.set(player.id, now + HOG.trust);
     hog.fullUntil = now + HOG.full; hog.treat = treat;

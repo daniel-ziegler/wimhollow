@@ -45,7 +45,7 @@ const tell = (adventure: Adventure, news: MiningNews, player?: Player) => advent
 
 function strike(adventure: Adventure, player: Player, thing: Thing, late: number) {
   const { ore } = thing.state, pick = bestPick(adventure.bag(player)), { now } = adventure, { rocks, people } = stateOf(adventure);
-  if (!isOre(ore) || !pick || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK) return;
+  if (!isOre(ore) || !pick || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK || !adventure.land.reaches(player, thing)) return;
   const last = people.get(player.id);
   if (last && now - last.from < BLOW.apart) return;
   const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), quality = judge(off, ore, pick), streak = isGood(quality) ? before + 1 : 0, work = workOf(off, before, ore, pick);

@@ -724,7 +724,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
     tell(adventure, { t: 'out' });
     if (b.home) adventure.remember(BACK, adventure.now + TOAD.home.returns * 60_000);
     tell(adventure, { t: 'beaten', x: round(b.x), z: round(b.z), by: [...b.hitBy] });
-    if (adventure.gear) findPage(adventure, 'wartlock');
+    if (adventure.gear) findPage(adventure, 'wartlock', ...[...adventure.players.values()].filter(p => b.hitBy.has(p.id)));
     for (const key of leavers.get(b) ?? []) adventure.remember(missedNote(key), true);
     for (const p of adventure.players.values()) if (b.hitBy.has(p.id)) reward(adventure, p);
   } else if (!stunned) reel(b);

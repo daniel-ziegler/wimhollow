@@ -49,6 +49,8 @@ for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [
 const ELITES: Record<string, Foes> = Object.fromEntries([...dread.FEARED].map(kind => [`elite-${kind}`, crowdOf(`${kind}.elite,imp.veteran*2`)!.foes.map(f => [f.kind, f.rank] as const)]));
 /** strong-down, strong-larch and so on are the strongholds of those places (hunts.ts), as dangerous as DANGER says. CALM=1 fights them without the scary Elites, and SCARIES says how many of those there are. */
 if (process.env.SCARIES) STRONGHOLD.scary = Number(process.env.SCARIES);
+/** HEALTH=2: twice the health for all of them. */
+const TIMES = Number(process.env.HEALTH ?? 1);
 const DANGER = Number(process.env.DANGER ?? 0.35), BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
 const BOSSES = ['toad', 'seamantis', 'bellwether'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
 
@@ -75,8 +77,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   for (let i = 0; i < 200 && !camp; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   if (boss === 'toad') wakeToad(adventure, spawn as never, true);
   else if (boss) { for (const p of players) adventure.give(p, { golden_thimble: 1, sky_bell: 1 }); callBoss(adventure, boss, { x: spawn.x, z: spawn.z }); }
-  else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
-  else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+  else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, TIMES * lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+  else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, blocks: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
