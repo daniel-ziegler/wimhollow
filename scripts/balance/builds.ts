@@ -51,8 +51,8 @@ export const fitsIn = (rows: Rows, pockets: number) => {
 };
 /** What a board does, without where things lie. */
 export const does = (rows: Rows): string => {
-  const board = boardWith(rows), { slots, health, guards, pricks, moments, chains, tags, bends } = buildFrom(board, wornOn(board)), name = (i: number) => rows[i]?.[0];
-  return JSON.stringify([slots, health, guards, pricks, moments.map(m => ({ ...m, from: name(m.from) })), chains.map(l => ({ ...l, from: name(l.from), next: l.next.map(name) })), Object.values(tags).map(t => [t.count, t.much]), bends]);
+  const board = boardWith(rows), { slots, health, guards, clings, pricks, moments, chains, tags, bends } = buildFrom(board, wornOn(board)), name = (i: number) => rows[i]?.[0];
+  return JSON.stringify([slots, health, guards, clings, pricks, moments.map(m => ({ ...m, from: name(m.from) })), chains.map(l => ({ ...l, from: name(l.from), next: l.next.map(name) })), Object.values(tags).map(t => [t.count, t.much]), bends]);
 };
 /** Everything on it does something. */
 const idle = (rows: Rows): ItemId[] => { const all = does(rows); return rows.slice(gearIn(rows)).filter((_, i) => does(rows.filter((_, j) => j !== i + gearIn(rows))) === all).map(r => r[0]); };
