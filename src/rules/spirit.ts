@@ -19,8 +19,6 @@ export const RELEASES = {
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };
 /** What a Queen Bee gives back when she points at a pendant. */
 export const GIVES = { bee: 10 };
-/** Milliseconds. fight: how long a fight goes on after the last hit, given or taken. */
-export const FLOW = { fight: 4000 };
 /** For the patches that change what energy does (features/energy.ts). least: no pendant holds less, so that Shift always fits in. plenty: a Full Moon works from this part of all it holds, 1 only while it is full, see isPlenty(). health: what a Blood Thistle takes for each energy that is missing, and spares: this part of all health it never touches.
  * rests: milliseconds between two drinks of a Swallow. longer: how much longer a Kettle Drum makes a Rush for each enemy that you knock out in it, and longest: how long one can get, in milliseconds. Keep that below the `wait` of a Rush, so that none goes on forever. ring: what it adds to a Surge, all around. */
 export const ENERGY_PATCHES = { least: 25, plenty: 1, health: 1, spares: 0.25, rests: 1000, longer: 1500, longest: 8000, falls: 175, ring: { damage: 25, reach: 3, stagger: 300, push: 1.2 } };

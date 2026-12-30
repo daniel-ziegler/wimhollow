@@ -6,7 +6,7 @@ import { ITEMS, WEAR_SLOTS, type Items, type Worn } from '../items';
 import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, wornOn, type Board, type Packed } from '../patchwork';
 import { isFor, regeared, type Layouts } from '../refit';
 import type { Player } from '../world';
-import { healsAt, HERO } from './combat';
+import { COMBAT, inCombat } from './in-combat';
 import type { Feature } from './feature';
 import { wearAll, wornBy } from './gear';
 import { pocketsOf } from './levels';
@@ -46,18 +46,13 @@ const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; pockets: n
 const lifted = new WeakMap<Adventure, Map<string, number>>();
 const fights = new WeakSet<Player>();
 
-/** When each person's last fight is over. While they heal, the next bit of health is never further away than HERO.heal. */
-const until = new WeakMap<Player, number>();
 /** Where a page made for trying lets everything change at any time. */
 export const freely = new WeakSet<Adventure>();
 /** Nobody changes their gear while they fight, so that a swap in the middle of one is no trick. */
 export function inFight(adventure: Adventure, player: Player): boolean {
-  if (freely.has(adventure)) return false;
-  const heals = healsAt(adventure, player);
-  if (heals - adventure.now > HERO.heal) until.set(player, heals);
-  return (until.get(player) ?? 0) > adventure.now;
+  return !freely.has(adventure) && inCombat(adventure, player);
 }
-export const NOT_NOW = 'You can change your gear 6 seconds after a fight.';
+export const NOT_NOW = `You can change your gear ${COMBAT.lasts / 1000} seconds after a fight.`;
 
 const room = (adventure: Adventure, player: Player) => Math.max(Math.min(MOST_POCKETS, pocketsOf(adventure, player)), lifted.get(adventure)?.get(adventure.key(player)) ?? 0);
 /** Whether someone has ever had a patch on their board. Saved, so that the arrow that shows how never comes back. */

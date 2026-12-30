@@ -7,13 +7,15 @@ import { heldIn, isKeepsake, takesSpace, stackOf, toolSlotOf, wearOf, type ItemI
 export interface Lying { item: ItemId; count: number; started: boolean; nth: number }
 /** What a pocket remembers, so that the same stack stays in it. */
 export type Kept = Pick<Lying, 'item' | 'started'> | null;
-/** leaves: what still lies there and is on its way out, because the server answers one after the other. */
-export interface Wish { item: ItemId; cell: number; leaves?: ItemId | undefined }
+/** leaves: what still lies there and is on its way out, because the server answers one after the other. fills: the started stack there gets full, and what is too much for it begins the next one. */
+export interface Wish { item: ItemId; cell: number; leaves?: ItemId | undefined; fills?: boolean | undefined }
 
 /** Lays stacks into pockets: each where it was, then where somebody just put it, and the rest into the first free ones. least: how many pockets there are, though nothing is ever left out. */
 export function arrange(kept: readonly Kept[], stacks: readonly Lying[], least: number, wishes: readonly Wish[] = []): (Lying | null)[] {
   const cells: (Lying | null)[] = Array.from({ length: Math.max(least, kept.findLastIndex(k => k !== null) + 1) }, () => null), rest = [...stacks];
   const lay = (cell: number, is: (s: Lying) => boolean) => { const i = cells[cell] ? -1 : rest.findIndex(is); if (i >= 0) cells[cell] = rest.splice(i, 1)[0]!; };
+  const whole = (all: readonly Kept[], item: ItemId) => all.filter(k => k?.item === item && !k.started).length;
+  for (const { item, cell, fills } of wishes) if (fills && kept[cell]?.item === item && kept[cell].started && whole(stacks, item) > whole(kept, item)) lay(cell, s => s.item === item && !s.started);
   kept.forEach((k, cell) => { if (k) lay(cell, s => s.item === k.item && s.started === k.started); });
   kept.forEach((k, cell) => { if (k) lay(cell, s => s.item === k.item); });
   for (const { item, cell, leaves } of wishes) {
@@ -37,8 +39,8 @@ export interface Around {
   bar: readonly ({ item: ItemId; count: number } | null)[]; worn: Worn;
   /** With gear, tools have slots of their own. */ gear: boolean;
 }
-/** What comes of letting go: where it goes, and what changes places with it. Or why not, in a few words. */
-export type Plan = { ok: true; to: Place; swap?: { item: ItemId; to: Place } } | { ok: false; why: string };
+/** What comes of letting go: where it goes, and what changes places with it. joins: so many of it go onto the stack that lies there already, and rest is where the others go that are too much for it. Or why not, in a few words. */
+export type Plan = { ok: true; to: Place; swap?: { item: ItemId; to: Place }; joins?: number; rest?: { to: Place; count: number } } | { ok: false; why: string };
 
 export const samePlace = (a: Place, b: Place) => a.in === b.in && ('cell' in a && 'cell' in b ? a.cell === b.cell : 'slot' in a && 'slot' in b ? a.slot === b.slot : true);
 const no = (why: string): Plan => ({ ok: false, why });
@@ -46,15 +48,22 @@ const OFF_FIRST = 'Take it off first', FULL = 'Your bag is full';
 /** Why something never goes into a chest. */
 export const whyStays = (item: ItemId) => (canPutDown(item) ? 'Patches stay on your Patchwork' : 'This always stays with you');
 
-/** The pocket that something goes to: the one under the pointer if it is free, one where it fills up what lies there, or the nearest free one. near: all pockets, the nearest first. */
-function pocketFor(cells: readonly (Lying | null)[], { item, count }: Held, cell: number, near: readonly number[]): number | null {
-  if (cell >= 0 && !cells[cell]) return cell;
-  const joins = cells.findIndex(c => c?.item === item && (!takesSpace(item) || c.count + count <= stackOf(item)));
-  return joins >= 0 ? joins : near.find(i => !cells[i]) ?? null;
+/** The free pocket that something goes to: the one under the pointer, or the nearest. near: all pockets, the nearest first. */
+const freeFor = (cells: readonly (Lying | null)[], cell: number, near: readonly number[]): number | null => (cell >= 0 && !cells[cell] ? cell : near.find(i => !cells[i]) ?? (near.length || !cells.includes(null) ? null : cells.indexOf(null)));
+/**
+ * Where something goes that comes into the bag or a chest from the other one. The rules only count items, and fill up the started stack first, wherever that lies.
+ * So it never goes to the free pocket under the pointer while there is one: people saw it land there and vanish. Only what is too much for that stack does.
+ */
+function comesInto(side: 'bag' | 'chest', all: Around, { item, count }: Held, cell: number, near: readonly number[]): Plan | null {
+  const cells = all[side]!, size = stackOf(item), open = (s: { item: ItemId; count: number } | null) => s?.item === item && s.count < size;
+  const slot = side === 'bag' ? all.bar.findIndex(open) : -1, at = slot >= 0 ? -1 : cells.findIndex(open), has = slot >= 0 ? all.bar[slot] : cells[at], free = freeFor(cells, cell, near);
+  if (!has) return free === null ? null : { ok: true, to: { in: side, cell: free } };
+  const joins = Math.min(count, size - has.count);
+  return { ok: true, to: slot >= 0 ? { in: 'bar', slot } : { in: side, cell: at }, joins, ...(count > joins && free !== null && { rest: { to: { in: side, cell: free }, count: count - joins } }) };
 }
 /** What comes of putting something there. Null if that changes nothing. near: the pockets of that bag or chest, the nearest first. */
 export function planFor(held: Held, to: Place, all: Around, near: readonly number[] = []): Plan | null {
-  const { item, from } = held;
+  const { item, count, from } = held;
   if (samePlace(from, to)) return null;
   switch (to.in) {
     case 'ground': return from.in === 'chest' ? null : from.in === 'worn' ? no(OFF_FIRST) : canPutDown(item) ? { ok: true, to } : no(whyStays(item));
@@ -69,7 +78,8 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
       if (all.gear && toolSlotOf(item)) return no('Tools have their own place');
       if (isKeepsake(item)) return no('It needs no slot');
       const there = all.bar[to.slot];
-      if (!there || (there.item === item && from.in === 'chest')) return { ok: true, to };
+      if (!there) return { ok: true, to };
+      if (there.item === item && from.in === 'chest') return planFor(held, { in: 'bag', cell: -1 }, all);
       if (there.item === item) return null;
       if (from.in === 'chest' && !canStore(there.item)) return no(whyStays(there.item));
       // What goes without a pocket has no place to give in return.
@@ -79,11 +89,11 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
     }
     case 'gear': case 'bag': {
       if (from.in === 'gear' || from.in === 'new') return null;
-      if (!takesSpace(item)) return { ok: true, to: { in: 'gear' } };
+      if (!takesSpace(item)) { const slot = from.in === 'chest' ? all.bar.findIndex(s => s?.item === item) : -1; return slot >= 0 ? { ok: true, to: { in: 'bar', slot }, joins: count } : { ok: true, to: { in: 'gear' } }; }
       const cell = to.in === 'bag' ? to.cell : -1, there = all.bag[cell];
       if (from.in === 'bag') return cell < 0 ? null : { ok: true, to, ...(there && { swap: { item: there.item, to: from } }) };
-      const pocket = pocketFor(all.bag, held, cell, near);
-      if (pocket !== null) return { ok: true, to: { in: 'bag', cell: pocket } };
+      const free = freeFor(all.bag, cell, near), into = from.in === 'chest' ? comesInto('bag', all, held, cell, near) : free === null ? null : { ok: true as const, to: { in: 'bag' as const, cell: free } };
+      if (into) return into;
       if (!there || (from.in === 'chest' && !canStore(there.item))) return no(FULL);
       return there.item === item ? no(FULL) : { ok: true, to, swap: { item: there.item, to: from } };
     }
@@ -92,7 +102,7 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
       if (from.in === 'chest') { const there = all.chest[to.cell]; return to.cell < 0 ? null : { ok: true, to, ...(there && { swap: { item: there.item, to: from } }) }; }
       if (from.in === 'worn') return no(OFF_FIRST);
       if (!canStore(item)) return no(whyStays(item));
-      return { ok: true, to: { in: 'chest', cell: pocketFor(all.chest, held, to.cell, near) ?? all.chest.length } };
+      return comesInto('chest', all, held, to.cell, near) ?? { ok: true, to: { in: 'chest', cell: all.chest.length } };
     }
   }
 }

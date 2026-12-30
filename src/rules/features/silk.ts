@@ -1,8 +1,10 @@
 // The silk that every patch is sewn with: what each enemy and boss drops of it, for each person who fought. Four of one make the next (gear-items.ts).
 import type { Adventure } from '../adventure';
-import type { ItemId } from '../items';
+import { RECIPES, roomFor, type ItemId, type Items } from '../items';
 import type { Player } from '../world';
-import { levelOf } from './levels';
+import { slotsOf } from './bag';
+import type { Feature } from './feature';
+import { levelOf, madeFirst } from './levels';
 
 /** The four, each worth four of the one before it. */
 export const SILKS = ['pale_silk', 'blue_silk', 'violet_silk', 'golden_silk'] as const satisfies readonly ItemId[];
@@ -34,3 +36,35 @@ export function silkFor(adventure: Adventure, player: Player, tier: string, leve
   without.set(player, has ? 0 : missed);
   return has ? pieces(worth * (1 + ABOVE * Math.max(0, level - 1))) : [];
 }
+
+// ---- turning one silk into another, in the open bag ----
+
+type Silk = typeof SILKS[number];
+/** The silks that others can be made into, each out of the one before it. */
+export type Finer = Exclude<Silk, 'pale_silk'>;
+export const isFiner = (item: unknown): item is Finer => item !== 'pale_silk' && (SILKS as readonly unknown[]).includes(item);
+export const plainerOf = (finer: Finer): Silk => SILKS[SILKS.indexOf(finer) - 1]!;
+/** How many of the plainer one a finer one is worth, both ways, as at a workbench. So nobody gains or loses any by going back and forth. */
+export const worthOf = (finer: Finer): number => (RECIPES[finer].needs as Items)[plainerOf(finer)]!;
+/** What one step takes and gives. up: from the plainer silk to the finer one. */
+const stepOf = (finer: Finer, up: boolean) => { const plainer = plainerOf(finer), worth = worthOf(finer); return up ? { from: plainer, takes: worth, to: finer, gives: 1 } : { from: finer, takes: 1, to: plainer, gives: worth }; };
+/** How many such steps this bag has the silk for. */
+export const silkSteps = (bag: Readonly<Items>, finer: Finer, up: boolean): number => { const { from, takes } = stepOf(finer, up); return Math.floor((bag[from] ?? 0) / takes); };
+
+/** Turns silk into the next finer or plainer one, wherever someone is. all: as much as they have and as fits. Whatever doesn't fit stays as it is, so that none of it falls on the ground. */
+function turnSilk(adventure: Adventure, player: Player, finer: Finer, up: boolean, all: boolean): void {
+  const { from, takes, to, gives } = stepOf(finer, up), bag = adventure.bag(player), { bar } = slotsOf(adventure, player), has = silkSteps(bag, finer, up);
+  const fits = (n: number) => roomFor({ ...bag, [from]: bag[from]! - n * takes }, to, bar) >= n * gives;
+  if (has < 1) return;
+  let some = all ? has : 1;
+  while (some > 0 && !fits(some)) some--;
+  if (!some) { adventure.say(player, 'Your bag has no room for that silk.'); return; }
+  if (!adventure.take(player, { [from]: some * takes })) return;
+  adventure.give(player, { [to]: some * gives });
+  // The first of each counts as made, as it does at a workbench.
+  if (up) madeFirst(adventure, player, finer);
+}
+export const silk: Feature = {
+  gear: true,
+  ask(adventure, player, { finer, up, all }) { if (isFiner(finer) && typeof up === 'boolean') turnSilk(adventure, player, finer, up, all === true); },
+};

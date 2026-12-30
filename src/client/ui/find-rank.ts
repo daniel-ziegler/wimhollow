@@ -1,4 +1,4 @@
-// How special a find is, in four steps, and the label that says so: on the line at the lower left when it comes into your bag (features/gathering.ts), over a friend's tree or rock, and on the satchel until you look.
+// How special a find is, in four steps, and the label that says so: on the line at the lower left when it comes into your bag (features/gathering.ts), over the tree or rock where a friend found it, and on the satchel until you look.
 // It follows from the rules, so a new find has it by itself. How it looks is in find-rank.css.
 import { FINDS as IN_TREES, WOODS, type Rarity } from '../../rules/chopping';
 import type { ItemId } from '../../rules/items';
@@ -37,7 +37,7 @@ const label = (rank: Rank, says: string) => `<small class="rank">${gem(rank)}<sp
 /** What a find's line holds. picture: as HTML. */
 export const findLine = (rank: Rank, picture: string, name: string) => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RANK_WORDS[rank])}<span class="name">${name}</span></span><b></b>`;
 /** The same over a friend's tree or rock, without a picture, because the find itself is there. */
-export const friendsFind = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
+export const foundLabel = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
 
 /** For the lab (/?test=finds): shows one of each step as if it had just come. features/gathering.ts sets it. */
 export const findTry = { showAll: () => {} };

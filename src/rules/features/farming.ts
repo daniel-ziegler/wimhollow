@@ -24,6 +24,11 @@ import { hidden, keepOut } from './gathering';
 import { gainHarvestXp } from './levels';
 import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 
+/** What goes onto a planter that stands there, or beside a plant in it. */
+export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || FITS.includes(item);
+/** Gem seeds too, in worlds that have planters. */
+export const needsPlanter = (item: ItemId, gear: boolean) => goesOver(item) || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
+
 /** To everyone, because they see it in someone's hand: how many waterings are in whose pail, and whether they fill it right now. */
 /** lily: their pail is the Lily Pail. */
 export interface FarmingNews { who: number; water: number; fills?: true; lily?: true }
@@ -381,7 +386,7 @@ export const farming: Feature = {
   ask(adventure, player, { plant, seed, half, fill, pour: id, grow, hang: at, side, trinket }) {
     if (grow === true && adventure.testing) for (const t of adventure.thingsOf('planter')) if (cropOf(t) && !isRipe(t)) adventure.change(t, { stage: RIPE, ...(adventure.random() < starlitChance(t) && { lit: 1 }) });
     if (isDown(adventure, player)) return;
-    const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK ? t : null; };
+    const near = (id: unknown) => { const t = typeof id === 'number' ? adventure.things.get(id) : undefined; return t?.kind === 'planter' && Math.hypot(t.x - player.x, t.z - player.z) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t) ? t : null; };
     const empty = near(plant);
     // For a half, any square of the bed will do, because the others can be out of reach.
     if (empty && isItemId(seed)) for (const one of half === 0 || half === 1 ? around(adventure, empty).filter(p => halfOf(p) === half) : [empty]) sow(adventure, player, one, seed);

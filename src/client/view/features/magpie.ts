@@ -33,7 +33,7 @@ function live(game: Game): Scene {
     return bird;
   }
   return {
-    group,
+    group, grounded: true,
     welcome() { for (const [id, bird] of birds) forget(id, bird); },
     news(news) {
       const { by, x, z, item } = news as unknown as MagpieNews, bird = birds.get(by);

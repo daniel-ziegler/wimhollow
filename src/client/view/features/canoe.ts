@@ -55,7 +55,7 @@ function live(game: Game): Scene {
     welcome() { rides = []; },
     news(news) {
       const now = performance.now(), before = rides;
-      rides = (news as { rides: readonly RideNews[] }).rides.map(([who, , from, off, x, z, ago]) => before.find(r => r.who === who) ?? { who, ride: { from, off, x, z }, began: now - ago });
+      rides = (news as { rides: readonly RideNews[] }).rides.map(([who, , from, off, x, z, ago, berth, fast]) => before.find(r => r.who === who) ?? { who, ride: { from, off, x, z, berth, fast }, began: now - ago });
       // The others see their friends a moment late, but a ride looks the same to everyone.
       for (const { who } of before) if (!rides.some(r => r.who === who)) { const person = game.people.get(who); if (person) person.pose = null; }
     },
@@ -63,11 +63,11 @@ function live(game: Game): Scene {
       const to = canoeMark(game), { ghost } = placing, { x, z } = game.position;
       sign.group.visible = to !== null && Math.hypot(to.x - x, to.z - z) < MARK.seen && !(ghost?.item === 'canoe' && ghost.allowed && Math.hypot(ghost.x - to.x, ghost.z - to.z) < MARK.room);
       if (to && sign.group.visible) { sign.group.position.set(to.x, 0.02 + 0.02 * sin(now / 900), to.z); sign.group.rotation.y = to.way; sign.paint.opacity = MARK.clear + MARK.breathes * sin(now / 700); }
-      const river = game.land.map.wild?.river, lane = river && laneOf(river), places: THREE.Matrix4[] = [];
+      const river = game.land.map.wild?.river, places: THREE.Matrix4[] = [];
       let used = 0;
-      if (lane) for (const { who, ride, began } of rides) {
-        const person = game.people.get(who);
-        if (!person) continue;
+      if (river) for (const { who, ride, began } of rides) {
+        const person = game.people.get(who), lane = laneOf(river, ride.berth);
+        if (!person || !lane) continue;
         const t = min((now - began) / 1000, lasts(lane, ride)), at = ridingAt(lane, ride, t), { canoe, sits, speed, turns } = at, fast = speed / 14, body = { x: at.x, z: at.z, facing: at.facing };
         if (who === game.you) game.carry(body); else { person.shown = body; person.walking = false; }
         // It rocks a little, and leans into the bends.

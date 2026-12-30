@@ -315,10 +315,10 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The plain imps near the start get only `least`, however far a group has come. */
+  /** Someone of this home comes, who lasts as long as they do there. Only those near the start, where one plain imp comes for each person or so, never last longer: Becca wants them easy. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear) return this.imps.spawn(at.x, at.z, null, kind, rank);
-    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, den === this.first || den.start ? 0 : dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
+    if (!LASTING.on || !this.adventure.gear || den.start) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, den === this.first ? 0 : dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
   private size(den: Den): number { if (den.start) return Math.min(START.most, START.many + Math.floor(this.adventure.players.size / START.each)); const strong = this.strong(den); if (strong) return strong.length; return den === this.first ? (isIntro(this.adventure) ? this.usual(den) : WIDE.later) : manyIn(this.adventure, this.usual(den)); }

@@ -15,7 +15,9 @@
 #front .who { display: block; margin-top: .7rem; }
 #front .who[hidden] { display: none; }
 #front form > label + label { display: block; margin-top: .7rem; }
+#front .family { display: block; margin-top: .8rem; }
 #front form > label[hidden] { display: none; }
+#front .family[hidden] { display: none; }
 #front [name=code] { text-transform: uppercase; letter-spacing: .08em; }
 #front [name=code]::placeholder { color: #1d183066; }
 #front .paper nav { width: auto; margin-top: .9rem; }
@@ -65,3 +67,7 @@
 /* Only the bar is left of the loading screen, below the buttons. */
 .at-front #loading h2 { display: none; }
 @media (max-height: 560px) { #front { padding-bottom: 3.6rem; gap: .6rem; } #front ul { max-height: 28vh; } #front .paper { padding-block: .8rem .9rem; } #front h2 { margin-bottom: .4rem; font-size: 1.3rem; } #front footer { margin-top: .5rem; } #front fieldset { margin: .4rem 0 .2rem; } #front fieldset span, #front input[name=title] { min-height: 2.3rem; } #front [data-page=new] h2 { display: none; } #front h1 { font-size: 2.4rem; } #front nav { grid-auto-flow: column; width: auto; } .at-front #loading .box { bottom: .8rem; } .at-front #loading .say { display: none; } }
+/* On a card, what went wrong stands right above its buttons. */
+#front form [role=status] { margin: .9rem 0 0; color: #6b5138; font: 800 1rem/1.4 Nunito, sans-serif; text-align: center; text-shadow: none; }
+#front form [role=status].wrong { padding: .5rem .8rem; border: 2.5px solid #a4412c; border-radius: .9rem; background: #fbe0d6; color: #7c2a19; }
+#front form [role=status]:empty { display: none; }
