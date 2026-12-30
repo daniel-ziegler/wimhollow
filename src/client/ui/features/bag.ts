@@ -15,6 +15,8 @@ import { Gift } from '../gift';
 import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
+import { silkRow, type Turned } from '../silk-row';
+import { isFiner } from '../../../rules/features/silk';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
@@ -179,6 +181,8 @@ export const bag: StartScreen = app => {
   /** The bag's own window was closed, while the patchwork beside it stays open. */
   let bagShut = false;
   let search = '', seek = '';
+  /** Whether the arrows between silks turn one step or all there is, and what the last one made. */
+  let allSilk = false, turned: Turned | null = null;
   /** The recipes that someone came from, by clicking what each needs. */
   let trail: RecipeId[] = [];
   /** What came into the bag since you last had it open. */
@@ -414,7 +418,7 @@ export const bag: StartScreen = app => {
         ${searchField('item-filter', search, 'Search your items')}
         <button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button>${game.gear && !chest() ? levelRow(game) : ''}</header>
         ${gearSlots(game.worn, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${cells.map((c, i) => (c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`)).join('')}
-        <div class="seed-bag ${seeds.length || group === 'seeds' ? '' : 'idle'}"><h3>${ICONS.seeds}<b>Seed bag</b></h3><div class="seeds">${only(seeds)}${group === 'seeds' ? empty(seeds.length + 1, SEED_POCKETS) : ''}<div class="pocket none ${group === 'seeds' ? 'stands' : ''}" data-hole="seed"></div></div></div>
+        ${game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : ''}<div class="seed-bag ${seeds.length || group === 'seeds' ? '' : 'idle'}"><h3>${ICONS.seeds}<b>Seed bag</b></h3><div class="seeds">${only(seeds)}${group === 'seeds' ? empty(seeds.length + 1, SEED_POCKETS) : ''}<div class="pocket none ${group === 'seeds' ? 'stands' : ''}" data-hole="seed"></div></div></div>
         <h3 class="${gear.length ? '' : 'idle'}">Gear and tools</h3>${only(gear)}<div class="pocket none" data-hole="gear"></div>${own.length && !chest() ? `<h3>Always with you</h3>${only(own)}` : ''}</div></section>`;
   }
   /** One sentence that is true everywhere, or why something didn't work. */
@@ -775,6 +779,8 @@ export const bag: StartScreen = app => {
     const button = (e.target as Element).closest('button'), data = button?.dataset ?? {};
     note = '';
     if (data.across !== undefined || data.drop) { if (data.drop) carry.drop(); else carry.across(); draw(); return; }
+    if (data.silks) { allSilk = data.silks === 'all'; draw(); return; }
+    if (isFiner(data.finer)) { const up = data.way === 'up'; turned = { finer: data.finer, up }; app.ask('silk', { finer: data.finer, up, all: allSilk || (e as MouseEvent).shiftKey }); return; }
     if (data.tidy) { carry.tidy(data.tidy === 'chest'); return; }
     // A chest and the bag beside it close as one. Beside the patchwork, the bag closes only its own window.
     if (data.shut !== undefined) {
