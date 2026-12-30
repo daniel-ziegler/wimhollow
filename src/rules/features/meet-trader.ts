@@ -10,7 +10,7 @@ import { marketStage } from './market';
 /** This close to Ondalo people are still with it, in tiles, also on land without a gate at its beach. */
 const AROUND = 16;
 /** Whether someone is still around Ondalo, who stands at `at`: anywhere on its beach, or close by. */
-export const isAroundTrader = (map: Pick<WorldMap, 'beachGate'>, at: { x: number; z: number }, { x, z }: { x: number; z: number }) => (map.beachGate === true && onTraderBeach(x, z)) || Math.hypot(at.x - x, at.z - z) < AROUND;
+export const isAroundTrader = (map: WorldMap, at: { x: number; z: number }, { x, z }: { x: number; z: number }) => (map.beachGate === true && onTraderBeach(x, z, map)) || Math.hypot(at.x - x, at.z - z) < AROUND;
 
 /** Set once somebody who had beaten the Wartlock was there, however they came: on foot, or by the waystone. */
 const cameNote = (adventure: Adventure, player: Player) => `trader:came:${adventure.key(player)}`;

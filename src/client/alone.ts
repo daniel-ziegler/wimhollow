@@ -39,7 +39,7 @@ import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/sta
 import { Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
-import { DOOR, fromMarket } from '../rules/market';
+import { DOOR, fromMarket } from './market-place';
 import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';

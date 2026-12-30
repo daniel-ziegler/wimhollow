@@ -167,11 +167,12 @@ function songOf(land: Land, x: number, z: number): SongId | null {
   if (market && land.inMarket(x, z)) return 'calm-theme';
   if (land.beyond(x, z)) return onMountain(x, z).v < HIGH ? 'mountain-heights' : 'mountain-sun';
   if (!wild) return 'calm-theme';
-  const { coast } = wild;
-  if (coast && coast.misty(x, z) < 0.5 && coast.sand(x, z) > -2 && (isWest(x, z) || isEast(x, z))) return isWest(x, z) ? 'shore-low-tide' : 'shore-waves';
+  // The lines below are for the land as it was first. What has moved since keeps its song.
+  const { coast } = wild, [wx, wz] = land.map.moved?.from(x, z) ?? [x, z];
+  if (coast && coast.misty(x, z) < 0.5 && coast.sand(x, z) > -2 && (isWest(wx, wz) || isEast(wx, wz))) return isWest(wx, wz) ? 'shore-low-tide' : 'shore-waves';
   if (coast && coast.land(x, z) < 0) return null;
   const area = AREAS[wild.area?.(x, z) ?? -1]?.id;
-  const u = x * 0.7431 - z * 0.6691, v = x * 0.6691 + z * 0.7431;
+  const u = wx * 0.7431 - wz * 0.6691, v = wx * 0.6691 + wz * 0.7431;
   if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v > DEEPER && area !== 'shelves' && !toStumps(u, v) ? 'hollow-glowing' : 'hollow-tiptoe';
   if (wild.start?.(x, z)) return 'calm-theme';
   // A few birches also stand further north, too few for a song.

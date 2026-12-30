@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS } from '../config';
 import { fromMarket } from '../market';
+import { inWest } from '../moved';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -15,6 +16,7 @@ export type MendStage = 'ready' | 'done';
 export interface MendNews { stage: MendStage | null; now?: true; since?: number }
 
 /** Beside the moon gate, where it begins by itself, and how near someone has to come. */
+/** Both are for the older land. Newer land has them further west (`inWest`). */
 export const GATE = fromMarket(0, 0.1), BEFORE_GATE = fromMarket(0, 4.4);
 const NEAR = 3.4;
 /** From so far everyone sees it, and so near whoever comes later does, in tiles. */
@@ -42,17 +44,17 @@ function makeRoom(adventure: Adventure) {
 export const mending: Feature = {
   gear: true,
   joined(adventure, player) {
-    const [city] = adventure.thingsOf('old_city'), runs = city && city.state.done !== true && far(player, GATE) < SEES;
+    const [city] = adventure.thingsOf('old_city'), runs = city && city.state.done !== true && far(player, inWest(adventure.land.map, GATE)) < SEES;
     adventure.news('mending', { stage: isHere(adventure) ? mendStage(adventure, player) : null, ...(runs && { since: Math.max(0, adventure.now - Number(city.state.began)) }) } satisfies MendNews, player);
   },
   step(adventure) {
     if (!isHere(adventure)) return;
-    const [city] = adventure.thingsOf('old_city'), players = [...adventure.players.values()];
+    const [city] = adventure.thingsOf('old_city'), players = [...adventure.players.values()], gate = inWest(adventure.land.map, GATE);
     if (city && city.state.done !== true && adventure.now - Number(city.state.began) >= MENDED) {
       adventure.change(city, { done: true });
       makeRoom(adventure);
       // Friends who came along have seen it too, also those who weren't at the Tollstorm.
-      for (const p of players) if (far(p, GATE) < SEES && mendStage(adventure, p) !== 'done') { moves(adventure, p, 'done'); adventure.news('mending', { stage: 'done' } satisfies MendNews, p); }
+      for (const p of players) if (far(p, gate) < SEES && mendStage(adventure, p) !== 'done') { moves(adventure, p, 'done'); adventure.news('mending', { stage: 'done' } satisfies MendNews, p); }
       return;
     }
     for (const player of players) {
@@ -62,9 +64,9 @@ export const mending: Feature = {
         const bag = adventure.bag(player);
         if (FROM_STORM.some(item => bag[item]) || towerStage(adventure, player) !== null) { moves(adventure, player, 'ready'); adventure.news('mending', { stage: 'ready', now: true } satisfies MendNews, player); }
       } else if (stage === 'ready' && !isDown(adventure, player)) {
-        if (city?.state.done === true) { if (far(player, GATE) < LATER) { moves(adventure, player, 'done'); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, BEFORE_GATE) < NEAR) {
-          adventure.add('old_city', GATE.x, GATE.z, { began: adventure.now });
-          for (const p of players) if (far(p, GATE) < SEES) adventure.news('mending', { stage: mendStage(adventure, p), since: 0 } satisfies MendNews, p);
+        if (city?.state.done === true) { if (far(player, inWest(adventure.land.map, GATE)) < LATER) { moves(adventure, player, 'done'); adventure.news('mending', { stage: 'done', now: true } satisfies MendNews, player); } } else if (!city && far(player, inWest(adventure.land.map, BEFORE_GATE)) < NEAR) {
+          adventure.add('old_city', gate.x, gate.z, { began: adventure.now });
+          for (const p of players) if (far(p, gate) < SEES) adventure.news('mending', { stage: mendStage(adventure, p), since: 0 } satisfies MendNews, p);
           return;
         }
       }

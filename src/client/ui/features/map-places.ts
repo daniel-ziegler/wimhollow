@@ -9,7 +9,7 @@ import type { ImpKind } from '../../../rules/features/kinds';
 import { ruinOf } from '../../../rules/features/ruin';
 import type { WorldMap } from '../../../rules/map';
 import type { ThingState } from '../../../rules/things';
-import { fromMarket } from '../../../rules/market';
+import { fromMarket } from '../../market-place';
 import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
@@ -66,7 +66,7 @@ const reviewed = (game: Game): MapPlace[] => {
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
       : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
-      : t.kind === 'beach_gate' && isMiddle(t) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
+      : t.kind === 'beach_gate' && isMiddle(t, map) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
     ...(ride ? [{ ...ride, icon: 'canoe' as const, name: 'Canoe ride', line: 'From here down the river to the beach.' }] : []),
   ];

@@ -11,7 +11,7 @@ const text = (s: Spot) => `${Math.round(s.x * 100)} ${Math.round(s.z * 100)}`, t
 const cornersOf = (steps: readonly Spot[]) => steps.filter((s, i) => { const a = steps[i - 1], b = steps[i + 1]; return !a || !b || Math.abs((s.x - a.x) * (b.z - s.z) - (s.z - a.z) * (b.x - s.x)) > 1e-6; });
 
 export function writeWays() {
-  const name = WORLDS.divided, land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(), search = (from: Spot, to: Spot) => {
+  const name = WORLDS.divided, land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(land.map), search = (from: Spot, to: Spot) => {
     const route = new Route(land, from, to);
     while (!route.found) route.search(1000);
     if (!route.arrives) throw new Error(`No way from ${text(from)} to ${text(to)}`);

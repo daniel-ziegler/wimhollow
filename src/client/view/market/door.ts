@@ -1,6 +1,6 @@
 // The slab of the moon door, which sinks into the ground once the moon piece is in it. It is painted ahead like all of the market (market.ts), and the hollow for the piece is drawn over it.
 import * as THREE from 'three';
-import { DOOR, fromMarket } from '../../../rules/market';
+import { DOOR, fromMarket } from '../../market-place';
 import { custom } from '../ink';
 import { LOOK_FROM } from '../ruin/picture';
 import color from './pictures/slab-color.webp';
