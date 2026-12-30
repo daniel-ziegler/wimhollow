@@ -27,6 +27,8 @@ export const TRAIL = {
 } as const;
 /** Where the light is: it left `from` at `at` and gets to x, z after `ms`. size: how many rings it has been to. null: there is none. */
 export type TrailNews = { readonly light: { readonly x: number; readonly z: number; readonly from: readonly [number, number]; readonly at: number; readonly ms: number; readonly size: number } | null };
+/** The last ring comes up once no enemy is this close to it. */
+const CLEAR = 5;
 interface Trail {
   /** first: it waits to be found. flies: on its way. ring: people choose. guarded: the last ring, before its guards fall. picked: the caps come to whoever picked. */
   state: 'none' | 'first' | 'flies' | 'ring' | 'guarded' | 'picked';
@@ -40,7 +42,9 @@ export function startTrails(adventure: Adventure) {
   trails.set(adventure, { state: 'none', due: adventure.now + 1500, at: { x: 0, z: 0 }, ring: 0, path: [], there: 0, seen: 0, light: null, caps: [], guards: new Set(), by: null, told: new Set(), news: { light: null } });
 }
 
-const around = ({ x, z }: Spot, count: number): Spot[] => { const wide = 0.95 + count * 0.085; return Array.from({ length: count }, (_, i) => { const a = (i + 0.5) / count * Math.PI * 2; return { x: x + Math.sin(a) * wide, z: z + Math.cos(a) * wide }; }); };
+/** Wide enough that whoever stands at the light in its middle reaches for that and not for a cap. */
+const wideOf = (count: number) => 1.6 + count * 0.07;
+const around = ({ x, z }: Spot, count: number): Spot[] => { const wide = wideOf(count); return Array.from({ length: count }, (_, i) => { const a = (i + 0.5) / count * Math.PI * 2; return { x: x + Math.sin(a) * wide, z: z + Math.cos(a) * wide }; }); };
 /** Walks out from a spot over free ground, and picks a place for a ring that is so many steps away. Returns the way there. */
 function wayFrom(adventure: Adventure, from: Spot, [near, most]: readonly [number, number], count: number): Spot[] | null {
   const { land } = adventure, start = { x: Math.floor(from.x) + 0.5, z: Math.floor(from.z) + 0.5 }, keyOf = (s: Spot) => `${s.x},${s.z}`;
@@ -57,14 +61,18 @@ function wayFrom(adventure: Adventure, from: Spot, [near, most]: readonly [numbe
     edge = next;
   }
   const closed = closedWithGear(adventure), fits = (s: Spot) => inHollow(land, s) === 1 && (!land.map.boss || far(s, land.map.boss) > 16)
-    && [s, ...around(s, count)].every(c => land.isFree(c.x, c.z, 0.35) && !hidden(land, c.x, c.z) && !closed.some(k => far(k, c) < k.radius + 0.4));
+    && !closed.some(k => far(k, s) < k.radius + (count ? wideOf(count) + 0.5 : 0.6))
+    && [s, ...around(s, count)].every(c => land.isFree(c.x, c.z, 0.35) && !hidden(land, c.x, c.z));
   for (let tries = 0; tries < 80 && ends.length; tries++) {
     const end = ends.splice(Math.floor(adventure.random() * ends.length), 1)[0]!;
     // Away from where it started, and not in a circle.
     if (far(end, from) < near * 0.7 || !fits(end)) continue;
     const way: Spot[] = [];
     for (let s: Spot | null = end; s; s = back.get(keyOf(s)) ?? null) way.unshift(s);
-    return [...way.filter((_, i) => i > 0 && i % TRAIL.hop === 0 && way.length - 1 - i >= TRAIL.hop / 2), end];
+    // It never waits where a tree hides it, but a few steps before that or after.
+    const rests: Spot[] = [];
+    for (let i = TRAIL.hop; i < way.length - TRAIL.hop / 2; i++) if (!hidden(land, way[i]!.x, way[i]!.z)) { rests.push(way[i]!); i += TRAIL.hop - 1; }
+    return [...rests, end];
   }
   return null;
 }
@@ -92,7 +100,7 @@ function arrive(adventure: Adventure, t: Trail) {
   show(adventure, t, { x: t.at.x, z: t.at.z, from: [t.at.x, t.at.z], at: adventure.now, ms: 0, size: t.ring });
   if (t.ring < TRAIL.rings.length) {
     t.state = 'ring'; grow(adventure, t); rest(adventure, t);
-    tellOnce(adventure, t, t.at, 'ring', `Pick this ring of ${TRAIL.rings[t.ring - 1]}, or leave it and follow the light to one of ${TRAIL.rings[t.ring]}.`);
+    tellOnce(adventure, t, t.at, 'ring', `Pick this ring of ${TRAIL.rings[t.ring - 1]}, or leave it and follow the floating cap to one of ${TRAIL.rings[t.ring]}.`);
     return;
   }
   t.state = 'guarded'; t.guards = new Set();
@@ -131,7 +139,8 @@ export const glowTrail: Feature = {
     if (t.state === 'guarded') {
       const imps = impsIn(adventure);
       for (const id of t.guards) { const imp = imps.get(id); if (!imp || imp.state === 'dead') t.guards.delete(id); }
-      if (!t.guards.size) { t.state = 'ring'; grow(adventure, t); }
+      // Some break into smaller ones, and those count too.
+      if (!t.guards.size && ![...imps.values()].some(i => i.state !== 'dead' && far(i, t.at) < CLEAR)) { t.state = 'ring'; grow(adventure, t); }
     }
   },
   use: {
