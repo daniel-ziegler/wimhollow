@@ -21,7 +21,11 @@ export class Together {
   private party: Party | null = null;
   private began = 0; private first = 0;
 
-  constructor(private readonly world: World, private readonly adventure: Adventure, private readonly tell: (message: ServerMessage) => void) { setHarder(1); }
+  constructor(private readonly world: World, private readonly adventure: Adventure, private readonly tell: (message: ServerMessage) => void) {
+    setHarder(1);
+    // Known before anybody comes, so that no card about a new recipe lies over the fight.
+    for (const recipe of ['ladybird', 'cloth_heart', 'branch'] as const) adventure.learn(recipe);
+  }
 
   private get level() { return CAMPS[this.isle].level; }
   /** Whether anybody has started to fight here. */
