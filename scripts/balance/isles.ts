@@ -68,7 +68,7 @@ function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, 
   for (let t = 0; t < MOST_MS; t += STEP_MS) {
     now += STEP_MS;
     // Whoever fell wakes up at a waystone. They walk back, which isn't what this is about.
-    back(); const stage = stageNow(); if (!stage) { world.step(STEP_MS); adventure.step(); continue; }
+    back(); const stage = stageNow(); if (!stage) { for (const { p } of bots) adventure.moveTo(p, start.x, start.z); world.step(STEP_MS); adventure.step(); continue; }
     if (stage.done) { seconds = t / 1000; break; }
     const left = stage.foesHere, awake = left.filter(f => !f.rests), at = plan[goal], leader = bots.find(b => !isDown(adventure, b.p)) ?? bots[0]!;
     const spot = at && 'go' in at ? onIsle(id, at.go) : at && 'at' in at ? onIsle(id, at.at) : at && 'open' in at ? onIsle(id, at.open) : null, gapTo = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);

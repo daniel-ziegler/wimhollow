@@ -11,6 +11,8 @@ export const court: Camp = {
   build(s: Stage) {
     // The door, under two old mushrooms.
     s.put('capgate', 0, -15.4, FRONT); s.put('caplamp', -4.4, -17.2, FRONT); s.put('caplamp', 4.4, -17.2, FRONT);
+    // Four guests on a board: it is a feast for a group.
+    s.put('capsign', 3, -20.6, FRONT - 0.12);
     s.squad([['totter', 'veteran', -2.2, -17.6], ['totter', 'scrapper', 2.2, -17.6]], { near: 6 });
     // The ring, with lights around it.
     const [r0, u0] = FLOOR.at;
@@ -26,7 +28,7 @@ export const court: Camp = {
     // The high table.
     s.put('petalthrone', 0, 22.4, FRONT); s.put('feasttable', -4.8, 20.4, FRONT); s.put('feasttable', 4.8, 20.4, FRONT); for (const r of [-7, 7]) { s.put('caplamp', r, 17.6, FRONT); s.put('bellflower', r * 1.05, 14.4); }
     s.squad([['bellstilt', 'elite', 0, 18.6], ['totter', 'scrapper', -3.8, 16.6], ['whirl', 'veteran', 3.8, 16.6]], { near: 6.5 });
-    s.says = 'The dance goes on until somebody disturbs it.';
+    s.says = 'The dance goes on until somebody disturbs it. Three or four guests are best.';
     s.lastChest(2.6, 20);
     s.each(() => {
       const near = s.nearest(s.at(r0, u0), 8.4), hit = dancers.some(d => d.imp && (d.imp.target !== null || d.imp.hitBy.size));

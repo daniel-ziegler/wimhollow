@@ -27,6 +27,8 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'terraces', x: 635, z: 283, joins: [[656.6, 302.5], [660, 306]] },
   { id: 'court', x: 379, z: 555, joins: [[398.4, 576.5], [401.4, 580]], ring: 'caps' },
 ];
+/** Where people come to it from the way that passes by. */
+export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
 const FIRST = 2_000_000, EACH = 1_000, REACH = 46, STEP_HIGH = 1.9;
 const COS = 0.743, SIN = 0.669;
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
