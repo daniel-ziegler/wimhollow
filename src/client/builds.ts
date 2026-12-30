@@ -1,6 +1,6 @@
 // The builds that people can go after, on trial (rules/features/builds.ts): what this browser knows about them, which one you follow, and the goal that following it brings.
 import { AREAS } from '../rules/areas-map';
-import { isCut, isRare, RARE_WOODS, rareTreesOf, treesOf, WOODS, type Wood } from '../rules/chopping';
+import { isAway, isRare, RARE_WOODS, rareTreesOf, treesOf, WOODS, type Wood } from '../rules/chopping';
 import { isOre, type Ore } from '../rules/mining';
 import { BUILD_CAMPS, BUILDS, isSure, SURE, type Build, type BuildsNews, type IdeaId, type Piece } from '../rules/builds';
 import { DROPS } from '../rules/features/drops';
@@ -9,8 +9,8 @@ import type { Game } from './game';
 import type { Goal, Place } from './goals';
 
 /** on: whether this world has them. dark: the enemies that wear shadow. follows: the builds that you go after, as many as you like. */
-export const buildsNow = { on: false, dark: new Set<number>(), follows: new Set<string>(), /** People have the wish list instead (wanted.ts). */ wishes: false, /** After how many more trees or rocks a find is certain. */ left: {} as { readonly [I in ItemId]?: number }, /** People pick what to work toward instead (next-patch.ts): that, and how far each is. */ choice: false, work: null as IdeaId | null, made: {} as { readonly [I in IdeaId]?: number } };
-export function hearBuilds(news: BuildsNews) { if ('left' in news) { buildsNow.left = news.left; return; } if ('work' in news) { buildsNow.choice = true; buildsNow.work = news.work; buildsNow.made = news.made; return; } buildsNow.on = news.on; buildsNow.dark = new Set(news.dark); buildsNow.wishes = news.wishes; }
+export const buildsNow = { on: false, dark: new Set<number>(), follows: new Set<string>(), /** Ondalo has patches too, and only a few things out at a time (ui/features/stall.ts). */ stall: false, /** After how many more trees or rocks a find is certain. */ left: {} as { readonly [I in ItemId]?: number }, /** People pick what to work toward instead (next-patch.ts): that, and how far each is. */ choice: false, work: null as IdeaId | null, made: {} as { readonly [I in IdeaId]?: number } };
+export function hearBuilds(news: BuildsNews) { if ('left' in news) { buildsNow.left = news.left; return; } if ('work' in news) { buildsNow.choice = true; buildsNow.work = news.work; buildsNow.made = news.made; return; } buildsNow.on = news.on; buildsNow.dark = new Set(news.dark); buildsNow.stall = news.stall; }
 export const ownsPiece = (game: Game, { patch }: Piece) => Boolean(game.bag[patch]);
 export const knowsPiece = (game: Game, piece: Piece) => game.recipes.has(piece.patch) || ownsPiece(game, piece);
 /** What someone sees of a build: all that they know, and the hint of what comes next. That there is more after it, but not what. */
@@ -37,7 +37,7 @@ export function placesFor(game: Game, item: ItemId): Place[] {
   const sure = isSure(item) ? SURE[item].of : null, felled = game.land.felled;
   const of: Ore | Wood | null | undefined = isOre(item) && item !== 'stone' ? item : item === 'birch_wood' ? 'birch' : RARE_WOODS.find(w => WOODS[w].wood === item) ?? sure;
   if (of) {
-    const from = isOre(of) ? [...game.land.things.values()].filter(t => t.kind === 'ore_rock' && t.state.ore === of && !t.state.gone) : isRare(of) ? rareTreesOf(game.land).filter(t => t.wood === of && !isCut(game.land, t.id)) : [...treesOf(game.land).values()].filter(t => t.wood === of && !felled.has(t.id));
+    const from = isOre(of) ? [...game.land.things.values()].filter(t => t.kind === 'ore_rock' && t.state.ore === of && !t.state.gone) : isRare(of) ? rareTreesOf(game.land).filter(t => t.wood === of && !isAway(game.land, t.id)) : [...treesOf(game.land).values()].filter(t => t.wood === of && !felled.has(t.id));
     const best = from.reduce<{ x: number; z: number } | null>((a, b) => (!a || Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a), null);
     return best ? [{ x: best.x, z: best.z, ...wide }] : [];
   }
@@ -48,7 +48,7 @@ export function placesFor(game: Game, item: ItemId): Place[] {
 }
 /** One goal for each build that you follow: its next piece. Gone at once when you stop. */
 export function buildGoals(game: Game): Goal[] {
-  if (!buildsNow.on || buildsNow.wishes || buildsNow.choice) return [];
+  if (!buildsNow.on || buildsNow.stall || buildsNow.choice) return [];
   return (BUILDS as readonly Build[]).filter(b => buildsNow.follows.has(b.id)).flatMap((build): Goal[] => {
     const next = seenOf(game, build).find(s => s.as !== 'yours');
     if (!next) return [];

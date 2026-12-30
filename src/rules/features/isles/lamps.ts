@@ -5,30 +5,34 @@ import { FRONT, type Camp, type LampLook, type Stage, type Who } from './stage';
 /** What each lamp does for the leader. Red: fire falls on everyone who fights it. Gold: a shell lets only `through` of every blow in. Green: every so often a wave of light gives back `heals` of all its health. HITS: how many blows put a lamp out. */
 const RED = { every: 2300, warns: 1000, radius: 2.1, damage: 26 }, GOLD = { through: 0.4 }, TEAL = { every: 2600, heals: 0.09 }, HITS = 5;
 const LAMPS: readonly { look: LampLook; at: readonly [number, number]; crew: readonly Who[]; says: string }[] = [
-  // Wild beasts in their den on the ledge.
-  { look: 'lampred', at: [-18.8, 1.4], says: 'The red lamp is out: no more fire falls.', crew: [['cub', 'elite', -17.6, -1], ['cub', 'scrapper', -13.6, -2.4], ['cub', 'scrapper', -19.6, -4]] },
-  // Imps in an outpost on the island.
-  { look: 'lampgold', at: [21.6, -4.4], says: 'The gold lamp is out: its shell is gone.', crew: [['netter', 'elite', 20.4, -6.6], ['imp', 'scrapper', 16.8, -7.6], ['imp', 'scrapper', 20.6, -10.4]] },
+  // Wild beasts on the ledge at the left.
+  { look: 'lampred', at: [-17, 1.6], says: 'The red lamp is out: no more fire falls.', crew: [['cub', 'elite', -14.6, -1.4], ['cub', 'scrapper', -17, -2.6], ['cub', 'scrapper', -12.6, -0.6]] },
+  // Imps in an outpost on the ledge at the right.
+  { look: 'lampgold', at: [17, 1.6], says: 'The gold lamp is out: its shell is gone.', crew: [['netter', 'elite', 15.4, -0.4], ['imp', 'scrapper', 12.8, -1.6], ['imp', 'scrapper', 17.2, -2.4]] },
   // Those of the dark in the hollow.
-  { look: 'lampteal', at: [-14.4, 17.6], says: 'The green lamp is out: nothing heals the leader any more.', crew: [['hive', 'elite', -13.4, 14.8, 0.75], ['imp', 'veteran', -16.6, 12.8], ['imp', 'scrapper', -10.8, 13.4]] },
+  { look: 'lampteal', at: [-14.4, 13.4], says: 'The green lamp is out: nothing heals the leader any more.', crew: [['hive', 'elite', -13.6, 11.4, 0.75], ['imp', 'veteran', -16, 10], ['imp', 'scrapper', -11.8, 10.2]] },
 ];
+/** Where the leader waits. */
+const SEAT = [0, 0.6] as const;
 
 export const lamps: Camp = {
-  idea: 'Three lamps hold their leader up. Put them out, or be very strong.',
+  idea: 'Three lamps hold their leader up. Your way there leads past them, so put them out.',
   name: 'Three Lamps', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
-  line: 'Three beams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. Follow a beam to its lamp and put it out. A strong group can also go straight for the leader. The chest is the same either way.',
+  line: 'Three streams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. A wall keeps you from walking up to it, so go around over the stairs at the left or at the right. Each way leads past a lamp. Put it out before you go on, and lure its guards away one group at a time, or all of them come together.',
   gives: { violet_silk: 4, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
   build(s: Stage) {
-    // A small guard where the three ways part.
-    s.put('crates', 4.4, -9.6, FRONT); s.put('logseat', -3.4, -9, FRONT + 0.2); s.squad([['imp', 'veteran', -1.4, -9.4], ['imp', 'scrapper', 1.6, -8.8]], { near: 5 });
-    s.put('fire', -15.4, -5.4); s.put('banner', -21, -5.6); s.put('loot', -22, 0.4, FRONT);
-    // The outpost: a palisade at each end of the island, with the way open between its posts.
-    s.palisade([14, -14.2], [14.6, -11.8]); s.palisade([14.4, -8.8], [14, -5.6]); s.put('lookout', 22.6, -9.6, FRONT); s.put('hut', 18.8, -3, FRONT); s.put('cookpot', 18.4, -9.8, FRONT); s.put('crates', 23.6, -6.6, FRONT); s.put('bunting', 18.6, -12.6, FRONT);
-    for (const [r, u] of [[-18, 14.8], [-10.6, 15.6], [-15.4, 10.6]] as const) s.put('caps', r, u);
+    // A small guard below the wall, where the two ways part. Behind them the palisade on the rock says that nobody gets up there.
+    s.put('crates', 4.6, -8.6, FRONT); s.put('logseat', -4.4, -8.8, FRONT + 0.2); s.put('banner', -2.6, -8); s.put('banner', 2.6, -8);
+    s.squad([['imp', 'veteran', -1.4, -9.6], ['imp', 'scrapper', 1.6, -9.2]], { near: 5 });
+    s.palisade([-6.8, -4.2], [-3.6, -4.7], [3.6, -4.7], [6.8, -4.2]);
+    // The ledge of the beasts, and the outpost.
+    s.put('deadwood', -11.8, 1.2, FRONT + 0.3); s.put('drygrass', -18.4, -3.8); s.put('drygrass', -12, -4, 1); s.put('loot', -19, 0.2, FRONT);
+    s.put('lookout', 18.8, -2.2, FRONT); s.put('hut', 15.4, 4.6, FRONT); s.put('cookpot', 15, -3.6, FRONT); s.put('crates', 12.2, -4.6, FRONT); s.put('bunting', 18.2, 3.8, FRONT + 0.1);
+    for (const [r, u] of [[-17.8, 12], [-10.4, 12.6], [-12, 8.4]] as const) s.put('caps', r, u);
     // The leader's seat on the hill.
-    s.put('throne', 0, 12.6, FRONT); s.put('banner', -3, 12.8); s.put('banner', 3, 12.8); s.put('bunting', -5.6, 13, FRONT - 0.15); s.put('bunting', 5.6, 13, FRONT + 0.15); s.put('fire', -4.6, 4.4); s.put('fire', 4.8, 4.4); s.put('warrug', 0, 7.4, FRONT); s.put('drum', -4.6, 9.2, FRONT + 0.25); s.put('rack', 4.8, 9.4, FRONT - 0.25); s.put('logseat', 6.2, 2, FRONT + 0.7);
-    const lit = new Set<LampLook>(), boss = s.squad([['imp', 'champion', 0, 7.6, 0.8], ['netter', 'scrapper', -3, 6.4], ['imp', 'scrapper', 3, 6.4]], { near: 7 }), leader = boss.foes[0];
-    const link = () => s.news({ t: 'links', links: leader && leader.hp > 0 ? LAMPS.flatMap(({ look, at }) => (lit.has(look) ? [[...Object.values(s.at(...at)) as [number, number], look, leader.id, Object.values(s.at(0, 7.6)) as [number, number]] as const] : [])) : [] });
+    s.put('throne', 0, 6.6, FRONT); s.put('banner', -3, 6.8); s.put('banner', 3, 6.8); s.put('bunting', -5, 9, FRONT - 0.15); s.put('bunting', 5, 9, FRONT + 0.15); s.put('fire', -4.6, -1.6); s.put('fire', 4.6, -1.6); s.put('warrug', ...SEAT, FRONT); s.put('drum', -4.8, 5.2, FRONT + 0.25); s.put('rack', 4.8, 5.4, FRONT - 0.25);
+    const lit = new Set<LampLook>(), boss = s.squad([['imp', 'champion', ...SEAT, 0.8], ['netter', 'scrapper', -3, 2.2], ['imp', 'scrapper', 3, 2.2]], { near: 5.8 }), leader = boss.foes[0];
+    const link = () => s.news({ t: 'links', links: leader && leader.hp > 0 ? LAMPS.flatMap(({ look, at }) => (lit.has(look) ? [[...Object.values(s.at(...at)) as [number, number], look, leader.id, Object.values(s.at(...SEAT)) as [number, number]] as const] : [])) : [] });
     for (const { look, at, crew, says } of LAMPS) {
       lit.add(look); s.squad(crew, { near: 6 });
       const lamp = s.put(look, ...at);
@@ -38,7 +42,7 @@ export const lamps: Camp = {
     link();
     s.says = 'Three beams hold the leader up. Follow them to the lamps.';
     let fire = 0, heal = 0, ends = false, had = leader?.hp ?? 0;
-    s.lastChest(0, 10);
+    s.lastChest(0, 4.4);
     s.each(() => {
       if (!leader) return;
       if (leader.hp <= 0) {

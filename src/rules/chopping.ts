@@ -77,6 +77,8 @@ export function treeBy(land: Land, id: number): Tree | undefined {
 }
 /** Whether it is cut down now. */
 export const isCut = (land: Land, id: number) => (id < 0 ? land.things.get(-id)?.state.gone !== false : land.felled.has(id));
+/** Whether a rare tree got away from people and is here now. Then no map, goal or knack shows it, until someone comes upon it. */
+export const isAway = (land: Land, id: number) => Number(land.things.get(-id)?.state.fled) > 0;
 /** Closed brambles this near hold a tree. Those trees are part of the hedge, and without them people could walk around the first puzzle. */
 const HOLDS = 2;
 export function isHeld(land: Land, { x, z, wide }: Tree): boolean {
