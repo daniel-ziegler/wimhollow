@@ -3,6 +3,7 @@
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
 import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, STUMP, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { RARITY_WORDS } from '../../rules/rare';
 import type { BlowNews, ChoppingNews, FellNews, StumpNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -33,11 +34,11 @@ const REACH = { quick: 0.78, big: 1.05 } as const;
 /** How steep the cuts from above and below are, in radians on the screen, how tall the notch gets next to its height over the ground, and how high an axe strikes at most. */
 const NOTCH = { slant: 0.5, tall: 0.75, reach: 0.95 };
 /** How each find shows itself, once it has fallen out of the tree. tall: with a pillar of light, while the world steps back. */
-const REVEAL: Record<Rarity, { says: string; light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
-  uncommon: { says: 'Uncommon', light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
-  rare: { says: 'Rare!', light: 0x8fc4ff, rises: 420, stays: 1600, size: 1.55, rays: 1.4, petals: 14, jolt: 0.1, tall: false },
-  superb: { says: 'Very rare!', light: 0xc79bff, rises: 560, stays: 2400, size: 1.75, rays: 1.9, petals: 24, jolt: 0.15, tall: true },
-  epic: { says: 'Extremely rare!', light: 0xffd45f, rises: 800, stays: 3800, size: 2.05, rays: 2.5, petals: 34, jolt: 0.2, tall: true },
+const REVEAL: Record<Rarity, { light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
+  uncommon: { light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
+  rare: { light: 0x8fc4ff, rises: 420, stays: 1600, size: 1.55, rays: 1.4, petals: 14, jolt: 0.1, tall: false },
+  superb: { light: 0xc79bff, rises: 560, stays: 2400, size: 1.75, rays: 1.9, petals: 24, jolt: 0.15, tall: true },
+  epic: { light: 0xffd45f, rises: 800, stays: 3800, size: 2.05, rays: 2.5, petals: 34, jolt: 0.2, tall: true },
 };
 /** The swings at a stump, in milliseconds, while people hold on: up for the first one, down, in the wood, and up again for the next, or down to the side after the last. trusts: how long it waits for the server's word that the stump is gone. */
 const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 1500 } as const;
@@ -506,7 +507,7 @@ export class Chopping implements Scene {
     this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
     this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
     // A label with its name would cover the light, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
-    if (to !== you) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    if (to !== you) this.links?.panel.tell(itemInfo(item).name, `${RARITY_WORDS[rarity]}${rarity === 'uncommon' ? '' : '!'}`, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
     this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
   }
   /** What is still up there goes into the bag. */
@@ -676,7 +677,7 @@ export class Chopping implements Scene {
     for (const item of places.keys()) this.batchesOf(item);
     for (const [item, all] of this.items) for (const batch of all) batch.place(places.get(item) ?? []);
   }
-  /** The find in the air, with its light. From very rare on there is a pillar of it, and for the rarest, golden leaves rain over everything. */
+  /** The find in the air, with its light. From epic (`superb`) on there is a pillar of it, and for the rarest, golden leaves rain over everything. */
   private drawShown(put: (item: ItemId, at: THREE.Matrix4) => void) {
     const { shown, now } = this; if (!shown) return;
     const { rarity, item, from, floor } = shown, { rises, stays, size: big, rays, light, tall } = REVEAL[rarity], age = now - from, up = out3(clamp(age / rises)), leaves = clamp((age - rises - stays) / 380);

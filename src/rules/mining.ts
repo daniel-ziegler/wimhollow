@@ -67,7 +67,7 @@ export const DONE = 0.995;
 
 // ---- what is in there now and then ----
 export type Rarity = 'rare' | 'epic';
-/** Small pieces of rare gems and minerals. Strong gear takes the rare ones, and strong patches the extremely rare ones. They always come on top of what the rock gives. */
+/** Small pieces of rare gems and minerals. Strong gear takes the rare ones, and strong patches the legendary ones (`epic`). They always come on top of what the rock gives. */
 export const FINDS = {
   stone: { rare: 'star_iron', epic: 'black_opal' }, amber: { rare: 'blue_amber', epic: 'sunstone' }, dawnsilver: { rare: 'moonstone', epic: 'star_sapphire' },
 } as const satisfies Record<Ore, Record<Rarity, ItemId>>;
