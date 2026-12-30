@@ -442,7 +442,7 @@ describe('healing', () => {
     for (const mouse of ['on them', 'nowhere'] as const) for (const comes of ['hurt', 'enemy'] as const) {
       const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z);
       m.run(300); m.punch(ada, 0, mouse === 'on them' ? bo : undefined); m.run(1000);
-      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => 'heal' in n || 'balm' in n || 'glow' in n)).toBe(false);
+      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => ('heal' in n && n.got !== 0) || 'balm' in n || 'glow' in n)).toBe(false);
       if (comes === 'hurt') (healthOf(m.adventure, cy) as { health: number }).health = 5;
       const foe = comes === 'enemy' ? m.imp(X, Z + 3) : null; m.run(200);
       // Whoever points right at a friend, with the enemy far from the mouse, means that friend.
