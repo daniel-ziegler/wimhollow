@@ -9,3 +9,5 @@
 .damage b > svg:not(.stroke) { width: .95em; height: .95em; margin-right: .12em; vertical-align: -.13em; overflow: visible; -webkit-text-stroke: 0; }
 .damage .stroke { position: absolute; left: -12%; top: 82%; width: 124%; height: .34em; overflow: visible; }
 .damage .ally { font-weight: 500; }
+/* A dark edge below gives them some weight on bright grass. */
+.damage .from { text-shadow: 0 .07em 0 var(--ink); }
