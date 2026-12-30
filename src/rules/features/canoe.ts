@@ -40,6 +40,8 @@ const QUARTER = Math.PI / 2;
 
 /** Set once somebody rode down the river to the beach. */
 const rodeNote = (adventure: Adventure, player: Player) => `canoe:rode:${adventure.key(player)}`;
+/** Whether they have ridden down the river to the beach. */
+export const hasRidden = (adventure: Adventure, player: Player) => adventure.recall(rodeNote(adventure, player)) === true;
 /** Whether they got the canoe that an old cave keeps, and have never ridden one. */
 export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player)) && !isRiding(adventure, player);
 /** How far above the end of the river people are sent with their canoe, in tiles: a ride of about fifteen seconds. And how far from any rock or trunk that is, because Tobias found the first one behind a rock. */

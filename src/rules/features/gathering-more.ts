@@ -1,4 +1,4 @@
-// More to pick up where it is needed: extra sticks, stones and gem seeds while several people play, and stones that every pond always has.
+// More to pick up where it is needed: extra sticks, stones and gem seeds while several people play, and stones that every pond always has. And fewer around the start once the Seamantis is beaten.
 // The extra stones are for the first tools and walls, so they end once the Seamantis was beaten.
 import type { Adventure } from '../adventure';
 import { chance } from '../forest';
@@ -10,6 +10,7 @@ import { placeOf } from './area-mix';
 import { backAt } from './bosses/boss';
 import { spread, type Spot } from './gathering-spots';
 import { pondsOn, startPond } from './gathering-wide';
+import { hasReached, isOnOwn } from './guide-steps';
 
 /** What there is more of in a group, because everyone needs it for their first tools. Not reeds: Tobias wants at most two around a pond. */
 const SHARED: readonly unknown[] = ['branch', 'stone', 'gem_seed'];
@@ -56,6 +57,40 @@ export function mayReturn(adventure: Adventure, { x, z, state }: Thing): boolean
   return true;
 }
 
+// ---- the start after the Seamantis ----
+/** Until she is beaten, everyone needs a lot there for their first tools. After that Becca wants only a few to be seen at once. reach: how far around the start that is. apart: two of the same kind lie no closer than this. back: when one is there again, and onTrail: while somebody here still makes their first tools, such as a friend who came later. */
+export const CALM = { reach: 60, apart: { branch: 11, stone: 11 }, back: 16 * 60_000, onTrail: 60_000 } as const;
+/** Whether this lies around the start of a world where that is over. */
+export function isCalmed(adventure: Adventure, { x, z, state }: Pick<Thing, 'x' | 'z' | 'state'>): boolean {
+  const { map } = adventure.land;
+  return (state.item === 'branch' || state.item === 'stone') && adventure.intro && far(map.spawn, { x, z }) < CALM.reach && (map.wild?.start?.(x, z) ?? true) && hasReached(adventure, 'sew');
+}
+/** When something taken is there again. */
+export function returnsAt(adventure: Adventure, thing: Thing): number {
+  const until = Number(thing.state.until);
+  return !thing.state.pond && isCalmed(adventure, thing) && [...adventure.players.values()].some(p => isOnOwn(adventure, p)) ? until - CALM.back + CALM.onTrail : until;
+}
+const calmedAt = new WeakMap<Adventure, number>();
+/** Takes away what is too much around the start by then, where nobody sees it. The stones that belong to a pond stay. It always finds the same ones to keep, so nothing about it needs saving. */
+export function calmDown(adventure: Adventure) {
+  if (adventure.now - (calmedAt.get(adventure) ?? -EVERY_MS) < EVERY_MS) return;
+  calmedAt.set(adventure, adventure.now);
+  const lying = adventure.thingsOf('pickup').filter(t => isCalmed(adventure, t)), own = (t: Thing) => Number(t.state.group) <= 1, kept: Thing[] = [], people = [...adventure.players.values()];
+  let gone = 0;
+  for (const thing of lying.sort((a, b) => Number(b.state.pond && own(b)) - Number(a.state.pond && own(a)) || a.id - b.id)) {
+    const item = thing.state.item as keyof typeof CALM.apart;
+    if (own(thing) && (thing.state.pond || kept.every(k => k.state.item !== item || far(k, thing) >= CALM.apart[item]))) { kept.push(thing); continue; }
+    // All at once while nobody is there, and otherwise a few at a time.
+    if ((people.length && gone >= AT_ONCE) || (!thing.state.gone && people.some(p => far(p, thing) < UNSEEN))) continue;
+    adventure.remove(thing); gone++;
+  }
+}
+
+/** Extra ones that are gone for good, so that they aren't laid once more. */
+const TOOK = 'gathering:took';
+const tookBefore = (adventure: Adventure) => (adventure.recall(TOOK) as string[] | undefined) ?? [];
+export function tookExtra(adventure: Adventure, { state }: Thing) { if (Number(state.group) > 1) adventure.remember(TOOK, [...tookBefore(adventure), `${state.of}:${state.group}`]); }
+
 const looked = new WeakMap<Adventure, number>();
 /** Where there was no room beside one, so that nobody looks there every two seconds. Tried again when the world starts. */
 const full = new WeakMap<Adventure, Set<string>>();
@@ -68,10 +103,10 @@ export function layForGroup(adventure: Adventure, closed: () => Closed, hidden: 
   if (many < 2) return;
   let none = full.get(adventure);
   if (!none) full.set(adventure, none = new Set());
-  const enough = hasStonesEnough(adventure), lying = adventure.thingsOf('pickup').filter(t => SHARED.includes(t.state.item) && !(enough && t.state.item === 'stone')), have = new Set(lying.filter(t => Number(t.state.group) > 1).map(t => `${t.state.of}:${t.state.group}`));
+  const enough = hasStonesEnough(adventure), lying = adventure.thingsOf('pickup').filter(t => SHARED.includes(t.state.item) && !(enough && t.state.item === 'stone')), have = new Set([...tookBefore(adventure), ...lying.filter(t => Number(t.state.group) > 1).map(t => `${t.state.of}:${t.state.group}`)]);
   const wanted: { thing: Thing; group: number; key: string; near: number }[] = [];
   for (const thing of lying) {
-    if (Number(thing.state.group) > 1) continue;
+    if (Number(thing.state.group) > 1 || isCalmed(adventure, thing)) continue;
     const near = Math.min(...people.map(p => far(p, thing)));
     // Whatever is a few steps from it has to be out of sight too.
     if (near < UNSEEN + 4) continue;

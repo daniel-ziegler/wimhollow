@@ -15,8 +15,9 @@ import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId,
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
-import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
+import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
+import { isAroundTrader } from '../rules/features/meet-trader';
 import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
@@ -45,7 +46,7 @@ const PACE = {
   /** So long after your first rain began it says something about it, in milliseconds. */
   rained: 4000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for about 20 seconds. With words about it, it sets off at once (`leadsIn`). While you gather things and there is no place to go, it says something about that only after `mutters`. */
-  patience: 20_000, /** The same up to the light in the market, right after its question about the memory. Becca asked for it to be faster there. */ keen: 7000, mutters: 45_000, joins: 4,
+  patience: 20_000, /** The same up to the light in the market, right after its question about the memory. Becca asked for it to be faster there. Also on the way back to Ondalo, for whoever walked away. */ keen: 7000, mutters: 45_000, joins: 4,
   /** Where nobody gets there at the moment, it looks for a way again once you have gone this far, in tiles. */
   looksAgain: 8,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
@@ -391,6 +392,7 @@ export class Companion {
       if (!this.telling && !this.swings && apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && !this.telling && this.here) this.greets(me);
     const stays = quiet || this.isDanger(me);
+    this.callsBack(me, stays || hides);
     this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
@@ -401,10 +403,22 @@ export class Companion {
       return;
     }
     this.follow(me, dt, stays);
-    this.beckons(me, ms, stays || hides);
+    // Whoever is still on Ondalo's beach sees where to go, and isn't called.
+    this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
     if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
+  }
+
+  /** You have left Ondalo's beach without the first talk. */
+  private strayed = false;
+  /** Then it comes to you, says so, and leads you back. Each of its rows comes once, some minutes apart, and after that it leads without words. */
+  private callsBack(me: Spot, stays: boolean) {
+    const { next: { id, stop } } = this, line = 'trader.back';
+    this.strayed = id === TRADER && stop !== null && !isAroundTrader(this.game.land.map, stop, me);
+    if (!this.strayed || stays || this.words || this.telling || !this.here || apart(this.at, me) > PACE.speaks) return;
+    if (!this.isNews(line) || (this.told.get(line)?.times ?? 0) >= wimRows(line).length) return;
+    this.chirp(line); this.off = true;
   }
 
   /** While it waits for you on the way, it calls you now and then, and wiggles. */
@@ -455,9 +469,9 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > (this.next.id === 'explore' ? PACE.keen : PACE.patience) || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
+    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > (this.next.id === 'explore' || this.strayed ? PACE.keen : PACE.patience) || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
-    const wants = leading && stop !== null && this.off && !this.telling;
+    const wants = leading && stop !== null && this.off && !this.telling && !(this.next.id === TRADER && this.isDanger(me));
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.coming = this.fetches ? this.coming + dt : 0;
     // A trunk beside you can keep it further off than that. Once it rests in sight, it has come back all the same.
