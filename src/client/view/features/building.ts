@@ -118,7 +118,7 @@ const SPARKS = 9, SPARK_MS = 520;
 function live(game: Game): Scene {
   const group = new THREE.Group(), made = new Map<string, THREE.BufferGeometry>();
   const shapeOf = (key: string, make: () => THREE.BufferGeometry) => { let s = made.get(key); if (!s) made.set(key, s = make()); return s; };
-  // A pale piece where it would stand, or a red one where it can't or where it would be taken away.
+  // A pale piece where it would stand, a red one where it can't or where it would be taken away, or a faint gray one where it could if there were enough in the bag.
   const paint = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }), ghost = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(new THREE.BufferGeometry(), paint);
   const under = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false }), tile = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94).rotateX(-QUARTER).translate(0, 0.03, 0), under);
   // Paler where a treetop hides it.
@@ -150,9 +150,9 @@ function live(game: Game): Scene {
         ghost.position.set(x, 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
         tile.position.set(x, 0, z);
-        const color = taking || !aim.allowed ? COLORS.refused : COLORS.teals[3];
+        const poor = !taking && aim.why === null && aim.lacks !== null, color = poor ? COLORS.stones[3] : taking || !aim.allowed ? COLORS.refused : COLORS.teals[3];
         paint.color.set(color); under.color.set(color); (veiled.uniforms.uColor!.value as THREE.Color).set(color);
-        paint.opacity = 0.62 + Math.sin(now / 260) * 0.08;
+        paint.opacity = (poor ? 0.42 : 0.62) + Math.sin(now / 260) * 0.08;
       }
       // Gem sparks fly up and out from a new piece, and gather where one was taken away.
       bursts = bursts.filter(b => now - b.began < SPARK_MS);

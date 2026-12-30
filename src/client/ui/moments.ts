@@ -68,14 +68,15 @@ export const moments = {
   get own() { return waiting.some(m => !m.quiet) || (now_ !== null && !now_.moment.quiet); },
   get empty() { return !waiting.length && !now_; },
   clear() { waiting.length = 0; now_?.card.remove(); now_ = null; foeAt = -Infinity; },
-  /** Whether you are in a fight, or were a moment ago. */
-  inFight(game: Game, now: number): boolean {
+  /** Whether you are in a fight, or were a moment ago. won: for what the fight itself brought, which only waits until no enemy is left. */
+  inFight(game: Game, now: number, won = false): boolean {
     const { x, z } = game.position, fight = fightOf(game), near = fight.nearest(x, z, ANGRY, true);
     if (fight.isDown || (near && !(near === fight.boss && fight.boss.resting))) foeAt = now;
+    if (won) return foeAt === now || fight.hunted(game.you, x, z);
     return now - foeAt < CALMS || fight.fighting(now);
   },
   /** Whether something big would be in the way: in a fight, and while people time their blows at a tree or a rock. Finds teach recipes, so that is when their cards come. */
-  inTheWay(game: Game, now: number): boolean { return moments.inFight(game, now) || choppingOf(game).working || miningOf(game).working; },
+  inTheWay(game: Game, now: number, won = false): boolean { return moments.inFight(game, now, won) || choppingOf(game).working || miningOf(game).working; },
   /** Call it for every picture. covered: something else fills the screen. */
   frame(now: number, game: Game, covered: boolean) {
     const waits = moments.inTheWay(game, now) || covered;
