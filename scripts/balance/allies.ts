@@ -6,6 +6,7 @@ import { Party } from '../../src/client/allies/party';
 import type { Ally } from '../../src/client/allies/brain';
 import { FIRST_GROUP, placesFor, type GearStep, type Place, type Skill } from '../../src/client/allies/roles';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
+import * as ram from '../../src/rules/features/bosses/bellwether';
 import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
 import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
@@ -25,6 +26,9 @@ import { mean, random } from './camp-fight';
 import { PLANS } from './isle-plans';
 
 SPIRIT.on = true;
+// FIERCE=1 is the harder Tollstorm of the lab, and SET=squall.bolt=20,fierce.every=3 tries other numbers for it.
+for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [name, value] = part.split('='), [whose, key] = name!.split('.'); (ram as unknown as Record<string, Record<string, unknown>>)[whose!.toUpperCase()]![key!] = Number(value); }
+ram.useFierce(!!process.env.FIERCE);
 /** GEAR=first lets them go with a weapon and boots alone. */
 const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = islesLand();
@@ -34,6 +38,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
+  two: { places: [sword, healer], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
 type Foes = readonly (readonly [ImpKind, number])[];
 const MIXES: { readonly [name: string]: Foes } = { imps: [['imp', 3], ['imp', 2], ['imp', 2], ['cub', 2], ['hive', 2]], elites: [['oompaw', 3], ['fleecer', 3], ['mender', 2]], bellstilt: [['bellstilt', 3], ['totter', 3]], moletain: [['moletain', 3], ['netter', 2], ['imp', 2], ['imp', 2]] };
