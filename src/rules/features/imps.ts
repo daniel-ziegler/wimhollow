@@ -186,6 +186,8 @@ const TOUCH = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
+/** For a blow that drags an enemy somewhere (`drag`): what it is pushed to go one tile, before its slide is over, and how long one that is thrown instead is on its way, in milliseconds. */
+export const DRAG = { tile: 8, ms: 380 };
 /** How much of its speed an enemy that was hit keeps after a step. long: how long it slides, 1 as in the game. */
 const slides = (long: number) => Math.exp(-6.5 * STEP / Math.max(0.05, long));
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
@@ -325,12 +327,12 @@ export class Imps {
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
-      const { now, land } = this.adventure, goes = own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      const { now, land } = this.adventure, goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
         const { x, z, short } = endOf(land, from, angle, goes.tiles);
         imp.thrown = { ...goes, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
-      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
+      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, drag ? { ...blow, push: 0 } : blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
       return took;
     }

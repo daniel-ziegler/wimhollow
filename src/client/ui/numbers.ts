@@ -5,10 +5,10 @@ import { RING } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
-import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
+import { FIRE, grows, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
-import { GUARD, ownGrudge } from '../../rules/features/shield';
+import { ownGrudge } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 import { SPIRIT } from '../../rules/spirit';
 
@@ -75,10 +75,6 @@ export function numbersOf(piece: SlotBuild): Numbers {
     };
   }
   switch (item as ItemId) {
-    case 'acorn_shield': {
-      const extra = STRENGTH * power;
-      return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (fire ? burns(extra) : 0))], ...(lightning && { jumps: [jumps(extra)] }), ...(life && { heals: [grown], grows: grown }) };
-    }
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
     case 'leather_boots': case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }

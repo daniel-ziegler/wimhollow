@@ -7,7 +7,7 @@ import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
-import { calmDown, shieldNews } from './between';
+import { calmDown } from './between';
 import { boardWith, type Row } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { rankText, readRank } from './kinds/ranks';
@@ -17,7 +17,6 @@ import { ELEMENTS } from './build';
 import { SPIRIT } from '../spirit';
 import { forgetLast } from './gear';
 import { lay, liftPockets } from './patchwork';
-import { cleanSooner } from './shield';
 import { setLinked } from './first-energy';
 
 /** The name under which the page passes on all news to the playground's own screen. */
@@ -461,5 +460,4 @@ export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare:
   if (!begun.has(player)) { begun.add(player); forgetLast(adventure, player); }
   calmDown(player);
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
-  cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
 }

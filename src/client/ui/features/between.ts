@@ -4,7 +4,6 @@ import './between.css';
 import type { BetweenNews } from '../../../rules/features/between';
 import type { ChainNews } from '../../../rules/features/chains';
 import { ITEMS, WEAR_SLOTS } from '../../../rules/items';
-import { fightOf } from '../../fight';
 import { craftPage } from './craft-try';
 import { feelPage } from './feel-try';
 import { tryPage } from './between-try';
@@ -12,7 +11,7 @@ import type { StartScreen } from './screen';
 
 export const between: StartScreen = app => {
   if (!app.game.gear) return {};
-  const trying = TRY.includes('show=between') ? tryPage(app) : null, feel = TRY.includes('show=feel') ? feelPage(app) : null, craft = TRY.includes('show=craft') ? craftPage(app) : null, fight = fightOf(app.game);
+  const trying = TRY.includes('show=between') ? tryPage(app) : null, feel = TRY.includes('show=feel') ? feelPage(app) : null, craft = TRY.includes('show=craft') ? craftPage(app) : null;
   /** The slots left of the bar. */
   const slotAt = (slot: string) => document.querySelector<HTMLElement>(`#worn [data-wear="${slot}"]`);
   let lit: readonly string[] = [];
@@ -22,7 +21,6 @@ export const between: StartScreen = app => {
     news(news) {
       const m = news as BetweenNews | ChainNews;
       if ('lit' in m) { lit = m.lit; return; }
-      if ('shield' in m) { fight.shieldAgain = { until: performance.now() + m.shield, every: m.every }; return; }
       const { back, front, item } = 'chain' in m ? m.chain : m.moment;
       if (!back || !front) return;
       const a = slotAt(back)?.getBoundingClientRect(), b = slotAt(front)?.getBoundingClientRect();
