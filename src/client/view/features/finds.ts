@@ -4,7 +4,8 @@ import { noise } from '../../../rules/forest';
 import { clamp } from '../../../rules/numbers';
 import type { HideawayLook } from '../../../rules/hideaways';
 import { join, put } from '../shapes';
-import { petal, rings, soft, toward, tube, turned, type Tones } from '../soft';
+import { petal, rings, soft, toward, turned, type Tones } from '../soft';
+import { hollowLog, logAt, logPaint } from './hollow-log';
 import { OWN_LOOKS, settled } from './hideaway-shapes';
 import type { FeatureView } from './scene';
 
@@ -13,7 +14,7 @@ const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Toward the camera. */
 const FRONT = 0.733, BIG = 1.35;
 const LEAF: Tones = [0x2f7446, 0x4a9a54, 0x7cba62], PINK: Tones = [0xb0416f, 0xe0709a, 0xf6aebf], ROSE: Tones = [0x9c3563, 0xd05c8c, 0xee9bb4], GOLD: Tones = [0xb87a28, 0xe8ae48, 0xfadb8c];
-const BARK: Tones = [0x5a3a2c, 0x8a5d42, 0xb08562], WOOD: Tones = [0xa87a50, 0xd6aa76, 0xecd0a0], DARK: Tones = [0x2a1c24, 0x3a2830, 0x46323a], MOSS = new THREE.Color(0x6f9a4e), CAP: Tones = [0x6a3f86, 0x9a66b4, 0xc79ad6], GILLS: Tones = [0xa58aa8, 0xd2bcd0, 0xeadde6], DOT = new THREE.Color(0xf0dcea);
+const DARK: Tones = [0x2a1c24, 0x3a2830, 0x46323a], CAP: Tones = [0x6a3f86, 0x9a66b4, 0xc79ad6], GILLS: Tones = [0xa58aa8, 0xd2bcd0, 0xeadde6], DOT = new THREE.Color(0xf0dcea);
 
 /** Petals around a middle, `lean` out from upright. */
 const whorl = (many: number, lean: number, from: number, out: number, shape: Parameters<typeof petal>[0], tones: Tones, tip?: number): Shape[] => Array.from({ length: many }, (_, i) => {
@@ -38,24 +39,6 @@ function bud(open: boolean): Shape[] {
   });
   return [...leaves, put(body, [0, 0, 0], [0.16, 0, -0.1])];
 }
-/** Lies across the view, with one end open to the camera. */
-function log(open: boolean): Shape[] {
-  const long = 1.5, wide = 0.42, rough = (x: number, a: number) => 1 + 0.16 * (noise(Math.cos(a) * 2 + 9, Math.sin(a) * 2 + x * 1.5, 981) - 0.5) + 0.05 * Math.sin(a * 9 + x * 2);
-  const paint = (c: Parameters<NonNullable<Parameters<typeof soft>[2]>>[0]) => { const m = clamp(1.6 * (c.n.y - 0.35) + 1.5 * (noise(c.p.x * 4 + 30, c.p.z * 4 + 30, 982) - 0.45)); if (m > 0.2) toward(c, MOSS, Math.min(0.85, m * 1.3)); };
-  // Along z: out over the bark, around the worn rim, and back into the dark.
-  const bark = soft(rings(24, 34, (t, a) => { const z = -long / 2 + t * long, end = Math.min(1, t * 9 + 0.35), r = wide * end * rough(z, a); return V(-Math.cos(a) * r, wide * 0.86 + Math.sin(a) * r, z + (t > 0.9 ? 0.09 * Math.sin(a * 3 + 1) + 0.05 * Math.sin(a * 7) : 0)); }), BARK, paint);
-  const ring = (from: number, to: number, z: number, tones: Tones) => soft(rings(3, 34, (t, a) => { const r = wide * (from + (to - from) * t) * rough(long / 2, a); return V(-Math.cos(a) * r, wide * 0.86 + Math.sin(a) * r, long / 2 + z + 0.09 * Math.sin(a * 3 + 1) * (r / wide) + 0.05 * Math.sin(a * 7) * (r / wide)); }), tones);
-  const all = [bark, ring(1.0, 0.74, 0.02, WOOD), ring(0.76, 0, 0.025, DARK), soft(tube([[0.1, wide * 1.6, -0.25], [0.22, wide * 2.25, -0.3], [0.16, wide * 2.75, -0.42]], t => 0.085 * (1 - 0.5 * t)), BARK)];
-  for (const [x, z, a, big] of [[0.4, 0.35, 0.8, 1], [-0.42, 0.1, -1.1, 0.9], [0.42, -0.4, 1.6, 1.1], [-0.36, 0.62, -0.5, 0.8]] as const) for (const bow of [-0.5, 0, 0.5]) all.push(put(soft(petal({ long: 0.34 * big, wide: 0.075, bend: 0.5 }), LEAF), [x, 0, z], [0.35, a + bow, 0]));
-  // Something stuffed it with leaves, and an acorn and berries look out.
-  if (!open) {
-    const at = (x: number, y: number, z = 0.1) => [x, wide * 0.86 + y, long / 2 + z] as const;
-    for (const [i, [x, y, turn]] of ([[-0.16, -0.12, 1.9], [0.15, -0.13, -1.7], [0, -0.02, 0.4], [-0.12, 0.12, 0.9], [0.14, 0.1, -0.8], [0.02, -0.2, 3]] as const).entries()) all.push(put(soft(petal({ long: 0.3, wide: 0.19, bend: 0.4, cup: 0.1 }), i % 2 ? LEAF : [0x8a5a24, 0xcf9140, 0xeec06c]), [...at(x, y, 0.05)], [0.5, 0, turn]));
-    all.push(put(soft(turned([[0, -0.13], [0.09, -0.07], [0.1, 0.03], [0, 0.07]]), GOLD), [...at(0.03, -0.02, 0.17)], [0.5, 0, 0.5]), put(soft(turned([[0, 0.12], [0.1, 0.08], [0.125, 0.02], [0.02, 0.01]]), BARK), [...at(0.03, -0.02, 0.17)], [0.5, 0, 0.5]));
-    for (const [x, y] of [[-0.13, -0.06], [-0.18, 0.02], [-0.09, 0.03]] as const) all.push(put(soft(new THREE.SphereGeometry(0.055, 12, 9), ROSE), [...at(x, y, 0.16)]));
-  }
-  return all.map(s => put(s, [0, -0.04, 0], [0, FRONT + 0.55, 0]));
-}
 /** A mushroom's cap that fell off, over something. Afterwards it lies on its back. */
 function cap(open: boolean): Shape[] {
   const wide = 0.62, top = soft(turned([[0, 0.5], [0.3, 0.46], [0.54, 0.3], [wide, 0.1], [0.6, 0.02], [0.5, 0.04]], 20, 34), CAP, c => {
@@ -72,9 +55,15 @@ function cap(open: boolean): Shape[] {
   ].map(s => put(s, [0, 0, 0], [0, FRONT, 0])), ...tufts];
 }
 
-const DRAWN = { bud, log, cap, ...Object.fromEntries(OWN_LOOKS.map(look => [look, (open: boolean) => settled(look, open).map(s => put(s, [0, 0, 0], [0, FRONT, 0]))])) } as Record<HideawayLook, (open: boolean) => Shape[]>;
+const DRAWN = { bud, cap, ...Object.fromEntries(OWN_LOOKS.map(look => [look, (open: boolean) => settled(look, open).map(s => put(s, [0, 0, 0], [0, FRONT, 0]))])) } as Record<Exclude<HideawayLook, 'log'>, (open: boolean) => Shape[]>;
 export const finds = {
   shapes: {
-    hideaway: { look: ({ look, open }) => (Object.hasOwn(DRAWN, String(look)) ? `${String(look)}${open ? ' open' : ''}` : null), draw: look => { const [kind, open] = look.split(' '); return { solid: join(DRAWN[kind as HideawayLook](open === 'open')).scale(BIG, BIG, BIG) }; } },
+    hideaway: {
+      look: ({ look, open }, at) => (look === 'log' ? `log${logAt(at)}${open ? ' open' : ''}` : Object.hasOwn(DRAWN, String(look)) ? `${String(look)}${open ? ' open' : ''}` : null),
+      draw: word => {
+        const [kind, state] = word.split(' '), open = state === 'open';
+        return kind!.startsWith('log') ? { solid: hollowLog(Number(kind!.slice(3)), open), paint: logPaint } : { solid: join(DRAWN[kind as keyof typeof DRAWN](open)).scale(BIG, BIG, BIG) };
+      },
+    },
   },
 } satisfies FeatureView;
