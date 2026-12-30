@@ -31,14 +31,14 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   }
   const shapes: readonly (PullShape | undefined)[] = PULL_SHAPES[weapon] ?? [];
   const hits = base.map((cut, i) => {
-    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked, aimed = !clocked && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked && !cut.hurls, aimed = !clocked && !cut.hurls && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
       wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull, begins: shapes[i]?.before ?? 0, fades: shapes[i]?.after ?? 0, aside: shapes[i]?.aside ?? 0,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
       behind: degrees(cut.blade[0].yaw), past: degrees(cut.blade[1].yaw), up: Math.round(cut.blade[0].elev / RAD), end: Math.round(cut.blade[1].elev / RAD), reach: 1,
     };
     const words: { [K in keyof typeof values]?: Words } = {
-      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], ...((nth < 0 || nth === more.length - 1) && { after: ['Until the next hit, ms', 0, 1000] as Words }), reach: ['Arm stretched out', 0.5, 2] }), stop: ['Slowdown on this hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
+      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], ...((nth < 0 || nth === more.length - 1) && { after: ['Until the next hit, ms', 0, 1000] as Words }), ...(!cut.hurls && { reach: ['Arm stretched out', 0.5, 2] as Words }) }), stop: ['Slowdown on this hit, ms', 0, 300], ...(!cut.hurls && { holds: ['Holds the end, ms', 0, 500] as Words }), strong: ['Weight: trail, shake and dust', 0, 4],
       push: ['Pushes enemies away', 0, 12], ...((nth < 0 || rule.pull > 0) && { pull: ['Pulls you along, tiles', 0, 2] }),
       ...(shapes[i] && { begins: ['Pull begins before the hit, ms', 10, 500], fades: ['Pull runs out after the hit, ms', 10, 600], aside: ['Pull to the side of the swing', -1, 1] }),
       ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
