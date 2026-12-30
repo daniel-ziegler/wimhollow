@@ -1,13 +1,14 @@
 // Attacks made of an element. Each shape is drawn by a skin, and the game's living fire burns, crackles or drifts along with it.
 import * as THREE from 'three';
 import { Field } from './field';
+import { some } from '../view/flames';
 import { ARC, ZAP } from './arc';
 import { Bolt, type End } from './bolt';
 import { Shell, Sign } from './guard';
 import { Block, Crystal } from './ice';
 import { Grass } from './grass';
 import { MoonBeam, type Shine } from './moon';
-import { ALL, few, hex, LIFE, LOOK, type Element, type Stuff } from './look';
+import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
 import { Ribbon } from './vine';
@@ -333,6 +334,24 @@ export class Effects {
       if (burns(e) && to > 0.9) this.field.strip(part => { const a = part * 6.283, on = Math.max(0.05, r - w * 0.6); return { x: x + Math.sin(a) * on, z: z + Math.cos(a) * on }; }, 6.283 * r, 0, 1, () => 0.9 * (1 - q), 0.1, q < 0.6 ? seconds : 0);
       if (q < 0.75 && to > 0.9) for (let k = 1; k > 0; k--) { const a = Math.random() * 6.283, ex = x + Math.sin(a) * (r - w * 0.4), ez = z + Math.cos(a) * (r - w * 0.4); this.shed(e, ex, 0.3, ez, a, 6, seconds); }
     }, this.drop(s));
+  }
+  /** A front of the element that rolls over the ground, wherever `now` says it is, until that says null. at: a place on it, from -1 to 1 along it and so many tiles behind. Shadow is drawn here, and so are the leaves that wind takes along. For all others this is only their light and what the land does. */
+  surge(e: Element | null, now: () => { at: (u: number, behind?: number) => Spot; dir: number; speed: number; wide: number } | null, life: number, { tall = 1, deep = 1, much = 1 }: { tall?: number; deep?: number; much?: number } = {}) {
+    let was: Spot | null = null, even = Math.random();
+    if (e === 'wind') { // Leaves go along with it, each a little behind the front.
+      const last: { x: number; z: number }[] = [], n = Math.round(14 * tall), first = now(), dir = first?.dir ?? 0;
+      this.carried(e, n / LOOSE.wind * 0.45, life - 60, 0.17, (i, age) => { const f = now(); if (f) last[i] = f.at(Math.sin(i * 2.4) * 0.85, (0.1 + 0.8 * ((i * 0.618) % 1)) * Math.min(1, age / 150)); return { ...(last[i] ?? { x: 0, z: 0 }), dir }; });
+    }
+    this.add(life, (_, _age, seconds) => {
+      const front = now(); if (!front) return; const { at, dir, speed, wide } = front, middle = at(0);
+      if (was) this.land?.pass(e, was, middle, wide * 0.95, 0.9); was = middle;
+      if (e) for (const u of [-0.6, 0, 0.6]) this.field.glow({ ...at(u, 0.3), y: 0.3 }, 0.5 * Math.min(1.3, tall));
+      // Its foot runs along with the front. The tongues above are left behind and curl up, as smoke does behind something fast.
+      if (e === 'shadow') for (let n = some(14 * wide * much * seconds); n > 0; n--) {
+        even = (even + 0.618034) % 1; const u = even * 1.9 - 0.95, full = Math.sqrt(1 - u * u), back = Math.random() ** 1.6, p = at(u, 0.1 + back * 0.5 * deep * full), go = speed * (0.8 - 0.62 * back);
+        this.field.jet({ x: p.x, y: 0.1 + 0.2 * tall * back * full, z: p.z }, Math.sin(dir) * go, 0.4 + 2.2 * back * tall, Math.cos(dir) * go, (0.92 - 0.3 * back) * Math.sqrt(tall), 0.55);
+      }
+    });
   }
   /** Something that stands on the ground, or on whoever `who` follows. It can move `go` tiles while it lasts. */
   mark(e: Element, x: number, y: number, z: number, size: number, life: number, wait = 0, who?: () => Spot, go?: Spot, lean?: number) {
