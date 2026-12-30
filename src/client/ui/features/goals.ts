@@ -9,8 +9,11 @@ import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
 import { goalsOf, hearGoals, type Goal } from '../../goals';
-import { isRecipeId, itemInfo, RECIPES } from '../../../rules/items';
+import { isDishId } from '../../../rules/dishes';
+import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
+import { cookbook } from '../cooking-page';
 import { handOver } from './bag';
+import { canSew } from '../../sewing';
 import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
@@ -42,14 +45,20 @@ export const goals: StartScreen = app => {
   /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
-    const pressed = (e.target as Element).closest<HTMLElement>('button'), recipe = pressed?.dataset.recipe;
+    const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
     if (!pressed) return;
     if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
+    if (isDishId(dish)) { pressed.blur(); handOver.showDish(dish); return; }
+    if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
+    // A finger's tap shows the card by itself (ui/tip.ts), and a mouse shows it already by pointing. A click brings it back, because the press took it away.
+    if (tip) { if ((e as PointerEvent).pointerType !== 'touch') handOver.showCard(pressed); if (e.detail !== 0) pressed.blur(); return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
     draw(performance.now());
   });
+  // A link without an address does nothing with the keyboard by itself.
+  box.addEventListener('keydown', e => { const on = (e.target as Element).closest('a'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
   box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul>`;
   const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!;
   let told: GoalsNews = NOTHING_TOLD;
@@ -124,9 +133,30 @@ export const goals: StartScreen = app => {
     const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
     if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
   }
+  /** What a name in a goal opens: the recipe of what it asks people to craft, a dish in the recipe book, the patchwork, or the card of any other item. Null where there is nothing to open. */
+  function opens(what: ItemId | 'patchwork', { crafts = [] }: Goal): string | null {
+    if (what === 'patchwork') return canSew(game) ? 'data-board title="Open your patchwork"' : null;
+    const recipe = crafts.find(id => RECIPES[id].makes === what);
+    if (recipe) return `data-recipe="${recipe}" title="Open its recipe"`;
+    if (isDishId(what) && cookbook.has) return `data-dish="${what}" title="Open it in the recipe book"`;
+    return game.gear ? `data-tip="${what}" data-at="goal-${what}"` : null;
+  }
+  /** The text of a goal, with a link for each name in it that opens something. No button, because a browser never breaks one over two lines like the words around it, which made the box taller. Longer names come first, because the name of a dish may have a plant's in it. */
+  function linked(goal: Goal): string {
+    const { text, crafts = [], names = {} } = goal, low = text.toLowerCase(), found: { from: number; to: number; does: string }[] = [];
+    const all = [...Object.entries(names), ...crafts.map(id => [itemInfo(RECIPES[id].makes).name, RECIPES[id].makes] as const)].sort(([a], [b]) => b.length - a.length);
+    for (const [words, what] of all) {
+      const does = opens(what, goal), isTaken = (at: number) => found.some(({ from, to }) => at < to && at + words.length > from);
+      let from = low.indexOf(words.toLowerCase());
+      while (from >= 0 && isTaken(from)) from = low.indexOf(words.toLowerCase(), from + 1);
+      if (does && from >= 0) found.push({ from, to: from + words.length, does });
+    }
+    return found.sort((a, b) => b.from - a.from).reduce((all, { from, to, does }) => `${all.slice(0, from)}<a role="button" tabindex="0" ${does}>${all.slice(from, to)}</a>${all.slice(to)}`, text);
+  }
   /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
-  function write({ li, goal: { text, count, crafts }, lit, done, going }: Row) {
-    const is = done !== null, words = is ? text : (crafts ?? []).reduce((all, id) => { const { name } = itemInfo(RECIPES[id].makes); return all.replace(name, `<button type="button" data-recipe="${id}" title="Open its recipe">${name}</button>`); }, text);
+  function write({ li, goal, lit, done, going }: Row) {
+    const { text, count } = goal;
+    const is = done !== null, words = is ? text : linked(goal);
     const html = `<i>${is ? TICK : ''}</i><span><u>${words}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
