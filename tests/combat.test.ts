@@ -80,7 +80,7 @@ describe('punches', () => {
     expect(foe.hp).toBe(IMP.hp);
     m.run(1000);
     foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
-    m.punch(ada, foe);
+    m.punch(ada, foe); m.run(150);
     expect(foe.hp).toBe(IMP.hp - FIST);
     expect(m.news('hit', ada)).toEqual(m.news('hit', ben));
     expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: IMP.hp - FIST }]);
@@ -99,8 +99,8 @@ describe('punches', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 1, MID);
     m.run(100);
     const seen = m.now;
-    // It leaps away, and the news of that hasn't reached Ada.
-    foe.x += 2.5; m.run(100);
+    // It leaps away right after her fist landed, and the news of that hasn't reached Ada.
+    m.run(WEAPONS.fists.moves[0].contact + 50); foe.x += 2.5; m.run(100);
     m.punch(ada, { x: MID + 1, z: MID }, seen);
     expect(foe.hp).toBe(IMP.hp - FIST);
     foe.x = MID + 6; m.run(1000); foe.x = MID + 6;

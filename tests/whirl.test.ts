@@ -2,7 +2,8 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { spawnFoe } from '../src/rules/features/combat';
+import { spawnFoe, zap } from '../src/rules/features/combat';
+import { TOPS } from '../src/rules/features/kinds/lighter';
 import type { Scenery, WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -28,3 +29,33 @@ it('bounces off a tree and never goes through it', () => {
   expect(bounced).toBeGreaterThan(0); expect(nearest).toBeGreaterThan(0.4);
 });
 
+
+it('is thrown just as far by every hit, whatever it is doing, and only flinches at the first hits of a beam', () => {
+  const far = (state: 'chase' | 'wind' | 'rush' | 'tired', push: number, soft = false) => {
+    const f = field(), ada = f.join(MID, MID), top = f.top(MID, MID + 2);
+    f.run(0.7); top.hp = 500; top.target = ada.id;
+    Object.assign(top, { x: MID, z: MID + 2, vx: 0, vz: 0, state, since: f.now(), dir: Math.PI }); top.trail.length = 0; top.trail.push({ at: f.now(), x: MID, z: MID + 2 });
+    Object.assign(top.memory, { way: Math.PI, sway: 0, even: 0, back: 0, hit: 0, clock: f.now(), bounces: 0 });
+    zap(f.adventure, ada, top, 0, { damage: 1, stagger: 0, push, soft });
+    let most = 0;
+    f.run(push > 2.9 ? 0.5 : 0.35, () => { most = Math.max(most, top.z - MID - 2); });
+    return most;
+  };
+  for (const state of ['chase', 'wind', 'rush', 'tired'] as const) {
+    expect(far(state, 1), state).toBeCloseTo(TOPS.back, 1);
+    expect(far(state, 5), state).toBeCloseTo(TOPS.flies, 1);
+    expect(far(state, 0, true), state).toBeLessThan(0.3);
+  }
+});
+
+it('knocked into others, it harms nobody and stuns them and itself for a moment', () => {
+  const f = field(), ada = f.join(MID, MID), top = f.top(MID, MID + 1.5), imps = [2.6, 3.9].map(d => spawnFoe(f.adventure, 'imp', MID, MID + d)!);
+  f.run(0.7);
+  for (const [i, imp] of [top, ...imps].entries()) Object.assign(imp, { x: MID, z: MID + [1.5, 2.6, 3.9][i]!, vx: 0, vz: 0 });
+  const health = imps.map(i => i.hp), stunned = new Set<number>(); top.hp = 500; top.target = ada.id;
+  zap(f.adventure, ada, top, 0, { damage: 1, stagger: 0, push: 5 });
+  f.run(1.2, () => { for (const imp of [top, ...imps]) if (imp.state === 'stunned') stunned.add(imp.id); });
+  expect([...stunned].sort()).toEqual([top, ...imps].map(i => i.id).sort());
+  expect(imps.map(i => i.hp)).toEqual(health);
+  expect([top, ...imps].some(i => i.state === 'stunned')).toBe(false);
+});
