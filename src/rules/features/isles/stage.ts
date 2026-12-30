@@ -12,6 +12,7 @@ import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeIm
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
+import { DREAD } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
@@ -35,6 +36,14 @@ export interface Camp {
 }
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
 const DANGER = 0.4;
+/** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
+    before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
+const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
+  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 1, pier: 1, ring: 0, lair: 0, town: 0 },
+};
+/** The same on top, for whoever tries them in the lab. */
+export const TRIED = { ranks: 0 };
 const STRONG = TIER_IDS.indexOf('elite');
 /** Bosses of a camp take this part of their health from what the camp itself does, and all others that. */
 const TAKES = { strong: 0.12, small: 0.5 } as const;
@@ -131,7 +140,7 @@ export class Stage {
   }
   /** One more for a squad. goal: where it walks as long as nobody hits it. */
   foe(squad: Squad, [kind, tier, right, up]: Who, { goal, lasts = 1 }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
-    const { adventure } = this, want = this.at(right, up), rank = rankOf(tier);
+    const { adventure } = this, want = this.at(right, up), rank = Math.max(0, rankOf(tier) + HIGHER[DREAD.on ? 'scary' : 'plain'][this.id] + TRIED.ranks);
     for (let i = 0; i < 40; i++) {
       const out = Math.sqrt(i) * 0.4, x = want.x + Math.sin(i * 2.4) * out, z = want.z + Math.cos(i * 2.4) * out, imp = spawnFoe(adventure, kind, x, z, goal ? { goal, reach: 0 } : null, rank, lastsAt(kind, DANGER, rank) * lasts);
       if (!imp) continue;

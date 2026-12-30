@@ -2,7 +2,8 @@
 // computer players walk from home to home of it, always to the one that gives the most for the time, and wait where nothing has come back yet.
 // Nobody goes into a fight with less health than it usually takes: they rest first, as fast as HERO in combat.ts heals who is out of a fight. They have no food and heal in no other way.
 // The fights are real ones on open grass (camp-fight.ts) and the ways are straight lines and a bit, so compare the numbers with each other and not with people.
-// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds.
+// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds. SCARY=1 measures it with the Elites of kinds/dread.ts.
+import { useDread } from '../../src/rules/features/kinds/dread';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
@@ -13,7 +14,6 @@ import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
 import { STRONGHOLD } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
-import { dangerOf } from '../../src/rules/features/tier-spread';
 import { silkOf } from '../../src/rules/features/silk';
 import { dangerOf, ranksFor } from '../../src/rules/features/tier-spread';
 import { LANDS, WORLDS } from '../../src/rules/lands';
@@ -41,6 +41,7 @@ function lasts(foes: readonly Foe[], people: number) {
 const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 
 type Row = { perMinute: number; /** For each person, counted in Pale silk. */ silk: number; rare: number; /** Beaten a day. */ strongs: number; hurt: number; round: number; at: Den; homes: number };
+useDread(process.env.SCARY === '1');
 for (let seed = 1; seed <= SEEDS; seed++) {
   let now = 1e12;
   const luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);

@@ -358,7 +358,7 @@ export class Alone {
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'supplies' in m.ask) { if (this.adventure) stationSupplies(this.adventure, you); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'lucky' in m.ask) { if (this.adventure) stationLuck(this.adventure, m.ask.lucky); }
-        else if (CAMPS && m.t === 'ask' && m.feature === 'testing' && isIsle(m.ask.isle)) { if (this.adventure) enter(this.adventure, m.ask.isle); }
+        else if (CAMPS && m.t === 'ask' && m.feature === 'testing' && isIsle(m.ask.isle)) { if (this.adventure) enter(this.adventure, m.ask.isle, Number(m.ask.ranks)); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'next') { if (this.adventure) tellHunt(this.adventure); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'strong') { if (this.adventure) toStronghold(this.adventure); }
         else if (HUNT && m.t === 'ask' && m.feature === 'testing' && m.ask.hunt === 'night') { if (this.adventure) nightFalls(this.adventure); }

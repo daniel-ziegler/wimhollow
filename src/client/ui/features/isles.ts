@@ -16,6 +16,9 @@ const HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
 const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.slice(ENTRY.length) : ''; return isIsle(id) ? id : null; };
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
+/** How strong the enemies are, next to what the camp is meant to have: so many ranks higher. */
+const STRENGTHS: readonly (readonly [number, string, string])[] = [[-1, 'Easier', 'Everyone is one rank lower'], [0, 'Planned', 'How the camp is meant to be'], [1, 'Harder', 'Everyone is one rank higher'], [2, 'Hardest', 'Everyone is two ranks higher']];
+
 /** What the overview shows of the wider ones. */
 const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
 
@@ -25,6 +28,7 @@ export const isles: StartScreen = app => {
   let now: IsleId = [/isle=(\w+)/.exec(TRY)?.[1]].find(isIsle) ?? 'watch', seen = false, began = performance.now(), took: number | null = null, state: Extract<IsleNews, { t: 'state' }> | null = null;
   const panel = make('div', 'isles-try'), box = make('details'), name = make('summary'), line = make('p'), facts = make('p', 'facts'), says = make('p', 'says'), row = make('div', 'row'), all = make('div', 'all'), picks = new Map<IsleId, HTMLButtonElement>();
   panel.id = 'isles-try'; box.open = !small;
+  let ranks = Math.max(-2, Math.min(3, Math.round(Number(query.get('ranks'))) || 0));
   const button = (text: string, act: () => void) => { const b = make('button', '', text); b.type = 'button'; b.addEventListener('click', () => { act(); b.blur(); }); return b; };
   const group = alliesTry(groupOf(query.get('party')), (party, dresses) => { bring(party, dresses); go(now, false); }), bring = (party: Group | null, dress: boolean) => app.ask('testing', { party: party && groupText(party), dress: dress || !party });
   const tell = () => {
@@ -39,7 +43,7 @@ export const isles: StartScreen = app => {
   function go(id: IsleId, asks = true) {
     if (seen) { seen = false; overlook(); }
     now = id; began = performance.now(); took = null; state = null;
-    app.ask('testing', { isle: id }); tell();
+    app.ask('testing', { isle: id, ranks }); tell();
     if (asks) askAbout({ id: ENTRY + id, says: CAMPS[id].name });
     if (small) box.open = false;
   }
@@ -49,10 +53,13 @@ export const isles: StartScreen = app => {
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
   ISLE_IDS.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
   row.append(button('Start over', () => go(now, false)), whole); all.prepend(back); all.append(next);
+  const strong = make('div', 'picks'), levels = STRENGTHS.map(([by, text, title]) => { const b = button(text, () => { ranks = by; press(); go(now, false); }); b.title = title; return { by, b }; });
+  const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };
+  strong.append(make('b', 'strength', 'How strong the enemies are'), ...levels.map(l => l.b)); press();
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
-  if (small) { box.append(name, all, row, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(says, all, row, group.element, box); } side().append(panel);
+  if (small) { box.append(name, all, row, strong, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(says, all, row, strong, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };
-  describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
+  describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();
   let started = false;
   // Once more when people can see it, so that its clock is right.
