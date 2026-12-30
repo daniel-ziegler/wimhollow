@@ -62,7 +62,7 @@ export function craftPage(app: App) {
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ empty: true }); asks({ give: readBag(f.bag) }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
+    asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); app.say(f.line); clearView(); mark(); opens(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -154,6 +154,7 @@ export function craftPage(app: App) {
         if (stage !== 3) know(stage);
         // A test link fills the bag before anyone arrives. A page made with `npm run try` does it here.
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
+        if (about?.book) asks({ book: true });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
