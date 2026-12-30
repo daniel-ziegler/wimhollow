@@ -26,11 +26,11 @@ import './trader.css';
 const MEETS = ['Oh, another being.', 'I’m Ondalo. I was born of a flower some years back.', 'I wander the world collecting trinkets. Come see them.'];
 /** Before the last of those, once for everyone, also for whoever has met it before: Becca wants people to know that its waystone works from the start. */
 const STONE_WORKS = () => `See the waystone over there? It’s already awake. ${hands.touch ? 'Open your map and tap it' : 'Press M and click it on your map'}, and you can always come back here.`;
-const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', deeper_backpack: 'Nine more spaces for everything you carry.' };
+export const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', deeper_backpack: 'Nine more spaces for everything you carry.' };
 /** Why it wants the rarest thing in a price. */
 const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.' };
 const NTH = ['first', 'second', 'third'];
-const TEACHES: Readonly<Record<Lesson, string>> = { spirit_lamp: 'A lamp from the old city, to build at a workbench. Its light reaches far, and enemies do not spawn where it falls.' };
+export const TEACHES: Readonly<Record<Lesson, string>> = { spirit_lamp: 'A lamp from the old city, to build at a workbench. Its light reaches far, and enemies do not spawn where it falls.' };
 /** What it says once you have it. */
 const YOURS: Readonly<Record<Ware, string>> = { get homeward_button() { return hands.touch ? 'Yours. Tap it beside your bag to go home.' : 'Yours. Press H to go home.'; }, deeper_backpack: 'All three are yours. Your bag can’t get any deeper.' };
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
@@ -52,7 +52,7 @@ const GIVES_MS = speaksFor(GIFT), HANDS_MS = 1500;
 /** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
-const STONE = '<svg viewBox="-13 -13 26 26" aria-hidden="true" stroke="#1d1830" stroke-width="1.4" stroke-linejoin="round"><path d="M-3 9.5Q-11 7 -10.5 -1Q-10 -8 -4.5 -11Q-6.5 -5 -5.5 0Q-4.5 4 0 5.5Q4.5 4 5.5 0Q6.5 -5 4.5 -11Q10 -8 10.5 -1Q11 7 3 9.5Z" fill="#c9bda6"/><path d="M0 -8.5 3.8 -2.6 0 3.4-3.8 -2.6Z" fill="#5cb8ff"/><path d="M0 -8.5 3.8 -2.6 0 -1.4Z" fill="#e4f6ff" stroke="none"/></svg>';
+export const STONE = '<svg viewBox="-13 -13 26 26" aria-hidden="true" stroke="#1d1830" stroke-width="1.4" stroke-linejoin="round"><path d="M-3 9.5Q-11 7 -10.5 -1Q-10 -8 -4.5 -11Q-6.5 -5 -5.5 0Q-4.5 4 0 5.5Q4.5 4 5.5 0Q6.5 -5 4.5 -11Q10 -8 10.5 -1Q11 7 3 9.5Z" fill="#c9bda6"/><path d="M0 -8.5 3.8 -2.6 0 3.4-3.8 -2.6Z" fill="#5cb8ff"/><path d="M0 -8.5 3.8 -2.6 0 -1.4Z" fill="#e4f6ff" stroke="none"/></svg>';
 const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 
 export const trader: StartScreen = app => {

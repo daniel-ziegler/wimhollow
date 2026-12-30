@@ -8,11 +8,14 @@ import { drawnIn } from '../drawn';
 import { kept } from '../pane';
 import { picture } from '../pictures';
 import { side, type StartScreen } from './screen';
+import { nextPatch } from './next-patch';
+import { wishList } from './wanted';
 import './builds.css';
 
 const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 
-export const builds: StartScreen = ({ game }) => {
+export const builds: StartScreen = app => {
+  const { game } = app, wishes = wishList(app), choice = nextPatch(app);
   const page = document.createElement('section'), way = document.createElement('button');
   page.id = 'builds'; page.hidden = true; page.setAttribute('role', 'dialog'); page.setAttribute('aria-label', 'Builds');
   page.innerHTML = `<button type="button" class="shut" aria-label="Close">${CROSS}</button><div class="in"></div>`;
@@ -34,7 +37,8 @@ export const builds: StartScreen = ({ game }) => {
     return `<h3>${build.name}</h3><p class="gets">${build.gets}</p>${follow}${rows}${more}${all ? '<p class="more">You have every piece of it.</p>' : ''}`;
   };
   const draw = () => {
-    way.hidden = !buildsNow.on; if (!buildsNow.on) page.hidden = true;
+    const on = buildsNow.on && !buildsNow.wishes && !buildsNow.choice;
+    way.hidden = !on; if (!on) page.hidden = true;
     if (!page.hidden) body.draw(['<h2>Builds</h2>', ...(BUILDS as readonly Build[]).map(build => `<div>${card(build)}</div>`)]);
   };
   const open = (is: boolean) => { page.hidden = !is; way.setAttribute('aria-expanded', String(is)); draw(); };
@@ -47,9 +51,9 @@ export const builds: StartScreen = ({ game }) => {
     (document.activeElement as HTMLElement | null)?.blur();
   });
   return {
-    welcome() { buildsNow.on = false; buildsNow.dark.clear(); draw(); },
-    changed: draw,
-    news(news) { const was = buildsNow.on; hearBuilds(news as BuildsNews); if (!was) draw(); },
-    key(code) { if (page.hidden || code !== 'Escape') return false; open(false); return true; },
+    welcome() { buildsNow.on = false; buildsNow.dark.clear(); buildsNow.choice = false; draw(); wishes.draw(); choice.draw(); },
+    changed() { draw(); wishes.changed(); choice.draw(); },
+    news(news) { const was = buildsNow.on; hearBuilds(news as BuildsNews); if (!was) draw(); wishes.heard(); choice.heard(news as BuildsNews); if ('work' in (news as BuildsNews)) draw(); },
+    key(code) { if (wishes.key(code) || choice.key(code)) return true; if (page.hidden || code !== 'Escape') return false; open(false); return true; },
   };
 };

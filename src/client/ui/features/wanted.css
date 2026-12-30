@@ -1,0 +1,55 @@
+/* The page of the wish list and what to want next, in the look of Ondalo's wares and the page of builds. */
+#side #wishes-way { display: flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem 0 .5rem; border: 3px solid #1d1830; border-radius: 1.4rem; background: #d9ae78; color: #1d1830; font: 600 1.05rem/1 Fredoka, sans-serif; cursor: pointer; }
+#side #wishes-way[hidden] { display: none; }
+#wishes-way img { width: 2rem; height: 2rem; object-fit: contain; }
+:is(#wishes, #wish-next) { --ink: #1d1830; position: fixed; z-index: 3; box-sizing: border-box; border: 3px solid var(--ink); background: #d9ae78; color: var(--ink); }
+:is(#wishes, #wish-next)[hidden] { display: none; }
+:is(#wishes, #wish-next) :is(h2, h3, p, ul) { margin: 0; padding: 0; list-style: none; }
+:is(#wishes, #wish-next) .art { display: grid; place-items: center; box-sizing: border-box; width: 3.8rem; height: 3.8rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: #2f7f83; }
+:is(#wishes, #wish-next) .art :is(img, svg) { width: 3rem; height: 3rem; object-fit: contain; }
+#wishes { left: max(3vw, 1rem); top: 46%; translate: 0 -50%; width: min(29rem, 44vw); max-height: calc(100dvh - 9rem); display: flex; padding: .8rem; border-radius: 2.2rem; }
+#wishes .in { flex: 1; min-width: 0; box-sizing: border-box; overflow: auto; scrollbar-width: none; padding: .9rem .8rem 1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #1f5768; }
+#wishes h2 { text-align: center; font: 600 1.6rem/1.15 Fredoka, sans-serif; color: #fbf3dc; }
+#wishes h3 { margin: 1rem 0 .1rem; text-align: center; font: 600 1.1rem/1.1 Fredoka, sans-serif; color: #8fd8c4; }
+#wishes .note { padding: .2rem .6rem; text-align: center; color: #cdeee4; }
+#wishes .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-top: .6rem; }
+#wishes article { padding: .5rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
+#wishes article.on { box-shadow: 0 0 0 3px #ffdf86; }
+#wishes .head { width: 100%; min-height: 0; display: grid; grid-template-columns: 3.8rem 1fr; gap: .8rem; align-items: center; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+#wishes .what { display: grid; gap: .1rem; }
+#wishes .what b { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .2rem .5rem; font: 600 1.15rem/1.15 Fredoka, sans-serif; }
+#wishes .what > span { color: #6b4a34; line-height: 1.25; }
+#wishes .what small { color: #6b4a34; font: 500 .9rem/1 Fredoka, sans-serif; }
+#wishes .what em { padding: .15rem .55rem; border-radius: 1rem; background: #2f6b3c; color: #fbf3dc; font: 600 .85rem/1.2 Fredoka, sans-serif; }
+#wishes .unknown .art img { filter: brightness(0) opacity(.55); }
+#wishes .how { margin: .5rem .3rem 0; padding-top: .5rem; border-top: 2px dashed #dcc9a0; color: #6b4a34; }
+#wishes ul { display: grid; gap: .3rem; margin-top: .5rem; padding-top: .5rem; border-top: 2px dashed #dcc9a0; }
+#wishes li { display: grid; grid-template-columns: 2rem 2.9rem 1fr; align-items: center; gap: .5rem; padding: 0 .3rem; }
+#wishes li img { width: 2rem; height: 2rem; object-fit: contain; }
+#wishes li b { font: 600 1.05rem/1 Fredoka, sans-serif; color: #a5492c; }
+#wishes li.has b { color: #2f6b3c; }
+#wishes li small { display: block; color: #6b4a34; font-size: .88rem; line-height: 1.2; }
+#wishes li em { display: block; color: #2f6b3c; font-style: normal; font-weight: 600; }
+#wishes .pick { display: block; margin: .7rem auto .3rem; min-height: 2.75rem; padding: 0 1.6rem; border: 3px solid var(--ink); border-radius: 1rem 1rem 1.4rem 1.4rem; background: #ffdf86; box-shadow: inset 0 .35rem 0 #fff0bd, 0 .22rem 0 var(--ink); color: var(--ink); font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#wishes .pick[aria-pressed=true] { background: #e5cea8; box-shadow: inset 0 .35rem 0 #f5e9d2, 0 .22rem 0 var(--ink); }
+:is(#wishes, #wish-next) .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; width: 2.75rem; height: 2.75rem; min-height: 0; display: grid; place-items: center; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #f5e9d2; color: var(--ink); cursor: pointer; }
+:is(#wishes, #wish-next) .shut svg { width: 1.2rem; height: 1.2rem; }
+#wish-next { left: 50%; bottom: 8.5rem; translate: -50% 0; width: min(41rem, calc(100vw - 1.6rem)); padding: .8rem; border-radius: 1.8rem; animation: wish-comes .3s ease-out; }
+@keyframes wish-comes { from { opacity: 0; transform: translateY(1rem); } }
+@media (prefers-reduced-motion: reduce) { #wish-next { animation: none; } }
+#wish-next .came { display: flex; align-items: center; justify-content: center; gap: .5rem; font: 500 1.15rem/1.1 Fredoka, sans-serif; }
+#wish-next .came :is(img, svg) { width: 2.4rem; height: 2.4rem; object-fit: contain; }
+#wish-next .came b { margin-right: .35rem; font-weight: 600; }
+#wish-next h3 { margin: .2rem 0 .5rem; text-align: center; font: 600 1.4rem/1.1 Fredoka, sans-serif; }
+#wish-next > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; }
+#wish-next [data-want] { display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .7rem .5rem; border: 3px solid var(--ink); border-radius: 1.3rem; background: #fbf3dc; box-shadow: none; color: var(--ink); font: inherit; line-height: 1.25; text-align: center; cursor: pointer; }
+#wish-next [data-want]:hover { background: #ffdf86; }
+#wish-next [data-want] b { font: 600 1.1rem/1.1 Fredoka, sans-serif; }
+#wish-next [data-want] > span:last-child { color: #6b4a34; }
+#wish-next .whole { display: block; margin: .6rem auto 0; min-height: 2.75rem; padding: 0 1.4rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #f5e9d2; box-shadow: none; color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; cursor: pointer; }
+@media (max-width: 899px), (max-height: 559px) {
+  #wishes { left: 50%; translate: -50% -50%; width: min(29rem, calc(100vw - 1.6rem)); padding: .6rem; }
+  #wishes .in { padding: .7rem .5rem; }
+  #wish-next [data-want] { font-size: .88rem; padding: .5rem .3rem; }
+}
+@media (max-height: 559px) { #wishes { max-height: calc(100dvh - 5rem); top: 43%; } #wish-next { bottom: 1rem; } }
