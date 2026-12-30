@@ -69,7 +69,7 @@ export const INSTEAD: ((item: ItemId) => string | null)[] = [];
 const insteadOf = (item: ItemId) => INSTEAD.map(say => say(item)).find(text => text !== null);
 /** What else to say about an item because of how it is right now, such as the water in a pail. Null for nothing. */
 export const NOW: ((item: ItemId) => string | null)[] = [];
-const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
+export const nowText = (item: ItemId) => NOW.map(say => say(item) ?? '').join('');
 
 /** Something that can be done with what a tooltip is about: a button in it, and a key. */
 export interface Deed { text: string; key: string; run(): void }
@@ -124,6 +124,8 @@ export class Tip {
 
   /** What can be done with something, for a button at the end of its tooltip. */
   deedOf: (on: HTMLElement) => Deed | null = () => null;
+  /** What needs none, because the page itself says all of it. */
+  quiet: (on: HTMLElement) => boolean = () => false;
 
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
@@ -223,7 +225,7 @@ export class Tip {
       return;
     }
     if (mouse && performance.now() < calm.until && Math.hypot(this.mouse.x - calm.x, this.mouse.y - calm.y) < 30) { this.show(null); return; }
-    const on = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null;
+    const at = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null, on = at && this.quiet(at) ? null : at;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
     // Pointing at what only showed for a moment keeps it, with its button.
@@ -245,7 +247,7 @@ export class Tip {
   /** On the patchwork no tooltip ever lies on something that is sewn on: it stands in place of the gains beside the board. A thread leads to it from what it is about. Returns whether this is there. */
   private docks(on: HTMLElement): boolean {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
-    card.classList.remove('tight', 'docked', 'long'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
+    card.classList.remove('tight', 'docked', 'long', 'in-place'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
     if (!page || !gains || !board) return this.docksInBag(on);
     card.classList.add('docked');
@@ -266,8 +268,9 @@ export class Tip {
   }
   /** The bag has such a place too, beside its pockets, for all that can be moved while it is open: no pocket is ever covered. */
   private docksInBag(on: HTMLElement): boolean {
-    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') ? undefined : document.querySelector('#bag [data-tips]')?.getBoundingClientRect();
+    const { card } = this, place = coarse() || !on.closest('#bag .pane, #hotbar, #worn') || on.closest('.telling') ? undefined : document.querySelector('#bag :is([data-tips], .telling)')?.getBoundingClientRect();
     if (!place?.width) return false;
+    card.classList.add('in-place');
     card.style.width = card.style.maxWidth = `${place.width}px`; card.style.left = `${place.left}px`;
     const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
     if (!fits()) card.classList.add('tight');
