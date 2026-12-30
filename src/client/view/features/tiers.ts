@@ -43,6 +43,7 @@ const GOLD: Tint = [new THREE.Color(0xffd964), new THREE.Color(0xf0a92c)];
 const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.35, ring: 1.2 }, { wide: ['How broad the lance is', 0.5, 3], ring: ['Size of the ring where it ends', 0, 3] });
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
+const WALKS = tuned('cloud_staff', 'Walking', { beams: WEAPONS.cloud_staff.beams }, { beams: ['Walking speed while the light reaches an enemy', 0, 1] }, () => { Object.assign(WEAPONS.cloud_staff, { beams: WALKS.beams }); });
 const WAND = tuned('cloud_staff', 'Waves of light', { wide: 1, deep: 1, tall: 1, big: 1.5, strong: 1, echo: 0.38, fades: 240 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0, 4], big: ['Second wave: how much thicker', 0.5, 4], strong: ['Strength', 0, 1], echo: ['Softer wave behind', 0, 1], fades: ['Time to fade, ms', 40, 1000] });
 knobsFor('cloud_staff', 'Waves of light: how fast', LIGHT_GOES, { speed: ['Speed, tiles a second', 3, 30] });
 const MAGIC = tuned('cloud_staff', 'Magic of the wand', { size: 0.13, lasts: 520, glow: 0.5, tip: 0.55 }, { size: ['Size of a sparkle', 0.02, 0.5], lasts: ['How long a sparkle twinkles, ms', 100, 1500], glow: ['Glow around a wave', 0, 1.5], tip: ['Glow of the tip', 0, 1.5] });
