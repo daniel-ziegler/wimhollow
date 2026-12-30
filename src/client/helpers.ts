@@ -6,7 +6,7 @@ import { isIn, outOf, type Mark } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { chainOf, drainPlayer, healthOf, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { kindOf } from '../rules/features/kinds';
-import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
+import { GREAT, HUNT, isTucked, LOB, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { IsleNews } from '../rules/features/isles/stage';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
@@ -64,7 +64,7 @@ export class Helpers {
     const add = (x: number, z: number, radius: number, lasts: number, notices = NOTICES) => this.dangers.push({ x, z, radius, seen: now + notices, until: now + lasts });
     if (m.t === 'ball') add(m.to[0], m.to[1], TOAD.fire.blast, 1500);
     else if (m.t === 'burst') add(m.x, m.z, TOAD.burn.radius, TOAD.burn.lasts * 1000, 0);
-    else if (m.t === 'drop') add(m.x, m.z, TOAD.rain.radius, (TOAD.rain.falls + TOAD.rain.burns) * 1000);
+    else if (m.t === 'drop') add(m.x, m.z, m.r ?? TOAD.rain.radius, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, m.r ? 100 : NOTICES);
   }
 
   /** Call before each step of the world. */
@@ -117,6 +117,10 @@ export class Helpers {
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
       // Fireballs, once the circle has stopped following anyone.
       if (alive.act === 'fire' && age < TOAD.fire.lands * 1000 + 200) for (const { x, z } of [...alive.balls.filter(f => f.stopped).map(f => f.to), ...(alive.stopped || age > TOAD.fire.aims * 1000 - 100 ? [alive.aim] : [])]) if (near({ x, z }, TOAD.fire.blast)) flee({ x, z }, 2);
+      // With a circle at their feet they run away from the others, out of the lane of its rush, and from its great fire if it can't be put out any more.
+      if (alive.lob && alive.lob.age * STEP_MS > NOTICES) for (const p of adventure.players.values()) if (p !== me && !isDown(adventure, p) && near(p, LOB.radius * 2)) flee(p);
+      if (alive.act === 'hunt' && age > NOTICES && age < HUNT.aims * 1000 + 500) { const sx = Math.cos(alive.facing), sz = -Math.sin(alive.facing), side = (me.x - alive.x) * sx + (me.z - alive.z) * sz; if (Math.abs(side) < HUNT.wide + 0.6 && (me.x - alive.x) * Math.sin(alive.facing) + (me.z - alive.z) * Math.cos(alive.facing) > 0) { dx += sx * (side < 0 ? -2 : 2); dz += sz * (side < 0 ? -2 : 2); flees = true; } }
+      if (alive.act === 'great' && age > (GREAT.lands - 2.2) * 1000 && age < GREAT.lands * 1000 && alive.fire > 40 && near(alive, GREAT.radius)) flee(alive, 2);
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
