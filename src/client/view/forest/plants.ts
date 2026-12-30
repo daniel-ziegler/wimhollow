@@ -108,32 +108,33 @@ export const solidsUnder = ({ kind, x, z, size, look }: Scenery): Solid[] => kin
 const inHollow = (wild: Wild, x: number, z: number) => (wild.hollow?.(x, z) ?? 0) > 0.5;
 const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, grass can cover what is behind it
 const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
-/** How far from the foot of its rim a rock face comes out sideways, see coast/drops.ts. */
-const ROCK_OUT = 0.4;
-/** How far a tuft may stand past the rim of a cliff. The turf that hangs over it is painted smooth, and would show as a bare stripe without them. */
-const OVER = 0.36;
+/** How far from the foot of its rim a rock face comes out sideways, for how much its front faces the camera, see coast/drops.ts. */
+const rockOut = (front: number) => 0.8 - 0.38 * Math.max(0, front);
+/** How far a tuft may stand past the rim of a cliff. The turf that hangs over it is painted smooth, and would show as a bare stripe without them. Where the front faces the camera, that turf is also seen hanging down. */
+const over = (front: number) => 0.32 + 0.43 * Math.max(0, front);
+const DOWN = { x: 0.669, z: 0.743 }; // down the screen
 /** How far past the rim of a step in the land a place in and around a chunk is, where its rock face is drawn in front of it, or 0 where there is none. */
-function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) => number {
-  const DOWN = { x: 0.669, z: 0.743 }, west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number; front: number; aside: number; high: number }[] = [];
+function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) => readonly [past: number, front: number] {
+  const west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number; front: number; aside: number; high: number }[] = [];
   for (const { rim, high: tall } of wild.drops ?? []) for (let i = 1; i < rim.length; i++) {
     const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, high = tall * SEEN_DOWN, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long, front = dz * DOWN.x - dx * DOWN.z;
     // Where its front is turned away from the camera, nothing but the rim shows.
     if (long > 0 && front > -0.15 && Math.max(ax, bx) > west - high - 1 && Math.min(ax, bx) < west + CHUNK + 1 && Math.max(az, bz) > north - high - 1 && Math.min(az, bz) < north + CHUNK + 1) some.push({ ax, az, dx, dz, long, front, aside: dx * DOWN.x + dz * DOWN.z, high });
   }
   return (x, z) => {
-    let past = 0;
+    let past = 0, facing = 0;
     for (const { ax, az, dx, dz, long, front, aside, high } of some) {
       const off = (x - ax) * dz - (z - az) * dx, on = (x - ax) * dx + (z - az) * dz;
       if (off <= 0) continue;
       // The face is the rim moved down the screen by anything up to its height, and a little out from there. Between which of those does this place lie?
       let from = 0, to = high;
-      for (const [least, most, each] of [[off - ROCK_OUT, off, front], [on - long, on, aside]] as const) {
+      for (const [least, most, each] of [[off - rockOut(front), off, front], [on - long, on, aside]] as const) {
         if (Math.abs(each) < 1e-4) { if (least > 0 || most < 0) to = -1; continue; }
         from = Math.max(from, Math.min(least / each, most / each)); to = Math.min(to, Math.max(least / each, most / each));
       }
-      if (from <= to) past = Math.max(past, off);
+      if (from <= to && off > past) { past = off; facing = front; }
     }
-    return past;
+    return [past, facing];
   };
 }
 const rockyAt = (x: number, z: number) => noise(x * 0.35, z * 0.35, 63);
@@ -190,9 +191,11 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       if (onStairs(wild.drops, t.x + dx, t.z + dz)) continue;
-      const land = wild.coast?.land(t.x + dx, t.z + dz) ?? 9, past = Math.max(pastRim(t.x + dx, t.z + dz), 0.03 - land), over = past > 0;
-      // Nothing grows on sand or on rock. Some grass stands right on the rim of a cliff, unevenly far out, and hides where the smooth turf of its rock begins.
-      if (past > OVER * (1 - size * size) || (wild.coast && wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
+      const x = t.x + dx, z = t.z + dz, land = wild.coast?.land(x, z) ?? 9;
+      let [past, front] = pastRim(x, z);
+      if (land < 0.03 - past) { past = 0.03 - land; front = past < 1 ? (land - wild.coast!.land(x + DOWN.x * 0.5, z + DOWN.z * 0.5)) * 2 : 0; }
+      // Nothing grows on sand or on rock. Some grass stands right on the rim of a cliff, unevenly far out, and hides the smooth turf of its rock.
+      if (past > over(Math.min(1, front)) * (1 - 0.45 * size * size) || (wild.coast && wild.coast.sand(x, z) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
@@ -213,7 +216,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
-      if (over && kind !== 'grass') { if (wet) continue; kind = 'grass'; color = 0; }
+      if (past > 0 && kind !== 'grass') { if (wet) continue; kind = 'grass'; color = 0; }
       // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
       if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {

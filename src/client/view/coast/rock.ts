@@ -66,14 +66,14 @@ function uneven(s: number, apart: number, seed: number) {
   return chance(k, 2, seed) + (chance(k + 1, 2, seed) - chance(k, 2, seed)) * (s - a) / (b - a);
 }
 const TURF_ROWS = 5, DOWN_STEP = 0.125;
-interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** How many tiles it comes out at most, where people walk right up to it. */ readonly most?: number; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
+interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** How many tiles it comes out at most, where people walk right up to it. */ readonly most?: (rim: Rim) => number; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
 /** A rock face below a rim, with buttresses, clefts and ledges of very different sizes. Its first and last column only shape the ones beside them. */
-export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, most: limit, full }: Face) {
-  const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], shaped: number[] = limit ? [] : at, look: number[] = [], index: number[] = [];
+export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, most: atMost, full }: Face) {
+  const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], shaped: number[] = atMost ? [] : at, look: number[] = [], index: number[] = [];
   for (let c = 0; c < rims.length; c++) {
     if (c % 12 === 11) yield;
     const { s, x, z, nx, nz } = rims[c]!, foot = level(x, z) - 0.5, tall = -foot, high = -0.06 + 0.13 * uneven(s, 1.9, seed + 1), big = out * uneven(s, 2.3, seed), deepest = clamp(tall / 2.4);
-    const clefts: number[][] = [], most = full?.[c] ?? 1;
+    const clefts: number[][] = [], most = full?.[c] ?? 1, limit = atMost?.(rims[c]!);
     for (let k = Math.floor(s / 2.7) - 1; k <= Math.floor(s / 2.7) + 1; k++) if (chance(k, 3, seed) < 0.8) clefts.push([(k + chance(k, 4, seed)) * 2.7, (chance(k, 5, seed) - 0.5) * 0.4, 0.05 + 0.09 * chance(k, 6, seed), 0.2 + 0.4 * chance(k, 7, seed)]);
     /** How far the rim is drawn back at the top. People walk up to where the land ends, so its grass goes on only a little further, and the rock swells out below. */
     let back = 0;
@@ -84,10 +84,10 @@ export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, l
       far += (ledge(foot + tall * (0.38 + 0.5 * (noise(s * 0.55, 3, seed) - 0.5) + 0.12 * (own - 0.5)), 0.6, 31) + ledge(foot + tall * (0.72 + 0.4 * (noise(s * 0.7, 9, seed) - 0.5) + 0.14 * (own2 - 0.5)), 0.45, 32)) * deepest;
       for (const [middle, tilt, wide, deep] of clefts as [number, number, number, number][]) { const g = (s - middle - tilt * (y - foot) - 0.12 * Math.sin(y * 3 + middle)) / wide; if (Math.abs(g) < 3) { const k = Math.exp(-g * g) * (0.2 + 0.8 * ss(high, high - 0.8, y)); far -= deep * k; cleft = Math.max(cleft, k); } }
       // Close to what it may be at most, it comes out less and less. Its light still falls as on the full shape (`shaped`).
-      const less = limit && far > 0 ? limit * far / (limit * 0.8 + far) : far, drawn = back * ss(high - 1.7, high - 0.1, y), at = (out: number) => (Math.max(out, 0.12) - drawn) * most - 0.3 * (1 - most);
+      const less = limit && far > 0 ? far / (1 + (far / limit) ** 3) ** (1 / 3) : far, drawn = back * ss(high - 1.7, high - 0.1, y), at = (out: number) => (Math.max(out, 0.12) - drawn) * most - 0.3 * (1 - most);
       return [at(less), own * 0.65 + own2 * 0.35, cleft, at(far)];
     };
-    back = Math.max(0, surface(high)[0] - 0.16) * 0.86 * most;
+    back = Math.max(0, surface(high)[0] - 0.16) * (limit ? 0.5 : 0.76) * most;
     const [rim] = surface(high), last = steps[c]!;
     for (let i = 0; i < rows; i++) {
       let y: number, far: number, tone = 0.5, cleft = 0, shape: number;
