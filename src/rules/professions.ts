@@ -96,7 +96,7 @@ export const KNACKS = {
   tailwind: { craft: 'gathering', at: 4, name: 'Tailwind', text: `Each thing you gather in a run makes you ${pc(KNACK.run.pace)} faster outside fights, up to ${KNACK.run.full}`, item: 'cloud_wool' },
   marked: { craft: 'gathering', at: 4, name: 'Marked', text: `One tree, rock or plant far off is marked for you and gives ${KNACK.mark.gives} times as much. The next mark comes after ${KNACK.mark.again / 60_000} minutes`, item: 'owl_feather' },
   big_bundles: { craft: 'gathering', at: 4, name: 'Big bundles', text: 'Twice as many of everything you gather fit in one slot', item: 'deeper_backpack' },
-  in_flow: { craft: 'gathering', at: 7, name: 'In the flow', text: `The more perfect blows in a row, the wider the gold part, up to ${pc(KNACK.chain.gold * KNACK.chain.most)}`, item: 'pick_amber' },
+  in_flow: { craft: 'gathering', at: 7, name: 'In the flow', text: `Each perfect blow in a row gives you more time for the next one, up to ${pc(KNACK.chain.gold * KNACK.chain.most)} more`, item: 'pick_amber' },
   flying_start: { craft: 'gathering', at: 7, name: 'Flying start', text: `From ${KNACK.run.full} things in a run on, your first blow at each tree and rock is perfect`, item: 'axe_amber' },
   treasure_map: { craft: 'gathering', at: 7, name: 'Treasure map', text: 'Rocks with ore and the finest trees show on your map', item: 'amber' },
   trail_snack: { craft: 'gathering', at: 7, name: 'Trail snack', text: `Every ${KNACK.out.heals}th thing on an outing heals a heart`, item: 'dewberry' },
@@ -127,8 +127,8 @@ export function bringsAt(craft: Craft, level: number): string {
   const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : '';
   if (craft === 'gathering') {
     const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
-    const also = gain && { luck: `rare finds get ${pc(GAINS.luck.each)} likelier`, gold: `the gold part of each blow gets ${pc(GAINS.gold.each)} wider`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
-    return `${pick && `${pick}. Also `}${pc(YIELD.more / YIELD.first)} more of everything, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
+    const also = gain && { luck: `rare finds are ${pc(GAINS.luck.each)} likelier`, gold: `you have ${pc(GAINS.gold.each)} more time for a perfect blow`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
+    return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
   }
   if (pick) return pick;
   return craft === 'cooking' ? `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted` : `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
@@ -138,7 +138,7 @@ export function smallsText(craft: Craft, level: number): string {
   if (craft === 'gathering') {
     const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
     const more = (level - 1) * YIELD.more / YIELD.first;
-    return [...(more ? [`${pc(more)} more of everything`] : []), ...(level > 1 ? [`stacks hold ${pc(stacksAt(level) - 1)} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`gold parts are ${pc(gold)} wider`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
+    return [...(more ? [`you gather ${pc(more)} more than at level 1`] : []), ...(level > 1 ? [`stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
   }
   const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
   return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out boosted`;
