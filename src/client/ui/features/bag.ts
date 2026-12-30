@@ -96,6 +96,8 @@ const RESTS_MS = 150;
 const DRAG = 7;
 /** Milliseconds: how long a chest gets to open before what was in it is said, how long after closing something else, and for how long after a puzzle whatever comes is from it. */
 const SAID_AFTER_MS = 1100, SAID_NEXT_MS = 350, FROM_PUZZLE_MS = 1000;
+/** What the first fight brings. Its card doesn't wait until that fight has been over for a while, only this long after the last enemy, in milliseconds. */
+const WON: RecipeId = 'leather_boots', WON_AFTER_MS = 1000;
 /** How long the workbench that someone walked to may take to open with their recipe, in milliseconds. */
 const WANTS_MS = 3000;
 /** Milliseconds until someone has surely read the big card of recipes. */
@@ -260,10 +262,12 @@ export const bag: StartScreen = app => {
     }
     if (pages.length) tell(pages, `${nameOf(pages[0]!.by!)} found a recipe page!`);
   }
+  /** Whether what waits or shows is what you just won in a fight, and nothing else big comes before it. */
+  const isWon = () => gifts.length === 0 && gift.item === null && (news.some(n => n.recipe === WON) || [...cards, ...(card.open ? onCard : [])].some(c => 'recipe' in c && c.recipe === WON));
   /** The big ones wait for the end of a fight too, and go when one begins. A card that nobody had time to read comes again after it. */
   function frameBig(now: number, covered: boolean) {
     if (!isBig()) return;
-    if (covered || moments.inFight(game, now)) {
+    if (covered || moments.inFight(game, now, isWon())) {
       bigAt = Math.max(bigAt, now + SAID_NEXT_MS);
       if (gift.item !== null) { gifts.unshift(gift.item); gift.hide(); draw(); }
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
@@ -982,7 +986,7 @@ export const bag: StartScreen = app => {
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
       // All that comes while you fight is said in one go after it.
-      if (news.length) { if (covered || moments.inFight(game, now)) sayAt = Math.max(sayAt, now + SAID_NEXT_MS); else if (now >= sayAt && !isArriving(now)) sayAll(); }
+      if (news.length) { const won = isWon(); if (covered || moments.inFight(game, now, won)) sayAt = Math.max(sayAt, now + (won ? WON_AFTER_MS : SAID_NEXT_MS)); else if (now >= sayAt && !isArriving(now)) sayAll(); }
       frameBig(now, covered);
       // At the station they are hidden (cooking.css), so they wait until people leave it.
       moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
