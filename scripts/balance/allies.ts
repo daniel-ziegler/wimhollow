@@ -29,6 +29,8 @@ import { World } from '../../src/rules/world';
 import { mean, random } from './camp-fight';
 import { PLANS } from './isle-plans';
 import { HUNTS, PEAKS, STRONGHOLD, strongholdAt } from '../../src/rules/features/hunts';
+import { boardOf, lay } from '../../src/rules/features/patchwork';
+import { pieceOf } from '../../src/rules/patchwork';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
 SPIRIT.on = true;
@@ -38,7 +40,7 @@ for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [
 ram.useFierce(!!process.env.FIERCE);
 // The same for the harder fights of the other two. Set chase.share, swings.bellwether.hurts and so on with BOSS=chase.share=0.4.
 mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
-for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
+for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone. */
 const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = islesLand();
@@ -48,7 +50,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
-  two: { places: [sword, healer], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
+  two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
 type Foes = readonly (readonly [ImpKind, number])[];
 const MIXES: { readonly [name: string]: Foes } = { imps: [['imp', 3], ['imp', 2], ['imp', 2], ['cub', 2], ['hive', 2]], elites: [['oompaw', 3], ['fleecer', 3], ['mender', 2]], bellstilt: [['bellstilt', 3], ['totter', 3]], moletain: [['moletain', 3], ['netter', 2], ['imp', 2], ['imp', 2]] };
@@ -61,6 +63,8 @@ const TIMES = Number(process.env.HEALTH ?? 1);
 const DANGER = Number(process.env.DANGER ?? 0.35), BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
 const BOSSES = ['toad', 'seamantis', 'bellwether'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
 
+/** How far people walk from where they wake up to each boss, in tiles, on the divided land. */
+const BACK = { toad: 72, seamantis: 33, bellwether: 82 }, FAR = { x: valley.spawn.x > 45 ? 3 : valley.spawn.x + 45, z: 3 };
 interface One { name: string; taken: number; healed: number; downs: number; minds: number; blocks: number; saw: number; still: number }
 interface Result { /** How many swings there were, and how many of them hurt somebody. */ swings: { all: number; hit: number }; /** What a boss did how much of the time, and how many of its attacks were large ones, for each minute. */ does: Record<string, number>; large: number; /** All of them were down at once. */ wiped: boolean; done: boolean; seconds: number; all: One[]; ms: number }
 function run(fight: string, group: string, seed: number, say: boolean): Result {
@@ -80,6 +84,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   const players = places.map((_, i) => { const p = world.join(`P${i}`, 0, camp ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; }), leader = players[0]!;
   party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: GEAR }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
+  // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.
+  if (process.env.GEAR === 'some') players.forEach((p, i) => { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free), few = new Set(sewn.slice(0, 3)); void i; lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
   if (camp) enter(adventure, camp, Number(process.env.RANKS ?? 0), process.env.AS !== 'before');
   for (let i = 0; i < 200 && !camp; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
@@ -90,6 +96,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, blocks: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '';
+  const fell = places.map(() => false), back = places.map(() => 0);
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
     now += STEP_MS; steps++;
@@ -106,7 +113,13 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
       else if (at) { const left = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)); if (left.length !== lefts) { lefts = left.length; since = now; } if (!left.length && now - since > 3000) next(); const foe = left[0]; lead.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2) adventure.receive(leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(foe.x - leader.x, foe.z - leader.z), seen: now } }); }
     }
     if (big) { const { act } = big, kind = act === 'chase' || act === 'swing' ? 'chase' : ['wait', 'walk', 'rise', 'home', 'shell'].includes(act) ? 'rests' : ['stunned', 'dizzy', 'stuck', 'jammed', 'gather'].includes(act) ? 'open' : ['butt', 'slash', 'double', 'dash', 'swat'].includes(act) ? 'close' : 'large'; does[kind] = (does[kind] ?? 0) + 1; if (kind === 'large' && act !== was_) large++; was_ = act; }
-    if (players.every(p => isDown(adventure, p))) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
+    // Whoever fell wakes at a waystone, and has to walk back before they are there again.
+    if (boss) for (const [i, p] of players.entries()) {
+      if (isDown(adventure, p)) { fell[i] = true; continue; }
+      if (fell[i]) { fell[i] = false; back[i] = now + BACK[boss] / 4.4 * 1000; }
+      if (back[i]! > now) adventure.moveTo(p, FAR.x + i, FAR.z); else if (back[i]) { back[i] = 0; adventure.moveTo(p, big!.x + 5, big!.z + 5); }
+    }
+    if (players.every((p, i) => isDown(adventure, p) || back[i]! > now)) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();

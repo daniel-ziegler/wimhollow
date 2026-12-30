@@ -301,7 +301,7 @@ export class Ally {
       if (this.raisedFor !== blow.key) { const [from, to] = this.play.guards; this.raisedFor = blow.key; this.raises = from + random() * (to - from); }
       // A whole blow is only stopped now and then. A heavy one that would only be halved is better left.
       const whole = isRaised(adventure, me) || cleanIn(adventure, me) <= Math.max(0, blow.lands - now);
-      if (!aside && (whole || blow.harm < 24)) {
+      if (!aside && (whole || blow.harm < 24 || blow.swing)) {
         if (blow.lands - now <= this.raises) { if (!isRaised(adventure, me)) press(dir); this.lowersAt = blow.until + 60; }
         return dir;
       }

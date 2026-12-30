@@ -177,9 +177,9 @@ export abstract class Boss {
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
   protected passes(_p: Player): boolean { return false; }
   /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
-  get dangers(): { mark: Mark; since: number; left: number }[] {
+  get dangers(): { mark: Mark; since: number; left: number; /** One of its swings as it runs after them. */ swing?: boolean }[] {
     const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })), { reach, slower } = SWINGS[this.kind], left = CHASE.lands * slower - this.now;
-    return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left }] : all;
+    return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left, swing: true }] : all;
   }
 
   protected begin(act: string) { this.act = act; this.age = 0; this.flight = null; this.begins(act); }
