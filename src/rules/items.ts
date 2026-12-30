@@ -128,10 +128,14 @@ export function bySlot(bag: Readonly<Items>): Readonly<Items> {
   for (const [id, count] of listItems(bag)) { const at = slotItem(id); all[at] = (all[at] ?? 0) + count; }
   return all;
 }
-/** What of a bag lies in the inventory: all but the one of each that someone wears, by slot. Everything about slots counts with this. */
-export function carriedOf(bag: Readonly<Items>, worn: Worn): Readonly<Items> {
+/** How many times as many gathered things fit in one stack, on the inventory of whoever carries it (stacksFrom in professions.ts). It is no item, so nothing that lists, saves or sends items sees it, and a copy with { ...bag } keeps it. */
+const GROWS = Symbol('grows');
+type Grown = Readonly<Items> & { readonly [GROWS]?: number };
+/** What of a bag lies in the inventory: all but the one of each that someone wears, by slot. Everything about slots counts with this. grows: how large their stacks of gathered things are, next to the usual. */
+export function carriedOf(bag: Readonly<Items>, worn: Worn, grows = 1): Readonly<Items> {
   const on = new Set(WEAR_SLOTS.flatMap(slot => (worn[slot] && bag[worn[slot]] ? [worn[slot]] : [])));
-  return on.size ? Object.fromEntries(listItems(bySlot(bag)).flatMap(([id, count]) => (on.has(id) ? count > 1 ? [[id, count - 1]] : [] : [[id, count]]))) : bySlot(bag);
+  const is: Readonly<Items> = on.size ? Object.fromEntries(listItems(bySlot(bag)).flatMap(([id, count]) => (on.has(id) ? count > 1 ? [[id, count - 1]] : [] : [[id, count]]))) : bySlot(bag);
+  return grows === 1 ? is : { ...is, [GROWS]: grows } as Grown;
 }
 
 /** The tools for gathering, in worlds with gear. Each kind has a small slot of its own beside what people wear, and never one in the bar. Nobody takes them in hand: the best one that someone has works by itself. The best comes last. */
@@ -177,33 +181,33 @@ export const backpacks = (bag: Readonly<Items>) => { const pack = packOf(bag); r
 export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * backpacks(bag);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
-/** How many of an item make a full stack. What takes no space is always one stack, and each piece of gear lies by itself. */
-export const stackOf = (item: ItemId) => (!takesSpace(item) ? Infinity : wearOf(item) ? 1 : LARGER[item] ?? STACK);
-export const stacksOf = (item: ItemId, count: number) => (count <= 0 ? 0 : takesSpace(item) ? Math.ceil(count / stackOf(item)) : 1);
+/** How many of an item make a full stack. What takes no space is always one stack, and each piece of gear lies by itself. inside: the inventory it lies in (carriedOf), whose owner may have larger stacks. Without one it is the usual size, as in a chest. */
+export const stackOf = (item: ItemId, inside?: Readonly<Items>) => (!takesSpace(item) ? Infinity : wearOf(item) ? 1 : Math.round((LARGER[item] ?? STACK) * (isGathered(item) ? (inside as Grown | undefined)?.[GROWS] ?? 1 : 1)));
+export const stacksOf = (item: ItemId, count: number, inside?: Readonly<Items>) => (count <= 0 ? 0 : takesSpace(item) ? Math.ceil(count / stackOf(item, inside)) : 1);
 type InBar = readonly (ItemId | null)[];
 const slotted = (bar: InBar, item: ItemId) => bar.filter(other => other === item).length;
 /** How many spaces are taken below the bar. It can be more than there are, in bags from before all of this took one. */
-export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? Math.max(0, stacksOf(id, count) - slotted(bar, id)) : 0), 0);
+export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? Math.max(0, stacksOf(id, count, bag) - slotted(bar, id)) : 0), 0);
 /** The one number that people see: the slots in use, those of the bar and of what is below it, and how many there are in all. */
 /** waits: how many empty slots are kept for something, which nothing else can use. */
 export const inUse = (bag: Items, bar: InBar, waits = 0) => waits + bar.filter(item => item && bag[item]).length + spacesUsed(bag, bar);
 export const slotsIn = (bag: Readonly<Items>, bar: InBar) => bar.length + spacesIn(bag);
 /** Whether changing what someone wears leaves room for all that they take off. A bag that holds too much already only never gets fuller. */
-export function changesWell(bag: Readonly<Items>, bar: InBar, was: Worn, worn: Worn): boolean {
-  const stacks = (on: Worn) => listItems(carriedOf(bag, on)).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count) : 0), 0), after = stacks(worn);
+export function changesWell(bag: Readonly<Items>, bar: InBar, was: Worn, worn: Worn, grows = 1): boolean {
+  const stacks = (on: Worn) => { const all = carriedOf(bag, on, grows); return listItems(all).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count, all) : 0), 0); }, after = stacks(worn);
   return after <= stacks(was) || after <= spacesIn(bag) + bar.filter(other => !other || !bag[other] || takesSpace(other)).length;
 }
 /** A slot of the bar that something new can have: an empty one, or else one whose stack ran out. -1 for none. */
-export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0)); };
+export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0, bag)); };
 /** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
 /** bag: by slot. */
 export function roomFor(bag: Items, some: ItemId, bar: InBar): number {
   const item = slotItem(some);
   if (!takesSpace(item)) return Infinity;
-  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count) : 0), 0);
+  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count, bag) : 0), 0), size = stackOf(item, bag);
   // Seeds and the like in the bar leave no room there.
   const slots = bar.filter(other => !other || !bag[other] || takesSpace(other)).length;
-  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
+  return (has ? stacksOf(item, has, bag) * size - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * size;
 }
 
 export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number; /** What someone also has to have with them, and keeps: any axe. */ tool?: 'axe' }

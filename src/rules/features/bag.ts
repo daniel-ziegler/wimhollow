@@ -3,11 +3,14 @@ import type { Adventure } from '../adventure';
 import { carriedOf, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, nextOf, slotItem, takesBoth, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId, type Worn } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, emptyFor, inSlotOf, keep, NO_SLOTS, openTo, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
+import { isGathering } from '../gathers';
+import { stacksFrom } from '../professions';
 import { INTRO_KEEPS, KNOWN } from '../teaches';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
+import { hasKnack, learnedOf } from './skills';
 import { canPutDown, putDown } from './storage';
 
 export const NO_ROOM = 'Your inventory is full, so this stays in your hotbar.';
@@ -40,13 +43,15 @@ export interface Packed extends Slots {
 const knownFromStart = (adventure: Adventure): readonly RecipeId[] => (!adventure.gear ? [] : adventure.intro ? KNOWN.filter(id => !INTRO_KEEPS.includes(id)) : KNOWN);
 const NOTHING_YET = (adventure: Adventure): Packed => ({ bar: EMPTY_BAR, part: [], chosen: [], old: knownFromStart(adventure), placed: [], taken: false, fresh: null, until: null, crafted: false });
 const noteOf = (adventure: Adventure, player: Player) => `bag:${adventure.key(player)}`;
-const lying = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; is: Readonly<Items> }>();
+/** How many times as many gathered things fit in one of their stacks. More with each level of gathering, and it can get smaller when they swap a knack. */
+export const growsFor = (adventure: Adventure, player: Player) => (isGathering(adventure) ? stacksFrom(learnedOf(adventure, player, 'gathering'), id => hasKnack(adventure, player, id)) : 1);
+const lying = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; grows: number; is: Readonly<Items> }>();
 /** What someone has in their inventory, without what they wear. The same object for as long as nothing changes. */
 export function carried(adventure: Adventure, player: Player): Readonly<Items> {
-  const bag = adventure.bag(player), worn = wornBy(adventure, player), last = lying.get(player);
-  if (last?.bag === bag && last.worn === worn) return last.is;
-  const is = carriedOf(bag, worn);
-  lying.set(player, { bag, worn, is });
+  const bag = adventure.bag(player), worn = wornBy(adventure, player), grows = growsFor(adventure, player), last = lying.get(player);
+  if (last?.bag === bag && last.worn === worn && last.grows === grows) return last.is;
+  const is = carriedOf(bag, worn, grows);
+  lying.set(player, { bag, worn, grows, is });
   return is;
 }
 /** Bars saved while a boosted dish had a slot of its own: it lies with the plain ones now. */
@@ -241,7 +246,7 @@ export const bag: Feature = {
     // Bars saved before recipes could be new: what the group knew then isn't.
     const before = kept !== null && !('old' in last!);
     // Bars saved before every stack had a slot: the further ones get the empty slots, and what is left of them is in the bag.
-    if (kept && !('part' in last!)) { kept = { ...kept, ...settled(adventure, items, kept, Object.fromEntries(listItems(items).map(([item, count]) => [item, Math.min(count, stackOf(item))])), kept.placed) }; write(adventure, player, kept); }
+    if (kept && !('part' in last!)) { kept = { ...kept, ...settled(adventure, items, kept, Object.fromEntries(listItems(items).map(([item, count]) => [item, Math.min(count, stackOf(item, items))])), kept.placed) }; write(adventure, player, kept); }
     // Bars saved while an item that ran out still kept its slot.
     if (kept) { const slots = tidy(items, kept); if (slots !== kept) { kept = { ...kept, bar: slots.bar, part: slots.part, keeps: slots.keeps }; write(adventure, player, kept); } }
     // Bags saved while all of KNOWN counted as looked at, also what the first trail hadn't taught yet.

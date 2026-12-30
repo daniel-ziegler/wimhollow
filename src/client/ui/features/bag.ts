@@ -19,7 +19,7 @@ import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from 
 import { menus } from '../menus-on';
 import './menus.css';
 import { firstCraft, professionsPage } from '../professions-page';
-import { waiting as picksOf } from '../../skills';
+import { stacksGrow, waiting as picksOf } from '../../skills';
 import { CRAFT_IDS, isCraft, isKnack, type Craft } from '../../../rules/professions';
 import { HOME } from '../../home';
 import { levelRow } from '../level-row';
@@ -202,8 +202,8 @@ export const bag: StartScreen = app => {
   let made: ItemId | null = null, found = false;
   const lay = (next: Slots) => { slotted = next; bar = next.bar; };
   /** What lies in your inventory: all that you have but what you wear. The same object for as long as nothing changes, as in the rules (carried in rules/features/bag.ts). */
-  let lain: { bag: Items; worn: Worn; is: Readonly<Items> } | null = null;
-  const mine = () => { const { bag, worn } = game; if (lain?.bag !== bag || lain.worn !== worn) lain = { bag, worn, is: carriedOf(bag, worn) }; return lain.is; };
+  let lain: { bag: Items; worn: Worn; grows: number; is: Readonly<Items> } | null = null;
+  const mine = () => { const { bag, worn } = game, grows = stacksGrow(); if (lain?.bag !== bag || lain.worn !== worn || lain.grows !== grows) lain = { bag, worn, grows, is: carriedOf(bag, worn, grows) }; return lain.is; };
   const stacksOf = (item: ItemId) => stacksIn(mine(), slotted, item);
   /** Everyone hears what you hold, and its card shows, only once the wheel rests, and not for all that it passes. */
   let turning = false, rests = 0;
@@ -929,7 +929,7 @@ export const bag: StartScreen = app => {
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** Whether what comes off has a free slot. If not, the line below says so at once, because what the server says is behind the window. */
   function spares(next: Worn): boolean {
-    if (!open || !gearTop.on || !game.gear || changesWell(game.bag, openTo(slotted, null), game.worn, next)) return true;
+    if (!open || !gearTop.on || !game.gear || changesWell(game.bag, openTo(slotted, null), game.worn, next, stacksGrow())) return true;
     note = NO_SLOT; draw();
     return false;
   }

@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import type { Packed } from '../src/rules/features/bag';
-import { bySlot, ITEM_IDS, listItems, roomFor, slotItem, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
+import { bySlot, carriedOf, isGathered, ITEM_IDS, listItems, NOTHING_WORN, roomFor, slotItem, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { EMPTY_BAR, keep, NO_SLOTS, openTo, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
@@ -135,6 +135,29 @@ describe('a full bag', () => {
         for (const [id, all] of listItems(bag)) {
           const each = counts(bag, now, id);
           expect(each.reduce((sum, n) => sum + n, 0)).toBe(all); expect(Math.max(...each)).toBeLessThanOrEqual(stackOf(id));
+        }
+      }
+    }
+  });
+});
+
+describe('larger stacks', () => {
+  it('lose nothing when they grow or get smaller again, wherever things lie, and a bag that is too full then only gets emptier', () => {
+    let seed = 11; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const items = [...ITEM_IDS.filter(isGathered), 'cog', 'thistle_tuft'].filter((id): id is ItemId => (ITEM_IDS as readonly string[]).includes(id) && takesSpace(id as ItemId));
+    for (let round = 0; round < 40; round++) {
+      let bag = carriedOf({}, NOTHING_WORN, 1 + random(16) / 15), now = NO_SLOTS;
+      for (let i = 0; i < 150; i++) {
+        const before = bag, item = items[random(items.length)]!, has = bag[item] ?? 0, over = Math.max(0, spacesUsed(bag, now.bar) - spacesIn(bag)), what = random(5);
+        if (!what) bag = carriedOf({ ...Object.fromEntries(listItems(bag)) }, NOTHING_WORN, (1 + random(16) / 15) * (1 + random(2)));
+        else if (what > 2) { const room = roomFor(bag, item, now.bar), some = Math.min(1 + random(260), room); if (some <= 0) continue; bag = { ...bag, [item]: has + some }; }
+        else bag = { ...bag, [item]: Math.max(0, has - 1 - random(90)) };
+        now = settle(bag, now, before, undefined, random(EMPTY_BAR.length));
+        // Only smaller stacks may need more slots than there are.
+        if (what) expect(spacesUsed(bag, now.bar) - spacesIn(bag)).toBeLessThanOrEqual(over);
+        for (const [id, all] of listItems(bag)) {
+          const each = stacksIn(bag, now, id).map(stack => stack.count);
+          expect(each.reduce((sum, n) => sum + n, 0)).toBe(all); expect(Math.min(...each)).toBeGreaterThan(0); expect(Math.max(...each)).toBeLessThanOrEqual(stackOf(id, bag));
         }
       }
     }

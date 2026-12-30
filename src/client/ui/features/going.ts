@@ -15,7 +15,7 @@ const GOING: { readonly [K in keyof Flow]: Going } = {
   chain: { name: 'Perfect blows in a row', item: 'axe_silver', text: 'A good blow keeps them, and a miss ends them. The next has to come within two minutes', of: ['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'], full: f => f.chain / KNACK.chain.most },
   run: { name: 'Your run', item: 'clover_boots', text: RUN_TEXT, of: ['tailwind', 'flying_start', 'on_the_go', 'lucky_run', 'wind_walker'], full: f => f.run / KNACK.run.full },
   kinds: { name: 'Different kinds in a row', item: 'golden_acorn', text: `${KNACK.kinds} of them bring a sure rare find. The same kind again starts over`, of: ['collector'], full: f => f.kinds / KNACK.kinds },
-  out: { name: 'Your outing', item: 'deeper_backpack', text: OUT_TEXT, of: ['far_from_home', 'trail_snack', 'new_ground', 'grand_tour'], full: f => f.out / KNACK.out.from },
+  out: { name: 'Your outing', item: 'deeper_backpack', text: OUT_TEXT, of: ['trail_snack', 'new_ground', 'grand_tour'], full: f => f.out / KNACK.out.from },
 };
 
 /** From how many tiles away the star over a marked thing shows. */
@@ -62,7 +62,7 @@ export function goingSigns(app: App) {
       const details = document.createElement('details'), head = document.createElement('summary');
       head.textContent = 'Gathering'; marks.push(() => { head.textContent = `Gathering, level ${level()}`; });
       details.append(head, row('Your level', ...[1, ...big].map(at => pressed(button(`${at}`, () => asks({ level: at })), () => level() === at)), button('Almost the next', () => asks({ almost: true }))).part,
-        row('All picks of one way', ...WAYS.map((name, way) => pressed(button(name, () => asks({ way })), () => has(way)))).part, row('Your axe and pickaxe', ...KITS.map((name, tools) => pressed(button(name, () => asks({ tools })), () => bestAxe(app.game.bag) === AXE_IDS[tools]))).part, row('Take me to', ...Object.entries(PLACES).map(([go, name]) => button(name, () => asks({ go })))).part, row('Your outing', button(`As if you had gathered ${KNACK.out.from} things`, () => asks({ long: true }))).part);
+        row('All picks of one way', ...WAYS.map((name, way) => pressed(button(name, () => asks({ way })), () => has(way)))).part, row('Your axe and pickaxe', ...KITS.map((name, tools) => pressed(button(name, () => asks({ tools })), () => bestAxe(app.game.bag) === AXE_IDS[tools]))).part, row('Take me to', ...Object.entries(PLACES).map(([go, name]) => button(name, () => asks({ go })))).part, row('Your stacks', button('Give me a big haul', () => asks({ haul: true }))).part, row('Your outing', button(`As if you had gathered ${KNACK.out.from} things`, () => asks({ long: true }))).part);
       details.open = !matchMedia('(max-width: 740px), (max-height: 500px)').matches;
       panel = document.createElement('div'); panel.className = 'gather-try'; panel.append(details); side().append(panel); mark();
     },

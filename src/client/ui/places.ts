@@ -1,7 +1,7 @@
 // Where each thing lies in the bag, the bar and a chest, and what comes of putting something somewhere. Without drawing, so that one rule holds everywhere (docs/guide/items.md):
 // Each thing lies in exactly one place and stays there. It goes where it is put. If something else lies there, a slot changes places, and a bag or chest takes the nearest free pocket instead, as long as it has one.
 import { canPutDown, canStore } from '../../rules/features/storage';
-import { heldIn, isKeepsake, itemInfo, takesSpace, stackOf, toolSlotOf, wearOf, type ItemId, type WearSlot, type Worn } from '../../rules/items';
+import { heldIn, isKeepsake, itemInfo, takesSpace, stackOf, toolSlotOf, wearOf, type ItemId, type Items, type WearSlot, type Worn } from '../../rules/items';
 
 /** One stack. nth: which one of its item, as the bag and the chest count them. */
 export interface Lying { item: ItemId; count: number; started: boolean; nth: number }
@@ -38,6 +38,7 @@ export interface Around {
   bag: readonly (Lying | null)[]; /** null while none is open. */ chest: readonly (Lying | null)[] | null;
   bar: readonly ({ item: ItemId; count: number } | null)[]; /** What each slot of the bar is kept for. */ keeps?: readonly (ItemId | null)[]; worn: Worn;
   /** With gear, tools have slots of their own. */ gear: boolean;
+  /** Your inventory, whose stacks can be larger than those of a chest. */ mine?: Readonly<Items>;
 }
 /** What comes of letting go: where it goes, and what changes places with it. joins: so many of it go onto the stack that lies there already, and rest is where the others go that are too much for it. Or why not, in a few words. */
 export type Plan = { ok: true; to: Place; swap?: { item: ItemId; to: Place }; joins?: number; rest?: { to: Place; count: number } } | { ok: false; why: string };
@@ -59,7 +60,7 @@ function freeFor(cells: readonly (Lying | null)[], cell: number, near: readonly 
  * So it never goes to the free pocket under the pointer while there is one: people saw it land there and vanish. Only what is too much for that stack does.
  */
 function comesInto(side: 'bag' | 'chest', all: Around, { item, count }: Held, cell: number, near: readonly number[]): Plan | null {
-  const cells = all[side]!, size = stackOf(item), open = (s: { item: ItemId; count: number } | null) => s?.item === item && s.count < size;
+  const cells = all[side]!, size = stackOf(item, side === 'bag' ? all.mine : undefined), open = (s: { item: ItemId; count: number } | null) => s?.item === item && s.count < size;
   const slot = side === 'bag' ? all.bar.findIndex(open) : -1, at = slot >= 0 ? -1 : cells.findIndex(open), has = slot >= 0 ? all.bar[slot] : cells[at], free = freeFor(cells, cell, near);
   if (!has) return free === null ? null : { ok: true, to: { in: side, cell: free } };
   const joins = Math.min(count, size - has.count);

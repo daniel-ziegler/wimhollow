@@ -63,7 +63,7 @@ export function carrying(host: Host) {
   /** What takes no pocket. In the bar it lies there. */
   const spare = (item: ItemId) => host.bag()[item] ?? 0;
   const unpocketed = () => mine().filter(item => !takesSpace(item) && !(item === 'deeper_backpack' && packOf(host.bag())) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
-  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), keeps: host.keeps(), worn: host.worn(), gear: host.gear() });
+  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), keeps: host.keeps(), worn: host.worn(), gear: host.gear(), mine: host.bag() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
   function tidy(chest: boolean) { if (chest) cells.delete(chestOf()); else cells.delete('bag'); wishes = []; let_(); host.draw(); }
 

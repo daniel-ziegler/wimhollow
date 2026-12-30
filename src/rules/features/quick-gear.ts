@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { changesWell, takesBoth, wearOf, type ItemId, type WearSlot, type Worn } from '../items';
 import type { Player } from '../world';
-import { slotsOf } from './bag';
+import { growsFor, slotsOf } from './bag';
 import { openTo } from '../slots';
 import { NO_SLOT, wearAll, wornBy } from './gear';
 
@@ -10,7 +10,7 @@ import { NO_SLOT, wearAll, wornBy } from './gear';
 const before = new WeakMap<Player, { offhand: ItemId | null; weapon: ItemId | null }>();
 /** fits: whether what comes off needs a free slot, as in the real game. The pages for fighting hand out more gear than a bag holds. */
 function change(adventure: Adventure, player: Player, next: Worn, fits: boolean): boolean {
-  const well = !fits || changesWell(adventure.bag(player), openTo(slotsOf(adventure, player), null), wornBy(adventure, player), next);
+  const well = !fits || changesWell(adventure.bag(player), openTo(slotsOf(adventure, player), null), wornBy(adventure, player), next, growsFor(adventure, player));
   if (well) wearAll(adventure, player, next); else adventure.say(player, NO_SLOT);
   return well;
 }

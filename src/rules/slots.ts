@@ -2,6 +2,7 @@
 //
 // A bag only knows how many someone has of each item. All stacks of it are full but one, the started one, which is used
 // up first and fills up first. A slot holds one stack, so an item can have several. What has no slot is in the bag.
+// How large a stack is depends on whose bag it is (carriedOf in items.ts), and can change while they carry it. Only counts are ever saved, so nothing gets lost then.
 import { takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksOf, wearOf, type ItemId, type Items } from './items';
 
 /** The hotbar: the first five slots of the inventory. The four places for what people wear stand beside them, so that both together are as wide as a row of nine. It was nine before, see `shorter` in features/bag.ts for what lay in the others. */
@@ -24,13 +25,13 @@ export const slotsWith = (bar: Bar, item: ItemId) => bar.flatMap((other, i) => (
 /** The slot with the started stack, or -1 while it is in the bag. */
 function startedIn(bag: Bag, { bar, part }: Slots, item: ItemId): number {
   const at = slotsWith(bar, item);
-  return at.find(i => part.includes(i)) ?? (at.length >= stacksOf(item, count(bag, item)) ? at.at(-1) ?? -1 : -1);
+  return at.find(i => part.includes(i)) ?? (at.length >= stacksOf(item, count(bag, item), bag) ? at.at(-1) ?? -1 : -1);
 }
 
 export interface Stack { count: number; /** null in the bag. */ slot: number | null; started: boolean }
 /** All stacks of an item: those in the bar first, and the started one last of those in the bag. */
 export function stacksIn(bag: Bag, slots: Slots, item: ItemId): Stack[] {
-  const has = count(bag, item), stacks = stacksOf(item, has), size = stackOf(item), started = startedIn(bag, slots, item), last = takesSpace(item) ? has - (stacks - 1) * size : has;
+  const has = count(bag, item), stacks = stacksOf(item, has, bag), size = stackOf(item, bag), started = startedIn(bag, slots, item), last = takesSpace(item) ? has - (stacks - 1) * size : has;
   const at = slotsWith(slots.bar, item).slice(0, stacks);
   return Array.from({ length: stacks }, (_, i) => { const slot = at[i] ?? null, is = slot === null ? started < 0 && i === stacks - 1 : slot === started; return { slot, started: is, count: is || !takesSpace(item) ? last : size }; });
 }
@@ -47,7 +48,7 @@ export function tidy(bag: Bag, slots: Slots): Slots {
   let { bar, part } = slots;
   for (const item of new Set(bar)) {
     if (!item) continue;
-    for (let at = slotsWith(bar, item); at.length > stacksOf(item, count(bag, item)); at = slotsWith(bar, item)) {
+    for (let at = slotsWith(bar, item); at.length > stacksOf(item, count(bag, item), bag); at = slotsWith(bar, item)) {
       const gone = at.find(i => part.includes(i)) ?? at.at(-1)!;
       bar = bar.map((other, i) => (i === gone ? null : other)); part = part.filter(i => i !== gone);
     }
@@ -61,28 +62,28 @@ export function used(bag: Bag, slots: Slots, before: Bag, hand: number | null = 
   for (const [item, had] of listItems(before)) {
     const at = slotsWith(next.bar, item);
     // The started stack got full, and the next one is started.
-    if (stacksOf(item, count(bag, item)) > stacksOf(item, had) && at.some(i => next.part.includes(i))) next = { ...next, part: next.part.filter(i => !at.includes(i)) };
-    if (count(bag, item) < had && had % stackOf(item) === 0 && at.length && !at.some(i => next.part.includes(i))) started.push(at.find(i => i === hand) ?? at.at(-1)!);
+    if (stacksOf(item, count(bag, item), bag) > stacksOf(item, had, before) && at.some(i => next.part.includes(i))) next = { ...next, part: next.part.filter(i => !at.includes(i)) };
+    if (count(bag, item) < had && had % stackOf(item, before) === 0 && at.length && !at.some(i => next.part.includes(i))) started.push(at.find(i => i === hand) ?? at.at(-1)!);
   }
   return started.length ? { ...next, part: [...next.part, ...started] } : next;
 }
 /** Puts a stack from the bag into a slot. started: the started one, if there is a choice. */
 function fromBag(bag: Bag, slots: Slots, item: ItemId, started = false): Cell {
-  const left = stacksOf(item, count(bag, item)) - slotsWith(slots.bar, item).length;
+  const left = stacksOf(item, count(bag, item), bag) - slotsWith(slots.bar, item).length;
   return { item, started: startedIn(bag, slots, item) < 0 && (started || left <= 1) };
 }
 const putIn = (bag: Bag, slots: Slots, item: ItemId, slot: number): Slots => { const cells = lift(bag, slots); cells[slot] = fromBag(bag, slots, item); return lay(cells, slots.keeps); };
 /** Puts stacks out of the bag into the empty slots that are kept for them. */
 function refill(bag: Bag, slots: Slots): Slots {
   let next = slots;
-  for (const slot of slots.bar.keys()) { const item = waitsFor(next, slot); if (item && slotsWith(next.bar, item).length < stacksOf(item, count(bag, item))) next = putIn(bag, next, item, slot); }
+  for (const slot of slots.bar.keys()) { const item = waitsFor(next, slot); if (item && slotsWith(next.bar, item).length < stacksOf(item, count(bag, item), bag)) next = putIn(bag, next, item, slot); }
   return next;
 }
 /** Gives every stack of an item that has no slot yet an empty one, as long as there are any. */
 export function place(bag: Bag, slots: Slots, item: ItemId): Slots {
   if (slots.bar.includes(item)) return slots;
   let next = slots;
-  for (let some = stacksOf(item, count(bag, item)); some > 0 && emptyFor(next, item) >= 0; some--) next = putIn(bag, next, item, emptyFor(next, item));
+  for (let some = stacksOf(item, count(bag, item), bag); some > 0 && emptyFor(next, item) >= 0; some--) next = putIn(bag, next, item, emptyFor(next, item));
   return next;
 }
 
@@ -93,18 +94,18 @@ export function place(bag: Bag, slots: Slots, item: ItemId): Slots {
 export function settle(bag: Bag, slots: Slots, before: Bag, fills: (item: ItemId) => boolean = () => true, hand: number | null = null): Slots {
   let next = refill(bag, used(bag, slots, before, hand));
   for (const [item, has] of listItems(bag)) {
-    const had = count(before, item), at = slotsWith(next.bar, item), grew = stacksOf(item, has) - stacksOf(item, had);
+    const had = count(before, item), at = slotsWith(next.bar, item), grew = stacksOf(item, has, bag) - stacksOf(item, had, before);
     if (grew <= 0) continue;
     if (!fills(item) || (had && !at.length)) continue;
     for (let some = had || !at.length ? grew : grew - 1; some > 0; some--) {
-      if (slotsWith(next.bar, item).length >= stacksOf(item, has)) break;
+      if (slotsWith(next.bar, item).length >= stacksOf(item, has, bag)) break;
       const slot = emptyFor(next, item);
       if (slot < 0) break;
       next = putIn(bag, next, item, slot);
     }
   }
   while (spacesUsed(bag, next.bar) > spacesIn(bag)) {
-    const { bar } = next, slot = emptyFor(next, null), rest = listItems(bag).filter(([id, has]) => takesSpace(id) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
+    const { bar } = next, slot = emptyFor(next, null), rest = listItems(bag).filter(([id, has]) => takesSpace(id) && slotsWith(bar, id).length < stacksOf(id, has, bag)).map(([id]) => id);
     const item = rest.findLast(id => !bar.includes(id)) ?? rest.at(-1);
     if (slot < 0 || !item) break;
     next = putIn(bag, next, item, slot);
@@ -125,7 +126,7 @@ export function rearrange(bag: Bag, slots: Slots, item: ItemId | null, slot: num
   if (item !== null) {
     const at = slotsWith(now.bar, item);
     if (there?.item === item) return now;
-    const out = typeof from === 'number' && at.includes(from) ? from : at.length < Math.max(1, stacksOf(item, count(bag, item))) ? null : at[0]!;
+    const out = typeof from === 'number' && at.includes(from) ? from : at.length < Math.max(1, stacksOf(item, count(bag, item), bag)) ? null : at[0]!;
     cells[slot] = out === null ? fromBag(bag, now, item, started) : cells[out]!;
     if (out !== null) cells[out] = swap ? there : null;
     if (out !== null && keeps?.[out]) keeps = keeps.map((other, i) => (i === slot ? item : i === out ? null : other));
