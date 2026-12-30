@@ -24,7 +24,7 @@ import { isIntro, isOnOwn } from './guide-steps';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, nextHealth } from './health';
-import { IMP_STATES, Imps, wrap, type Imp, type ImpOrders } from './imps';
+import { IMP_STATES, GRAZED, Imps, LEASH, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
 import { dropShield, freeAfter, givenBy, GUARD, isAway, isRaised, lessBy, stops } from './shield';
@@ -744,7 +744,7 @@ class Fight {
     if (imp.state === 'dead' || imp.state === 'sprout') return;
     const { adventure } = this, had = imp.hp, key = adventure.key(player), unseen = (fedOf(player).hides ?? 0) > 1 && !imp.grazed?.has(key) && this.imps.unseen(imp, player);
     if (!far && !calm && !move.still && hasSpice(player, 'bellsquash')) move = { ...move, push: move.push * SPICE.springy };
-    if (unseen) (imp.grazed ??= new Set()).add(key); else imp.hitBy.add(key);
+    if (unseen) (imp.grazed ??= new Map()).set(key, adventure.now); else imp.hitBy.add(key);
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) this.imps.sting(imp, move.damage); else this.imps.strike(imp, dir, move, far);
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(had - imp.hp), ...(far && { far }) });
@@ -781,10 +781,13 @@ class Fight {
   /** Harm on top of a blow, by an imp's own rules. */
   sting(player: Player, imp: Imp, damage: number) {
     if (imp.state === 'dead' || imp.state === 'sprout') return;
-    imp.hitBy.add(this.adventure.key(player));
+    const key = this.adventure.key(player), grazed = imp.grazed?.get(key) ?? -Infinity;
+    // It burns on after a hit that nobody saw, or whoever did it is long gone.
+    const isQuiet = !imp.hitBy.has(key) && this.adventure.now - grazed < GRAZED, minds = !isQuiet && Math.hypot(player.x - imp.x, player.z - imp.z) <= LEASH.lingers;
+    if (!isQuiet) imp.hitBy.add(key);
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
-    const over = this.imps.sting(imp, damage), minds = this.mind(player, imp, had, true);
-    if (this.adventure.gear) this.imps.turnTo(imp, minds); else imp.target ??= player.id;
+    const over = this.imps.sting(imp, damage, minds), whom = isQuiet ? null : this.mind(player, imp, had, true);
+    if (over) imp.hitBy.add(key); else if (minds && whom !== null) { if (this.adventure.gear) this.imps.turnTo(imp, whom); else imp.target ??= player.id; }
     const did = round(had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did }, player);
   }

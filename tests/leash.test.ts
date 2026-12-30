@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { spawnFoe } from '../src/rules/features/combat';
+import { harm, spawnFoe } from '../src/rules/features/combat';
 import { LEASH, type Imp } from '../src/rules/features/imps';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
 import type { WorldMap } from '../src/rules/map';
@@ -40,6 +40,18 @@ describe.each(IMP_KIND_IDS)('%s', kind => {
     expect(far(foe, foe.home)).toBeLessThan(LEASH.there + 3.5);
     expect(foe).toMatchObject({ target: null, returning: false, state: 'idle', hp: own.hp, home: { x: MID, z: MID } });
   });
+});
+
+// A burn, a beam or a jump of lightning pushes nobody, and once every kind just went on strolling.
+it.each(IMP_KIND_IDS)('%s goes for whoever harms it from afar without a push, but not after them once they are long gone', kind => {
+  const m = meadow(), ada = m.join('Ada', MID + 9), foe = spawnFoe(m.adventure, kind, MID, MID)!;
+  m.run(kindOf({ kind }).sprout + 100); foe.target = null; foe.state = 'idle';
+  harm(m.adventure, ada, foe, 1); m.run(200);
+  expect(foe.target).toBe(ada.id); expect(foe.state).not.toBe('idle');
+  // It burns on, far behind her.
+  ada.x = MID + 50; let most = 0;
+  m.run(12_000, () => { foe.hp = 1000; harm(m.adventure, ada, foe, 1); most = Math.max(most, far(foe, foe.home)); });
+  expect(foe.target).toBe(null); expect(most).toBeLessThan(25);
 });
 
 it.each(IMP_KIND_IDS)('%s leaves whoever is chatting alone, but not while they fight', kind => {
