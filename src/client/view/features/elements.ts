@@ -255,6 +255,8 @@ class ElementScene implements Scene {
   private people(now: number, ms: number) {
     const { game, elements } = this, seconds = ms / 1000;
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
+    // What is on a thrown sickle burns on while it flies.
+    for (const [id, { caughtAt }] of this.fight.awaited) { const blade = this.blades.get(id); if (blade && caughtAt === null) blade.roused = 1; }
     for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) if (!sends({ weapon, move })) for (const e of elements.made.get(who) ?? []) if (!looseOnly(e)) { this.partOf(who, e).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); }
     elements.cuts = [];
     for (const [id, blade] of this.blades) for (const [e, part] of blade.parts) if (!elements.made.get(id)?.includes(e)) { part.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); part.air?.end(); }
