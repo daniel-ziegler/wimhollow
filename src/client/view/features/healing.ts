@@ -27,6 +27,7 @@ const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
 const WAITS = 600;
 /** With an element other than life, each pulse also shoots a ray of it along the beam. last: how much thicker the third one is. */
+const WALKS = tuned('bloom_staff', 'Walking', { beams: WEAPONS.bloom_staff.beams }, { beams: ['Walking speed while the beam is on somebody', 0, 1] }, () => { Object.assign(WEAPONS.bloom_staff, { beams: WALKS.beams }); });
 const RAY = tuned('bloom_staff', 'Ray of an element', { thick: 0.45, last: 1.7, lasts: 440 }, { thick: ['Thickness', 0.2, 4], last: ['Third pulse: how much thicker', 1, 4], lasts: ['How long you see it, ms', 80, 900] });
 /** The garden around someone with 8 Life tags, and the flowers that burst with 4. In milliseconds and tiles. */
 const GARDEN = tuned('life_patch', 'Life garden', { wisps: 10, big: 1.7, lasts: 1150, curl: 1, flowers: 4, bloom: 0.5, stands: 1700, around: 1.3 }, {

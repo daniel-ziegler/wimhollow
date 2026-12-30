@@ -241,7 +241,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
-    zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1 });
+    zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;

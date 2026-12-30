@@ -94,10 +94,11 @@ function afterSlams(imp: SeenImp) {
 }
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
-  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { long, wide, wind, bounce, late, fall, down } = slamOf(imp.form, imp.gear, size * reach, afterSlams(imp)), { state, t } = imp;
-  if (state === 'pounce') return { long, wide, look: 'slam', fill: 1, show: 1 - clamp((t - fall) / (down - fall)), aims: false };
+  const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { sweeps, long, wide, wind, bounce, late, fall, down } = slamOf(imp.form, imp.gear, size * reach, afterSlams(imp)), { state, t } = imp;
+  const around = sweeps ? { arc: Math.PI, look: 'plain' as const } : { look: 'slam' as const };
+  if (state === 'pounce') return { long, wide, ...around, fill: 1, show: 1 - clamp((t - fall) / (down - fall)), aims: false };
   if (state !== 'wind' && state !== 'bounce' && state !== 'crouch') return null;
-  return { long, wide, look: 'slam', fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
+  return { long, wide, ...around, fill: t / (state === 'wind' ? wind : state === 'crouch' ? late : bounce), show: clamp(t / 110), aims: true };
 }
 
 class Mushroom {
@@ -151,7 +152,7 @@ export class TotterFigure {
     const { state, t } = imp, form = withoutWay(imp.form), rolls = closing(imp), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
     if (this.form !== form) { for (const i of inside) if (this.form && !(this.form & (1 << i))) this.all[i]!.joined = now; this.form = form; }
     this.stride += imp.speed * seconds * 5;
-    const { wind, bounce, late, tired, long, fall } = slamOf(form, imp.gear, 1, afterSlams(imp));
+    const { sweeps, wind, bounce, late, tired, long, fall, down } = slamOf(form, imp.gear, 1, afterSlams(imp));
 
     // The tower: lean is -1 when it is drawn back, 1 when it lies on the ground.
     let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0, tossed = 0;
@@ -178,7 +179,7 @@ export class TotterFigure {
 
     this.group.visible = !(dead && t > 420);
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge, 0, imp.z + Math.cos(imp.hitDir) * nudge);
-    this.group.rotation.y = imp.facing;
+    this.group.rotation.y = imp.facing + (sweeps && state === 'pounce' ? Math.PI * 2 * smooth(clamp(t / down)) : 0);
 
     // One on the other, each a little more tipped than the one below.
     const high = inside.reduce((sum, i, k) => sum + LOOKS[i]!.r * (k === n - 1 ? HIGH : STANDS), 0);

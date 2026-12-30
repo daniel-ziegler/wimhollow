@@ -2,6 +2,7 @@
 // To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, and a line in CAMPS.
 import type { Adventure } from '../../adventure';
 import { GROUNDS, onIsle, type IsleId } from '../../isles-land';
+import { useDread } from '../kinds/dread';
 import { impsIn, rouse, standUp } from '../combat';
 import type { Feature } from '../feature';
 import { guardsIt, OPENERS } from '../regions';
@@ -27,8 +28,9 @@ export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 const SETS: readonly SewnId[] = ['keen', 'panel5', 'quick', 'keen'];
 export function dressForCamps(adventure: Adventure, player: Player, friend: number) { prepareFeel(adventure, player); wearFeel(adventure, player, sewnFeel(SETS[friend % SETS.length]!)); }
 
-/** Everyone goes to the way into this camp, with all of their health, and the camp is as it is at night. ranks: so many higher or lower than it is meant to be. */
-export function enter(adventure: Adventure, id: IsleId, ranks = 0) {
+/** Everyone goes to the way into this camp, with all of their health, and the camp is as it is at night. ranks: so many higher or lower than it is meant to be. scary: with the Elites of kinds/dread.ts. */
+export function enter(adventure: Adventure, id: IsleId, ranks = 0, scary = true) {
+  useDread(scary);
   TRIED.ranks = Math.max(-3, Math.min(5, Math.round(ranks) || 0));
   stages.get(adventure)?.clear();
   OPENERS.set(adventure, (player, thing) => openChest(adventure, player, thing));

@@ -9,6 +9,7 @@ import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
 import { follow } from './aim';
 import { closesIn } from './closers';
+import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
 import type { Loose } from './remade';
@@ -127,7 +128,7 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
       memory.ready ??= now + 700;
       turn(a, 5); slow(9);
       if (gap < slide.near && memory.slips && slip(true)) return true;
-      if (gap < toot.near && now >= (memory.toot ?? 0)) { imp.dir = a; set('brace'); return true; }
+      if (gap < (isScary(imp) ? SIGNS.oompaw.from : toot.near) && now >= (memory.toot ?? 0)) { imp.dir = a; set('brace'); return true; }
       if (gap < slide.near && slip()) return true;
       if (gap > 2 && gap < blast.from && now >= memory.ready - (H.trick?.sooner ?? 0) && now >= (memory.looks ?? 0) && (H.trick || sees(who))) {
         // It makes up its mind once for each blast. When it can't blow straight at you, any way around will do.
@@ -152,6 +153,8 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
       if (imp.state === 'brace' && t < STEP_MS * 2 && memory.slips && slip(true)) return true;
       const breath = imp.state === 'brace', long = breath ? toot.breath : blast.warns, aims = t < long - (breath ? 150 : blast.lock);
       slow(12);
+      // An Elite breathes in so hard that it pulls everybody closer. Whoever walks away gets away.
+      if (breath && isScary(imp)) for (const p of adventure.players.values()) if (far(p) > 1.2 && far(p) < SIGNS.oompaw.far && step.may(p) && sees(p)) moveBy(adventure, p, to(p) + Math.PI, SIGNS.oompaw.pull * STEP_MS / 1000);
       const shot = !breath && memory.trick && who && aims ? shotOff(adventure, imp, who, H, long - t, false) ?? shotOff(adventure, imp, who, H, long - t, true) : null;
       // The ground shows it all the time, because the smallest turn sends it elsewhere. When it doesn't work any more, it aims straight at you.
       if (shot) { imp.dir = shot.dir; blow(adventure, imp, shot.way, false, undefined, true); }

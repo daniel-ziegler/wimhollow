@@ -13,6 +13,12 @@ export function setCookStage(adventure: Adventure, player: Player, stage: CookSt
 }
 /** Whether cooking and farming have begun for them. Always where there is no cook. */
 export const knowsCooking = (adventure: Adventure, player: Player) => !hasCook(adventure.land.map) || cookStage(adventure, player) === 'done';
+/** The same, and tells them why nothing happens when it hasn't: a friend's station doesn't teach anyone to cook, because everyone does the quest themselves, as Becca asked. */
+export function mayCook(adventure: Adventure, player: Player): boolean {
+  if (knowsCooking(adventure, player)) return true;
+  adventure.say(player, 'You can’t cook yet. Somebody in the Mushroom Hollow can teach you.');
+  return false;
+}
 /** Whether it has for anybody, for what everyone shares: the plants that grow wild, and pages of recipes. */
 export const anyoneCooks = (adventure: Adventure) => !hasCook(adventure.land.map) || adventure.recall(ANY) === true;
 /** A world from before there was a cook: whether people had begun to cook there. */

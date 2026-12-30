@@ -1,9 +1,9 @@
-// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. There is no text.
+// The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. The only text comes when a press does nothing: whether materials are missing or the piece can't stand there, and why.
 // Above them, while a wall is chosen, is how it stands: straight, slanting, or curved, small or large. T turns it, and so does the button for it on a touch screen.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
-import { costOf, inReach, isStone, isWall, PIECES, placeFor, planFor, STONE_PIECES } from '../../../rules/features/building-plan';
+import { costOf, inReach, isStone, isWall, lacksFor, PIECES, placeFor, planOrWhy, STONE_PIECES } from '../../../rules/features/building-plan';
 import { holds } from '../../../rules/items';
-import { edgeAt, pieceAt, placeOf } from '../../../rules/spots';
+import { edgeAt, pieceAt, placeOf, SOMEONE_HERE } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
@@ -22,6 +22,7 @@ const NAMES: Record<WandTool, string> = { wall: 'Wall', floor: 'Floor', door: 'D
 const LEAN = 1 / Math.tan((40 * Math.PI) / 180), WALL_TOP = 1.3;
 const FORMS: readonly { form: Form; name: string }[] = [{ form: STRAIGHT, name: 'Straight' }, { form: DIAGONAL, name: 'Diagonal' }, { form: CURVE, name: 'Small curve' }, { form: LARGE_CURVE, name: 'Large curve' }];
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
+const SAYS_MS = 2600; // how long it says why a press did nothing
 const FORGET_MS = 900; // how long to wait for the server before asking for the same tile again
 
 export const building: StartScreen = app => {
@@ -42,7 +43,9 @@ export const building: StartScreen = app => {
   const forms = FORMS.map(({ form, name }) => { const b = button(name, '', () => { wand.form = form; wand.turn = 0; show(); }); how.append(b); return { form, b }; });
   const turner = button('Turn', TURN, () => turnOn()); turner.className = 'turn'; how.append(turner);
   bar.innerHTML = TWIGS + STONES; bar.append(how, row);
-  hud.append(bar);
+  const says = document.createElement('div');
+  says.id = 'build-says'; says.hidden = true; says.setAttribute('role', 'status');
+  hud.prepend(says); hud.append(bar);
   const next = () => { const tools = TOOLS[wand.kit]; return tools[(tools.indexOf(wand.tool) + 1) % tools.length]!; };
 
   /** The next way to stand. A straight wall goes on to both diagonals, and they back to it. */
@@ -90,10 +93,22 @@ export const building: StartScreen = app => {
   const busy = () => document.body.classList.contains('at-garden');
   const hold = (out: boolean) => {
     wand.out = out;
-    if (out) app.dropTool(); else { wand.aim = null; drag = null; }
+    if (out) app.dropTool(); else { wand.aim = null; drag = null; said = null; }
     show();
   };
-  const choose = (tool: WandTool) => { wand.tool = tool; show(); };
+  const choose = (tool: WandTool) => { wand.tool = tool; said = null; show(); };
+  /** What the last press that did nothing says, over the piece that it was for. */
+  let said: { at: Spot; high: number; until: number } | null = null;
+  /** Two different signs: a pale one for what is missing in the bag, and a red one for a place where it can't stand. */
+  const say = (aim: Aim) => {
+    if (!('build' in aim) || aim.done || aim.allowed) return;
+    const { why, lacks, plan, build } = aim, { x, z } = app.game.position, own = why === SOMEONE_HERE && Math.hypot(plan.x - x, plan.z - z) < 1;
+    const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [own ? 'You’re standing in the way' : why] : []), ...(lacks ? [lacks] : [])];
+    says.innerHTML = `<b>${head}</b>${lines.map(line => `<span>${line}</span>`).join('')}`;
+    says.classList.toggle('bad', why !== null);
+    said = { at: { x: plan.x, z: plan.z }, high: build === 'floor' ? 0.3 : 1.55, until: performance.now() + SAYS_MS };
+  };
+  const refuse = (aim: Aim) => { say(aim); no(); says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); };
   const no = () => { bar.classList.remove('no'); void bar.offsetWidth; bar.classList.add('no'); };
 
   /** The wall or door this close to a point on the ground. */
@@ -118,10 +133,11 @@ export const building: StartScreen = app => {
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing } : null; }
     const under = tool === 'door' || tool === 'stone_gate' ? pieceUnder(at) : undefined, { x, z } = under && under.kind !== 'floor' ? under : at, place = placeFor(tool, x, z, wand.form, wand.turn);
     if (!inReach(position, place)) return null;
-    const plan = planFor(land, people(), tool, x, z, wand.form, wand.turn), there = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place), filled = tool === 'floor' && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5);
+    const found = planOrWhy(land, people(), tool, x, z, wand.form, wand.turn), plan = typeof found === 'function' ? null : found, there = pieceAt(land, tool === 'floor' ? 'floor' : 'edge', place), filled = tool === 'floor' && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5);
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || there?.kind === tool && (!place.form || (formOf(there.state) === place.form && Number(there.state.turn) === place.turn));
-    return { build: tool, plan: plan ?? place, allowed: plan !== null && (plan.instead !== undefined || holds(bag, costOf(tool, place.form))), done };
+    const lacks = plan?.instead ? null : lacksFor(bag, tool, place.form);
+    return { build: tool, plan: plan ?? place, allowed: plan !== null && !lacks, why: typeof found === 'function' ? found() : null, lacks, done };
   };
   /** Does it. Returns whether it could. */
   const act = (aim: Aim): boolean => {
@@ -132,7 +148,8 @@ export const building: StartScreen = app => {
     app.ask('building', 'take' in aim ? { take: aim.take.id } : { build: aim.build, x, z, ...(aim.plan.form && { form: aim.plan.form, turn: aim.plan.turn }) });
     return true;
   };
-  const buildAt = (at: Spot) => { const aim = aimAt(at); if (aim) act(aim); };
+  /** A row goes on past what is in its way, but says when the materials ran out. */
+  const buildAt = (at: Spot) => { const aim = aimAt(at); if (aim && act(aim)) said = null; else if (aim && 'build' in aim && aim.lacks && !aim.why) say(aim); };
   /** One step nearer along x or z, the longer way first. */
   const stepTo = ({ x, z }: Spot, to: Spot): Spot => (Math.abs(to.x - x) > Math.abs(to.z - z) ? { x: x + Math.sign(to.x - x), z } : { x, z: z + Math.sign(to.z - z) });
   /** Goes on with the row as the mouse moves. Floors follow its tiles. Walls follow the corners it comes near, so a shaky hand still draws a straight wall. */
@@ -177,7 +194,7 @@ export const building: StartScreen = app => {
     if (!aim && e.button === 0) return; // out of reach: walk there
     e.stopImmediatePropagation(); e.preventDefault();
     if (!aim) return;
-    if (!act(aim)) no();
+    if (act(aim)) said = null; else refuse(aim);
     if (e.button === 0) { drag = { id: e.pointerId, at: startAt(at), from: at }; canvas.setPointerCapture(e.pointerId); }
   }, true);
   window.addEventListener('pointermove', e => {
@@ -207,13 +224,15 @@ export const building: StartScreen = app => {
     tap(x, z) {
       const aim = wand.out ? aimAt({ x, z }) : null;
       if (!aim) return false;
-      if (!act(aim)) no();
+      if (act(aim)) said = null; else refuse(aim);
       return true;
     },
     frame() {
       const kit = app.held === 'stone_wall' ? 'stone' : 'wand', out = (kit === 'stone' || app.held === 'builders_wand') && !busy();
       if (out && kit !== wand.kit) { wand.kit = kit; choose(TOOLS[kit][0]!); }
       if (out !== wand.out) hold(out);
+      if (said && performance.now() > said.until) said = null;
+      app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z } : null);
       wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
     },
   };

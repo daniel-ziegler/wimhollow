@@ -5,6 +5,7 @@ import { BELLSTILT_KIND } from './bellstilt';
 import { CLOCKMANE } from './clockmane';
 import { CODDLEHEN_KIND } from './coddlehen';
 import { CUB } from './cub';
+import { fierceOf, sturdyOf } from './dread';
 import { DRIZZLEPOT_KIND } from './drizzlepot';
 import { FLEECER } from './fleecer';
 import { GEODEER } from './geodeer';
@@ -21,6 +22,7 @@ import { MOLETAIN } from './moletain';
 import { NETTER } from './netter';
 import { OOMPAW } from './oompaw';
 import { REMADE } from './remade';
+import { HARDER } from './harder';
 import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
 import { SIPCAP_KIND } from './sipcap';
@@ -44,7 +46,7 @@ export const hasNewer = (kind: ImpKind) => kind in NEWER;
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
 export const kindOf = (imp: { readonly kind: ImpKind; readonly rank?: number; readonly form?: number }): Kind => {
-  const own = imp.rank ? ranked(imp.kind, imp.rank) : plainOf(imp.kind), wide = imp.form === undefined ? 1 : own.bodyOf?.(imp.form) ?? 1;
+  const own = imp.rank || HARDER.much ? ranked(imp.kind, imp.rank ?? 0) : plainOf(imp.kind), wide = imp.form === undefined ? 1 : own.bodyOf?.(imp.form) ?? 1;
   return wide === 1 ? own : sized(own, wide);
 };
 const bySize = new WeakMap<Kind, Map<number, Kind>>();
@@ -73,7 +75,7 @@ function ranked(id: ImpKind, rank: number): Kind {
   const key = `${id} ${rank}`, old = known.get(key);
   if (old) return old;
   const own = plainOf(id), power = powerOf(id, rank), size = (1 + (power.size - 1) * shareOf(own.hp)) * largerOf({ kind: id, rank }), made: Kind = {
-    ...own, ...own.ofRank?.(rank), power: { ...power, size }, radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
+    ...own, ...own.ofRank?.(rank), power: { ...power, size }, sturdy: sturdyOf(id, rank), fierce: fierceOf(id, rank), radius: own.radius * size, target: own.target * size, bite: own.bite * size * power.reach, range: own.range * power.reach, leap: own.leap * power.reach,
     speed: own.speed * power.speed, stroll: own.stroll * power.speed, sight: Math.max(own.sight, power.spots), lose: own.lose * power.chase, roam: own.roam * power.chase,
     hurt: own.hurt * power.dazed, together: own.together + power.together,
     // A kind with its own answer to many hits keeps that.

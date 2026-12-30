@@ -9,6 +9,7 @@ import type { Imp } from '../imps';
 import { brewHoney, flingHoney, HONEY, honeyTarget } from '../honey';
 import { gardenAt, gardensIn } from '../imps';
 import { stun } from '../combat';
+import { isScary, SIGNS } from './dread';
 import { watch } from './fleecer';
 import type { Kind, KindStep } from './kind';
 import { tierOf, type TierId } from './ranks';
@@ -162,6 +163,8 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
       if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) {
         const { volley } = C, ahead = volley ? volley.ahead * (memory.nth! % 3) * HONEY.flies / 1000 : 0;
         flingHoney(adventure, imp, { x: at.x + (memory.vx ?? 0) * ahead, z: at.z + (memory.vz ?? 0) * ahead }, step.blow(volley?.damage ?? HONEY.damage), step.reach);
+        // An Elite throws at the others as well.
+        if (volley && isScary(imp)) for (const p of [...players.values()].filter(p => p !== at && step.may(p) && step.far(p) >= HONEY.nearest && step.far(p) <= HONEY.farthest).sort((a, b) => step.far(a) - step.far(b)).slice(0, SIGNS.hive.at - 1)) flingHoney(adventure, imp, p, step.blow(volley.damage), step.reach);
       } }
       if (memory.left && t >= LEAVES + 60) { memory.left--; memory.nth!++; step.set('wind'); } else if (t >= HIVE.pounce) step.set('tired');
       return true;

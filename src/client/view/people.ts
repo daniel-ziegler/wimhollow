@@ -109,7 +109,7 @@ const spirit = new THREE.ShaderMaterial({
     float rim = 1. - abs(n.z); gl_FragColor = vec4(mix(vec3(.66, 1., .6), vec3(.97, 1., .93), smoothstep(.2, .7, rim)), .55 + .45*smoothstep(.15, .75, rim)); }`,
 });
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
-const GRIP = 0.16; export const BLADE = 1.1;
+export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
 export const tipOf = (weapon: string) => (weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.52 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
@@ -324,6 +324,10 @@ export const nocks = new Map<number, { nock: THREE.Vector3; grip: THREE.Vector3 
 export const blossoms = new Map<number, THREE.Vector3>();
 /** Everyone's weapon while it is out: the very thing that is drawn in their hand. Its own y runs along the weapon from the hand, `1 / SIZE` to a tile. Whatever sticks to a weapon follows `joint`, whose place is worked out after everyone is posed. */
 export const wielded = new Map<number, { item: ItemId; joint: THREE.Object3D; shape: THREE.BufferGeometry; /** From 0 on the back to 1 in the hand. */ drawn: number }>();
+/** Where the hand holds what may be thrown out of it, in the world: the place of the weapon in the last picture, also while that is on its way. */
+export const inHands = new Map<number, THREE.Matrix4>();
+/** Where a weapon is in the world while it flies, in place of the hand. */
+export const flying = new Map<number, THREE.Matrix4>();
 /** The same for as long as it is to be seen, also on their back. */
 export const carriedOn = new Map<number, { joint: THREE.Object3D; shape: THREE.BufferGeometry }>();
 const tie = new THREE.Vector3(), mid = new THREE.Vector3(), pulls = new THREE.Vector3();
@@ -595,7 +599,7 @@ export class PeopleView {
   posed(person: Person): Piece[] {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
-    for (const all of [nocks, blossoms, wielded, carriedOn]) all.delete(id);
+    for (const all of [nocks, blossoms, wielded, carriedOn, inHands]) all.delete(id);
     const { group, up, cloth } = this.figures.get(id)!, pieces: Piece[] = [];
     // Nobody sees this one on the screen, so its scarf isn't hung otherwise.
     cloth.move(group, up, { seconds: 0, stride: 0, sway: 0, ahead: 0, side: 0, turn: person.pose?.turn ?? person.shown.facing });
@@ -671,7 +675,7 @@ export class PeopleView {
       }
       const { x, z, facing } = person.shown, there = person.id === you || sees(x, z);
       figure.group.visible = there;
-      if (!there) { figure.label.hidden = true; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms]) all.delete(person.id); continue; }
+      if (!there) { figure.label.hidden = true; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms, inHands]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
       const ground = person.pose?.afloat ? 0 : this.footing(x, z);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
@@ -714,6 +718,7 @@ export class PeopleView {
       gaits.get(person.id)?.put(figure, { seconds, walking: person.walking, stride: figure.stride, ahead, side, calm: 1 - (person.pose?.more?.free.much ?? 0), still: figure.held?.string.length ? drawn : 0, hop: person.pose?.hop ?? 0, arms: drawn <= 0 && !person.pose?.both && !person.hand && !person.off && !person.shield, raised: raisedIn(person.pose), step: drawn <= 0 ? (person.pose?.stride ?? 0) * 4.5 * (1 - figure.sway) : 0 });
       if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
       this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
+      this.letsFly(figure, person.id);
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
       if (figure.held && !person.empty) carriedOn.set(person.id, figure.held); else carriedOn.delete(person.id);
       if (figure.held?.string.length) {
@@ -743,6 +748,15 @@ export class PeopleView {
       if (well !== figure.well) { figure.well = well; figure.label.classList.toggle('hurt', well < 1); figure.label.style.setProperty('--well', String(well)); }
       if (seen) figure.label.style.transform = `translate(-50%, -100%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
     }
+  }
+  /** A weapon that is thrown is the same one as in the hand, only somewhere else, so whatever is on it comes along. */
+  private letsFly({ held: thing }: Figure, id: number) {
+    if (thing?.item !== 'harvest_sickle') { inHands.delete(id); return; }
+    const { joint } = thing, to = flying.get(id);
+    joint.matrixAutoUpdate = true; joint.updateWorldMatrix(true, false);
+    const at = inHands.get(id); if (at) at.copy(joint.matrixWorld); else inHands.set(id, joint.matrixWorld.clone());
+    if (!to) return;
+    joint.matrixAutoUpdate = false; joint.matrix.copy(joint.parent!.matrixWorld).invert().multiply(to); joint.matrixWorldNeedsUpdate = true;
   }
   /** What hangs on the back comes up a little too where tipping isn't enough, as in a dash close to the ground. */
   private wornClear(up: THREE.Object3D, thing: THREE.Object3D, shape: THREE.BufferGeometry, ease: number, much = 1) {

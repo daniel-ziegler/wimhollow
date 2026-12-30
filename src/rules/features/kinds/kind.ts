@@ -10,7 +10,7 @@ type Spot = { x: number; z: number };
 
 /** One hit. far: with something thrown, such as fire. */
 /** soft: it only makes the enemy flinch, see Blow in combat.ts. */
-export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean }
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean; /** The beam of a staff, which stops no attack. */ readonly light?: 'light' | 'last' | undefined }
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
@@ -56,6 +56,10 @@ export interface Kind {
   sprout: number;
   /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
+  /** So many times the health on top of that, see dread.ts. */
+  sturdy?: number;
+  /** So many times as much harm by every blow (dread.ts). */
+  fierce?: number;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
