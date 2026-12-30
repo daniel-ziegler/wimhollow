@@ -17,7 +17,7 @@ const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
 const DOWN = { x: 0.6691, z: 0.7431 }, BEHIND = 2.2, ASIDE = 0.8;
 /** On the prototype and test copies everyone can go to every waystone from the start, but never on the live game or in the alpha. `?unpowered` in the address leaves them as players have them. */
 const ALL = OURS && !query.has('unpowered');
-const UNPOWERED = 'This isn’t fully powered yet.';
+const UNPOWERED = 'This isn’t fully powered yet. Ondalo may be able to help.';
 
 export const waystones: StartScreen = app => {
   const { game } = app, blink = document.createElement('div'), travels = travelsIn(game);
