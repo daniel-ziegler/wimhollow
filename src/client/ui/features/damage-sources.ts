@@ -19,7 +19,10 @@ export type Way = keyof typeof WAYS;
 /** What shows of friends: nothing, their blows, or their burns and the like too. */
 export const FRIENDS = { none: 'Nothing', hits: 'Their hits', all: 'Hits and burns' } as const;
 export type Friends = keyof typeof FRIENDS;
-export const SOURCES: { way: Way; friends: Friends } = { way: 'joined', friends: 'hits' };
+/** How your own numbers show when you hit many enemies at once, in the version with places and paths. */
+export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
+export type Busy = keyof typeof BUSY;
+export const SOURCES: { way: Way; friends: Friends; busy: Busy } = { way: 'joined', friends: 'hits', busy: 'all' };
 
 type From = Source | 'ally';
 /** size: 1 is a letter of 1.05rem where a tile is `NEAR` points wide. On a larger screen the numbers grow with the enemies. */
@@ -43,6 +46,8 @@ const BORN = 25, WHITE = 50, TICKS = 560, HEAVY = 1100, BURNS = 150;
 const UNSURE = 700, TAKEN_BACK = 120;
 /** How large it is in its first picture, next to how it stays. It is at its largest right away, because that is the moment to connect it with the blow. */
 const POPS = { strong: 1.5, ability: 1.5, swing: 1.35, tick: 1.1, ally: 1 } as const;
+/** Quieter in a crowd: with up to `few` enemies everything is as always, and from `many` on all of this counts. One number of each blow leads, the largest or else the nearest. The others and small bites are smaller and gone sooner, and what is new on an enemy sends off what was there before. Every hit keeps a number of its own: adding them up would hide where it comes from. */
+const CROWD = { few: 2, many: 5, lead: { size: 0.9, stays: 0.7 }, rest: { size: 0.62, stays: 0.45 }, bites: { size: 0.75, stays: 0.65 } } as const, SENT_OFF = 110;
 /** Friends' go sooner, and only so many are over one enemy at once, or four people would bury it in numbers. */
 const QUIET = { stays: 600, most: 2 };
 /** So many at once. Then friends' go first, then what isn't a blow, the oldest first. */
@@ -72,10 +77,12 @@ function placeOn({ x0, y0, x, y, rises, waits = 0, hops = 0 }: Path, t: number) 
   const part = Math.max(0, Math.min(1, (t - waits) / COMES)), come = 1 - (1 - part) ** 3, up = rises * Math.max(0, Math.min(1, (t - waits) / STAYS));
   return { x: x0 + (x - x0) * come, y: y0 + (y - y0) * come - up - hops * 4 * come * (1 - come) };
 }
-interface Live { who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** The size of its letters, in points. */ px: number; much: number; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation }
+interface Live { who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation }
 
 export class SourceNumbers {
   private all: Live[] = [];
+  /** From 0, a few enemies, to 1, a crowd. Only where numbers are quieter then. */
+  private crowd = 0; private lead: Harm | null = null;
   private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
@@ -87,9 +94,10 @@ export class SourceNumbers {
     for (const n of this.all) this.follow(n);
     this.all = this.all.filter(n => { if (now < n.began + n.stays) return true; this.drop(n); return false; });
     for (const n of this.all) {
-      if (n.guess && now - n.began > UNSURE && n.stays > now - n.began + TAKEN_BACK) { n.stays = now - n.began + TAKEN_BACK; n.word.animate([{ opacity: 1 }, { opacity: 0 }], { duration: TAKEN_BACK, fill: 'forwards' }); }
+      if (n.guess && now - n.began > UNSURE) this.fade(n, now, TAKEN_BACK);
       if (n.drawn) this.paint(n, now);
     }
+    this.look(harmed);
     for (const h of harmed) {
       if (this.settles(h, now)) continue;
       if (h.by !== this.app.game.you && (SOURCES.friends === 'none' || (SOURCES.friends === 'hits' && h.extra))) continue;
@@ -106,7 +114,7 @@ export class SourceNumbers {
     const { path, at, part, over } = n, more = h.much > n.much * 1.3, was = now - n.began;
     this.away(n);
     if (n.from !== h.from) return false;
-    const again = this.add(h, more ? now : n.began);
+    const again = this.add(h, more ? now : n.began, n);
     again.path = path; again.part = part; again.over = over; Object.assign(again.at, at);
     // What only needs another digit goes on where it was.
     if (more) { again.path = { ...path, x0: placeOn(path, was).x, y0: placeOn(path, was).y, waits: 0 }; this.move(again); } else { this.move(again); if (again.moves) again.moves.currentTime = was; }
@@ -125,14 +133,17 @@ export class SourceNumbers {
     n.at.x = on.x; n.at.z = on.z; n.at.y = this.height(n.who) * n.part + n.over;
   }
 
-  private add(h: Harm, now: number): Live {
+  /** was: the guessed number that this one replaces. It stays as large and as long as that one. */
+  private add(h: Harm, now: number, was?: Live): Live {
     const { app } = this, way = SOURCES.way, joined = way === 'joined', mine = h.by === app.game.you, from: From = mine ? h.from : 'ally', blow = from === 'swing' || from === 'ability', strong = blow && (h.much >= MUCH || h.last), { color, size } = STYLE[from], k = Math.max(LEAST, Math.min(LARGEST, this.tile({ x: h.x, y: 0, z: h.z, free: true }) / NEAR));
-    const px = 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (from === 'ally' ? CALMER.ally : strong ? CALMER.strong : 1) : 1) * weight(h.much, blow || !mine) * k, text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
+    const part = CROWD[!blow ? 'bites' : h === this.lead ? 'lead' : 'rest'], less = was?.less ?? (mine && this.crowd ? { size: 1 + (part.size - 1) * this.crowd, stays: 1 + (part.stays - 1) * this.crowd } : null);
+    if (less && !was) for (const o of this.all) if (o.who === h.who && o.from !== 'ally' && (blow ? o.from === 'swing' || o.from === 'ability' : o.from === from) && now - o.began > COMES) this.fade(o, now, SENT_OFF);
+    const px = (less?.size ?? 1) * 16.8 * size * (strong ? (from === 'ability' ? 1.2 : STRONG) : 1) * (joined ? SMALLER * (from === 'ally' ? CALMER.ally : strong ? CALMER.strong : 1) : 1) * weight(h.much, blow || !mine) * k, text = String(whole(h.much)), signs = way === 'both' || way === 'signs';
     const pin = document.createElement('div'), word = document.createElement('b'), shows = signs ? signOf(from) : '';
     pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}${from === 'ally' ? ' ally' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
     word.style.fontSize = `${px / 16}rem`; word.style.color = strong ? GOLD : color; pin.append(word);
-    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, stays: from === 'ally' ? QUIET.stays : !joined ? STAYS : strong ? HEAVY : blow ? STAYS : TICKS, strong, px, much: h.much, guess: h.guess === true };
+    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: (less?.stays ?? 1) * (from === 'ally' ? QUIET.stays : !joined ? STAYS : strong ? HEAVY : blow ? STAYS : TICKS), strong, px, much: h.much, guess: h.guess === true };
     if (joined) {
       const drawn = n.drawn = lettersFor(text, strong && from === 'swing' ? 'strong' : from), face = n.face = document.createElement('canvas');
       face.width = drawn.wide; face.height = drawn.high; face.style.width = `${drawn.wide / EM}em`; word.className = 'drawn'; word.append(face); this.paint(n, now);
@@ -149,6 +160,21 @@ export class SourceNumbers {
       if (gone !== n) this.away(gone);
     }
     return n;
+  }
+  /** It is gone after so many milliseconds, if it isn't sooner anyway. */
+  private fade(n: Live, now: number, within: number) {
+    const ends = now - n.began + within;
+    if (n.stays <= ends) return;
+    n.stays = ends; n.word.animate([{ opacity: getComputedStyle(n.word).opacity }, { opacity: 0 }], { duration: within, fill: 'forwards' });
+  }
+  /** How many enemies you are hitting, and which number of this blow leads. */
+  private look(harmed: readonly Harm[]) {
+    this.crowd = 0; this.lead = null;
+    if (SOURCES.busy === 'all' || SOURCES.way !== 'joined') return;
+    const you = this.app.game.you, me = this.app.game.position, mine = harmed.filter(h => h.by === you), far = (h: Harm) => Math.hypot(h.x - me.x, h.z - me.z);
+    const among = new Set([...mine.map(h => h.who), ...this.all.filter(n => n.from !== 'ally').map(n => n.who)]).size;
+    this.crowd = Math.max(0, Math.min(1, (among - CROWD.few) / (CROWD.many - CROWD.few)));
+    this.lead = mine.filter(h => h.from === 'swing' || h.from === 'ability').sort((a, b) => b.much - a.much || far(a) - far(b))[0] ?? null;
   }
   private away(n: Live) { this.all.splice(this.all.indexOf(n), 1); this.drop(n); }
 
