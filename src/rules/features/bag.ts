@@ -82,6 +82,8 @@ export function hasLookedAt(adventure: Adventure, player: Player, recipes: reado
   if (more.length) write(adventure, player, { ...kept, old: [...kept.old, ...more] });
 }
 /** Only for pages made for trying: the bar holds no places for what is gone. */
+/** Once the bar has another size: what lay further right is in the bag. */
+export function barAgain(adventure: Adventure, player: Player) { const kept = read(adventure, player); if (kept) write(adventure, player, { ...kept, part: kept.part.filter(slot => slot < EMPTY_BAR.length) }); }
 export function emptyBar(adventure: Adventure, player: Player) { const kept = read(adventure, player); if (kept) write(adventure, player, { ...kept, bar: EMPTY_BAR, part: [] }); }
 /** Only for the stages of ?stages: the bar as if they had picked everything up one after another, `first` before the rest. */
 export function fillBar(adventure: Adventure, player: Player, first: Readonly<Items>) {
@@ -178,7 +180,7 @@ const alwaysInBar = (item: ItemId) => item === 'canoe';
  */
 function makeSlot(bag: Readonly<Items>, slots: Slots, item: ItemId, hand: number | null | undefined): Slots {
   if (slots.bar.includes(item)) return slots;
-  const free = freeSlot(bag, slots.bar), slot = free >= 0 ? free : hand === SLOTS - 1 ? SLOTS - 2 : SLOTS - 1;
+  const free = freeSlot(bag, slots.bar), slot = free >= 0 ? free : hand === EMPTY_BAR.length - 1 ? EMPTY_BAR.length - 2 : EMPTY_BAR.length - 1;
   return rearrange(bag, without(bag, slots, slot), item, slot) ?? slots;
 }
 /** Puts one of those into their bar at once, for someone who leaves with it. */
@@ -258,7 +260,7 @@ export const bag: Feature = {
   ask(adventure, player, { item, slot, swap, from, started, recipe, on, hand, at, old, drop, count, x, z }) {
     if (hand === null || (isItemId(hand) && holds(adventure.bag(player), { [hand]: 1 }))) { hold(adventure, player, hand); handSlots.set(player, typeof at === 'number' ? at : null); }
     const kept = read(adventure, player) ?? NOTHING_YET(adventure);
-    if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < SLOTS && (item === null || isItemId(item))) {
+    if (typeof slot === 'number' && Number.isInteger(slot) && slot >= 0 && slot < EMPTY_BAR.length && (item === null || isItemId(item))) {
       if (item !== null && ((adventure.gear && toolSlotOf(item)) || isKeepsake(item) || isPatch(item))) return;
       if (item !== null && !kept.bar.includes(item) && !holds(carried(adventure, player), { [item]: 1 })) return;
       const next = rearrange(carried(adventure, player), kept, item, slot, { swap: swap === true, from: typeof from === 'number' ? from : null, started: started === true });

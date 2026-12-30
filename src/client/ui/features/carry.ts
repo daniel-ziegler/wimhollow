@@ -12,6 +12,7 @@ import './carry.css';
 
 /** What this needs from the bag, which knows what is where and does the moving. */
 export interface Host {
+  /** How many slots the bar has. */ slots: () => number;
   hud: HTMLElement; main: HTMLElement; crate: HTMLElement; behind: HTMLElement;
   bag(): Readonly<Items>; isOpen(): boolean; /** The page with the items shows. */ onItems(): boolean;
   stacks(item: ItemId): Stack[]; inSlot(slot: number): ItemId | null; stackIn(slot: number): Stack | undefined;
@@ -60,7 +61,7 @@ export function carrying(host: Host) {
   /** What takes no pocket. In the bar it lies there. */
   const spare = (item: ItemId) => host.bag()[item] ?? 0;
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
-  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
+  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
   function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
 
@@ -135,6 +136,7 @@ export function carrying(host: Host) {
     const now = performance.now();
     landing = landing.filter(l => l.until > now);
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
+    for (const e of hud.querySelectorAll('.shuts, .takes')) e.classList.remove('shuts', 'takes');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
     document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('dragging', !!press?.moving);
     if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }
@@ -143,6 +145,8 @@ export function carrying(host: Host) {
     for (const e of hud.querySelectorAll<HTMLElement>('[data-cell], [data-slot], [data-wear], [data-hole]')) {
       const place = e.dataset.hole !== undefined ? { in: 'gear' as const } : placeOf(e), p = place && planFor(held, place, all, []);
       if (place && p?.ok && !p.swap && samePlace(p.to, place)) e.classList.add('has-room');
+      // What you wear stands in the same bar as the rest, so its slots say at once whether this is for them.
+      if (place?.in === 'worn' && e.closest('#worn')) e.classList.add(p?.ok ? 'takes' : 'shuts');
     }
     const aim = at && aimAt(at), is = aim?.to ? planFor(held, aim.to, all, aim.near) : null, key = is ? JSON.stringify([is, aim?.to]) : '';
     if (key !== (plan?.key ?? '')) { plan = is && { is, key, since: now }; flier?.e.remove(); flier = null; }
@@ -167,6 +171,8 @@ export function carrying(host: Host) {
       if (moves(e)) showsAgain(e, place, 1, plan.since); else e.style.transform = place(0.5, 1).transform;
     }
     // Below the pockets, as in the patchwork: nothing ever lies over them.
+    const why = host.quick() && is && !is.ok ? is.why : '';
+    if (ghost.dataset.why !== why) ghost.dataset.why = why;
     says(!is ? '' : !is.ok ? `${is.why}.` : is.to.in === 'ground' ? `Drop the ${ITEMS[held.item].name}` : swap ? `Swap with ${ITEMS[swap.item].name}` : joins ? `Goes onto the stack ${is.to.in === 'chest' ? 'in the chest' : is.to.in === 'bar' ? 'on your hotbar' : 'in your inventory'}` : '', !!is && !is.ok);
   }
   function says(text: string, no = false) { const line = main.querySelector('.hint .will'); if (line) { line.textContent = text; line.classList.toggle('no', no); } }

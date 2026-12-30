@@ -6,10 +6,12 @@ import { freeSlot, takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksO
 
 export const SLOTS = 9;
 export type Bar = readonly (ItemId | null)[];
-export const EMPTY_BAR: Bar = Array<null>(SLOTS).fill(null);
+export let EMPTY_BAR: Bar = Array<null>(SLOTS).fill(null);
 /** part: the slots with the started stack of their item. Of an item with none there, it is in the bag, or in its last slot once all of its stacks have one. */
 export interface Slots { bar: Bar; part: readonly number[] }
-export const NO_SLOTS: Slots = { bar: EMPTY_BAR, part: [] };
+export let NO_SLOTS: Slots = { bar: EMPTY_BAR, part: [] };
+/** Only for trying a bar with fewer slots (features/one-bar-try.ts). Everywhere else it has all of them. */
+export function sizeBar(slots: number) { EMPTY_BAR = Array<null>(slots).fill(null); NO_SLOTS = { bar: EMPTY_BAR, part: [] }; }
 
 type Bag = Readonly<Items>;
 const count = (bag: Bag, item: ItemId) => bag[item] ?? 0;

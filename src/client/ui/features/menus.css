@@ -79,3 +79,31 @@ body:is(.at-garden, .at-pot, .at-table, .furnishing) #hud > :is(#menus, #crafts)
 #rare-switch#rare-switch :is(.looks, .menus, .menus span) { display: grid; grid-template-columns: auto; gap: 4px; }
 @media (max-width: 760px) { #rare-switch#rare-switch :is(.looks, .menus, .menus span) { display: block; } body:has(#hud.shows-rows) #rare-switch#rare-switch { display: block; } }
 body:has(#bag:not([hidden]) .has-board) #rare-switch#rare-switch:not(:hover, :focus-within) :is(b, .finds, [aria-pressed=false]) { display: none; }
+
+/* ---- one bar of nine: what you wear in four shaded slots at its left, then five for anything else, in the same columns as the rows above ---- */
+#hotbar .for-gear { flex: none; position: relative; width: calc(535 * var(--p)); height: calc(124 * var(--p)); }
+#hotbar .for-gear::before { content: ""; position: absolute; inset: calc(-22 * var(--p)) calc(-7 * var(--p)) calc(-20 * var(--p)) calc(-28 * var(--p)); border-right: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(41 * var(--p)) 0 0 calc(41 * var(--p)); background: var(--deep); }
+#hud.one-bar #worn { --p: var(--bar); z-index: 4; left: calc(50% - 610 * var(--p)); right: auto; bottom: calc(var(--floor) + 20 * var(--p) + max(3 * var(--p), 2px)); }
+#hud#hud#hud.one-bar #worn .gear { display: grid; grid-template-columns: repeat(4, calc(124 * var(--p))); gap: calc(13 * var(--p)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; }
+#hud.one-bar #worn .gear > div:has([data-wear=weapon]) { grid-area: 1 / 1; }
+#hud.one-bar #worn .gear > :is(.right, div:has([data-wear=offhand])) { grid-area: 1 / 2; margin: 0; place-self: center; }
+#hud.one-bar #worn .gear > div:has([data-wear=boots]) { grid-area: 1 / 3; }
+#hud.one-bar #worn .gear > div:has([data-wear=pendant]) { grid-area: 1 / 4; }
+#hud#hud.one-bar #worn .gear .slot { width: calc(124 * var(--p)); height: calc(124 * var(--p)); }
+#hud.one-bar #worn .kit { position: absolute; right: calc(100% + 42 * var(--p)); bottom: calc(-10 * var(--p)); }
+@media (max-width: 660px) { #hud.one-bar #worn .kit { --p: .34px; right: auto; left: calc(-28 * var(--bar)); bottom: calc(100% + 26 * var(--bar) + 1.7rem); } #hud.one-bar.shows-rows #worn .kit { visibility: hidden; } }
+html[data-look] #hud#hud#hud #hotbar .for-gear::before { border-color: var(--l-window-line); background: var(--l-tab); }
+html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]) { background: #dcbf93; }
+/* While something is carried, the slots that are not for it go dark and shut, and the one for it lights up. */
+#hud #worn .gear .shuts { filter: saturate(.35) brightness(.62); }
+#hud #worn .gear .shuts > :is(img, svg) { opacity: .5; }
+#hud#hud #worn .gear .takes { outline: 3px solid #ffd45e; outline-offset: 2px; }
+#hud:has(#worn .shuts) #worn .right { opacity: .45; }
+#carry .held[data-why]:not([data-why=""])::after { content: attr(data-why); position: absolute; left: 50%; bottom: calc(100% + 10px); translate: -50% 0; padding: .4rem .7rem; border: 2px solid #4a2016; border-radius: .8rem; background: #c9493c; color: #fff8e6; font: 600 .95rem/1.1 Fredoka, sans-serif; white-space: nowrap; }
+/* A new row from a backpack. */
+#hotbar .rows .grows { animation: row-grows .7s cubic-bezier(.2, 1.4, .5, 1) backwards; }
+@keyframes row-grows { from { opacity: 0; transform: translateY(16px) scale(.7); } 45% { filter: brightness(1.35); } }
+@media (prefers-reduced-motion: reduce) { #hotbar .rows .grows { animation: none; } }
+#rare-switch#rare-switch .menus .in-row { display: flex; gap: 3px; }
+#rare-switch#rare-switch .menus .in-row button { flex: 1; min-width: 0; padding-inline: 0; }
+@media (max-width: 760px) { #rare-switch#rare-switch .menus :is([aria-pressed=false], b) { display: none; } }

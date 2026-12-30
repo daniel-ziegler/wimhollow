@@ -69,7 +69,7 @@ export function planFor(held: Held, to: Place, all: Around, near: readonly numbe
     case 'ground': return from.in === 'chest' ? null : from.in === 'worn' ? no(OFF_FIRST) : canPutDown(item) ? { ok: true, to } : no(whyStays(item));
     case 'new': return no('Only for what is new');
     case 'worn': {
-      if (from.in === 'worn' || wearOf(item) !== to.slot) return no('It doesn’t go here');
+      if (from.in === 'worn' || wearOf(item) !== to.slot) return no(`Only ${{ weapon: 'weapons', offhand: 'off-hands', boots: 'boots', pendant: 'pendants' }[to.slot]} go here`);
       const was = heldIn(all.worn, to.slot);
       if (was === item) return null;
       // What someone wore goes where this came from, and out of a chest both need the inventory for a moment.
