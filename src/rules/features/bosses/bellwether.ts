@@ -7,7 +7,9 @@ import { addFoe, removeFoe, type Foe } from '../combat';
 import { Boss, BOSS, seconds, steps } from './boss';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
+import { pieceOf } from '../../patchwork';
 import { REMADE } from '../kinds/remade';
+import { boardOf } from '../patchwork';
 
 export const RAM = {
   health: 1000, radius: 2.2, body: 1.5,
@@ -54,6 +56,9 @@ export const SQUALL = { starts: 0.9, times: 8, more: 2, every: 0.55, radius: 1.9
 export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 /** Whoever stands within `near` for `waits` seconds while it does nothing else gets a quick jab, but not again for `again`. */
 export const JAB = { near: 3.3, waits: 1.2, again: 4, lands: 0.45, lasts: 0.7, radius: 3.4, arc: 0.55, hurts: 14 };
+/** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
+export const SEWN = { full: 5, most: 10, worst: 6, health: 0.9, hurts: 1.1 };
+const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
 /** Everyone reads RAM, the drawings too, so the harder fight changes the numbers there. A fight that is on keeps its pace. */
@@ -135,6 +140,8 @@ export class Bellwether extends Boss {
       lambs: this.lambs.map(l => ({ id: l.id, x: round(l.x), z: round(l.z), facing: round(l.facing), act: l.act, age: round(seconds(l.age)) })),
     };
   }
+  protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : 1; }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
   protected override shake(part: number) { if (this.act !== 'squall' && this.act !== 'gather') super.shake(part); }
   private get running() { return this.act === 'charge' && this.lane !== null && this.now > this.charging.goes; }
   private get charging() { const { charge } = RAM; return this.again ? { ...charge, ...charge.next } : charge; }

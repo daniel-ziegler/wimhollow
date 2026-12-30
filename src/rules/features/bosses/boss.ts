@@ -161,7 +161,10 @@ export abstract class Boss {
   /** From 1 down to 0. */
   protected get left() { return this.health / this.full; }
   protected get weak() { return this.health * 2 <= this.full; }
-  get full() { return healthFor(this.alone, this.crowd, BOSS.group.more); }
+  get full() { return Math.round(healthFor(this.alone, this.crowd, BOSS.group.more) * this.firm); }
+  /** How much more health it has for how strong the people here are. 1 is as usual. */
+  private firm = 1;
+  protected firmFor(_here: readonly Player[]): number { return 1; }
   get stunned() { return this.stuns.has(this.act); }
   protected get people() { return [...this.adventure.players.values()].filter(p => !isDown(this.adventure, p) && !this.passes(p)); }
   /** Whether someone only walks past. It leaves them alone, and doesn't grow stronger for them. */
@@ -259,13 +262,17 @@ export abstract class Boss {
     const words = this.words.get(p);
     if (words) { this.words.delete(p); this.adventure.say(p, words); }
   }
-  private near(within: number) { return crowdAt([...this.adventure.players.values()].filter(p => !this.passes(p)), this, within); }
+  private get here() { return [...this.adventure.players.values()].filter(p => !this.passes(p)); }
+  private near(within: number) { return crowdAt(this.here, this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {
     const { crowd, fewer } = crowdNow(this, this.near(BOSS.sees), Math.max(1, this.near(BOSS.chase.loses)), BOSS.group.gone);
     this.fewer = fewer;
-    if (crowd === this.crowd) return;
+    // Taking patches off in the middle of a fight doesn't make it weaker, but someone who comes or goes counts anew.
+    const now = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)), firm = crowd === this.crowd ? Math.max(now, this.firm) : now;
+    if (crowd === this.crowd && firm === this.firm) return;
     const share = this.health / this.full;
+    this.firm = firm;
     this.stagger = this.stagger * crowd / this.crowd; this.crowd = crowd; this.health = round(share * this.full);
   }
 
@@ -333,7 +340,7 @@ export abstract class Boss {
   private wake() {
     const share = this.keeps === null ? 1 : Math.max(this.keeps, this.left);
     this.wakes();
-    this.crowd = Math.max(1, this.near(BOSS.sees)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
+    this.crowd = Math.max(1, this.near(BOSS.sees)); this.firm = this.firmFor(this.here.filter(p => far(p, this) < BOSS.chase.loses)); this.health = round(share * this.full); this.stagger = 0; this.fewer = 0; this.bored = 0; this.last = ''; this.hitBy.clear(); this.leavers.clear();
     this.begin('rise');
   }
   /** For trying it: awake without what usually wakes it. */

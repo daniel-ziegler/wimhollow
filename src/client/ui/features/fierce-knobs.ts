@@ -1,5 +1,5 @@
 // The Tollstorm's harder fight, in the section "Enemies" of ?test=feel: with it or as before, and its sliders. The rules are in rules/features/bosses/bellwether.ts.
-import { FIERCE, GATHER, JAB, SQUALL, useFierce } from '../../../rules/features/bosses/bellwether';
+import { FIERCE, GATHER, JAB, SEWN, SQUALL, useFierce } from '../../../rules/features/bosses/bellwether';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
@@ -11,6 +11,7 @@ const KNOBS: readonly Slider[] = [
   one(SQUALL, 'squall', 'clap', 'Thunder: how long you have, in seconds', 1, 4, 0.05), one(SQUALL, 'squall', 'reach', 'Thunder: how far it reaches, in tiles', 5, 14, 0.5), one(SQUALL, 'squall', 'hurts', 'Thunder: damage', 0, 100, 1),
   one(GATHER, 'gather', 'lasts', 'Pause: how long it is empty, in seconds', 2, 9, 0.2), one(GATHER, 'gather', 'more', 'Pause: how much more your blows do', 1, 2, 0.05),
   one(JAB, 'jab', 'waits', 'Quick jab: after so many seconds close to it', 0.2, 4, 0.1), one(JAB, 'jab', 'again', 'Quick jab: seconds until the next', 1, 12, 0.2), one(JAB, 'jab', 'lands', 'Quick jab: warning, in seconds', 0.25, 1, 0.05), one(JAB, 'jab', 'hurts', 'Quick jab: damage', 0, 50, 1),
+  one(SEWN, 'sewn', 'health', 'Five patches each: how much more health it has (0: none)', 0, 2, 0.05), one(SEWN, 'sewn', 'hurts', 'Five patches: how much harder it hits you (0: no harder)', 0, 2, 0.05),
 ];
 export const fierceMoved = () => KNOBS.filter(isMoved);
 /** What the entry began with, which counts as unchanged. */
