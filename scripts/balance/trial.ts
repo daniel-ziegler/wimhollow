@@ -1,0 +1,108 @@
+// One group of four that the computer plays (client/allies/), each with a Patchwork of their own, against one camp of /?test=camps or one stronghold (rules/features/hunts.ts). For the league (league.ts) and for finding its builds (roster-make.ts).
+import { Party } from '../../src/client/allies/party';
+import type { Place, Role, Skill } from '../../src/client/allies/roles';
+import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
+import { STEP_MS } from '../../src/rules/config';
+import { FEATURES } from '../../src/rules/features';
+import type { Feature } from '../../src/rules/features/feature';
+import { boardWith, type Row } from '../../src/rules/features/build';
+import { calmDown } from '../../src/rules/features/between';
+import { healthOf, impsIn, isDown, spawnFoe, standUp } from '../../src/rules/features/combat';
+import { grudgesOf } from '../../src/rules/features/grudges';
+import { HUNTS, PEAKS, strongholdAt } from '../../src/rules/features/hunts';
+import { enter, stageOf } from '../../src/rules/features/isles';
+import { useDread } from '../../src/rules/features/kinds/dread';
+import { lastsAt } from '../../src/rules/features/kinds/lasting';
+import { rankOf } from '../../src/rules/features/kinds/ranks';
+import { lay, liftPockets } from '../../src/rules/features/patchwork';
+import { refill } from '../../src/rules/features/spirit';
+import { islesLand, ISLE_IDS, onIsle, sideOf, upOf, type IsleId } from '../../src/rules/isles-land';
+import { LANDS } from '../../src/rules/lands';
+import type { ServerMessage } from '../../src/rules/protocol';
+import { SPIRIT } from '../../src/rules/spirit';
+import { World } from '../../src/rules/world';
+import { random } from './camp-fight';
+import { PLANS } from './isle-plans';
+
+SPIRIT.on = true;
+const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
+// What grows and lies about takes more than a second to lay out in each new world, and nobody here picks anything up.
+for (const id of ['gathering', 'wildCrops', 'mining'] as const) { const feature = FEATURES[id] as Feature; delete feature.open; delete feature.step; }
+export const BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
+export const CAMP_IDS: readonly string[] = ISLE_IDS;
+export interface Member { role: Role; rows: readonly Row[] }
+/** strength: how much more health everyone in the camp has than the game gives them. Their blows grow by its square root. 1 is the game. */
+export interface Setup { camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; say?: boolean }
+/** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
+export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
+export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number }
+/** So many falls of all together are too many, two for each. */
+export const WORN = 8;
+const MOST = 480, LOST_FOR = 60_000;
+
+export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, say }: Setup): Told {
+  let now = 1e12, party: Party | null = null;
+  const isle = CAMP_IDS.includes(camp) ? camp as IsleId : null, land = isle ? ISLES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { spawn } = OPEN, ids: number[] = [], healed = members.map(() => 0);
+  useDread(true);
+  const tell = (m: ServerMessage) => {
+    party?.hear(m);
+    if (m.t === 'news' && m.feature === 'healing') { const n = m.news as Record<string, number>, who = 'heal' in n ? ids.indexOf(n.heal!) : -1; if (who >= 0) healed[who]! += n.much!; }
+  };
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
+  const players = members.map((_, i) => { const p = world.join(`P${i}`, 0, isle ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; });
+  // Somebody with a blade leads the way, or else whoever deals damage, as in allies.ts.
+  const near = (m: Member) => !/staff|bow/.test(String(m.rows[0]![0])), first = members.findIndex(m => m.role === 'damage' && near(m)), lead = first >= 0 ? first : Math.max(0, members.findIndex(m => m.role === 'damage')), leader = players[lead]!;
+  party = new Party(world, adventure, leader, { mine: members[lead]!.role, size: 4, skill, gear: 'first' }, !!isle, will);
+  const place = (role: Role): Place => ({ role, name: role, first: 'thorn_sword', later: 'keen' });
+  members.forEach(({ role, rows }, i) => {
+    const p = players[i]!; party!.add(p, place(role));
+    liftPockets(adventure, p, 40); lay(adventure, p, boardWith(rows)); calmDown(p);
+  });
+  for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
+  if (isle) enter(adventure, isle, 0, true);
+  else {
+    const who = strongholdAt(BIGS[camp]!, danger)!;
+    for (let i = 0; i < 60; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
+    who.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lastsAt(kind, danger, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+  }
+  for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
+  const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
+  const stage = isle && stageOf(adventure), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
+  const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
+  const all = new Map<number, number>();
+  let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
+  const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
+  for (let t = 0; t < MOST * 1000; t += STEP_MS) {
+    now += STEP_MS; stronger();
+    const foes = alive();
+    for (const f of foes) if (!all.has(f.id)) all.set(f.id, f.hp);
+    if (stage ? stage.done : !foes.length) { end = 'won'; seconds = t / 1000; break; }
+    if (foes.some(f => f.target !== null)) still = now;
+    if (stage && now - Math.max(since, still) > LOST_FOR) { end = 'stuck'; seconds = t / 1000; break; }
+    if (stage && isle && !isDown(adventure, leader)) {
+      const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
+      guide.leads = null;
+      if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
+      else if (at && 'hit' in at) { const spot = onIsle(isle, at.at), thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
+      else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }
+      else { const here = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)), foe = here[0]; if (here.length !== lefts) { lefts = here.length; since = now; } if (at && !here.length && now - since > 3000) next(); guide.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2.6) strikes(foe); }
+    }
+    // An enemy that lost them went home, so whoever leads goes there.
+    if (!isle) { const foe = foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)); guide.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
+    party.step(); world.step(STEP_MS); adventure.step();
+    players.forEach((p, i) => {
+      const hero = healthOf(adventure, p) as { health: number; most: number }, is = isDown(adventure, p), less = was[i]! - hero.health;
+      // The blow itself was as strong as in the game. What comes on top never knocks anyone out, the next blow does.
+      if (less > 0) { const more = is ? 0 : Math.max(0, Math.min(less * harder, hero.health - 1)); hero.health -= more; lost[i]! += (less + more) / hero.most; }
+      if (is && !down[i]) { falls[i]!++; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
+      down[i] = is; was[i] = hero.health;
+    });
+    if (down.every(Boolean) || falls.reduce((a, b) => a + b, 0) >= WORN) { end = down.every(Boolean) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
+  }
+  let had = 0, has = 0;
+  for (const hp of all.values()) had += hp;
+  for (const imp of alive()) has += imp.hp;
+  const spotOf = (p: { x: number; z: number }) => (isle ? [sideOf(isle, p), upOf(isle, p)] : [p.x, p.z]).map(n => n.toFixed(1)).join(',');
+  if (say) console.log(`   ${end}, goal ${goal}, left: ${alive().map(f => `${f.kind}${f.rank} ${f.state} ${spotOf(f)}${f.returning ? ' going home' : ''}`).join(', ')}; leader ${lead + 1}, at ${players.map(spotOf).join(' ')}`);
+  return { end, seconds, falls, lost: lost.map(n => Math.round(n * 100) / 100), healed: healed.map(Math.round), left: Math.round(has / Math.max(1, had) * 1000) / 1000 };
+}
