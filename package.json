@@ -24,6 +24,7 @@
     "places": "node scripts/places.mjs",
     "ways": "node scripts/ways.mjs",
     "balance": "node scripts/balance/run.mjs",
+    "balance:allies": "node scripts/balance/run.mjs --allies",
     "balance:builds": "node scripts/balance/run.mjs --builds",
     "balance:elements": "node scripts/balance/run.mjs --elements",
     "balance:combos": "node scripts/balance/run.mjs --combos",
