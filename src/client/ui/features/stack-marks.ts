@@ -14,7 +14,7 @@ import { tuned } from '../../tune';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { stackSymbol } from '../stack-symbols';
-import { TINTS } from './damage';
+import { TINTS } from './damage-colors';
 import type { App } from './screen';
 
 /** size: how high a symbol is, in tiles. above: how far over the health bar it floats, in tiles. */

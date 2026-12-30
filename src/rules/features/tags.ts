@@ -16,6 +16,7 @@ import { GIVEN, heal, showFlowers, showGarden } from './healing';
 import { inCombat } from './in-combat';
 import type { Imp } from './imps';
 import { soak, stacksOn } from './stacks';
+import { dealsAs } from './sources';
 
 /** given: health since the last flowers. */
 interface Mine { blows: Struck[]; hits: number; given: number; storm: number; garden: number }
@@ -32,7 +33,7 @@ function power(adventure: Adventure, player: Player, tag: Tag, step: 2 | 4 | 8):
 function burst(adventure: Adventure, player: Player, at: { x: number; z: number }, reach: number, damage: number, element: Element, but: Imp | Foe | null = null): (Imp | Foe)[] {
   if (element !== 'life') showSweep(adventure, { by: player.id, x: at.x, z: at.z, dir: player.facing, reach, arc: Math.PI, element, heals: false });
   const found = enemiesNear(adventure, at, reach).filter(who => who !== but);
-  for (const who of found) harm(adventure, player, who, round(damage));
+  dealsAs(element, () => { for (const who of found) harm(adventure, player, who, round(damage)); });
   return found;
 }
 
