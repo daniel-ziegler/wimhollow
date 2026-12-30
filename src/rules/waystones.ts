@@ -6,6 +6,7 @@ import type { Items } from './items';
 import type { Land } from './land';
 import type { WorldMap } from './map';
 import { far } from './numbers';
+import { inCanoesWay } from './ride';
 import type { Thing } from './things';
 
 interface Spot { readonly x: number; readonly z: number }
@@ -22,7 +23,7 @@ export interface Waystone extends Spot {
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
-  beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [], free: true },
+  beach: { name: 'Ondalo’s Beach', x: 15.5, z: 215.5, of: [], free: true },
   woods: { name: 'Near Woods', x: 226.5, z: 180.5, of: [] },
   hollow: { name: 'Mushroom Hollow', x: 279.5, z: 266.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 124.5, z: 500.5, of: ['giants'] },
@@ -43,6 +44,11 @@ export const isWaystoneId = (id: unknown): id is WaystoneId => typeof id === 'st
 export const waystoneOf = (id: WaystoneId): Waystone => WAYSTONES[id];
 /** Whether a land has them: only the one that they were measured on. */
 export const hasWaystones = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
+
+/** How far from the water one stands at least, in tiles, and how far from wherever a canoe goes or lies. */
+const DRY = 1.5, CANOES = 2.5;
+/** Whether one can stand here: on dry ground, and out of the way of every canoe. */
+export const standsWell = ({ wild }: Pick<WorldMap, 'wild'>, { x, z }: Spot) => (wild?.shore(x, z) ?? DRY) >= DRY && !inCanoesWay(wild?.river, x, z, CANOES);
 
 /** What Ondalo wants for one: more the further it is from the waterfall. */
 export function priceOf(id: WaystoneId): Items {
