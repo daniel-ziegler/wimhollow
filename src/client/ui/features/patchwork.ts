@@ -27,7 +27,7 @@ import { RATE } from '../rate';
 import { numbersOf } from '../numbers';
 import { wheelTurns } from '../wheel';
 import { underlined } from '../words';
-import { hearSewn } from '../../sewing';
+import { hearBoard } from '../../sewing';
 import './patchwork.css';
 import type { Energy } from '../../../rules/spirit';
 import { batteryOf, batteryOver, cellBack, isCell, isSip, sipBack } from './patchwork-battery';
@@ -611,7 +611,7 @@ export const patchwork: StartScreen = app => {
     // What it was about may lie somewhere else now.
     if (held) about = null;
     const sewn = board.pieces.some(p => isPatch(p.item));
-    hearSewn(game, sewn);
+    hearBoard(game, board);
     if (sewn) everPlaced = true;
     if (waiting() !== waited) { waited = waiting(); page?.heard(); }
     if (!open) return;
