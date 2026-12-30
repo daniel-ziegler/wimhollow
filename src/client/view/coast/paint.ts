@@ -35,6 +35,8 @@ void main() {
     float rag = (n3(vAt*2.3) - .5)*.8 + (n3(vAt*11.) - .5)*.25;
     if (vAt.y > -hang || (kind == ${KIND.turf} && vAt.y > -2.6 && n.y + rag > 1.04 + .12*max(0., -vAt.y))) {
       vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.; vec3 c = turf(p, stroke)*(1. + stroke*uBladeStrength);
+      // A path goes on over the rim to its bridge.
+      if (kind == ${KIND.turf} && vAt.y > -.03) { vec4 dirt = earth(p, c, stroke, fromPath(p)); c = mix(c, dirt.rgb, dirt.a); if (stony(p) > .02) { vec4 stone = slab(p); if (violet) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb; } }
       c *= mix(.62, 1., max(smoothstep(-hang + .02, -hang + .08, vAt.y), step(-.03, vAt.y)))*mix(.82, 1., smoothstep(-.14, -.06, vAt.y));
       o = shown(inMist(inLight(lit(c, s), k), mist)); return; } }
   vec3 stone = vLook.x < .5 ? mix(${color('#857b88')}, ${color('#a8998b')}, vLook.x*2.) : mix(${color('#a8998b')}, ${color('#c2b097')}, vLook.x*2. - 1.);
