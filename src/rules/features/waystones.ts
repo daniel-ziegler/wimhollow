@@ -12,8 +12,8 @@ import { isMistCleared } from './mist';
 import { besideStone } from './revive';
 import { besideTrader } from './trader';
 
-/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
-export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean } | { stays: true } | Travels;
+/** To one person: which they know, which they have bought, and whether Ondalo has those on the mountain yet, and whether it told them how its own takes them back. `went`: they have just been taken to one. `stays`: they asked for that and can't go now. */
+export type WaystoneNews = { lit: WaystoneId[]; bought: WaystoneId[]; mountain: boolean; told: boolean } | { stays: true } | Travels;
 /** To everyone: who dissolves on the way to one, and who comes together again beside it. */
 export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
@@ -33,7 +33,7 @@ interface Mine { lit: Set<WaystoneId>; bought: Set<WaystoneId>; all?: true }
 const canGo = ({ all, bought }: Mine, id: WaystoneId) => all === true || bought.has(id);
 const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number; mountain: boolean; going: Map<Player, { to: WaystoneId; at: number }> }>();
 const worldOf = (adventure: Adventure) => { let of = all.get(adventure); if (!of) all.set(adventure, of = { people: new Map(), next: 0, mountain: isMistCleared(adventure), going: new Map() }); return of; };
-const noteOf = (key: string) => `waystones:${key}`;
+const noteOf = (key: string) => `waystones:${key}`, toldOf = (key: string) => `waystones-told:${key}`;
 function mineOf(adventure: Adventure, player: Player): Mine {
   const { people } = worldOf(adventure), key = adventure.key(player);
   let mine = people.get(key);
@@ -46,7 +46,7 @@ function mineOf(adventure: Adventure, player: Player): Mine {
 }
 function tell(adventure: Adventure, player: Player) {
   const mine = mineOf(adventure, player);
-  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain } satisfies WaystoneNews, player);
+  adventure.news('waystones', { lit: [...mine.lit], bought: WAYSTONE_IDS.filter(id => canGo(mine, id)), mountain: worldOf(adventure).mountain, told: adventure.recall(toldOf(adventure.key(player))) === true } satisfies WaystoneNews, player);
 }
 function save(adventure: Adventure, player: Player, id: WaystoneId) {
   const { lit, bought } = mineOf(adventure, player);
@@ -146,8 +146,9 @@ export const waystones: Feature = {
     }
   },
   seen: { waystone: (adventure, player, { state }) => (isWaystoneId(state.stone) && (waystoneOf(state.stone).free || canGo(mineOf(adventure, player), state.stone)) ? { ...state, powered: true } : state) },
-  /** { buy } from Ondalo, or { go } with a click on the map. { all } is for trying things. */
-  ask(adventure, player, { buy: wants, go: to, all: every }) {
+  /** { buy } from Ondalo, or { go } with a click on the map. { told } once Ondalo has said how its own works. { all } is for trying things. */
+  ask(adventure, player, { buy: wants, go: to, all: every, told }) {
+    if (told === true) { if (hasWaystones(adventure.land.map) && adventure.recall(toldOf(adventure.key(player))) !== true) { adventure.remember(toldOf(adventure.key(player)), true); tell(adventure, player); } return; }
     if (every === true) openAll(adventure, player); else if (isWaystoneId(wants)) buy(adventure, player, wants); else if (isWaystoneId(to)) go(adventure, player, to);
   },
 };
