@@ -38,7 +38,7 @@ import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type 
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { HOMEWARD } from '../../rules/features/homeward';
-import { linesOf, plainOf, type Does, type Effect, type Price, type RARITIES as HOW_RARE, type Shape, type Stat } from './effect';
+import { linesOf, plainOf, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { plain, powerOf } from './numbers';
 
@@ -198,7 +198,7 @@ export function sourcesOf(item: ItemId): Source[] {
   if (lies && RECIPE_IDS.some(id => RECIPES[id].makes === item)) all.push({ from: 'bench' });
   for (const wood of WOOD_IDS) {
     const from = { name: bare(WOODS[wood].many) }, needs = axeFor(wood), found = RARITIES.find(r => [0, 0.99].some(chance => findOf(wood, r, chance) === item));
-    if (WOODS[wood].gives[item]) all.push({ from, needs }); else if (found) all.push({ from, needs, rarity: found satisfies keyof typeof HOW_RARE });
+    if (WOODS[wood].gives[item]) all.push({ from, needs }); else if (found) all.push({ from, needs, rarity: found });
   }
   for (const ore of Object.keys(ORES) as Ore[]) {
     if (ORES[ore].gives[item]) all.push({ from: rock(ore) });
