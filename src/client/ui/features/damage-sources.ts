@@ -48,6 +48,8 @@ const UNSURE = 700, TAKEN_BACK = 120;
 const POPS = { strong: 1.5, ability: 1.5, swing: 1.35, tick: 1.1, ally: 1 } as const;
 /** Quieter in a crowd: with up to `few` enemies everything is as always, and from `many` on all of this counts. One number of each blow leads, the largest or else the nearest. The others and small bites are smaller and gone sooner, and what is new on an enemy sends off what was there before. Every hit keeps a number of its own: adding them up would hide where it comes from. */
 const CROWD = { few: 2, many: 5, lead: { size: 0.9, stays: 0.7 }, rest: { size: 0.62, stays: 0.45 }, bites: { size: 0.75, stays: 0.65 } } as const, SENT_OFF = 110;
+/** So long an enemy counts as one of the crowd after you hit it, and so long a blade takes to sweep through all of them, which is one blow with one number that leads. */
+const COUNTS = 1500, SWEEPS = 260;
 /** Friends' go sooner, and only so many are over one enemy at once, or four people would bury it in numbers. */
 const QUIET = { stays: 600, most: 2 };
 /** So many at once. Then friends' go first, then what isn't a blow, the oldest first. */
@@ -82,7 +84,7 @@ interface Live { who: Harm['who']; from: From; pin: HTMLElement; word: HTMLEleme
 export class SourceNumbers {
   private all: Live[] = [];
   /** From 0, a few enemies, to 1, a crowd. Only where numbers are quieter then. */
-  private crowd = 0; private lead: Harm | null = null;
+  private crowd = 0; private lead: Harm | null = null; private led = { at: -1e9, much: 0 }; private readonly recent = new Map<Harm['who'], number>();
   private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
@@ -97,7 +99,7 @@ export class SourceNumbers {
       if (n.guess && now - n.began > UNSURE) this.fade(n, now, TAKEN_BACK);
       if (n.drawn) this.paint(n, now);
     }
-    this.look(harmed);
+    this.look(harmed, now);
     for (const h of harmed) {
       if (this.settles(h, now)) continue;
       if (h.by !== this.app.game.you && (SOURCES.friends === 'none' || (SOURCES.friends === 'hits' && h.extra))) continue;
@@ -168,13 +170,16 @@ export class SourceNumbers {
     n.stays = ends; n.word.animate([{ opacity: getComputedStyle(n.word).opacity }, { opacity: 0 }], { duration: within, fill: 'forwards' });
   }
   /** How many enemies you are hitting, and which number of this blow leads. */
-  private look(harmed: readonly Harm[]) {
+  private look(harmed: readonly Harm[], now: number) {
     this.crowd = 0; this.lead = null;
     if (SOURCES.busy === 'all' || SOURCES.way !== 'joined') return;
     const you = this.app.game.you, me = this.app.game.position, mine = harmed.filter(h => h.by === you), far = (h: Harm) => Math.hypot(h.x - me.x, h.z - me.z);
-    const among = new Set([...mine.map(h => h.who), ...this.all.filter(n => n.from !== 'ally').map(n => n.who)]).size;
-    this.crowd = Math.max(0, Math.min(1, (among - CROWD.few) / (CROWD.many - CROWD.few)));
-    this.lead = mine.filter(h => h.from === 'swing' || h.from === 'ability').sort((a, b) => b.much - a.much || far(a) - far(b))[0] ?? null;
+    for (const h of mine) this.recent.set(h.who, now);
+    for (const [who, at] of this.recent) if (now - at > COUNTS) this.recent.delete(who);
+    this.crowd = Math.max(0, Math.min(1, (this.recent.size - CROWD.few) / (CROWD.many - CROWD.few)));
+    const first = mine.filter(h => h.from === 'swing' || h.from === 'ability').sort((a, b) => b.much - a.much || far(a) - far(b))[0];
+    // Whom the blade reaches a moment later is part of the same blow, unless it takes much more there.
+    if (first && (now - this.led.at > SWEEPS || first.much > this.led.much * 1.3)) { this.lead = first; this.led = { at: now, much: first.much }; }
   }
   private away(n: Live) { this.all.splice(this.all.indexOf(n), 1); this.drop(n); }
 
