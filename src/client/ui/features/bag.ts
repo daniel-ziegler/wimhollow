@@ -16,7 +16,7 @@ import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { silkRow, type Turned } from '../silk-row';
-import { isFiner } from '../../../rules/features/silk';
+import { isFiner, isSilk } from '../../../rules/features/silk';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
@@ -404,11 +404,11 @@ export const bag: StartScreen = app => {
   const byName = (a: ItemId, b: ItemId) => ITEMS[a].name.localeCompare(ITEMS[b].name);
   const WORN = ['weapon', 'offhand', 'boots', 'pendant'], within = (item: ItemId) => (isPatch(item) ? PATCH_ORDER.indexOf(kindOf(item)) : WORN.indexOf(slotFor(item) ?? 'weapon'));
   const byKind = (a: ItemId, b: ItemId) => KIND_ORDER.indexOf(tabOf(a)) - KIND_ORDER.indexOf(tabOf(b)) || within(a) - within(b) || byName(a, b);
-  /** Whether the tab beside the pockets is about this item, or none is chosen. The others turn gray. */
+  /** Whether the tab beside the pockets is about this item, or none is chosen. These come first, and the others turn gray. */
   const wanted = (item: ItemId) => group === null || tabOf(item) === group;
   /** Whether this item is what someone searches for. */
   const listed = (item: ItemId) => ITEMS[item].name.toLowerCase().includes(search.trim().toLowerCase());
-  /** The tabs beside the pockets, which light up one kind. Nothing moves for them. */
+  /** The tabs beside the pockets, which show one kind first and turn the others gray. */
   const kinds = (all: readonly ItemId[]) => `<nav aria-label="Show one kind">${[{ id: 'all', name: 'Everything', icon: ALL }, ...tabs()].map(({ id, name, icon }) => {
     const n = id === 'all' ? all.length : all.filter(item => tabOf(item) === id).length;
     return `<button type="button" class="${n || id === 'all' ? '' : 'nothing'}" data-at="group-${id}" data-group="${id}" aria-label="${name}: ${n}" title="${name}" aria-pressed="${id === (group ?? 'all')}">${icon}${n && id !== 'all' ? `<b>${n}</b>` : ''}</button>`;
@@ -419,13 +419,22 @@ export const bag: StartScreen = app => {
     const lit = (item: ItemId) => wanted(item) && listed(item);
     const pocket = (item: ItemId, n: number, nth: number, cell: number | null) => `<button type="button" class="pocket ${lit(item) ? '' : 'other'} ${chest() && !canStore(item) ? 'stays' : ''}" data-at="${cell === null ? `item-${item}` : `cell-${cell}`}" data-item="${item}" data-nth="${nth}" ${cell === null ? '' : `data-cell="${cell}"`} data-tip="${item}">${picture(item)}${cell === null && n < 2 ? overlay(item) : many(item, n)}<span>${ITEMS[item].name}</span>${(item === made || unseen.has(item)) && !nth ? `<em${unseen.has(item) && rankOf(item) ? ` class="rank-${rankOf(item)}"` : ''}>${item === made && !found ? 'Just made' : 'New'}</em>` : ''}${toolOf(item) && bestTool(game.bag, toolOf(item)!) === item ? `<i class="worn" aria-label="In use">${TICK}</i>` : ''}</button>`;
     const only = (items: readonly ItemId[]) => items.map(item => pocket(item, now.spare(item), 0, null)).join('');
+    const seedBag = (all: readonly ItemId[]) => `<div class="seed-bag ${all.length || group === 'seeds' ? '' : 'idle'}"><h3>${ICONS.seeds}<b>Seed bag</b></h3><div class="seeds">${only(all)}${group === 'seeds' ? empty(all.length + 1, SEED_POCKETS) : ''}<div class="pocket none ${group === 'seeds' ? 'stands' : ''}" data-hole="seed"></div></div></div>`;
+    // While a tab or a search picks some, those are shown first. Only the view: each keeps its cell.
+    const picks = group !== null || search.trim() !== '', fits = [...cells.flatMap((c, i) => (c && lit(c.item) ? [[c.item, pocket(c.item, c.count, c.nth, i)] as const] : [])), ...rest.filter(item => lit(item) && (canPutDown(item) || !chest())).map(item => [item, only([item])] as const)];
+    // What people wear and fight with comes before the patches for it.
+    const ordered = [...fits.filter(([item]) => slotFor(item)), ...fits.filter(([item]) => !slotFor(item))].map(([, drawn]) => drawn).join('');
+    // The row that turns silk goes along with the silks when those are picked.
+    const silks = game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : '', silkFits = picks && fits.some(([item]) => isSilk(item));
+    const first = picks ? `${group === 'seeds' ? seedBag(seeds) : ordered || '<p class="nothing">Nothing like that in here.</p>'}${silkFits ? silks : ''}<h3>Everything else</h3>` : '';
+    const below = (items: readonly ItemId[]) => items.filter(item => !picks || !lit(item)), left = (all: readonly (readonly [ItemId | undefined, string])[]) => all.map(([item, drawn]) => (picks && item && lit(item) ? '' : drawn)).join('');
     return `${kinds([...new Set([...cells.flatMap(c => c?.item ?? []), ...rest])])}
-      <section class="with-gear whole-names neat"><header><h2>Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b></h2>
+      <section class="with-gear whole-names neat"><header>${group ? `<h2 class="showing">Showing ${KINDS_OF[group].toLowerCase()} <button type="button" data-group="all">Show all</button></h2>` : `<h2>Pockets <b class="${used >= room ? 'full' : ''}" aria-label="${used} of ${room} in use">${used}/${room}</b></h2>`}
         ${searchField('item-filter', search, 'Search your items')}
         <button type="button" class="tidy" data-at="tidy" data-tidy="bag" title="Sorts your pockets by kind">Sort</button>${game.gear && !chest() ? levelRow(game) : ''}</header>
-        ${gearSlots(game.worn, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${cells.map((c, i) => (c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`)).join('')}
-        ${game.gear && !chest() ? silkRow(game.bag, allSilk, turned) : ''}<div class="seed-bag ${seeds.length || group === 'seeds' ? '' : 'idle'}"><h3>${ICONS.seeds}<b>Seed bag</b></h3><div class="seeds">${only(seeds)}${group === 'seeds' ? empty(seeds.length + 1, SEED_POCKETS) : ''}<div class="pocket none ${group === 'seeds' ? 'stands' : ''}" data-hole="seed"></div></div></div>
-        <h3 class="${gear.length ? '' : 'idle'}">Gear and tools</h3>${only(gear)}<div class="pocket none" data-hole="gear"></div>${own.length && !chest() ? `<h3>Always with you</h3>${only(own)}` : ''}</div></section>`;
+        ${gearSlots(game.worn, undefined, game.gear, false, slot => backIn(game, slot))}<aside data-tips><p>Point at something to see what it does.</p></aside><div class="pockets">${first}${left(cells.map((c, i) => [c?.item, c ? pocket(c.item, c.count, c.nth, i) : `<div class="pocket none" data-cell="${i}"></div>`]))}
+        ${silkFits ? '' : silks}${group === 'seeds' ? '' : seedBag(below(seeds))}
+        <h3 class="${below(gear).length ? '' : 'idle'}">Gear and tools</h3>${only(below(gear))}<div class="pocket none" data-hole="gear"></div>${below(own).length && !chest() ? `<h3>Always with you</h3>${only(below(own))}` : ''}</div></section>`;
   }
   /** One sentence that is true everywhere, or why something didn't work. */
   function itemsHint({ held }: typeof carry) {
@@ -563,6 +572,8 @@ export const bag: StartScreen = app => {
   }
 
   // ---- doing ----
+  /** Nothing is gray: a tab or a search lasts only until the bag closes, or people wonder why everything is gray. */
+  const everything = () => { group = null; search = ''; };
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
@@ -573,7 +584,7 @@ export const bag: StartScreen = app => {
     // A new needle: the bag opens at the board, once.
     if (value && !straight && begins && canSew(game) && !chest()) { if (!apart || !roomForTwo()) page = 'board'; arriving = begins = false; }
     satchel.classList.remove('landed');
-    if (value) gift.hide(); else { unseen.clear(); search = seek = ''; trail = []; }
+    if (value) gift.hide(); else { unseen.clear(); seek = ''; trail = []; everything(); }
     if (page === 'outfits') { seen = clad(); seenFor = 0; }
     open = value; bagShut = false; landed = null; shown = null; note = ''; parting = falling = null; drawSplit(); drop(); carry.let();
     pack.hidden = !open;
@@ -770,8 +781,8 @@ export const bag: StartScreen = app => {
     page = 'items'; shown = dish = null; trail = [];
     if (open) { bagShut = false; note = ''; draw(); } else show(true, !marked);
   }
-  // Everything you can wear is among the weapons.
-  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; if (open) draw(); else show(true); } });
+  // Never lights up one kind by itself: only a click on a tab beside the pockets does.
+  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; if (open) draw(); else show(true, true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (carry.held) { carry.let(); draw(); } else show(false); });
   main.addEventListener('input', e => { if ((e.target as Element).closest('.patchwork')) return; const { name, value } = e.target as HTMLInputElement; if (name === 'recipe-filter') seek = value; else search = value; draw(); if (name === 'recipe-filter') main.querySelector('.pockets')?.scrollTo(0, 0); });
   /** Gives the patchwork its own window, or puts it back. */
@@ -808,7 +819,7 @@ export const bag: StartScreen = app => {
     // A chest and the bag beside it close as one. Beside the patchwork, the bag closes only its own window.
     if (data.shut !== undefined) {
       if (chest() || !windowed() || beside.hidden) { show(false); return; }
-      drop(); carry.let(); bagShut = true; draw();
+      drop(); carry.let(); everything(); bagShut = true; draw();
       return;
     }
     // Back to the world, to see what it does.
@@ -822,7 +833,7 @@ export const bag: StartScreen = app => {
     if (data.outfit !== undefined) { const next = game.outfits.find(id => id === data.outfit) ?? null; if (next !== seen) seenFor = 0; seen = next; }
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { if (data.page === 'outfits') { seen = clad(); seenFor = 0; } page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' ? data.page : 'items'; shown = dish = null; trail = []; }
-    else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); if (group === 'seeds') main.querySelector('.seed-bag')?.scrollIntoView({ block: 'nearest' }); return; }
+    else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
     else if (isRecipeId(data.walk)) { walkToBench(data.walk); return; }
