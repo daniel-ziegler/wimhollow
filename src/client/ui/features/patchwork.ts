@@ -699,7 +699,7 @@ export const patchwork: StartScreen = app => {
     const h = held, preview = h && hover && !fights ? best(h, hover) : null, shown = preview?.ok ? preview.board : board, does_ = work(shown);
     const moving = !!drag?.moving, home = moving && !!preview && isHome(h!, preview);
     good ??= h ? lights(h) : new Set();
-    const first = firstPatch(), lesson = energizes(), shows = first ?? lesson?.patch ?? lesson?.move;
+    const first = firstPatch(), lesson = energizes(), shows = first ?? lesson?.patch ?? lesson?.move, filled = new Set(board.pieces.flatMap(cellsOf).map(c => keyOf(...c))), empties = board.spaces.filter(c => !filled.has(keyOf(...c))).length;
     const button = (x: number, y: number, used: boolean) => `<g transform="translate(${x} ${y})"><circle r="5.6" fill="${used ? '#ffc93d' : '#fbf3dc'}" stroke="${LINE}" stroke-width="2"/>${used ? `<path d="M-1.7 1.7L1.7 -1.7" stroke="#8a4b1c" stroke-width="2.4" stroke-linecap="round"/>` : `<circle r="1.5" fill="#cdbb95"/>`}</g>`;
     // Dots only where nothing says better what has room: on the open field they looked like places for patches.
     const grid = h?.what !== 'group' ? '' : Array.from({ length: FIELD * FIELD }, (_, i) => `<circle cx="${(i % FIELD + 0.5) * Q}" cy="${(Math.floor(i / FIELD) + 0.5) * Q}" r="2.6" fill="#a7a2e6"/>`).join('');
@@ -743,7 +743,7 @@ export const patchwork: StartScreen = app => {
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
-      latest ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
+      latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
       no,
       lesson && !(moving && preview?.ok) ? powers([lesson.pendant, ...[lesson.patch ?? lesson.move].flatMap(to => (to ? [to.cells] : []))]) : '',
       // What is picked shows above everything that is sewn, and only the handles above that.
@@ -780,11 +780,11 @@ export const patchwork: StartScreen = app => {
       : h?.what === 'piece' && h.from < 0 && first ? 'Put it on a square with a plus.'
       : h?.what === 'piece' && h.from < 0 && lesson?.patch?.item === h.item ? 'Put it beside your pendant, where it glows.'
       : h ? h.what === 'piece' ? touch ? underlined(chosenText(h.item, h.from)) : `The ${ITEMS[h.item].name} goes on ${pieceOf(h.item)!.free ? 'the purple field, beside your pockets' : 'an empty pocket'}. ${isEven(h.item) ? '' : `The scroll wheel or R turns it${pieceOf(h.item)!.over ? ', and ' : '.'}`}${pieceOf(h.item)!.over ? 'F turns it over.' : ''}` : 'The pocket goes on any tinted square.'
-      : latest ? '<b>This pocket is new.</b> Put one more patch in it.'
       : first ? `<b>Drag the ${ITEMS[first.item].name} into a white pocket.</b>`
       : !shown.pieces.some(p => isPatch(p.item)) ? `<b>Your patchwork is magic cloth. It copies what you wear.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, pointing at a copy, and your real gear gets its power.' : 'Craft a patch and put it in a pocket to give your gear more power.'}`
       : lesson?.patch ? `<b>Drag the ${ITEMS[lesson.patch.item].name} beside your pendant.</b><br>${lesson.patch.swap?.bags.length ? `You keep the ${lesson.patch.swap.bags.map(p => ITEMS[p.item].name).join(' and the ')}: it goes back to your patches.` : 'It runs on your pendant’s energy.'}`
-      : lesson?.move ? `<b>Drag your pendant beside ${lesson.move.free ? 'the empty pocket' : 'your patches'}.</b><br>It powers patches that touch it.`
+      : lesson?.move ? `<b>Drag your pendant beside ${!lesson.move.free ? 'your patches' : empties > 1 ? 'an empty pocket' : 'the empty pocket'}.</b><br>It powers patches that touch it.`
+      : latest ? '<b>This pocket is new.</b> Put one more patch in it.'
       : loose.length ? loose[0]!
       : lesson ? `<b>Your pendant powers patches that touch it.</b><br>Craft a ${WITH_PENDANT.map(id => ITEMS[id].name).join(' or a ')} at a workbench.`
       : '';

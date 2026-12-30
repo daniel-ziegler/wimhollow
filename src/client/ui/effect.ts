@@ -19,7 +19,7 @@ export const WHENS = {
 export type At = 'front' | 'either' | 'back' | 'starts';
 /** What lies there. */
 export type What = 'gear' | 'special' | 'patch' | 'element' | 'any' | 'worn' | WearSlot | 'yellow_pendant' | 'blue_pendant';
-const WHATS: Record<What, string> = { gear: 'Gear', special: 'Special', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', worn: 'Weapon or boots', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
+const WHATS: Record<What, string> = { gear: 'Gear', special: 'Ability', patch: 'Patch', element: 'Element patch', any: 'Gear or patch', worn: 'Weapon or boots', ...WEAR, yellow_pendant: 'Yellow Pendant', blue_pendant: 'Blue Pendant' };
 
 /** Who gets it. */
 export type Who = keyof typeof WHOS | { readonly more: number };
@@ -78,7 +78,7 @@ export type Does =
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | /** Hits with this element do more. */ { readonly k: 'marked'; readonly state: Element; readonly part: number } | /** Only to whom the line before happens. */ { readonly k: 'highest' } | { readonly k: 'fades'; readonly by: number } | /** So many more stacks with each hit. */ { readonly k: 'puts'; readonly state: Element; readonly by: number } | /** What a clone does. */ { readonly k: 'clone'; readonly part: number }
   | { readonly k: 'joins' } | { readonly k: 'nothing'; /** Not even its price. */ readonly free?: true } /** By how much is up to the weapon. */ | { readonly k: 'mends' } /** Between a quick press and a full charge. */ | { readonly k: 'charged'; readonly least: number; readonly most: number } /** Whoever holds it gets this part of what a friend would. */ | { readonly k: 'share'; readonly part: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
-  /** The gear there sets this patch off, by its Special (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
+  /** The gear there sets this patch off, by its Ability (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** A patch throws or casts something, called like the patch, and does is what that does. */ | { readonly k: 'spell'; readonly item: ItemId; readonly many?: number; readonly does: Does } | /** What it does besides, to so many more enemies, or to everyone else so near. state: every enemy hit gets one of these. */ { readonly k: 'splash'; readonly much: number; readonly within: number; readonly more?: number; readonly state?: Element }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
@@ -95,7 +95,7 @@ export interface Effect {
   /** The very piece, where it is known: its name stands in place of `at`. */ readonly gear?: ItemId;
   /** In place of `at`: patches or gear in its area. */ readonly place?: Place; readonly of?: Kind | 'gear' | 'patch' | 'any';
   readonly does: Does;
-  /** By the Special of the gear at the green arrow of this very patch: its line says so, in place of "On Trigger". */ readonly special?: true;
+  /** By the Ability of the gear at the green arrow of this very patch: its line says so, in place of "On Trigger". */ readonly special?: true;
   readonly to?: Who; readonly within?: number;
   readonly per?: Per; readonly where?: Place;
   /** How often in one go, such as arrows or turns. */ readonly times?: number;

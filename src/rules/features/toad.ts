@@ -23,6 +23,7 @@ import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
 import { HEALED } from './healing';
+import { sourceOr, type Source } from './sources';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
@@ -135,7 +136,7 @@ export type ToadNews =
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
   /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; from?: Source; extra?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
 /** What people can't walk into while it is there. */
@@ -710,7 +711,7 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   if (adventure.gear) resent(adventure, player, TOAD_ID, lost, far);
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0; b.angry = true;
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(lost), ...(far && { far }), ...(far && !stagger && { extra: true }) });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(lost), from: sourceOr(far && !stagger ? 'patch' : 'ability'), ...(far && { far }), ...(far && !stagger && { extra: true }) });
   if (b.act === 'great' && b.health > 0 && seconds(b.age) < GREAT.lands && (b.fire -= lost) <= 0) {
     // It goes out, and the Wartlock falls over.
     b.stagger = fullStagger(b); begin(b, 'dizzy');
