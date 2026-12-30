@@ -1,7 +1,7 @@
 // Gathering as one profession is only a trial (rules/gathers.ts). Every world that people really play in has to give what it always gave, and hold nothing new.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { WOODS } from '../src/rules/chopping';
+import { AXE_IDS, AXES, cuts, gradeOf, HELD, newPace, soonest, WOOD_IDS, WOODS, workOf } from '../src/rules/chopping';
 import { WILD } from '../src/rules/crops';
 import '../src/rules/features';
 import { found, haulOf, hiddenIn, luckOf, paceOf, struck, wideOf } from '../src/rules/features/found';
@@ -10,7 +10,8 @@ import { priceOf, WARES } from '../src/rules/features/trader';
 import { setLearned } from '../src/rules/features/skills';
 import { isOnTrial, isItemId, isRecipeOnTrial, RECIPE_IDS, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
-import { ORES } from '../src/rules/mining';
+import { manages, secondsFor } from '../src/rules/hardness';
+import { BLOW, isGood, judge, ORES, PICK_IDS, PICKS, sweetFor, workOf as hit, type Ore } from '../src/rules/mining';
 import { FROM } from '../src/rules/professions';
 import { World } from '../src/rules/world';
 
@@ -55,4 +56,23 @@ it('gives half on trial at first, and has everything that belongs to it', () => 
   const many = (of: string) => [...adventure.things.values()].filter(t => t.state.item === of || t.state.ore === of || t.state.wood === of).length;
   for (const of of ['brook_flax', 'golden', 'moon', 'ember', 'rose_quartz', 'nightglass']) expect([of, many(of) >= 3]).toEqual([of, true]);
   expect(adventure.learn('gather_bag')).toBe(true);
+});
+
+it('takes as long on trial as its rule says, with every tool, for somebody with some practice', () => {
+  expect([[1, 1], [1, 2], [3, 1], [3, 2]].map(([level, tier]) => Math.round(secondsFor(level!, tier!)))).toEqual([10, 100, 6, 20]);
+  let seed = 7; const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647, off = () => 90 * Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
+  const mean = (one: () => number) => { let sum = 0; for (let i = 0; i < 80; i++) sum += one(); return sum / 80; };
+  /** Next to its rule. The very shortest take a few blows more. */
+  const fits = (what: string, seconds: number, level: number, tier: number) => { const times = seconds / secondsFor(level, tier); expect([what, times > 0.7 && (times < 1.35 || seconds < 7)]).toEqual([what, true]); };
+  for (const axe of AXE_IDS) for (const wood of WOOD_IDS) if (cuts(axe, wood, true)) fits(`${axe} ${wood}`, mean(() => {
+    let work = 0, row = 0, ms = 0, long = newPace(0, random);
+    while (work < 0.995) { const grade = gradeOf(off(), long, wood, axe), good = grade === 'perfect' || grade === 'good'; work += workOf(grade, long, row, wood, axe, true); row = grade === 'perfect' ? row + 1 : good ? row : 0; ms += Math.max(soonest(long, grade), good ? HELD.hit : HELD.miss) + long; long = newPace(long, random); }
+    return ms / 1000;
+  }), AXES[axe].level, WOODS[wood].level);
+  for (const pick of PICK_IDS) for (const ore of Object.keys(ORES) as Ore[]) if (manages(PICKS[pick].level, ORES[ore].tier)) fits(`${pick} ${ore}`, mean(() => {
+    let work = 0, row = 0, ms = 0;
+    while (work < 0.995) { const by = off(), good = isGood(judge(by, ore, pick)); work += hit(by, row, ore, pick, true); ms += Math.max(BLOW.apart, sweetFor(row) + 180); row = good ? row + 1 : 0; }
+    return ms / 1000;
+  }), PICKS[pick].level, ORES[ore].tier);
+  expect([cuts('axe_stone', 'oak'), cuts('axe_stone', 'oak', true), cuts('axe_stone', 'redwood', true)]).toEqual([false, true, false]);
 });

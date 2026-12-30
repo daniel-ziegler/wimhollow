@@ -63,7 +63,7 @@ export const flies = (has: Has, { run }: Flow) => run >= KNACK.run.full && has('
 export const KNACK = {
   second: 0.2, glow: 0.15, lasts: 1.5, foods: 4, pinch: 0.5, table: 8,
   rain: 2, wide: 4, beside: 1.6, ahead: 0.25, star: 12,
-chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 20, waits: 120_000 },
+chain: { luck: 0.05, gold: 0.015, most: 20, beat: 5, hits: 2, finds: 30, waits: 120_000 },
   run: { within: 25_000, full: 5, pace: 0.04, luck: 0.1, finds: 15, reach: 1.2 }, mark: { gives: 3, again: 120_000, stays: 600_000, near: 70, far: 110, finds: 2 }, kinds: 4,
   out: { each: 10, luck: 0.1, most: 10, heals: 10, first: 3, times: 2, stack: 0.05, stacks: 10, from: 50, finds: 10 },
 } as const;
@@ -140,8 +140,9 @@ export function smallsText(craft: Craft, level: number): string {
 /** Points for the first tree or rock of a kind, on top of what each gives. */
 export const FIRST_OF_KIND = 5;
 /** Points for a tree or rock by its kind, and for doing it well. Whoever helped learns as much. */
-export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3, golden: 4, moon: 5, ember: 5 } as const;
-export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3, rose_quartz: 4, nightglass: 5 } as const;
+/** Harder ones take many times longer (hardness.ts), so they teach much more: with the right tool they are the quicker way to learn. */
+export const TREE_TEACHES = { birch: 1, oak: 4, redwood: 8, golden: 10, moon: 12, ember: 12 } as const;
+export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 4, rose_quartz: 8, nightglass: 12 } as const;
 export const WELL_TEACHES = 1;
 /** Points for a crop by how long it grew: one for each half day of the game, so that no crop is the best one to learn with. Gem plants teach nothing, because they are ready again every minute. One in wet soil teaches as much more as anything done well. */
 export const cropTeaches = (grew: number, day: number) => Math.max(1, Math.round(grew / (day / 2)));

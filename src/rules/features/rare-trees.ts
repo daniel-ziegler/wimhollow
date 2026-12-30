@@ -2,6 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { RareWood } from '../chopping';
 import { CLIMB_FREE, type ClimbId } from '../climb';
+import { farFor } from '../fleeting';
 import { chance } from '../forest';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
@@ -40,4 +41,29 @@ export function rareTreeSpots(adventure: Adventure): Record<RareWood, Spot[]> {
   if (mountain === 'climb') for (const area of PEAKS) { if (found.ember.length === MANY) break; const spot = CLIMB_FREE.get(area)?.find(up); if (spot) found.ember.push(spot); }
   else if (mountain) found.ember.push(...HIGH.map(([u, v]) => fromMountain(u, v)).filter(up));
   return found;
+}
+
+/** What people build and live with. Nothing leaps this close to it. */
+const BUILT = /^(wall|floor|door|stone_|workbench|storage_chest|planter|cooking_fire|gem_plant|furniture|spirit_lamp)/, HOME = 8;
+/** A free place for one that got away, in its own biome and best in its own area, or null. fled: how often it got away before. */
+export function leapFor(adventure: Adventure, wood: RareWood, from: Spot, fled: number): Spot | null {
+  const { land } = adventure, { wild, size, mantis, mountain, scenery } = land.map, [least, most] = farFor(fled);
+  if (!wild) return null;
+  const closed = closedWithGear(adventure), built = [...adventure.things.values()].filter(t => BUILT.test(t.kind)), rare = [...adventure.thingsOf('rare_tree')], clear = (s: Spot) => built.every(t => far(t, s) > HOME) && rare.every(t => far(t, s) > 6);
+  if (wood === 'ember' && mountain) {
+    const up = (s: Spot) => land.isFree(s.x, s.z, 1.1) && closed.every(c => far(c, s) > c.radius + 1.5) && clear(s), all = mountain === 'climb' ? PEAKS.flatMap(area => [...CLIMB_FREE.get(area) ?? []]) : HIGH.map(([u, v]) => fromMountain(u, v));
+    for (const [a, b] of [[least, most], [least * 0.6, most * 1.6], [6, Infinity]] as const) {
+      const near = all.filter(s => far(s, from) >= a && far(s, from) <= b);
+      for (let i = 0; i < 60 && near.length; i++) { const [spot] = near.splice(Math.floor(adventure.random() * near.length), 1); if (up(spot!)) return { x: spot!.x, z: spot!.z }; }
+    }
+    return null;
+  }
+  const free = open(land, closed, hides), trees = scenery.filter(s => far(s, from) < most * 1.6 + 8 && (s.kind === 'oak' || s.kind === 'hollowtree' || s.kind === 'grand')), start = arrivalOn(land.map), home = placeOf(land, from), wide = size > 120;
+  const fits = (s: Spot, apart: number, area: boolean) => s.x > 3 && s.z > 3 && s.x < size - 3 && s.z < size - 3 && (wide || far(s, { x: size / 2, z: size / 2 }) < size * 0.3) && wild.shore(s.x, s.z) > 2.5 && wild.path(s.x, s.z) > 2 && (!wide || far(s, start) > START / 2 && (wood === 'moon' ? inHollow(land, s) > 0.9 : inHollow(land, s) === 0))
+    && (!area || placeOf(land, s) === home) && isOut(land, s) && !(mantis && far(mantis, s) < mantis.radius + 5) && land.isFree(s.x, s.z, ROOM) && closed.every(c => far(c, s) > c.radius + (wide ? 3 : 1.2)) && (!wide || clear(s)) && trees.every(t => far(t, s) > apart) && (!wide || free(s));
+  for (const [a, b, apart, area] of [[least, most, 5, true], [least, most, 3.2, true], [least * 0.7, most * 1.6, 3.2, true], [least, most * 1.6, 3.2, false], [5, 16, 2.6, false]] as const) for (let i = 0; i < 120; i++) {
+    const turn = adventure.random() * Math.PI * 2, away = a + (b - a) * adventure.random(), spot = { x: from.x + Math.sin(turn) * away, z: from.z + Math.cos(turn) * away };
+    if (fits(spot, apart, area)) return spot;
+  }
+  return null;
 }

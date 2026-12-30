@@ -1,5 +1,6 @@
 // Rocks that people mine with a pickaxe, in worlds with gear. All of it is timing: hold, and let go at the right moment. The numbers are in rules/mining.ts.
 // Whoever helped gets everything that a rock gives, and has their own chance of a rare find.
+import { isGathering } from '../gathers';
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
 import { bestPick, BLOW, breaks, PICKS, DONE, FINDS, givesOf, isGood, isOre, judge, LUCKY, oddsOf, ORES, ROCK_REACH, roll, WHOLE, workOf, type PickId, type Quality, type Rarity, type Ore } from '../mining';
@@ -48,13 +49,13 @@ const tell = (adventure: Adventure, news: MiningNews, player?: Player) => advent
 
 function strike(adventure: Adventure, player: Player, thing: Thing, late: number) {
   const { ore } = thing.state, pick = bestPick(adventure.bag(player)), { now } = adventure, { rocks, people } = stateOf(adventure);
-  if (!isOre(ore) || !pick || !breaks(pick, ore) || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK || !adventure.land.reaches(player, thing)) return;
+  if (!isOre(ore) || !pick || !breaks(pick, ore, isGathering(adventure)) || isDown(adventure, player) || far(player, thing) > ROCK_REACH + SLACK || !adventure.land.reaches(player, thing)) return;
   const last = people.get(player.id);
   if (last && now - last.from < BLOW.apart) return;
   const rock = rocks.get(thing.id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = rock.parts.get(key) ?? { blows: 0, goods: 0, perfects: 0, work: 0 };
   const before = last && now - last.at < BLOW.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), timed = judge(off, ore, pick, wideOf(adventure, player));
   // In a full run, the first one at each rock is perfect for whoever has that knack.
-  const quality = !part.blows && fliesNow(adventure, player) ? 'perfect' : timed, streak = isGood(quality) ? before + 1 : 0, work = workOf(off, before, ore, pick, quality) * struck(adventure, player, quality, FINDS[ore].rare);
+  const quality = !part.blows && fliesNow(adventure, player) ? 'perfect' : timed, streak = isGood(quality) ? before + 1 : 0, work = workOf(off, before, ore, pick, isGathering(adventure), quality) * struck(adventure, player, quality, FINDS[ore].rare);
   people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, BLOW.apart, now) : now });
   rocks.set(thing.id, rock); rock.parts.set(key, part);
   part.blows++; if (isGood(quality)) part.goods++; part.work += work; if (quality === 'perfect') part.perfects++;

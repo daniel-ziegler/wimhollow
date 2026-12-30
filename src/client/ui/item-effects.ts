@@ -1,5 +1,6 @@
 // What every item that isn't a patch does, as data for effect.ts: weapons with their combo and right click, boots, pendants, food, tools, and where materials come from.
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
+import { aboutSeconds, manages } from '../../rules/hardness';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, isRare, type AxeId, type Wood } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
@@ -189,7 +190,7 @@ type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
 const FIRST: { readonly [I in ItemId]?: Boss } = { ember: 'wartlock', living_thread: 'seamantis', storm_pearl: 'bellwether', spark: 'wartlock' }, OPENS: { readonly [I in ItemId]?: Boss } = { waking_coal: 'wartlock', golden_thimble: 'seamantis', sky_bell: 'bellwether' };
 const bare = (name: string) => name.replace(/^the /, '');
-const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}s` });
+const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}${ore === 'rose_quartz' || ore === 'nightglass' ? '' : 's'}` });
 
 /** Whether this world has such trees or rocks: some are only there where gathering is on trial. */
 const isHere = (of: Wood | Ore) => trial.on || !(isRare(of) || isOnTrial(of as ItemId));
@@ -219,16 +220,18 @@ export function sourcesOf(item: ItemId): Source[] {
 
 // ---- everything else ----
 
+/** How long a tool takes for each tier that it manages, where gathering is on trial. */
+const takes = (use: 'cuts_in' | 'breaks_in', level: number, namesOf: (tier: number) => string[]): Effect[] => [1, 2, 3, 4].filter(tier => manages(level, tier)).map(tier => ({ does: { k: 'use', use, many: aboutSeconds(level, tier), names: namesOf(tier) } }));
 const pick = (id: PickId): Effect[] => [
-  { does: { k: 'use', use: 'breaks', names: (Object.keys(ORES) as Ore[]).filter(ore => isHere(ore) && ORES[ore].level <= PICKS[id].level).map(ore => rock(ore).name) } },
+  ...(trial.on ? takes('breaks_in', PICKS[id].level, tier => (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].tier === tier).map(ore => rock(ore).name)) : [{ does: { k: 'use', use: 'breaks', names: (Object.keys(ORES) as Ore[]).filter(ore => isHere(ore) && ORES[ore].level <= PICKS[id].level).map(ore => rock(ore).name) } }] satisfies Effect[]),
   { when: 'perfect', does: { k: 'use', use: 'ring' } },
-  ...(id === 'pick_stone' ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }, { does: stat('window', PICKS[id].steady - 1) }, { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
+  ...(id === 'pick_stone' ? [] : [...(trial.on ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }]), { does: stat('window', PICKS[id].steady - 1) }, { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
 ];
 const axe = (id: AxeId): Effect[] => [
-  { does: { k: 'use', use: 'cuts', names: WOOD_IDS.filter(wood => isHere(wood) && WOODS[wood].level <= AXES[id].level).map(wood => bare(WOODS[wood].many)) } },
+  ...(trial.on ? takes('cuts_in', AXES[id].level, tier => WOOD_IDS.filter(wood => WOODS[wood].level === tier).map(wood => bare(WOODS[wood].many))) : [{ does: { k: 'use', use: 'cuts', names: WOOD_IDS.filter(wood => isHere(wood) && WOODS[wood].level <= AXES[id].level).map(wood => bare(WOODS[wood].many)) } }] satisfies Effect[]),
   { when: 'perfect', does: { k: 'use', use: 'light' } },
-  ...(id === 'axe_stone' ? [] : [{ does: stat('bite', AXES[id].bite - 1) }, { does: stat('window', AXES[id].steady - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
-  ...(AXES[id].twice ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
+  ...(id === 'axe_stone' ? [] : [...(trial.on ? [] : [{ does: stat('bite', AXES[id].bite - 1) }]), { does: stat('window', AXES[id].steady - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
+  ...(AXES[id].twice && !trial.on ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
 ];
 /** What a sickle or a whetstone brings in the garden. Whetstones don't add up: the best one counts. */
 const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];

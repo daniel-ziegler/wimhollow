@@ -30,7 +30,7 @@ import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
-import { isItemId, isRecipeId, isWearSlot, type ItemId } from '../rules/items';
+import { isItemId, isRecipeId, isWearSlot, type ItemId, type Items } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
@@ -168,7 +168,7 @@ export class Alone {
       if (at) adventure.moveTo(this.you, at.x, at.z);
       this.behind = 0;
     }
-    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)) }); // for trying it from a script
+    if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
     if (this.adventure && query.has('gather')) { prepareGathering(this.adventure); kitForGathering(this.adventure, this.you); }
     const { id, look, x, z, facing } = this.you;
     if (this.adventure && TRY.includes('show=rising')) forgetForRising(this.adventure);

@@ -8,8 +8,8 @@ import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import { chunkOf, type Cleared, type Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
-import { rareTreesOf, type RareWood } from '../../../rules/chopping';
-import { RARE_LOOKS } from '../../../rules/rare-tree';
+import { rareTreesOf, WOODS, type RareWood } from '../../../rules/chopping';
+import { asleepAt, RARE_LOOKS } from '../../../rules/rare-tree';
 import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
 import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
@@ -112,7 +112,8 @@ interface Shaken { item: Scenery; x: number; z: number; speedX: number; speedZ: 
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
-interface Rare { item: Scenery; wood: RareWood; gone: boolean; up: boolean }
+/** until: when one that sleeps is back. */
+interface Rare { item: Scenery; wood: RareWood; gone: boolean; until: number; up: boolean; /** It got away, and only shows until it has turned into light. */ left?: true }
 /** Each glows at night, so that people see it from far away. */
 const RARE_LIGHT = { golden: LAMPLIGHT.gold, moon: LAMPLIGHT.blue, ember: LAMPLIGHT.rose } as const;
 const versionsOf = (shape: Shape, all: number) => (shape === 'oak' || shape === 'hollowtree' ? Math.max(0, all - RARES[shape]) : all);
@@ -424,6 +425,7 @@ export class ForestView implements LandView {
     if (item.kind === 'grand') this.areas?.hold(item, how);
     if (item.kind !== 'grand') this.moved.set(item.id, { item, left: 2, falls: !!(how ?? before)?.parted });
     if (how) this.held.set(item.id, how); else this.held.delete(item.id);
+    if (!how && this.rares.some(r => r.left && r.item.id === item.id)) this.rares = this.rares.filter(r => r.item.id !== item.id);
     if (before?.parted === how?.parted && !before === !how) return;
     this.stale = true;
     if (!how && before?.parted) this.around(item);
@@ -571,15 +573,15 @@ export class ForestView implements LandView {
   private lookForRares() {
     const before = new Map(this.rares.map(r => [r.item.id, r])), now = rareTreesOf(this.land);
     if (!now.length && !this.rares.length) return;
-    this.rares = now.flatMap(({ id, item, wood }): Rare[] => (this.crowns[item.kind as 'oak' | 'hollowtree'][this.version(item, item.kind as Shape)] ? [{ item, wood: wood as RareWood, gone: this.land.things.get(-id)?.state.gone === true, up: this.land.beyond(item.x, item.z) }] : []));
-    this.rareLamps = this.rares.filter(r => !r.gone).map(({ item: { x, z }, wood }) => ({ x, y: 1.6, z, wide: 6.5, color: RARE_LIGHT[wood], even: true }));
+    this.rares = now.flatMap(({ id, item, wood }): Rare[] => (this.crowns[item.kind as 'oak' | 'hollowtree'][this.version(item, item.kind as Shape)] ? [{ item, wood: wood as RareWood, gone: this.land.things.get(-id)?.state.gone === true, until: Number(this.land.things.get(-id)?.state.until) || 0, up: this.land.beyond(item.x, item.z) }] : []));
+    this.rareLamps = this.rares.filter(r => !r.gone && !r.left).map(({ item: { x, z }, wood }) => ({ x, y: 1.6, z, wide: 6.5, color: RARE_LIGHT[wood], even: true }));
     for (const rare of this.rares) {
       const was = before.get(rare.item.id); before.delete(rare.item.id);
       if (was?.gone === rare.gone) continue;
       if (was?.gone) this.grew?.(rare.item.id);
       this.around(rare.item); this.stale = true;
     }
-    for (const { item } of before.values()) { this.around(item); this.stale = true; }
+    for (const old of before.values()) { if (this.held.has(old.item.id)) this.rares.push({ ...old, left: true }); if (!old.left) this.around(old.item); this.stale = true; }
   }
 
   /** Where the ground is bare: what people cleared, and what the land wears bare by itself. */
@@ -805,14 +807,14 @@ export class ForestView implements LandView {
   }
 
   private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
-  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off }: Held) {
+  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
     e[4]! += x * item.size; e[6]! += z * item.size;
     const foot = PLACE.set(e[12]!, e[13]!, e[14]!).clone();
     out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size, size, size)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
     out.elements[12]! += foot.x + Math.sin(dir) * off; out.elements[13]! += foot.y + high - sink; out.elements[14]! += foot.z + Math.cos(dir) * off;
-    e[3] = rustle; e[7] = parted ? CUT : 0;
+    e[3] = rustle; e[7] = parted ? CUT : 0; e[11] = fade;
     return out;
   }
 
@@ -943,13 +945,15 @@ export class ForestView implements LandView {
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
       if (kind === 'hollowtree') add(kind, item, 0, true);
     }
-    for (const { item, gone, up } of this.rares) {
+    for (const { item, wood, gone, until, up } of this.rares) {
       const high = up ? heightAt(item.x, item.z) * this.up.y : 0, held = this.held.get(item.id), oak = item.kind === 'oak', stands = !gone && !held?.parted;
       if (this.onScreen(item.x + this.up.x * high / (this.up.x ** 2 + this.up.z ** 2), item.z + this.up.z * high / (this.up.x ** 2 + this.up.z ** 2), 5, look) > this.beyond) continue;
       if (oak && !up) add('soil', item);
       if (stands || held) { add(oak ? 'oak' : 'hollowtree', item); if (oak) add('trunk', item); }
-      if (stands || held && !held.parted) continue;
-      add(oak ? 'stump' : 'hollowstump', item); if (!oak) add('hollowtree', item, 0, true);
+      if (stands || held) continue;
+      // It sleeps, and grows until it is back.
+      const small = { ...item, size: item.size * asleepAt(1 - (until - Date.now()) / WOODS[wood].back) };
+      add(oak ? 'oak' : 'hollowtree', small); if (oak) add('trunk', small);
     }
     for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= this.beyond) add('oak', tree);
     for (const stand of this.stands) {
