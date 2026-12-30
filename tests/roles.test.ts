@@ -1,16 +1,19 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
 import { afterEach, describe, expect, it } from 'vitest';
+import { fightOf } from '../src/client/fight';
+import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { boardWith, laidBoard } from '../src/rules/features/build';
-import { drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
+import { wornBy } from '../src/rules/features/gear';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
@@ -271,6 +274,7 @@ describe("the Wooden Staff's beam", () => {
 });
 
 describe('a combo', () => {
+  afterEach(() => { SPIRIT.on = false; });
   it('goes on after a dash only when the browser says so, and only from where it was', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'leather_boots'), hit = (more = {}) => { m.ask(ada, 'combat', { punch: 0, seen: 0, ...more }); m.run(500); return m.news('combat').filter(n => 'swing' in n).at(-1)!.move; };
     const dash = () => { ada.charge = 1; m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 0, dz: 1, dash: i + 1 }))); m.run(DASH.steps.length * STEP_MS); };
@@ -279,6 +283,32 @@ describe('a combo', () => {
     dash(); expect(hit({ leaps: true })).toBe(0);
     // Without a combo before it there is nothing to go on with.
     m.run(4000); dash(); expect(hit({ leaps: true, on: true })).toBe(0);
+  });
+  it('goes on or begins again by the same rule with every weapon, and the server agrees when messages come late and unevenly', () => {
+    // Shields are main hands only with the newer gear.
+    SPIRIT.on = true;
+    for (const weapon of Object.keys(WEAPONS) as WeaponName[]) for (const late of [-40, 60]) {
+      // A beam is held, and has only one move.
+      if (WEAPONS[weapon].moves.length < 2) continue;
+      const m = meadow(), ada = m.join('Ada', X, Z, ...(weapon === 'fists' ? [] : [weapon, ...(kinOf(weapon) === 'willow_bow' ? ['wooden_quiver'] as const : [])])), game = new Game('valley-1', () => true), fight = fightOf(game), { moves }: Weapon = WEAPONS[weapon];
+      Object.defineProperty(game, 'worn', { value: { ...game.worn, weapon: weapon === 'fists' ? null : weapon, offhand: wornBy(m.adventure, ada).offhand } });
+      m.run(300);
+      const mine: number[] = [], mail: { at: number; ask: object }[] = [];
+      let next = 1000, arrives = 0, turn = 1;
+      for (let t = 1000; mine.length < moves.length || mail.length; t += 10) {
+        if (t >= next && mine.length < moves.length) { fight.want(t); next = Infinity; }
+        const ask = mine.length < moves.length ? fight.punch(t, null) : null;
+        if (ask) {
+          const { move } = fight.swings.get(game.you)!;
+          mine.push(move); arrives = Math.max(arrives, t + 100 + (turn = turn * 16807 % 2147483647) % 200); mail.push({ at: arrives, ask });
+          if (!moves[move]!.leads) next = t + moves[move]!.time + chainOf(weapon) + late;
+        }
+        while (mail[0] && mail[0].at <= t) m.ask(ada, 'combat', { ...mail.shift()!.ask, pull: undefined, seen: 0 });
+        if (t % STEP_MS === 0) m.run(STEP_MS);
+      }
+      expect(mine, `${weapon}, ${late} ms`).toEqual(moves.map((_, i) => (late < 0 ? i : moves[0]!.leads ? i % 2 : 0)));
+      expect(m.news('combat').filter(n => n.swing === ada.id).map(n => n.move), `${weapon}, ${late} ms, on the server`).toEqual(mine);
+    }
   });
 });
 
