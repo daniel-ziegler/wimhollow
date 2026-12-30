@@ -18,24 +18,24 @@ export interface Waystone extends Spot {
   /** Nobody pays for it: whoever has been there or met Ondalo can go back. */
   readonly free?: true;
 }
-/** Their names are saved, so never rename one. Those of a boss are 30 to 45 steps from it, on the way that people come. The first is the cheapest. */
+/** Their names are saved, so never rename one. Each stands where people first come into its ground from the start, a few steps in, because Becca doesn't want anyone taken past where they have been: so none is for ground that comes before it. Only `silk` is further in, on the way to the Seamantis. The first is the cheapest. */
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
   beach: { name: 'Ondalo’s Beach', x: 15.5, z: 206.5, of: [], free: true },
-  woods: { name: 'Near Woods', x: 226.5, z: 180.5, of: [] },
-  hollow: { name: 'Mushroom Hollow', x: 279.5, z: 266.5, of: ['hollow'] },
-  giants: { name: 'Giant Trees', x: 124.5, z: 500.5, of: ['giants'] },
-  birches: { name: 'Birch Grove', x: 548.5, z: 136.5, of: ['birches'] },
-  brook: { name: 'Boulder Brook', x: 288.5, z: 558.5, of: ['brook'] },
-  flowers: { name: 'Giant Flowers', x: 562.5, z: 260.5, of: ['flowers'] },
-  caps: { name: 'Mushroom Forest', x: 448.5, z: 590.5, of: ['caps'] },
-  shelves: { name: 'Shelf Stumps', x: 538.5, z: 542.5, of: ['shelves'] },
-  puffs: { name: 'Puffball Field', x: 594.5, z: 468.5, of: ['puffs'] },
-  glow: { name: 'Glowing Deeps', x: 630.5, z: 646.5, of: ['glow'] },
-  foot: { name: 'Foot of the Mountain', x: -53.5, z: -39.5, of: ['foot', 'larch', 'bridges'], mountain: true },
-  springs: { name: 'Hot Springs', x: 116.5, z: -215.5, of: ['springs', 'crystal'], mountain: true },
-  storm: { name: 'High Peaks', x: -212.5, z: -158.5, of: ['firs', 'lake', 'peaks'], mountain: true },
+  woods: { name: 'Near Woods', x: 202.5, z: 171.5, of: [] },
+  hollow: { name: 'Mushroom Hollow', x: 268.5, z: 230.5, of: ['hollow'] },
+  giants: { name: 'Giant Trees', x: 86.5, z: 301.5, of: ['giants'] },
+  birches: { name: 'Birch Grove', x: 444.5, z: 116.5, of: ['birches'] },
+  brook: { name: 'Boulder Brook', x: 152.5, z: 291.5, of: ['brook'] },
+  flowers: { name: 'Giant Flowers', x: 422.5, z: 225.5, of: ['flowers'] },
+  caps: { name: 'Mushroom Forest', x: 432.5, z: 487.5, of: ['caps'] },
+  shelves: { name: 'Shelf Stumps', x: 487.5, z: 485.5, of: ['shelves'] },
+  puffs: { name: 'Puffball Field', x: 484.5, z: 425.5, of: ['puffs'] },
+  glow: { name: 'Glowing Deeps', x: 599.5, z: 603.5, of: ['glow'] },
+  foot: { name: 'Foot of the Mountain', x: -36.5, z: -22.5, of: ['foot', 'larch', 'bridges', 'firs', 'lake'], mountain: true },
+  springs: { name: 'Hot Springs', x: 86.5, z: -167.5, of: ['springs', 'crystal'], mountain: true },
+  storm: { name: 'High Peaks', x: -243.5, z: -131.5, of: ['peaks'], mountain: true },
 } as const satisfies { readonly [id: string]: Waystone };
 export type WaystoneId = keyof typeof WAYSTONES;
 export const WAYSTONE_IDS = Object.keys(WAYSTONES) as WaystoneId[];
