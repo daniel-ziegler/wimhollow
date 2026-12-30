@@ -16,8 +16,10 @@ import type { Imp } from './imps';
 import { tellTier } from './tier-news';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second.
- * bow: how far to the side it curves at the most, out on the side of the hand that throws and back on the other. hits: so many tiny hits everyone gets that it passes, and again on its way back, and `fast` of them at most in one step. They are for whatever works with each hit, such as stacks, and do little by themselves. caught: this close it is back in the hand. lost: this far away it is back at once. */
-export const THROW = { wait: 500, far: 6, out: 26, home: 21, bow: 0.6, wide: 0.6, hits: 5, fast: 2, caught: 0.6, lost: 20 };
+ * bow: how far to the side it curves at the most, out on the side of the hand that throws and back on the other. hits: so many small hits everyone gets that it passes, and again on its way back, one after the other so that each can be seen. more: so many come on top with twice the attack speed, see cutsOf. They are for whatever works with each hit, such as stacks, and do little by themselves. caught: this close it is back in the hand. lost: this far away it is back at once. */
+export const THROW = { wait: 500, far: 6, out: 26, home: 21, bow: 0.6, wide: 0.6, hits: 2, more: 4, caught: 0.6, lost: 20 };
+/** How many hits everyone gets in one pass. Every 25% of attack speed is one more. */
+export const cutsOf = (quick: number) => Math.max(1, Math.min(8, Math.round(THROW.hits + THROW.more * (quick - 1))));
 /** How fast it goes now, in tiles for each second: slower and slower toward the far end, and faster again on its way home, so that it turns around softly. left: how far it still goes out. home: for how many milliseconds it has been on its way back, or null. */
 export const throwPace = (left: number, home: number | null) => (home === null ? THROW.out * (0.16 + 0.84 * clamp(left / 2.6) ** 0.7) : THROW.home * (0.12 + 0.88 * clamp(home / 180)));
 /** Where a thrown sickle is. x, z: on the straight way out and home, and at: where it really is, in a slight curve beside that. far: how long the way is that it is on. home: for how many milliseconds it has been on its way back, or null. way: which way it goes. */
@@ -67,11 +69,13 @@ export type RightNews =
   | { t: 'out'; by: number; x: number; z: number; dir: number; element: Element | null }
   | { t: 'home'; by: number; x: number; z: number }
   | { t: 'caught'; by: number }
+  /** One of its hits, the `nth` of `of` in this pass, on an enemy that stands here. The browser shows those that it sees coming by itself. */
+  | { t: 'cut'; by: number; /** 0 for a boss. */ id: number; x: number; z: number; dir: number; nth: number; of: number }
   | { t: 'charge'; by: number; on: boolean };
 const tell = (adventure: Adventure, news: RightNews) => adventure.news('rightClicks', news as unknown as Note);
 
 /** Tiny hits that somebody still gets from a sickle that is passing. */
-interface Cuts { by: Player; who: Imp | Foe; piece: SlotBuild; dir: number; left: number; /** Not one of this pass yet. */ fresh: boolean; /** Its first hit counts as the end of a combo. */ last: boolean; push: number }
+interface Cuts { by: Player; who: Imp | Foe; piece: SlotBuild; dir: number; left: number; of: number; /** Not one of this pass yet. */ fresh: boolean; /** Its first hit counts as the end of a combo. */ last: boolean; push: number }
 interface Thrown { by: Player; piece: SlotBuild; flies: Hurled; hit: Set<Imp | Foe>; struck: boolean }
 interface State { thrown: Map<Player, Thrown>; cuts: Cuts[]; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
@@ -103,14 +107,15 @@ const cutOf = (adventure: Adventure, by: Player, piece: SlotBuild) => round(WEAP
 /** Its hits land one after another while it goes through somebody. Only the first of a pass pushes and staggers, or nobody could do anything while it hits them. */
 function cut(adventure: Adventure, one: Cuts) {
   const { by, who, piece, dir } = one, { stagger } = WEAPONS.harvest_sickle.special;
-  for (let i = 0; i < THROW.fast && one.left > 0; i++) {
+  for (let i = Math.ceil(one.of / 3); i > 0 && one.left > 0; i--) {
     if (!enemiesNear(adventure, who, 0.1).includes(who)) { one.left = 0; return; }
     const damage = cutOf(adventure, by, piece); one.left--;
+    tell(adventure, { t: 'cut', by: by.id, id: 'row' in who ? who.id : 0, x: round(who.x), z: round(who.z), dir: round(dir), nth: one.of - one.left - 1, of: one.of });
     zap(adventure, by, who, dir, { damage, stagger: one.fresh ? stagger : 0, push: one.fresh ? one.push : 0, still: true, ...(!one.fresh && { light: 'light' as const }) });
     // Nobody loses patience over the tiny ones: a pass counts as one hit for that.
     if (!one.fresh && 'row' in who && who.row > 0) who.row--;
     one.fresh = false;
-    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: one.last ? lastOf('harvest_sickle') : 0 }); one.last = false;
+    for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: one.last ? lastOf('harvest_sickle') : 0, apart: true }); one.last = false;
   }
 }
 /** What it touches where it is now. */
@@ -119,8 +124,8 @@ function meets(adventure: Adventure, one: Thrown, out: boolean) {
   for (const who of enemiesNear(adventure, flies.at, wide + 2)) {
     if (one.hit.has(who) || gap(flies.at, who) - wideOf(who) > wide) continue;
     one.hit.add(who);
-    const first = !one.struck; one.struck = true;
-    stateOf(adventure).cuts.push({ by, who, piece, dir, left: THROW.hits, fresh: true, last: first, push: out ? WEAPONS.harvest_sickle.special.push : 0 });
+    const first = !one.struck, of = cutsOf(piece.quicker); one.struck = true;
+    stateOf(adventure).cuts.push({ by, who, piece, dir, left: of, of, fresh: true, last: first, push: out ? WEAPONS.harvest_sickle.special.push : 0 });
     if (first) for (const heard of SWUNG) heard(adventure, { player: by, damage: cutOf(adventure, by, piece), dir, move: lastOf('harvest_sickle') });
   }
 }
