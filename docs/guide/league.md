@@ -17,13 +17,13 @@
 - A build's number is strength: +20% means that a group with it does as well against a camp that is 20% stronger.
 - A camp is lost once all four are down at once, once they fell eight times together within a minute and a half, or sixteen times in all. Running out of time and finding no way are counted apart. For two or three people it is two falls each in the same way.
 - Whoever falls wakes at the camp's way in, as in the lab, and walks back. `WALK=stone` has them come from the waystone as in the game today, which makes camps much harder. Before that they were back beside their friends at once, and every camp looked far too easy: look at this first when numbers seem too good.
-- `AIMED=1` sends each camp the people that it is meant for: their level and how many they are. `STAGE=late` or `SIZE=4` with it tries others.
+- `AIMED=1` sends each camp the people that it is meant for: their level and how many they are. `STAGE=late` or `SIZE=4` with it tries others, and `ROLES='tank,damage,damage,damage'` a group without a healer.
 
 - Beside the standard builds go checks whose answer is known: `bare` has the same gear without a patch and must come out weak, `twin` is a copy and must come out equal. `SHUFFLE=1` with step 4 mixes up who played what, and then nothing may stand out. If one of these fails, don't trust the rest.
 - `RANKS=1` in step 3 makes everyone in a camp one rank higher, `RANKS=-1` one lower. `BEGIN=result.json` lets it begin where fights are about even.
 - From Veteran to Elite is a cliff: with `HARDER.much = 1` and the scarier Elites an imp goes from 220 health to 2,817, and from there to a Master only 1.3 times as much. How hard a camp is depends on how many Elites it has.
 
-**Smaller groups and usual homes:** `npm run balance:small` sends one to four people against the homes of the divided land, filled as the game fills them, and `balance:small-read` says who hurts them. **A question about a few builds:** `npm run balance:duel` lets them play the same fights one after the other, which needs far fewer fights than the league.
+**Smaller groups and usual homes:** `npm run balance:small` sends one to four people against the homes of the divided land, filled as the game fills them, and `balance:small-read` says who hurts them. **A question about a few builds:** `npm run balance:duel` lets them play the same fights one after the other, which needs far fewer fights than the league. `silver.damage.bow*1.2` in `SWAP` is the same build with 20% more damage, so it also says which number would be right.
 
 **What it can't say:**
 - The computer doesn't play like people. It can't kite well, plan a fight or agree on anything. So a camp that it wins half the time is easier than that for good friends, and builds that need timing look weaker than they are.
