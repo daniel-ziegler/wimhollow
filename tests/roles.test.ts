@@ -708,7 +708,7 @@ describe('cutting wood', () => {
   });
   it('finds more than twice as much with an axe that needs half the blows', () => {
     for (const [weak, strong] of [['axe_stone', 'axe_amber'], ['axe_stone', 'axe_silver'], ['axe_amber', 'axe_silver']] as const) for (const rarity of RARITIES) {
-      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
+      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId, false); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
       expect(b.odds / a.odds).toBeGreaterThan(b.work / a.work);
     }
   });

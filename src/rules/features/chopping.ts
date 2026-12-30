@@ -1,5 +1,6 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
+import { isGathering } from '../gathers';
 import type { Adventure } from '../adventure';
 import { AXES, bestAxe, cuts, isCut, isRare, RARE_SHARES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
@@ -59,14 +60,14 @@ export const FELLED: ((adventure: Adventure, player: Player, wood: Wood) => void
 
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
-  if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || isHeld(adventure.land, it)) return;
+  if (!axe || !cuts(axe, wood, isGathering(adventure)) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || isHeld(adventure.land, it)) return;
   const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const before = last && now - last.at < HELD.rests ? last.streak : 0, off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe, wideOf(adventure, player)), timed = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
   const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   // In a full run, the first one at each tree is perfect for whoever has that knack.
   const grade = !part.blows && fliesNow(adventure, player) ? 'perfect' : timed, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0;
-  const work = workOf(grade, long, before, wood, axe) * struck(adventure, player, grade, findOf(wood, 'rare', adventure.random()));
+  const work = workOf(grade, long, before, wood, axe, isGathering(adventure)) * struck(adventure, player, grade, findOf(wood, 'rare', adventure.random()));
   people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, timed), now) : now });
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
@@ -104,7 +105,7 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */
 function clear(adventure: Adventure, player: Player, it: Tree) {
   const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { down, bare, stumps, people } = stateOf(adventure), until = down.get(id), last = people.get(player.id);
-  if (bare.has(id) || !axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
+  if (bare.has(id) || !axe || !cuts(axe, wood, isGathering(adventure)) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || last && now - last.at < STUMP.apart || until !== undefined && now < until - WOODS[wood].back + STUMP.rests) return;
   people.set(player.id, { streak: 0, at: now, from: now });
   const before = stumps.get(id), blows = (before && now - before.at < HEALS ? before.blows : 0) + 1, left = STUMP.blows - blows;
   tell(adventure, { stump: id, by: player.id, axe, left });

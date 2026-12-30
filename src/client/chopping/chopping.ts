@@ -8,7 +8,7 @@ import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
 import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { chainText, countBlow, fliesNow, wider } from '../skills';
+import { chainText, countBlow, fliesNow, wider, trial } from '../skills';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
@@ -227,7 +227,7 @@ export class Chopping implements Scene {
   /** Whether people are at it, so that nothing big should come up in front of them. */
   get working() { return this.mine.tree !== null || this.hewn !== null; }
   get closestStump(): { tree: Grown; far: number } | null {
-    const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood)); if (!tree) return null;
+    const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood, trial.on)); if (!tree) return null;
     const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide; return far < BESIDE ? { tree, far } : null;
   }
   /** The stump under a press. Beside the tree that you just felled, a press anywhere close is for its stump. */
@@ -235,7 +235,7 @@ export class Chopping implements Scene {
   /** Whether you are at work on a stump. */
   get hewn() { return this.hewing?.it ?? null; }
   /** People hold on to a stump: one swing after the other, until it bursts or they let go. Without the light. */
-  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood)) this.hewing = { it, since: this.now, struck: false, let: false }; }
+  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood, trial.on)) this.hewing = { it, since: this.now, struck: false, let: false }; }
   /** They let go. A swing that has begun still lands, and a short press is one blow. */
   letGo() { if (this.hewing) this.hewing.let = true; }
   private goOn() {
@@ -306,7 +306,7 @@ export class Chopping implements Scene {
   private cutterOf(id: number): Cutter { let c = this.cutters.get(id); if (!c) this.cutters.set(id, c = { axe: 'axe_stone', arm: 0, turn: 0, blow: null, last: null, tree: null, touched: -1e9 }); return c; }
   /** The axe you would use, or null. */
   get axe() { return bestAxe(this.game.bag); }
-  cuttable(t: Grown) { return cuts(this.axe, t.wood) && !isHeld(this.game.land, t); }
+  cuttable(t: Grown) { return cuts(this.axe, t.wood, trial.on) && !isHeld(this.game.land, t); }
   /** The trees in reach, the closest first. */
   get reachable(): readonly Grown[] {
     const { land, position: { x, z } } = this.game;
@@ -389,7 +389,7 @@ export class Chopping implements Scene {
     // After a miss it keeps its speed, so that people can learn it.
     this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
     this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
-    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) * hits });
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe, trial.on) * hits });
     this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
     // After the start, because a world of your own answers at once.
     this.links?.strike(t.it.id, Math.round(off), Math.round(long));

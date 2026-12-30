@@ -1,5 +1,6 @@
 // Cutting wood, in worlds with gear: the trees, the axes, and how a blow is judged by its timing. The server decides with this, and the browser shows a blow with it at once.
 // A light swings past the trunk. People strike when it is on the gold part, and after every hit it gets a new speed that nobody can foresee.
+import { manages, secondsFor } from './hardness';
 import { GRANDS } from './areas-map';
 import { oakFoot } from './forest';
 import type { ItemId, Items } from './items';
@@ -95,7 +96,8 @@ export const AXE_IDS = Object.keys(AXES) as AxeId[];
 export const bestAxe = (bag: Readonly<Items>): AxeId | null => [...AXE_IDS].reverse().find(id => bag[id]) ?? null;
 /** The first axe that is good enough for a tree. */
 export const axeFor = (wood: Wood): AxeId => AXE_IDS.find(id => AXES[id].level >= WOODS[wood].level)!;
-export const cuts = (axe: AxeId | null, wood: Wood) => axe !== null && AXES[axe].level >= WOODS[wood].level;
+/** trial: where gathering is on trial, an axe also does the next harder trees, but slowly (hardness.ts). */
+export const cuts = (axe: AxeId | null, wood: Wood, trial = false) => axe !== null && (trial ? manages(AXES[axe].level, WOODS[wood].level) : AXES[axe].level >= WOODS[wood].level);
 
 // ---- the light ----
 /** shortest and longest: the speeds that a light can get, from one time through the trunk to the next in milliseconds. hard: how hard a perfect blow is. apart: a new speed differs from the last by at least this much, so that everyone notices it. bigs: how many of all blows are big. */
@@ -127,13 +129,17 @@ export const soonest = (long: number, grade: Grade) => HELD.hit - HELD.late + lo
 /** How much stronger each perfect one in a row makes the next. */
 export const POWER = [1, 1.25, 1.5, 1.8, 2.1] as const;
 /** The work that an oak of plain toughness takes, and the largest share of a tree that one strike does, so that the best axe still has a few to enjoy. */
-const NEEDS = 18, MOST = 0.2;
+const NEEDS = 18, MOST = 0.2, /** On trial. */ MOST_TRIAL = 0.34;
 /** before: how many perfect blows came right before. */
 export const hardOf = (grade: Grade, long: number, before: number) => { const { hard } = PACE[isBig(long) ? 'big' : 'quick']; return grade === 'perfect' ? hard * POWER[Math.min(before, POWER.length - 1)]! : grade === 'good' ? hard * 0.6 : 0.4; };
-/** The share of a whole tree that a blow does. */
-export function workOf(grade: Grade, long: number, before: number, wood: Wood, axe: AxeId): number {
-  const { bite, twice } = AXES[axe], once = Math.min(MOST, hardOf(grade, long, before) * bite / (NEEDS * WOODS[wood].tough));
-  return once * (grade === 'perfect' ? 1 + twice : 1);
+/** How much somebody with some practice gets done in a second with each axe, in the numbers of `hardOf`, and how much of that at the first trees, which are over before a row of perfect blows gets long. Measured, so that `secondsFor` comes true. */
+const DOES: Record<AxeId, number> = { axe_stone: 2.3, axe_amber: 2.6, axe_silver: 2.75, axe_rose: 2.6, axe_night: 2 }, SHORT = 0.8;
+/** The share of a whole tree that a blow does. trial: where gathering is on trial, by the times of hardness.ts. It has no default, so that the server and the browser never differ. */
+export function workOf(grade: Grade, long: number, before: number, wood: Wood, axe: AxeId, trial: boolean): number {
+  const { bite, twice, level } = AXES[axe], tier = WOODS[wood].level, needs = trial ? secondsFor(level, tier) * DOES[axe] * (tier === 1 ? SHORT : 1) : NEEDS * WOODS[wood].tough / bite;
+  const once = Math.min(trial ? MOST_TRIAL : MOST, hardOf(grade, long, before) / needs);
+  // On trial the second strike is in the times already. Counted here too, a silver axe would be slower than an amber one for whoever never hits perfectly.
+  return once * (grade === 'perfect' && !trial ? 1 + twice : 1);
 }
 /** From here on a tree falls. */
 export const DONE = 0.995;
