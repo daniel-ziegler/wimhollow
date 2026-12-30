@@ -14,7 +14,8 @@ import { fromMountain } from '../../../rules/mountain';
 import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
-import { farmMarks } from '../../goals';
+import { cookStageOf, smellsSoup } from '../../cook';
+import { farmMarks, hasWonHere } from '../../goals';
 import type { Game } from '../../game';
 import { hasUsed, shrineFor } from '../../levels';
 import { isWaystoneId, waystoneOf, type WaystoneId } from '../../../rules/waystones';
@@ -51,13 +52,14 @@ function rideOf(map: WorldMap) {
   if (at === undefined) rides.set(map, at = map.wild?.river?.ride ? besideRiver(map) : null);
   return at;
 }
-/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. */
-const reviewed = ({ gear, land: { map, things } }: Game): MapPlace[] => {
+/** Marked only where the whole land shows (map-whole.ts): places that people should come upon by themselves. The cook waits even there until its soup smells. */
+const reviewed = (game: Game): MapPlace[] => {
+  const { gear, land: { map, things } } = game;
   const ride = gear ? rideOf(map) : null;
   return [
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
-      : t.kind === 'mushroom_cook' ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
+      : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
