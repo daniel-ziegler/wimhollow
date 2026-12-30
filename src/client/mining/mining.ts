@@ -9,6 +9,8 @@ import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/minin
 import { wayAround } from '../../rules/features/way';
 import { ORES, bestPick, BLOW, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { clamp, out3, smooth } from '../../rules/numbers';
+import { KNACK } from '../../rules/professions';
+import { hasKnack } from '../skills';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
@@ -287,7 +289,7 @@ export class Mining implements Scene {
   private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
-    const off = Math.round(at - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick));
+    const off = Math.round(at - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, hasKnack('ghost_pick') ? KNACK.pick : 0));
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
@@ -342,6 +344,13 @@ export class Mining implements Scene {
     const from_ = fresh.length ? fresh : good.length ? good : all.length ? all.sort((a, b) => near(b) - near(a)).slice(0, 2) : [kind.beside.keys().next().value!];
     rock.glint = { corner: from_[Math.floor(Math.random() * from_.length)]!, at };
   }
+  /** The ghost of your pickaxe strikes a moment after a perfect blow, for show. The server counted it with that blow. */
+  private ghost: { at: number; rock: Rock; target: THREE.Vector3; back: number; y: number } | null = null;
+  private haunt() {
+    const { rock, target, back, y } = this.ghost!; this.ghost = null;
+    this.bits.throw('petal', 9, target.x, target.z, back, 2.6, 3.2, [0xf39ad0, 0xffffff], y); this.sparks.throw(target.x, y, target.z, back, 3, 0.55, PALE, 5);
+    rock.shine = Math.max(rock.shine, 1.2); this.sounds.strike(0.6, 1, 1, TINTS[rock.ore].rings);
+  }
   private land(who: number, m: Miner, blow: Blow) {
     const { rock, corner, quality, aim, streak } = blow, { now } = this, person = this.game.people.get(who), own = who === this.game.you, kind = rock.kind!, tints = TINTS[rock.ore], pick = PICKS[m.pick], good = isGood(quality), perfect = quality === 'perfect';
     m.blow = null;
@@ -370,6 +379,7 @@ export class Mining implements Scene {
       if (good) { this.flashed = { at: now, size: perfect ? 0.8 + 0.16 * flow : 0.32, perfect }; for (const f of [...this.flash, ...this.ripple]) f.position.copy(target).addScaledVector(TO_CAMERA, 0.6); }
       this.links?.panel.hit(quality, streak, this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
     }
+    if (own && perfect && hasKnack('ghost_pick')) this.ghost = { at: now + 200, rock, target, back, y };
     const cracks = this.crackable(rock);
     if (breaks) {
       cracks.all(now, 1); rock.shine = 1.6; rock.glint = null; this.sounds.runs(0.12);
@@ -451,7 +461,7 @@ export class Mining implements Scene {
 
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
-    this.now = now; this.seen.frame(now, elapsed); this.list();
+    this.now = now; this.seen.frame(now, elapsed); this.list(); if (this.ghost && now >= this.ghost.at) this.haunt();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }

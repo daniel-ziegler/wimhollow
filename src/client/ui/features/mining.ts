@@ -4,6 +4,8 @@ import { wand } from '../../building';
 import { fightOf } from '../../fight';
 import { miningOf } from '../../mining/mining';
 import { Panel } from '../../mining/panel';
+import type { SkillNews } from '../../../rules/features/skills';
+import { hearSkill } from '../skill-up';
 import { clickless, type Offer, type StartScreen } from './screen';
 
 /** With an angry enemy this close, a press fights. A peaceful one counts only when you could hit it from here. */
@@ -43,6 +45,7 @@ export const mining: StartScreen = app => {
   window.addEventListener('blur', () => { key = false; rocks.letGoOfAll(); });
 
   return {
+    news(news) { if ('learned' in (news as object)) hearSkill('mining', news as SkillNews); },
     offer(): Offer | null {
       const near = rocks.closest;
       if (!near || danger()) return null;
