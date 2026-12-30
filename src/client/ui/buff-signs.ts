@@ -31,6 +31,8 @@ const SIGNS: Record<BuffId | 'heals', string> = {
   hides: cord('M6 20c9 13 27 13 36 0', '#c9b8f4', 4.4) + cord('M12 28l-4 7M24 31v8M36 28l4 7', '#c9b8f4', 3.2),
   // A moon that holds a heart.
   saves: shape('M33 5A20 20 0 1 0 43 32 16 16 0 0 1 33 5Z', '#fff0b8') + shape('M33 33c-6-4-8-7-8-10 0-5 6-6 8-2 2-4 8-3 8 2 0 3-2 6-8 10Z', '#f0634a'),
+  // A flame with a blade in it.
+  strikes: shape('M25 3c2 8 14 13 14 26a15 15 0 0 1-30 0c0-7 4-10 6-15 2 2 3 4 4 6 3-5 5-10 6-17Z', '#f0634a') + shape('M24 18l5 7-2 14h-6l-2-14Z', '#fff8e4'),
   // A heart that cracks and burns.
   rages: shape(HEART, '#a3304e') + shape('M25 12l-6 10 7 4-5 11 12-14-7-4 4-7Z', '#ffd23f'),
   // Two blades of wind.
@@ -62,5 +64,5 @@ export const buffSign = (id: BuffId | 'heals') => `<svg viewBox="0 0 48 48" aria
 /** What a buff is called, in two words at most. */
 export const BUFF_NAMES: Record<BuffId | 'heals', string> = {
   heals: 'Healing', mends: 'Better healing', shows: 'Finder’s eye', armor: 'Tough skin', crits: 'Lucky strikes', hearts: 'More hearts', leads: 'Guiding light', glows: 'Glow', luck: 'Luck',
-  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', bounty: 'Harvest moon', leaps: 'Double dash', shell: 'Nutshell', magpie: 'Magpie', lures: 'Tasty smell', whirls: 'Whirly hits', softens: 'Soft wool',
+  flow: 'Quick spirit', hides: 'Stealth', saves: 'Second chance', strikes: 'Strength', rages: 'Rage', quick: 'Quick hands', dash: 'Quick feet', steady: 'Sure footing', stars: 'Little stars', bee: 'Busy bee', bounty: 'Harvest moon', leaps: 'Double dash', shell: 'Nutshell', magpie: 'Magpie', lures: 'Tasty smell', whirls: 'Whirly hits', softens: 'Soft wool',
 };

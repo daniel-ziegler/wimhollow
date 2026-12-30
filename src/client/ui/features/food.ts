@@ -2,8 +2,8 @@
 // After that each food has a round sign below your health with all its buffs in it, and a ring around it that runs out.
 import { linesOfBuffs, linesOfFood } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
-import { FOODS, isFood, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
-import { isSpice, SPICES, spiceText, type SpiceId } from '../../../rules/spices';
+import { FOODS, isEdible, isFood, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
+import { isSeason, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
 import { ITEMS } from '../../../rules/items';
 import { buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, wouldEat, wouldLose } from '../../fed';
 import { fightOf } from '../../fight';
@@ -18,10 +18,10 @@ const READ_MS = 6000, ENDS_MS = 20_000;
 /** Eating comes after whatever stands within this many tiles, so that E at a fire with a crop in hand cooks it. */
 const BEHIND = 5;
 /** One for each food, however many buffs it has. rests: those that a stronger one covers right now. */
-interface Sign { food: FoodId; until: number; lasts: number; does: readonly (BuffId | 'heals')[]; rests: ReadonlySet<string>; buffs: Buffs; season?: SpiceId | undefined }
+interface Sign { food: FoodId; until: number; lasts: number; does: readonly (BuffId | 'heals')[]; rests: ReadonlySet<string>; buffs: Buffs; season?: Season | undefined }
 const NONE: ReadonlySet<string> = new Set();
 
-const namesOf = ({ does, season }: Sign) => [...does.map(id => BUFF_NAMES[id]), ...(season ? [SPICES[season].name] : [])].join(', ');
+const namesOf = ({ does, season }: Sign) => [...does.map(id => BUFF_NAMES[id]), ...spicesIn(season).map(id => SPICES[id].name)].join(', ');
 const leftText = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
 export const food: StartScreen = app => {
@@ -39,7 +39,7 @@ export const food: StartScreen = app => {
       ...on.map(({ food: item, until, lasts, does, season }): Sign => { const ids = Object.keys(does) as BuffId[]; return { food: item, until, lasts, does: ids, rests: new Set(ids.filter(id => does[id]! < counts[id]!)), buffs: does, season }; }),
     ];
   };
-  const mine = () => { const { held } = app; return isFood(held) && game.bag[held] && !fight.isDown && wouldEat(game, held) ? held : null; };
+  const mine = () => { const { held } = app; return isEdible(held) && game.bag[held] && !fight.isDown && wouldEat(game, held) ? held : null; };
   const eat = (item: FoodId) => app.ask('food', { eat: item });
   const tell = (item: FoodId, name: string, lines: readonly string[]) => {
     says.innerHTML = `${picture(item, false, true)}<div><h2>${name}</h2>${lines.map(l => `<p>${l}</p>`).join('')}</div>`;
@@ -50,11 +50,11 @@ export const food: StartScreen = app => {
   for (const item of Object.keys(FOODS) as FoodId[]) MORE_TIPS.set(`fed-${item}`, () => {
     const sign = now().find(s => s.food === item);
     if (!sign) return '';
-    const lines = sign.does.flatMap(id => (id === 'heals' ? linesOfFood(item).slice(0, 1) : linesOfBuffs({ [id]: sign.buffs[id] })).map(l => `<p${sign.rests.has(id) ? ' class="rests"' : ''}>${l}</p>`));
-    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + (sign.season ? 1 : 0) > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${spiceText(sign.season)}</p>` : ''}</div>`;
+    const lines = sign.does.flatMap(id => (id === 'heals' ? linesOfFood(item, sign.season).slice(0, 1) : linesOfBuffs({ [id]: sign.buffs[id] })).map(l => `<p${sign.rests.has(id) ? ' class="rests"' : ''}>${l}</p>`));
+    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + (sign.season ? 1 : 0) > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${seasonText(sign.season)}</p>` : ''}</div>`;
   });
   // Dishes with and without a spice are one kind of item in the bag, so its card says what is on the next one.
-  NOW.push(item => { const spice = isFood(item) && spiceOn(game, item); return spice ? `<p>${spiceText(spice)}</p>` : null; });
+  NOW.push(item => { const spice = isFood(item) && spiceOn(game, item); return spice ? `<p>${seasonText(spice)}</p>` : null; });
   /** Puts the signs there that belong there, and only touches those that changed. */
   function draw() {
     const all = now();
@@ -72,9 +72,9 @@ export const food: StartScreen = app => {
       if (el.dataset.shows !== shows) {
         el.dataset.shows = shows;
         const box = el.querySelector('b')!;
-        box.className = `of-${Math.min(4, does.length || 1)}`; box.innerHTML = does.slice(0, 4).map(id => `<span${rests.has(id) ? ' class="rests"' : ''}>${buffSign(id)}</span>`).join('') || (season ? `<span>${picture(season, false, true)}</span>` : '');
+        box.className = `of-${Math.min(4, does.length || 1)}`; box.innerHTML = does.slice(0, 4).map(id => `<span${rests.has(id) ? ' class="rests"' : ''}>${buffSign(id)}</span>`).join('') || spicesIn(season).slice(0, 1).map(id => `<span>${picture(id, false, true)}</span>`).join('');
         const pinch = el.querySelector('em')!;
-        pinch.hidden = !season || !does.length; pinch.innerHTML = season ? picture(season, false, true) : '';
+        pinch.hidden = !season || !does.length; pinch.innerHTML = spicesIn(season).slice(-1).map(id => picture(id, false, true)).join('');
       }
       // How often it still works, for what counts down.
       const count = el.querySelector('u')!, says = many ? String(many) : '';
@@ -92,7 +92,7 @@ export const food: StartScreen = app => {
       draw();
       if (saved) tell(saved.food, 'Still standing', [`Your ${ITEMS[saved.food].name.toLowerCase()} kept you on your feet.`]);
       const { season } = heard;
-      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now), ...(isSpice(season) ? [spiceText(season)] : []), ...(gone.length ? [`Takes the place of: ${gone.map(id => ITEMS[id].name).join(', ')}`] : [])]);
+      if (heard.now) tell(heard.now, ITEMS[heard.now].name, [...linesOfFood(heard.now, season), ...(isSeason(season) ? [seasonText(season)] : []), ...(gone.length ? [`Takes the place of: ${gone.map(id => ITEMS[id].name).join(', ')}`] : [])]);
     },
     /** What E would do with food in hand, until eating it again would bring nothing. */
     offer(): Offer | null {
