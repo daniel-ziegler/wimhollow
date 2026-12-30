@@ -211,7 +211,7 @@ export class Newer {
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {
-        name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
+        if (said || !now.within) name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
         if (said === GOOD) { good!.setAttribute('aria-pressed', 'true'); good!.disabled = true; }
         if (!now.old) buttons.append(this.press('Undo', `Take back your answer for “${now.name}”`, () => this.unanswer(now, said), 'plain'));
       }

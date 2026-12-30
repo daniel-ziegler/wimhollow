@@ -24,7 +24,8 @@ const STRENGTHS: readonly (readonly [number, string, string])[] = [[-1, 'Easier'
 const KINDS: Readonly<Record<Camp['kind'], string>> = { struggle: 'A struggle. A good group gets through.', hard: 'Hard. Even a good group loses here now and then.', deadly: 'Deadly. A good group mostly loses here.' };
 
 /** What the overview shows of the wider ones. */
-const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 } };
+const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 },
+  shields: { at: [0, -5], wide: 50, deep: 52 }, well: { at: [-0.5, -2.5], wide: 58, deep: 54 }, brothers: { at: [0, -4], wide: 56, deep: 56 }, beds: { at: [0, -3], wide: 54, deep: 56 } };
 
 export const isles: StartScreen = app => {
   if (!HERE) return {};
@@ -40,12 +41,12 @@ export const isles: StartScreen = app => {
   const tell = () => {
     const camp = CAMPS[now], gets = [...(Object.entries(camp.gives) as [ItemId, number][]).map(([item, n]) => `${n} × ${ITEMS[item].name}`), ...(camp.rare && !camp.bonus?.includes('rare find') ? ['a rare find'] : [])].join(', ');
     name.textContent = `${IN_ORDER.indexOf(now) + 1}. ${camp.name} (${camp.size})`; line.textContent = camp.line;
-    kind.textContent = `${KINDS[camp.kind]} Meant for level ${camp.level}.`;
+    kind.replaceChildren(make('b', '', `${IN_ORDER.indexOf(now) + 1}. ${camp.name}`), document.createElement('br'), camp.idea, document.createElement('br'), `${KINDS[camp.kind]} Everyone wears gear for level ${camp.level}.`);
     facts.replaceChildren(make('b', '', 'For '), `${camp.people[0]!.toLowerCase()}${camp.people.slice(1)}`, document.createElement('br'), make('b', '', 'Everyone gets '), gets || 'what they dare to go for', ...(camp.bonus ? [document.createElement('br'), camp.bonus] : []));
     for (const [id, b] of picks) b.setAttribute('aria-pressed', String(id === now));
   };
   const clock = () => { const s = Math.floor(((took ?? performance.now()) - began) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-  const show = () => { const text = state ? `${state.says}${state.left ? ` ${state.left} ${state.left === 1 ? 'enemy' : 'enemies'} here.` : ''} ${clock()}` : ''; if (says.textContent !== text) says.textContent = text; };
+  const show = () => { const text = state ? `${state.says}${state.left ? ` ${state.left} ${state.left === 1 ? 'enemy' : 'enemies'} here.` : ''} ${clock()}` : ''; if (says.textContent !== text) says.textContent = text; on.hidden = !state?.done || now === IN_ORDER.at(-1); };
   /** asks: whether the bar at the top asks about it now. */
   function go(id: IsleId, asks = true) {
     if (seen) { seen = false; overlook(); }
@@ -56,6 +57,7 @@ export const isles: StartScreen = app => {
   }
   /** From above, all at once, to see how it is laid out. */
   const whole = button('Overview', () => { seen = !seen; overlook(); }), overlook = () => { const { x, z } = onIsle(now, SEEN[now]?.at ?? [-4, -1.5]); whole.textContent = seen ? 'Back to you' : 'Overview'; app.look(seen ? { x, z, wide: SEEN[now]?.wide ?? 50, deep: SEEN[now]?.deep ?? 61 } : null); };
+  const on = button('Next camp', () => step(1)); on.hidden = true;
   const step = (by: number) => go(IN_ORDER[(IN_ORDER.indexOf(now) + by + IN_ORDER.length) % IN_ORDER.length]!);
   const back = button('‹', () => step(-1)), next = button('›', () => step(1)); back.title = 'The camp before'; next.title = 'The next camp'; back.setAttribute('aria-label', back.title); next.setAttribute('aria-label', next.title);
   IN_ORDER.forEach((id, i) => { const b = button(String(i + 1), () => go(id)); b.title = CAMPS[id].name; b.setAttribute('aria-label', b.title); picks.set(id, b); all.append(b); });
@@ -64,7 +66,7 @@ export const isles: StartScreen = app => {
   const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };
   strong.append(make('b', 'strength', 'How strong the enemies are'), ...levels.map(l => l.b)); press();
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
-  if (small) { box.append(name, kind, all, row, strong, group.element, line, facts); panel.append(box, says); } else { box.append(name, line, facts); panel.append(kind, says, all, row, strong, group.element, box); } side().append(panel);
+  if (small) { box.append(name, kind, all, row, strong, group.element, line, facts); panel.append(box, says, on); } else { box.append(name, line, facts); panel.append(kind, says, on, all, row, strong, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };
   describeSetup(() => ({ link: `/?test=camps&isle=${now}${group.now ? `&party=${groupText(group.now)}` : ''}${ranks ? `&ranks=${ranks}` : ''}`, enemies: STRENGTHS.find(s => s[0] === ranks)?.[1] ?? `${ranks} ranks`, camp: CAMPS[now].name, group: group.now ? groupText(group.now) : 'alone', seconds: Math.round(((took ?? performance.now()) - began) / 1000), says: state?.says ?? '', left: state?.left ?? null, done: state?.done ?? false }));
   tell();

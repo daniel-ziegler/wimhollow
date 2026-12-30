@@ -11,6 +11,8 @@ import { Threats } from './threats';
 
 export class Party {
   readonly allies: Ally[] = [];
+  /** What each of them is called, for their gear. */
+  readonly places: string[] = [];
   private readonly heard: Threats;
   /** For the balance scripts: who fell and is still on the way back, so nobody counts on them. */
   readonly gone = new Set<Player>();
@@ -20,7 +22,7 @@ export class Party {
   /** Takes somebody in who has just joined, and gives them what their place wears. */
   add(player: Player, place: Place) {
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
-    this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
+    this.places.push(place.name); this.allies.push(new Ally(player, place.role, this.allies.length, PLAYS[this.group.skill]));
   }
   set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
 
