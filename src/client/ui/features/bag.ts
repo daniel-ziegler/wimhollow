@@ -12,6 +12,7 @@ import { canPutDown, canStore, contents } from '../../../rules/features/storage'
 import { USE_REACH } from '../../../rules/config';
 import { GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, spacesIn, bestTool, toolSlotOf, heldIn, type Group, type ItemId, type RecipeId, type WearSlot } from '../../../rules/items';
 import { Gift } from '../gift';
+import { HOME } from '../../home';
 import { cookbook, cookingPage, sortClick } from '../cooking-page';
 import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
@@ -227,7 +228,7 @@ export const bag: StartScreen = app => {
   const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? satchel, item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
@@ -241,6 +242,8 @@ export const bag: StartScreen = app => {
     if (same) same.now = now; else hear({ item, now }, SAID_AFTER_MS);
   };
   moments.page = (page, by) => { news.push({ page, mine: by === undefined || by === game.you, by }); sayAt = performance.now() + SAID_AFTER_MS; };
+  // `showing` at once, so that Wim doesn't talk before the next picture.
+  moments.gift = given => { cards.push(given); showing.waits = true; };
   /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
   const isUnlock = (n: News) => n.item !== undefined && (n.now !== undefined || n.item === 'needle' || itemInfo(n.item).wear !== undefined || WHAT_NOW[n.item]?.startsWith('Wakes') === true);
   /** Whatever you unlock comes up big, wherever it came from. What friends' puzzles brought becomes one small moment, and so does any other thing you were given. */
@@ -278,7 +281,7 @@ export const bag: StartScreen = app => {
       if (card.open) { if (now - cardSince < READ_MS) cards.unshift(...onCard); card.hide(); }
     } else if (!card.open && gift.item === null && now >= bigAt) {
       if (gifts.length) { const item = gifts.shift()!; gift.show(item, manyOf.get(item)); }
-      else { onCard = cards.splice(0, game.gear ? CARD_HOLDS : 1); cardSince = now; card.show(onCard); }
+      else { const alone = cards.findIndex(c => 'gift' in c); onCard = cards.splice(0, !game.gear || alone === 0 ? 1 : alone > 0 ? Math.min(alone, CARD_HOLDS) : CARD_HOLDS); cardSince = now; card.show(onCard); }
     }
   }
   // It watches everything with a `data-tip` on the whole screen, not only the bag.
@@ -299,7 +302,7 @@ export const bag: StartScreen = app => {
   /** By its id, because this is asked in every picture and looking through the page for it takes long. */
   const isShown = (id: string) => document.getElementById(id)?.hidden === false;
   /** Whether something else fills the screen. */
-  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading') || isShown('bench') || isShown('reward');
+  const busy = () => open || document.body.matches('.at-garden:not(.between-stones), .reading, .picking-home') || isShown('bench') || isShown('reward');
   /** What you looked at in the bag or at the workbench since you came. Its card still comes once that is closed. */
   const lookedAtNow = new Set<RecipeId>();
   const markOld = (recipes: RecipeId[]) => { for (const id of recipes) lookedAtNow.add(id); old = new Set([...(old ?? []), ...recipes]); app.ask('bag', { old: recipes }); };
@@ -1010,7 +1013,7 @@ export const bag: StartScreen = app => {
       frameBig(now, covered);
       // At the station they are hidden (cooking.css), so they wait until people leave it.
       moments.frame(now, game, covered || isBig() || document.body.matches('.at-pot, .at-table'));
-      showing.waits = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0 || moments.own || now < newPocket.busyUntil;
+      showing.big = news.some(n => n.mine) || gifts.length > 0 || cards.length > 0; showing.waits = showing.big || moments.own || now < newPocket.busyUntil;
       const stage = open && page === 'outfits' ? pack.querySelector<HTMLCanvasElement>('.wearing canvas') : null;
       if (stage) { // It turns around once when it comes up, and then only looks about.
         seenFor += seconds;

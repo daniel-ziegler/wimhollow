@@ -1,4 +1,4 @@
-// A house with two rooms that is ready at once, for trying how its walls slide down. A server never calls this.
+// A house with two rooms that is ready at once, for trying how its walls open around whoever they hide. A server never calls this.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { CURVE, DIAGONAL, LARGE_CURVE } from '../wall-forms';

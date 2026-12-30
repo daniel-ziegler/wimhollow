@@ -202,7 +202,7 @@ export const levels: Feature = {
   },
   // These run after the features that give the items, so what was taken is already on its way back.
   used(adventure, player, { id, kind, state: { item, gone } }) {
-    if (kind === 'pickup' && gone && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
+    if (kind === 'pickup' && (gone || !adventure.things.has(id)) && isItemId(item) && BACK_AFTER_MS[item]) gainXp(adventure, player, RARE.includes(item) ? XP.rare : XP.gather, 'gather');
     if (kind === 'gem_plant') gainHarvestXp(adventure, player, id);
   },
   /** { shrine }: they want to level up there. { xp }: from the test tools. */
