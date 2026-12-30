@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { Coast } from '../../../rules/coast';
 import { SEEN_DOWN, type Drop, type Stairs } from '../../../rules/divided-land';
-import { chance } from '../../../rules/forest';
+import { chance, type Wild } from '../../../rules/forest';
 import { along } from '../../../rules/trail';
 import type { Look } from '../land';
 import type { Rim } from './line';
@@ -16,6 +16,26 @@ const MOST = 0.62;
 /** Half the stairs, as wide as the gap in what stops people. */
 const WIDE = 1.9, STEPS = 6;
 interface Part { readonly x: number; readonly z: number; readonly reach: number; job: Generator<void> | null }
+
+/** The same land for drawing, where the ground of the Mushroom Hollow ends at the rim above it. The rim is more even than the Hollow's edge, so patches of it would lie up on the meadow, cut off at the cliff. */
+export function endingAtRims(wild: Wild): Wild {
+  const { drops, hollow } = wild, AROUND = 7;
+  if (!drops?.length || !hollow) return wild;
+  /** For each tile near a rim, how far away the nearest piece of one is, and whether the tile lies above it. */
+  const near = new Map<number, { far: number; above: boolean }>(), key = (x: number, z: number) => (Math.floor(z) + 500) * 4000 + Math.floor(x) + 500;
+  for (const { rim } of drops) for (let i = 1; i < rim.length; i++) {
+    const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz);
+    if (!long) continue;
+    for (let z = Math.floor(Math.min(az, bz) - AROUND) + 0.5; z < Math.max(az, bz) + AROUND; z++) for (let x = Math.floor(Math.min(ax, bx) - AROUND) + 0.5; x < Math.max(ax, bx) + AROUND; x++) {
+      const on = ((x - ax) * dx + (z - az) * dz) / long ** 2, t = Math.min(1, Math.max(0, on)), off = ((x - ax) * dz - (z - az) * dx) / long;
+      // Past either end of the rim nothing is above it. At a corner, the piece that it lies further off from says on which side it is.
+      if ((on < 0 && i === 1) || (on > 1 && i === rim.length - 1)) continue;
+      const far = Math.hypot(x - ax - t * dx, z - az - t * dz) - Math.abs(off) * 1e-3, known = near.get(key(x, z));
+      if (far < AROUND && (!known || far < known.far)) near.set(key(x, z), { far, above: off < 0.5 });
+    }
+  }
+  return { ...wild, hollow: (x, z) => { const much = hollow(x, z); return much > 0 && near.get(key(x, z))?.above ? 0 : much; } };
+}
 
 export class Drops {
   readonly group = new THREE.Group();

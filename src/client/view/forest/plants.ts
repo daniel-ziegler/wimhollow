@@ -110,6 +110,8 @@ const FRONT = { x: 0.67 * 0.65, z: 0.74 * 0.65 }; // this far down the screen, g
 const spotOf = (x: number, z: number, layer: number) => { const salt = 100 + layer * 4; return { dx: chance(x, z, salt), dz: chance(x, z, salt + 1), roll: chance(x, z, salt + 2), size: chance(x, z, salt + 3) }; };
 /** How far from the foot of its rim a rock face comes out sideways, see coast/drops.ts. */
 const ROCK_OUT = 0.4;
+/** How far a tuft may stand past the rim of a cliff. The turf that hangs over it is painted smooth, and would show as a bare stripe without them. */
+const OVER = 0.36;
 /** How far past the rim of a step in the land a place in and around a chunk is, where its rock face is drawn in front of it, or 0 where there is none. */
 function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) => number {
   const DOWN = { x: 0.669, z: 0.743 }, west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number; front: number; aside: number; high: number }[] = [];
@@ -188,9 +190,9 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       const worn = bareness(t.x + dx, t.z + dz) > 0.5, ring = worn && layer < LEADING ? inRing(t.x + dx, t.z + dz) : null;
       if ((worn && ring === null) || (t.path < 2.2 && !byPath(wild, t.x + dx, t.z + dz, layer))) continue;
       if (onStairs(wild.drops, t.x + dx, t.z + dz)) continue;
-      if (pastRim(t.x + dx, t.z + dz) > 0.05) continue;
-      // Nothing grows on sand, or hangs over the rim of a cliff.
-      if (wild.coast && (wild.coast.land(t.x + dx, t.z + dz) < 0.35 || wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
+      const land = wild.coast?.land(t.x + dx, t.z + dz) ?? 9, past = Math.max(pastRim(t.x + dx, t.z + dz), 0.03 - land), over = past > 0;
+      // Nothing grows on sand or on rock. Some grass stands right on the rim of a cliff, unevenly far out, and hides where the smooth turf of its rock begins.
+      if (past > OVER * (1 - size * size) || (wild.coast && wild.coast.sand(t.x + dx, t.z + dz) > -0.4)) continue;
       const shore = t.shore < 2 ? wild.shore(t.x + dx, t.z + dz) : t.shore, wet = shore < 0.2;
       // The Hollow's pools show their whole shore: nothing stands on it or in front of it.
       if (t.hollow && !wet && (shore < 0.35 || (shore < 1.6 && wild.shore(t.x + dx - FRONT.x, t.z + dz - FRONT.z) < 0.35))) continue;
@@ -211,6 +213,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
         else if ((t.woods > 0.3 || t.shore < 2.4) && t.ferny > 0.46 && noise(t.x * 0.8, t.z * 0.8, 32) > 0.42 && roll < 0.24) { kind = t.which > 0.42 ? 'fern' : 'broad'; }
         else if (roll > 0.992) kind = 'daisy';
       }
+      if (over && kind !== 'grass') { if (wet) continue; kind = 'grass'; color = 0; }
       // On the worn ground of the ring only its flowers grow, and some grass toward the trees.
       if (ring !== null && kind === 'grass' && roll > ring * 0.5) continue;
       if (!fits(kind, t.x + dx, t.z + dz, size)) {
