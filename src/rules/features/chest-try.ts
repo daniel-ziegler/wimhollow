@@ -1,4 +1,4 @@
-// The page for trying how a chest opens (/?test=chest-open): a full one that fills again by itself, an empty one beside it, and the same two further away. Only for a world that runs in one page.
+// The page for trying how a chest opens (/?test=chest-open): a full one that fills again by itself, an empty one close by, and one of each further away. Only for a world that runs in one page.
 import type { Adventure } from '../adventure';
 import type { Items } from '../items';
 import { far } from '../numbers';
@@ -28,7 +28,8 @@ export function tryChests(adventure: Adventure, player: Player) {
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) adventure.clearGround(at.x + dx, at.z + dz);
     chests.push(adventure.add('camp_chest', at.x, at.z, { region: 'try', open, until: open ? Number.MAX_SAFE_INTEGER : 0 }));
   };
-  put(-0.9, 1.7, false); put(1.3, 1.7, true); put(-2.4, 7.5, false); put(2.6, 7.5, true);
+  // Beside and below you, where neither the description at the top nor a phone's buttons at the left lie over them.
+  put(1.4, 0.2, false); put(-0.1, -1.9, true); put(-2.4, 7.5, false); put(2.6, 7.5, true);
   trials.set(adventure, trial);
   TRIED.set(adventure, (who, chest) => {
     if (!chests.some(c => c.id === chest.id)) return false;

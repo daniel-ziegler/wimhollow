@@ -5,6 +5,7 @@ import { query, TRY } from '../../address';
 import { keepTime } from '../../view/sky';
 import { side, type App, type Screen } from './screen';
 import './look-try.css';
+import './chest-try.css';
 
 export const CHESTS = TRY.includes('show=chests');
 
@@ -18,7 +19,7 @@ export function chestTry(app: App): Screen {
   const light = (late: boolean) => { night = late; keepTime(middleOf(late ? 'night' : 'day')); show(); };
   const day = button('Day', () => light(false)), dark = button('Night', () => light(true));
   show();
-  panel.className = 'look-try'; panel.style.maxWidth = '17rem'; title.textContent = 'Chest';
+  panel.className = 'look-try chest-try'; title.textContent = 'Chest';
   // On a phone it would cover what there is to see.
   panel.open = !matchMedia('(max-width: 740px), (max-height: 500px)').matches;
   panel.append(title, row(hauls.map(([, b]) => b)), row([day, dark]), row([button('Fill the nearest chest', () => app.ask('testing', { chests: 'fill' }))]));
