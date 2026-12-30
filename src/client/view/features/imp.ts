@@ -7,7 +7,9 @@ import { tube } from '../model';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { cutOf, IMPS, SECOND, THIRD } from '../../../rules/features/kinds/lighter';
 import { kindOf } from '../../../rules/features/kinds';
+import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
+import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { ROCK } from '../../../rules/features/nets';
 import { reactsOf } from '../../../rules/features/reacts';
 import { hump } from './beast';
@@ -220,6 +222,9 @@ export class ImpFigure {
         hurl = mix(mix(LETS_GO, 2.5, q), 2.2, rest); reach = 1.5 - 0.5 * q; pitch = mix(0.28, 0.62, q) * (1 - 0.6 * rest); turn = mix(0.3, 0.75, q) * (1 - rest); y = Math.sin(clamp(imp.t / 200) * Math.PI) * 3; arms = 0.7; flare = -0.25 * (1 - rest); break;
       }
       if (this.snare) { const q = out3(clamp(imp.t / 180)); pitch = 0.55 * q; arms = 1.1; armX = -1.3 * q; flare = -0.2; break; } { const q = clamp(imp.t / IMP.pounce); y = Math.sin(q * Math.PI) * 13; tall = 1.1; pitch = 0.75 - 0.4 * q; arms = 1.3; armX = -1.1; flare = -0.35; hot = 0.2; break; }
+      // For whoever shoots at it: it crouches low with its blade behind it, and leaps in a high arc.
+      case 'crouch': { const q = clamp(imp.t / CLOSERS.imp.wind), e = out3(Math.min(1, q * 1.5)), last = imp.t > CLOSERS.imp.wind - CLOSERS.imp.lock; held = between(HELD, RIGHT, e); tall = 1 - 0.34 * e; pitch = 0.2 * e; roll = last ? 0 : Math.sin(t * 38) * 0.04 * e; flare = e * 0.9 + (last ? 0.4 : 0); arms = 0.8 * e; hot = last ? 0.5 : 0.2 * e; break; }
+      case 'spring': { const q = wayDone(imp), down = smooth(clamp((q - 0.6) / 0.4)); held = between(RIGHT, LEFT, down); y = Math.sin(q * Math.PI) * 34; tall = 1.14 - 0.24 * down; pitch = mix(-0.35, 0.6, q); arms = 1.3; armX = -0.9; flare = -0.3; hot = 0.2; break; }
       // The second slash comes out of the first: it draws back a little further on the other side.
       case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = imp.form === THIRD ? between(OUT, RIGHT, e) : between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
       case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }

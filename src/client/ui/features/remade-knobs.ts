@@ -15,6 +15,7 @@ import { RARE_ODDS } from '../../../rules/features/drops';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
+import { CLOSERS, type Closer, type CloserKind } from '../../../rules/features/kinds/closers';
 import { TURNING } from '../../../rules/features/kinds/turning';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
@@ -41,8 +42,16 @@ const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, mo
   ['blasts', 'oompaw', 'Blarebell', 'more blasts in a row', 3], ['moletain', 'moletain', 'Grumpeak', 'more charges in a row, if it misses', 4], ['rocks', 'netter', 'Snare imp', 'more rocks in a row', 4],
 ];
 const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
+const closer = (at: 'on' | 'waits' | 'again', name: string, min: number, max: number, step: number, parts = 1) => slider('all', 'All new versions', CLOSERS, at, name, min, max, step, parts, `closers-${at}`);
+/** For each of the four: when it comes for someone who shoots, how fast, and how wide it hits. */
+const closing = (kind: CloserKind, part: string) => {
+  const one = (at: keyof Closer, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, CLOSERS[kind], at, name, min, max, step, parts, `closer-${at}`);
+  return [one('far', 'Comes for whoever shoots from up to this far, in tiles (0: never)', 0, 12, 0.5), one('wind', 'Its warning before that, in seconds', 0.2, 1.6, 0.05, S), one('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.02, S), one('speed', 'How fast it comes, in tiles per second', 4, 20, 0.5), one('wide', 'How wide it hits then', 0.3, 2, 0.05)];
+};
 const turning = (at: keyof typeof TURNING, name: string, min: number, max: number, step: number) => slider('all', 'All new versions', TURNING, at, name, min, max, step, 1, `turning-${at}`);
 const KNOBS: readonly Slider[] = [
+  closer('on', 'They come for whoever shoots, from Elite on (1: yes, 0: as before)', 0, 1, 1), closer('waits', 'Only after so long out of their reach, in seconds', 0, 4, 0.1, S), closer('again', 'From one time to the next, in seconds', 1, 12, 0.5, S),
+  ...closing('imp', 'Thistle imp'), ...closing('thistlurk', 'Thistlurk'), ...closing('totter', 'Totterstack'), ...closing('oompaw', 'Blarebell'),
   turning('on', 'They turn slowly (1: yes, 0: as before)', 0, 1, 1), turning('attack', 'How fast they turn during an attack (3: half a turn in a second)', 0, 20, 0.5), turning('tower', 'The same for the Totterstack', 0, 30, 1), turning('free', 'How fast they turn otherwise', 1, 20, 0.5),
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARE_ODDS, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.01),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),

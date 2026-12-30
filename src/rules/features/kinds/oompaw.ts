@@ -7,6 +7,8 @@ import { blastWay, besideLine, offMirrors, type Mirror, type Shot, type Way } fr
 import type { Adventure } from '../../adventure';
 import { STEP_MS } from '../../config';
 import type { Imp } from '../imps';
+import { follow } from './aim';
+import { closesIn } from './closers';
 import { isHeavy, type Kind, type KindStep } from './kind';
 import { moreOf } from './more';
 import type { Loose } from './remade';
@@ -106,6 +108,9 @@ export function blower(all: Horn) { return (imp: Imp, step: KindStep): boolean =
   const bounces = moreOf('bounces', imp.rank), H = bounces ? { ...all, bounces: (all.bounces ?? 1) + bounces } : all;
   const { adventure, t, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { blast, toot, slide, plug } = H;
   if (memory.plugged) { memory.plugged = 0; imp.mad = false; imp.row = 0; set('plug'); return true; }
+  follow(imp, who);
+  // It breathes in as it gets there, for its burst of air.
+  if (closesIn(imp, step, { damage: H.gust ?? 0, push: 1, done: () => { if (who) imp.dir = to(who); set('brace'); imp.mad = true; } })) return true;
   /** Slides away from you, or to whichever side has the most room. due: it is its turn to, however long ago the last one was. */
   const slip = (due = false) => {
     if (!who || far(who) >= slide.near + 1 || (!due && now < (memory.slide ?? 0))) return false;
