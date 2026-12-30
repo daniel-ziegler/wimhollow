@@ -25,6 +25,7 @@ import { islesLand, ISLE_IDS, onIsle, type IsleId } from '../../src/rules/isles-
 import { LANDS } from '../../src/rules/lands';
 import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
+import { SHIELDS } from '../../src/rules/features/shield';
 import { World } from '../../src/rules/world';
 import { mean, random } from './camp-fight';
 import { PLANS } from './isle-plans';
@@ -34,6 +35,8 @@ import { pieceOf } from '../../src/rules/patchwork';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
 SPIRIT.on = true;
+// ARMOR=40,60 tries other armor for the Acorn and the Silver Shield.
+if (process.env.ARMOR) { const [acorn, silver] = process.env.ARMOR.split(',').map(Number); SHIELDS.acorn_shield.armor = acorn!; SHIELDS.silver_shield.armor = silver!; }
 const GEAR_FIRST = process.env.GEAR === 'first';
 // FIERCE=1 is the harder Tollstorm of the lab, and SET=squall.bolt=20,fierce.every=3 tries other numbers for it.
 for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [name, value] = part.split('='), [whose, key] = name!.split('.'); (ram as unknown as Record<string, Record<string, unknown>>)[whose!.toUpperCase()]![key!] = Number(value); }

@@ -5,7 +5,8 @@ import type { Player } from '../world';
 
 /** What each shield gives whoever wears it, all the time. */
 export interface Gives { health: number; /** See `lessBy`. */ armor: number; /** Added to the Grudge of all that it does, together with patches. What GRUDGE.shielded does for strikes comes on top. */ grudge: number }
-export const SHIELDS = { acorn_shield: { health: 60, armor: 10, grudge: 0.2 }, silver_shield: { health: 100, armor: 25, grudge: 0.2 } } satisfies { [I in ItemId]?: Gives };
+/** The armor stands in for the blocking that shields had once: with it, groups win as often against the bosses as they did then (`npm run balance:allies`, FIERCE=1). */
+export const SHIELDS = { acorn_shield: { health: 60, armor: 45, grudge: 0.2 }, silver_shield: { health: 100, armor: 100, grudge: 0.2 } } satisfies { [I in ItemId]?: Gives };
 const NOTHING: Readonly<Gives> = { health: 0, armor: 0, grudge: 0 };
 export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in ItemId]?: Gives })[item] ?? SHIELDS.acorn_shield;
 /** The Grudge that a piece has by itself, without any patch: 1 for anything but a shield. */
