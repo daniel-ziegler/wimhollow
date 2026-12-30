@@ -72,7 +72,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
   const all = new Map<number, number>(), fell: number[] = [], worn = WORN * members.length;
   // Whoever fell is away until they are back at a friend who stands or at the fight. Once nobody is left there, the camp is lost.
-  const away = players.map(() => false), CLOSE = 12, near = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) < CLOSE;
+  const away = players.map(() => false), CLOSE = 12, beside = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z) < CLOSE;
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   for (let t = 0; t < MOST * 1000; t += STEP_MS) {
@@ -101,7 +101,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       if (is && !down[i]) { falls[i]!++; fell.push(t / 1000); if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${members[i]!.role} ${members[i]!.rows[0]![0]} falls`); }
       down[i] = is; was[i] = hero.health;
     });
-    players.forEach((p, i) => { if (down[i]) away[i] = true; else if (away[i] && (foes.some(f => f.target !== null && near(f, p)) || players.some((o, j) => !away[j] && near(o, p)))) away[i] = false; });
+    players.forEach((p, i) => { if (down[i]) away[i] = true; else if (away[i] && (foes.some(f => f.target !== null && beside(f, p)) || players.some((o, j) => !away[j] && beside(o, p)))) away[i] = false; });
     if (away.every(Boolean) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = away.every(Boolean) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
   }
   let had = 0, has = 0;
