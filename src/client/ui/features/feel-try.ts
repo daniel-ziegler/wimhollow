@@ -552,7 +552,7 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { app.ask('testing', { feel }); around(about, true); if (waves.asked || about?.waves && !query.has('fight')) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (about?.food) foods.pack(); if (group.now) { friends = 0; gather(group.now); } else if (friends) befriend(friends); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { if (group.now && query.has('party') && !query.has('feel')) { const was = about; wear(feelAs(group.now)); about = was; mark(); } else app.ask('testing', { feel }); around(about, true); if (waves.asked || about?.waves && !query.has('fight')) waves.start(); else app.ask('testing', { meet: crowdText(crowd) }); if (about?.food) foods.pack(); if (group.now) { friends = 0; gather(group.now); } else if (friends) befriend(friends); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.
