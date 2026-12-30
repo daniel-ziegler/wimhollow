@@ -7,11 +7,11 @@ import { isShield, lacksQuiver, shieldSlot, wearOf, type ItemId, type Worn } fro
 import type { Player } from '../world';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
+import { STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
 import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
-import { STRONGHOLD } from './hunts';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';

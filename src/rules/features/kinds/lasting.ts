@@ -1,6 +1,6 @@
 // How much longer enemies last from the middle of the game on: more health, and nothing else about them changes. People's gear gets much stronger by then, and fights were over before anyone could show what they do.
 // It goes by the danger of the home they come from (tier-spread.ts), which is the level of its area and how far a group has come. So the first areas of a new game stay as they are.
-// Off until Tobias has tried it: `tougher` in client/fresh.ts. To bring it into the game, set `on` to true. Nothing of it is saved.
+// Tobias tried it in the lab and liked it. `on: false` takes all of it back. Nothing of it is saved.
 import type { ImpKind } from './index';
 import { TIER_IDS } from './ranks';
 import { clamp, mix } from '../../numbers';
@@ -13,12 +13,12 @@ export const LASTING: {
   share: { [K in ImpKind]?: number };
   /** How much of what is added each step of the ladder gets, from Grunt to Champion. It makes the steps further apart than ranks.ts does, only where more is added: Grunts at the start of a game stay as they are. Tobias wants people to feel more of a difference between ranks. */
   ranks: number[];
-  /** How much of it those of a stronghold get (hunts.ts). Tobias likes how hard those are, and with all of it three people fall at the hardest ones. */
+  /** How much of it those of a stronghold get (hunts.ts). They are meant for groups already, and with all of it three people fall at the hardest ones. */
   strong: number;
-  /** Below this step a kind gets nothing for whoever is alone. One combo kills a cub up to Veteran before it bites. With only 10% more health it bites, and hunting cubs costs someone alone twice the health. */
+  /** Below this step a kind gets nothing. One combo kills a cub up to Veteran before it bites. With only 10% more health it bites, and hunting cubs costs someone alone twice the health. */
   spared: { [K in ImpKind]?: number };
 } = {
-  on: false, ranks: [0.7, 0.8, 1, 1.1, 1.25, 1.35], strong: 0.3, spared: { cub: TIER_IDS.indexOf('elite') },
+  on: true, ranks: [0.7, 0.8, 1, 1.1, 1.25, 1.35], strong: 0.3, spared: { cub: TIER_IDS.indexOf('elite') },
   by: [[0.15, 1], [0.25, 1.4], [0.5, 1.65], [0.75, 1.9], [1, 2.15]],
   // In simulated fights with the gear of that part of the game, a Veteran imp, cub, Thistlurk or Snare imp is gone after 2 to 3 seconds, and these after 5 to 13. A Grumpeak takes 17 to 29 already.
   share: { hive: 0.3, totter: 0.3, whirl: 0.3, bellstilt: 0.3, fleecer: 0.3, oompaw: 0.3, moletain: 0 },

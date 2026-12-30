@@ -77,7 +77,7 @@ const TRUST = 700;
 
 interface Sample { at: number; x: number; z: number; facing: number; state: ImpState; since: number; hp: number; mad: boolean; form: number; /** Whom it is after, or 0. */ after: number; /** Wind slows what it does now down to this part. */ held: number }
 export interface SeenImp extends Omit<Sample, 'at'> {
-  id: number; kind: ImpKind; /** Its step on the ladder, see rules/features/kinds/ranks.ts. */ rank: number; samples: Sample[];
+  id: number; kind: ImpKind; /** Its step on the ladder, see rules/features/kinds/ranks.ts. */ rank: number; /** So many times its usual health, see rules/features/kinds/lasting.ts. */ lasts?: number; samples: Sample[];
   /** Milliseconds since it entered its state, as shown. */
   t: number;
   speed: number;
@@ -85,7 +85,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
-  /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean; /** So many times its usual health, see rules/features/kinds/lasting.ts. */ lasts?: number;
+  /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean;
 }

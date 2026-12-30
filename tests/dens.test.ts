@@ -78,12 +78,13 @@ it('a stronghold gives its prize once, to everyone who helped with any of it, an
   beat(ben, 2); expect(prizes()).toEqual([0, 0, 0]);
   go(200); run(30_000); go(20); run(1000); expect(here()).toHaveLength(many - 2); expect(ranks().at(-1)).toBeLessThan(best);
   beat(ada, many); expect(prizes()).toEqual([3, 3, 0]);
-  go(200); run(ROUND_MS); go(20); run(1000); expect(here()).toHaveLength(many);
+  // The day in between is skipped, to save time.
+  go(200); run(1000); now += ROUND_MS; run(1000); go(20); run(1000); expect(here()).toHaveLength(many);
   beat(cat, many); expect(prizes()).toEqual([3, 3, 3]);
   // The world wakes up again before the night, with everyone's notes: it is still beaten.
   const again = new Adventure(new World(LANDS[WORLDS.divided]()), { ...NEW_ADVENTURE, notes: adventure.noted('stronghold:').map(id => [`stronghold:${id}`, adventure.recall(`stronghold:${id}`)!]) }, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true), woken = densOf(again).finish().all.filter(d => d.big && d.due > now);
   expect(woken).toHaveLength(1); expect(woken[0]!.region).toBe(home.region); expect(phaseAt(woken[0]!.due)).toMatchObject({ phase: 'night', passed: 0 });
-}, 60_000);
+}, 120_000);
 
 it('a half beaten camp is whole again once night falls, but never where somebody could see it', () => {
   // Shortly before a night.

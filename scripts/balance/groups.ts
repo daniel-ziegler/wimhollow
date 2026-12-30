@@ -1,6 +1,6 @@
 // "npm run balance:groups -- 6": camps of each area level against one, three and four people with the gear they have by then, as camps are and with what could make them last for a group (WAYS).
 // Levels are those of the areas (rules/hard-places.ts). Compare how long it takes and how much health it costs each person with what somebody alone gets.
-import { lasting } from './tries';
+import '../../src/rules/features/combat';
 import { LASTING, lastsAt } from '../../src/rules/features/kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from '../../src/rules/features/camps';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
@@ -8,6 +8,8 @@ import { dangerAt, ranksAt, SPREAD } from '../../src/rules/features/tier-spread'
 import { TIER_IDS } from '../../src/rules/features/kinds/ranks';
 import { fight, GEAR, mean, random } from './camp-fight';
 
+// LASTS=off fights them without the health of kinds/lasting.ts, to compare.
+const lasting = process.env.LASTS !== 'off';
 const [, , times = '6', skill = '0.6'] = process.argv;
 /** What a camp could do for more people: so many more enemies for each further person, and everyone in it so many steps higher on the ladder with a whole group. health: so much more of it for each further person, as bosses have. */
 const ALL: [name: string, more: number, up: number, health?: number][] = [['as it is', 0, 0], ['1 more each', 1, 0], ['+40% health each', 0, 0, 0.4], ['+60% health each', 0, 0, 0.6], ['+80% health each', 0, 0, 0.8]];
