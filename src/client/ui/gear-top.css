@@ -57,7 +57,9 @@
   #hud#hud #bag .dishes.gear-top > header .change { order: 0; }
   #hud#hud #bag .dishes.gear-top > header > :is(.skill, .how-button) { order: 2; }
   #hud#hud #bag .dishes.gear-top > header .showing { flex-basis: 100%; }
-  #hud#hud #bag .dishes.gear-top .skill i { width: 1.8rem; }
+  #hud#hud #bag .dishes.gear-top .skill i { width: 1.4rem; }
+  #hud#hud #bag .dishes.gear-top .how-button { padding: 0 .7rem; }
+  #hud#hud #bag .dishes.gear-top .how-button svg { display: none; }
   #hud .telling header > i { width: 2.9rem; height: 2.9rem; }
   #hud#hud .telling footer p { display: none; }
   #hud .telling footer { margin-top: .4rem; }

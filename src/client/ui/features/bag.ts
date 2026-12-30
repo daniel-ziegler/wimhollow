@@ -504,7 +504,9 @@ export const bag: StartScreen = app => {
     const id = (e.target as Element).closest<HTMLElement>('.gear-top .pockets [data-tip]')?.dataset.tip;
     if (isItemId(id) && id !== tellsOn) { tellsOn = id; fillCard(); }
   };
-  main.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) pointsAt(e); });
+  /** Where the mouse was. What is drawn again under a resting mouse isn't pointed at. */
+  let mouseAt = '';
+  main.addEventListener('pointerover', e => { const at = `${e.clientX} ${e.clientY}`, moved = at !== mouseAt; mouseAt = at; if (moved && e.pointerType === 'mouse' && !e.buttons) pointsAt(e); });
   main.addEventListener('focusin', e => { if ((e.target as Element).matches(':focus-visible')) pointsAt(e); });
   /** Its button was pressed: it still shows, but pointing at something else changes it again. */
   const lets = (item: ItemId) => { if (open) tellsOn = item; stays = false; };
