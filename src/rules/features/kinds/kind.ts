@@ -56,6 +56,8 @@ export interface Kind {
   sprout: number;
   /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
+  /** So many times the health on top of that, see dread.ts. */
+  sturdy?: number;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */

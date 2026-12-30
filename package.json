@@ -36,6 +36,7 @@
     "balance:isles": "node scripts/balance/run.mjs --isles",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
+    "balance:elites": "node scripts/balance/run.mjs --elites",
     "notes": "node scripts/notes.mjs",
     "lab": "node scripts/lab/join.mjs",
     "lab:opens": "node scripts/lab/opens.mjs",

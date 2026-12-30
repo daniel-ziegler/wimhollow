@@ -61,9 +61,9 @@ export const healthLeft = (adventure: Adventure, imp: Imp) => imp.hp / fullOf(ad
 export const friendsOf = (adventure: Adventure, imp: Imp, within: number): Imp[] =>
   [...impsIn(adventure).values()].filter(o => o !== imp && !SUPPORTERS.has(o.kind) && o.state !== 'dead' && o.state !== 'sprout' && o.target !== null && far(o, imp) < within).sort((a, b) => far(a, imp) - far(b, imp));
 
-/** Mends it by a part of its whole health, but in one fight never by more than all of it. Returns how much that was. */
-export function mend(adventure: Adventure, imp: Imp, part: number): number {
-  const full = fullOf(adventure, imp), given = Math.min(full * part, full - imp.hp, full * (1 - (imp.mended ?? 0)));
+/** Mends it by a part of its whole health, but in one fight never by more than all of it, or `most` times that. Returns how much that was. */
+export function mend(adventure: Adventure, imp: Imp, part: number, most = 1): number {
+  const full = fullOf(adventure, imp), given = Math.min(full * part, full - imp.hp, full * (most - (imp.mended ?? 0)));
   if (given <= 0 || kindOf(imp).covered?.(imp)) return 0;
   imp.mended = (imp.mended ?? 0) + given / full; imp.hp = Math.round((imp.hp + given) * 10) / 10;
   return given;
@@ -91,6 +91,8 @@ export function aim(adventure: Adventure, by: Imp, what: 'pour' | 'creep' | 'bal
   tell(adventure, { t: 'aim', id, by: by.id, what, x: round(at.x), z: round(at.z), wide: round(wide), ms: Math.round(ms) });
   return id;
 }
+/** Leaves rise around everyone who was mended. */
+export const showMended = (adventure: Adventure, to: readonly Imp[]) => { if (to.length) tell(adventure, { t: 'mend', to: to.map(o => o.id) }); };
 export const landed = (adventure: Adventure, id: number, hit = false) => tell(adventure, { t: 'landed', id, ...(hit && { hit }) });
 /** Hurts whoever stands there. Returns whom. */
 export const splash = (adventure: Adventure, by: Imp, at: Spot, wide: number, damage: number, push = 0): Player[] =>
