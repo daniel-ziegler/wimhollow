@@ -3,9 +3,9 @@ import type { WaystoneNews } from '../rules/features/waystones';
 import type { WaystoneId } from '../rules/waystones';
 import type { Game } from './game';
 
-interface Told { readonly lit: ReadonlySet<WaystoneId>; readonly bought: ReadonlySet<WaystoneId>; readonly mountain: boolean }
-const all = new WeakMap<Game, Told>(), NOTHING: Told = { lit: new Set(), bought: new Set(), mountain: false };
-export const hearWaystones = (game: Game, news: Extract<WaystoneNews, { lit: unknown }>) => { all.set(game, { lit: new Set(news.lit), bought: new Set(news.bought), mountain: news.mountain }); WAYSTONES_HEARD.now(); };
+interface Told { readonly lit: ReadonlySet<WaystoneId>; readonly bought: ReadonlySet<WaystoneId>; readonly mountain: boolean; /** Ondalo has said how its own takes you back. */ readonly told: boolean }
+const all = new WeakMap<Game, Told>(), NOTHING: Told = { lit: new Set(), bought: new Set(), mountain: false, told: true };
+export const hearWaystones = (game: Game, news: Extract<WaystoneNews, { lit: unknown }>) => { all.set(game, { lit: new Set(news.lit), bought: new Set(news.bought), mountain: news.mountain, told: news.told }); WAYSTONES_HEARD.now(); };
 export const waystonesOf = (game: Game): Told => all.get(game) ?? NOTHING;
 /** Who is on the way to one and dissolves or comes together again, and since when. features/waystones.ts of the drawing shows it. */
 const ways = new WeakMap<Game, Map<number, { arrives: boolean; at: number }>>();

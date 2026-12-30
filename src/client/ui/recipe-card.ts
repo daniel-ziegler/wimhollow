@@ -1,4 +1,4 @@
-// The big card for every recipe that someone unlocks, after Becca's concept art. Only those from a friend's puzzle are said by moments.ts instead. It pops up in a burst of leaves, and flies into the bag when you go on.
+// The big card for every recipe that someone unlocks, after Becca's concept art, and for a gift that the story needs, like the moon piece. Only those from a friend's puzzle are said by moments.ts instead. It pops up in a burst of leaves, and flies into the bag when you go on.
 import type { DishId } from '../../rules/dishes';
 import { ITEMS, listItems, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { LEAF, leaf, star, type Leaves } from './leaves';
@@ -31,9 +31,11 @@ export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 const STAYS = 0.7, FLIES = 0.6;
 const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
 
-/** A recipe, or a page for the recipe book. */
-export type Unlocked = { recipe: RecipeId } | { page: DishId };
-const makesOf = (one: Unlocked): ItemId => ('page' in one ? one.page : RECIPES[one.recipe].makes), pictureOf = (one: Unlocked) => ('page' in one ? picture(one.page, false, true) : picture(makesOf(one)));
+/** Something that someone gave you, with what it is in a few words. It has a card to itself. */
+export interface Given { gift: ItemId; about: string }
+/** A recipe, a page for the recipe book, or a gift. */
+export type Unlocked = { recipe: RecipeId } | { page: DishId } | Given;
+const makesOf = (one: Unlocked): ItemId => ('page' in one ? one.page : 'gift' in one ? one.gift : RECIPES[one.recipe].makes), pictureOf = (one: Unlocked) => ('page' in one ? picture(one.page, false, true) : picture(makesOf(one)));
 
 export class RecipeCard {
   private readonly all = document.createElement('div');
@@ -77,11 +79,11 @@ export class RecipeCard {
     this.frame(0);
   }
   private one(recipe: Unlocked) {
-    const { name } = ITEMS[makesOf(recipe)];
-    this.card.setAttribute('aria-label', `New recipe: ${name}. Put it in your bag.`);
-    this.card.innerHTML = `${SHEET('New recipe!')}
+    const { name } = ITEMS[makesOf(recipe)], title = 'gift' in recipe ? 'A gift!' : 'New recipe!';
+    this.card.setAttribute('aria-label', `${'gift' in recipe ? 'A gift' : 'New recipe'}: ${name}. Put it in your bag.`);
+    this.card.innerHTML = `${SHEET(title)}
       <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${pictureOf(recipe)}</span><strong>${name}</strong>
-      <span class="needs">${'page' in recipe ? 'For your recipe book' : listItems(RECIPES[recipe.recipe].needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
+      <span class="needs">${'page' in recipe ? 'For your recipe book' : 'gift' in recipe ? recipe.about : listItems(RECIPES[recipe.recipe].needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
   }
   close() { if (this.open && this.left === null && this.age > STAYS) this.left = this.age; }
   /** Takes it away at once. */

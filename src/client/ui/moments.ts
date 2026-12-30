@@ -8,6 +8,7 @@ import type { DishId } from '../../rules/dishes';
 import type { ItemId } from '../../rules/items';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
+import type { Given } from './recipe-card';
 import './moments.css';
 
 export interface Moment {
@@ -62,6 +63,8 @@ export const moments = {
   got: (_item: ItemId, _now: string): void => {},
   /** A page of the recipe book was found, by whom if it was one person. ui/features/bag.ts shows it like a new recipe. */
   page: (_dish: DishId, _by?: number): void => {},
+  /** Someone gave you something that you shouldn't miss. ui/features/bag.ts shows it on the big card of a new recipe, which stays until you close it. */
+  gift: (_given: Given): void => {},
   /** Whether one of your own still has to come or shows, so that Wim waits with talking. */
   get own() { return waiting.some(m => !m.quiet) || (now_ !== null && !now_.moment.quiet); },
   get empty() { return !waiting.length && !now_; },

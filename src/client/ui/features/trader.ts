@@ -24,6 +24,8 @@ import './trader.css';
 
 /** What it says when you first meet, one after the other. Becca's words. */
 const MEETS = ['Oh, another being.', 'I’m Ondalo. I was born of a flower some years back.', 'I wander the world collecting trinkets. Come see them.'];
+/** Before the last of those, once for everyone, also for whoever has met it before: Becca wants people to know that its waystone works from the start. */
+const STONE_WORKS = () => `See the waystone over there? It’s already awake. ${hands.touch ? 'Open your map and tap it' : 'Press M and click it on your map'}, and you can always come back here.`;
 const ABOUT: Readonly<Record<Ware, string>> = { homeward_button: 'Takes you home from anywhere, if you stand still for a moment. It never wears out and takes no room.', deeper_backpack: 'Nine more spaces for everything you carry.' };
 /** Why it wants the rarest thing in a price. */
 const WHY: { readonly [I in ItemId]?: string } = { beeswax: 'Wax keeps the rain out of my pack.', bell_petal: 'I woke up in a flower just like this one.' };
@@ -34,8 +36,6 @@ const YOURS: Readonly<Record<Ware, string>> = { get homeward_button() { return h
 const GIFT = 'This is something I found in the forest. Not sure it has any use.';
 /** Where it comes from, on a page of its own beside its wares. Becca's story. */
 const WHO = ['I woke up in a flower, some years back. Nobody was there to say good morning.', 'So I started walking, and picked up whatever I found.', 'Now my bag is full, and I like company. So I trade.'];
-/** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. */
-const GIVES_MS = 6000, HANDS_MS = 1500;
 /** How long nothing shows after its wares close, before it speaks of the gift. Becca asked for half a second, so that people notice it. */
 const PAUSE_MS = 500;
 /** What it says to what you bring, one after the other. */
@@ -47,6 +47,8 @@ const REACH = 3, LEAVES = 5;
 const ANGRY = 5;
 /** How long each line of it stays, a little longer the more there is to read, before the next one or its wares come, and for how long it then doesn't say hello again, in milliseconds. */
 const speaksFor = (line: string) => 1500 + line.length * 38, KNOWS_YOU_MS = 5 * 60_000;
+/** For how long it speaks when it gives you something, and when in that the gift is in your hands, in milliseconds. The card with the gift comes after it (market.ts). */
+const GIVES_MS = speaksFor(GIFT), HANDS_MS = 1500;
 /** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
@@ -55,7 +57,9 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 
 export const trader: StartScreen = app => {
   const { game } = app, fight = fightOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), wares = document.createElement('section');
-  /** When it began to say this line of `MEETS`, and when its wares were last open. */
+  /** What it says this time, one after the other. */
+  let lines: readonly string[] = [];
+  /** When it began to say this one of `lines`, and when its wares were last open. */
   let since: number | null = null, open = false, met = -Infinity, line = 0, drawn = '';
   /** Which of its pages is open, and what it says to what you just brought. */
   let page: 'trade' | 'asks' | 'who' = 'trade', thanks = '', brought = 0, shows = 0;
@@ -71,9 +75,13 @@ export const trader: StartScreen = app => {
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   /** Whoever has met it before hears only the last line. */
   const isNew = () => met === -Infinity && !(moonDoor(game) && hasMoonPiece(game));
-  const say = (at: number) => { line = at; bubble.innerHTML = `<h3>Ondalo</h3><p>${MEETS[at]}</p>`; since = performance.now(); };
+  const say = (at: number) => {
+    line = at; bubble.innerHTML = `<h3>Ondalo</h3><p>${lines[at]}</p>`; since = performance.now();
+    if (lines[at] === STONE_WORKS()) app.ask('waystones', { told: true });
+  };
+  const greet = () => { lines = [...(isNew() ? MEETS.slice(0, -1) : []), ...(waystonesOf(game).told ? [] : [STONE_WORKS()]), MEETS.at(-1)!]; say(0); };
   /** The next line, or its wares after the last one. */
-  const goOn = () => { if (line < MEETS.length - 1) say(line + 1); else show(); };
+  const goOn = () => { if (line < lines.length - 1) say(line + 1); else show(); };
   /** You are done with its wares. */
   function leave() {
     const gift = open && moonDoor(game) !== null && !hasMoonPiece(game) && gives === null && !fight.isDown;
@@ -90,7 +98,7 @@ export const trader: StartScreen = app => {
   }
   function talk() {
     if (gives !== null) { if (performance.now() > gives) { take(); close(); } return; }
-    if (open) leave(); else if (since !== null) goOn(); else if (performance.now() - met < KNOWS_YOU_MS) show(); else { gives = null; say(isNew() ? 0 : MEETS.length - 1); }
+    if (open) leave(); else if (since !== null) goOn(); else if (performance.now() - met < KNOWS_YOU_MS && waystonesOf(game).told) show(); else { gives = null; greet(); }
   }
   /** What something costs, how much of that you have, and the button for it. */
   const pay = (needs: Items, button: string, word = 'Trade') => `<div class="pay"><div>${listItems(needs).map(([item, of]) => `<span class="${(game.bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}" aria-label="${itemInfo(item).name}: ${game.bag[item] ?? 0} of ${of}">${picture(item, false, true)}${game.bag[item] ?? 0}/${of}</span>`).join('')}</div><button type="button" ${button} ${holds(game.bag, needs) ? '' : 'disabled'}>${word}</button></div>`;
@@ -171,7 +179,7 @@ export const trader: StartScreen = app => {
       if (open && page === 'asks' && wishesNow().length !== shows) { shows = wishesNow().length; draw(); }
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
-      if (since !== null && !open && now - since > speaksFor(MEETS[line]!)) goOn();
+      if (since !== null && !open && now - since > speaksFor(lines[line]!)) goOn();
       // Beside its wares there is only room for what it said on a larger screen.
       if (since !== null && (!open || windowed())) overWim(app, bubble, { x: at.x, y: ONDALO.tall + 0.35, z: at.z }); else app.pin(bubble, null);
     },
