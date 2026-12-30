@@ -118,7 +118,7 @@ function live(game: Game): Scene {
     J.arm1!.rotation.x -= still * 0.1; J.knee1!.rotation.x += still * 0.12; J.thigh0!.rotation.x += still * 0.07;
     // Its ears are heavy: they fly up as the head drops, swing after its turns and trail behind it at a run.
     const headAt = steed.up + J.body!.position.y + J.neck!.rotation.x * -0.5, headGoes = (headAt - headWas) / max(dt, 0.004), jolt = clamp((headGoes - headFast) / max(dt, 0.004), -30, 30); headWas = headAt; headFast = headGoes;
-    flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.2 - jolt * 0.006, -0.35, 0.6) + fast * 0.22 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.3 - jolt * 0.01, -0.45, 0.8) + fast * 0.3, dt); f.yaw.go(fast * 0.55 + clamp(steed.turns, -3, 3) * 0.08 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
+    flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.2 - jolt * 0.006, -0.1, 0.5) + fast * 0.22 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.3 - jolt * 0.01, -0.15, 0.7) + fast * 0.3, dt); f.yaw.go(fast * 0.55 + clamp(steed.turns, -3, 3) * 0.08 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
     root.updateMatrixWorld(true); joints.forEach((o, i) => uBones.value[i]!.multiplyMatrices(o.matrixWorld, unrest[i]!));
     const s = placed('body', SEAT.x, SEAT.y, SEAT.z), h = placed('hips', SEAT.x, SEAT.y, SEAT.z); s.lerp(h, 0.35); steed.seat.x = s.x; steed.seat.y = s.y; steed.seat.z = s.z;
   }

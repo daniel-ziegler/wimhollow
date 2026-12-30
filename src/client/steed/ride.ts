@@ -8,7 +8,7 @@ const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
 export const clamp = (v: number, a = 0, b = 1) => min(b, max(a, v)), ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const wrap = (a: number) => a - 2 * PI * Math.round(a / (2 * PI));
 /** Tiles and seconds. fast: at a gallop. */
-export const RIDE = { fast: 8.1, gains: 6, slows: 8, near: 2.3, /** Getting on: the right arm reaches for its back, pulls them up along its side, and they swing over. */ reach: 0.34, pull: 0.62, over: 0.44, /** Getting off: they turn on its back, let themselves down by the same arm, and land. */ turn: 0.42, lower: 0.62, lands: 0.26, beside: 0.8, /** How far from its middle they are when they hang at its side. */ side: 0.5, /** Backwards. */ back: 2.1 } as const;
+export const RIDE = { fast: 8.1, gains: 6, slows: 8, near: 2.3, /** Getting on: the right arm reaches for its back, pulls them up along its side, and they swing over. */ reach: 0.25, pull: 0.45, over: 0.33, /** Getting off: they turn on its back, let themselves down by the same arm, and land. */ turn: 0.31, lower: 0.45, lands: 0.2, beside: 0.8, /** How far from its middle they are when they hang at its side. */ side: 0.5, /** Backwards. */ back: 2.1 } as const;
 /** Something that swings back to 0, or to wherever `to` is. */
 export class Spring { v = 0; constructor(public x: number, readonly firm: number, readonly calm: number) {}
   go(to: number, dt: number) { for (let n = Math.ceil(dt / 0.008), h = dt / n; n > 0; n--) { this.v += ((to - this.x) * this.firm * this.firm - 2 * this.calm * this.firm * this.v) * h; this.x += this.v * h; } return this.x; } }
@@ -157,7 +157,7 @@ class Steed {
     this.side = side; this.launch = at;
     // Among stones, the nearest place where a person can stand.
     find: if (!game.land.isFree(at.x, at.z)) for (let far = 1; far < 4; far += 0.3) for (let i = 0; i < 16; i++) { const x = this.x + sin(i * PI / 8) * far, z = this.z + cos(i * PI / 8) * far; if (game.land.isFree(x, z)) { this.launch = { x, z }; break find; } }
-    this.from = { x: this.rider.x, y: this.rider.y, z: this.rider.z, facing: this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.dip.v = -0.3; const by = this.beside(side, RIDE.side); this.walk = max(0.22, hypot(this.launch.x - by.x, this.launch.z - by.z) / 2.4);
+    this.from = { x: this.rider.x, y: this.rider.y, z: this.rider.z, facing: this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.dip.v = -0.3; const by = this.beside(side, RIDE.side); this.walk = max(0.22, hypot(this.launch.x - by.x, this.launch.z - by.z) / 3);
   }
   /** The rules of the page have to know where you are, too. */
   private tell(now = false) { const t = performance.now(); if (!now && t - this.told < 400) return; this.told = t; (globalThis as unknown as { goTo?(x: number, z: number): void }).goTo?.(this.mode === 'free' ? this.launch.x : this.x, this.mode === 'free' ? this.launch.z : this.z); }

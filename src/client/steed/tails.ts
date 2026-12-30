@@ -54,7 +54,7 @@ export class TailView {
     strands.forEach((s, n) => {
       look.copy(s.look).transformDirection(on);
       s.rest.forEach((p, i) => {
-        const u = i / (ROWS - 1), q = s.at[i]!, wave = s.sway * u * u * mix(1, 1.5, runs); to.copy(p); to.x += wave * sin(t * 1.7 - u * 3.2 + n * 1.3); to.y += wave * 0.8 * sin(t * (2.1 + runs * 3) - u * 4 + n * 2.1); to.applyMatrix4(on);
+        const u = i / (ROWS - 1), q = s.at[i]!, wave = s.sway * u * u * mix(1, 1.5, runs); to.copy(p); to.x += wave * sin(t * 1.7 - u * 3.2 + n * 1.3); to.y += wave * 0.8 * sin(t * (2.1 + runs * 3) - u * 4 + n * 2.1); /* At a run a wave goes gently down it. */ const goes = s.sway * 1.5 * u * runs; to.x += goes * sin(t * 6.2 - u * 3.6 + n * 0.8); to.y += goes * 0.45 * sin(t * 6.2 - u * 3.6 + n * 0.8 + 1.4); to.applyMatrix4(on);
         if (jumped || !i) { q.copy(to); return; }
         // It comes along with the body, the tip a little late, and never gets longer.
         q.addScaledVector(went, mix(1, 0.3, u)).lerp(to, 1 - exp(-dt * mix(s.firm[0], s.firm[1], Math.sqrt(u)))); q.y = max(q.y, low + 0.1);
