@@ -5,7 +5,7 @@ import { buildFrom } from '../../rules/features/build';
 import { TWICE } from '../../rules/features/elements';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
-import { givenBy } from '../../rules/features/shield';
+import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
 import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
@@ -80,7 +80,8 @@ export function gainsOf(board: Board): Gains {
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
-    add('grudge', NAMES.grudge, core.grudge - 1, signed(core.grudge - 1), slot, of('grudge'));
+    const own = ownGrudge(core.item) - 1, grudge = core.grudge - 1 + own;
+    add('grudge', NAMES.grudge, grudge, signed(grudge), slot, [...(own ? [{ from: core.placed, name: nameOf(core.placed), value: signed(own) }] : []), ...of('grudge')]);
   }
   const worn = wornOn(board), shield = shieldSlot(worn), gives = givenBy(worn), health = does.health + gives.health;
   /** The shield itself, for what it gives. */
