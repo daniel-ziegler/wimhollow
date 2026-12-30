@@ -20,6 +20,7 @@ import { ImpFigure, slashStrip } from './imp';
 import type { Hand } from './throws';
 import { grumpeakStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
+import { MenderFigure } from './mender-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
@@ -56,7 +57,7 @@ function jumpStrip(imp: SeenImp): Strip {
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
-  mender: { make: () => new ImpFigure(false, true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.mender.colors },
+  mender: { make: () => (REMADE.on ? new MenderFigure() : new ImpFigure(false, true)), wide: 0.42, tall: 1.3, tallNow: () => (REMADE.on ? 2.05 : 1.3), lane: false, fluff: BODIES.mender.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: whirlStrip, fluff: BODIES.thistlurk.colors },
   hive: { make: () => new HiveFigure(), wide: 0.55, tall: 1.75, lane: false, fluff: BODIES.hive.colors },

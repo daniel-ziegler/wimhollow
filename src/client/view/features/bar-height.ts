@@ -9,7 +9,6 @@ import { rankWays } from './rank-ways';
 const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
   imp: [1.6, 1.62, 1.72, 1.8, 1.92, 1.98],
   netter: [1.42, 1.45, 1.5, 1.7, 1.82, 1.95],
-  mender: [1.6, 1.62, 1.72, 1.8, 1.92, 1.98],
   cub: [1.3, 1.32, 1.4, 1.5, 1.56, 1.64],
   thistlurk: [1.38, 1.38, 1.5, 1.66, 1.74, 1.86],
   hive: [1.95, 2, 2.05, 2.15, 2.25, 2.45],
@@ -18,7 +17,7 @@ const OVER: { readonly [K in ImpKind]?: readonly number[] } = {
   oompaw: [2.08, 2.15, 2.4, 2.82, 2.95, 3.22],
 };
 /** The same for a kind that changes its height: so much more than its `tallNow`. */
-const MORE: typeof OVER = { totter: [0, 0.06, 0.1, 0.14, 0.18, 0.22] };
+const MORE: typeof OVER = { totter: [0, 0.06, 0.1, 0.14, 0.18, 0.22], mender: [0.3, 0.32, 0.38, 0.44, 0.52, 0.6] };
 /** Where its health bar is now, in tiles over the ground, whether it shows or not. */
 export function barHeight(imp: SeenImp): number {
   const { tall, tallNow } = FIGURES[imp.kind], step = rankWays.tier === 'stars' ? 0 : TIER_IDS.indexOf(tierOf(imp.rank));
