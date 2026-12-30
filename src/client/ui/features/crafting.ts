@@ -200,7 +200,8 @@ export const crafting: StartScreen = app => {
   });
   card.addEventListener('click', e => {
     const { jump, quick, times, whence } = (e.target as Element).closest('button')?.dataset ?? {};
-    if (isRecipeId(quick)) make(quick, Number(times));
+    // The same here, because the button stays for one more.
+    if (isRecipeId(quick)) { if (e.detail < 2 || asked < 2) make(quick, asked = Number(times)); }
     else if (isRecipeId(jump) && shown) { trail.push(shown); open(jump); }
     else if (whence !== undefined) open(trail.pop()!);
   });
