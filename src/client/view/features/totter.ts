@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { mushroomsIn, slamOf, TOTTER, TROUPE } from '../../../rules/features/kinds/totter';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { kindOf } from '../../../rules/features/kinds';
 import { softBrow, even, eye, MARK, onEgg, piece, spot } from '../face';
@@ -149,7 +148,7 @@ export class TotterFigure {
   get core(): Core { const there = this.all.filter(m => m.group.visible), m = there[there.length >> 1] ?? this.all[0]!; return { on: m.group, at: [0, m.r * 0.9, 0], wide: m.r * 0.9 }; }
 
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, form = withoutWay(imp.form), rolls = closing(imp), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
+    const { state, t } = imp, form = withoutWay(imp.form), rolls = closing(imp), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = clamp(imp.speed / TOTTER.speed), inside = mushroomsIn(form), n = inside.length;
     if (this.form !== form) { for (const i of inside) if (this.form && !(this.form & (1 << i))) this.all[i]!.joined = now; this.form = form; }
     this.stride += imp.speed * seconds * 5;
     const { sweeps, wind, bounce, late, tired, long, fall, down } = slamOf(form, imp.gear, 1, afterSlams(imp));
@@ -175,7 +174,7 @@ export class TotterFigure {
     const apart = state === 'idle' || state === 'sprout', dead = state === 'dead', gone = clamp(t / 420), grown = state === 'sprout' ? out3(clamp(t / TOTTER.sprout)) : 1;
     if ((sinceHit < 0.25 || imp.wince) && state !== 'pounce' && state !== 'wind' && state !== 'bounce' && state !== 'crouch') mood = 'sore';
     const nudge = 0.1 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
-    tall *= 1 + springOf(imp.kind, sinceHit, 0.16);
+    tall *= 1 + springOf(imp, sinceHit, 0.16);
 
     this.group.visible = !(dead && t > 420);
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge, 0, imp.z + Math.cos(imp.hitDir) * nudge);
@@ -215,7 +214,7 @@ export class TotterFigure {
       if (dead) { const a = k * 2.1 + 0.8; place = { ...tower, x: tower.x + Math.sin(a) * gone * 0.9 * (n > 1 ? 1 : 0), y: tower.y * (1 - gone) + Math.sin(gone * Math.PI) * 0.5 * reacts.fling, z: tower.z + Math.cos(a) * gone * 0.9 * (n > 1 ? 1 : 0), pitch: -gone * 4 * reacts.fling, arms: 1.2, feet: true, size: 1 - gone * 0.45 }; face = 'sore'; }
       m.put(place, face, apart || dead || state === 'tumble' ? 1 : tall, apart || n === 1 || k === 0 ? this.stride * 2 : 0, !apart && state !== 'gather' && !dead && k > 0 && k < n - 1);
     });
-    const white = whiteAt(imp.kind, sinceHit, 1.5);
+    const white = whiteAt(imp, now, 1.5);
     this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;
   }
 }

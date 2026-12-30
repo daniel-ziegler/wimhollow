@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { DRIZZLEPOT } from '../../../rules/features/kinds/drizzlepot';
 import { SHY, SHY_KIND } from '../../../rules/features/kinds/shy';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
@@ -10,7 +9,7 @@ import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, past, TAU, type Mood, type P } from './beast';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 type Look = 'calm' | 'cross' | 'ouch';
 type Faces = Readonly<Record<Look, THREE.BufferGeometry>>;
@@ -37,7 +36,7 @@ abstract class Supporter extends Beast {
   /** Its own part of the pose, after what every supporter does. */
   protected abstract own(imp: SeenImp, p: Pose, time: number, seconds: number): void;
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / 2.6);
+    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = clamp(imp.speed / 2.6);
     const p: Pose = { pitch: 0, roll: 0, tall: 1 + Math.sin(time * 2.3) * 0.02, y: 0, look: 0, mood: 'calm', hot: 0, size: 1, arms: 0.1, walk: 0 };
     this.stride += imp.speed * seconds * 3.8;
     switch (state) {
@@ -57,7 +56,7 @@ abstract class Supporter extends Beast {
     this.body.position.y = p.y; this.body.scale.set(wide, p.tall, wide); this.body.rotation.set(p.pitch, p.look, p.roll);
     this.feet.forEach((f, i) => { const w = Math.sin(this.stride) * p.walk * (i ? -1 : 1); f.position.set((i ? -1 : 1) * this.apart, Math.max(0, w) * 0.09 + p.y * 0.8, 0.04 + w * 0.13); });
     for (const m of LOOKS) this.faces[m].visible = m === p.mood;
-    this.light(whiteAt(imp.kind, sinceHit), p.hot);
+    this.light(whiteAt(imp, now), p.hot);
   }
 }
 

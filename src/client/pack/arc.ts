@@ -19,11 +19,11 @@ export const ARC = tuned('lightning_pendant', 'Jumps between enemies', {
 });
 export const ZAP = tuned('lightning_pendant', 'Zap on each enemy', {
   /** The spikes of light that shoot out of the middle of the body: how many, how long and for how long. */
-  spikes: 5, reach: 0.62, lasts: 130,
+  spikes: 2, reach: 0.55, lasts: 130,
   /** The current that runs over the body, and how bright its first moment is. */
-  current: 190, flash: 0.45, flashes: 45,
+  current: 120, flash: 0.3, flashes: 45,
   /** How long it shakes, and how hard: 1 is a small twitch. */
-  shakes: 260, shake: 1.5,
+  shakes: 170, shake: 0.7,
 }, {
   spikes: ['Spikes', 0, 12], reach: ['Length of the spikes', 0.1, 1.5], lasts: ['How long the spikes stay', 40, 400], current: ['Current over the body', 0, 600], flash: ['Flash', 0, 1], shakes: ['How long it shakes', 50, 800], shake: ['How hard it shakes', 0, 5],
 });

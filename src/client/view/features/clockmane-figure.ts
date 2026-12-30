@@ -5,14 +5,13 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { CLOCK, CLOCKMANE, clockWind, KIT, MANED, SEED, SMALL_ONE } from '../../../rules/features/kinds/clockmane';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, O, onFace, part, past, put, TAU, type P } from './beast';
 import type { Strip } from './figures';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const FUR = 0xd9a05c, DARK = 0xb5773f, PALE = 0xf3dcb0, DOWN = 0xfffaf0, SHADE = 0xe4e0ea, STALK = 0xcdbb8c, GRAIN = 0x7a5334, LEAF = 0x6fa04c, BROW = 0x8a5630, BLUSH = 0xe58f6a, NOSE = 0x5a2a3d;
 const HEAD: Egg = { at: [0, 0, 0], size: [0.3, 0.27, 0.26] }, BABY: Egg = { at: [0, 0, 0], size: [0.21, 0.19, 0.18] };
@@ -95,10 +94,10 @@ export class ClockmaneFigure extends Beast {
     this.sprout.visible = false;
     this.stride += imp.speed * seconds * (lion ? 3 : 5);
     this.group.position.set(imp.x, 0, imp.z); this.group.rotation.set(0, imp.facing, 0);
-    const jolt = sinceHit < 0.5 ? reactsOf(imp.kind).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.14 * jolt;
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.14 * jolt;
     this.group.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall)); this.group.visible = true;
     const hot = lion ? this.big(imp, now, seconds, sinceHit) : imp.form === SEED ? this.flies(imp, now) : this.little(imp, now, sinceHit);
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, now), hot);
   }
   private show(faces: Record<Look, THREE.Group>, look: Look) { for (const name of LOOKS) faces[name].visible = name === look; }
 

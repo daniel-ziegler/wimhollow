@@ -566,9 +566,9 @@ export class Effects {
     for (let i = 0; i < n; i++) { const a = turn + (i + 0.5 * Math.random()) / n * 6.283, far = size * (0.75 + 0.6 * Math.random()); this.arcTo(e, () => ({ x, y: 0.06, z }), () => ({ x: x + Math.sin(a) * far, y: 0.06, z: z + Math.cos(a) * far }), 330 + 130 * Math.random(), 0.75 * size, 0, { still: true }); }
     this.ring(null, x, z, 0.15, 1.25 * size, 190); this.soot(e, x, z, 0.72 * size, 1500, 30);
   }
-  /** Small sparks that keep running over somebody who is shocked, and into the ground. */
+  /** A small spark now and then on somebody who is shocked, and into the ground. */
   crackle(e: Element, who: () => Spot, life: number, size = 1) {
-    for (let t = 0; t < life - 60; t += 230) {
+    for (let t = 0; t < life - 60; t += 520) {
       const a = Math.random() * 6.283, b = a + (Math.random() < 0.5 ? -1 : 1) * (0.9 + Math.random()), low = Math.random() < 0.4, r = 0.42 * size, h = 0.35 + Math.random() * 0.75;
       let done = false;
       // Long enough that a picture comes in between, or it would never begin.
