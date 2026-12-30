@@ -1,4 +1,5 @@
 import { solidsOf } from './big-trunks';
+import { bridgeSides, isOnBridge, nearestOnRail, type Rail } from './brook';
 import { rockBesideStairs } from './divided-land';
 import { ruinSolidsOf } from './small-ruins';
 import type { CaveWalls } from './cave';
@@ -52,7 +53,7 @@ export class Land {
   private readonly thingsByTile = new Map<number, Thing[]>();
   private readonly thingsByKind = new Map<string, Set<Thing>>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
-  private readonly solidsByTile = new Map<number, Solid[]>();
+  private readonly solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -66,11 +67,13 @@ export class Land {
     this.mountain = map.mountain ? mountainOf(map) : null;
     this.market = map.market ? marketOf(map.market) : null;
     for (const grown of map.scenery) {
+      // A few bushes have grown on bridges, where nobody could get past them. They aren't drawn either.
+      if (grown.radius > 0 && map.wild && isOnBridge(map.wild.decks, grown.x, grown.z, grown.radius)) continue;
       const item = map.wild && grown.kind === 'oak' ? { ...grown, radius: oakFoot(grown) } : grown;
       const key = this.key(Math.floor(item.x), Math.floor(item.z));
       this.sceneryByTile.set(key, [...(this.sceneryByTile.get(key) ?? []), item]);
     }
-    for (const solid of [...solidsOf(map), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
+    for (const solid of [...bridgeSides(map, solidsOf(map)), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
     }
@@ -194,13 +197,17 @@ export class Land {
     return [...changed];
   }
 
-  /** Solid round things near a point. A wall counts as a small circle at its nearest point. */
+  /** Solid round things near a point. A wall and the side of a bridge count as a small circle at their nearest point. */
   private *solidsNear(x: number, z: number, walls = true): Generator<Circle> {
-    const cx = Math.floor(x), cz = Math.floor(z);
+    const cx = Math.floor(x), cz = Math.floor(z), rails: Rail[] = [];
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       if (!this.known(tx, tz)) continue;
       for (const item of this.sceneryByTile.get(this.key(tx, tz)) ?? []) if (!this.felled.has(item.id)) yield item;
-      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (solid.of === undefined || !this.felled.has(solid.of)) yield solid;
+      for (const solid of this.solidsByTile.get(this.key(tx, tz)) ?? []) {
+        if (solid.of !== undefined && this.felled.has(solid.of)) continue;
+        if (!solid.rail) yield solid;
+        else if (!rails.includes(solid.rail)) { rails.push(solid.rail); yield { ...nearestOnRail(solid.rail, x, z), radius: solid.radius }; }
+      }
       const object = this.objectAt(tx, tz);
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
@@ -254,7 +261,7 @@ export class Land {
       if (!this.known(tx, tz)) continue;
       const key = this.key(tx, tz), scenery = this.sceneryByTile.get(key), solids = this.solidsByTile.get(key), object = this.byTile.get(key), things = this.thingsByTile.get(key);
       if (scenery) for (const s of scenery) if (hits(s) && !this.felled.has(s.id)) return false;
-      if (solids) for (const s of solids) if (hits(s) && (s.of === undefined || !this.felled.has(s.of))) return false;
+      if (solids) for (const s of solids) if (hits(s.rail ? { ...nearestOnRail(s.rail, x, z), radius: s.radius } : s) && (s.of === undefined || !this.felled.has(s.of))) return false;
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
