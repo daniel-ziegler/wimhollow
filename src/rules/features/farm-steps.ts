@@ -20,7 +20,8 @@ const AFTER_COOK = ['cook', ...FARM_STEPS.filter(step => step !== 'cook')] as co
 export type FarmStep = (typeof FARM_STEPS)[number] | 'harvest';
 const hasStation = (adventure: Adventure, step: number) => adventure.thingsOf('cooking_fire').some(fire => stepOf(fire) >= step);
 const IS_DONE: Readonly<Record<(typeof FARM_STEPS)[number], (adventure: Adventure, player: Player) => boolean>> = {
-  pick: (a, p) => CROP_IDS.some(crop => hasFound(a, p, crop)),
+  // Or they have a seed from a friend.
+  pick: (a, p) => CROP_IDS.some(crop => hasFound(a, p, crop)) || PLANTER_SEEDS.some(seed => a.bag(p)[seed] || hasPut(a, p, seed)),
   plant: (a, p) => PLANTER_SEEDS.some(seed => hasPut(a, p, seed)),
   water: hasWatered,
   book: hasBook,

@@ -271,7 +271,7 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
   switch (step) {
     case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
     case 'plant': {
-      if (!PLANTER_SEEDS.some(seed => bag[seed])) return { text: 'Find a seed: pick a wild plant that is new to you', places: near(t => wildCrop(t) !== null && !t.state.gone) };
+      if (!PLANTER_SEEDS.some(seed => bag[seed])) return { text: 'Find a seed: pick a wild plant', places: near(t => wildCrop(t) !== null && !t.state.gone) };
       const open = (t: Thing) => t.kind === 'planter' && !cropOf(t) && seedsIn(bag, t).some(seed => PLANTER_SEEDS.includes(seed));
       return things.some(open) ? { text: 'Plant your new seed in an empty planter', places: near(open, 1.2) } : make('planter', 'planter', 'for your new seed');
     }
