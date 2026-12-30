@@ -51,10 +51,11 @@ it('takes nothing for what this step can’t make: no spice, no pan, no oven, no
   const three = at(3, bag); three.cook(['cloudberry', 'cloudberry', 'cloudberry']); three.cook(['dewberry_compote', 'dewberry', 'dewberry']); three.cook(['dewberry', 'toString', 'dewberry']);
   for (const s of [one, three]) { s.done(); expect(s.bag()).toEqual(bag); }
 });
-it('bakes two from a finished dish, and rolls for each of them whether it is tasty or delicious', () => {
-  const s = at(4, { glazed_carrots: 1, acorn_squash: 1, starberry: 1, dewberry: 1 }), rolls = [0, 0.1]; // Always in turn, whoever asks.
-  Object.defineProperty(s.time, 'luck', { get() { rolls.push(rolls.shift()!); return rolls[0]!; } });
-  s.cook(['glazed_carrots', 'acorn_squash', 'starberry']); s.done(); expect(s.bag()).toEqual({ delicious_magpie_pie: 1, shining_magpie_pie: 1, dewberry: 1 });
+it('bakes two from a finished dish, and with luck they are tasty or delicious', () => {
+  for (const [luck, item] of [[0.99, 'magpie_pie'], [0.1, 'shining_magpie_pie'], [0, 'delicious_magpie_pie']] as const) {
+    const s = at(4, { glazed_carrots: 1, acorn_squash: 1, starberry: 1, dewberry: 1 }); s.time.luck = luck;
+    s.cook(['glazed_carrots', 'acorn_squash', 'starberry']); s.done(); expect(s.bag()).toEqual({ [item]: 2, dewberry: 1 });
+  }
   // The filling of a pie is a whole dish, and what doesn't go with it comes back.
   const pie = at(4, { squash_roast: 1, heartbeet: 1, cloudberry: 1, dewberry: 1 });
   pie.cook(['squash_roast', 'heartbeet', 'dewberry'], undefined, 'oven'); pie.done(); expect(pie.bag()).toEqual({ squash_roast: 1, heartbeet: 1, cloudberry: 1, dewberry: 1 });
