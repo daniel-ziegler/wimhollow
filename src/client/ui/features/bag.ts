@@ -27,6 +27,7 @@ import { isArriving } from '../../arriving';
 import { carrying } from './carry';
 import { chestPage, chestWindow, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
+import { SwapRow } from '../swaps';
 import { backIn, gearSlots, slotFor, toolSlots } from './gear';
 import { dashOf } from '../../dash';
 import { spiritOf } from '../../spirit';
@@ -510,7 +511,8 @@ export const bag: StartScreen = app => {
     dashCalls = dashCalling(); energyCalls = energyCalling();
     const round = document.getElementById('pendant');
     if (round) round.dataset.call = energyCalls ? ENERGY_TAPS[energyCalls]() : '';
-    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : 'Press to open the bag', game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
+    put(worn, covered ? '' : (game.gear ? toolSlots(game.bag, !open && hand === WAND, calls === WAND ? '<span class="call" style="--at: 14%"><kbd>B</kbd>Build with your wand!</span>' : '') : '') + gearSlots(game.worn, open ? undefined : slot => (swapsFor(slot).length ? 'Press to choose another' : 'Press to open the bag'), game.gear, game.gear, slot => backIn(game, slot), { ...(dashCalls && { boots: DASH_CALL }), ...(energyCalls && { pendant: ENERGY_CALLS[energyCalls] }) }));
+    swaps.changed();
     const isNew = fresh().length, patches = canSew(game) ? newPatches.size : 0, special = game.gear && !open ? bestRank(unseen) : null;
     satchel.classList.toggle('has-new', isNew > 0);
     satchel.setAttribute('aria-label', `Open the bag${isNew ? `. New recipes: ${isNew}` : ''}${patches ? `. New patches: ${patches}` : ''}${special ? '. A special find' : ''}`);
@@ -635,6 +637,9 @@ export const bag: StartScreen = app => {
     if (slotFor(item) !== slot || wearsAtOnce(app, item)) return;
     app.ask('gear', { wear: item });
   }
+  /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight the rules let nobody change, so there it only comes up for a click. */
+  const swapsFor = (slot: WearSlot) => listItems(game.bag).map(([item]) => item).filter(item => slotFor(item) === slot && heldIn(game.worn, slot) !== item).sort(byKind);
+  const swaps = new SwapRow(hud, { others: swapsFor, wear, may: () => !busy() && !card.open && !fightOf(game).isDown, mayRest: () => !inFight() });
   /** Puts some of an item into the open chest. The rules say what is in both afterwards. */
   function putIn(item: ItemId, some: number, stack?: Stack) {
     if (!canStore(item)) { note = keeps(item); return; }
@@ -756,7 +761,7 @@ export const bag: StartScreen = app => {
   /** Opens the bag or closes everything. While only something beside it is open, the bag comes back. */
   function toggle() { if (open && bagShut) { bagShut = false; draw(); } else show(!open); }
   // Everything you can wear is among the weapons.
-  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; if (open) draw(); else show(true); } });
+  worn.addEventListener('click', e => { const on = e.target as Element, tool = on.closest<HTMLElement>('[data-tool]'); if (tool?.dataset.tool === 'wand' && build()) return; const slot = on.closest<HTMLElement>('[data-wear]'); if (!open && slot && swaps.press(slot.dataset.wear as WearSlot)) { slot.blur(); return; } if (open && !tool) pressed(e); else if (tool || on.closest('[data-wear]')) { leaveBench(); page = 'items'; group = tool ? 'tools' : 'weapons'; if (open) draw(); else show(true); } });
   behind.addEventListener('click', () => { if (swallow) swallow = false; else if (carry.held) { carry.let(); draw(); } else show(false); });
   main.addEventListener('input', e => { if ((e.target as Element).closest('.patchwork')) return; const { name, value } = e.target as HTMLInputElement; if (name === 'recipe-filter') seek = value; else search = value; draw(); if (name === 'recipe-filter') main.querySelector('.pockets')?.scrollTo(0, 0); });
   /** Gives the patchwork its own window, or puts it back. */
@@ -985,6 +990,7 @@ export const bag: StartScreen = app => {
     frame(now, elapsed) {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
+      swaps.frame();
       if (!forBench()) { if (bench.way !== undefined) bench.forget(); } else if (bench.frame(game.land, game.position, now)) { if (note === `${NO_BENCH}.`) note = ''; draw(); }
       const seconds = Math.min(0.05, elapsed / 1000);
       countCall(elapsed);
@@ -1010,6 +1016,7 @@ export const bag: StartScreen = app => {
     turn(way) { turn(way); return true; },
     key(code) {
       if (code === 'KeyI') { toggle(); return true; }
+      if (code === 'Escape' && swaps.isOpen) { swaps.close(); return true; }
       if (code === 'KeyP' && boardPage() && !chest()) {
         if (open && showsBoard) show(false); else handOver.openBoard();
         return true;

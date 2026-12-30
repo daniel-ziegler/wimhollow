@@ -1,0 +1,9 @@
+/* What else goes into a slot of what you wear, in a row over it. --at is where that slot is. */
+#swaps { position: fixed; z-index: 5; display: flex; flex-wrap: wrap; box-sizing: border-box; width: max-content; max-width: min(calc(1010 * var(--p)), calc(100vw - 16px)); gap: calc(12 * var(--p)); padding: calc(16 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(38 * var(--p)); background: var(--deep); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); pointer-events: auto; }
+#swaps[hidden] { display: none; }
+#swaps.resting { visibility: hidden; pointer-events: none; }
+#swaps::after { content: ""; position: absolute; left: var(--at); top: 100%; width: 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; translate: -50% 0; }
+#swaps .slot { cursor: pointer; }
+@media (hover: hover) { #hud #swaps .slot:hover { background: #3b9294; } }
+/* Big enough for a finger. */
+.by-touch #swaps { --p: max(var(--bar), .4px); }
