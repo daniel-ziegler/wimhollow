@@ -82,8 +82,16 @@ const MOP = { up: [0.55, 0.8, 1.02, 1.22, 1.45], long: [15, 16.5, 17, 16, 14], c
 /** The coil, one ring over the other from hip to shoulder. */
 const coil = () => [0, 1, 2].map(i => piece(new THREE.TorusGeometry(10.9 - i * 0.25, 1, 7, 30), VINE[i % 2]!, [0, 8.2 + i * 1.9, 0], [Math.PI / 2 + 0.1 * (i - 1), 0.12, 0]));
 
-function shapes(newer: boolean, snare: boolean) {
-  const plums: readonly number[] = snare ? POND : COLORS.plums;
+/** The Healer imp: a camomile, golden brown with white petals, and a long staff with leaves at its top. */
+const CAMOMILE = { up: [0.12, 0.3, 0.5, 1.15, 1.45], long: [17, 16.5, 15, 7, 5], colors: [0xf0e4d0, 0xfffaf0, 0xfff6e0, 0xf2b63d, 0xffcf4a] } as const, TEA = [0x8a5a3a, 0xb07a48, 0xd9a86a] as const;
+/** Upright in its right hand. */
+const staff = () => [
+  piece(tube([[-10, -12, 0], [-10.6, 0, 0], [-9.6, 12, 0], [-10.4, 25, 0]], () => 1.05, 16, 7), woods[1]),
+  ...[-1.1, -0.4, 0.4, 1.1].map((a, i) => piece(spike(), i % 2 ? 0x67a457 : 0x8cc864, [-10.4, 24, 0], [0, 0, a], [2.6, 10.5, 1.2])), piece(ball(), 0xffcf4a, [-10.4, 25.5, 0.8], FLAT, [2.3, 2.3, 2.3]),
+];
+
+function shapes(newer: boolean, snare: boolean, mender = false) {
+  const plums: readonly number[] = snare ? POND : mender ? TEA : COLORS.plums;
   const torso = [
     even(piece(ball(32, 24), plums[2]!, EGG.at, FLAT, EGG.size), 0.5),
     piece(ball(), plums[0]!, [0, 20, -1.6], FLAT, [6.8, 3, 6]),
@@ -94,10 +102,10 @@ function shapes(newer: boolean, snare: boolean) {
     torso.push(piece(spike(), plums[row]!, [Math.sin(a) * (8.6 - row * 1.6), 17 + row * 2.4, Math.cos(a) * (7.8 - row * 1.4)], [2.35, a, 0], [2.9, 9, 0.9]));
   }
 
-  if (snare) torso.push(...coil()); else if (newer) torso.push(thorn(1), thorn(-1));
+  if (snare) torso.push(...coil()); else if (newer && !mender) torso.push(thorn(1), thorn(-1));
 
   const calm = face(false), angry = face(true), ouch = sore();
-  const own = snare ? MOP : FLAME, tuft = (newer ? own.colors : TUFT).flatMap((color, k) => {
+  const own = snare ? MOP : mender ? CAMOMILE : FLAME, tuft = (newer ? own.colors : TUFT).flatMap((color, k) => {
     const count = [12, 11, 9, 7, 3][k]!, up = (newer ? own.up : [0.2, 0.48, 0.78, 1.08, 1.4])[k]!, long = (newer ? own.long : [11, 13.5, 15, 16, 16])[k]!;
     return Array.from({ length: count }, (_, i) => {
       const a = (i + k * 0.5) / count * TAU, short = !newer && Math.cos(a) > 0.4 && k < 2 ? 0.62 : 1;
@@ -108,7 +116,7 @@ function shapes(newer: boolean, snare: boolean) {
     piece(new THREE.CapsuleGeometry(1.4, 6, 3, 7), plums[0]!, [s * 3.6, 0, 0], [0, 0, Math.PI / 2]),
     ...[-0.65, 0, 0.65].map(q => piece(spike(), plums[1]!, [s * 6.4, 0, 0], [Math.PI / 2, s * Math.PI / 2 + q, 0], [1.3, 5.6, 0.8])),
   ]));
-  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), blade: newer && !snare ? join(blade()) : null, foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
+  return { torso: join(torso), calm: join(calm), angry: join(angry), ouch: join(ouch), tuft: join(tuft), blade: newer && !snare && !mender ? join(blade()) : null, staff: mender ? join(staff()) : null, foot: dark(piece(ball(10, 7), woods[0], [0, 1.7, 1.4], FLAT, [3.1, 2, 4.4])), left: arm(1), right: arm(-1) };
 }
 const made: { [version: string]: ReturnType<typeof shapes> } = {};
 let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry; rock: THREE.BufferGeometry } | null = null;
@@ -128,6 +136,8 @@ export class ImpFigure {
   private readonly flash = flashOf(); private readonly still = flashOf();
   private readonly calm; private readonly angry; private readonly ouch; private readonly feet; private readonly arms;
   private stride = 0;
+  /** What the Healer imp raises. */
+  private readonly staff: THREE.Object3D | null = null;
   /** What a Snare imp holds: its net rolled up, the one that it whirls over its head, and a rock. */
   private readonly bundle: THREE.Object3D | null = null; private readonly net: THREE.Object3D | null = null; private readonly rock: THREE.Object3D | null = null;
   /** The thorn that the new thistle imp slashes with. */
@@ -135,8 +145,8 @@ export class ImpFigure {
   private readonly newer: boolean;
 
   /** snare: the one that throws nets, which has only one version. */
-  constructor(private readonly snare = false) {
-    const newer = snare || REMADE.on, s = made[snare ? 'snare' : String(newer)] ??= shapes(newer, snare);
+  constructor(private readonly snare = false, /** The one that heals, which has only one version too. */ mender = false) {
+    const newer = snare || mender || REMADE.on, s = made[snare ? 'snare' : mender ? 'mender' : String(newer)] ??= shapes(newer, snare, mender);
     this.newer = newer;
     const add = (shape: THREE.BufferGeometry, to: THREE.Object3D) => {
       const whole = litPart(shape, this.flash);
@@ -155,6 +165,7 @@ export class ImpFigure {
       this.streak = new THREE.Mesh(crescent() as THREE.ShapeGeometry, new THREE.MeshBasicMaterial({ color: 0xfffdf0, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false }));
       this.streak.visible = false; this.streak.renderOrder = 3; this.streak.position.y = 13; this.group.add(this.streak);
     }
+    if (s.staff) { this.staff = add(s.staff, this.arms[1]!); }
     if (snare) {
       this.still.visible = false;
       const { bundle, open, rock } = held ??= { bundle: bundleShape(), open: netShape(), rock: rockShape() };
@@ -184,7 +195,7 @@ export class ImpFigure {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, held: Hold = HELD;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, lifts = 0, held: Hold = HELD;
     this.stride += imp.speed * seconds * 3.6;
     switch (state) {
       case 'idle': case 'chase': {
@@ -205,6 +216,8 @@ export class ImpFigure {
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;
       }
+      // The Healer imp stands on its toes and holds its staff up high, which trembles more and more.
+      case 'swell': { const e = out3(clamp(imp.t / 260)); lifts = e; tall = 1 + 0.13 * e + 0.03 * Math.sin(t * 14); y = 2.5 * e; pitch = -0.1 * e; roll = Math.sin(t * 22) * 0.04 * clamp(t); flare = 0.5 * e; arms = 1.4 * e; break; }
       // One arm: it reaches far behind itself with the rock, turns its whole body after it, and hurls it forward over its shoulder. It leaves the hand at the very end.
       case 'snarl': {
         const left = ROCK.wind - imp.t, back = out3(clamp(imp.t / (ROCK.wind * 0.55))), dips = hump(clamp(imp.t / (ROCK.wind * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
@@ -247,6 +260,8 @@ export class ImpFigure {
       const arm = this.arms[1]!; arm.scale.setScalar(reach);
       if (hurl !== null) arm.quaternion.setFromUnitVectors(OUT_RIGHT, AIMS.set(-aside, Math.cos(hurl), Math.sin(hurl)).normalize());
     }
+    // The staff stays upright, whatever its arm does.
+    if (this.staff) { const arm = this.arms[1]!; arm.rotation.set(0, 0.2 + armX * 0.3, 0.05 + Math.sin(this.stride) * 0.08 * sp); arm.position.y = 12.5 + 9 * lifts; }
     if (this.streak) {
       turn += held.turn; this.body.rotation.y = turn;
       this.arms[1]!.rotation.set(0, held.swing, held.raise);
