@@ -33,7 +33,7 @@ export const IMP_STATES = ['sprout', 'idle', 'chase', 'wind', 'pounce', 'tired',
 export type ImpState = (typeof IMP_STATES)[number];
 
 /** Whom Tiptoe Fritters hide people from, and how near they notice them anyway, in tiles. */
-export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter']), BUMPS = 0.9;
+export const SMALL: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'whirl', 'bellstilt', 'netter', 'mender']), BUMPS = 0.9;
 
 /** What a feature can tell an imp to do. */
 export interface ImpOrders {
@@ -113,6 +113,8 @@ export interface Imp {
   lasts?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
+  /** How much of its whole health healers gave it back in this fight, see kinds/mender.ts. */
+  mended?: number;
   /** For its kind's own think() to keep numbers in. */
   readonly memory: Record<string, number>;
   /** Everyone who hit it, by adventure.key(). Each of them can get a tuft. */
@@ -498,7 +500,7 @@ export class Imps {
     const own = kindOf(imp), full = fullHealth(own, imp, this.adventure.gear);
     if (imp.hp < full && this.adventure.now % LEASH.heals < STEP_MS) imp.hp = Math.min(full, imp.hp + Math.ceil(full * LEASH.part));
     // Nobody has a share in it any more.
-    if (imp.hp >= full) { imp.hitBy.clear(); imp.grazed = undefined; }
+    if (imp.hp >= full) { imp.hitBy.clear(); imp.grazed = undefined; imp.mended = 0; }
   }
 
   private think(imp: Imp) {
