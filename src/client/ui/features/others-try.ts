@@ -1,5 +1,5 @@
 // The section "Busy fights" of ?test=feel, and one line of it beside the camps (/?test=camps, /?test=together): how much shows of what other people do.
-import { OTHERS, others, setOthers } from '../../others';
+import { hurtSign, OTHERS, others, setOthers } from '../../others';
 import { sliderLine, type Slider } from './feel-knobs';
 import { button, inside, row, type marking } from './try-parts';
 
@@ -13,5 +13,6 @@ export function othersTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'm
   says.textContent = 'Swings, shots, hits, light and sounds of everyone but you. Danger from enemies and help for you always show in full.';
   const again = () => { slider.replaceChildren(sliderLine(othersSlider, () => { mark(); changed(); })); };
   again();
-  return inside(row('What others do', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.strength === much))).part, slider, says);
+  return inside(row('What others do', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.strength === much))).part, slider, says,
+    row('A friend with little health left', ...([[true, 'A small heart over them'], [false, 'Nothing']] as const).map(([on, name]) => pressed(button(name, () => { hurtSign.on = on; mark(); }), () => hurtSign.on === on))).part);
 }

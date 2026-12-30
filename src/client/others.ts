@@ -2,17 +2,25 @@
 // One number for all of it, and one place: whoever draws or plays something for a person says whose it is with `actor`, and what draws in the end (wind, sparks, paints, fire) asks here how much of it to show.
 // Nobody said is always shown in full: enemies, their warnings, and help that is meant for you.
 import type { IUniform, Material, WebGLProgramParametersWithUniforms } from 'three';
-import { query } from './address';
 
 /** What the game has. */
 export const OTHERS = 0.3;
-const asked = Number.parseFloat(query.get('others') ?? '');
 /** strength: 1 shows what others do like your own, 0 hides it. In the address: `&others=0.5`. you: your own id, which adventuring.ts keeps up to date. */
-export const others = { strength: asked >= 0 && asked <= 1 ? asked : OTHERS, you: -1 };
+export const others = { strength: OTHERS, you: -1 };
 
 /** What a paint is multiplied by. Shared by all of them, so that the slider changes what is there already. */
 const mine: IUniform<number> = { value: 1 }, theirs: IUniform<number> = { value: others.strength };
 export function setOthers(strength: number) { others.strength = theirs.value = strength; }
+
+/** A small heart over a friend who has little health left, in place of the name and bar that were there. below: from how little on, as a part of all their health. It goes a little above that. In the address: `&hurt=0.5`, and 0 leaves it out. */
+export const hurtSign = { on: true, below: 0.35, gone: 0.07 };
+
+/** What the address asks for. main.ts hands it over, because the tests have none. */
+export function askedOf(query: URLSearchParams) {
+  const part = (name: string) => { const n = Number.parseFloat(query.get(name) ?? ''); return n >= 0 && n <= 1 ? n : null; }, much = part('others'), hurt = part('hurt');
+  if (much !== null) setOthers(much);
+  if (hurt !== null) { hurtSign.on = hurt > 0; if (hurt) hurtSign.below = hurt; }
+}
 
 let quiet = false;
 export const isOther = (who: number | null | undefined): boolean => typeof who === 'number' && who !== others.you;

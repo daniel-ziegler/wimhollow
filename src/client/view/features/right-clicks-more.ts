@@ -104,7 +104,7 @@ function live(game: Game): Scene {
         }
       } else if (m.t === 'petals') {
         const had = worn.get(m.who);
-        if (m.ms) { worn.set(m.who, { at: now, until: now + m.ms, element: m.element }); const at = game.people.get(m.who)?.shown; if (at) fight.note({ t: 'healed', who: m.who }); }
+        if (m.ms) { worn.set(m.who, { at: now, until: now + m.ms, element: m.element, quiet: m.who !== game.you }); const at = game.people.get(m.who)?.shown; if (at) fight.note({ t: 'healed', who: m.who }); }
         else if (had) had.until = Math.min(had.until, now + GOES);
       } else if (m.t === 'blast') {
         if (m.by !== game.you || now - blew > 600) blast(m.x, m.z, m.far, m.element, now);
