@@ -5,6 +5,7 @@ import type { Adventure } from '../adventure';
 import { GRANDS } from '../areas-map';
 import type { Spot } from '../hollow';
 import type { Land } from '../land';
+import { smallRuinsOn } from '../small-ruins';
 import type { Scenery } from '../map';
 import { risesOn, signOf } from '../cave';
 import { beside, fromMiddle, oldCairns } from './cairns';
@@ -25,8 +26,16 @@ const IN_HEDGE = 1.8; // tiles from a bramble
 const APART = 1;
 const MOST = 34; // tiles. Nothing hides anything farther away than this
 
-/** Spots all over every puzzle that lies in this world, half a tile apart. */
+/** Spots all over every puzzle that lies in this world, half a tile apart, and over every small ruin. Up on the mountain the ruins stand where nothing grows. */
 export function puzzleGround(adventure: Adventure): { middle: Spot; spots: Spot[] }[] {
+  return [...puzzlesOf(adventure), ...ruinGround(adventure.land)];
+}
+const ruinGround = ({ map }: Land) => smallRuinsOn(map).filter(r => r.x > 0 && r.z > 0).map(({ x, z, wide, deep }) => {
+  const spots: Spot[] = [];
+  for (let a = -wide; a <= wide; a += 0.5) for (let d = -deep; d <= deep; d += 0.5) if ((a / wide) ** 2 + (d / deep) ** 2 <= 1) spots.push(beside({ x, z }, a, d));
+  return { middle: { x, z }, spots };
+});
+function puzzlesOf(adventure: Adventure): { middle: Spot; spots: Spot[] }[] {
   const disk = (middle: Spot, wide: number, deep: number, down = 0) => {
     const spots: Spot[] = [];
     for (let a = -wide; a <= wide; a += 0.5) for (let d = -deep; d <= deep; d += 0.5) if ((a / wide) ** 2 + (d / deep) ** 2 <= 1) spots.push(beside(middle, a, d + down));
