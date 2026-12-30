@@ -115,6 +115,7 @@ export const GEAR_ITEMS = {
   balm_leaf: { name: 'Balm Leaf', group: 'weapons' },
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
+  turtle: { name: 'Turtle', group: 'weapons' }, burdock: { name: 'Burdock', group: 'weapons' }, red_kerchief: { name: 'Red Kerchief', group: 'weapons' },
   sun_button: { name: 'Sun Button', group: 'weapons' },
   // Their areas have other shapes: a line, the outline of a diamond, a circle.
   frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
@@ -447,6 +448,9 @@ export const GEAR_RECIPES = {
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { golden_silk: 3, bellsquash: 8, beeswax: 2, sunstone: 1, golden_leaf: 1 } },
   sun_button: { makes: 'sun_button', needs: { blue_silk: 3, beeswax: 1, thistle_tuft: 2, blue_amber: 1 } },
   sunflower: { makes: 'sunflower', needs: { blue_silk: 3, dewberry: 3, bell_petal: 1, clover: 1 } },
+  turtle: { makes: 'turtle', needs: { blue_silk: 3, bark_curl: 2, wobble_stone: 1, golden_acorn: 1 } },
+  burdock: { makes: 'burdock', needs: { blue_silk: 3, thistle_tuft: 4, bark_curl: 1, owl_feather: 1 } },
+  red_kerchief: { makes: 'red_kerchief', needs: { blue_silk: 4, dewberry: 4, whirl_feather: 1, owl_feather: 1 } },
   frog: { makes: 'frog', needs: { blue_silk: 3, reed: 4, moon_moss: 3, moonstone: 1 } },
   pinwheel: { makes: 'pinwheel', needs: { violet_silk: 3, whirl_feather: 3, branch: 3, owl_feather: 1, ember_feather: 1 } },
   fairy_ring: { makes: 'fairy_ring', needs: { golden_silk: 3, glowcap: 6, glow_mushroom: 1, star_sapphire: 1 } },
