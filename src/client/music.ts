@@ -23,6 +23,7 @@ const SONGS = {
   'meadow-trees': song('meadow-trees', 4456421, 32),
   'hollow-tiptoe': song('hollow-tiptoe', 4410000, 40),
   'hollow-glowing': song('hollow-glowing', 4233600, 32),
+  'hollow-waltz': song('hollow-waltz', 4284000, 68),
   'mountain-heights': song('mountain-heights', 4456421, 32),
   'mountain-sun': song('mountain-sun', 4704000, 32),
   'shore-waves': song('shore-waves', 4233600, 64),
@@ -161,6 +162,8 @@ const behindTrees = (u: number, v: number) => (u < -235 && v > 260 && v < 720) |
 const toStumps = (u: number, v: number) => v < 690 && u > -14 && u < 74;
 /** The deepest part of the Hollow, with its clearings. */
 const isDeepest = (u: number, v: number) => v > 760 && u > -60 && u < 180;
+/** The Mushroom Forest, west of the Shelf Stumps, with the gaps in it. */
+const inForest = (u: number, v: number) => u < -20 && v < 840;
 /** Which song belongs to one spot, or null in the sea. */
 function songOf(land: Land, x: number, z: number): SongId | null {
   const { wild, market } = land.map;
@@ -173,7 +176,7 @@ function songOf(land: Land, x: number, z: number): SongId | null {
   if (coast && coast.land(x, z) < 0) return null;
   const area = AREAS[wild.area?.(x, z) ?? -1]?.id;
   const u = wx * 0.7431 - wz * 0.6691, v = wx * 0.6691 + wz * 0.7431;
-  if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v > DEEPER && area !== 'shelves' && !toStumps(u, v) ? 'hollow-glowing' : 'hollow-tiptoe';
+  if ((wild.hollow?.(x, z) ?? 0) > 0.5 || isDeepest(u, v)) return v <= DEEPER || area === 'shelves' || toStumps(u, v) ? 'hollow-tiptoe' : area === 'caps' || (area !== 'glow' && inForest(u, v)) ? 'hollow-waltz' : 'hollow-glowing';
   if (wild.start?.(x, z)) return 'calm-theme';
   // A few birches also stand further north, too few for a song.
   return area === 'giants' || (area === 'birches' && x > 370) || behindTrees(u, v) ? 'meadow-trees' : 'meadow-walk';
