@@ -79,6 +79,7 @@ body:has(#bag:not([hidden]) .has-board) #rare-switch#rare-switch:not(:hover, :fo
 #hud#hud#hud#hud#hud.one-bar #worn .gear { display: grid; grid-template-columns: repeat(4, calc(112 * var(--p))); gap: calc(13 * var(--p)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; }
 /* Above its belt, which belongs to the hotbar, behind an open menu too. */
 #hud.one-bar.with-windows #worn { z-index: 4; }
+#hud.one-bar.below-chest #worn { z-index: 7; }
 #hud.one-bar #worn .gear > div:has([data-wear=weapon]) { grid-area: 1 / 1; }
 #hud.one-bar #worn .gear > :is(.right, div:has([data-wear=offhand])) { grid-area: 1 / 2; margin: 0; place-self: center; }
 #hud.one-bar #worn .gear > div:has([data-wear=boots]) { grid-area: 1 / 3; }
@@ -111,3 +112,7 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 #hotbar .slot .pin { position: absolute; z-index: 2; right: calc(5 * var(--p)); top: calc(5 * var(--p)); width: max(27 * var(--p), .72rem); height: max(27 * var(--p), .72rem); fill: #b98352; stroke: #6d4326; stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
 #hotbar .slot .pin .rim { fill: #cf9c69; stroke: none; }
 #hotbar .slot.waits > :is(img, .no-picture) { opacity: .3; filter: saturate(.35); }
+/* A window covers the whole phone, so the buttons for trying this go. */
+@media (max-width: 660px) { body:has(#bag:not([hidden])) #rare-switch#rare-switch { display: none; } }
+/* With a mouse nobody would find out that this row can be moved sideways, so it goes on in a second line instead. */
+:where(:root:not(.by-touch)) #hotbar .seed-row { flex-wrap: wrap; row-gap: calc(8 * var(--p)); overflow: visible; }

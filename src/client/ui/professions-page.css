@@ -182,3 +182,4 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 
 /* Sixteen levels leave less room for the names of the ranks. */
 #hud#hud #bag .professions .track:has(li:nth-child(12)) small { font-size: .62rem; }
+@media (max-width: 660px) { #hud#hud #bag .professions .track:has(li:nth-child(12)) li:not(.big, .now) { display: none; } }
