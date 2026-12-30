@@ -121,4 +121,4 @@ The 55 pieces are no items and have no recipes. They are one kind of thing, `fur
 
 ## Special finds
 
-They have four steps, from Uncommon to Extremely rare (`client/ui/find-rank.ts`), which follow from the rules, so a new find has its step by itself. As one comes into the bag, its line at the lower left is larger and stays longer, and a small gem waits on the satchel until the bag is opened. Nothing of it may cover the middle of the screen. What comes out of a chest gets the ordinary line. Three looks are on trial at `/?test=finds`, and `FIND_LOOKS` goes once one is chosen.
+They have four steps, from Uncommon to Extremely rare (`client/ui/find-rank.ts`), which follow from the rules, so a new find has its step by itself. As one comes into the bag, its line at the lower left is larger and stays longer, and a small gem waits on the satchel until the bag is opened. Nothing of it may cover the middle of the screen. What comes out of a chest gets the ordinary line. Two looks are on trial at `/?test=finds`, and `FIND_LOOKS` goes once one is chosen.
