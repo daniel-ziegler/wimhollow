@@ -9,7 +9,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string): FreshR
   about: `The camp is now set for the new enemies, and everyone wears gear for its level. It is meant for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
 });
 /** The one line of fresh.ts that stands before the camps while it waits for an answer, because somebody asked for it first. */
-export const FIRST: { readonly id: string; readonly round: number } | null = { id: 'damage-sources', round: 2 };
+export const FIRST: { readonly id: string; readonly round: number } | null = { id: 'damage-sources', round: 3 };
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   camp('quiet', 4, 'The Too-Quiet Camp', 'A village with hot soup and nobody at home. Open the chest and see. Next time, pull the huts down before you do.'),
   camp('watch', 4, 'The Sleeping Watch', 'Climb to the ledge and on to the gate, before the guard gets to the horn. Then go up through the kitchen and the sleepers to the chief.'),
