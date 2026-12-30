@@ -19,9 +19,6 @@ const COLORS: Record<(typeof HEART_KINDS)[number]['name'], { body: string; shade
 const STRIPES = ['#f0634a', '#f79a4b', '#ffd45e', '#8fcf6b', '#4fb3c9', '#9a6fd0'];
 /** How long a hit stays to be seen before that part drains too. */
 const HOLD = 350;
-/** From this share of your health on, the heart shakes and low-health.ts warns you. */
-export const LOW = 0.3;
-export const isLow = (health: number, most: number) => health > 0 && health <= most * LOW;
 const written = (n: number) => Math.round(n).toLocaleString('en-US');
 /** Millions are too long for a phone. */
 const short = (n: number) => (n < 999_999.5 ? written(n) : `${(n / 1e6).toFixed(2)}M`);
@@ -38,7 +35,7 @@ export class Hearts {
   private readonly life = document.createElement('div');
   private readonly sign = document.createElement('span');
   private readonly number = document.createElement('b');
-  private health = -1; private most = 0; private kind = -1;
+  private health = -1; private most = 0; private kind = -1; private shakes = 0;
   /** What is drawn now. Both run after the real health, `was` more slowly. */
   private shown = 0; private was = 0; private hitAt = 0;
 
@@ -58,6 +55,13 @@ export class Hearts {
     this.draw();
   }
 
+  /** Shakes the heart, the more the higher the stage of low-health.ts. 0: not at all. */
+  shake(stage: number) {
+    if (stage === this.shakes) return;
+    this.shakes = stage;
+    if (stage) this.element.dataset.low = `${stage}`; else delete this.element.dataset.low;
+  }
+
   private change(health: number, most: number, now: number) {
     const first = this.health < 0, by = health - this.health, grew = most > this.most;
     if (first) this.shown = this.was = health;
@@ -71,7 +75,7 @@ export class Hearts {
     const kind = heartsFor(most)[0]!;
     if (kind !== this.kind) { this.kind = kind; this.sign.innerHTML = heart(kind); }
     if (!first && grew) this.sign.animate([{ transform: 'scale(.5)' }, { transform: 'scale(1.4)' }, { transform: 'none' }], 450);
-    this.element.classList.toggle('low', isLow(health, most)); this.element.classList.toggle('long', most >= 1000);
+    this.element.classList.toggle('long', most >= 1000);
     this.life.setAttribute('aria-label', `${written(health)} of ${written(most)} health`);
     this.draw();
   }
