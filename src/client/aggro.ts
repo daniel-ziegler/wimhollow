@@ -4,10 +4,10 @@ import { AGGRO, type Aggro } from '../rules/features/grudges';
 import { fightOf } from './fight';
 import type { Game } from './game';
 
-/** How it shows. `before` is the red line. */
-export const AGGRO_WAYS = { eye: 'An eye beside the health bar', frame: 'A border around it', line: 'A thin line', before: 'Red line, as before' } as const;
+/** The symbol beside the red glow, still to be picked in /?test=aggro. */
+export const AGGRO_WAYS = { anger: 'Anger mark', swords: 'Crossed swords', target: 'Target', glow: 'Only the glow' } as const;
 export type AggroWay = keyof typeof AGGRO_WAYS;
-export const aggroLook: { way: AggroWay } = { way: 'eye' };
+export const aggroLook: { way: AggroWay } = { way: 'anger' };
 
 /** mine: it is after you. losing: it still is, and somebody else is about to have it. gaining: you are about to have it. */
 export type AggroState = 'mine' | 'losing' | 'gaining';
@@ -17,8 +17,6 @@ export interface Seen {
   close: number;
   /** It is turning right now. */
   turns: boolean;
-  /** Whether you should do something about it: a tank holds on to enemies, and everybody else holds back. */
-  acts: boolean;
   /** Since when it is so. */
   since: number;
 }
@@ -59,7 +57,6 @@ class AggroWatch {
       if (boss !== null && this.told.has(boss)) foes.set(boss, 0);
     }
     for (const id of [...seen.keys(), ...wants.keys()]) if (!foes.has(id)) { seen.delete(id); wants.delete(id); }
-    const tank = fight.shieldOf(you) !== null;
     for (const [id, after] of foes) {
       const was = seen.get(id), next = aggroFor(you, after, this.told.get(id), was?.state), state = next?.state ?? null;
       let want = wants.get(id);
@@ -70,7 +67,7 @@ class AggroWatch {
         if (!atOnce && now - want.since < (state === 'losing' || state === 'gaining' ? WAITS : LASTS)) continue;
         if (!next) { seen.delete(id); continue; }
       }
-      if (next) seen.set(id, { ...next, acts: tank ? next.state === 'losing' : next.state !== 'losing', since: was?.state === next.state ? was.since : now });
+      if (next) seen.set(id, { ...next,  since: was?.state === next.state ? was.since : now });
     }
   }
 }
