@@ -93,6 +93,9 @@ function shrink(text: HTMLElement, fits: () => boolean, by: 'zoom' | 'fontSize' 
 }
 /** What stays open because somebody clicked it, so that the mouse can go to a word in its tooltip. of: that, or null. changed: call it when it may be something else, or was drawn again. */
 export const PINS = { of: (): HTMLElement | null => null, changed: () => {} };
+/** Where the tooltip of a patch in the list beside the board stands: with those of the board, tied by a thread, or right beside the patch, whatever it covers there. Tried at /?test=patch-tips. */
+export const LIST_TIPS = { near: false };
+const isNearList = (on: Element) => LIST_TIPS.near && !coarse() && on.closest('.patchwork .tray') !== null;
 /** Until when nothing pops up under a mouse that rests, because the page shows something there, and where the mouse was. */
 const calm = { until: 0, x: 0, y: 0 };
 export function stayCalm(ms: number, { clientX: x, clientY: y }: Pick<MouseEvent, 'clientX' | 'clientY'>) { Object.assign(calm, { until: performance.now() + ms, x, y }); }
@@ -161,7 +164,8 @@ export class Tip {
   }
   /** Something was clicked, let go or drawn again. */
   private pins() {
-    const now = PINS.of(), mine = now && this.within.contains(now) ? now : null, was = this.pin;
+    // Beside the list it would lie on the board, where the patch in hand goes.
+    const now = PINS.of(), mine = now && this.within.contains(now) && !isNearList(now) ? now : null, was = this.pin;
     this.pin = mine;
     if (mine && was?.dataset.tip === mine.dataset.tip) { this.on = mine; this.fill(); } else if (mine) this.show(mine);
     else if (was) { this.show(null); this.settle(); }
@@ -252,6 +256,7 @@ export class Tip {
     const { card } = this, page = coarse() ? null : on.closest('.patchwork'), gains = page?.querySelector('.sum'), board = page?.querySelector('.field')?.getBoundingClientRect();
     card.classList.remove('tight', 'docked', 'long', 'in-place'); card.style.width = card.style.maxWidth = card.style.maxHeight = '';
     this.tells(null);
+    if (isNearList(on)) return false;
     if (!page || !gains || !board) return this.docksInBag(on);
     card.classList.add('docked');
     const place = gains.getBoundingClientRect(), inGains = gains.contains(on), beside = place.left >= board.right - 1;
