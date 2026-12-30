@@ -10,6 +10,7 @@ import { boardAt } from '../../view/kitchen';
 import { LEVELS, SIZE, type Table } from '../../view/slicing/table';
 import { wake } from '../../view/slicing/sounds';
 import { tableOf } from '../../view/features/slicing';
+import { heightAt } from '../../view/mountain/ground';
 import { star } from '../leaves';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
@@ -113,7 +114,7 @@ export const slicing: StartScreen = app => {
   area.addEventListener('pointerdown', e => {
     if (e.button || !table) return;
     e.preventDefault();
-    if (table.state.ghost) { const p = app.onScreen(table.ghostAt()); if (Math.hypot(p.x - e.clientX, p.y - e.clientY) > innerHeight * 0.16) return; }
+    if (table.state.ghost) { const at = table.ghostAt(), p = app.onScreen({ x: at.x, y: at.y - heightAt(at.x, at.z), z: at.z }); if (Math.hypot(p.x - e.clientX, p.y - e.clientY) > innerHeight * 0.16) return; }
     chop(berryNear(e.clientX));
   });
   area.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') table?.point(berryNear(e.clientX)); });

@@ -17,7 +17,6 @@ import { hearSeasoned } from '../../fed';
 import { flips, offBeat } from '../../flip';
 import { OVEN, PAN } from '../../view/kitchen';
 import { note, tok, wake } from '../../view/slicing/sounds';
-import { heightAt } from '../../view/mountain/ground';
 import { star } from '../leaves';
 import { moments } from '../moments';
 import { picture } from '../pictures';
@@ -327,13 +326,13 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       if (!pan.hidden && !flip && !said) { missed = true; draw(); }
       pan.hidden = off < -FLIP.ring;
       if (!pan.hidden) {
-        const to = beside(fire, PAN.x, PAN.z), p = app.onScreen({ x: to.x, y: heightAt(fire.x, fire.z) + PAN.y[stepOf(fire)]! + 0.3, z: to.z });
+        const to = beside(fire, PAN.x, PAN.z), p = app.onScreen({ x: to.x, y: PAN.y[stepOf(fire)]! + 0.3, z: to.z });
         pan.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
         pan.style.setProperty('--ring', String(1 + 1.3 * Math.max(0, -off / FLIP.ring)));
         pan.classList.toggle('now', off >= -FLIP.good);
       }
       if (!signs.hidden) for (const sign of signs.children as HTMLCollectionOf<HTMLElement>) {
-        const [across, ahead, up] = PARTS[sign.dataset.how as How].at, to = beside(fire, across, ahead), p = app.onScreen({ x: to.x, y: heightAt(fire.x, fire.z) + up, z: to.z });
+        const [across, ahead, up] = PARTS[sign.dataset.how as How].at, to = beside(fire, across, ahead), p = app.onScreen({ x: to.x, y: up, z: to.z });
         sign.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) translate(-50%, -50%)`;
       }
       panel.style.setProperty('--done', busy ? String(Math.min(1, Math.max(0, 1 - (busy - 1500 - COOKING.reveal - now) / (COOK_MS - COOKING.reveal)))) : '0');

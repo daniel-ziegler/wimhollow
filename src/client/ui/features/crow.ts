@@ -15,7 +15,6 @@ import { itemInfo, type ItemId } from '../../../rules/items';
 import { stacking } from '../../stacking';
 import { crows, visitor } from '../../view/features/crow';
 import { picture } from '../pictures';
-import { heightAt } from '../../view/mountain/ground';
 import './crow.css';
 import type { StartScreen } from './screen';
 
@@ -76,7 +75,7 @@ export const crow: StartScreen = app => {
     if (visitor.wants) {
       if (visitor.at && !talksUntil) talksUntil = now + TALKS;
       if (talksUntil && (now > talksUntil || fightOf(game).fighting(now))) { visitor.leaves = true; talksUntil = 0; app.pin(says, null); return; }
-      app.pin(says, talksUntil && visitor.at ? { ...visitor.at, y: visitor.at.y + 0.75 } : null);
+      app.pin(says, talksUntil && visitor.at ? { ...visitor.at, y: 0.75 } : null);
       return;
     }
     const news = met && !visitor.leaves && TELLS.find(t => (game.bag[t.item] ?? 0) > 0 && !met!.includes(t.item));
@@ -114,7 +113,7 @@ export const crow: StartScreen = app => {
       stacking.tip = stacking.hasHints && stacking.ready ? hintFor(stacking.stones, cairns()?.state.hint) : null;
       at = place();
       const crow = at === null ? undefined : crows.get(at);
-      app.pin(bubble, crow && !crow.busy ? { x: crow.x, y: atStones() ? heightAt(crow.x, crow.z) + 0.35 : OVER, z: crow.z } : null);
+      app.pin(bubble, crow && !crow.busy ? { x: crow.x, y: atStones() ? 0.35 : OVER, z: crow.z } : null);
       if (!crow) return;
       const item = food(), isGift = free(), count = game.bag[item] ?? 0, text = `${item} ${isGift || count}`;
       if (text === shows) return;
