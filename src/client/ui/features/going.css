@@ -16,3 +16,8 @@
 .gather-try .picks { display: flex; flex-wrap: wrap; gap: .3rem; margin: .2rem 0 .5rem; }
 .gather-try button { min-height: 2.2rem; min-width: 2.2rem; padding: .1rem .6rem; font-size: .85rem; }
 .gather-try button[aria-pressed='true'] { background: #8ff5df; color: #181c34; }
+#marked { position: absolute; left: 0; top: 0; width: 2.6rem; height: 2.6rem; pointer-events: none; }
+#marked[hidden] { display: none; }
+#marked svg { display: block; width: 100%; height: 100%; overflow: visible; animation: marked 1.1s ease-in-out infinite alternate; }
+@keyframes marked { to { transform: translateY(-.4rem); } }
+@media (prefers-reduced-motion: reduce) { #marked svg { animation: none; } }

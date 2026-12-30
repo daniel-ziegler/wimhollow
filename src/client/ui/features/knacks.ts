@@ -54,6 +54,7 @@ export const knacks: StartScreen = app => {
     if (e.code === 'Escape' || e.code === 'KeyI') { e.preventDefault(); show(null); }
   }, true);
   return {
+    frame() { going.frame(); },
     welcome() { picked.clear(); game.fleet = 1; setFlow(NO_FLOW); hunt.mark = null; show(null); going.draw(); },
     news(news) {
       const now = news as unknown as SkillNews | KnackNews | PaceNews | FlowNews | MarkNews | { trial: true };

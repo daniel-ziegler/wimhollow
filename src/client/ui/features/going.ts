@@ -1,7 +1,7 @@
 // Round signs below your health for whoever has a knack that needs them: how many perfect blows in a row, how many things in this run, how many kinds, and how many things on this outing. In the lab also a panel to try the four ways out in the world.
 import { WAYS } from '../../../rules/features/gather-try';
 import { bigsOf, KNACK, knacksAt, levelAt, OUT_TEXT, RUN_TEXT, type Flow, type KnackId } from '../../../rules/professions';
-import { flow, hasKnack, learned, picked } from '../../skills';
+import { flow, hasKnack, hunt, learned, picked } from '../../skills';
 import { picture } from '../pictures';
 import { MORE_TIPS } from '../tip';
 import { side, type App } from './screen';
@@ -17,6 +17,8 @@ const GOING: { readonly [K in keyof Flow]: Going } = {
   out: { name: 'Your outing', item: 'deeper_backpack', text: OUT_TEXT, of: ['far_from_home', 'trail_snack', 'new_ground', 'grand_tour'], full: f => f.out / KNACK.out.from },
 };
 
+/** From how many tiles away the star over a marked thing shows. */
+const CLOSE = 24;
 export function goingSigns(app: App) {
   const signs = document.createElement('div'), all = new Map<keyof Flow, HTMLElement>();
   signs.id = 'going'; signs.hidden = true; signs.setAttribute('role', 'list'); signs.setAttribute('aria-label', 'What you are in the middle of');
@@ -27,6 +29,11 @@ export function goingSigns(app: App) {
     el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="full" cx="24" cy="24" r="21" pathLength="100"/></svg>${picture(item, false, true)}<b></b>`;
     all.set(key, el); signs.append(el);
   }
+  // The same star as on the map, over the marked thing once it is close.
+  const star = document.createElement('div');
+  star.id = 'marked'; star.hidden = true; star.setAttribute('aria-hidden', 'true');
+  star.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10L3 -3.6L10 -3L4.8 1.6L6.4 8.6L0 4.8L-6.4 8.6L-4.8 1.6L-10 -3L-3 -3.6Z" fill="#f39ad0" stroke="#1d1830" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke"/></svg>';
+  document.getElementById('hud')!.prepend(star);
   const { marks, mark, pressed } = marking();
   let panel: HTMLElement | null = null;
   return {
@@ -40,6 +47,11 @@ export function goingSigns(app: App) {
       }
       signs.hidden = [...all.values()].every(el => el.hidden);
       mark();
+    },
+    frame() {
+      const { mark: at } = hunt, me = app.game.position;
+      star.hidden = !at || Math.hypot(at.x - me.x, at.z - me.z) > CLOSE;
+      if (at && !star.hidden) app.pin(star, { x: at.x, y: at.of === 'tree' ? 3.1 : 1.5, z: at.z });
     },
     /** The panel for trying it. */
     trial() {
