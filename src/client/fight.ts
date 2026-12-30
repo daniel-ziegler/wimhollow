@@ -19,7 +19,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
-import { meansFull, snapsTo } from '../rules/features/healing';
+import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
 import { elementsOf } from './elements';
 import { Behind } from './behind';
 import { dashOf } from './dash';
@@ -311,6 +311,28 @@ export class Fight {
     if (busy) this.cutShort(this.game.you, now); else this.wish = null;
     return busy;
   }
+  /** Shift stops your attack if it hasn't landed yet, and the same one begins again at once, so none is lost and nobody attacks faster by it. Whatever landed keeps its wait, and a right click under way goes on. Returns whether it stopped one, which the server has to hear (`interrupt` in rules/features/combat.ts). */
+  interrupt(now: number): boolean {
+    const { you } = this.game, last = this.swings.get(you);
+    if (!last || this.isDown || this.flurry || last.move >= WEAPONS[last.weapon].moves.length || !this.busy(you, now)) return false;
+    const { finale = 0, move, weapon } = last, { contact, charges } = moveIn(weapon, move, last.finale, last.flows), kin = kinOf(weapon), blade = bladeOf(weapon, move);
+    const lands = weapon === 'bloom_staff' ? STAFF.pulses.at(-1)!.at : kin === 'willow_bow' || weapon === 'cloud_staff' ? contact : charges ? contact + (blade ? Math.min(0, sweepTime(blade, this.arcOf(last)).from) : 0) : 0;
+    if (msOf(last, now) >= lands) return false;
+    this.cutShort(you, now); this.game.stopPull();
+    this.rests = this.again = now; this.pairs = false;
+    this.kept = finale || move ? { weapon, move: finale ? WEAPONS[weapon].moves.length - 1 : move - 1, finale: finale ? finale - 1 : 0, until: now + Math.max(HERO.dashed, this.chain) } : null;
+    if (!this.channels) { this.wish = now; this.wishes = false; }
+    return true;
+  }
+  /** How fast you were before a Rush that the server hasn't told of yet. */
+  private slower: number | null = null;
+  /** Your Rush begins, so your very next attack is faster. null: it came to nothing. */
+  hasten(times: number | null) {
+    const { you } = this.game, built = this.built.get(you), was = this.slower;
+    if (times === null) { if (built && was !== null) this.built.set(you, { ...built, quick: was }); this.slower = null; return; }
+    const own = built ?? { quick: 1, big: 1, finales: 0, opens: false, giant: 0 };
+    this.slower ??= own.quick; this.built.set(you, { ...own, quick: own.quick * times });
+  }
   /** Whether a press still waits until you are free. */
   get waiting() { return this.wish !== null; }
   private cutShort(who: number, now: number) {
@@ -339,7 +361,7 @@ export class Fight {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('armed' in m) { this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
+    else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
