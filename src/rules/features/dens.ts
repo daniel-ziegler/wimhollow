@@ -309,9 +309,9 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear || den === this.first || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (!LASTING.on || !this.adventure.gear) return this.imps.spawn(at.x, at.z, null, kind, rank);
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time, however many people play. Only the difficulty changes it, and never for the first imps. */
@@ -440,7 +440,7 @@ export class Dens {
       if (people.some(p => far(p, at) < DENS.people) || !this.isGood(at, false) || !this.isLonely(at, true, made) || !this.leads(at, den)) continue;
       let grown = 0;
       for (let n = 0; n < many; n++) {
-        const turn = way + n * Math.PI, imp = this.imps.spawn(at.x + Math.sin(turn) * DENS.beside, at.z + Math.cos(turn) * DENS.beside, null, den.kind) ?? this.imps.spawn(at.x, at.z, null, den.kind);
+        const turn = way + n * Math.PI, imp = this.lives(den, { x: at.x + Math.sin(turn) * DENS.beside, z: at.z + Math.cos(turn) * DENS.beside }, den.kind) ?? this.lives(den, at, den.kind);
         if (imp) { imp.troupe.band = den; imp.home = { x: den.x, z: den.z }; imp.returning = true; grown++; }
       }
       if (!grown || !land.isFree(den.x, den.z)) continue;
