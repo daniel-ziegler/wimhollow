@@ -213,11 +213,11 @@ it('bonuses of eight tags do their part in a fight, and stop once it is over', (
     lay(adventure, you, board);
     const { tags } = buildOf(adventure, you), foes = [0, 1].map(i => spawnFoe(adventure, 'cub', you.x + i - 0.5, you.z + 1.2)!), lost = [0, 0];
     expect(Math.max(tags.fire.count, tags.lightning.count, tags.life.count), id).toBe(8);
-    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + 1.2 }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
+    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + (hits ? 1.2 : 40) }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
     run(6000, true);
     const [a, b] = lost; if (process.env.SHOW) console.log(id, a, b);
     expect(a! > 60 && b! > 60, `${id}: ${a}, ${b}`).toBe(true);
-    // Long after the last hit nothing goes on.
+    // Long after they are gone nothing goes on.
     run(6000, false); const quiet = lost.join(); run(6000, false);
     expect(lost.join(), id).toBe(quiet);
   }

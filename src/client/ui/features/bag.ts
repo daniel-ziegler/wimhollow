@@ -89,8 +89,8 @@ const energyCall = (words: string) => `<span class="call dash-call energy-call">
 const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
 /** The same for fingers, beside the pendant's round button. */
 const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
-/** How near an angry enemy hides the sign over something to put down, in tiles, and how often to look whether it should show, in milliseconds. */
-const ANGRY = 12, LOOKS_EVERY = 250;
+/** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
+const LOOKS_EVERY = 250;
 /** How long each sign over the bar shows, once in this browser, in milliseconds. */
 const CALL_MS = 4000;
 /** How long the tooltip of what you take in hand stays, and in a fight, in milliseconds. */
@@ -355,7 +355,7 @@ export const bag: StartScreen = app => {
   const calling = () => { if (open || hand !== null || waits || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
-  const inFight = () => { const { x, z } = game.position; return fightOf(game).nearest(x, z, ANGRY, true) !== null; };
+  const inFight = () => fightOf(game).inCombat;
   /** How many there are. One that shows something else about itself, such as its water, only says so from two up. */
   const many = (item: ItemId, n: number) => `${overlay(item)}${overlay(item) && n < 2 ? '' : `<b class="count">${n}</b>`}`;
   const dash = dashOf(game);

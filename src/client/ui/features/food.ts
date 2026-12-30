@@ -99,7 +99,7 @@ export const food: StartScreen = app => {
       const item = mine();
       return item && { word: 'Eat', name: ITEMS[item].name, far: BEHIND, at: { x: game.drawnAt.x, y: 1.9, z: game.drawnAt.z }, use: () => eat(item) };
     },
-    press() { const item = fight.fighting(performance.now()) ? null : mine(); if (item) eat(item); return item !== null; },
+    press() { const item = fight.inCombat ? null : mine(); if (item) eat(item); return item !== null; },
     frame(at) {
       keepSure(game);
       if (LED.delete(game)) app.ask('food', { found: true });

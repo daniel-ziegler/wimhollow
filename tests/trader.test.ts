@@ -6,7 +6,7 @@ import { ROUND_MS } from '../src/rules/daytime';
 import { DISHES } from '../src/rules/dishes';
 import { roomOf } from '../src/rules/features/bag';
 import { bookOf } from '../src/rules/features/cooking';
-import { HURT } from '../src/rules/features/combat';
+import { threaten } from '../src/rules/features/in-combat';
 import { traderSpot, WARES } from '../src/rules/features/trader';
 import { WISHES } from '../src/rules/requests';
 import { listItems, SPACES, spacesIn, spacesUsed, stackOf, type Items } from '../src/rules/items';
@@ -33,7 +33,7 @@ it('takes home whoever has the button and stands still for three seconds, and no
   let now = 1e12;
   const { adventure, ada } = beside({}, () => now), { x, z } = ada, go = (on = true) => adventure.receive(ada, { t: 'ask', feature: 'homeward', ask: { go: on } as never });
   const wait = (ms: number) => { for (const end = now + ms; now < end;) { now += 100; FEATURES.homeward.step!(adventure); } }, isHome = () => Math.hypot(ada.x - map.spawn.x, ada.z - map.spawn.z) < 40;
-  const hit = () => { for (const heard of HURT) heard(adventure, ada); };
+  const hit = () => threaten(adventure, ada);
   go(); wait(7000); expect(isHome()).toBe(false);
   adventure.give(ada, { homeward_button: 1 });
   go(); wait(1500); go(false); wait(4000); expect(isHome()).toBe(false);

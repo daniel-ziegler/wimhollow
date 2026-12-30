@@ -49,8 +49,6 @@ export const BONUS = {
   /** What these change about their element's stacks, see Bend in elementals.ts. */
   wind: { mixes: 0.25, stacks: 0.4, more: 0.75 }, shadow: { stronger: 0.25, stacks: 0.4, more: 0.6 }, radiance: { further: 0.2, stacks: 0.4, more: 0.6 },
   life: { steals: 0.05, blooms: { health: 12, damage: 14, reach: 2.6 }, garden: { every: 1000, heals: 2, damage: 6, reach: 3.5 } },
-  /** A fight lasts this long after the last hit, on either side. */
-  fight: 4000,
 } as const;
 /** How many of one tag a board has. from: the pieces that count, by their places in board.pieces. much: how many times as strong its bonuses are, from the Efficacy of the patches that count: the average of all that count. */
 export interface Tagged { count: number; from: readonly number[]; much: number }

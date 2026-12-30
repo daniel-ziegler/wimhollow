@@ -5,7 +5,8 @@ import type { Player } from '../world';
 import { far } from '../numbers';
 import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
 import { isRiding } from './canoe';
-import { healsAt, isDown, keepSafe, mindsIn } from './combat';
+import { isDown, keepSafe, mindsIn } from './combat';
+import { inCombat } from './in-combat';
 import type { Feature } from './feature';
 import { isOnOwn } from './guide-steps';
 import { isMistCleared } from './mist';
@@ -19,8 +20,6 @@ export interface Travels { who: number; now: 'leaves' | 'arrives' }
 
 /** In tiles: from how near people know one, how far from a boss people are in its fight, and how far around its place one looks for room. */
 const NEAR = 6, FIGHTS = 20, ROOM = 14;
-/** Someone who was hurt or swung at something is in a fight until their health comes back again, which is 6 seconds. In milliseconds: at rest it comes back this often. */
-const RESTS = 1000;
 /** How long they take to dissolve, and to come together again, in milliseconds. They can't walk meanwhile. */
 export const DISSOLVES = 1100, RETURNS = 1100;
 /** Nothing hurts them so long after they arrive, in milliseconds. */
@@ -87,13 +86,11 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   bought.add(id); lit.add(id);
   save(adventure, player, id);
 }
-/** Whether they are in a fight, which nobody leaves this way. */
-const fights = (adventure: Adventure, player: Player) => healsAt(adventure, player) - adventure.now > RESTS || mindsIn(adventure).some(boss => far(boss, player) < FIGHTS);
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) {
   const { going } = worldOf(adventure);
   if (going.has(player) || !placeOf(adventure, id) || !canGo(mineOf(adventure, player), id) || isDown(adventure, player)) return;
-  if (isRiding(adventure, player) || fights(adventure, player)) {
+  if (isRiding(adventure, player) || inCombat(adventure, player)) {
     adventure.news('waystones', { stays: true } satisfies WaystoneNews, player);
     adventure.say(player, isRiding(adventure, player) ? 'Not while you are in the canoe.' : 'Not in the middle of a fight.');
     return;

@@ -10,6 +10,7 @@ import { buildOf, type SlotBuild } from './build';
 import { STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
+import { COMBAT, endCombat, inCombat, tellCombat, threaten, watch } from './in-combat';
 import { harmIn } from './difficulty';
 import { dropsFor } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
@@ -194,8 +195,8 @@ export const HERO = {
   health: FIRST_HEALTH,
   /** After being hurt, nothing can hurt you again for `safe`. */
   safe: 300, knock: 0.6,
-  /** Out of a fight for `rest`, you get `heals` of your greatest health back every `heal`. */
-  rest: 6000, heal: 1000, heals: 0.02,
+  /** Out of combat (in-combat.ts), and `rest` after you last lost health, you get `heals` of your greatest health back every `heal`. */
+  rest: COMBAT.lasts, heal: 1000, heals: 0.02,
   /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: FALLS, safeAwake: REVIVE.land * 1000 + CALM,
@@ -204,8 +205,6 @@ export const HERO = {
 } as const;
 /** The Bluebell: how far a friend may be, in tiles, and what all Bluebells around someone come to at most. */
 export const SHELTER = { reach: 4, most: 0.3 } as const;
-/** A boss that fights within so many tiles keeps people from resting. */
-const BOSS_NEAR = 16;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
@@ -338,8 +337,8 @@ class Fight {
       (p, seen) => { const { blow } = this.hero(p); return !!blow && !blow.run && blow.seen <= seen && blow.at - adventure.now < STRIKES; });
   }
 
-  /** They swing at or hit something, so they don't rest for a while. */
-  private fights(hero: Hero) { const { now } = this.adventure; hero.fought = now; hero.healAt = Math.max(hero.healAt, now + HERO.rest); }
+  /** They swing at or hit something. That alone is no fight, see in-combat.ts. */
+  private fights(hero: Hero) { hero.fought = this.adventure.now; }
   /** Which way someone looks. */
   private looks(p: Player): number { const { look, free, cut } = this.hero(p); return look && !cut && (p.face === null ? Math.hypot(p.x - look.x, p.z - look.z) < 0.1 : this.adventure.now < free) ? look.dir : p.facing; }
 
@@ -379,7 +378,7 @@ class Fight {
     const hero = this.hero(player);
     hero.alone = false; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
-    this.tell(player);
+    this.tell(player); tellCombat(this.adventure, player);
   }
 
   /** Tells what someone fights with, and what their board makes of it. */
@@ -394,6 +393,7 @@ class Fight {
     this.imps.look();
     this.dens.step();
     this.imps.step();
+    watch(adventure, this.imps.all.values(), this.foes);
     for (const player of adventure.players.values()) this.look(player);
     if (this.steps % SHARE_EVERY === 0) this.share();
   }
@@ -409,6 +409,7 @@ class Fight {
       if (now < hero.downUntil) return;
       const start = wakesAt(adventure, player);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.bites = []; hero.waits = null;
+      endCombat(adventure, player);
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
       return;
@@ -428,21 +429,15 @@ class Fight {
     if (next && now >= next.at && !hero.blow) { hero.flurry.shift(); this.stab(player, next); }
     for (const bite of hero.bites) if (--bite.steps <= 0) this.bite(player, hero, bite);
     hero.bites = hero.bites.filter(b => b.steps > 0);
-    if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || this.hunted(player)))) hero.mendAt = now + HERO.mend;
-    else if (now >= hero.healAt) {
+    const fights = inCombat(adventure, player);
+    if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
+    else if (now >= hero.healAt && !fights) {
       hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;
       this.tell(player);
     }
-  }
-
-  /** Whether an enemy is after them, or a boss fights near them. Nobody rests then, also while they only dodge. */
-  hunted(player: Player): boolean {
-    for (const imp of this.imps.all.values()) if (imp.target === player.id && !imp.returning && imp.state !== 'dead' && imp.state !== 'sprout') return true;
-    for (const { mind, x, z } of this.foes) if (mind?.fights && Math.hypot(x - player.x, z - player.z) < BOSS_NEAR) return true;
-    return false;
   }
 
   private bite(player: Player, hero: Hero, bite: Hero['bites'][number]) {
@@ -454,6 +449,7 @@ class Fight {
   hurt(player: Player, damage: number, dir: number, push: number, foe?: number, waited = false): boolean {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil || player.dodge || now < hero.safeUntil || hero.waits) return false;
+    threaten(adventure, player);
     if (foe !== undefined && adventure.gear) {
       const held = now < hero.free && !hero.cut ? null : stops(adventure, player, this.looks(player), dir, buildOf(adventure, player).slots[shieldSlot(wornBy(adventure, player)) ?? 'offhand']?.quicker ?? 1);
       const paid = held && PAYS.every(pays => pays(adventure, player)) ? held : null;
@@ -504,10 +500,11 @@ class Fight {
     return guards || guarded ? round(damage * (1 - Math.min(SHELTER.most, guards)) * (1 - guarded)) : damage;
   }
 
-  /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. */
-  drain(player: Player, damage: number) {
+  /** Takes health without a blow, like poison: it pushes nobody, stops no swing, and being hurt a moment ago is no help. own: they pay with it themselves, so no enemy did it. */
+  drain(player: Player, damage: number, own = false) {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (hero.downUntil) return;
+    if (!own) threaten(adventure, player);
     hero.health = Math.max(0, hero.health - this.sheltered(player, damage)); hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
@@ -518,7 +515,7 @@ class Fight {
   /** Up again on the spot and whole, without Wim. */
   standUp(player: Player) {
     const { now } = this.adventure, hero = this.hero(player);
-    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = []; hero.waits = null;
+    hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = []; hero.waits = null; endCombat(this.adventure, player);
     this.tell(player);
   }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
@@ -892,7 +889,7 @@ export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure
 /** Takes health from someone and pushes them `push` tiles towards `dir`. Returns false if they are safe just now. foe: the enemy's number, if a shield can stop it. */
 export const hurtPlayer = (adventure: Adventure, player: Player, damage: number, dir: number, push: number = HERO.knock, foe?: number) => fightIn(adventure).hurt(player, damage, dir, push, foe);
 /** Takes health bit by bit, like poison. */
-export const drainPlayer = (adventure: Adventure, player: Player, damage: number) => { fightIn(adventure).drain(player, damage); };
+export const drainPlayer = (adventure: Adventure, player: Player, damage: number, own = false) => { fightIn(adventure).drain(player, damage, own); };
 /** Not while someone is knocked out, or has only just woken up. */
 export const canBeHurt = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player) && !player.dodge;
 /** Keeps someone from harm for so many milliseconds from now, such as while a screen covers the world. */
@@ -903,8 +900,6 @@ export const growHealth = (adventure: Adventure, player: Player, hearts = 1) => 
 /** Whether enemies go for them: not while they are down, or for a moment after waking up. */
 export const canFight = (adventure: Adventure, player: Player): boolean => fightIn(adventure).canFight(player);
 export const isDown = (adventure: Adventure, player: Player): boolean => fightIn(adventure).hero(player).downUntil > 0;
-/** When someone starts to heal. Every blow, given or taken, puts it off by HERO.rest. */
-export const healsAt = (adventure: Adventure, player: Player): number => fightIn(adventure).hero(player).healAt;
 /** When the punch that someone is in ends. It moves on with every new one. */
 /** How much more their weapon does right now, because it is a finale: for what isn't a blow, such as an arrow. */
 export const grandOf = (adventure: Adventure, player: Player): { finale: number; power: number; reach: number } => { const hero = fightIn(adventure).hero(player), finale = hero.move < 0 ? 0 : hero.finale; return { finale, power: finalePower(finale, buildOf(adventure, player).slots.weapon?.grander), reach: finaleReach(finale) }; };

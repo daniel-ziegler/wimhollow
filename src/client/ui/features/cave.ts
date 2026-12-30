@@ -24,7 +24,7 @@ function one(app: App, at: Old) {
     look(now: number, state: ThingState | undefined) {
       const cave = hasCave(state) ? caveIn(state) : 0, open = cave >= CAVE.open;
       notes(door, open, now); notes(reads, cave >= CAVE.whirls, now); notes(garden, state?.gone === true, now); notes(wakes, state !== undefined && isUp(state), now); notes(solved, state?.solved === true, now);
-      const { x, z } = game.position, far = Math.hypot(x - at.x, z - at.z), close = far < NEAR && !fightOf(game).fighting(now);
+      const { x, z } = game.position, far = Math.hypot(x - at.x, z - at.z), close = far < NEAR && !fightOf(game).inCombat;
       sounds.frame(state, far);
       return open && game.me && isInside(at, { x, z }) ? during(reads, WHIRLS, now) ? { ...fromCave(at, 0, -1.15), wide: 6.6, deep: 6 } : { ...fromCave(at, 0, -0.7), wide: 9, deep: 8.2 }
         : close && during(door, DOOR, now) ? { ...fromCave(at, 0, 0.3), wide: 11.5, deep: 9.5 }
