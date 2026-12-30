@@ -5,7 +5,7 @@ import { clamp } from '../../../rules/numbers';
 import type { Element } from '../../pack/look';
 import { tuned } from '../../tune';
 
-export const KINDLE = tuned('fire_patch', 'Plants that fire goes through', { light: 1, through: 1, lasts: 420, scorched: 0.75, heals: 3200, around: 1.1 }, {
+export const KINDLE = tuned('fire_patch', 'Plants that fire goes through', { light: 1, through: 1, lasts: 420, scorched: 0.75, heals: 2400, around: 1.1 }, {
   light: ['How brightly they glow', 0, 2.5], through: ['How far fire shows through them', 0, 1], lasts: ['How long they glow, ms', 80, 2500], scorched: ['How far they are scorched', 0, 1], heals: ['How long they stay scorched, ms', 0, 12000], around: ['How far past the blade, in tiles', 0, 2],
 });
 /** The sliders as the shaders get them: the light, how far things show through, and how far they are scorched. */
