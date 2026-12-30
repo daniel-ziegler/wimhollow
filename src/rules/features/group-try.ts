@@ -2,7 +2,7 @@
 export const GROUPS: readonly { readonly name: string; /** What makes it hard. */ readonly says: string; readonly fight: string }[] = [
   { name: 'One Champion alone', says: 'It stands still and never falls. Good for what builds up on one enemy.', fight: 'cub.champion,still' },
   { name: 'Honey and imps', says: 'The honey slows you, and the imps pounce while you are stuck.', fight: 'hive*2,imp*3' },
-  { name: 'Healer and imps', says: 'It mends whoever is hurt the most. Hit it while its staff is up, or get it first.', fight: 'mender,imp*3' },
+  { name: 'Healer and imps', says: 'It mends whoever is hurt the most, nearly all the time, and all at once when several are hurt. Get it first.', fight: 'mender,imp*3' },
   { name: 'Drizzlepot in the Meadow', says: 'Its pool mends and strengthens whoever stands in it. Stop it while it pours, or draw them out.', fight: 'drizzlepot,cub*2,imp*2' },
   { name: 'Sipcap in the Hollow', says: 'It ties you to it and drinks for its friends. Swing at the thread, or walk away.', fight: 'sipcap,whirl*2,imp*2' },
   { name: 'Coddlehen on the Mountain', says: 'She puts whoever is hurt into an egg. Break it before it hatches.', fight: 'coddlehen,fleecer,imp*2' },

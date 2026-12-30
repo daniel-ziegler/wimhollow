@@ -25,6 +25,7 @@ import { ImpFigure, slashStrip } from './imp';
 import type { Hand } from './throws';
 import { grumpeakStrip, GrumpeakFigure } from './grumpeak-figure';
 import { BlarebellFigure } from './blarebell-figure';
+import { MenderFigure } from './mender-figure';
 import { MoletainFigure } from './moletain-figure';
 import { OompawFigure } from './oompaw-figure';
 import type { StripLook } from './strip';
@@ -62,7 +63,7 @@ function jumpStrip(imp: SeenImp): Strip {
 export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; tall: number; tallNow?(imp: SeenImp): number; /** One touch is enough for it as it is now, so it has no health bar. */ frail?(imp: SeenImp): boolean; lane: boolean | ((imp: SeenImp) => Strip | null); fluff: readonly number[] }>> = {
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
-  mender: { make: () => new ImpFigure(false, true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.mender.colors },
+  mender: { make: () => (REMADE.on ? new MenderFigure() : new ImpFigure(false, true)), wide: 0.42, tall: 1.3, tallNow: () => (REMADE.on ? 2.05 : 1.3), lane: false, fluff: BODIES.mender.colors },
   drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
   sipcap: { make: () => new SipcapFigure(), wide: 0.6, tall: 1.45, lane: false, fluff: BODIES.sipcap.colors },
   coddlehen: { make: () => new CoddlehenFigure(), wide: 0.5, tall: 1.5, lane: false, fluff: BODIES.coddlehen.colors },
