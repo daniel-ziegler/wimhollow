@@ -23,9 +23,11 @@ export function slabPictures(bare = false) {
 
 /** Needs the paint's TURF. */
 export const SLABS = /* glsl */`uniform sampler2D uSlabs, uSlabIds;
+/** The middle of the last stone asked for. */
+vec2 slabMiddle = vec2(0.);
 /** The stone at a place, its color already multiplied by how much it covers. Its shadow is black that covers a part. */
 vec4 slab(vec2 p) {
   vec2 uv = p/${PERIOD.toFixed(2)}; vec4 stone = texture(uSlabs, uv); vec3 id = texture(uSlabIds, uv).rgb;
   // The path passes a stone's middle, not the spot, so none is cut. Some reach further out than others.
-  vec2 middle = p + (fract(id.rg*255./256. - uv + .5) - .5)*${PERIOD.toFixed(2)};
-  return stone*step(.84 - .68*id.b, stony(middle)); }`;
+  slabMiddle = p + (fract(id.rg*255./256. - uv + .5) - .5)*${PERIOD.toFixed(2)};
+  return stone*step(.84 - .68*id.b, stony(slabMiddle)); }`;
