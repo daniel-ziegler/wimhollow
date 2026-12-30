@@ -36,6 +36,13 @@ const EVEN = 1.1, EVEN_MOST = 36;
 /** Over how many tiles it runs out to a point where it begins or stops. */
 const RUNS_OUT = 0.6; // Three times as many for the oldest, so that a trail that hangs alone in the air has a soft end.
 
+/** A blow is one smooth curve only while the blade is quick. As it slows down the arm draws it in and the wrist turns, so its way gets a corner. Fire gets less from the first of these parts of the blow's highest speed on, and at the second the arc is over, until the next blow. */
+const SLOWS = 0.6, OVER = 0.4;
+/** A blade that a hit holds up for less than this, in milliseconds, and that then goes on the same way, is still in the same blow, so its arc isn't cut in two. */
+const HELD_UP = 110;
+/** How much sooner the arc goes out once it is over, for each millisecond since then, so that it doesn't hang in the air long after the blade has left it. */
+const LETS_GO = 0.25;
+
 /** How long a piece away from the blade has to be to go on burning, in tiles, and from which part of its time on nothing is seen of it. */
 const SCRAP = 0.8, GONE = 0.62;
 
@@ -62,7 +69,7 @@ void main() {
 export const BLAZE_SHADER = { vertex: VERTEX, fragment: FIRE };
 
 /** Where the weapon was at one moment. All but `ms` and `strong` in tiles in the world. */
-interface Moment { ms: number; strong: number; along: number; /** How far the blade has turned in this swing, in radians, where a slow part counts less, and when the swing began. */ since: number; began: number; /** How much of its time is over, and how strong it can still be. Neither ever goes back, or fire that has gone out would flash up again. */ old: number; most: number; pivot: THREE.Vector3; /** How fast the tip and the lower end go, in tiles a millisecond. */ goes: THREE.Vector3; goesLow: THREE.Vector3; /** From the pivot to where the fire begins, and to the tip. */ low: THREE.Vector3; tip: THREE.Vector3 }
+interface Moment { ms: number; strong: number; along: number; /** How far the blade has turned in this swing, in radians, where a slow part counts less, and when the swing began. */ since: number; began: number; /** The highest speed of this blow so far, in tiles a second, how much of its fire is still allowed, and the slowest that the blade has been since the arc was over. */ peak: number; may: number; least: number; /** When the arc was over, and how far the blade went on while its clock stood still, in tiles. */ ended: number; extra: number; /** How strong it would be without that, and how well the weapon burnt. */ whole: number; much: number; /** How much of its time is over, and how strong it can still be. Neither ever goes back, or fire that has gone out would flash up again. */ old: number; most: number; pivot: THREE.Vector3; /** How fast the tip and the lower end go, in tiles a millisecond. */ goes: THREE.Vector3; goesLow: THREE.Vector3; /** From the pivot to where the fire begins, and to the tip. */ low: THREE.Vector3; tip: THREE.Vector3 }
 const STEPS = 200, MOST = 400, low = new THREE.Vector3(), tip = new THREE.Vector3(), pivot = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), turn = new THREE.Quaternion(), none = new THREE.Quaternion(), part = new THREE.Quaternion();
 /** Between two pictures a fast blade goes a quarter turn, and it went around the body and not straight. */
 function around(from: THREE.Vector3, to: THREE.Vector3, t: number, out: THREE.Vector3) {
@@ -116,22 +123,32 @@ export class Blaze {
     const was = all.at(-1);
     if (was) { a.subVectors(body, was.pivot).multiplyScalar(was.strong > 0.05 ? 1 : RIDES); for (const m of all) m.pivot.add(a); }
     if (!was || ms > was.ms) {
-      const next: Moment = { ms, strong: 0, along: 0, since: 0, began: ms, old: 0, most: 1, goes: new THREE.Vector3(), goesLow: new THREE.Vector3(), pivot: body.clone(), low: from.clone().sub(body), tip: to.clone().sub(body) };
+      const next: Moment = { ms, strong: 0, along: 0, since: 0, began: ms, peak: 0, may: 1, least: 0, ended: 0, extra: 0, whole: 0, much, old: 0, most: 1, goes: new THREE.Vector3(), goesLow: new THREE.Vector3(), pivot: body.clone(), low: from.clone().sub(body), tip: to.clone().sub(body) };
       if (was) {
-        const far = was.tip.angleTo(next.tip) * (was.tip.length() + next.tip.length()) / 2 + Math.abs(was.tip.length() - next.tip.length()), fast = far / (ms - was.ms) * 1000;
+        const far = was.tip.angleTo(next.tip) * (was.tip.length() + next.tip.length()) / 2 + Math.abs(was.tip.length() - next.tip.length()) + was.extra, fast = far / (ms - was.ms) * 1000;
         const ms1 = ms - was.ms; next.goes.subVectors(next.tip, was.tip).divideScalar(ms1).lerp(was.goes, 0.35); next.goesLow.subVectors(next.low, was.low).divideScalar(ms1).lerp(was.goesLow, 0.35);
-        next.along = was.along + far; next.strong = much * how.strong * clamp((fast - BLAZE.slow) / Math.max(1, BLAZE.fast - BLAZE.slow));
+        // Once the arc is over, only a blade that sets off again begins another. Until then nothing it does on its way back leaves fire.
+        const burnt = was.much > 0.05, over = burnt && was.may === 0, least = over ? Math.min(was.least, fast) : 0, again = over && fast > Math.max(BLAZE.slow, least * 1.6);
+        next.peak = again || !burnt ? fast : Math.max(was.peak, fast); // Drawing back can be faster than the blow, but it leaves no fire.
+        next.least = again ? 0 : over ? least : fast;
+        next.may = again || next.peak < BLAZE.slow ? 1 : over ? 0 : Math.min(burnt ? was.may : 1, clamp((fast / next.peak - OVER) / (SLOWS - OVER)));
+        next.ended = next.may > 0 ? 0 : was.ended || ms;
+        next.along = was.along + far; next.whole = much * how.strong * clamp((fast - BLAZE.slow) / Math.max(1, BLAZE.fast - BLAZE.slow)); next.strong = next.whole * next.may;
+        if (again && ms - was.ended < HELD_UP) {
+          const before = all.findLast(m => m.may > 0)!; // The last one before it was held up.
+          if (before.goes.angleTo(next.goes) < 1) { next.peak = before.peak; for (let i = all.length - 1; i >= 0 && all[i]!.may < 1; i--) { const m = all[i]!; m.may = m.most = 1; m.ended = 0; m.strong = Math.max(m.strong, Math.min(before.strong, next.whole)); m.since = before.since; m.began = before.began; } was.strong = Math.max(was.strong, 0.06); }
+        }
         if (was.strong > 0.05 && next.goes.dot(was.goes) >= 0) { next.since = was.since + was.tip.angleTo(next.tip) * next.strong; next.began = was.began; } // Drawing back is not yet the swing.
       }
       all.push(next);
-    } else if (ms === was.ms) { was.pivot.copy(body); was.low.copy(from).sub(body); was.tip.copy(to).sub(body); } // The clock of a blow stops at a hit, while the blade goes on for one more picture. Without this the trail would come loose from it.
+    } else if (ms === was.ms) { was.extra += was.tip.angleTo(a.copy(to).sub(body)) * was.tip.length(); was.pivot.copy(body); was.low.copy(from).sub(body); was.tip.copy(to).sub(body); } // The clock of a blow stops at a hit, while the blade goes on for one more picture. Without this the trail would come loose from it.
     while (all.length > MOST || (all.length > 2 && all[1]!.ms < ms - lasts)) all.shift();
     const newest = all.at(-1)!; this.mesh.visible = all.length > 1 && all.some(m => m.strong > 0.01);
     if (!this.mesh.visible) { if (newest.along > 100) all.length = 0; return 0; }
-    const latest = all.findLast(m => m.strong > 0.05), swing = latest?.began ?? ms, far = latest?.since ?? 0, oldOf = (age: number) => Math.min(1, age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out), long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
+    const latest = all.findLast(m => m.strong > 0.05), swing = latest?.began ?? ms, ended = newest.ended ? (ms - newest.ended) * LETS_GO : 0, far = latest?.since ?? 0, oldOf = (age: number) => Math.min(1, age < full ? FULL * age / full : FULL + (1 - FULL) * (age - full) / out), long = newest.low.distanceTo(newest.tip), first = Math.max(all[0]!.ms, ms - lasts), lick = licks * 1.45 + 0.02; let k = 0;
     for (const m of all) {
       const age = ms - m.ms, x = m.since / LONGEST, hurry = m.began < swing ? (ms - swing) * HURRIES : Math.max(0, far - m.since - BEHIND) * SOONER;
-      m.old = Math.max(m.old, oldOf(age / ((0.5 + 0.5 * Math.min(1, m.since)) * (1 + BLAZE.order * x * Math.exp(1 - x))) + hurry));
+      m.old = Math.max(m.old, oldOf(age / ((0.5 + 0.5 * Math.min(1, m.since)) * (1 + BLAZE.order * x * Math.exp(1 - x))) + hurry + ended));
     }
     // How far each step is into the time and the way of the blade.
     const { times, tips, lows } = this, start = all[0]!.ms >= first || all.length < 2 ? all[0]!.along : all[0]!.along + (all[1]!.along - all[0]!.along) * clamp((first - all[0]!.ms) / (all[1]!.ms - all[0]!.ms)), whole = newest.along - start, byWay = whole > 0.01 ? BY_WAY : 0;
