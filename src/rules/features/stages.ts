@@ -214,6 +214,8 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   noFirstBench(adventure, player);
   if (at(all.step) > at('tablet')) giveGoals(adventure, player);
 
+  // The start calms down once the Seamantis was beaten (gathering-more.ts).
+  if (won('seamantis')) adventure.remember(backAt('seamantis'), 0);
   // Whoever is just beaten is back after a few minutes, as in the game. The rules would put them there at their first step.
   if (stage.just) adventure.remember(backAt(stage.beats as BossKind), adventure.now + 5 * 60_000);
   // The rules have to see the first trail before it ends, or they put up no shrines.
