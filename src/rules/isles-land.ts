@@ -182,6 +182,8 @@ export const wayOf = (right: number, up: number) => Math.atan2(0.743 * right - 0
 /** The island in whose square a place is, or null out at sea. */
 export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 || x >= SIZE ? null : SQUARES[Math.floor(z / CELL) * ROW + Math.floor(x / CELL)] ?? null);
 /** How far up the screen a place of an island is. */
+/** Where the middle of a camp's boardwalks is, which are one thing (client/view/features/decks.ts). */
+export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
 const localOf = (id: IsleId, x: number, z: number): At => { const m = middleOf(id), dx = x - m.x, dz = z - m.z; return [0.743 * dx - 0.669 * dz, -0.669 * dx - 0.743 * dz]; };
 
@@ -212,9 +214,12 @@ export function islesLand(): WorldMap {
     const [r, u] = localOf(id, x, z);
     return Math.max(0, Math.min(1, (darkness[2] - Math.hypot(r - darkness[0], u - darkness[1])) / 1.5));
   };
-  /** Whether somebody stands on planks there. */
-  const onBoards = (x: number, z: number) => { const id = isleAt(x, z), boards = id && GROUNDS[id].boards; if (!boards) return false; const [r, u] = localOf(id, x, z); return boards.some(b => away(r, u, [b[0], b[1]], [b[2], b[3]]) < 1.15); };
-  const decks = ISLE_IDS.flatMap(id => (GROUNDS[id].boards ?? []).flatMap(([a, b, r, u]) => { const parts = Math.ceil(Math.hypot(r - a, u - b) / 0.9); return Array.from({ length: parts + 1 }, (_, n): Deck => ({ ...onIsle(id, [a + (r - a) * n / parts, b + (u - b) * n / parts]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); }));
+  /** Whether somebody stands on planks there. Past the end of one there is only something where it goes on, on land or on another one. */
+  const onBoards = (x: number, z: number) => { const id = isleAt(x, z), boards = id && GROUNDS[id].boards; if (!boards) return false; const [r, u] = localOf(id, x, z); const near = boards.filter(b => away(r, u, [b[0], b[1]], [b[2], b[3]]) < 1.15), past = ([a, b, c, d]: (typeof boards)[number]) => { const t = ((r - a) * (c - a) + (u - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2); return t < 0 || t > 1; };
+    return near.length > 1 || near.some(b => !past(b)) || (near.length > 0 && shore(x, z) > -1.6); };
+  /** So far from the ends of the planks, or the foam around these shows past them. */
+  const DECK_IN = 1.3;
+  const decks = ISLE_IDS.flatMap(id => (GROUNDS[id].boards ?? []).flatMap(([a, b, r, u]) => { const long = Math.hypot(r - a, u - b), parts = Math.ceil((long - 2 * DECK_IN) / 0.9), at = (n: number) => (DECK_IN + (long - 2 * DECK_IN) * n / parts) / long; return Array.from({ length: parts + 1 }, (_, n): Deck => ({ ...onIsle(id, [a + (r - a) * at(n), b + (u - b) * at(n)]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); }));
   const tiles = Array.from({ length: SIZE * SIZE }, (_, i): Tile => { const x = (i % SIZE) + 0.5, z = Math.floor(i / SIZE) + 0.5; return shore(x, z) < -0.1 && !onBoards(x, z) ? 'water' : 'grass'; });
   /** Each rim, as far as there is land above and below it. */
   const rimsOf = (id: IsleId) => (GROUNDS[id].rims ?? []).map(rim => {
