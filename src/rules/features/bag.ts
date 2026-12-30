@@ -1,6 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
+import { freeSlot, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, inSlotOf, NO_SLOTS, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
 import { INTRO_KEEPS, KNOWN } from '../teaches';
@@ -139,12 +139,29 @@ function intoBar(adventure: Adventure, player: Player, kept: Packed, item: ItemI
   const at = stacksIn(items, slots, item).filter(stack => stack.slot !== null), stack = at.find(({ started }) => started) ?? at.at(-1);
   return stack ? { slots, slot: stack.slot! } : null;
 }
+/** What always goes into the bar when someone gets it, also into a full one. Becca asked for that, because people have to put the canoe on the river to go on. */
+const alwaysInBar = (item: ItemId) => item === 'canoe';
+/**
+ * The bar with one of those in it: in a free slot, or else in the last one that isn't in hand. What was there goes into the bag, also into a full one,
+ * which then has one stack more than it has spaces. Nothing new fits until that is gone (roomFor), and as soon as a slot is free, it lies there (settle).
+ */
+function makeSlot(bag: Readonly<Items>, slots: Slots, item: ItemId, hand: number | null | undefined): Slots {
+  if (slots.bar.includes(item)) return slots;
+  const free = freeSlot(bag, slots.bar), slot = free >= 0 ? free : hand === SLOTS - 1 ? SLOTS - 2 : SLOTS - 1;
+  return rearrange(bag, without(bag, slots, slot), item, slot) ?? slots;
+}
+/** Puts one of those into their bar at once, for someone who leaves with it. */
+export function intoBarNow(adventure: Adventure, player: Player, item: ItemId) {
+  const kept = read(adventure, player) ?? NOTHING_YET(adventure), slots = makeSlot(adventure.bag(player), kept, item, handSlots.get(player));
+  if (slots !== kept) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part });
+}
 /** Someone crafted this, so it is in their hand: from its slot in the bar, or from the slot for what is new while the bar is full. What has a place of its own goes there at once. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
-  const kept = read(adventure, player) ?? NOTHING_YET(adventure);
+  let kept = read(adventure, player) ?? NOTHING_YET(adventure);
   // Nobody has to gather for it any more.
   const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
   if (hasPlace(adventure.gear, item) || isKeepsake(item)) { write(adventure, player, { ...kept, chosen }); return; }
+  if (alwaysInBar(item)) kept = { ...kept, ...makeSlot(adventure.bag(player), kept, item, handSlots.get(player)) };
   const found = intoBar(adventure, player, kept, item);
   if (found) {
     seen.set(player, adventure.bag(player));
@@ -163,7 +180,7 @@ export function justFound(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
   // The first seed is shown big instead.
   if (seen.get(player)?.[item] || kept.bar.includes(item) || kept.bar.includes(null) || !fills(adventure.gear, kept.placed)(item) || (item === 'gem_seed' && !kept.placed.includes(item))) return;
-  if (kept.fresh && (kept.crafted || handSlots.get(player) === FRESH)) return;
+  if (alwaysInBar(item) || (kept.fresh && (kept.crafted || handSlots.get(player) === FRESH))) return;
   write(adventure, player, { ...(kept.fresh === item ? kept : putAway(adventure, player, kept)), fresh: item, until: adventure.now + FOUND_MS, crafted: false });
 }
 
@@ -199,7 +216,9 @@ export const bag: Feature = {
       const held = hands.get(player);
       if (held && !items[held]) hold(adventure, player, null);
       const added = listItems(items).map(([item]) => item).filter(item => !before[item]);
-      const kept = read(adventure, player) ?? NOTHING_YET(adventure), slots = settle(items, kept, before, item => item !== kept.fresh && fills(adventure.gear, kept.placed)(item), handSlots.get(player));
+      const kept = read(adventure, player) ?? NOTHING_YET(adventure);
+      let slots = settle(items, kept, before, item => item !== kept.fresh && fills(adventure.gear, kept.placed)(item), handSlots.get(player));
+      for (const [item, count] of listItems(items)) if (alwaysInBar(item) && count > (before[item] ?? 0)) slots = makeSlot(items, slots, item, handSlots.get(player));
       if (slots !== kept || (kept.fresh && !items[kept.fresh])) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part });
       // Until they plant one, a seed they pick up is shown big, with what to do with it.
       if (added.includes('gem_seed') && !kept.placed.includes('gem_seed')) adventure.news('bag', { got: 'gem_seed', soon: true }, player);
@@ -213,7 +232,9 @@ export const bag: Feature = {
       if (item !== null && !kept.bar.includes(item) && !holds(adventure.bag(player), { [item]: 1 })) return;
       const next = rearrange(adventure.bag(player), kept, item, slot, { swap: swap === true, from: typeof from === 'number' ? from : null, started: started === true });
       if (!next) adventure.say(player, NO_ROOM);
-      write(adventure, player, { ...kept, ...next, fresh: next && item !== null && item === kept.fresh ? null : kept.fresh });
+      // What the canoe pushed into a full bag takes the slot that is free now, or the bag would keep one space too many.
+      const slots = next && settle(adventure.bag(player), next, adventure.bag(player), () => false);
+      write(adventure, player, { ...kept, ...slots, fresh: next && item !== null && item === kept.fresh ? null : kept.fresh });
     } else if (slot === FRESH && item === null) {
       write(adventure, player, { ...kept, fresh: null });
     }

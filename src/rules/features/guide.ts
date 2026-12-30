@@ -178,9 +178,11 @@ function keepUp(adventure: Adventure, player: Player) {
   if (reached('boots') && !reached('sew') && !adventure.bag(player).leather_boots) spare(adventure, player, 'soft_fur');
   // The first gem seed that they see. None lie around until the trail is over (gathering.ts).
   if ((reached('seed') || hasPut(adventure, player, 'planter')) && !isArmed) handOver(adventure, player, 'seed', { gem_seed: 1 });
+  // Gem seeds don't come back in the wild, and a sword takes gem fruit. So whoever lost theirs before a gem plant stands gets another.
+  if (adventure.recall(`guide:seed:${adventure.key(player)}`) && !isArmed && !hasWeapon(adventure, player) && (!hasPut(adventure, player, 'gem_seed') || !adventure.thingsOf('planter').some(t => cropOf(t) === 'gem'))) spare(adventure, player, 'gem_seed');
 }
 /** When someone last got a spare of each, and how long until they can get the next. */
-const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>() }, SPARE_MS = 30_000;
+const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>(), gem_seed: new WeakMap<Player, number>() }, SPARE_MS = 30_000;
 /** Gives someone one of these if they have none. */
 function spare(adventure: Adventure, player: Player, item: keyof typeof spared) {
   if (adventure.bag(player)[item] || adventure.now - (spared[item].get(player) ?? 0) <= SPARE_MS) return;

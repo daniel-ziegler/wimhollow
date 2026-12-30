@@ -7,6 +7,7 @@ import { can, stepOf } from '../station';
 import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
+import { knowsCooking } from './cook-stage';
 import { luckOf, madeDish } from './cooking';
 import type { Feature } from './feature';
 
@@ -49,6 +50,7 @@ export const slicing: Feature = {
   left: giveBack,
   /** { open } goes to the board. { begin } puts three berries on its board. { done } says that they are chopped, and whether it went well. { stop } takes them back. */
   ask(adventure, player, { open, begin: id, done, stop }) {
+    if (!knowsCooking(adventure, player)) return;
     const at = (what: unknown) => { const thing = typeof what === 'number' ? adventure.things.get(what) : undefined; return hasBoard(thing) ? thing : undefined; };
     const over = at(open), table = at(id), round = roundsIn(adventure).get(player);
     if (over && near(over, player)) adventure.news('slicing', { open: over.id } satisfies SlicingNews, player);

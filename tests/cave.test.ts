@@ -11,6 +11,8 @@ import type { Thing, ThingState } from '../src/rules/things';
 import { canoe, canoeSpot, isForRiver, towardsRiver } from '../src/rules/features/canoe';
 import { cave } from '../src/rules/features/cave';
 import { puzzle } from '../src/rules/features/puzzle';
+import { POOLS } from '../src/rules/features/puzzle-finds';
+import { recipesOf, type RecipeId } from '../src/rules/items';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf, stepsAt, type CairnPlace } from '../src/rules/features/puzzle-places';
 import { beginStage } from '../src/rules/features/stages';
@@ -165,6 +167,22 @@ it('after the Seamantis everyone still earns their own rewards', () => {
   expect([you, bo].map(p => [adventure.bag(p).canoe ?? 0, adventure.hasLearned(p, 'canoe')])).toEqual([[1, true], [0, false]]);
   // Enemies stay out of a cave that anyone has.
   expect(land.caves.some(c => c.x === canoe.old.x)).toBe(true);
+}, 60_000);
+
+it('whoever knows all recipes by the time they solve a puzzle finds a material there, once', () => {
+  const s = started('old-puzzle'), { adventure, you, wait } = s, bo = s.join('Bo'), { old, thing } = plans(s, 'cairns2');
+  adventure.remember(`guide:step:${adventure.key(bo)}`, 'done'); wait(500);
+  // What a friend finds teaches the whole group.
+  for (const recipe of recipesOf(true) as RecipeId[]) { adventure.learn(recipe); adventure.learnFor(bo, recipe); }
+  wait(500);
+  const bag = () => ({ ...adventure.bag(bo) }) as Record<string, number>, run = () => { const before = bag(); solve(s, 'cairns2', bo); wait(TIMES.stays + TIMES.sinks + TIMES.rises + 900); readIn(s, old, bo); wait(TIMES.whirls + 500); return Object.entries(bag()).flatMap(([item, n]) => (n > (before[item] ?? 0) ? [[item, n - (before[item] ?? 0)] as const] : [])); };
+  const yours = { ...adventure.bag(you) }, found = run(), pools = Object.values(POOLS), all = new Map<string, number>(pools.flatMap(p => [...p.rare.map(item => [item, 1] as const), ...p.common.flatMap(c => Object.entries(c))]));
+  expect(found.length).toBe(1);
+  expect(all.has(found[0]![0])).toBe(true);
+  expect([of(s, thing, bo).cave, adventure.bag(you)]).toEqual([CAVE.given, yours]);
+  // Started over, it gives nothing more.
+  changePuzzle(adventure, bo, thing, { step: 0, moves: '', solved: false, up: false, gone: false, cave: CAVE.none });
+  expect(run()).toEqual([]);
 }, 60_000);
 
 it('a world from before keeps what was solved, half done and in a cave', () => {

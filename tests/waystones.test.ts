@@ -51,7 +51,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   ask({ go: 'hollow' }); run(1500); expect(near('hollow')).toBe(false);
 
   const falls = (x: number, z: number) => { run(9000); adventure.moveTo(you, x, z); drainPlayer(adventure, you, 1000); expect(isDown(adventure, you)).toBe(true); run(3000); };
-  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['giants', 128, 480], ['silk', 160, 118]];
+  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['foot', -230, -60], ['giants', 128, 480], ['silk', 160, 118]];
   for (const [id, x, z] of wakes) { falls(x, z); expect(near(id), id).toBe(true); }
 
   // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.

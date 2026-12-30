@@ -28,9 +28,10 @@ export class Gift<T extends ItemId | Present = ItemId> {
     this.element.setAttribute('role', 'status');
   }
 
-  show(item: T) {
+  /** many: how many of it, if more than one. */
+  show(item: T, many = 1) {
     const { name, picture, now } = partsOf(item);
-    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture}</span><b><small>You got ${/^[AEIOU]/.test(name) ? 'an' : 'a'}</small>${name}!${now ? `<small>${now}</small>` : ''}</b>`;
+    this.element.innerHTML = `<span class="thing"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${picture}</span><b><small>You got${many > 1 ? '' : /^[AEIOU]/.test(name) ? ' an' : ' a'}</small>${many > 1 ? `${many} × ` : ''}${name}!${now ? `<small>${now}</small>` : ''}</b>`;
     this.item = item; this.age = 0; this.burst = 0;
     this.element.hidden = false;
     this.frame(0);

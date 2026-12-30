@@ -104,6 +104,7 @@ export const WIM_LINES = {
   'now.coal': now('to wake the Crusty One', 'That coal is still warm. The Crusty One will wake for it.'),
   'now.old': now('the old puzzle that wakes once the Crusty One is beaten', 'Something old poked out of the grass down in the Hollow. It wasn’t me.'),
   'now.river': now('the canoe from the old cave, until someone rides it down the river', 'A canoe! It’ll like the river. I’ll sit at the front.'),
+  'now.trader': now('to talk to Ondalo at the end of the river', 'Somebody’s on the beach, with a big, big bag. I want to look inside.'),
   'now.mountain': now('the puzzle on the mountain', 'There’s a puzzle up on the mountain. I peeked.'),
   'now.bell': now('to wake the Tollstorm', 'A thundercloud up on the mountain is listening for that bell.'),
   'now.mist': now('to clear the mist before the mountain, once you have the light', 'You can clear the mountain mist now! It’s up north.'),
@@ -122,10 +123,12 @@ export const WIM_LINES = {
   'now.any': { part: FREE, when: 'You click on him, and your goal has no line of its own', in: GEAR, text: '“{goal}.” That’s what it says up there. I’m only the company.', fills: { goal: 'Forge the weapon' } },
   'now.none': now('nothing any more', 'Nothing left to do. We could just look at things.'),
 
+  'trader.back': { part: FREE, when: 'You walk away from the beach before you have talked to Ondalo, and he wants to lead you back. The next row comes only if you walk away again some minutes later, and after the last one he leads you there without words', in: GEAR, rows: true, text: 'Wait, wait! Who was that, with the big bag? Let’s go say hello!\nWe didn’t say hello to the big bag person. This way, this way!' },
   'market.piece': { part: FREE, when: 'Ondalo gave you the moon piece', in: GEAR, text: 'Oh! I… that reminds me. I think I know where that’s from. That’s from the market. Let’s go!' },
   'beach.gate': { part: FREE, when: 'You come close to the gate at Ondalo’s beach from inside, and it is still barred', in: GEAR, text: 'It’s only barred on our side. Give it a push!' },
   'market.door': { part: FREE, when: 'You come close to the moon door in the cliff, and it is still shut', in: GEAR, text: 'Here! It’s a door. It’s missing its moon.' },
   'light.found': { part: FREE, when: 'You took the light in the temple of the ruined market', in: GEAR, text: 'Ooh, it’s warm! That mist up north is awfully cold. I bet it won’t like this.' },
+  'mist.north': { part: FREE, when: 'Two minutes after you took the light, if the mist before the mountain is still there. He sets off to it, and the goal says “in the north” from then on', in: GEAR, text: 'Clear the mountain mist! It’s up in the north.' },
   'market.ruins': { part: FREE, when: 'You come out of the way through the cliffs and see the market', in: GEAR, text: 'Oh… Oh no. This is not how I remember it.' },
 
   'memory.begins': { part: FREE, when: 'You come up to him in front of the round temple. Two seconds later his memory of the market opens', in: GEAR, text: 'I remember…' },

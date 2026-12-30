@@ -243,9 +243,11 @@ export class Adventure {
   regrow(ids: readonly number[]) { const back = ids.filter(id => this.land.felled.delete(id)); if (back.length) this.host.grown?.(back); }
   private shareThing(thing: Thing) {
     this.host.keep.thing(thing);
-    if (this.intro && this.features.some(f => f.seen?.[thing.kind])) for (const player of this.players.values()) this.show(player, thing);
+    if (this.isSeen(thing) && this.features.some(f => f.seen?.[thing.kind])) for (const player of this.players.values()) this.show(player, thing);
     else this.host.tell({ t: 'thing', thing });
   }
+  /** Whether `seen` counts here. What is each person's own begins with the longer first trail, but the lid of a chest goes up in every world. */
+  private isSeen(thing: Thing) { return this.intro || thing.kind === 'storage_chest'; }
   /** Shows someone a thing as it is for them. */
   show(player: Player, thing: Thing) { this.host.tell({ t: 'thing', thing: this.seenBy(player, thing) }, player); }
   private seenBy(player: Player, thing: Thing): Thing {
@@ -272,7 +274,7 @@ export class Adventure {
 
   // ---- for whoever runs the world ----
   /** What someone needs to know when they arrive. */
-  welcome(player: Player) { return { things: [...this.things.values()].map(t => (this.intro ? this.seenBy(player, t) : t)), bag: this.bag(player), recipes: this.recipesOf(player) }; }
+  welcome(player: Player) { return { things: [...this.things.values()].map(t => (this.isSeen(t) ? this.seenBy(player, t) : t)), bag: this.bag(player), recipes: this.recipesOf(player) }; }
   /** Call after the welcome is sent. */
   joined(player: Player) { for (const feature of this.features) this.guarded(feature, 'joined', () => feature.joined?.(this, player)); }
   left(player: Player) {

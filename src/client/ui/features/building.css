@@ -27,6 +27,14 @@
 #build[data-kit="stone"] #twigs, #build[data-kit="wand"] #stones, #build button[hidden] { display: none; }
 #build.no :is(#twigs, #stones), #build.no button[aria-pressed="true"] { animation: no .3s; }
 @keyframes no { 25% { translate: -.3rem; } 60% { translate: .3rem; } }
+/* Why a press did nothing: pale when something is missing in the bag, red when the piece can't stand there. The same look as in furnishing. */
+#build-says { position: absolute; left: 0; top: 0; z-index: 2; padding: .2rem .65rem .3rem; border: 2px solid #1d1830; border-radius: .8rem; background: #fbf3dc; color: #1d1830; font: 600 .95rem/1.2 Fredoka, sans-serif; text-align: center; white-space: nowrap; pointer-events: none; }
+#build-says[hidden] { display: none; }
+#build-says b { font-weight: 600; }
+#build-says span { display: block; color: #6b4a2c; font-size: .85rem; }
+#build-says.bad { background: #fbe3d6; border-color: #a02f22; }
+#build-says.bad span { color: #a02f22; }
+#build-says.no :is(b, span) { animation: no .3s; }
 body.building :is(#tools, #hint) { visibility: hidden; }
 body.at-garden #build { visibility: hidden; }
 /* Above what you wear, and left of the buttons for your thumb. */
