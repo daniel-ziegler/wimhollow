@@ -20,7 +20,7 @@ import { clamp, smooth, whole } from '../../../rules/numbers';
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
 /** Health that somebody just got, over their head. */
-interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; }
+interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** A word is wider than a number. */ wide?: number; /** How big it is beside the others. */ size?: number }
 /** All help has the same green. */
 const HELPS = '#b6f28a';
 /** A friend's shield protects someone: a small shield pops up over their head and sinks into them, and then their body has a calm rim for as long as it lasts (body-light.ts). In milliseconds: it pops, it stays, it is gone, how long its light takes to run down over them, and to go at the end. big: in tiles. */
@@ -33,6 +33,8 @@ const shieldSign = () => {
   pen.save(); pen.clip(shape(0.78)); pen.fillStyle = GUARD_TONES[1]; pen.fillRect(0, 0, 80, 160); pen.fillStyle = '#6cc05a'; pen.fillRect(80, 0, 80, 160); pen.restore();
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; return new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false });
 };
+/** What your own staff says when it finds nobody: once, and again only after so many milliseconds without trying. */
+const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.62, again: 3000 };
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -80,6 +82,8 @@ function live(game: Game): Scene {
   };
   /** Whose staff is on and finds nobody, so that nothing comes out of it. A puff waits until the staff points ahead, and at most READY milliseconds for the staff to be in their hands. */
   const idle = new Set<number>(), fizzles = new Map<number, { at: number; part: number }>(), AHEAD = 170, READY = 600;
+  /** When yours last tried and found nobody. */
+  let tried = -Infinity;
   const light = new StaffLight(), lit = new Map<number, number>(); group.add(light.group);
   /** The beam of a staff without life, and the glow at the tip of any that is on. */
   const glowing = (now: number, passed: number) => {
@@ -91,7 +95,7 @@ function live(game: Game): Scene {
       lit.set(who, much);
       const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
       const tries = fizzles.get(who);
-      if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
+      if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { if (who === game.you) { if (now - tried > NOBODY.again) word(who, NOBODY.text, now, NOBODY.color, NOBODY.size); tried = now; } light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
       light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : much, now, passed);
       if (!b || !to || heals(who, b)) continue;
       const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
@@ -158,6 +162,13 @@ function live(game: Game): Scene {
     if (!at) return;
     const sprite = new THREE.Sprite(written(`+${Math.max(1, whole(much))}`)); sprite.renderOrder = 7; group.add(sprite);
     counts.push({ who, much, at: now, x: at.x, z: at.z, sprite });
+  };
+  /** A word over someone's head. */
+  const word = (who: number, text: string, now: number, color = HELPS, size = 1) => {
+    const at = game.people.get(who)?.shown;
+    if (!at) return;
+    const sprite = new THREE.Sprite(written(text, color, 2)); sprite.renderOrder = 7; group.add(sprite);
+    counts.push({ who, much: 0, at: now, x: at.x, z: at.z, sprite, wide: 2, size });
   };
   const sign = shieldSign(), guarded = new Map<number, { at: number; ends: number; sprite: THREE.Sprite }>();
   const guard = (who: number, ms: number, now: number) => {
@@ -234,8 +245,8 @@ function live(game: Game): Scene {
         const t = (now - c.at) / COUNTS, at = game.people.get(c.who)?.shown;
         if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
         if (at) { c.x = at.x; c.z = at.z; }
-        const size = 0.75 * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
-        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2, size, 1);
+        const size = 0.75 * (c.size ?? 1) * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
+        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2 * (c.wide ?? 1), size, 1);
       }
       for (const [who, g] of tended) if (!game.people.has(who) || now >= g.ends) tended.delete(who);
       for (const [who, g] of glows) if (!game.people.has(who) || now >= g.ends) glows.delete(who);
