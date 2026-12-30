@@ -40,6 +40,7 @@ export interface Target {
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
+  mender: 'It smells of camomile tea.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
   hive: 'Something in there is humming. It smells sweet.',

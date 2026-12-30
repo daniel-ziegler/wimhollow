@@ -10,6 +10,7 @@ import { HIVE } from './hive';
 import { IMP } from './imp';
 import { NEW_BELLSTILT, NEW_IMP, NEW_TOTTER, NEW_WHIRL } from './lighter';
 import type { Kind } from './kind';
+import { MENDER_KIND } from './mender';
 import { MOLETAIN } from './moletain';
 import { NETTER } from './netter';
 import { OOMPAW } from './oompaw';
@@ -24,7 +25,7 @@ import { WOOLGATHER } from './woolgather';
 
 export type { Kind, KindStep } from './kind';
 export { blowOf, fullHealth } from './strength';
-export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK } as const satisfies Record<string, Kind>;
+export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** New versions that are being tried, see remade.ts. */
