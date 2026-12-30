@@ -14,9 +14,11 @@ const KNOBS: readonly Slider[] = [
   one(QUILT, 'quilt', 'times', 'Quilt: rounds', 1, 5, 1), one(QUILT, 'quilt', 'more', 'Quilt: more rounds below half her health', 0, 3, 1), one(QUILT, 'quilt', 'hurts', 'Quilt: damage', 0, 60, 1),
 ];
 export const largeMoved = () => KNOBS.filter(isMoved);
-export const largeWords = () => [...(LARGE.on ? ['Seamantis: with her large attacks'] : []), ...inWords('', KNOBS)];
+/** What the entry began with, which counts as unchanged. */
+let begun = false;
+export const largeWords = () => [...(LARGE.on === begun ? [] : [LARGE.on ? 'Seamantis: with her large attacks' : 'Seamantis: as in the game now']), ...inWords('', KNOBS)];
 /** What an entry of fresh.ts begins with. */
-export function largeFor(f: Fresh | null) { LARGE.on = LARGE.first = f?.large === true; }
+export function largeFor(f: Fresh | null) { begun = LARGE.on = LARGE.first = f?.large === true; }
 /** "new,first,burst.rays.10" for the address. */
 export const largeText = () => [LARGE.on ? 'new' : 'before', ...(LARGE.first ? ['first'] : []), ...largeMoved().map(k => `${k.key}.${Number(k.get().toFixed(2))}`)].join(',');
 export function readLarge(text: string | null) {
