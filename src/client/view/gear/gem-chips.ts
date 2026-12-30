@@ -1,4 +1,4 @@
-// The small pieces of rare gems and minerals that rocks hold now and then: a chip for a rare one, and a long sliver for an extremely rare one.
+// The small pieces of rare gems and minerals that rocks hold now and then: a chip for a rare one, and a long sliver for a legendary one.
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import type { ItemId } from '../../../rules/items';
