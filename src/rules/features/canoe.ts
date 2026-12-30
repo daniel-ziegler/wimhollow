@@ -8,6 +8,7 @@ import { lasts, laneAt, laneOf, onLane, ridingAt, type Ride } from '../ride';
 import type { Spot } from '../spots';
 import type { Thing } from '../things';
 import type { Player } from '../world';
+import { intoBarNow } from './bag';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isHidden } from './views';
@@ -98,7 +99,7 @@ export const canoe: Feature = {
     if (!ride) return;
     // In the middle of the river nobody could reach it from the shore, so they have it with them when they are back.
     ridesIn(adventure).delete(player);
-    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 });
+    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 }); intoBarNow(adventure, player, 'canoe');
     tell(adventure);
   },
   step(adventure) {
