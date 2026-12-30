@@ -23,6 +23,7 @@ export interface Host {
   putIn(item: ItemId, some: number, stack?: Stack): void; takeOut(item: ItemId, some: number, to: number | 'bag'): void;
   drop(item: ItemId, stack?: Stack): void;
   /** Whether a click on gear is all it takes to put it on. */ wearsAtOnce(item: ItemId): boolean;
+  /** Hears about every click on a place. True if that is all it does, so that nothing is taken up. */ chooses(item: ItemId | null, from: Place['in'] | null): boolean;
   say(text: string): void; draw(): void;
   /** Opens the page of the Cooking Book. */ reads(): void;
 }
@@ -235,6 +236,7 @@ export function carrying(host: Host) {
       if (p) { if (!p.ok) { host.say(`${p.why}.`); return; } go(p, was); }
       let_(); return;
     }
+    if (host.chooses(h?.item ?? null, place?.in ?? null)) return;
     if (h?.item === 'recipe_book' && !host.chest()) { host.reads(); return; }
     if (h && place!.in === 'gear' && !host.chest() && wearOf(h.item) && host.wearsAtOnce(h.item)) return;
     take(h); at = touch ? null : point;
