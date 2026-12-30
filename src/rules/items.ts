@@ -143,7 +143,8 @@ const slotted = (bar: InBar, item: ItemId) => bar.filter(other => other === item
 /** How many spaces are taken below the bar. It can be more than there are, in bags from before all of this took one. */
 export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? Math.max(0, stacksOf(id, count) - slotted(bar, id)) : 0), 0);
 /** The one number that people see: the slots in use, those of the bar and of what is below it, and how many there are in all. */
-export const inUse = (bag: Items, bar: InBar) => bar.filter(item => item && bag[item]).length + spacesUsed(bag, bar);
+/** waits: how many empty slots are kept for something, which nothing else can use. */
+export const inUse = (bag: Items, bar: InBar, waits = 0) => waits + bar.filter(item => item && bag[item]).length + spacesUsed(bag, bar);
 export const slotsIn = (bag: Readonly<Items>, bar: InBar) => bar.length + spacesIn(bag);
 /** Whether changing what someone wears leaves room for all that they take off. A bag that holds too much already only never gets fuller. */
 export function changesWell(bag: Readonly<Items>, bar: InBar, was: Worn, worn: Worn): boolean {

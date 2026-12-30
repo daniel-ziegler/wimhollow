@@ -12,7 +12,7 @@ import './carry.css';
 
 /** What this needs from the bag, which knows what is where and does the moving. */
 export interface Host {
-  /** How many slots the bar has. */ slots: () => number;
+  /** How many slots the bar has. */ slots: () => number; /** What each of them is kept for, if anything. */ keeps: () => readonly (ItemId | null)[] | undefined;
   hud: HTMLElement; main: HTMLElement; crate: HTMLElement; behind: HTMLElement;
   bag(): Readonly<Items>; isOpen(): boolean; /** The page with the items shows. */ onItems(): boolean;
   stacks(item: ItemId): Stack[]; inSlot(slot: number): ItemId | null; stackIn(slot: number): Stack | undefined;
@@ -61,7 +61,7 @@ export function carrying(host: Host) {
   /** What takes no pocket. In the bar it lies there. */
   const spare = (item: ItemId) => host.bag()[item] ?? 0;
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
-  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
+  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: host.slots() }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), keeps: host.keeps(), worn: host.worn(), gear: host.gear() });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
   function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
 
@@ -223,10 +223,11 @@ export function carrying(host: Host) {
     if (was && !crosses) flies(item, middle(was), to, target, count);
     setTimeout(mark, SWAPS.time);
   }
+  const freeIn = ({ bar, keeps }: Around, item: ItemId) => { const own = bar.findIndex((s, i) => !s && keeps?.[i] === item); return own >= 0 ? own : bar.findIndex((s, i) => !s && !keeps?.[i]); };
   const NOWHERE = 'Your hotbar is full';
   /** Shift and a click, or two clicks: to the other side at once. That is the chest while one is open, and otherwise the bar or what you wear. */
   function across(h: Held & { stack?: Stack }) {
-    const all = around(), chest = host.chest(), slot = all.bar.indexOf(null), cells = (n: number) => Array.from({ length: n }, (_, i) => i);
+    const all = around(), chest = host.chest(), slot = freeIn(all, h.item), cells = (n: number) => Array.from({ length: n }, (_, i) => i);
     const to: Place | null = h.from.in === 'chest' || h.from.in === 'worn' ? { in: 'bag', cell: -1 } : chest ? { in: 'chest', cell: -1 } : host.gear() && wearOf(h.item) ? { in: 'worn', slot: wearOf(h.item)! } : h.from.in === 'bar' ? { in: 'bag', cell: -1 } : slot >= 0 ? { in: 'bar', slot } : null;
     const p = to ? planFor(h, to, all, cells(Math.max(all.bag.length, all.chest?.length ?? 0))) : null;
     let_(); ghost.hidden = true;

@@ -6,7 +6,7 @@ import type { Packed } from '../src/rules/features/bag';
 import { ITEM_IDS, listItems, roomFor, SPACES, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
-import { EMPTY_BAR, NO_SLOTS, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
+import { EMPTY_BAR, keep, NO_SLOTS, openTo, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -153,5 +153,48 @@ describe('things dropped out of the bar', () => {
     const ben = join('Ben');
     ben.use(piles()[0]!.id); ben.use(piles()[0]?.id ?? 0);
     expect(ben.bag()).toEqual({ branch: 3 }); expect(piles()).toEqual([]);
+  });
+});
+
+describe('a slot kept for one item', () => {
+  const kept = (bag: Items): Slots => keep(settle(bag, NO_SLOTS, {}), 0, true);
+  it('stays empty for everything else when its item runs out, and takes the item back first, after a restart too', () => {
+    const ada = join('Ada');
+    ada.give('stone', 'branch'); ada.ask({ keeps: 0, on: true });
+    expect(ada.packed()!.keeps).toEqual(bar('stone'));
+    ada.ask({ item: 'branch', slot: 0, from: 1, swap: true });
+    expect(ada.packed()!.bar).toEqual(bar('stone', 'branch'));
+    ada.ask({ drop: 'stone', from: 0, x: 10, z: 10 });
+    ada.give('glowcap');
+    expect(ada.packed()!.bar[0]).toBe(ada.bag()!.hasOwnProperty('stone') ? 'stone' : null);
+    start();
+    const again = join('Ada');
+    expect(again.packed()!.keeps).toEqual(bar('stone'));
+    again.give('stone');
+    expect(again.packed()!.bar[0]).toBe('stone');
+    again.ask({ keeps: 0, on: false });
+    expect(again.packed()!.keeps).toBeUndefined();
+  });
+  it('counts no room there for anything else, and never loses a stack', () => {
+    const items = ITEM_IDS.filter(id => takesSpace(id) && stackOf(id) > 1), first = items[0]!, had: Items = { [first]: 1 };
+    let slots = kept(had), bag: Items = {};
+    slots = settle(bag, slots, had);
+    expect(slots.bar[0]).toBeNull();
+    const fits = SPACES + EMPTY_BAR.length - 1;
+    for (const item of items.slice(1, fits + 1)) { expect(roomFor(bag, item, openTo(slots, item))).toBeGreaterThan(0); const next = { ...bag, [item]: 1 }; slots = settle(next, slots, bag); bag = next; }
+    if (items.length > fits + 1) {
+      expect(roomFor(bag, items[fits + 1]!, openTo(slots, items[fits + 1]!))).toBe(0);
+      expect(roomFor(bag, first, openTo(slots, first))).toBeGreaterThan(0);
+    }
+    expect(slots.bar[0]).toBeNull();
+    expect(spacesUsed(bag, slots.bar)).toBeLessThanOrEqual(SPACES);
+    const next = { ...bag, [first]: 2 }; slots = settle(next, slots, bag);
+    expect(slots.bar[0]).toBe(first);
+  });
+  it('goes along when people move its item in the bar, and ends when they take it out', () => {
+    const bag: Items = { stone: 1, branch: 1 }, slots = kept(bag), moved = rearrange(bag, slots, 'stone', 4, { from: 0 })!;
+    expect([moved.bar[4], moved.keeps![4], moved.keeps![0]]).toEqual(['stone', 'stone', null]);
+    expect(rearrange(bag, moved, 'branch', 4)).toBeNull();
+    expect(rearrange(bag, moved, null, 4)!.keeps![4]).toBeNull();
   });
 });

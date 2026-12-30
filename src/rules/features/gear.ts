@@ -5,6 +5,7 @@ import { changesWell, isBow, isItemId, isQuiver, itemInfo, wearOf, lacksQuiver, 
 import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { slotsOf } from './bag';
+import { openTo } from '../slots';
 import type { Feature } from './feature';
 import { inFight, NOT_NOW } from './patchwork';
 
@@ -112,7 +113,7 @@ export const gear: Feature = {
     if (adventure.gear && inFight(adventure, player)) { adventure.say(player, NOT_NOW); return; }
     const worn = wornBy(adventure, player);
     // What comes off needs a slot of the inventory. Something put on in its place leaves one.
-    const change = (next: Worn) => { if (changesWell(adventure.bag(player), slotsOf(adventure, player).bar, worn, next)) wear(adventure, player, next); else adventure.say(player, NO_SLOT); };
+    const change = (next: Worn) => { if (changesWell(adventure.bag(player), openTo(slotsOf(adventure, player), null), worn, next)) wear(adventure, player, next); else adventure.say(player, NO_SLOT); };
     if (isItemId(item)) {
       const slot = slotOf(item);
       if (slot && adventure.bag(player)[item] && worn[slot] !== item) change({ ...worn, ...(takesBoth(item) && { offhand: null }), ...(slot === 'offhand' && takesBoth(worn.weapon) && { weapon: null }), ...quiverFor(adventure, player, item, worn), [slot]: item });
