@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
+import { LEVEL_LOOK, LIGHT as MOVES } from '../../level-look';
 import { hasUsed, hearLevels, standingOf } from '../../levels';
 import { pictureAt } from '../decoded';
 import { Batch, custom, INK_VALUES, marks, shadow, SOLID } from '../ink';
@@ -113,8 +114,8 @@ function live(game: Game): Scene {
   const group = new THREE.Group();
   if (!game.gear) return { group };
   void load();
-  const paints = [painted(false), painted(true)] as const, marked = new Batch(lit(), true), spots = ringOf().flatMap(s => s.mark ?? []), whirls = [makeWhirl(), makeWhirl(), makeWhirl()], glow = glows(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  group.add(marked.group, ...whirls.map(w => w.group), glow.mesh);
+  const paints = [painted(false), painted(true)] as const, marked = new Batch(lit(), true), spots = ringOf().flatMap(s => s.mark ?? []), whirls = [makeWhirl(), makeWhirl(), makeWhirl()], flying = [makeWhirl(), makeWhirl()], glow = glows(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  group.add(marked.group, ...[...whirls, ...flying].map(w => w.group), glow.mesh);
   /** The stones of each shrine that has been near, and whether they lie still. */
   const rings = new Map<number, { ring: RingShape; group: THREE.Group; still: boolean }>();
   const ringFor = ({ id, state }: Thing) => {
@@ -146,7 +147,7 @@ function live(game: Game): Scene {
       for (const shrine of shrines) {
         const { id, x, z } = shrine, used = hasUsed(game, shrine), mine = ups.find(u => u.shrine === id && u.who === me), age = used ? (mine ? (calm.matches ? Math.max(FALLS, (now - mine.at) / 1000) : (now - mine.at) / 1000) : OVER) : null, light = shrineLight(id);
         // All of this is lifted to where you stand, and on the mountain a shrine can be higher or lower than that.
-        const up = heightAt(x, z) - group.position.y, place = new THREE.Matrix4().makeTranslation(x, up, z), stays = age === null ? 1 : 1 - smooth(...LEAVES, age), strong = stays * (ready || age !== null ? 1 : 0.72);
+        const up = heightAt(x, z) - group.position.y, place = new THREE.Matrix4().makeTranslation(x, up, z), stays = age === null ? 1 : LEVEL_LOOK.is === 'today' ? 1 - smooth(...LEAVES, age) : age * 1000 < MOVES.leaves ? 1 : 0, strong = stays * (ready || age !== null ? 1 : 0.72);
         const here = ringFor(shrine), still = age !== null && age >= OVER;
         here.group.visible = PICTURE.value !== null; here.group.position.set(x, up, z);
         if (!still || !here.still) {
@@ -164,10 +165,20 @@ function live(game: Game): Scene {
       }
       for (const whirl of whirls.slice(turning)) whirl.group.visible = false;
       // The light goes over to whoever levelled up and winds slowly up around them, for everyone who is near.
+      let flies = 0;
+      for (const f of flying) f.group.visible = false;
       for (const { who, shrine, at } of ups) {
         const person = game.people.get(who), age = (now - at) / 1000, from = game.land.things.get(shrine);
         if (!person) continue;
         const { x, z } = person.shown;
+        if (LEVEL_LOOK.is !== 'today') {
+          // The whirl itself goes over and into them, in one piece, and they shine for a while.
+          const k = (age * 1000 - MOVES.leaves) / (MOVES.there - MOVES.leaves), s = smooth(0, 1, k), light = from && flying[flies], y = from ? heightAt(from.x, from.z) - group.position.y + HIGH : 0;
+          if (light && from && k > 0 && k < 1.15 && !calm.matches) { flies++; light.set(from.x + (x - from.x) * s, y + (0.75 - y) * s + 0.5 * Math.sin(Math.PI * s), from.z + (z - from.z) * s, t + shrine * 2.3 + 2.5 * smooth(0, TURNS, age), 1 - smooth(0.95, 1.15, k), 1.14 - 0.74 * s); }
+          const shines = smooth(MOVES.there / 1000 - 0.1, MOVES.there / 1000 + 0.15, age) * (1 - smooth(2.6, OVER, age));
+          glow.add(x, 0.7, z, 1.9, 0.85 * shines, 0); glow.add(x, 0.7, z, 1.1, 0.5 * shines, 0);
+          continue;
+        }
         glow.add(x, 0.7, z, 1.6, 0.5 * smooth(0.9, 1.6, age) * (1 - smooth(2.2, OVER, age)), 0);
         if (calm.matches) continue;
         if (from) for (let i = 0; i < FLY; i++) {

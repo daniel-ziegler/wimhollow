@@ -130,6 +130,13 @@ export function solvedBefore(adventure: Adventure, puzzle: Thing): void { allOf(
 /** What solving a puzzle gives someone who goes by themselves. */
 export const solvedAlone = (adventure: Adventure, player: Player, puzzle: Thing) => gainXp(adventure, player, puzzleXp(puzzle, XP.solved), 'puzzle');
 
+/** For pages where a level-up is tried: they are at this level, with all the XP for the next, and have used no shrine that still stands. */
+export function readyAt(adventure: Adventure, player: Player, level: number): void {
+  const key = adventure.key(player), used = Array.from({ length: level - 1 }, (_, i) => `before${i}`), xp = xpUpTo(level + 1) + 10;
+  allOf(adventure).people.set(key, { xp, used, saved: xp, savedAt: adventure.now });
+  tell(adventure, player, mineOf(adventure, key));
+}
+
 const nameOf = (shrine: Thing) => String(shrine.state.name);
 /** Works for every thing that has `solved` in its state, so new puzzles need nothing. */
 function watchPuzzles(adventure: Adventure) {
