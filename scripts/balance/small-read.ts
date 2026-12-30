@@ -15,3 +15,4 @@ for (const much of [0, 1]) {
   for (const l of lines) if (l.much === much && l.size <= 2) { for (const f of l.foes) { const [k, r] = f.split(' '), key = `${k} ${tier(Number(r))}`; (did.get(key) ?? did.set(key, { harm: 0, met: 0 }).get(key)!).met++; } for (const [f, harm] of Object.entries(l.by)) { const [k, r] = f.split(' '), key = r === undefined ? k! : `${k} ${tier(Number(r))}`; (did.get(key) ?? did.set(key, { harm: 0, met: 0 }).get(key)!).harm += harm; } }
   console.log(much ? 'harder' : 'today', [...did].filter(([, d]) => d.met > 5 || !d.met).sort((a, b) => b[1].harm / Math.max(1, b[1].met) - a[1].harm / Math.max(1, a[1].met)).slice(0, 18).map(([k, d]) => `${k} ${d.met ? (d.harm / d.met).toFixed(2) : `all ${d.harm.toFixed(0)}`} (${d.met})`).join(', '));
 }
+if (lines.some(l => l.trying)) { console.log('\nOn trial'); for (const [name, l] of group(lines, l => `${l.stage} ${l.size} ${l.trying}`)) console.log(`${name.padEnd(24)} ${report(l)}`); }
