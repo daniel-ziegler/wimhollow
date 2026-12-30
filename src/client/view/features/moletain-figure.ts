@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { DIG, isUnder, MOLETAIN, type Dig } from '../../../rules/features/kinds/moletain';
-import { reactsOf } from '../../../rules/features/reacts';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, petal, spot, type Egg } from '../face';
 import { COLORS } from '../palette';
@@ -93,7 +92,7 @@ export class MoletainFigure extends Beast {
   }
   get core(): Core { return { on: this.beast, at: [0, 0.45, 0.05], wide: 0.76 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, D = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), under = isUnder(state), breath = Math.sin(time * 2.4);
+    const { state, t } = imp, D = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), under = isUnder(state), breath = Math.sin(time * 2.4);
     /** out: 0 with only the peak above the ground, 1 when all of it is out. lift: how far both arms are raised. */
     let out = under ? 0 : 1, lift = 0, pitch = -0.06, roll = 0, nod = breath * 0.03, look = 0, size = 1, hot = 0, squash = 1 + breath * 0.012, mood: keyof MoletainFigure['faces'] = 'calm', wiggle = 0.06, throws = 0;
     switch (state) {
@@ -126,6 +125,6 @@ export class MoletainFigure extends Beast {
     this.arms.forEach((arm, i) => { const k = i ? 1 : -1; arm.rotation.set(-lift, k * (0.12 + lift * 0.12), k * lift * 0.12); });
     this.clods.forEach((clod, i) => { const q = (time * 2.1 + i / CLODS) % 1, a = i * 2.4 + Math.floor(time * 2.1 + i / CLODS); clod.visible = throws > 0.05; const far = 0.75 + q * 0.6; clod.position.set(Math.sin(a) * far, mix(0.4, 0.05, shown) + hump(q) * 0.6 * (0.4 + 0.6 * throws), Math.cos(a) * far); clod.rotation.set(q * 6, a, 0); clod.scale.setScalar(0.5 + 0.7 * hump(q)); });
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
-    this.light(under ? 0 : whiteAt(imp.kind, sinceHit), hot);
+    this.light(under ? 0 : whiteAt(imp, now), hot);
   }
 }

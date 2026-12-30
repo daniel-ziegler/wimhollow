@@ -91,6 +91,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   hitAt: number; hitDir: number; /** Who hit it last. */ hitBy?: number;
   /** That blow neither pushed it nor stopped it, as with fire and lightning. */ gentle?: boolean;
   /** It looks hurt, whatever it does. */ wince?: boolean;
+  /** Only in what a figure is given to draw: how much it gives way to blows, from 0 to 1, and when it last got white. `hitAt` is then the last blow that moved it (view/features/reacts.ts). */ soft?: number; litAt?: number;
   /** A hit throws it, before the server's picture of that is here. off: how far it is drawn from where it should be, which goes away quickly. */ flung?: Flung | undefined; off?: { x: number; z: number };
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;

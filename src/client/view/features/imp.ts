@@ -11,9 +11,8 @@ import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { ROCK } from '../../../rules/features/nets';
-import { reactsOf } from '../../../rules/features/reacts';
 import { hump } from './beast';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, even, eye, onEgg, petal, piece, softBrow, spot } from '../face';
 import { dark } from '../ink';
@@ -194,7 +193,7 @@ export class ImpFigure {
   private throws = false;
   /** The poses follow the prototype, state by state. Heights are in the model's units. */
   pose(imp: SeenImp, now: number, seconds: number) {
-    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = Math.min(1, imp.speed / IMP.speed);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, lifts = 0, held: Hold = HELD;
@@ -249,7 +248,7 @@ export class ImpFigure {
     if (this.rock) { this.rock.visible = state === 'snarl'; if (state === 'snarl') this.throws = false; else if (state === 'wind') this.throws = true; }
     if (this.net) { this.net.visible = state === 'wind'; this.bundle!.visible = state === 'idle' || state === 'chase' || state === 'hurt' || state === 'sprout'; }
     // A hit squashes it for a moment, and nudges it before the server's push arrives.
-    const squash = springOf(imp.kind, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = springOf(imp, sinceHit, 0.42), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     // It trembles while the hit holds the picture.
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 * reacts.jerk : 0;
     tall *= 1 + squash;
@@ -280,7 +279,7 @@ export class ImpFigure {
     const sore = state === 'hurt' || state === 'dead' || sinceHit < 0.25 || !!imp.wince;
     const angry = !sore && (state === 'wind' || state === 'pounce' || state === 'peek' || state === 'slash' || state === 'snarl' || state === 'snap');
     this.ouch.visible = sore; this.angry.visible = angry; this.calm.visible = !sore && !angry;
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = whiteAt(imp, now);
     this.flash.color.set(blink > hot ? COLORS.golds[3] : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }

@@ -25,6 +25,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `land.md` | The map, the Mushroom Hollow, water, trees, plants, paths, rocks |
 | `puzzles.md` | Fence gardens, cairns, hints, the ruin and its tablet, goals, Wim |
 | `fighting.md` | Enemies, the Wartlock, weapons, health, the dash, the ending |
+| `effects.md` | Any effect: a hit, a buff, a warning, what a button does. The principles of good ones, and light on a person's body |
 | `makings.md` | How a hit, a trail or anything else of a fight looks: weapons, materials, elements and enemies are described once and mixed by rules |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |

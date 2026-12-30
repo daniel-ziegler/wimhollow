@@ -6,14 +6,13 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { chargeOf, DEER, GEODEER, grownIn, LEFT, RIGHT, STAGES } from '../../../rules/features/kinds/geodeer';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, eye, MARK, onEgg, petal, softBrow, spot, type Egg } from '../face';
 import { Model, tube } from '../model';
 import { ball, bare, Beast, hump, join, O, part, past, put, type P } from './beast';
 import type { Strip } from './figures';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const ROCK = 0x8b90a6, DEEP = 0x6a6f88, LIGHT = 0xc6cad8, SNOW = 0xf4f8fb, HOOF = 0x4a4c62, GEM = 0xb06fe0, GEMS = 0xe7b6ff, BAND = 0xfaf2ff, BROW = 0x5a5f78, BLUSH = 0xd9a0b8;
 const TORSO: P = [0, 0.84, -0.02], HEAD: Egg = { at: [0, 0, 0], size: [0.205, 0.195, 0.215] }, FACE: P = [0, 1.46, 0.6];
@@ -102,7 +101,7 @@ export class GeodeerFigure extends Beast {
       default:
     }
     const ease = Math.min(1, seconds * rush); this.pitch += (pitch - this.pitch) * ease; this.low += (low - this.low) * ease;
-    const jolt = sinceHit < 0.5 ? reactsOf(imp.kind).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.1 * jolt;
+    const jolt = sinceHit < 0.5 ? reactsFor(imp).squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0, tall = 1 - 0.1 * jolt;
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.set(Math.max(0.01, size) / Math.sqrt(tall), Math.max(0.01, size) * tall, Math.max(0.01, size) / Math.sqrt(tall));
     this.whole.position.y = up;
     // The steps in which it grows come out one after the other, each with a little jump.
@@ -122,7 +121,7 @@ export class GeodeerFigure extends Beast {
       h.grown.forEach((g, k) => { const big = this.out[k]!; g.visible = big > 0.02; g.scale.setScalar(Math.max(0.02, big)); });
       for (const name of LOOKS) h.faces[name].visible = name === shown;
     }
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, now), hot);
   }
 }
 /** The way that it charges. */

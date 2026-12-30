@@ -6,7 +6,6 @@ import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { isScary } from '../../../rules/features/kinds/dread';
 import { BACK, leapOf, LURK, SHUT, THISTLURK } from '../../../rules/features/kinds/thistlurk';
-import { reactsOf } from '../../../rules/features/reacts';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
@@ -15,7 +14,7 @@ import { ball, Beast, faceOn, hump, join, O, onFace, part, past, put, TAU, type 
 import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const GREEN = 0x5f9a4c, LEAF = 0x4b8643, ROOT = 0x3f7040, BROW = 0x35603a, GOLD = [0xffc93f, 0xf0962f] as const, TIP = 0xd4682a, BLUSH = 0xf28a5e;
 const HEAD: Egg = { at: [0, 0, 0.03], size: [0.235, 0.225, 0.17] }, PETALS = 13, STANDS = 0.42;
@@ -61,7 +60,7 @@ export class ThistlurkFigure extends Beast {
   }
   get core(): Core { return { on: this.whirls, at: [0, 0, 0], wide: 0.22 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), go = clamp(imp.speed / 2);
+    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), go = clamp(imp.speed / 2);
     this.stride += imp.speed * seconds * 4.2;
     /** spread: how far the petals are open, from 0, a bud, to 1, and further when they hang. tilt: where the flower looks, up at -PI/2 and ahead at 0. */
     let spread = 0.95, tilt = -0.42, high = STANDS + Math.abs(Math.sin(this.stride)) * 0.07 * go, spin = 0, roll = Math.sin(this.stride) * 0.12 * go, hot = 0, size = 1, squat = 1, look: Look = 'calm', rush = 12;
@@ -98,7 +97,7 @@ export class ThistlurkFigure extends Beast {
     this.roots.forEach((r, i) => { const w = Math.sin(this.stride + (i % 2 ? Math.PI : 0)) * go; r.rotation.x = -0.35 * Math.max(0, w); r.position.y = 0.15 + 0.04 * Math.max(0, w); });
     const shown: Look = sore || look === 'ouch' ? 'ouch' : look;
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === shown;
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, now), hot);
   }
 }
 /** The way that it whirls along. */
