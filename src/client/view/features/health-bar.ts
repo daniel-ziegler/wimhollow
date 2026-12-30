@@ -56,7 +56,7 @@ const GLINT = { every: 2600, takes: 0.4 };
 /** All of it is one flat piece, so that bars which overlap don't mix, and the gaps stay even however few pixels they get. */
 export class HealthBar {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  private readonly size = { uWide: { value: 1 }, uPitch: { value: 1 }, uFill: { value: 1 }, uTrail: { value: 1 }, uLit: { value: 0 }, uQuiet: { value: 0 } };
+  private readonly size = { uWide: { value: 1 }, uPitch: { value: 1 }, uFill: { value: 1 }, uTrail: { value: 1 }, uLit: { value: 0 } };
   private most = 0; private hp = 0; private from = 0; private since = -1e9;
   private readonly glint = { value: -9 }; private readonly glints: boolean;
   constructor(readonly rank = 0) {
@@ -66,7 +66,7 @@ export class HealthBar {
       vertexShader: `varying vec2 vP; uniform float uWide, uHigh, uRim, uInner, uEnds;
 void main() { vP = position.xy*(vec2(uWide + uEnds*2., uHigh) + (uRim + uInner + ${EDGE} + ${ROOM})*2.); gl_Position = projectionMatrix*modelViewMatrix*vec4(vP, 0., 1.); }`,
       // out1: how far outside the row of marks a place is. The ends of the frame come to a point, which is all rim, so that nobody takes it for lost health.
-      fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint, uLit, uQuiet; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
+      fragmentShader: `varying vec2 vP; uniform float uWide, uPitch, uFill, uTrail, uHigh, uRim, uInner, uEnds, uGlint, uLit; uniform vec3 uInk, uFull, uLost, uEmpty, uLight, uShade;
 void main() {
   float x = vP.x + uWide*.5, w = fwidth(vP.x)*.5, v = fwidth(vP.y)*.5, gap = min(${GAP}, uPitch*${(GAP / MARK).toFixed(3)})*.5;
   float side = abs(x - floor(x/uPitch + .5)*uPitch) - gap;
@@ -78,8 +78,7 @@ void main() {
   float rim = smoothstep(-v, v, max(out1, uEnds > 0. ? past : out1) - uInner)*(1. - smoothstep(-v, v, out1 - uInner - uRim))*step(.0001, uRim);
   vec3 metal = mix(uShade, uLight, smoothstep(-v, v, vP.y));
   metal = mix(metal, vec3(1.), (1. - smoothstep(.05, .13, abs(vP.x - vP.y*.8 - uGlint)))*.9);
-  c = mix(mix(uInk, metal, rim), c, inside); c = mix(c, mix(c, dot(c, vec3(.3, .55, .15))*vec3(1.15, 1.05, 1.1) + .06, .75), uQuiet);
-  gl_FragColor = vec4(c, (1. - smoothstep(-v, v, out1 - edge))*(1. - .2*uQuiet));
+  gl_FragColor = vec4(mix(mix(uInk, metal, rim), c, inside), 1. - smoothstep(-v, v, out1 - edge));
   #include <colorspace_fragment>
 }`,
     }));
@@ -101,7 +100,5 @@ void main() {
     this.size.uFill.value = hp > 0 ? Math.max(0.04, at(hp)) : 0;
     this.size.uTrail.value = at(hp + Math.max(0, this.from - hp) * left);
   }
-  /** From 0 to 1: how small and pale it is, for an enemy that isn't this person's to deal with (aggro-marks.ts). */
-  quiet(much: number) { this.size.uQuiet.value = much; this.mesh.scale.set(1 - 0.3 * much, 1 - 0.45 * much, 1); }
   dispose() { this.mesh.material.dispose(); }
 }
