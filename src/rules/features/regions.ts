@@ -70,8 +70,8 @@ function sign(adventure: Adventure) {
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
 
-/** Who opens the chests in a world that is only for trying camps (isles/). */
-export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
+/** Who opens the chests in a world that is only for trying camps (isles/, builds.ts). It returns false for one that it leaves to this file. */
+export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => boolean | void>();
 
 export const regions: Feature = {
   gear: true,
@@ -94,7 +94,7 @@ export const regions: Feature = {
   use: {
     camp_chest(adventure, player, chest) {
       const own = OPENERS.get(adventure);
-      if (own) { own(player, chest); return; }
+      if (own && own(player, chest) !== false) return;
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));
