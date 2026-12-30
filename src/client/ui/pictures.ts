@@ -24,12 +24,12 @@ export const looksNow = (): string => Object.values(NOW_LOOKS).map(look => { con
 /** The picture of an item as HTML. An item that has none yet shows its name. plain: without its kind, where that is said already. */
 export function picture(item: ItemId, outline = false, plain = false): string {
   const src = (outline && file(`${item}-line`)) || (!outline && file(NOW_LOOKS[item]?.().file ?? item)) || file(item);
-  // Until someone draws its outline, a pale picture says that nobody can make it yet.
-  const pale = outline && src && !file(`${item}-line`) ? ' pale' : '';
+  // Until someone draws its outline, a pale picture says that nobody can make it yet. The outlines are white, and looks.css turns them dark on light tiles.
+  const pale = outline && src && !file(`${item}-line`) ? ' pale' : outline && src ? ' line' : '';
   // Still one <img>, so that every list can size it as before: the picture and what is behind it are its background.
   const back = src && (isWire(item) || kinds && !plain) ? layers(item, src, outline) : null;
   if (back) return `<img class="${isPatch(item) ? 'patch' : 'marked'}${pale}" src="${NOTHING}" style="background:${back}" alt="" draggable="false">`;
-  return src ? `<img ${pale && 'class="pale" '}src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
+  return src ? `<img ${pale && `class="${pale.trim()}" `}src="${src}" alt="" draggable="false">` : `<span class="no-picture">${ITEMS[item].name}</span>`;
 }
 const COPIES = import.meta.glob('./items/cloth/*.webp', { eager: true, import: 'default' });
 /** Its picture on the patchwork: what people wear has a sewn copy there, in items/cloth/. Patches are cloth everywhere, because they are for nothing else. */

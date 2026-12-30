@@ -13,9 +13,9 @@ const WOOD = new Set<ItemId>(Object.values(WOODS).map(w => w.wood));
 /** The uncommon find of a purple tree or a birch is one more piece of its wood, which is nothing special. */
 const UNCOMMON = new Set<ItemId>(Object.values(IN_TREES).map(f => f.uncommon).filter(item => !WOOD.has(item)));
 export const rankOf = (item: ItemId): Rank | null => rarityOf(item) ?? (UNCOMMON.has(item) ? 'uncommon' : null);
-const ORDER: readonly Rank[] = ['uncommon', 'rare', 'superb', 'epic'];
+export const RANKS: readonly Rank[] = ['uncommon', 'rare', 'superb', 'epic'];
 /** The most special of these. */
-export const bestRank = (items: Iterable<ItemId>): Rank | null => ORDER[Math.max(-1, ...[...items].map(item => ORDER.indexOf(rankOf(item)!)))] ?? null;
+export const bestRank = (items: Iterable<ItemId>): Rank | null => RANKS[Math.max(-1, ...[...items].map(item => RANKS.indexOf(rankOf(item)!)))] ?? null;
 
 /** A stone with more cuts for each step, in 40 by 40: its outline, then the light and the dark sides on top. */
 const GEMS: Record<Rank, readonly [outline: string, light: string, dark: string]> = {

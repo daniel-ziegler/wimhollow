@@ -36,7 +36,7 @@ import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { trial } from '../skills';
-import { DEEPER_GATHERING, energyIn, GATHER_BAGS, isOnTrial, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { DEEPER, energyIn, isOnTrial, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
@@ -262,7 +262,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
   spirit_salt: () => [use('salts', { many: SALT.most }), use('salty')],
-  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [trial.on ? use('bags', { many: DEEPER_GATHERING }) : use('spaces', { many: 9 })], gather_bag: () => [use('gathers', { many: GATHER_BAGS.gather_bag })], gather_bag_amber: () => [use('gathers', { many: GATHER_BAGS.gather_bag_amber })], gather_bag_silver: () => [use('gathers', { many: GATHER_BAGS.gather_bag_silver })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
+  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: DEEPER })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 

@@ -56,7 +56,7 @@ it('gives half on trial at first, and has everything that belongs to it', () => 
   expect(gathers().rock).toBeGreaterThan(ORES.stone.gives.stone!);
   const many = (of: string) => [...adventure.things.values()].filter(t => t.state.item === of || t.state.ore === of || t.state.wood === of).length;
   for (const of of ['brook_flax', 'golden', 'moon', 'ember', 'rose_quartz', 'nightglass']) expect([of, many(of) >= 3]).toEqual([of, true]);
-  expect(adventure.learn('gather_bag')).toBe(true);
+  expect(adventure.learn('axe_rose')).toBe(true);
 });
 
 it('takes as long on trial as its rule says, with every tool, for somebody with some practice', () => {

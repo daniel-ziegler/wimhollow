@@ -117,26 +117,6 @@ export const deeperBackpack = () => ({ solid: join([
   ...sack([0, 0.3, 0], [0.23, 0.27, 0.14], CLOTHS.canvas, CLOTHS.leather, { flap: 0.22, pockets: false }).flatMap(part => part()), ...roll(0.5, 0.075, CLOTHS.teal, [0, 0.645, 0]),
   ...pocket([0, 0.2, 0.17], [0.14, 0.11, 0.05], CLOTHS.canvas, CLOTHS.leather), ...SIDES.flatMap(s => [place(board(0.034, 0.27, 0.018, 0.008), CLOTHS.dark, [s * 0.13, 0.41, 0.18]), buckle([s * 0.13, 0.33, 0.2], 0.9)]),
 ]) });
-/** The gatherer's bags, from the first to the last: a round shoulder bag of flax cloth. Each is a little fuller than the one before, and closes with what it was made of. */
-function gatherBag(size: number, cloth: Tones, flap: Tones, clasp: () => THREE.BufferGeometry[]) {
-  const w = 0.25 * size, t = 0.2 * size, y = t + 0.02, z = 0.13 * size, blue: Tones = [0x3d6fb5, 0x7db4ec, 0xcfe8fd], green: Tones = [0x2c6a4c, 0x74b257, 0xa9cf6c];
-  const strap = Array.from({ length: 9 }, (_, i): Three => { const a = Math.PI * i / 8; return [Math.cos(a) * w * 0.98, y + t * 0.62 + Math.sin(a) * 0.24, -0.02]; });
-  const sprig = (x: number, up: number, turn: number, r: number) => [
-    ...Array.from({ length: 5 }, (_, i) => { const a = (i + turn) / 5 * Math.PI * 2; return place(ball(10, 8), blue, [x + Math.sin(a) * r, up + Math.cos(a) * r, 0.01], FLAT, [r * 0.68, r * 0.68, 0.02]); }), place(ball(8, 6), CLOTHS.brass, [x, up, 0.03], FLAT, [r * 0.42, r * 0.42, 0.016])];
-  const top = y + t * 0.95;
-  return { solid: join([
-    ...sack([0, y, 0], [w, t, z], cloth, flap, { flap: 0.27, pockets: false, sides: false }).flatMap(part => part()),
-    place(tube(strap, () => 0.02, 24, 8), CLOTHS.leather),
-    // What was just picked looks out of it.
-    ...[[-0.15, 0.13, 0.2], [-0.05, 0.19, 0.6]].flatMap(([x, up, turn]) => [rope([[x! * 0.8, top - 0.06, -0.01], [x!, top + up!, 0]], 0.008, green), ...sprig(x!, top + up!, turn!, 0.036)]),
-    place(ball(10, 8), green, [0.07, top + 0.05, 0], [0, 0, -0.5], [0.03, 0.1, 0.012]), place(ball(10, 8), green, [0.0, top + 0.05, 0], [0, 0, 0.25], [0.028, 0.09, 0.012]),
-    ...clasp().map(part => put(part, [0, y - t * 0.02, z * 1.13 + 0.03])),
-  ]) };
-}
-const LINEN: Tones = [0x9c8a66, 0xddcda2, 0xf3e9c8], AMBER: Tones = [0xa8541f, 0xf0a035, 0xffd98a], SILVER: Tones = [0x5b6f92, 0xb4c8dc, 0xf0f8ff], SAGE: Tones = [0x48694f, 0x86a876, 0xb5cd9b];
-export const gatherBagShape = () => gatherBag(0.86, LINEN, SAGE, () => [place(ball(14, 10), CLOTHS.wood, FLAT, FLAT, [0.045, 0.045, 0.02])]);
-export const amberGatherBag = () => gatherBag(0.96, LINEN, CLOTHS.mustard, () => [place(new THREE.TorusGeometry(0.052, 0.013, 8, 18), CLOTHS.brass), place(ball(14, 10), AMBER, FLAT, FLAT, [0.046, 0.046, 0.032])]);
-export const silverGatherBag = () => gatherBag(1.06, LINEN, CLOTHS.navy, () => [place(board(0.1, 0.12, 0.022, 0.01), SILVER, [0, -0.06, 0]), place(ball(12, 8), CLOTHS.navy, [0, 0, 0.02], FLAT, [0.018, 0.018, 0.012]), ...SIDES.map(s => place(board(0.03, 0.11, 0.016, 0.006), SILVER, [s * 0.14, -0.03, -0.012]))]);
 /** The Cooking Book: thick and well used, with a little pot on its cover, a ribbon and a spot of soup. It stands up and faces +z. */
 export function cookingBook() {
   const cover: Tones = [0x6e3a34, 0xa8574a, 0xcf8168], paper: Tones = [0xcdb084, 0xf3e4bd, 0xfffaf0], y = 0.31;
