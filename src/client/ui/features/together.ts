@@ -12,6 +12,7 @@ import { side, type StartScreen } from './screen';
 import './isles.css';
 
 const STRENGTHS = [[-2, 'Much easier'], [-1, 'Easier'], [0, 'Planned'], [1, 'Harder']] as const;
+const ALLIES = [['healer', 'Healer ally'], ['tank', 'Tank ally'], ['damage', 'Damage ally']] as const;
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 
 export const togetherTry: StartScreen = app => {
@@ -30,9 +31,11 @@ export const togetherTry: StartScreen = app => {
   const mineNow = () => news?.people.find(p => p.id === app.game.you), cards = buildCards(() => { const me = mineNow(); return me ? me.next ?? me.build : mine.who?.build ?? null; }, build => { if (mine.who) mine.who.build = build; ask({ build }); });
   const strong = make('div', 'picks'), fills = make('div', 'picks');
   strong.append(make('b', 'strength', 'Enemies'), ...STRENGTHS.map(([ranks, text]) => button(text, () => { if (news) ask({ isle: news.isle, ranks }); }, () => news?.ranks === ranks)));
-  fills.append(make('b', 'strength', 'Your group'), button('Fill up with computer allies', () => ask({ fills: true }), () => news?.fills === true), button('Only us', () => ask({ fills: false }), () => news?.fills === false));
+  fills.append(make('b', 'strength', 'Your group'), button('Fill up to the camp\u2019s size', () => ask({ fills: true }), () => news?.fills === true), button('Only us', () => ask({ fills: false }), () => news?.fills === false && !news.roles.length));
+  const allies = make('div', 'picks');
+  allies.append(make('b', 'strength', 'Computer allies'), ...ALLIES.map(([role, text]) => button(text, () => { if (news) ask({ ally: role, on: !news.roles.includes(role) }); }, () => news?.roles.includes(role) === true)));
   const build = make('div', 'picks'); build.append(make('b', 'strength', 'Your build'), cards.all);
-  box.append(title, about, row, all, build, fills, strong, who); panel.append(box, says); side().append(panel);
+  box.append(title, about, row, all, allies, build, fills, strong, who); panel.append(box, says); side().append(panel);
   const clock = () => { const s = Math.max(0, Math.floor(((took ?? performance.now()) - began) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
   const show = () => {
     if (!news) return;

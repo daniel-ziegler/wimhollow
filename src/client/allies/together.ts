@@ -11,13 +11,17 @@ import type { Player, World } from '../../rules/world';
 import { ROLE_OF, wearBuild } from './builds';
 import { wearKit } from './kits';
 import { Party } from './party';
-import { missingPlaces } from './roles';
+import { missingPlaces, placesOf, ROLES, type Place, type Role } from './roles';
 
+/** Each has a side of their own to stand at, whoever else is there. */
+const NTH = ['Tank', 'Healer', 'Sword', 'Archer'];
 interface Person { build: BuildId; next: BuildId | null; wears: string }
 
 export class Together {
   private readonly people = new Map<Player, Person>();
-  private isle: IsleId = FIRST_ISLE; private ranks = 0; private fills = true;
+  private isle: IsleId = FIRST_ISLE; private ranks = 0; 
+  /** Which allies the computer plays: as many as the camp is made for, or the roles that somebody switched on. */
+  private allies: 'fill' | Role[] = 'fill';
   private party: Party | null = null;
   private began = 0; private first = 0;
 
@@ -59,7 +63,10 @@ export class Together {
       if (typeof ask.ranks === 'number' && Number.isFinite(ask.ranks)) this.ranks = Math.max(-2, Math.min(2, Math.round(ask.ranks)));
       this.go(ask.isle); return true;
     }
-    if (typeof ask.fills === 'boolean') { this.fills = ask.fills; this.go(this.isle); return true; }
+    if (typeof ask.fills === 'boolean') { this.allies = ask.fills ? 'fill' : []; this.gather(); this.say(); return true; }
+    // One role on or off. It starts from who is there now, and they come and go without the camp starting over.
+    const role = ROLES.find(r => r === ask.ally);
+    if (role && typeof ask.on === 'boolean') { const there = this.party?.allies.map(a => a.role) ?? []; this.allies = ROLES.filter(r => (r === role ? ask.on : there.includes(r))); this.gather(); this.say(); return true; }
     return false;
   }
 
@@ -67,7 +74,7 @@ export class Together {
   private go(isle: IsleId) {
     this.isle = isle;
     for (const [player, person] of this.people) { if (person.next) { person.build = person.next; person.next = null; } this.dress(player, person); }
-    this.gather();
+    this.gather(true);
     enter(this.adventure, isle, this.ranks);
     this.began = this.adventure.now; this.first = impsIn(this.adventure).size;
     this.say();
@@ -81,25 +88,31 @@ export class Together {
 
   // ---- the computer's allies ----
   private get leader(): Player { const all = [...this.people.keys()]; return all.find(p => !isDown(this.adventure, p)) ?? all[0]!; }
-  private sendAway() {
-    for (const { player } of this.party?.allies ?? []) { this.world.leave(player.id); this.adventure.left(player); this.tell({ t: 'left', id: player.id }); }
-    this.party = null;
-  }
-  /** Whatever a group of this camp's size still lacks beside the people. Those who are there already stay when they still fit. */
-  private gather() {
-    const { world, adventure } = this, roles = [...this.people.values()].map(p => ROLE_OF[p.build]), places = this.fills ? missingPlaces(roles, CAMPS[this.isle].group) : [], wants = places.map(p => p.name).join();
-    if (this.party && this.party.places.join() === wants) for (const [i, ally] of this.party.allies.entries()) wearKit(adventure, ally.player, this.party.places[i]!, this.level);
-    else {
-      this.sendAway();
-      if (!places.length) return;
-      const { leader } = this, party = this.party = new Party(world, adventure, leader, { mine: ROLE_OF[this.people.get(leader)!.build], size: 4, skill: 'good', gear: 'later' }, true);
-      for (const [i, place] of places.entries()) {
-        const wantsAt = { x: leader.x + (i % 2 ? -1.5 : 1.5), z: leader.z + 0.5 }, at = adventure.land.canWalk(wantsAt.x, wantsAt.z) ? wantsAt : leader, player = world.join(`${place.name} (computer)`, (i + 1) * 3, { x: at.x, z: at.z, facing: 0 });
-        this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
-        adventure.joined(player); party.add(player, place); wearKit(adventure, player, place.name, this.level);
-      }
+  private sendAway(stay: (name: string) => boolean = () => false) {
+    const { party } = this;
+    if (!party) return;
+    for (let i = party.allies.length - 1; i >= 0; i--) {
+      if (stay(party.places[i]!)) continue;
+      const { player } = party.allies[i]!;
+      party.allies.splice(i, 1); party.places.splice(i, 1);
+      this.world.leave(player.id); this.adventure.left(player); this.tell({ t: 'left', id: player.id });
     }
-    if (this.party) this.party.people = new Map([...this.people].map(([p, { build }]) => [p, ROLE_OF[build]]));
+    if (!party.allies.length) this.party = null;
+  }
+  private get wanted(): Place[] { return this.allies === 'fill' ? missingPlaces([...this.people.values()].map(p => ROLE_OF[p.build]), CAMPS[this.isle].group) : placesOf(this.allies); }
+  /** Whoever is there already and still wanted stays as they are. */
+  private gather(anew = false) {
+    const { world, adventure, wanted } = this;
+    this.sendAway(name => wanted.some(p => p.name === name));
+    if (!wanted.length) return;
+    const { leader } = this, party = this.party ??= new Party(world, adventure, leader, { mine: ROLE_OF[this.people.get(leader)!.build], size: 4, skill: 'good', gear: 'later' }, true);
+    for (const [i, place] of wanted.entries()) if (!party.places.includes(place.name)) {
+      const wantsAt = { x: leader.x + (i % 2 ? -1.5 : 1.5), z: leader.z + 0.5 }, at = adventure.land.canWalk(wantsAt.x, wantsAt.z) ? wantsAt : leader, player = world.join(`${place.name} (computer)`, (i + 1) * 3, { x: at.x, z: at.z, facing: 0 });
+      this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
+      adventure.joined(player); party.add(player, place, NTH.indexOf(place.name)); wearKit(adventure, player, place.name, this.level);
+    }
+    if (anew) for (const [i, ally] of party.allies.entries()) wearKit(adventure, ally.player, party.places[i]!, this.level);
+    party.people = new Map([...this.people].map(([p, { build }]) => [p, ROLE_OF[build]]));
   }
 
   hear(message: ServerMessage) { this.party?.hear(message); }
@@ -107,7 +120,7 @@ export class Together {
   step() { if (!this.party || !this.people.size) return; this.party.leader = isDown(this.adventure, this.party.leader) || !this.people.has(this.party.leader) ? this.leader : this.party.leader; this.party.step(); }
 
   private say() {
-    const news: TogetherNews = { t: 'together', isle: this.isle, ranks: this.ranks, fills: this.fills, allies: [...this.party?.places ?? []], since: this.adventure.now - this.began, people: [...this.people].filter(([, p]) => p.wears).map(([{ id, name }, { build, next }]) => ({ id, name, build, next })) };
+    const news: TogetherNews = { t: 'together', isle: this.isle, ranks: this.ranks, fills: this.allies === 'fill', allies: [...this.party?.places ?? []], roles: [...new Set(this.party?.allies.map(a => a.role))], since: this.adventure.now - this.began, people: [...this.people].filter(([, p]) => p.wears).map(([{ id, name }, { build, next }]) => ({ id, name, build, next })) };
     this.adventure.news('isles', news as never);
   }
 }
