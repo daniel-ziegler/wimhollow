@@ -1,4 +1,4 @@
-// The section "Who has aggro" of ?test=feel: three ways to show it, your role, and a button that brings on each state.
+// The section "Who has aggro" of ?test=feel: ways to show it, your role, and a button that brings on each state.
 import type { Stage } from '../../../rules/features/aggro-try';
 import { query } from '../../address';
 import { aggroLook, AGGRO_WAYS, type AggroWay } from '../../aggro';
@@ -7,12 +7,13 @@ import type { App } from './screen';
 import { button, inside, row, type marking } from './try-parts';
 
 const SAYS: Readonly<Record<AggroWay, string>> = {
-  frame: 'Border: it is after you. Arrows in: it is about to turn to you. Arrows out: you are about to lose it.',
-  eye: 'Open eye: it is after you. Opening, arrow in: it is about to turn to you. Closing, arrow out: you are about to lose it.',
-  line: 'Small arrow under the bar: it is after you. The line grows toward you: it is about to turn to you. It draws back: you are about to lose it.',
-  before: 'Only the red line of the game now, for everyone’s enemies.',
+  bars: 'A full, red health bar: deal with this one. All others are small and pale.',
+  pale: 'An enemy in its full colors: deal with this one. All others fade.',
+  both: 'Full colors and a full health bar: deal with this one. All others fade and have small bars.',
+  eye: 'The eye beside the health bar, as in your playtest.',
+  before: 'Only the red line, for everyone’s enemies.',
 };
-const COLORS = 'Orange: do something. A tank holds on, everyone else holds back. Pale yellow: all is well. No sign: not your concern.';
+const WHOSE = 'Yours to deal with: enemies that are after you. For a tank, those that are getting away.';
 const BUTTONS: readonly (readonly [Stage | null, string])[] = [[null, 'The real fight'], ['each', 'All four side by side'], ['mine', 'After you'], ['losing', 'About to leave you'], ['gaining', 'About to turn to you'], ['others', 'After somebody else']];
 const USUAL = aggroLook.way;
 let stage: Stage | null = null;
@@ -23,8 +24,8 @@ export const aggroText = () => (aggroLook.way === USUAL ? '' : aggroLook.way);
 export function aggroTry(app: App, { marks, mark, pressed }: Pick<ReturnType<typeof marking>, 'marks' | 'mark' | 'pressed'>, changed: () => void, { role, plays, stands }: { role(): Role | null; plays(role: Role): void; stands(on: boolean): void }) {
   const way = query.get('aggro') ?? '';
   if (Object.hasOwn(AGGRO_WAYS, way)) aggroLook.way = way as AggroWay;
-  const says = document.createElement('p'), colors = document.createElement('p'); says.className = colors.className = 'hint'; colors.textContent = COLORS;
-  marks.push(() => { says.textContent = SAYS[aggroLook.way]; colors.hidden = aggroLook.way === 'before'; });
+  const says = document.createElement('p'), colors = document.createElement('p'); says.className = colors.className = 'hint'; colors.textContent = WHOSE;
+  marks.push(() => { says.textContent = SAYS[aggroLook.way]; colors.hidden = aggroLook.way === 'before' || aggroLook.way === 'eye'; });
   const bring = (next: Stage | null) => { if (next && app.game.people.size < 2) plays(role() ?? 'damage'); if (!next !== !stage) stands(next !== null); stage = next; app.ask('testing', { aggro: next }); mark(); };
   return {
     element: inside(

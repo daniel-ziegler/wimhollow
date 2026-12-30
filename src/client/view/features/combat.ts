@@ -57,6 +57,7 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { restOf, slower, softFor, WHITE_RESTS } from './reacts';
 import { frameOver, HealthBar, wideFor } from './health-bar';
 import { barHeight } from './bar-height';
+import { Pale } from './aggro-marks';
 import { badgeOf, besideBar } from './rank-badges';
 import { coatFor } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
@@ -140,9 +141,9 @@ class Marks {
   show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
-    this.health.show(imp.hp, hp, imp.hitAt, now);
+    this.health.show(imp.hp, hp, imp.hitAt, now); const quiet = imp.quiet ?? 0; this.health.quiet(quiet);
     this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
-    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
+    if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank) * (1 - 0.3 * quiet); this.badge.scale.setScalar(1 - 0.45 * quiet); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // It never jumps with a blow: it is what people read, so it only lights up a little (health-bar.ts). The bar of a Champion grows with the body, and its sign too.
@@ -171,7 +172,7 @@ const softOf = (imp: SeenImp) => softFor(imp.kind, (FIGURES[imp.kind].tallNow?.(
 const CLOSE = 6, NEW_MS = 4;
 class Foe {
   readonly group = new THREE.Group();
-  private readonly sting: Sting | null; private readonly worn: Worn | null;
+  private readonly sting: Sting | null; private readonly worn: Worn | null; private readonly pale: Pale | null;
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
@@ -189,7 +190,7 @@ class Foe {
     this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
-    this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
+    this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null; this.pale = game.gear ? new Pale(this.figure.group) : null;
   }
   /** A blow landed. across: as in `acrossOf`. Big ones lean less, and one that only burns or stings them goes on, so it leans half as far. */
   struck(imp: SeenImp, dir: number, across: 1 | -1 | 0 | null, weapon: WeaponName) {
@@ -244,6 +245,7 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(imp, now, soft, this.movedAt, this.litAt);
     if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
+    this.pale?.show(imp.state === 'dead' ? 0 : imp.pale ?? 0);
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -254,7 +256,7 @@ class Foe {
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
   get hand() { return this.figure.hand; }
-  dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
+  dispose() { this.sting?.dispose(); this.worn?.dispose(); this.pale?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
 /** A body in a fight, in the terms of Pose: how it stands, each arm's up and out, and how far it bends at the waist. */

@@ -18,7 +18,7 @@ export function bossEye(app: App) {
   let drawn = '';
   /** Call it for each picture. */
   return () => {
-    const { boss } = fight, seen = boss && aggroLook.way !== 'before' ? watch.seen.get(BOSS_IDS[boss.name]) : undefined, text = seen ? `${seen.state} ${seen.close} ${seen.turns} ${seen.acts}` : '';
+    const { boss } = fight, seen = boss && aggroLook.way === 'eye' ? watch.seen.get(BOSS_IDS[boss.name]) : undefined, text = seen ? `${seen.state} ${seen.close} ${seen.turns} ${seen.acts}` : '';
     if (text === drawn) return;
     drawn = text;
     if (!boss || !seen) { sign.remove(); return; }

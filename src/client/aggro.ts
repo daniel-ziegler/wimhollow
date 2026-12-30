@@ -4,10 +4,10 @@ import { AGGRO, type Aggro } from '../rules/features/grudges';
 import { fightOf } from './fight';
 import type { Game } from './game';
 
-/** How it shows. `before` is the red line. */
-export const AGGRO_WAYS = { eye: 'An eye beside the health bar', frame: 'A border around it', line: 'A thin line', before: 'Red line, as before' } as const;
+/** How it shows. `eye` is the one from the playtest of 30 December 2026, only to compare, and `before` the red line. */
+export const AGGRO_WAYS = { bars: 'Health bars: the others get small', pale: 'Bodies: the others fade', both: 'Both', eye: 'The eye, as you played it', before: 'The red line from before' } as const;
 export type AggroWay = keyof typeof AGGRO_WAYS;
-export const aggroLook: { way: AggroWay } = { way: 'eye' };
+export const aggroLook: { way: AggroWay } = { way: 'both' };
 
 /** mine: it is after you. losing: it still is, and somebody else is about to have it. gaining: you are about to have it. */
 export type AggroState = 'mine' | 'losing' | 'gaining';
@@ -27,6 +27,11 @@ const NEAR = 18;
 /** What is only about to happen has to be so for this long before it shows, and stays for this long, in milliseconds. Otherwise it would flicker as people take turns with their blows. */
 const WAITS = 200, LASTS = 500;
 
+/** An enemy that you have to deal with right now. to: whom it is after or on its way to. since: since when. */
+export interface Yours { to: number; since: number }
+/** An enemy that got away from a tank stays theirs to deal with for this long, in milliseconds. */
+const GONE = 4000;
+
 type Now = Pick<Seen, 'state' | 'close' | 'turns'>;
 /** What it is right now for this person. was: what showed until now. after: whom the enemy is really on its way to, as far as that is known. */
 export function aggroFor(you: number, after: number, told: Aggro | undefined, was?: AggroState): Now | null {
@@ -42,6 +47,12 @@ export function aggroFor(you: number, after: number, told: Aggro | undefined, wa
 class AggroWatch {
   /** By enemy. Bosses have the numbers of BOSS_IDS. */
   readonly seen = new Map<number, Seen>();
+  /** The only ones that the newer looks show: for a tank those that are getting away, and for everybody else those that are after them. */
+  readonly yours = new Map<number, Yours>();
+  /** By enemy: when this tank last had it. */
+  private readonly had = new Map<number, number>();
+  /** Whether somebody else is near, so that it matters at all. */
+  together = false;
   private told = new Map<number, Aggro>(); private readonly wants = new Map<number, { state: AggroState | null; since: number }>();
   private readonly fight;
   constructor(private readonly game: Game) { this.fight = fightOf(game); }
@@ -49,11 +60,12 @@ class AggroWatch {
   /** Whether this enemy is angry at anybody near you. */
   knows(foe: number) { return this.told.has(foe); }
   hear(all: readonly Aggro[]) { this.told = new Map(all.map(a => [a[0], a])); }
-  clear() { this.told.clear(); this.seen.clear(); this.wants.clear(); }
+  clear() { this.told.clear(); this.seen.clear(); this.wants.clear(); this.yours.clear(); this.had.clear(); }
 
   frame(now: number, boss: number | null) {
     const { game, fight, seen, wants } = this, { you, people, position: me } = game;
     const together = !fight.down.has(you) && [...people.values()].some(p => p.id !== you && Math.hypot(p.shown.x - me.x, p.shown.z - me.z) < NEAR), foes = new Map<number, number>();
+    this.together = together;
     if (together) {
       for (const imp of fight.imps.values()) if (imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout') foes.set(imp.id, imp.after);
       if (boss !== null && this.told.has(boss)) foes.set(boss, 0);
@@ -71,6 +83,14 @@ class AggroWatch {
         if (!next) { seen.delete(id); continue; }
       }
       if (next) seen.set(id, { ...next, acts: tank ? next.state === 'losing' : next.state !== 'losing', since: was?.state === next.state ? was.since : now });
+    }
+    for (const id of [...this.yours.keys(), ...this.had.keys()]) if (!foes.has(id)) { this.yours.delete(id); this.had.delete(id); }
+    for (const [id, after] of foes) {
+      const s = seen.get(id), has = s?.state === 'mine' || s?.state === 'losing', told = this.told.get(id);
+      if (has) this.had.set(id, now);
+      const other = told ? [told[2], told[1], ...told[3].map(([who]) => who), after].find(who => who && who !== you) : after;
+      const to = !tank ? (has ? you : 0) : (s?.state === 'losing' && s.close > 0.5) || (!has && now - (this.had.get(id) ?? -1e9) < GONE) ? other ?? 0 : 0, old = this.yours.get(id);
+      if (!to) this.yours.delete(id); else if (old) old.to = to; else this.yours.set(id, { to, since: now });
     }
   }
 }
