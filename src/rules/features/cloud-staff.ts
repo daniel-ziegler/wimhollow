@@ -64,7 +64,7 @@ function shine(adventure: Adventure, light: Light, to: number) {
     if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
-    zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true });
+    zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
   }
 }
