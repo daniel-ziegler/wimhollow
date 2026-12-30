@@ -58,6 +58,8 @@ function live(game: Game): Scene {
         sparks.put(i, at.x + RIGHT.x * across, at.y + SPARKS.low + (SPARKS.high - SPARKS.low) * t, at.z + RIGHT.z * across, SPARKS.size * (1 - 0.4 * t), mine.clear * Math.min(1, t * 5, (1 - t) * 2.5));
       }
       sparks.done(shows && !calls ? SPARKS.many : 0);
+      // Nothing of it floats over a stone that someone reads.
+      lights.mesh.visible = sparks.mesh.visible = carved.read === null;
     },
   };
 }

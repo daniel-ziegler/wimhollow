@@ -2,7 +2,7 @@
 import { smallRuinsOn, type SmallRuin } from '../../../rules/small-ruins';
 import { fightOf } from '../../fight';
 import { carved } from '../../view/features/small-ruins';
-import { heightAt } from '../../view/mountain/ground';
+import { aboveYou, heightAt } from '../../view/mountain/ground';
 import { DRAWINGS } from '../../view/small-ruins/ruin';
 import { label, overButton } from '../use';
 import './ruin.css';
@@ -16,8 +16,8 @@ const UP = 0.8391;
 const DOWN = { x: 0.6691, z: 0.7431 };
 const WALK = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
-/** Where its stone is, in the world. */
-export const stoneOf = ({ id, x, z }: SmallRuin) => { const { middle, high } = DRAWINGS[id]!; return { x: x + middle[0]! / 100, y: heightAt(x, z) + middle[1]! / 100, z: z + middle[2]! / 100, top: heightAt(x, z) + high / 100 }; };
+/** Where its stone is, with heights above the ground that you stand on, as `pin` wants them. */
+const stoneOf = ({ id, x, z }: SmallRuin) => { const { middle, high } = DRAWINGS[id]!; return { x: x + middle[0]! / 100, y: aboveYou(x, z) + middle[1]! / 100, z: z + middle[2]! / 100, top: aboveYou(x, z) + high / 100 }; };
 
 export const smallRuins: StartScreen = app => {
   const fight = fightOf(app.game), back = document.createElement('button'), sign = overButton(() => { if (closest) open(closest); }), canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -32,7 +32,7 @@ export const smallRuins: StartScreen = app => {
     app.look(null);
   }
   function open(ruin: SmallRuin) {
-    const { x, z } = app.game.position, at = stoneOf(ruin), { close: [left, low, right, high] } = DRAWINGS[ruin.id]!, up = at.y - heightAt(x, z);
+    const { x, z } = app.game.position, at = stoneOf(ruin), { close: [left, low, right, high] } = DRAWINGS[ruin.id]!, up = at.y;
     reading = { x, z }; carved.near = carved.read = ruin.id; back.hidden = false;
     back.setAttribute('aria-label', `The stone says: ${ruin.text} Back`);
     document.body.classList.add('reading');
