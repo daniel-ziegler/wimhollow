@@ -44,7 +44,8 @@
 #hud#hud .telling footer p { margin: .4rem 0 0; font: 700 .8rem/1.2 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; text-align: center; }
 :where(.by-touch) { #hud#hud #bag .telling .do kbd { display: none; } }
 /* What the bar and the slots beside it say comes up in the same place, on the same paper. */
-#hud:has(.telling) #tip.in-bag.in-place { border-color: transparent; background: none; box-shadow: none; }
+/* Only while that card is there and has something on it. Otherwise there is no paper to stand on. */
+#hud:has(.telling:not([hidden], .empty)) #tip.in-bag.in-place { border-color: transparent; background: none; box-shadow: none; }
 #hud:has(.telling) #tip.in-bag :is(.stats, .part) { border-color: #dcc9a0; }
 #hud:has(.telling) #tip.in-bag .combo span:not(.last) { background: #efe0ba; }
 #hud:has(.telling) #tip.in-bag .fx:not(.pays) > i.dot { background: #a98a63; }

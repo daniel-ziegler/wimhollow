@@ -1,5 +1,6 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
+import type { Source } from '../rules/features/sources';
 import { isItemId, isShield, lacksQuiver } from '../rules/items';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
@@ -17,6 +18,7 @@ import { isRank } from '../rules/features/kinds/ranks';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
+import type { Energy } from '../rules/spirit';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
@@ -155,6 +157,8 @@ export type Happening =
   | { t: 'pulse'; who: number; n: number }
   /** It is on and finds nobody, so that nothing comes out of it. part: 1 as it begins, and less while it goes on. */
   | { t: 'fizzle'; who: number; part: number }
+  /** Shift lets the energy of a pendant go. again: a Surge waits already. */
+  | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number }
   /** Something heavy comes down. */
@@ -169,9 +173,10 @@ export type Happening =
   | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
 
 /** Health that somebody took from an enemy, for the numbers over it (ui/features/damage.ts). extra: it came on top of a blow, such as a burn. last: with the last move of a combo, or a special. */
-export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean }
+export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean; /** What did it, see rules/features/sources.ts. */ from: Source }
 
 const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+const sourceIn = (m: Record<string, unknown>): Source => (typeof m.from === 'string' ? m.from as Source : m.extra ? 'patch' : 'swing');
 const weaponIn = (m: Record<string, unknown>): WeaponName => (isWeapon(m.weapon) ? m.weapon : 'fists');
 
 export class Fight {
@@ -389,7 +394,7 @@ export class Fight {
       if (!imp) return;
       if (mine && !mine.checked && !mine.met?.has(imp.id) && m.far !== true) { this.answers.push(m); return; }
       imp.hp = num(m.hp);
-      this.harm(imp.id, num(m.by), num(m.did), imp, m.far === true, m.extra === true);
+      this.harm(imp.id, num(m.by), num(m.did), imp, m.far === true, m.extra === true, sourceIn(m));
       // Of a spin, each turn shows, and most of them your own screen has seen already.
       // Your swings were shown already when they landed, but nobody saw an arrow's hit before this news. Two that land together are one.
       const arrow = m.far === true && m.extra !== true && kinOf(this.weaponOf(num(m.by))) === 'willow_bow';
@@ -402,7 +407,7 @@ export class Fight {
       for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
-      if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true);
+      if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
     } else if ('bit' in m) {
       const who = num(m.bit), health = num(m.health);
       this.hurts.set(who, { at: now, dir: num(m.dir) });
@@ -659,11 +664,11 @@ export class Fight {
   }
 
   /** Somebody took health from an enemy. far: with something thrown, which is only part of the combo of a bow or a staff. */
-  harm(who: Harm['who'], by: number, much: number, { x, z }: { x: number; z: number }, far: boolean, extra: boolean) {
+  harm(who: Harm['who'], by: number, much: number, { x, z }: { x: number; z: number }, far: boolean, extra: boolean, from: Source) {
     if (much <= 0) return;
     const swing = this.swings.get(by), { moves } = WEAPONS[swing?.weapon ?? 'fists'], kin = swing && kinOf(swing.weapon);
     const last = !extra && swing !== undefined && (!far || kin === 'willow_bow' || kin === 'bloom_staff' || kin === 'acorn_shield') && moves.length > 1 && (swing.turns ? (swing.way ?? 0) > DRAWN + (swing.turns - 1) * Math.PI * 2 : swing.move >= moves.length - 1);
-    this.harm_.push({ who, by, much, x, z, extra, last });
+    this.harm_.push({ who, by, much, x, z, extra, last, from });
   }
 
   /** Part of the boss came down on the ground. */

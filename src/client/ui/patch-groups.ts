@@ -7,7 +7,7 @@ import { pieceOf, TAG_IDS, type Change, type Tag } from '../../rules/patchwork';
 import './patch-groups.css';
 
 /** The headings, in their order. */
-export const GROUPS = { damage: 'Damage', element: 'Elements', speed: 'Speed and range', health: 'Health and healing', chain: 'Chains that use Energy', energy: 'Pendant and Energy', helps: 'Helps other patches', gear: 'Gear' } as const;
+export const GROUPS = { damage: 'Damage', element: 'Elements', speed: 'Speed and range', health: 'Defense', chain: 'Chains that use Energy', energy: 'Pendant and Energy', helps: 'Helps other patches', gear: 'Gear' } as const;
 export type Group = keyof typeof GROUPS;
 export const ROLES = { damage: ['Damage', 'What deals more damage, and what helps everyone'], tank: ['Tank', 'What keeps you standing and draws enemies to you, and what helps everyone'], healer: ['Healer', 'What heals and protects friends or makes healing stronger, and what helps everyone'] } as const;
 export type Role = keyof typeof ROLES;

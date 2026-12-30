@@ -10,6 +10,8 @@ import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
+import { KNACK, smallOf, streakLuck, TREE_TEACHES, WELL_TEACHES } from '../professions';
+import { hasKnack, learnedOf, teach, tellLearned, type SkillNews } from './skills';
 import { fedOf, underMoon } from './fed';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
@@ -25,7 +27,7 @@ export interface WorkNews { work: [tree: number, work: number][] }
 export interface StumpNews { stump: number; by: number; axe: AxeId; left: number }
 /** The trees whose stump is gone too, for someone who arrives. */
 export interface BareNews { bare: number[] }
-export type ChoppingNews = BlowNews | FellNews | WorkNews | StumpNews | BareNews;
+export type ChoppingNews = SkillNews | BlowNews | FellNews | WorkNews | StumpNews | BareNews;
 
 /** Pages made for trying can ask for something rare with the next blows. */
 export const wish: { find: Rarity | null } = { find: null };
@@ -58,23 +60,47 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   const last = people.get(player.id), since = last ? now - last.from : Infinity;
   const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
-  const before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
+  const before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0;
+  // A master with that knack fells a green tree with one perfect blow, which then shakes loose as much as all the blows would have.
+  const work = grade === 'perfect' && wood === 'birch' && hasKnack(adventure, player, 'clean_cut') ? DONE + 0.005 : workOf(grade, long, before, wood, axe, hasKnack(adventure, player, 'ghost_axe') ? KNACK.ghost : 0);
   people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, grade), now) : now });
   const tree = trees.get(id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
-  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, 1 + (fedOf(player).luck ?? 0)), adventure.random());
+  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, (1 + (fedOf(player).luck ?? 0)) * (grade === 'perfect' && hasKnack(adventure, player, 'shaken_loose') ? streakLuck(streak) : 1)), adventure.random());
   const item = find && findOf(wood, find, adventure.random());
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
   if (item) adventure.give(player, { [item]: 1 });
+  if (grade === 'perfect' && streak % KNACK.row === 0 && hasKnack(adventure, player, 'in_rhythm')) adventure.give(player, { [WOODS[wood].wood]: 1 });
   if (tree.work < DONE) return;
   trees.delete(id);
   const helped = [...adventure.players.values()].flatMap(who => { const did = tree.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, well: did.perfects / did.blows >= WELL }] : []; });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well] as [number, boolean]) });
   down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id);
-  for (const { who, well } of helped) { for (const heard of FELLED) heard(adventure, who, wood); adventure.give(who, underMoon(adventure, who, givesOf(wood, well))); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  if (hasKnack(adventure, player, 'domino')) knockOver(adventure, player, it, axe);
+  for (const { who, well } of helped) {
+    const knows = learnedOf(adventure, who, 'woodcutting'), chance = smallOf('woodcutting', knows), more = chance && adventure.random() < chance ? 1 : 0;
+    for (const heard of FELLED) heard(adventure, who, wood);
+    adventure.give(who, underMoon(adventure, who, givesOf(wood, well)));
+    if (more) adventure.give(who, { [WOODS[wood].wood]: more });
+    teach(adventure, who, 'woodcutting', wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0));
+    gainXp(adventure, who, XP.harvest, 'harvest');
+  }
+}
+
+/** How far a falling tree reaches, in tiles, and how far a neighbor can get without a blow of its own. */
+const FALLS = 7, LEANS = 0.9;
+/** The closest tree that this axe cuts gets a share of its work done. */
+function knockOver(adventure: Adventure, player: Player, from: Tree, axe: AxeId) {
+  const { land, now } = adventure, { trees } = stateOf(adventure);
+  let next: Tree | null = null, best = FALLS;
+  for (const tree of treesOf(land).values()) { const d = far(tree, from); if (d < best && tree.id !== from.id && !land.felled.has(tree.id) && cuts(axe, tree.wood) && !isHeld(land, tree)) { next = tree; best = d; } }
+  if (!next) return;
+  const cut = trees.get(next.id) ?? { work: 0, at: now, parts: new Map<string, Part>() }, key = adventure.key(player), part = cut.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 }, work = Math.max(cut.work, Math.min(LEANS, cut.work + KNACK.domino));
+  part.work += work - cut.work; cut.work = work; cut.at = now; cut.parts.set(key, part); trees.set(next.id, cut);
+  tell(adventure, { work: [[next.id, short(work)]] });
 }
 
 /** A blow on what a tree left. The last one takes it away, and the tree with it. */
@@ -88,6 +114,7 @@ function clear(adventure: Adventure, player: Player, it: Tree) {
   stumps.delete(id); bare.add(id); adventure.remember(BARE, [...bare]);
   if (down.delete(id)) adventure.remember(DOWN, [...down]);
   adventure.give(player, { [WOODS[wood].wood]: STUMP.gives });
+  if (hasKnack(adventure, player, 'under_stump') && adventure.random() < KNACK.stump) adventure.give(player, { [findOf(wood, adventure.random() < 0.7 ? 'uncommon' : 'rare', adventure.random())]: 1 });
 }
 
 /** Nothing is left of what grew in a puzzle, not even a stump, and it never comes back. Worlds that people play in lose theirs the next time they start. */
@@ -133,7 +160,7 @@ export const chopping: Feature = {
     if (stands.length) { for (const id of stands) bare.delete(id); adventure.remember(BARE, [...bare]); }
     clearPuzzles(adventure);
   },
-  joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
+  joined(adventure, player) { tellLearned(adventure, player, 'woodcutting'); tell(adventure, { work: [...stateOf(adventure).trees].map(([id, t]) => [id, short(t.work)]) }, player); tell(adventure, { bare: [...stateOf(adventure).bare] }, player); },
   left(adventure, player) { stateOf(adventure).people.delete(player.id); },
   step(adventure) {
     const state = stateOf(adventure), { now } = adventure;

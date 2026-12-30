@@ -46,7 +46,7 @@ const shine = (back: boolean) => new THREE.ShaderMaterial({
     void main() { if (vAt > uFar) discard; float runs = fract(vAt * .7 - uTime * .55); bool front = uFar < 1.2 && vAt > uFar - .14, streak = runs > .86;
       gl_FragColor = uBack ? vec4(front ? uTones[2] : uTones[1], .95 * uShown) : front || streak ? vec4(uTones[2], .8 * uShown) : vec4(uTones[1], .3 * uShown); }`,
 });
-interface Aura { kind: Energy; at: number; ends: number; /** When it was used up, for a Surge. */ used: number; /** The Kettle Drum has a move of its own. */ drums: boolean; group: THREE.Group; glint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; wisps: Ribbon[]; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
+interface Aura { kind: Energy; at: number; ends: number; /** When it was used up, for a Surge. */ used: number; /** When Shift was pressed again while it waited. */ again: number; /** The Kettle Drum has a move of its own. */ drums: boolean; group: THREE.Group; glint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; wisps: Ribbon[]; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), auras = new Map<number, Aura>(), disc = new THREE.CircleGeometry(1, 24), none = new THREE.BufferGeometry();
@@ -76,25 +76,27 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms, more, drums } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more, drums, again } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       // One that is used in the same moment still shows as it goes.
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? FLARES : FADES)); if (kind === 'blue') had.used = now; } return; }
+      // Pressed again while it waits: it flares once more.
+      if (again) { if (had) had.again = now; fight.note({ t: 'release', who: by, kind, again }); return; }
       if (more && had && ms !== null) { had.ends = now + ms; return; }
       // Your own is shown as you press Shift. What the server says a moment later only corrects it.
       if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now && had.used < 0) { had.ends = ms === null ? Infinity : now + ms; if (drums) had.drums = true; return; }
-      drop(by);
+      drop(by); fight.note({ t: 'release', who: by, kind, again: false });
       const all = new THREE.Group(), on = stuck(by), [edge, middle, core] = POWERS[kind];
       const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
       const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back)); m.frustumCulled = false; on.add(m); return m; }) : [];
       on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false;
-      auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, used: -1, drums: !!drums, group: all, glint, wisps, on, shells });
+      auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, used: -1, again: -1e9, drums: !!drums, group: all, glint, wisps, on, shells });
     },
     frame(now) {
       for (const [who, a] of auras) {
         const person = game.people.get(who);
         if (!person || now >= a.ends) { drop(who); continue; }
-        const age = now - a.at, own = lightUp(who), goes = clamp((a.ends - now) / (a.used < 0 ? FADES : FLARES)), flare = a.used < 0 ? 0 : 1 - clamp((now - a.used) / FLARES);
+        const age = now - a.at, own = lightUp(who), goes = clamp((a.ends - now) / (a.used < 0 ? FADES : FLARES)), flare = 1 - clamp((now - (a.used < 0 ? a.again : a.used)) / FLARES);
         const front = clamp((age - LEAVES) / CROSSES), settled = smooth(clamp((age - 380) / (SETTLED - 380))), beat = 1 + 0.07 * Math.sin(age / 210);
         own.kind = a.kind; own.front = 1.7 * (1 - (1 - front) ** 2); own.draw = 1 - settled; own.flow = age / 1000;
         own.power = Math.max(mix(PEAK, STAYS[a.kind] * beat, settled) * smooth(goes), PEAK * flare);
