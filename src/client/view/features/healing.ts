@@ -22,8 +22,8 @@ const COUNTS = 1100, ADDS = 250;
 interface Count { who: number; much: number; at: number; x: number; z: number; sprite: THREE.Sprite; /** A word is wider than a number. */ wide?: number; /** How big it is beside the others. */ size?: number }
 /** A friend's shield protects someone: a word over their head as it begins, and lights around them for as long as it lasts, a wisp every so many milliseconds. All help has the same green. */
 const GUARD_EVERY = 650, HELPS = '#b6f28a';
-/** What your own staff says when it finds nobody: once, and again only after so many milliseconds without trying. */
-const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.62, again: 3000 };
+/** What your own staff says when it finds nobody: once, and again only after so many milliseconds without trying. higher: above the puffs of the staff. */
+const NOBODY = { text: 'No target', color: '#d9dbe6', size: 0.62, higher: 1.4, again: 3000 };
 /** In milliseconds: the beam gets there, lets go, and a wave of health runs along it before it heals. */
 const REACHES = 110, LETS_GO = 90, WAVE = 260;
 /** It waits so long for the next cast, which can come late over a slow connection, before it lets go by itself. */
@@ -232,7 +232,7 @@ function live(game: Game): Scene {
         if (t >= 1) { group.remove(c.sprite); counts.splice(counts.indexOf(c), 1); continue; }
         if (at) { c.x = at.x; c.z = at.z; }
         const size = 0.75 * (c.size ?? 1) * Math.min(1, t * 9) * (1 - clamp((t - 0.8) / 0.2));
-        c.sprite.position.set(c.x, 2.15 + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2 * (c.wide ?? 1), size, 1);
+        c.sprite.position.set(c.x, (c.size ? 2.15 + (1 - c.size) * NOBODY.higher : 2.15) + 0.5 * (1 - (1 - t) ** 2), c.z); c.sprite.scale.set(size * 2 * (c.wide ?? 1), size, 1);
       }
       for (const [who, g] of tended) if (!game.people.has(who) || now >= g.ends) tended.delete(who);
       for (const [who, g] of glows) if (!game.people.has(who) || now >= g.ends) glows.delete(who);
