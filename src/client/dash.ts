@@ -1,6 +1,7 @@
 // Your dash, at once in this browser. The server counts the charges again, see World.
 import { DASH, RUN, STEP_MS } from '../rules/config';
 import { itemInfo, type Dashing } from '../rules/items';
+import { flitting } from '../rules/spirit';
 import type { Move } from '../rules/land';
 import type { Game } from './game';
 
@@ -10,8 +11,8 @@ const EARLY = 180;
 export class Dash {
   /** 1 is one dash ready. It is as full as the boots allow at first. */
   charge = Infinity;
-  /** Dashes besides, from a Flit (rules/features/flit.ts), how many there were, and until when. They go first. flew: the last one was such a one. */
-  extra = 0; extras = 0; flew = false;
+  /** You are in a Flit (Shift with the White Spirit Pendant): how many more dashes your boots hold for it, or 0, and until when. flew: the last dash began in one. */
+  flies = 0; flew = false;
   private flits = -1e9;
   private wish = -1e9;
   private next = 0;
@@ -29,27 +30,27 @@ export class Dash {
 
   constructor(private readonly game: Pick<Game, 'worn'>) {}
 
-  /** What your boots let you do, or null without any. */
-  get boots(): Dashing | null { const { boots } = this.game.worn; return boots ? this.given ?? itemInfo(boots).dash ?? null : null; }
+  /** What your boots let you do, with your Flit, or null without any. */
+  get boots(): Dashing | null { const { boots } = this.game.worn, dash = boots ? this.given ?? itemInfo(boots).dash ?? null : null; return dash && this.flies ? flitting(dash, this.flies) : dash; }
   /** You have boots and never dashed: a sign over them says how, see bag.ts. */
   get calls() { return this.known === false && this.boots !== null; }
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
   comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.can; }
-  private get can() { return this.extra > 0 || this.charge >= 1 - 1e-6; }
-  flit(now: number, many: number, ms: number) { this.extra = this.extras = many; this.flits = now + ms; }
-  endFlit() { this.extra = this.extras = 0; }
+  private get can() { return this.charge >= 1 - 1e-6; }
+  flit(now: number, many: number, ms: number) { const has = Math.min(this.boots?.charges ?? 0, this.charge); this.flies = many; this.flits = now + ms; this.charge = Math.min(this.boots?.charges ?? 0, has + many); }
+  endFlit() { this.flies = 0; }
   welcome() { this.endFlit(); this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
-  frame(elapsedMs: number, now = performance.now()) { if (this.extras && (now > this.flits || !this.extra && !this.active)) this.endFlit(); const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
+  frame(elapsedMs: number, now = performance.now()) { if (this.flies && now > this.flits) this.endFlit(); const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
   /** Starts the dash you asked for, if you can, or the run in its place. Without a move it goes where you face. */
   start(now: number, move: Move | null, facing: number): boolean {
     const { boots } = this;
     if (!boots || this.next || now - this.wish > EARLY || !this.can) return false;
     this.known = true;
-    this.wish = -1e9; this.began = now; this.flew = this.extra > 0;
-    if (this.flew) this.extra--; else this.charge = Math.min(boots.charges, this.charge) - 1;
+    this.wish = -1e9; this.began = now; this.flew = this.flies > 0;
+    this.charge = Math.min(boots.charges, this.charge) - 1;
     if (boots.runs) { this.runs = RUN.steps; this.fresh = true; this.ends = now + RUN.steps * STEP_MS; return true; }
     this.next = 1; this.ends = now + DASH.steps.length * STEP_MS;
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
