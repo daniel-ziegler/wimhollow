@@ -1,6 +1,7 @@
 // The numbers over an enemy that say how much health you took from it. Only your own hits show: what friends do is in the enemy's health bar. Health that you lose shows in your hearts, and healing in green, in view/features/healing.ts.
 // They are always whole and rounded up (`whole`), and never change what a hit really does.
 import './damage.css';
+import { overHeads } from '../over-heads';
 import { LOOK } from '../../pack/look';
 import { whole } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
@@ -58,7 +59,7 @@ export class DamageNumbers {
   private readonly burns = new Map<Harm['who'], { sum: number; at: number }>();
   private readonly all: Live[] = [];
   private readonly beats;
-  private readonly fight; private readonly hud = document.getElementById('hud')!;
+  private readonly fight;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** What shows where each number comes from. What is below is how it was before that, for comparing. */
@@ -110,7 +111,7 @@ export class DamageNumbers {
     pin.className = 'damage'; pin.append(word);
     this.follow(n); this.write(n); this.settle(n, now); this.move(n);
     // The first on the page, so that every button is in front of it.
-    this.hud.prepend(pin); this.app.pin(pin, at); this.all.push(n);
+    overHeads().prepend(pin); this.app.pin(pin, at); this.all.push(n);
     if (this.all.length > MOST) this.drop(this.all.shift()!);
   }
 

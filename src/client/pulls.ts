@@ -24,6 +24,7 @@ class Pulls {
     // Your own began with the key already.
     const mine = this.by.get(who);
     if (mine?.thing === thing && !mine.let && !mine.out) return;
+    if (mine && !mine.out && this.hands.get(mine.thing) === who) this.hands.delete(mine.thing);
     this.by.set(who, { thing, since: performance.now() }); this.hands.set(thing, who);
   }
   letGo(who: number, thing?: number) { const mine = this.by.get(who); if (mine && !mine.let && !mine.out && (thing === undefined || mine.thing === thing)) mine.let = performance.now(); }
@@ -31,7 +32,7 @@ class Pulls {
     if ('on' in news) { this.on = news.on; return; }
     if ('pulls' in news) { if (news.who !== this.game.you) this.begin(news.who, news.pulls); }
     else if ('drops' in news) { if (news.who === this.game.you && this.asked > 0) this.asked--; else this.letGo(news.who, news.drops); }
-    else { if (news.who === this.game.you) this.asked = 0; const mine = this.by.get(news.who); if (mine?.thing === news.out) mine.out = performance.now(); else this.by.set(news.who, { thing: news.out, since: performance.now() - PULL.takes, out: performance.now() }); this.hands.set(news.out, news.who); }
+    else { if (news.who === this.game.you) this.asked = 0; const mine = this.by.get(news.who); if (mine?.thing === news.out) mine.out = performance.now(); else if (news.who !== this.game.you || !this.mine) this.by.set(news.who, { thing: news.out, since: performance.now() - PULL.takes, out: performance.now() }); this.hands.set(news.out, news.who); }
   }
   /** What you pull right now. */
   get mine(): Pull | null { const mine = this.by.get(this.game.you); return mine && !mine.let && !mine.out ? mine : null; }

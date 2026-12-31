@@ -1,6 +1,7 @@
 // Imps and other small enemies: how they wander, chase, pounce and get hurt. combat.ts runs them, and other features
 // can call spawnFoe(). Each kind has its numbers, and behavior of its own, in kinds/. Imps were first, so "imp" here means any kind.
 // They live only in memory, because they move all the time. After a restart there are new ones.
+import type { Pull } from './gather';
 import { isMildAt, mildOf } from './kinds/dread';
 import { STUNNED } from './stopped';
 import type { Adventure } from '../adventure';
@@ -338,21 +339,23 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; pulls?: Pull; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
     const own = kindOf(imp), blow = { ...hit, far }, comes = own.takes?.(imp, angle, blow) ?? hit.damage, toughness = toughOf(imp, this.adventure.now), took = comes > 0 && toughness < 1 ? Math.max(1, Math.round(comes * toughness)) : comes;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
     imp.returning = false; imp.provoked = this.adventure.now;
     const dead = imp.hp === 0, maddened = imp.row >= own.temper;
+    // A blow that beats it throws it away like any other.
+    if (hit.pulls && !dead) hit = { ...hit, push: hit.pulls.tiles * DRAG.tile, drag: true };
     // Whoever is stunned stays stunned, where it is.
-    const drag = !dead && hit.drag;
-    if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
+    const drag = !dead && hit.drag, way = drag ? hit.pulls?.way ?? angle : angle;
+    if (drag && imp.state === 'stunned') { imp.vx = Math.sin(way) * hit.push * 1.5; imp.vz = Math.cos(way) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
       // What is left of a heavy blow by then may only be a light one.
       const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now, true), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const { tiles, ms } = shorter(goes, left), { x, z, short } = endOf(land, from, angle, tiles);
+        const { tiles, ms } = shorter(goes, left), { x, z, short } = endOf(land, from, way, tiles);
         if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
         imp.thrown = { ...goes, tiles, ms, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
@@ -366,7 +369,7 @@ export class Imps {
     const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, shared = dead || drag ? 1 : pushLeft(imp.pushes, saw.by, this.adventure.now), goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed * shared);
     if (goes > 0 && !dead && !drag) imp.pushes = pushedBy(imp.pushes, saw.by, goes / TILE_PUSH, this.adventure.now);
     // A nimble one goes off to one side.
-    const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
+    const off = dead || drag ? way : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;
     if (tough) return took;
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
@@ -431,7 +434,10 @@ export class Imps {
     this.homes = safeGround(this.adventure); this.isNight = nightNow(this.adventure) !== null;
   }
 
+  /** How many may still look for a new way in this step. */
+  private looks = 0;
   step() {
+    this.looks = 2;
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       const was = { facing: imp.facing, dir: imp.dir };
@@ -587,7 +593,11 @@ export class Imps {
   /** Goes around whatever is in the way. most: how far to look for one. */
   private walkTo(imp: Imp, goal: { x: number; z: number }, most: number, speed: number) {
     const { now, land } = this.adventure, own = kindOf(imp);
-    if (!imp.via || now >= imp.via.until || far(imp, imp.via) < 0.2) imp.via = { ...wayAround(land, imp, goal, most), until: now + 500 };
+    // Looking all around for a place that can't be reached takes long, so it does that half as often, and only two look anew in one step while they still have a way.
+    if (!imp.via || far(imp, imp.via) < 0.2 || (now >= imp.via.until && this.looks > 0)) {
+      this.looks--;
+      const next = wayAround(land, imp, goal, most); imp.via = { x: next.x, z: next.z, until: now + (next.short ? 1000 : 500) };
+    }
     const straight = Math.atan2(imp.via.x - imp.x, imp.via.z - imp.z), way = own.room ? wayRound(land, imp, straight, far(imp, imp.via), own.room, imp.side) : null;
     if (way) imp.side = way.side;
     const angle = way?.angle ?? this.around(imp, straight, far(imp, imp.via)), k = Math.min(1, STEP * 9);

@@ -27,7 +27,7 @@ export const SNARE = {
 /** How long its arm takes, once the net or the rock is out of its hands, and how long it stands there after a rock. */
 const THROWS = 300, STANDS = 450;
 /** How long it holds a rock up before it throws. */
-export const heaves = () => ROCK.wind + longer(LONGER.rock.wind);
+export const heaves = () => ROCK.wind + longer('netter', LONGER.rock.wind);
 
 /** An Elite's nets are wider, and fly to where the one it goes for will be if they walk on. */
 function netAt(imp: Imp, { adventure, who, to, far, blow, reach }: KindStep, p: Player) {

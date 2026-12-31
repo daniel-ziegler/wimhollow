@@ -6,7 +6,7 @@ import { ITEMS, WEAR_SLOTS, type Items, type Worn } from '../items';
 import { isPatch, MOST_POCKETS, NEW_BOARD, pack, sameBoard, settle, unpack, withAllPockets, wornOn, type Board, type Packed } from '../patchwork';
 import { isFor, regeared, type Layouts } from '../refit';
 import type { Player } from '../world';
-import { COMBAT, inCombat } from './in-combat';
+import { inCombat, NOT_NOW } from './in-combat';
 import type { Feature } from './feature';
 import { rosesOf, rosy, type Roses } from './rose';
 import { wearAll, wornBy } from './gear';
@@ -51,11 +51,12 @@ const fights = new WeakSet<Player>();
 
 /** Where a page made for trying lets everything change at any time. */
 export const freely = new WeakSet<Adventure>();
+/** For how long after a fight the patchwork stays shut, in milliseconds. Tobias asked for no more than half a second for gear, while everything else waits for COMBAT.lasts. */
+export const SHUT_AFTER = 500;
 /** Nobody changes their patchwork while they fight. What they wear they can change at any time (gear.ts), and the patchwork then follows by itself. */
 export function inFight(adventure: Adventure, player: Player): boolean {
-  return !freely.has(adventure) && inCombat(adventure, player);
+  return !freely.has(adventure) && inCombat(adventure, player, SHUT_AFTER);
 }
-export const NOT_NOW = `You can change your patchwork ${COMBAT.lasts / 1000} seconds after a fight.`;
 
 const room = (adventure: Adventure, player: Player) => Math.max(Math.min(MOST_POCKETS, pocketsOf(adventure, player)), lifted.get(adventure)?.get(adventure.key(player)) ?? 0);
 /** Whether someone has ever had a patch on their board. Saved, so that the arrow that shows how never comes back. */

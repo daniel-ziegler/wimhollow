@@ -67,6 +67,11 @@ const fight = async (page, ms) => {
     await page.waitForTimeout(150); await page.keyboard.up(key);
   }
 };
+/** Into a camp, always a bit further, with a fight at each stop. */
+const storm = async (page, rounds, aside = 600) => {
+  await walk(page, ['left+up'], aside);
+  for (let i = 0; i < rounds; i++) { await walk(page, ['up'], 2200); await fight(page, 5000); }
+};
 const LOOP = ['right', 'right+up', 'up', 'right+down', 'right', 'down', 'left+down', 'left', 'up', 'left+up', 'right+up', 'right'];
 /** What is played, each by its name: the address and what somebody does there. */
 export const PLAYS = {
@@ -89,6 +94,14 @@ export const PLAYS = {
   tollstorm: ['test=bellwether&own', page => fight(page, 30_000)],
   wartlock: ['stage=wartlock', async page => { await walk(page, ['up'], 2500); await fight(page, 27_000); }],
   camp: ['test=camps&isle=court&own', async page => { await walk(page, ['up', 'up', 'right'], 2000); await fight(page, 25_000); }],
+  // Two camps where they stand in the world, with everything around them.
+  terraces: ['stage=camp-terraces', page => storm(page, 5)],
+  town: ['stage=camp-town', page => storm(page, 5, 1300)],
+  // With three allies whom the computer plays, in the best gear.
+  group: ['test=camps&isle=court&own&party=damage.4.good.best', async page => { await walk(page, ['up', 'up', 'right'], 2000); await fight(page, 35_000); }],
+  knightshift: ['test=knightshift&own', page => fight(page, 40_000)],
+  snufferer: ['test=snufferer&own', page => fight(page, 40_000)],
+  midnight: ['test=mantis-last&own', page => fight(page, 40_000)],
 };
 
 /** What took the time between two moments, from the profile: [name, milliseconds], by the function itself and by everything it called. */
@@ -116,10 +129,10 @@ function reader(profile, sync) {
 const share = (sorted, s) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * s))] ?? 0;
 
 /** Plays one of them. slow: how many times slower the processor is. profiled: false measures without looking inside, which is a little faster. */
-export async function play(name, url, { slow = 1, profiled = true, net = null, more = '', gpu = false } = {}) {
+export async function play(name, url, { slow = 1, profiled = true, net = null, more = '', gpu = false, screen = [1280, 800, 1], shots = null } = {}) {
   const [query, act] = PLAYS[name], browser = await playwright().chromium.launch({ args: ['--enable-precise-memory-info', ...(gpu ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--no-sandbox'] : [])] });
   try {
-    const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage(), cdp = await page.context().newCDPSession(page), errors = [];
+    const page = await (await browser.newContext({ viewport: { width: screen[0], height: screen[1] }, deviceScaleFactor: screen[2] })).newPage(), cdp = await page.context().newCDPSession(page), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(record, gpu);
     if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
@@ -131,7 +144,8 @@ export async function play(name, url, { slow = 1, profiled = true, net = null, m
     if (profiled) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
     const chip = await page.evaluate(() => { const gl = document.createElement('canvas').getContext('webgl2'); return gl ? String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : 'none'; });
     const memory = () => page.evaluate(() => performance.memory.usedJSHeapSize / 1e6), before = await memory(), from = await page.evaluate(() => window.__sync());
-    await act(page);
+    const taking = shots ? [12, 25, 38].map(s => setTimeout(() => page.screenshot({ path: `${shots}/${name}-${s}s.jpg`, type: 'jpeg', quality: 70 }).catch(() => {}), s * 1000)) : [];
+    await act(page); taking.forEach(clearTimeout);
     const seen = await page.evaluate(() => ({ ...window.__seen, now: performance.now() })), after = await memory(), read = profiled ? reader((await cdp.send('Profiler.stop')).profile, from) : null;
     // The first moment is this script's own.
     const frames = seen.frames.filter(([a]) => a > from + 60), gaps = frames.slice(1).map(([a], i) => ({ at: frames[i][0], ms: a - frames[i][0], code: frames[i][1] - frames[i][0] })), sorted = gaps.map(g => g.ms).sort((a, b) => a - b), codes = gaps.map(g => g.code).sort((a, b) => a - b);
@@ -148,11 +162,11 @@ export const line = r => `${r.name.padEnd(11)} x${r.slow}  ready ${(r.loaded / 1
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? undefined : given.splice(at, 2)[1]; };
-  const dir = take('dir') ?? `${root}dist`, slow = Number(take('slow') ?? 1), out = take('out') ?? '/tmp/hitches', more = take('more') ?? '', bare = given.includes('--bare'), gpu = given.includes('--gpu'), show = Number(take('show') ?? 4);
+  const dir = take('dir') ?? `${root}dist`, slow = Number(take('slow') ?? 1), out = take('out') ?? '/tmp/hitches', more = take('more') ?? '', bare = given.includes('--bare'), gpu = given.includes('--gpu'), show = Number(take('show') ?? 4), screen = (take('screen') ?? '1280x800x1').split('x').map(Number);
   const names = given.filter(g => !g.startsWith('--')), served = await serve(resolve(dir));
   mkdirSync(out, { recursive: true });
   for (const name of names.length ? names : Object.keys(PLAYS)) try {
-    const result = await play(name, served.url, { slow, more, profiled: !bare, gpu });
+    const result = await play(name, served.url, { slow, more, profiled: !bare, gpu, screen, shots: given.includes('--shots') ? out : null });
     writeFileSync(`${out}/${name}-x${slow}.json`, JSON.stringify(result, null, 1)); console.log(line(result));
     if (!bare) for (const w of result.worst.slice(0, show)) console.log(`   ${w.ms} ms (code ${w.code}) after ${w.after}s: ${w.own.slice(0, 4).map(([k, ms]) => `${k} ${ms}`).join(', ')}\n      in ${w.all.filter(([, ms]) => ms > w.ms * 0.12).map(([k, ms]) => `${k} ${ms}`).join(' > ')}`);
     if (!bare) console.log(`   All pictures over 34 ms together: ${result.causes.map(([k, ms]) => `${k} ${ms}`).join(', ')}`);

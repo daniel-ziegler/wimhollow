@@ -6,7 +6,8 @@ import { ball, bare, join, O, piece, rod, wound } from './pieces';
 import { placed } from './worn';
 
 /** Black violet glass with one pale cutting edge. */
-const DEEP = 0x2f2a78, GLASS = 0x5247b8, EDGE = 0xcfc8ff, GRIP = 0x3b3047, WRAP = 0xb9a4e6;
+export const NIGHTGLASS = { DEEP: 0x2f2a78, GLASS: 0x5247b8, EDGE: 0xcfc8ff, GRIP: 0x3b3047, WRAP: 0xb9a4e6 };
+const { DEEP, GLASS, EDGE, GRIP, WRAP } = NIGHTGLASS;
 
 /** Broad above the guard with a full belly on the cutting side, so that nobody takes it for a short sword. Chipped once on the back, as glass breaks. */
 const dagger = (): THREE.BufferGeometry[] => {

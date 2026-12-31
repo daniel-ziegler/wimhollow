@@ -93,10 +93,12 @@ export const goals: StartScreen = app => {
     const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at || (isStory(row.goal) && !isStory(other.goal)));
     rows.splice(before < 0 ? rows.length : before, 0, row);
   }
+  /** A goal that shows already, and that Wim has yet to say something about. */
+  let after: Goal | null = null;
   /** Goes on from the last picture: what comes, what is reached and what goes. */
   function follow(all: readonly Goal[], now: number) {
     const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
-    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || (companionOf(game).settles && !companionOf(game).letsLook) || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
     if (here < SETTLES) {
       here += passed;
       rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
@@ -127,15 +129,20 @@ export const goals: StartScreen = app => {
     }
     const waiting = all.filter(goal => !goal.done && !rows.some(row => row.name === nameOf(goal))), next = waiting[0];
     for (const goal of waiting) held.add(nameOf(goal));
+    // The words of a goal that came before them.
+    if (after && (!after.leads || !rows.some(row => row.name === nameOf(after!) && row.done === null))) after = null;
+    if (after?.leads && !busy && !companionOf(game).settles && companionOf(game).leadsIn(after.leads)) after = null;
     if (!next) { coming = null; return; }
     const name = nameOf(next), mine = companionOf(game);
     if (coming?.name !== name) coming = { name, free: 0, spoke: null };
     // Where Wim keeps quiet, what has nothing to do with the story there waits until you are back, with his words about it.
     if (next.aside && next.leads && mine.keepsQuiet) return;
     coming.free += free;
-    if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
-    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
-    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
+    // After the first tree Wim leaves people ten seconds, and without a goal in them they felt lost. The goal comes first there, and Wim's words after it.
+    const early = mine.letsLook;
+    if (next.leads && !early && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
+    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads && !early ? COMES.most : COMES.after);
+    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); if (early) after = next; coming = null; sinceNew = 0; }
   }
   /** What a name in a goal opens: the recipe of what it asks people to craft, a dish in the recipe book, the patchwork, or the card of any other item. Null where there is nothing to open. */
   function opens(what: ItemId | 'patchwork', { crafts = [] }: Goal): string | null {

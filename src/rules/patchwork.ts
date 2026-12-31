@@ -184,8 +184,8 @@ const area = (cells: readonly Cell[], zone: Zone, to: 'gear' | 'patch' | 'all' |
 export const THORN = { pricks: 0.07 };
 export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   // It takes as many squares as a main hand and an off-hand together, and as many arrows.
-  greatsword: wear(both, 6), frostfang: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
-  thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), cloud_staff: wear(three, 3), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
+  greatsword: wear(both, 6), frostfang: wear(both, 6), nightglass_halberd: wear(both, 6), storm_staff: { ...wear(both, 6), takes: 2, imbues: 0.1 }, edelweiss_spear: wear(both, 6),
+  thorn_sword: wear(three, 3), moonsliver: wear(three, 3), ramhorn_bow: wear(three, 3), cloud_staff: wear(three, 3), moonwood_lantern: wear(three, 4), bloom_staff: wear(three, 3), harvest_sickle: wear([[0, 0], [1, 0], [0, 1]], 3), acorn_maul: wear(four, 4), bellringer: wear(four, 4),
   nightglass_daggers: wear(three, 4),
   acorn_shield: wear(two, 3), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
@@ -285,7 +285,9 @@ export const KINDS: { readonly [I in ItemId]?: Kind } = {
 /** The bonuses that this many bring: 0, 2, 4 or 8. */
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
 /** How many arrows can work on something that people wear. The largest weapons took as many as a main hand and an off-hand together. The newer gear has no off-hand, so there they take as many as the other big ones. */
-export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, 4) : links; };
+/** The endgame weapon for both hands has as much room as the silver ones have once they are of rose quartz. */
+const most = (item: ItemId) => (item === 'nightglass_halberd' ? 5 : 4);
+export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, most(item)) : links; };
 /** How many patches can work on it by itself, without what makes room for more on the board. */
 export const roomIn = (item: ItemId, rose: boolean): number => { const links = linksOf(item); return rose ? Math.max(links, Math.min(links + ROSE.rooms, ROSE.most)) : links; };
 /** A weapon of rose quartz: so many more patches work on it, and this many at most, also with what makes room for more. */

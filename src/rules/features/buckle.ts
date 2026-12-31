@@ -27,6 +27,7 @@ export const LENT = {
     acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
     moonsliver: { damage: 10, reach: 1.9, arc: 1.2, push: 1.6, stagger: 8 },
     nightglass_daggers: { damage: 10, reach: 1.7, arc: 1.2, push: 1.2, stagger: 7 },
+    nightglass_halberd: { damage: 12, reach: 2.7, arc: 1.1, push: 2, stagger: 10 },
     frostfang: { damage: 12, reach: 2.4, arc: 1.2, push: 2, stagger: 10 },
     bellringer: { damage: 10, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 10 },
     ramhorn_bow: { damage: 8, reach: 4.4, arc: 0.3, push: 1.4, stagger: 5 },
@@ -37,11 +38,12 @@ export const LENT = {
     acorn_shield: { damage: 6, reach: 1.8, arc: 1.2, push: 8, stagger: 6, daze: 500 },
     silver_shield: { damage: 9, reach: 1.9, arc: 1.2, push: 8, stagger: 9, daze: 500 },
     bloom_staff: { damage: 6, reach: 4, arc: 0.3, push: 1, stagger: 4 },
+    moonwood_lantern: { damage: 10, reach: 4.4, arc: 0.4, push: 1, stagger: 5 },
     cloud_staff: { damage: 9, reach: 4.4, arc: 0.4, push: 1, stagger: 5 },
     silver_knives: { damage: 12, reach: 4, arc: 0.3, push: 1, stagger: 4 },
   } as { readonly [I in ItemId]?: Hit },
   /** With a Life Pendant attached, for the person and for the friend within `near` who needs it most. */
-  heals: { bloom_staff: 4, cloud_staff: 5, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
+  heals: { bloom_staff: 4, cloud_staff: 5, moonwood_lantern: 6, harvest_sickle: 2 } as { readonly [I in ItemId]?: number }, near: 7,
   /** The leap: how far, how far away the enemy can be, and how much room it leaves. */
   leap: 2, sees: 5, room: 0.7,
 } as const;

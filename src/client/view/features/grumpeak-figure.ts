@@ -2,7 +2,7 @@
 // while it digs. It moves as the Moletain does, see moletain-figure.ts.
 import * as THREE from 'three';
 import { digNow } from '../../../rules/features/kinds/grumpeak';
-import { TELLS } from '../../../rules/features/kinds/tells';
+import { tells } from '../../../rules/features/kinds/tells';
 import { kindOf } from '../../../rules/features/kinds';
 import { clamp, mix } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -57,7 +57,7 @@ export function grumpeakStrip(imp: SeenImp): Strip | null {
   if (lane && (state === 'wind' || slapped.has(imp.id))) {
     const long = row.first + (row.count - 1) * row.apart * far, all = long + 2 * lane, hands = (slam.reach * far + lane) / all, since = state === 'tired' ? slaps + t : t, ends = row.warns + row.count * row.each;
     // With swings that announce themselves, only the stones show: they come after its hands.
-    if (state === 'wind' && TELLS.on) return null;
+    if (state === 'wind' && tells('moletain')) return null;
     if (state === 'wind') return { long, wide: lane, look: 'crack', fill: hands * clamp(t / raises), show: clamp(t / 110), aims: true };
     return since > ends + 200 ? null : { long, wide: lane, look: 'crack', fill: mix(hands, 1, clamp(since / ends)), show: 1 - clamp((since - ends) / 200), aims: false };
   }

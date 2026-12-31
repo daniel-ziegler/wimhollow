@@ -65,6 +65,9 @@ export const bosses: StartScreen = app => {
     const was = bound;
     bound = !!tie && (tie.a === you || tie.b === you);
     const closed = !!ring?.who.includes(you);
+    // Free again, or down: what was said about it isn't true any more.
+    if (was && !bound) app.unsay(TIED);
+    if (ringed && !closed) app.unsay(RING);
     if (closed) { tethers.set(me, { x: ring!.x, z: ring!.z, long: ring!.r - DOLLS.room }); if (!ringed && (kept.read<number>(RINGED) ?? 0) < 3) { kept.write(RINGED, (kept.read<number>(RINGED) ?? 0) + 1); app.say(RING); } }
     ringed = closed;
     if (!tie || !bound || closed) return;
@@ -81,7 +84,7 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { bossGone(); calm(); yields = null; app.pin(says, null); app.game.land.tethers.clear(); if (shown) hide(shown); },
+    welcome() { bossGone(); calm(); yields = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
@@ -122,7 +125,7 @@ export const bosses: StartScreen = app => {
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(nameOf(kind, kind === 'seamantis' && isLast), kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
+      } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
       if (!yields) return;

@@ -54,7 +54,7 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;
 
 /** Hits everyone within so many tiles of a spot, each its own way. counts: whether this is what counts as the end of a combo, which happens once for each press. swings: whether it is also what counts as the swing, which happens once too, even if it meets nobody. */
-function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, swings: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
+export function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, swings: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
     const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
@@ -127,7 +127,7 @@ const rain: Ability = {
   },
 };
 /** Everyone flies, heavy and angry ones too, and whoever is closest the furthest. */
-const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
+export const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
 const petals: Ability = {
   wait: 600,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {
