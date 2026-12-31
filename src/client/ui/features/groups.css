@@ -47,6 +47,6 @@
   #group .tube, #group.heals .tube { height: .6rem; }
 }
 /* On the pages for trying fights the panel at the left covers the map, so the list stands beside it. */
-.trying-feel #group { position: fixed; left: calc(max(.8rem, env(safe-area-inset-left)) + 18.6rem); top: 6.4rem; }
+.trying-feel #group { position: fixed; left: calc(max(.8rem, env(safe-area-inset-left)) + 18.6rem); top: calc(6.4rem + var(--down, 0px)); }
 .trying-feel.in-bag #group { visibility: hidden; }
-@media (max-width: 740px), (max-height: 500px) { .trying-feel #group { left: max(.5rem, env(safe-area-inset-left)); top: 6.6rem; } }
+@media (max-width: 740px), (max-height: 500px) { .trying-feel #group { left: auto; right: max(.5rem, env(safe-area-inset-right)); top: 5.8rem; justify-items: end; } }

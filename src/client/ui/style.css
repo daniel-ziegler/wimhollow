@@ -17,13 +17,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 #labels .ally-bar { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .35s .5s; }
 #labels .ally-bar[hidden] { display: none; }
 #labels .ally-bar.on { opacity: 1; transition: opacity .12s; }
-.ally-bar span { position: relative; display: block; box-sizing: border-box; width: 2.9rem; height: .6rem; border: 2px solid #1d1830; border-radius: 1rem; background: #123b3c; box-shadow: 0 0 0 1.5px #fff8e4d0; overflow: hidden; }
-.ally-bar.heals span { width: 3.4rem; height: .78rem; }
+.ally-bar em { position: relative; display: block; box-sizing: border-box; width: 2.9rem; height: .6rem; border: 2px solid #1d1830; border-radius: 1rem; background: #123b3c; box-shadow: 0 0 0 1.5px #fff8e4d0; overflow: hidden; }
+.ally-bar.heals em { width: 3.4rem; height: .78rem; }
 .ally-bar :is(b, u) { position: absolute; inset: 0; border-radius: 1rem; transform: scaleX(var(--well, 1)); transform-origin: left; }
 .ally-bar b { background: #fff3c0; transition: transform .3s .22s ease-out; }
 .ally-bar u { background: linear-gradient(#a5f0b0 0 38%, #57cf7f 0); transition: transform .1s ease-out; }
 .ally-bar.low u { background: linear-gradient(#ffc98a 0 38%, #ff8a3d 0); }
-.ally-bar.meant span { box-shadow: 0 0 0 2.5px #fff8e4, 0 0 .7rem .2rem #a5f0b0; }
+.ally-bar.meant em { box-shadow: 0 0 0 2.5px #fff8e4, 0 0 .7rem .2rem #a5f0b0; }
 .ally-bar svg { display: none; position: absolute; z-index: 1; left: -.65rem; top: 50%; width: 1.15rem; translate: 0 -50%; overflow: visible; }
 .ally-bar.low svg { display: block; animation: ally-low 1.1s ease-in-out infinite; }
 @keyframes ally-low { 50% { transform: scale(.82); } }

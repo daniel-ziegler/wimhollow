@@ -15,8 +15,8 @@ import { isReady } from '../../view/wear';
 import { side, type StartScreen } from './screen';
 import './groups.css';
 
-/** In tiles: with an enemy this near, a right click is always for the weapon. In points of the screen: how near a tap has to be to a friend. In milliseconds: how long the menu over a friend stays, and how often faces are looked at. */
-const CALM = 11, TAP = 38, STAYS = 7000, FACES = 400;
+/** In tiles: with an enemy this near, a right click is always for the weapon. In points of the screen: how near a tap has to be to a friend, and how far the menu stays from the edge. In milliseconds: how long the menu over a friend stays, and how often faces are looked at. */
+const CALM = 11, TAP = 38, EDGE = 8, STAYS = 7000, FACES = 400;
 /** What heals with its left click. */
 const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'harvest_sickle']);
 const SHOT = { tall: 0.9, middle: 1.02, turn: -0.6, down: 0.3 } as const;
@@ -32,7 +32,7 @@ export const groups: StartScreen = app => {
   side().append(box); document.getElementById('hud')!.append(card);
   const button = (text: string, label: string, go: () => void) => { const b = make('button', '', text); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', () => { go(); b.blur(); }); return b; };
   /** Whom the small menu is about, and until when it stays. */
-  let about: { id: number; until: number } | null = null, lookedAt = 0, shownAsk = '';
+  let about: { id: number; until: number } | null = null, lookedAt = 0, shownAsk = '', half = 0;
   /** Made anew only when what it says changes, so that nothing goes away under a finger. */
   const drawnAs = (root: HTMLElement) => { let had = ''; return (says: string, parts: () => HTMLElement[]) => { if (says === had) return; had = says; root.replaceChildren(...parts()); }; };
   const drawPanel = drawnAs(panel), drawCard = drawnAs(card);
@@ -151,8 +151,13 @@ export const groups: StartScreen = app => {
       const person = about && game.people.get(about.id);
       if (!person || now > about!.until || !isCalm()) { about = null; card.hidden = true; app.pin(card, null); return; }
       const mate = isMate(game, person.id), full = mates.members.length >= GROUP.most;
-      drawCard(`${person.id} ${person.name} ${mate} ${full}`, () => [make('b', '', person.name), mate ? button('Remove from group', `Take ${person.name} out of your group`, () => { app.ask('groups', { remove: person.name }); about = null; }) : full ? make('small', '', 'Your group is full') : button('Invite to group', `Invite ${person.name} into your group`, () => invite(person.id))]);
-      card.hidden = false; app.pin(card, { x: person.shown.x, y: 1.75, z: person.shown.z });
+      const shownCard = `${person.id} ${person.name} ${mate} ${full}`;
+      drawCard(shownCard, () => [make('b', '', person.name), mate ? button('Remove from group', `Take ${person.name} out of your group`, () => { app.ask('groups', { remove: person.name }); about = null; }) : full ? make('small', '', 'Your group is full') : button('Invite to group', `Invite ${person.name} into your group`, () => invite(person.id))]);
+      const over = { x: person.shown.x, y: 1.75, z: person.shown.z }, { x } = app.onScreen(over);
+      card.hidden = false; app.pin(card, over);
+      // A friend at the edge of a phone: the menu stays on the screen.
+      if (card.dataset.for !== shownCard) { card.dataset.for = shownCard; half = card.offsetWidth / 2 + EDGE; }
+      card.style.marginLeft = `${Math.round(Math.max(half, Math.min(innerWidth - half, x)) - x)}px`;
     },
   };
 };

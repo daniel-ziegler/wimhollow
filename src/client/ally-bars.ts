@@ -11,7 +11,7 @@ export class AllyBar {
   private said = '';
   constructor() {
     this.element.className = 'ally-bar';
-    this.element.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z" fill="#ff9a4d" stroke="#1d1830" stroke-width="4"/></svg><span><b></b><u></u></span>';
+    this.element.innerHTML = '<svg viewBox="0 0 32 30" aria-hidden="true"><path d="M16 27C5 19 2.5 14 3 9.5 3.5 5 7 2.8 10.2 3 13 3.2 15 5 16 7.5 17 5 19 3.2 21.8 3 25 2.8 28.5 5 29 9.5 29.5 14 27 19 16 27Z" fill="#ff9a4d" stroke="#1d1830" stroke-width="4"/></svg><em><b></b><u></u></em>';
   }
   show(who: number, well: number) {
     const low = well < hurtSign.below, on = well > 0 && (allyBars.heals || well < WELL), says = `${on} ${low} ${allyBars.heals} ${allyBars.meant === who} ${well.toFixed(3)}`;
