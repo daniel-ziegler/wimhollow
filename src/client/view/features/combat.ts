@@ -93,10 +93,11 @@ class Lane {
   show(imp: SeenImp) {
     const jump = imp.state === 'pounce', wind = imp.state === 'wind', { lane } = FIGURES[this.kind];
     if (typeof lane === 'function') {
-      const strip = lane(imp);
+      const strip = lane(imp), begins = !this.mesh.visible;
       this.mesh.visible = strip !== null;
       if (!strip) return;
-      if (strip.aims) { const way = imp.facing, { ahead = 0 } = strip; this.mesh.position.set(imp.x + Math.sin(way) * ahead, 0, imp.z + Math.cos(way) * ahead); this.mesh.rotation.y = way; }
+      // One that only shows once its attack is under way is put in its place then.
+      if (strip.aims || begins) { const way = imp.facing, { ahead = 0 } = strip; this.mesh.position.set(imp.x + Math.sin(way) * ahead, 0, imp.z + Math.cos(way) * ahead); this.mesh.rotation.y = way; }
       stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
