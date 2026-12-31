@@ -190,7 +190,8 @@ type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
 const FIRST: { readonly [I in ItemId]?: Boss } = { ember: 'wartlock', living_thread: 'seamantis', storm_pearl: 'bellwether', spark: 'wartlock' }, OPENS: { readonly [I in ItemId]?: Boss } = { waking_coal: 'wartlock', golden_thimble: 'seamantis', sky_bell: 'bellwether' };
 const bare = (name: string) => name.replace(/^the /, '');
-const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase()}s` });
+/** Several of them. Some are called by what they hold, such as Rose quartz, and that has no plural. */
+const rock = (ore: Ore) => ({ name: `${ORES[ore].name.toLowerCase().replace(/ ?rock$/, '')} rocks`.trim() });
 
 /** Everywhere that this comes from. */
 export function sourcesOf(item: ItemId): Source[] {
