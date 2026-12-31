@@ -691,7 +691,11 @@ export class PeopleView {
   }
 
   /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. bare: only where each part is. The corners of cloth and sleeves stay as they were. */
-  posed(person: Person, bare = false): Piece[] {
+  /** runs: how far along its steps it is, for one that runs straight ahead. */
+  posed(person: Person, bare = false, runs: number | null = null): Piece[] {
+    const known = this.figures.get(person.id);
+    // The steps of a picture go by time, and here none passes.
+    if (known) { known.sway = runs === null ? 0 : 1; known.stride = runs ?? 0; const turn = person.pose?.turn ?? person.shown.facing; known.way.x = Math.sin(turn); known.way.z = Math.cos(turn); }
     CORNERS.follow = !bare;
     try { return this.piecesOf(person); } finally { CORNERS.follow = true; }
   }
