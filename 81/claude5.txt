@@ -1,0 +1,54 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has just beaten the first boss. You saw nothing of what came before.
+
+YOUR NOTES
+Ladybird on: sword +15%. Cloth Heart = 1 pale silk (grunts, veterans), 2 gem fruit (planters), 4 thistle tuft (imps, have 3), at workbench. Close windows with X. E talk, C craft, P patchwork, B build, M map, Space dash. Map: house north, red tents (camps?) southeast.
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 46 seconds)
+Turn 0. You thought: -
+   You did: wait 500
+Turn 1. You thought: I look around.
+   You did: wait 500
+Turn 2. You thought: I look around.
+   You did: wait 300
+Turn 3. You thought: Pretty glowing meadow, and there's a little blue wisp right beside me that wants to talk, so I'll hear it out first. Then I'll check that glowing book, since the goal says to sew a patch on in my bag, though I'm not sure if the bag is I or P.
+   You did: press E; wait 1500; press E; wait 1500; press E; wait 1500; press E; wait 1000; press P; wait 1500
+   Words that came up and went away again meanwhile: "Look under Patchwork, in your bag." "Hold Space to Dash"
+Turn 4. You thought: Aw, the sword and boots have little faces! The ladybird has arrows on both sides, so I guess it boosts whatever it's next to. I'll put it beside the sword, then try a swing and a dash, though nobody has told me what it actually does.
+   You did: drag 88 162 to 718 266; wait 1000; move 718 266; wait 1000; click 1237 37; wait 700; click 900 400 x3; hold D+Space 800; wait 1000
+   Words that came up and went away again meanwhile: "Bug · 1 pocket" "Gear: +15% damage and healing" "Fire Patch: +15% Burn damage" "1 of 1 free." "Point at an underlined word to see what it means, or hold Ctrl for all of them." "Put it on a square with a plus." "Only in the white pockets." "Wooden Sword: +15% damage" "1/3 patches" "Combo (left click)" "6.9, 6.9, 18.4 damage +15%" "Your first patch is on!" "6.9, 6.9, 18.4 damage" "Point at an underlined word to see what it means."
+Turn 5. You thought: Ooh, a Cloth Heart recipe, that smiley heart is adorable! I have 3 thistle tufts but need 4, plus gem fruit and pale silk I've never seen, so I'll hear what the wisp says now, check the recipe for hints, then peek at that glowing yellow patch with the mushroom.
+   You did: press E; wait 1500; press E; wait 1500; press E; wait 1200; press C; wait 1500; move 1176 179; wait 1000; press Escape; wait 700; walk 840 290
+   Words that came up and went away again meanwhile: "One patch looks lonely." "Thistle imps carry the stuffing."
+Turn 6. You thought: Escape didn't seem to close this window, which is annoying, so I'll use the X. Imps drop the tuft I'm missing, and there's a little horned face on the minimap just up and left of me, so I'll go and bonk it, sorry little guy!
+   You did: click 1100 37; wait 700; walk 420 240; wait 500; click 420 260 x4; walk 330 300; click 400 300 x4; press M; wait 1500
+   Words that came up and went away again meanwhile: "ETalk" "Wow, you’ve got things under control."
+Turn 7. You thought: Oh no, I think that "little horned face" was just my own marker, so I've been bravely fighting grass! The red tents look like camps where imps might live, so I'll point at the nearest one and that fence thing to see what they are, then head down-right.
+   You did: move 688 340; wait 900; move 680 288; wait 900; click 1062 46; wait 600; hold S+D 5000; hold S+D 4000; click 760 480 x3; wait 700
+   Words that came up and went away again meanwhile: "The Lone Pier" "For one or two. With each friend, everyone gets more." "Fence puzzle"
+
+It is your turn now.
