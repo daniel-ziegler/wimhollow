@@ -89,7 +89,7 @@ export const levels: StartScreen = app => {
     },
     frame(now) {
       face(!hides);
-      newer.frame(now, document.querySelector('#bag:not([hidden]), #bench:not([hidden])') !== null);
+      newer.frame(now, ['bag', 'bench'].some(id => document.getElementById(id)?.hidden === false));
       if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
       // Below your face: what you just got, or where to go once it is full.
       say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');

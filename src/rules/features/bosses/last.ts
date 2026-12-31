@@ -2,6 +2,8 @@
 // Stage 1: she keeps cutting people's shadows loose. Stage 2: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Stage 3 is short, and there is hardly a pause between two attacks.
 import type { Player } from '../../world';
 import { addFoe, isDown, removeFoe, type Foe } from '../combat';
+import { isOnOwn } from '../guide-steps';
+import { LATE_XP } from '../late';
 import { far, round } from '../../numbers';
 import { BOSS_SILK } from '../silk';
 import { sewnBy, SEWN } from './bellwether';
@@ -11,7 +13,7 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 4000, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.2, two: 0.5, three: 0.8, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 4000, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.26, two: 0.33, three: 0.8, /** The same for her health. */ thin: { alone: 1, two: 0.5, three: 1 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
@@ -49,6 +51,13 @@ export class LastSeamantis extends Seamantis {
   protected override readonly shadeOf = SHADOWS;
   protected override get keeps() { return null; }
   protected override get longer() { return LAST.wider; }
+  protected override readonly key = null;
+  protected override readonly late = 'midnight';
+  protected override readonly xp = LATE_XP.midnight;
+  /** Whoever hasn't had their own fight with the Seamantis yet isn't part of this one. */
+  protected override counts(p: Player) { return !isOnOwn(this.adventure, p); }
+  protected override canWake(p: Player) { return this.counts(p); }
+  protected override gifts(p: Player) { return this.giftsOf(p); }
   stage = 1;
   /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */
   private repeats = false; private around: Spot | null = null; private strikes = 0;
@@ -66,7 +75,9 @@ export class LastSeamantis extends Seamantis {
   /** By the patches that people have sewn on, as with the Tollstorm. */
   protected override firmFor(here: readonly Player[]) { return here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : 1; }
   protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * LAST.hurts * this.forFew * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))), from, push); }
-  private get forFew() { return this.crowd >= 4 ? 1 : this.crowd === 3 ? LAST.three : this.crowd === 2 ? LAST.two : LAST.alone; }
+  private get forFew() { return this.few(LAST); }
+  private few({ alone, two, three }: { alone: number; two: number; three: number }) { return this.crowd >= 4 ? 1 : this.crowd === 3 ? three : this.crowd === 2 ? two : alone; }
+  override get full() { return Math.round(super.full * this.few(LAST.thin)); }
   protected override get chases() { return super.chases && this.stage < 3; }
   protected override done(spent?: number) { if (spent !== 0 && this.runs()) return; super.done(spent); if (this.stage === 3) this.rest *= 0.25; }
   protected override rested() { if (this.runs()) return; super.rested(); if (this.stage === 3) this.rest = steps(0.1); }

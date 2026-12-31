@@ -25,6 +25,7 @@ import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
 import { FriendsMenu } from './ui/friends-menu';
 import { Game } from './game';
+import { fightOf } from './fight';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
@@ -373,7 +374,8 @@ function take(sent: ServerMessage) {
     // Those worn as you arrive are worked out before the first picture, when a pause doesn't show.
     case 'news': if (message.feature === 'outfits' && !loaded) for (const [, outfit] of (message.news as unknown as OutfitNews).wears) if (outfit) finish(outfit);
       if (message.feature === 'look' && picksLook) meetLook(message.news as unknown as LookNews); break;
-    case 'left': case 'safe': case 'tick': case 'bag': case 'learned': break;
+    case 'left': fightOf(game).left(message.id); break;
+    case 'safe': case 'tick': case 'bag': case 'learned': break;
   }
 }
 /** Your look is asked for once. With ?dev the button to change it is there from the start. */

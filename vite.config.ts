@@ -92,7 +92,7 @@ const copyMayTell: Plugin = {
 const landAhead: Plugin = {
   name: 'land-ahead', enforce: 'post',
   async generateBundle(_, bundle) {
-    if (this.meta.watchMode) return;
+    if (this.meta.watchMode || process.env.NO_LANDS) return;
     const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, STAYED, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);

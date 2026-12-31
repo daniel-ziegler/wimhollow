@@ -13,7 +13,7 @@ import { BOSS_IDS, TOAD_ID } from '../../rules/features/grudges';
 import { HONEY, type HoneyNews } from '../../rules/features/honey';
 import { BLAST } from '../../rules/features/horn-blast';
 import type { Imp, ImpState } from '../../rules/features/imps';
-import type { IsleNews } from '../../rules/features/isles/stage';
+import type { IsleNews } from '../../rules/features/camp-grounds/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';

@@ -140,7 +140,7 @@ export const finds: Feature = {
     if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === roundOn(adventure.land) || (isIntro(adventure) && !adventure.recall(EARLY))) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
-    if (work.next().done) laying.delete(adventure);
+    if (adventure.goOn(work).done) laying.delete(adventure);
   },
   use: {
     hideaway(adventure, player, thing) {

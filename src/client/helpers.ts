@@ -9,7 +9,7 @@ import { kindOf } from '../rules/features/kinds';
 import { Party } from './allies/party';
 import { placesFor, type Group } from './allies/roles';
 import { GREAT, HUNT, isTucked, LOB, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
-import type { IsleNews } from '../rules/features/isles/stage';
+import type { IsleNews } from '../rules/features/camp-grounds/stage';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
 

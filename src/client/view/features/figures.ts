@@ -3,7 +3,7 @@ import { grownIn } from '../../../rules/features/kinds/drizzlepot-rage';
 import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
-import { kindOf, LAB_ONLY, type ImpKind } from '../../../rules/features/kinds';
+import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import type { TierId } from '../../../rules/features/kinds/ranks';
 import { windOf } from '../../../rules/features/imps';
@@ -83,7 +83,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
 };
 
 /** Whether this enemy can come up at all. A test link names those that do, unless it shows a page where people choose them. */
-const comes = (kind: string) => (!APART && !LAB_ONLY.has(kind as ImpKind)) || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
+const comes = (kind: string) => !APART || (APART && query.has('show') && query.get('show') !== 'craft') || (query.get('foes') ?? '').split(',').some(part => part.split(/[*.]/)[0]!.trim() === kind);
 /** One of each creature, to make its shapes before anyone meets it. */
 export const CREATURES: readonly (() => { readonly group: THREE.Group })[] = [
   ...Object.entries(FIGURES).filter(([kind]) => comes(kind)).flatMap(([kind, f]) => [() => { const figure = f.make(); fuse(figure.group); return figure; },
