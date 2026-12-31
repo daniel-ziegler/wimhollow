@@ -15,7 +15,7 @@ import { Stage, TRIED } from './stage';
 
 export { CAMPS };
 /** From the one that a good group gets through most easily to the one it hardly ever does, as measured by the league. */
-export const IN_ORDER: readonly IsleId[] = ['quiet', 'watch', 'ring', 'supper', 'pier', 'well', 'terraces', 'lair', 'den', 'beds', 'shields', 'lamps', 'harbour', 'brothers', 'town', 'court', 'puffball'];
+export const IN_ORDER: readonly IsleId[] = ['quiet', 'watch', 'ring', 'supper', 'pier', 'well', 'terraces', 'lair', 'den', 'beds', 'shields', 'lamps', 'harbour', 'brothers', 'town', 'court', 'puffball', 'tower', 'drill'];
 const stages = new WeakMap<Adventure, Stage>();
 export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 
