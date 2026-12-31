@@ -46,7 +46,7 @@ const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 're
 /** Something on the ground that no longer fits. E is for whatever else is near first, or piles that fell from a full inventory would keep people from opening the chest behind them. */
 const noRoomFor = ({ kind, state: { item } }: Thing) => (kind === 'loot' || kind === 'pickup') && isItemId(item) && !roomLeft.has(item);
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; unsay(text: string): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
@@ -116,6 +116,7 @@ export class Adventuring implements App {
   }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
+  unsay(text: string) { this.links.unsay(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
   get pointer() { return this.links.pointer(); }
   get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }

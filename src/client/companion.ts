@@ -177,6 +177,8 @@ export class Companion {
   fells() { if ((this.step === 'wood' || this.step === 'tablet') && !this.told.has('new.tablet')) this.settling = Math.max(this.settling, PACE.chopped); }
   /** You have only just woken up, or cut down your first tree, so what comes next can wait. */
   get settles() { return this.settling > 0; }
+  /** You have only just cut down your first tree: it keeps its words for later, but the goal can show already. */
+  get letsLook() { return this.settling > 0 && this.step === 'tablet'; }
   /** What the rules answered. again: you didn't ask again, but what you have changed while it talked. Then it goes on with the same words instead of starting over. */
   hears(says: WimSays, again: boolean) {
     // What it says before the next step comes only once.

@@ -51,6 +51,8 @@ export interface Camp {
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
 export const noteOf = (id: GameIsle) => `camp:${id}`;
+/** News that holds until the next of its kind. Whoever comes later hears the last one. */
+const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps']);
 /** News reaches whoever is this near, in tiles. */
 const HEARD = 60;
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. They were tuned with it, so it is the same for all of them and doesn't grow while people play. */
@@ -138,13 +140,32 @@ export class Stage {
   }
   /** How many squads it began with. Others only come as something happens. */
   private first = 0;
-  private remember() { if (this.over) this.beaten.until = nextNight(this.adventure.moment); const { until, squads, chests } = this.beaten; this.adventure.remember(noteOf(this.id), { until, squads: [...squads], chests: [...chests], done: this.done }); }
+  private remember() { this.renew(); const { until, squads, chests } = this.beaten; this.adventure.remember(noteOf(this.id), { until, squads: [...squads], chests: [...chests], done: this.done && !this.late }); }
+  /** The squads that are written down already, in this visit. */
+  private readonly noted = new Set<number>();
+  /** People were in the middle of it when a night began. What they finish then still counts for the day before, and the camp is full for the new night. */
+  private late = false;
+  /** As soon as a night begins, nothing that was beaten or opened before it counts any more. Who is there now stays as it is until everyone has left. */
+  private renew() {
+    if (!this.over) return;
+    const { beaten } = this;
+    this.late = this.done || beaten.squads.size > 0 || beaten.chests.size > 0;
+    beaten.until = nextNight(this.adventure.moment); beaten.squads.clear(); beaten.chests.clear();
+  }
   /** Whether a night has begun since. Then all of it is back, once nobody is near. */
   get over() { return this.adventure.moment >= this.beaten.until; }
 
   get now() { return this.adventure.now; }
   at(right: number, up: number) { const { x, z } = onSite(this.site, [right, up]); return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
-  news(news: IsleNews) { if (!this.bare) for (const p of this.adventure.players.values()) if (far(p, this.site) < HEARD + (this.camp.size === 'large' ? 26 : 0)) this.adventure.news('isles', news as never, p); }
+  news(news: IsleNews) { if (LASTS.has(news.t)) this.last.set(news.t, news); if (!this.bare) for (const p of this.adventure.players.values()) if (this.hears(p)) this.adventure.news('isles', news as never, p); }
+  private hears(p: Player) { return far(p, this.site) < HEARD + (this.camp.size === 'large' ? 26 : 0); }
+  /** How everything stands, for whoever comes later, and who has heard it. */
+  private readonly last = new Map<IsleNews['t'], IsleNews>();
+  private readonly greeted = new Set<Player>();
+  private greet() {
+    for (const p of this.greeted) if (!this.hears(p) || this.adventure.players.get(p.id) !== p) this.greeted.delete(p);
+    for (const p of this.adventure.players.values()) if (!this.greeted.has(p) && this.hears(p)) { this.greeted.add(p); for (const news of this.last.values()) this.adventure.news('isles', news as never, p); }
+  }
   private holds(at: Spot) { return campAt(this.adventure.land.map, at.x, at.z) === this.site; }
   /** How far up the screen from the middle something is. */
   upOf(at: Spot) { return localTo(this.site, at.x, at.z)[1]; }
@@ -277,8 +298,8 @@ export class Stage {
 
   /** The chest at the end, for everyone who is on the island. It opens once nobody guards it, as in every camp. */
   chest(right: number, up: number, more: { gives?: Items; /** Only enemies this near keep it shut. */ near?: number; /** Animals gather things between stones and have no chest. */ wild?: boolean; /** Another word than the camp's own, if it can't be opened yet. */ shut?: () => string | null; opened?: () => void } = {}) {
-    const { x, z } = this.at(right, up), thing = this.found('camp_chest', x, z, { region: 'isle', camp: this.id, open: this.done, until: Number.MAX_SAFE_INTEGER, ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
-    const nth = this.chests.size;
+    // One at the side, with gifts of its own, is open only once somebody opened it.
+    const nth = this.chests.size, { x, z } = this.at(right, up), thing = this.found('camp_chest', x, z, { region: 'isle', camp: this.id, open: this.beaten.chests.has(nth) || (this.done && !more.gives), until: Number.MAX_SAFE_INTEGER, ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
     this.chests.set(thing.id, { gives: this.beaten.chests.has(nth) ? undefined : more.gives, shut: more.shut, opened: more.opened });
     return thing;
   }
@@ -338,10 +359,11 @@ export class Stage {
 
   step() {
     const { adventure } = this;
+    this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
     if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
-    if (this.done) return;
-    this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.beaten.squads.has(n)) { this.beaten.squads.add(n); this.remember(); } });
+    if (this.done) { this.tell(); return; }
+    this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }
     for (const squad of this.squads) {
       const up = squad.foes.filter(f => f.hp > 0);

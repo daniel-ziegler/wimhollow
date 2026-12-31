@@ -6,14 +6,15 @@
   #gathered small.kind { display: none; }
   /* Cards that tell more stay at the lower left. */
   #moments { position: absolute; left: max(10px, 50% - 1055 * var(--bar)); bottom: 0; }
-  &:has(#gathered > p) #hint { opacity: 0; }
-  &:has(:is(#hotbar, #worn) .call):not(.unfolds) #gathered { margin-bottom: 2.7rem; }
   /* The rows are there already, so the tab's own height counts once. Never more than two or three, so that the player stays in sight. */
   &.unfolds #gathered { bottom: calc(var(--floor) + 200 * var(--bar)); }
   &.unfolds #gathered > p:nth-last-child(n + 4) { display: none; }
-  /* Beside an open chest the slots say it themselves. */
-  &:has(.crate) #gathered > p { display: none; }
 }
+/* Written out and not with `&`, which the build can't turn into classes (scripts/states.ts). */
+#hud:has(.unfold):has(#gathered > p) #hint { opacity: 0; }
+#hud:has(.unfold):has(:is(#hotbar, #worn) .call):not(.unfolds) #gathered { margin-bottom: 2.7rem; }
+/* Beside an open chest the slots say it themselves. */
+#hud:has(.unfold):has(.crate) #gathered > p { display: none; }
 #hint { transition: opacity .2s; }
 @keyframes picked-up { from { opacity: 0; transform: translateY(.8rem); } }
 @keyframes picked-find { from { opacity: 0; transform: translateY(1.6rem) scale(.7); } }
