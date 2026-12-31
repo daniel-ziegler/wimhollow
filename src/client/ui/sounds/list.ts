@@ -1,6 +1,8 @@
 // Every sound that the sound lab goes through (?test=sound), and how to hear each in a real fight. A new sound of a fight gets a line here.
 import { ELEMENT_IDS } from '../../../rules/patchwork';
 import { HEARD, type Heard } from './heard';
+import { DRY } from '../../makings/dry-sounds';
+import { newestOf } from '../../makings/new-sounds';
 import type { Game } from '../../game';
 import type { Happening } from '../../fight';
 import type { Element } from '../../pack/look';
@@ -28,9 +30,10 @@ const judged = ([begins, today, other]: Heard): string => {
 };
 export const ROUNDS: Readonly<Record<string, Round>> = {
   ...Object.fromEntries(Object.entries(HEARD).map(([key, h]): [string, Round] => [key, { round: 1, says: judged(h), ...(h[0] && { take: h[0] }) }])),
+  ...Object.fromEntries(Object.keys(DRY).map((key): [string, Round] => [key, { round: 1, says: 'dry and short now, without bells or notes. The earlier versions are below.', take: 'dry' }])),
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((move): [string, Round][] => [
     [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
-    [`hit.moonsliver.${move}`, { round: 2, take: 'silver', says: 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+    [`hit.moonsliver.${move}`, { round: 2, take: newestOf(`hit.moonsliver.${move}`), says: move ? 'a real blade slicing, and no ring after it. The chop and the punch are gone. Two more versions are below.' : 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
   ])),
 };
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
