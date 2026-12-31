@@ -5,7 +5,7 @@ import { REVIVE } from '../../../rules/features/revive';
 import { between as smooth } from '../../../rules/numbers';
 import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
-import { revivedFor } from '../../revive';
+import { isLying, revivedFor } from '../../revive';
 import { RIGHT, UP } from '../ruin/picture';
 import type { Lamp } from '../sky';
 import { WimBody } from '../wim-body';
@@ -86,9 +86,10 @@ function live(game: Game): Scene {
         let own = lights.get(id);
         if (!own) { const light = spare.pop() ?? new Light(); light.begin(); light.group.visible = true; group.add(light.group); lights.set(id, own = { light, at: { x: 0, z: 0 } }); }
         // Wim stays where they lay, also when they walk away.
-        if (s < REVIVE.land) { own.at.x = person.shown.x; own.at.z = person.shown.z; person.drawn = 0; }
-        if (s < REVIVE.land || (s < REVIVE.back + 0.3 && !person.walking && !fight.busy(id, now))) rises(person, s);
-        WIM_AT.set(id, own.light.frame(own.at, s, now, s < REVIVE.land ? person.pose?.lift ?? 0 : 0));
+        const lies = isLying(fight, person, now, id === game.you);
+        if (lies) { own.at.x = person.shown.x; own.at.z = person.shown.z; person.drawn = 0; }
+        if (lies || (s >= REVIVE.land && s < REVIVE.back + 0.3 && !person.walking && !fight.busy(id, now))) rises(person, s);
+        WIM_AT.set(id, own.light.frame(own.at, s, now, lies ? person.pose?.lift ?? 0 : 0));
         lamps.push(own.light.lamp);
       }
     },
