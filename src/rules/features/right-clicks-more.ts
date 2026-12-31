@@ -127,7 +127,7 @@ const rain: Ability = {
   },
 };
 /** Everyone flies, heavy and angry ones too, and whoever is closest the furthest. */
-const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
+export const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
 const petals: Ability = {
   wait: 600,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {

@@ -40,7 +40,8 @@ const shell = () => fades(new THREE.ShaderMaterial({
   vertexShader: /* glsl */`out vec3 vN, vE, vAt; void main() { vec4 at = modelViewMatrix*vec4(position, 1.); vN = normalize(normalMatrix*normal); vE = normalize(-at.xyz); vAt = position; gl_Position = projectionMatrix*at; }`,
   fragmentShader: /* glsl */`in vec3 vN, vE, vAt; uniform vec3 rim, core; uniform float strong, time;
     void main() { float edge = 1. - abs(dot(normalize(vN), normalize(vE))), line = smoothstep(.62, .8, edge), gleam = smoothstep(.93, 1., sin(vAt.y*2.4 + atan(vAt.x, vAt.z) + time*2.6));
-      gl_FragColor = vec4(mix(rim, core, max(smoothstep(.82, .95, edge), gleam)), strong*clamp(.12 + .72*line + .3*gleam, 0., .92)); 
+      vec3 tone = mix(rim, core, max(smoothstep(.72, .84, edge), gleam)); tone = mix(tone, rim*.5, smoothstep(.9, .95, edge)); // A dark line outside, so that it shows on bright grass.
+      gl_FragColor = vec4(tone, strong*clamp(.17 + .8*line + .3*gleam, 0., .95)); 
       #include <colorspace_fragment>
     }`,
 }));
@@ -114,7 +115,7 @@ function live(game: Game): Scene {
         if (!at || out >= 1) { bare(who); continue; }
         // It pops up around them, breathes, and blinks as it is about to end.
         const pops = clamp((now - w.at) / 160), left = w.ends - now, blinks = left < 800 && left > 0 ? 0.65 + 0.35 * Math.cos(left / 800 * Math.PI * 6) : 1, size = (0.4 + 0.6 * smooth(pops) + 0.15 * Math.sin(Math.PI * pops)) * (1 + 0.02 * Math.sin(now / 160)) * (1 + out * 0.2);
-        w.mesh.position.set(at.x, 0.72, at.z); w.mesh.scale.set(0.78 * size, 0.98 * size, 0.78 * size); w.mesh.material.uniforms.strong!.value = blinks * (1 - out); w.mesh.material.uniforms.time!.value = now / 1000;
+        w.mesh.position.set(at.x, 0.72, at.z); w.mesh.scale.set(0.86 * size, 1.04 * size, 0.86 * size); w.mesh.material.uniforms.strong!.value = blinks * (1 - out); w.mesh.material.uniforms.time!.value = now / 1000;
       }
       flashes = flashes.filter(f => { const q = (now - f.at) / 340; if (q >= 1) { group.remove(f.mesh); f.mesh.material.dispose(); return false; } const size = 0.9 + (f.far - 0.9) * (1 - (1 - q) ** 2.5); f.mesh.scale.set(size, size * 0.75, size); f.mesh.material.uniforms.strong!.value = (1 - q) ** 1.3; return true; });
       signs = signs.filter(s => {

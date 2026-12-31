@@ -13,7 +13,7 @@ import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { balmOnHit, CAST, glow, heal, HEALED, LANTERN, livens, mendsWith, neediest, WAVED } from './healing';
 import { wrap, type Imp } from './imps';
-import { around } from './right-clicks-more';
+import { around, blownFrom } from './right-clicks-more';
 import { dealsAs } from './sources';
 
 /** lasts: milliseconds. reach: how far away the friend can be, in tiles, and near: how close to them the mouse has to be. saves: what part of their health they have after the blow that would have brought them down. */
@@ -119,7 +119,7 @@ SAVES.unshift((adventure, player) => {
   const { by, piece } = mine, far = WEAPONS.moonwood_lantern.special.reach * piece.bigger;
   tell(adventure, { t: 'saved', who: player.id, by: by.id, x: round(player.x), z: round(player.z), far: round(far), element: piece.element });
   // Whoever gave it may have left since.
-  around(adventure, adventure.players.has(by.id) ? by : player, piece, player, far, false, false, who => ({ dir: Math.atan2(who.x - player.x, who.z - player.z), push: WEAPONS.moonwood_lantern.special.push * (1.25 - 0.5 * Math.min(1, gap(who, player) / far)) }));
+  around(adventure, adventure.players.has(by.id) ? by : player, piece, player, far, false, false, who => blownFrom(player, who, far));
   return Math.min(1, WARD.saves * might(piece));
 });
 
