@@ -14,7 +14,7 @@ import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
 /** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). more: one that is there already goes on for that long from now. */
-export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true }
+export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
 interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last swing that gave some back. */ swing: number }
 const on = new WeakMap<Player, On>();
 /** Called when someone lets their energy go. */
