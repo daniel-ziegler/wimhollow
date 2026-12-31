@@ -17,8 +17,8 @@ import { kindOf } from './kinds';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
-/** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to the left, and right: to the right, where the swing begins and is drawn further out. behind: it also meets whoever stands in whoever swings, but nobody behind them. */
-export const ARC = { from: 0.7, speed: 30, wide: 1.05, right: 1.35, behind: 0.3 };
+/** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it flies is `reach` of the blow. past: so many tiles further it still hits, because its light glides on after that and is plain to see until there (`flown` in view/wind/wind.ts). from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to the left, and right: to the right, where the swing begins and is drawn further out. behind: it also meets whoever stands in whoever swings, but nobody behind them. */
+export const ARC = { from: 0.7, speed: 30, past: 1.8, wide: 1.25, right: 1.65, behind: 0.3 };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
 export const HOOK = { wide: 4, to: 1.35, tile: DRAG.tile };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
@@ -86,7 +86,7 @@ export function arcFar(land: Adventure['land'], x: number, z: number, dir: numbe
 const arc: Ability = {
   wait: 300,
   use: (adventure, player, { dir, behind = 0 }, piece) => special(adventure, player, dir, () => {
-    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger), does = tenth(damage * might(adventure, player, piece));
+    const { damage, reach } = WEAPONS.moonsliver.special, { x, z } = player, far = arcFar(adventure.land, x, z, dir, reach * piece.bigger + ARC.past), does = tenth(damage * might(adventure, player, piece));
     stateOf(adventure).arcs.push({ by: player, piece, x, z, dir, at: 0, far, big: piece.bigger, behind, damage: does, met: new Set() });
     for (const heard of SWUNG) heard(adventure, { player, damage: does, dir, move: lastOf('moonsliver'), rang: true });
   }),

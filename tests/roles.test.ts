@@ -212,11 +212,12 @@ describe('the flying slash of the Silver Sword', () => {
   };
   it('hits a wide enemy at its edge, and nobody behind', () => {
     expect(meets(1.8, 2)).toBe(true); expect(meets(2.6, 2)).toBe(false); expect(meets(0, -0.6)).toBe(false);
-    expect(meets(2.1, 2, 'barkguard')).toBe(true); expect(meets(2.1, 2)).toBe(false);
+    expect(meets(2.4, 2, 'barkguard')).toBe(true); expect(meets(2.4, 2)).toBe(false);
   });
+  it('hits as far as its light is plain to see', () => { expect(meets(0, 7.6)).toBe(true); expect(meets(0, 8.4)).toBe(false); });
   it('hits whoever runs where the player saw them', () => {
     // 200 ms behind, somebody who runs to the right is still in it on the screen.
-    expect(meets(1.0, 2, 'cub', -4, 200)).toBe(true); expect(meets(1.0, 2, 'cub', -4, 0)).toBe(false);
+    expect(meets(1.35, 2, 'cub', -4, 200)).toBe(true); expect(meets(1.35, 2, 'cub', -4, 0)).toBe(false);
   });
 });
 
