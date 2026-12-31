@@ -7,7 +7,7 @@ from scipy.signal import fftconvolve, butter, sosfilt
 NAME,_,WALK=sys.argv[1].partition('-'); OUT=sys.argv[2]+'/'+sys.argv[1];   # meadow1-harp, meadow1-pluck: what carries the Meadow's beat
 os.makedirs(OUT,exist_ok=True)
 SF='/usr/share/sounds/sf2/default-GM.sf2'; SR=44100; rng=random.Random(7); LEAD=1.0
-S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(158,6,40,0),hollow3=(126,3,68,0),mountain3=(108,4,40,0),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
+S=dict(shore1=(240,6,64,0),mountain1=(76,4,32,0),meadow1=(100,4,44,0),meadow2=(76,4,32,0),hollow1=(96,4,40,0),hollow2=(80,4,32,0),shore2=(190,6,52,0),meadow3=(158,6,40,0),hollow3=(126,3,68,0),mountain3=(102,4,40,0),mountain2=(72,4,32,0),seamantis=(180,3,60,0),wartlock=(126,4,32,0),bellwether=(160,4,40,0))
 BPM,BB,NB,SWING=S[NAME]; LEN=NB*BB*60/BPM
 def T(x):
     w=int(x//1); f=x-w
@@ -439,35 +439,45 @@ def hollow3():   # a waltz of toadstools: little bells turn over chords that sli
             for n in c[:2]: put('halo',t,d,n-12,52,0)
     for b,n in((11,'D6 G6 B6'),(19,'E6 C6 A5'),(27,'D6 G6 B6'),(35,'E6 A6 C#7'),(59,'B6 G6 D6'),(67,'C#7 A6 E6')): bells('drops',b,0,n,54,1,1)
 
-def mountain3():   # high air: one small pattern of bells goes round and round, the ground moves below it, and a harp leaps over it. No horns, as Becca asked, and low pan pipes answer from behind
-    global RT; RT=2.6
-    inst('harp',46,-2,.06,11000,.34); inst('low',46,-8,-.1,5000,.26); inst('panflute',75,-5.5,.12,7000,.4); inst('ring',11,-8,-.25,9000,.32); inst('ice',8,-13,.32,12000,.36); inst('glock',9,-15,-.38,11000,.42); inst('strings',48,-13,.05,4500,.32,.3)
-    inst('timpani',47,-16,0,2000,.3); inst('shaker','drums',-27,.35,8000,.15)
-    C={'E':'E3 E4 G#4 B4','B':'B2 D#4 F#4 B4','C#m':'C#3 E4 G#4 C#5','A':'A2 E4 A4 C#5','G#':'G#2 E4 G#4 B4','F#m':'F#2 F#4 A4 C#5'}
-    two=lambda s: ' '.join(x+' '+x for x in s.split())+' '
-    AH=two('E B C#m A'); H=two('E A')+AH*2+two('A G# F#m B')+AH+two('E A')
-    A='E5 1 B5 3|G#5 1 F#5 1 E5 2|F#5 1 D#5 3|r 2 B4 1 D#5 1|E5 1 C#6 3|B5 1 G#5 1 E5 2|F#5 1.5 E5 .5 C#5 2|r 4'
-    A2='E5 1 B5 3|C#6 1 B5 1 G#5 2|F#5 1 D#5 1 F#5 2|r 2 F#5 1 G#5 1|G#5 1 E5 1 C#6 2|B5 1 G#5 1 E5 2|F#5 1 E5 1 A5 2|E5 3 r 1'
-    B='C#6 3 B5 1|A5 1 B5 1 C#6 2|B5 3 G#5 1|E5 4|A5 3 G#5 1|F#5 1 G#5 1 A5 2|B5 4|r 2 B4 1 D#5 1'
-    for z,bar,v in((A,4,74),(A2,12,77),(B,20,78),(A2,28,76)):
-        for t,d,n in mel(z,bar):
-            put('harp',t,d+1,n,v+(3 if t%4==0 else 0),.01); d>=2 and put('harp',t+.02,d+1,n-12,v-18,.01)
-    CP='G#4 4|B4 3 G#4 1|F#4 4|D#5 1 C#5 1 B4 2|C#5 3 B4 1|G#4 4|A4 2 C#5 2|E5 1 C#5 1 B4 2'
-    for z,bar,v in (('B4 4|G#4 4|A4 4|C#5 2 B4 2',0,60),('||F#4 4|D#5 2 B4 2||r 2 G#4 2|A4 4|C#5 1 E5 1 C#5 1 B4 1',4,62),(CP,12,66),('C#5 3 B4 1|A4 2 E5 2|B4 3 G#4 1|E5 2 B4 2|C#5 3 A4 1|A4 2 C#5 2|D#5 3 C#5 1|F#5 1 D#5 1 B4 2',20,69),(CP,28,68),('B4 4|G#4 4|A4 4|C#5 1 B4 1 A4 2',36,60)): lead('panflute',z,bar,v)   # the low flute under the harp: Becca asked for more of it
-    P=V('B4 E5 F#5 B4 E5 F#5 B4 F#5')
+def slur(k,text,bar,vel,shift=0):   # one breath for a whole phrase: the notes take turns on two copies of the instrument and melt into each other, so none has a beginning of its own
+    ns=mel(text,bar); joins=lambda a,b: abs(a[0]+a[1]-b[0])<.01 and a[1]<4
+    for i,(t,d,n) in enumerate(ns):
+        w=k+'12'[i%2]; before=i>0 and joins(ns[i-1],ns[i]); after=i+1<len(ns) and joins(ns[i],ns[i+1])
+        a,z=T(t)-(.13 if before else .03),T(t+d)+(.1 if after else -.2); up,down=(.22 if before else .16),(.2 if after else .3); top=(86 if d<2 else 96)
+        stems[w].append((a,z+.05,n+shift,vel))
+        for q in range(int((z-a)/.02)+1):
+            x=q*.02; cc[w].append((a+x,11,int(top*np.sin(np.pi/2*min(1,x/up,max(0,z-a-x)/down))))); 
+            if q%5==0: cc[w].append((a+x,1,int(min(26,max(0,x-.5)*30))))
+
+def mountain3():   # setting out: drums far off in the valley, a harp that keeps walking, and one long, floating flute over them. No orchestra and no brass, as Becca asked
+    global RT; RT=3.2
+    for w in '12': inst('flute'+w,73,-2.5,.04,6500,.5); inst('under'+w,73,-10,-.2,4000,.55)
+    inst('harp',46,-7,.22,9000,.34); inst('deep',46,-9,-.05,3000,.25); inst('air',89,-14,0,2600,.35,.3); inst('celesta',8,-9.5,-.3,10000,.45); inst('glock',9,-16,-.38,11000,.45)
+    inst('taiko',116,-4.5,-.05,1800,.55); inst('toms',117,-9,.25,2200,.55); inst('hand',116,-12,-.35,3000,.5)
+    C={'D':'D3 A3 D4 F#4','C':'C3 G3 C4 E4','G':'G2 B3 D4 G4','Bm':'B2 B3 D4 F#4','A':'A2 A3 C#4 E4','Bb':'Bb2 Bb3 D4 F4'}
+    A2H='D D C G Bm G C/A D '; H='D D C G D D C G D Bm C A '+A2H+'Bb C D D Bb C A A Bm G D A '+A2H
+    O='D5 1 A5 3|F#5 1 E5 1 A4 2|C5 1 G5 3|B4 1 D5 1 G5 2|'
+    A=O+'D5 1 A5 2 B5 1|D6 2 B5 2|C6 2 G5 1 E5 1|A5 4'; A2=O+'D5 1 B5 2 C#6 1|B5 2 A5 1 G5 1|E5 1 G5 1 A5 1 C#6 1|D6 4'
+    B='F5 3 D5 1|E5 2 C5 2|D5 1 F#5 1 A5 2|D5 4|F5 3 D5 1|G5 2 E5 1 G5 1|A5 3 G5 1|A5 2 C#6 2'
+    slur('flute',A,4,76); slur('flute',A2,12,78); slur('flute',B,20,78); slur('flute',A2,32,80)
+    slur('under','D5 3 B4 1|D5 2 B4 2|A4 2 D5 2|C#5 4',28,70); slur('under','A4 4|D5 2 C#5 2|C5 3 B4 1|B4 4|F#4 3 A4 1|D5 2 B4 2|G4 2 A4 2|A4 4',32,66)
+    lead('celesta','F#6 2 D6 2|B5 2 D6 2|A5 2 F#5 2|E5 4',28,56)
     for t,d,b,c in chords(H,C):
-        bar=t//BB
-        for i in range(8):
-            n=P[i]-(b==47 and P[i]%12==4); put('ring',t+i/2,.9,n,54 if i in(0,3,6) else 42,.006)
-            if bar>=12 and i in(0,3,6): put('ice',t+i/2,1,n+12,48,.008)
-            if 12<=bar<36: put('shaker',t+i/2,.3,82,48 if i in(0,3,6) else 32,.004)
-        put('low',t,3,b if b>=40 else b+12,58); put('low',t+1.5,2,c[0],46); put('low',t+3,1.5,c[1],46)
-        if bar>=4:
-            put('strings',t,d,b+12 if b<40 else b,56,0); put('strings',t,d,c[0],52,0)
-            if 20<=bar<36: put('strings',t,d,c[2],50,0)
-        if bar in(12,20,24,28): put('timpani',t,2,b if b>=40 else b+12,46)
-    swell('strings',4,80,106)
-    for b,q,n in((7,1,'F#6 D#6 B5'),(11,1,'E6 F#6 B6'),(15,0,'B6 F#6 D#6'),(19,3,'B5 E6'),(23,1,'B6 G#6 E6'),(27,0,'F#6 B6 D#7'),(31,0,'B6 F#6 D#6'),(37,1,'E6 G#6 B6'),(39,1,'B6 F#6 E6')): bells('glock',b,q,n,52,.5,1.5)
+        bar=t//BB; big=20<=bar<28 or bar>=32; m=c+[c[0]+12]
+        put('deep',t,d,b,62,.004)
+        for n in c[:2]: put('air',t,d,n,54,0)
+        pat=[0,1,2,3,2,1,2,1] if bar%2==0 else [0,2,1,3,2,1,3,2]
+        for i in range(d*2):
+            if 28<=bar<32 and i%2: continue
+            put('harp',t+i/2,min(1.4,d-i/2),m[pat[i]]+12,(54 if i in(0,3,6) else 40)+(3 if big else 0),.01)
+    for bar in range(NB):   # the drums: far away, but there from the first beat, and they answer each other
+        x=bar*4; big=20<=bar<28 or bar>=32; v=12 if big else 4 if bar>=12 else 0
+        for q,w in ((0,74),(1.5,54),(3,64)) if bar%2==0 else ((0,70),(1.5,54),(2.5,58),(3,66)): put('taiko',x+q,1,45,w+v,.006)
+        for q,n,w in ((2,50,54),(3.5,53,46)) if bar%2==0 else ((2,50,54),(3.5,53,50),(3.75,53,44)): put('toms',x+q,.6,n,w+v,.006)
+        if bar>=12 and not 28<=bar<32:
+            for q in range(8): put('hand',x+q/2,.3,62,(48 if q in(0,3,6) else 32)+v//2,.006)
+        if bar in(3,11,19,27,31): [put('toms',x+2+i/4,.4,(57,57,53,53,50,50,47,47)[i],46+i*5,.004) for i in range(8)]   # and roll into each new part
+    for b,q,n in((1,2,'A5 D6 F#6'),(11,1,'E6 C#6 A5'),(19,1,'A5 D6 F#6 A6'),(23,1,'F#6 D6 A5'),(39,1,'A5 D6 F#6')): bells('glock',b,q,n,54,.5,1.5)
 
 HARP={'Bb':'Bb3 D4 F4 Bb4 D5','Eb':'Eb4 G4 Bb4 Eb5','Dm':'D4 F4 A4 D5','Cm':'C4 Eb4 G4 C5','Gm':'G3 D4 G4 Bb4','F':'F3 C4 F4 A4 C5'}
 
@@ -493,9 +503,9 @@ def loud(x):
     y=hp(x,100).mean(1); y=y+.6*hp(x,1500).mean(1); w=int(.4*SR); e=np.array([np.mean(y[i:i+w]**2) for i in range(0,len(y)-w,w)]); e=e[e>e.max()*.003]; return 10*np.log10(e.mean())
 r=np.random.default_rng(3); n=int((RT+.5)*SR); t=np.arange(n)/SR
 ir=r.standard_normal((n,2))*(np.exp(-t*6.9/RT)*(1-np.exp(-t/.02)))[:,None]; ir=hp(lp(lp(ir,3500),6000),180); ir=np.pad(ir,((int(.022*SR),0),(0,0))); ir/=np.sqrt((ir**2).sum(0))
-dry=0; send=0
+dry=0; send=0; PAIR={}   # the two copies of a slurred instrument get the same loudness
 for k in stems:
-    g,pan,f,rv=MIX[k]; x=hp(lp(render(k),f),35 if min(q[2] for q in stems[k])<55 else 120); L0=loud(x); x=x*10**((g-22-L0)/20)
+    g,pan,f,rv=MIX[k]; x=hp(lp(render(k),f),35 if min(q[2] for q in stems[k])<55 else 120); L0=PAIR.setdefault(k[:-1],loud(x)) if k[-1] in '12' and k!='horn2' else loud(x); x=x*10**((g-22-L0)/20)
     x=x*[np.cos((pan+1)*np.pi/4)*2**.5,np.sin((pan+1)*np.pi/4)*2**.5]; dry=dry+x; send=send+x*rv
 wet=np.stack([fftconvolve(send[:,c],ir[:,c]) for c in(0,1)],1)[:len(dry)]; mix=dry+wet
 a=int(LEAD*SR); L=round(LEN*SR); loop=mix[a:a+L].copy(); tail=mix[a+L:]; loop[:len(tail)]+=tail; loop[-a:]+=mix[:a]
