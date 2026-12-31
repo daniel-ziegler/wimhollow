@@ -14,11 +14,11 @@ export const VANISH = { sees: 4.5, homes: 0.6, behind: 0.75, alone: 2.5, safe: 2
 /** From one turn landing to the next, in milliseconds. */
 const TURN = 150;
 /** Which moves the right click is made of, counted on from the combo. */
-export const vanishes = (): readonly number[] => { const { moves: { length } } = WEAPONS.nightglass_daggers; return DAGGERS.round === 1 ? [length] : [length, length + 1]; };
+export const vanishes = (): readonly number[] => { const { moves: { length } } = WEAPONS.nightglass_daggers; return [length, length + 1]; };
 /** After how many milliseconds of one turn the next begins. */
 export const turnLasts = (move: number, next: number) => Math.max(0, moveIn('nightglass_daggers', move).contact + TURN - moveIn('nightglass_daggers', next).contact);
 /** For the lab: fights with them as in this round. The browser and the rules both go by it, and there they run in one page. */
-export function playRound(round: 1 | 2) { DAGGERS.round = round; Object.assign(WEAPONS.nightglass_daggers, DAGGER_ROUNDS[round]); }
+export function playRound(round: 2 | 3) { DAGGERS.round = round; Object.assign(WEAPONS.nightglass_daggers, DAGGER_ROUNDS[round]); }
 /** The furthest that anybody goes, past the largest enemy. */
 const MOST = 9;
 
