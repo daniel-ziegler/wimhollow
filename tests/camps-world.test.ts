@@ -7,9 +7,11 @@ import { nextNight } from '../src/rules/daytime';
 import { wayTo } from '../src/client/allies/way';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { densOf, heal, impsIn } from '../src/rules/features/combat';
+import { wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
 import { CALLS } from '../src/rules/features/rally';
+import { far } from '../src/rules/numbers';
 import { GROUNDS } from '../src/rules/isles-land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Thing } from '../src/rules/things';
@@ -131,6 +133,8 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     for (const imp of stagesOf(adventure).get(id)!.foesHere) beat(imp);
     w.run(1500); expect(into(), `${id}: open gate`).toBe(true);
     for (const p of here) go(adventure, p, id, [0, 27]); w.run(3000);
+    // Whoever falls there wakes up outside its door, and not at a waystone minutes away.
+    const door = onSite(site, [0, -42]); expect(far(wakesAt(adventure, ann), door), `${kind}: wakes`).toBeLessThan(14);
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }

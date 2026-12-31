@@ -27,7 +27,7 @@ export const WATCH = {
   /** How long one stride of a lunge or an answer takes. */
   stride: 0.16,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
-  harder: [1, 1.15, 1.3], group: [1, 1.2, 1.9, 2.8],
+  harder: [1, 1.15, 1.3], group: [1, 1.35, 2.1, 2.8],
   /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
   few: [0.6, 0.7, 1, 1],
 
