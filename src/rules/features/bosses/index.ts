@@ -12,10 +12,10 @@ import { Seamantis } from './seamantis';
 import { Snufferer } from './snufferer';
 import type { Player } from '../../world';
 import { isOnOwn } from '../guide-steps';
-import { beatBoth, lateHome } from '../late';
+import { beatBoth, hasBeaten, lateHome } from '../late';
 import { canSew } from '../patchwork';
+import { comesBack, type Wakes } from './alike';
 import { hasStorm } from '../tower';
-import { comesBack } from './alike';
 
 export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 
@@ -44,12 +44,17 @@ const here = new WeakMap<Adventure, Map<BossKind, Boss>>();
 const all = (adventure: Adventure) => { let of = here.get(adventure); if (!of) here.set(adventure, of = new Map()); return of; };
 export const bossesOf = (adventure: Adventure): Boss[] => [...all(adventure).values()].filter(boss => !boss.gone);
 
-/** Whether someone still needs what it drops, and has what wakes it. */
-const needs = (adventure: Adventure, kind: BossKind) => (player: Player) => { const bag = adventure.bag(player); return kind === 'knightshift' || kind === 'snufferer' ? true : kind === 'seamantis' ? Boolean(bag.golden_thimble) && !bag.needle : Boolean(bag.sky_bell) && !hasStorm(adventure, player); };
+/** Whether someone has what wakes it, also if they have beaten it before. The Seamantis is only for whoever has no Needle yet, and for whoever has beaten both bosses behind the storm doors she is the Midnight Seamantis. */
+const wakesIt = (adventure: Adventure, kind: BossKind) => (player: Player): Wakes => {
+  const bag = adventure.bag(player);
+  if (kind === 'knightshift' || kind === 'snufferer') return hasBeaten(adventure, player, kind) ? 'again' : 'first';
+  if (kind === 'seamantis') return bag.golden_thimble && !bag.needle ? 'first' : !beatBoth(adventure, player) ? null : hasBeaten(adventure, player, 'midnight') ? 'again' : 'first';
+  return !bag.sky_bell ? null : hasStorm(adventure, player) ? 'again' : 'first';
+};
 /** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure, kind: BossKind) {
   const home = homeOf(adventure.land.map, kind);
-  if (!home || !comesBack(adventure, kind, home, Number(adventure.recall(backAt(kind)) ?? 0), needs(adventure, kind))) return;
+  if (!home || !comesBack(adventure, kind, home, Number(adventure.recall(backAt(kind)) ?? 0), wakesIt(adventure, kind))) return;
   const boss = KINDS[kind].make(adventure, { x: home.x, z: home.z });
   all(adventure).set(kind, boss);
   boss.arrive();

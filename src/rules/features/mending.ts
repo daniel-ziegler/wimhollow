@@ -28,6 +28,8 @@ export const MENDED = MENDS.wakes + MENDS.builds + MENDS.fades;
 const noteOf = (adventure: Adventure, player: Player) => `mending:${adventure.key(player)}`;
 export const mendStage = (adventure: Adventure, player: Player): MendStage | null => { const at = adventure.recall(noteOf(adventure, player)); return at === 'ready' || at === 'done' ? at : null; };
 const moves = (adventure: Adventure, player: Player, stage: MendStage) => adventure.remember(noteOf(adventure, player), stage);
+/** For pages that begin after the end of the story: they have seen the city rebuild. */
+export const hasMended = (adventure: Adventure, player: Player) => moves(adventure, player, 'done');
 const isHere = (adventure: Adventure) => adventure.land.map.market === 'large';
 
 /** The new walls stand, so nobody and nothing may be inside one. */
@@ -41,8 +43,6 @@ function makeRoom(adventure: Adventure) {
   }
 }
 
-/** Their half of the city stands already, for whoever begins after that. */
-export const mended = (adventure: Adventure, player: Player) => moves(adventure, player, 'done');
 
 export const mending: Feature = {
   gear: true,

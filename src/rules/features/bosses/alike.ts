@@ -38,15 +38,23 @@ const ASIDE = { near: 3, waits: 8 } as const;
 const HEARS = { near: 11, again: 30 } as const;
 /** Since when it waits for someone to step aside, by its name, and who heard already when it is back. */
 const waits = new WeakMap<Adventure, Map<string, number>>(), told = new WeakMap<Player, Set<string>>();
-/** Whether a boss that was beaten can come back to its place now. Whoever comes there meanwhile and still needs it is told how long that takes. */
-export function comesBack(adventure: Adventure, name: string, home: Spot, back: number, needs: (player: Player) => boolean): boolean {
+/** Until when each boss is away, as last seen here, by its name. Whoever has beaten it and stands there as it goes saw it, so they aren't told. */
+const falls = new WeakMap<Adventure, Map<string, number>>();
+/** Whether someone has what wakes a boss, for the first time or because they want to beat it again. */
+export type Wakes = 'first' | 'again' | null;
+/** Whether a boss that was beaten can come back to its place now. Whoever comes there meanwhile and could wake it is told how long that takes, also if they have beaten it before. */
+export function comesBack(adventure: Adventure, name: string, home: Spot, back: number, wakes: (player: Player) => Wakes): boolean {
   const { now } = adventure, players = [...adventure.players.values()], since = waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
   if (now < back) {
     since.delete(name);
+    const seen = falls.get(adventure) ?? falls.set(adventure, new Map()).get(adventure)!, isNew = seen.get(name) !== back;
+    seen.set(name, back);
     for (const p of players) {
       const heard = told.get(p) ?? told.set(p, new Set()).get(p)!, away = far(p, home);
       if (away > HEARS.again) heard.delete(name);
-      if (away > HEARS.near || heard.has(name) || !needs(p)) continue;
+      const how = wakes(p);
+      if (isNew && how === 'again' && away <= HEARS.again) heard.add(name);
+      if (away > HEARS.near || heard.has(name) || !how) continue;
       heard.add(name);
       const minutes = Math.ceil((back - now) / 60_000);
       adventure.say(p, `It was beaten a short while ago. It comes back in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}.`);

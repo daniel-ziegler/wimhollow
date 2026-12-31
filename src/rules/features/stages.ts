@@ -23,7 +23,6 @@ import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
 import { lateHome, openLate, type LateKind } from './late';
-import { mended } from './mending';
 import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
 import { hasCook } from '../cook';
@@ -38,6 +37,7 @@ import { openTrail } from './guide';
 import { hasRemembered, type MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
+import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
 import { outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
@@ -94,6 +94,8 @@ export interface Stage {
   readonly late?: 'open' | 'both';
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
+  /** The city has been rebuilt already, so the story is over. */
+  readonly mended?: true;
   /** The cook in the Mushroom Hollow has taught them. */
   readonly cooks?: true;
   /** Has the light from the temple there, which clears the mist on the mountain. */
@@ -205,8 +207,9 @@ export const STAGES: readonly Stage[] = [
   { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
-  // After the story. At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
-  { id: 'camp-barracks', part: 'After the story', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, late: 'open' },
+  { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
+  // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
+  { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
   { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Snufferer, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
   { id: 'snufferer', name: 'The Snufferer', about: 'It hides where the lamps went, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
@@ -309,7 +312,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (won('bellwether')) clearMist(adventure);
-  if (stage.late) { mended(adventure, player); openLate(adventure, player, stage.late === 'both'); }
+  if (stage.late) openLate(adventure, player, stage.late === 'both');
   if (stage.rides) giveSteed(adventure, player);
   if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
   if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }
@@ -319,6 +322,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
+    if (stage.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);
