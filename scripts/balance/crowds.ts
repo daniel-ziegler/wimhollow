@@ -1,5 +1,5 @@
 // "npm run balance:crowds": each camp of the world against one person, two and four that the computer plays (client/allies/), with the gear of the level it is for, to see that a friend never makes one harder.
-// ONLY=supper,watch looks at some, RUNS says how many fights each, SKILL=average plays them less well, and PEOPLE=1,2 only so many. PEOPLE=3b,4b are three and four without a tank or healer.
+// ONLY=supper,watch looks at some, RUNS says how many fights each, SKILL=average plays them less well, and PEOPLE=1,2 only so many. PEOPLE=3b,4b are three and four without a tank or healer. PAUSE=0.9 has them get well between fights, as REST says (resting.ts).
 import { readFileSync } from 'node:fs';
 import { CAMPS } from '../../src/rules/features/camp-grounds';
 import type { GameIsle } from '../../src/rules/isles-land';
@@ -15,7 +15,7 @@ for (const camp of Object.keys(CAMPS) as GameIsle[]) {
   const says = PEOPLE.split(',').map(many => {
     const roles = ROLES[many]!, runs = Array.from({ length: Number(RUNS) }, (_, n) => trial({ camp, members: roles.map((role, i) => of(role)[(n + i) % of(role).length]!), skill: SKILL as Skill, seed: n * 17 + 3 })), won = runs.filter(r => r.end === 'won'), mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
     const stuck = runs.filter(r => r.end === 'stuck').length;
-    return `${many}: won ${won.length}/${runs.length} in ${mean(won.map(r => r.seconds)).toFixed(0).padStart(3)} s, falls each ${mean(runs.map(r => mean(r.falls))).toFixed(1)}, left ${Math.round(mean(runs.map(r => r.left)) * 100)}%${stuck ? `, ${stuck} stuck` : ''}`;
+    return `${many}: won ${won.length}/${runs.length} in ${mean(won.map(r => r.seconds)).toFixed(0).padStart(3)} s${process.env.PAUSE ? ` (${mean(won.map(r => r.paused)).toFixed(0)} s of it resting)` : ''}, falls each ${mean(runs.map(r => mean(r.falls))).toFixed(1)}, left ${Math.round(mean(runs.map(r => r.left)) * 100)}%${stuck ? `, ${stuck} stuck` : ''}`;
   });
   console.log(`${camp.padEnd(9)} level ${String(level).padEnd(2)} ${people.padEnd(22).slice(0, 22)} ${says.join('   |   ')}`);
 }
