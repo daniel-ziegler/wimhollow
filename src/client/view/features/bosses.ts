@@ -5,6 +5,7 @@ import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { WATCH, type ManAct } from '../../../rules/features/bosses/knightshift';
+import { SNUFF, type MothAct } from '../../../rules/features/bosses/snufferer';
 import { BURST, HEM, LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import type { ItemId } from '../../../rules/items';
 import { fightOf } from '../../fight';
@@ -31,9 +32,11 @@ import { elementsOf } from '../../elements';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
+import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, KnightshiftFigure, spearShape, watchmanShape } from './knightshift-figure';
+import { mothShape, mothWingShape, smallLampShape, smallLightShape, SnuffererFigure } from './snufferer-figure';
 import { SilkFigure } from './seamantis-silk';
 import { ribbon, tail, web, WEB } from './seamantis-large';
 import { far } from '../../../rules/numbers';
@@ -50,13 +53,16 @@ interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
 /** One of the Knightshift's two watchmen. */
 interface ManSeen extends Spot { facing: number; act: ManAct; age: number; heard: number; hurt: number }
+/** One of the small moths around the Snufferer, and a lamp on the ground. off: since when it is out, in seconds, or -1. */
+interface MothSeen extends Spot { facing: number; act: MothAct; age: number; heard: number; hurt: number }
+interface LampSeen extends Spot { age: number; off: number }
 interface Thread { a: number; b: number; button: Spot | null; left: number; strands: number; of: number }
 interface Shade extends Spot { of: number; facing: number; age: number; swing: number }
 
 /** How wide each is down where the plants are, and how far out and how high a blow lands on it. */
 const SIZE: Record<BossKind, { wide: number; out: number; high: number; make: () => BossFigure }> = {
   bellwether: { wide: 1.7, out: 1.55, high: 1.15, make: () => (REMADE.on ? new TollstormFigure() : new BellwetherFigure()).fuse() }, seamantis: { wide: 1.3, out: 1.05, high: 1.2, make: () => new SeamantisFigure().fuse() },
-  knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() },
+  knightshift: { wide: 0.7, out: 0.45, high: 1.35, make: () => new KnightshiftFigure().fuse() }, snufferer: { wide: 1.6, out: 1.25, high: 1.7, make: () => new SnuffererFigure().fuse() },
 };
 /** The silk bursts this long after she has begun to move in it, in seconds. */
 const BURSTS = 0.35, /** Above the grass of the mountain, which is a little uneven. */ OVER = 0.07, SEEN = 40, SIDES = 96;
@@ -111,6 +117,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let sewnTo: THREE.Vector3 | null = null, said = 0;
 
   const lambs = new Map<number, LambSeen>(), men = new Map<number, ManSeen>();
+  const moths = new Map<number, MothSeen>(), lamps = new Map<number, LampSeen>(), lights: Lamp[] = [];
+  /** While the Snufferer puts out the light: the dark ground, with a hole for each lamp. */
+  let night: THREE.Mesh | null = null, holes = '', dim = 0;
+  /** The light out of the eyes on its wings, and how long each beam has been there. */
+  const beams: (Spot & { way: number; age: number })[] = [];
+  const beam = () => bare(part(new THREE.CylinderGeometry(0.3, 0.3, SNUFF.eyes.long - 0.8, 10).rotateX(Math.PI / 2).translate(0, 0, SNUFF.eyes.long / 2 + 0.4), 0xfff0b4));
+  const safeRing = () => bare(part(new THREE.TorusGeometry(SNUFF.lamp.radius, 0.05, 6, 56).rotateX(Math.PI / 2), 0xffe08a));
   /** Blades of the clock on their way down, and how long each has been there. */
   const falling: (Spot & { age: number })[] = [];
   /** So that her claws come from one side and then from the other. */
@@ -184,7 +197,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure = null; silk = null; open = false; news = null; shown = ''; thread = shade = shadeAt = needleOut = null; blows.length = parcels.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
-    storm?.clear(); armsOn = false; lambs.clear(); men.clear(); falling.length = 0; shadow.visible = false;
+    storm?.clear(); armsOn = false; lambs.clear(); men.clear(); moths.clear(); lamps.clear(); beams.length = 0; lights.length = 0; dim = 0; if (night) night.visible = false; falling.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -281,9 +294,29 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // Both swords at once, across each other.
       case 'cross': { const e = ahead({ x, z }, way, 1.8); for (const back of [false, true]) claw('knightshift', x, z, way, WATCH.flurry.arc[4], WATCH.flurry.radius[4], { y: back ? 1.2 : 0.75, deep: 0.55, ms: 130, back }); note('swoosh'); note('clang'); note('thud'); shake(0.26); burst('dust', e.x, 0.15, e.z, 26, 4, 1.6); break; }
       case 'crosses': air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1, z), new THREE.Vector3(x + Math.sin(way) * WATCH.dash.long, aboveYou(x, z) + 1, z + Math.cos(way) * WATCH.dash.long), 0.4, tintOfBody('knightshift'), performance.now()); note('leap'); note('swoosh'); shake(0.12); burst('dust', x, 0.15, z, 16, 3, 1.5); break;
+      // The Snufferer
+      case 'claw0': case 'claw1': claw('snufferer', x, z, way, SNUFF.claws.arc, SNUFF.claws.radius, { y: 1, deep: 0.6, ms: 130, back: what === 'claw1' }); note('swoosh'); shake(0.12); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 12, 3, 1.4); } break;
+      case 'slam': shake(0.42); note('thud'); note('rumble'); burst('dust', x, 0.15, z, 40, 5.4, 2.2); burst('chunk', x, 0.2, z, 14, 4.4, 0.9); ring('snufferer', x, z, SNUFF.claws.slam.radius + 0.4); break;
+      case 'scale': note('soft'); burst('dust', x, 0.2, z, 18, 2.6, 1.7); burst('wool', x, 0.6, z, 7, 1.8, 1.2); shake(0.05); break;
+      case 'dark': note('thud'); note('gusts'); shake(0.4); gust('snufferer', x, z, 9, 0.5); burst('dust', x, 0.3, z, 36, 7, 2); burst('ember', x, 2.8, z, 30, 6, 1.4); break;
+      case 'lampout': { note('lampout'); for (const l of lamps.values()) if (l.off < 0 && far(l, { x, z }) < 0.3) l.off = 0; burst('dust', x, 0.5, z, 8, 1.4, 1); break; }
+      case 'mothhit': { note('soft'); sparks.throw(x, 1, z, way + Math.PI, 14, 0.8, PALE); let best: MothSeen | null = null; for (const m of moths.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best) best.hurt = 0; break; }
+      case 'mothgone': note('flutters'); burst('dust', x, 1, z, 14, 2.4, 1.4); burst('wool', x, 1, z, 7, 2, 1); break;
+      case 'puffs': note('soft'); burst('dust', x, 0.4, z, 16, 2.2, 1.6); break;
+      case 'feeds': note('flutters'); break;
+      case 'opens': window.setTimeout(() => {
+        if (news?.act !== 'opens') return;
+        const burns = Number(news.more.stage) > 2; note('gusts'); note('thud'); if (burns) note('blazes'); shake(0.45); gust('snufferer', at.x, at.z, 7, 0.5, burns ? 'fire' : undefined); ring('snufferer', at.x, at.z, 5.5, 0.45);
+        burst('dust', at.x, 0.2, at.z, 40, 6.5, 2.2); burst(burns ? 'ember' : 'wool', at.x, 2.8, at.z, burns ? 60 : 26, 5.5, 1.5);
+      }, SNUFF.back.turns * 1000); break;
+      case 'gust': claw('snufferer', x, z, way, SNUFF.beats.arc, SNUFF.beats.radius, { y: 0.9, deep: 1.1, ms: 230 }); note('gusts'); shake(0.12); for (const d of [2.5, 4.5, 6.5]) { const e = ahead({ x, z }, way, d); burst('dust', e.x, 0.2, e.z, 9, 3.6, 1.5); } break;
+      case 'swoops': air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1, z), new THREE.Vector3(x + Math.sin(way) * SNUFF.swoops.long, aboveYou(x, z) + 1, z + Math.cos(way) * SNUFF.swoops.long), 0.45, tintOfBody('snufferer'), performance.now()); note('gusts'); note('leap'); shake(0.2); burst('dust', x, 0.15, z, 26, 4.4, 1.9); break;
+      case 'beam': { beams.push({ x, z, way, age: 0 }); air.stab(new THREE.Vector3(x + Math.sin(way) * 1.4, aboveYou(x, z) + 0.6, z + Math.cos(way) * 1.4), new THREE.Vector3(x + Math.sin(way) * SNUFF.eyes.long, aboveYou(x, z) + 0.4, z + Math.cos(way) * SNUFF.eyes.long), 0.26, tintOfBody('snufferer', 'radiance'), performance.now()); for (const d of [3, 6, 9]) { const e = ahead({ x, z }, way, d); burst('ember', e.x, 0.3, e.z, 3, 2, 1); } if (performance.now() - forked > 100) { forked = performance.now(); note('lit'); note('swoosh'); shake(0.1); } break; }
+      case 'sweep0': case 'sweep1': air.sweep({ x, z, y: 0.8, dir: way, arc: Math.PI / 2, far: SNUFF.sweeps.radius, tint: tintOfBody('snufferer', 'fire'), deep: 1.2, ms: 260, back: what === 'sweep1' }, performance.now()); note('blazes'); shake(0.26); for (let i = 0; i < 9; i++) { const e = ahead({ x, z }, way + (i / 8 - 0.5) * 2.7, 3 + (i * 37 % 5)); burst('ember', e.x, 0.3, e.z, 5, 3, 1.3); } break;
+      case 'ember': note('blazes'); shake(0.08); burst('ember', x, 0.3, z, 22, 3.8, 1.5); burst('dust', x, 0.15, z, 12, 3, 1.4); gust('snufferer', x, z, SNUFF.embers.radius, 0.3, 'fire'); break;
       // He is down, and for a moment nothing says that it isn't over.
       case 'falls': note('thud'); shake(0.2); burst('dust', x, 0.15, z, 26, 3.2, 1.8); break;
-      case 'calls': note('hush'); for (const s of [-1, 1]) { const m = ahead({ x, z }, at.facing + s * 1.2, WATCH.man.apart); burst('dust', m.x, 0.5, m.z, 18, 2.2, 1.7); burst('silk', m.x, 0.7, m.z, 8, 2, 1); } break;
+      case 'calls': if (kind === 'snufferer') { note('flutters'); burst('wool', x, 2.6, z, 14, 3, 1.2); break; } note('hush'); for (const s of [-1, 1]) { const m = ahead({ x, z }, at.facing + s * 1.2, WATCH.man.apart); burst('dust', m.x, 0.5, m.z, 18, 2.2, 1.7); burst('silk', m.x, 0.7, m.z, 8, 2, 1); } break;
       case 'rises': window.setTimeout(() => { if (news?.act !== 'rises') return; note('draws'); note('crash'); shake(0.36); gust('knightshift', at.x, at.z, 5, 0.45); ring('knightshift', at.x, at.z, 4.2, 0.4); burst('dust', at.x, 0.15, at.z, 34, 5, 2); burst('silk', at.x, 1.6, at.z, 18, 3.4, 1.2); }, WATCH.back.turns * 1000); break;
       case 'manhit': { note('soft'); sparks.throw(x, 0.8, z, way + Math.PI, 14, 0.8, PALE); let best: ManSeen | null = null; for (const m of men.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best) best.hurt = 0; break; }
       case 'mangone': burst('dust', x, 0.6, z, 20, 2.4, 1.6); burst('silk', x, 0.8, z, 8, 2.4, 1); note('untied'); break;
@@ -328,7 +361,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
 
   return {
-    group, nudge,
+    group, nudge, lamps: lights,
     get walkers() {
       const all = (figure?.group.visible || silk?.group.visible) && news ? [{ x: at.x, z: at.z, r: SIZE[kind].wide }] : [];
       for (const l of lambs.values()) if (l.act !== 'fly') all.push({ x: l.x, z: l.z, r: 0.45 });
@@ -350,6 +383,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           const guards = (m.more.men ?? []) as (Spot & { id: number; facing: number; act: ManAct; age: number })[];
           for (const g of guards) { const old = men.get(g.id); if (old) Object.assign(old, { act: g.act, age: g.age, heard }); else men.set(g.id, { ...g, heard, hurt: 9 }); }
           for (const id of men.keys()) if (!guards.some(g => g.id === id)) men.delete(id);
+          const swarm = (m.more.moths ?? []) as (Spot & { id: number; facing: number; act: MothAct; age: number })[];
+          for (const g of swarm) { const old = moths.get(g.id); if (old) Object.assign(old, { act: g.act, age: g.age, heard }); else moths.set(g.id, { ...g, heard, hurt: 9 }); }
+          for (const id of moths.keys()) if (!swarm.some(g => g.id === id)) moths.delete(id);
+          const burning = (m.more.lamps ?? []) as [number, number, number][];
+          for (const [id, x, z] of burning) if (!lamps.has(id)) { lamps.set(id, { x, z, age: 0, off: -1 }); fight.note({ t: 'boss', sound: 'lit', x, z }); }
+          for (const [id, l] of lamps) if (l.off < 0 && !burning.some(b => b[0] === id)) l.off = 0;
           const wheel = m.more.wheel as { way: number; side: number; on: boolean } | null | undefined;
           if (wheel?.on) { if (!armsOn) armsWay = wheel.way; armsOn = true; armsHeard = heard; } else armsOn = false;
           thread = (m.more.thread ?? null) as Thread | null; if (thread) { const spot = thread.button as unknown as [number, number] | null; thread = { ...thread, button: spot && { x: spot[0], z: spot[1] } }; }
@@ -396,7 +435,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           burst('wool', x, y, z, 5, 1.5, 1.3); burst('ember', x, y, z, 1, 1.6, 0.9);
           if (Math.random() < 0.3) { const b = a + 1 + Math.random(); lightning().spark(() => ({ x, y, z }), () => ({ x: at.x + Math.sin(b) * r, y: y + 0.5, z: at.z + Math.cos(b) * r }), 0.9, 200); }
         }
-        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH }[kind].radius, resting: act === 'home' };
+        fight.boss = act === 'beaten' ? null : { name: kind, x: at.x, z: at.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: SNUFF }[kind].radius, resting: act === 'home' };
         while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
@@ -421,7 +460,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           }
         }
         if (act !== shown) {
-          if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: { bellwether: 'bleat', seamantis: 'snips', knightshift: 'draws' }[kind], x: at.x, z: at.z });
+          if (act === 'rise' && age < 1) fight.note({ t: 'boss', sound: { bellwether: 'bleat', seamantis: 'snips', knightshift: 'draws', snufferer: 'looms' }[kind], x: at.x, z: at.z });
+          if (act === 'snuff' || act === 'lies') fight.note({ t: 'boss', sound: 'dims', x: at.x, z: at.z });
           if (act === 'fork' || act === 'wheel' || act === 'toll') { const h = horns(); charged(); fight.note({ t: 'boss', sound: 'zap', x: h.x, z: h.z }); }
           if (act === 'burst') fight.note({ t: 'boss', sound: 'storm', x: at.x, z: at.z });
           shown = act;
@@ -530,6 +570,47 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i]!.age += seconds) > 0.6) falling.splice(i, 1);
       for (const b of [...coming, ...falling.map(f => ({ x: f.x, z: f.z, y: 0, size: 1 - over(f.age, 0.3, 0.6) }))]) blades.push(matrix(b.x, b.y, b.z, 0.8, [1.5 * b.size, 1.5, 1.5 * b.size]));
       place('fallen', fallenShape, blades, true);
+
+      // ---- Small moths, lamps, and the dark ----
+      lights.length = 0;
+      const bodies: THREE.Matrix4[] = [], flaps: THREE.Matrix4[] = [], frames: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [], safe: THREE.Matrix4[] = [];
+      const shine = (x: number, y: number, z: number, wide: number, color: Lamp['color'] = LAMPLIGHT.gold) => lights.push({ x, y: y + heightAt(x, z), z, wide, color });
+      if (figure instanceof SnuffererFigure && news && seen && figure.lit > 0.05) { const e = ahead(at, at.facing, 0.9); shine(e.x, 2.4, e.z, 5 * Math.min(1.5, figure.lit), figure.burns ? LAMPLIGHT.rose : LAMPLIGHT.gold); }
+      for (const [id, m] of moths) {
+        const sent = ((news?.more.moths ?? []) as (Spot & { id: number; facing: number })[]).find(o => o.id === id), age = m.age + Math.min(0.3, (now - m.heard) / 1000), k = 1 - Math.exp(-seconds * 14);
+        if (sent) { m.x += (sent.x - m.x) * k; m.z += (sent.z - m.z) * k; m.facing += nearest(sent.facing - m.facing) * k; }
+        m.hurt += seconds;
+        // It rears up before it shakes its dust off, and drops a little once that is out.
+        const comes = m.act === 'comes' ? over(age, 0, SNUFF.moth.comes) : 1, aims = m.act === 'aims' ? over(age, 0, 0.5) : 0, out = m.act === 'rests' ? 1 - over(age, 0.2, 0.8) : 0, squash = Math.max(0, 1 - m.hurt / 0.2) * 0.2, size = 1.75 * comes;
+        const y = 0.95 + Math.sin(now * 0.004 + id * 2) * 0.1 + aims * 0.35 - out * 0.25, body = matrix(m.x, y, m.z, m.facing, [size * (1 + squash), size * (1 - squash), size * (1 + squash)], out * 0.35 - aims * 0.55 - 0.1), flap = Math.sin(now * (m.act === 'aims' ? 0.05 : 0.024) + id * 1.3) * 0.65 + 0.2;
+        bodies.push(body);
+        for (const s of [0, 1]) flaps.push(body.clone().multiply(new THREE.Matrix4().makeTranslation(s ? -0.1 : 0.1, 0.06, 0)).multiply(new THREE.Matrix4().makeRotationZ(s ? Math.PI - flap : flap)));
+        const lamp = matrix(m.x, y - 0.72 * comes, m.z, m.facing, 1.15 * comes, Math.sin(now * 0.003 + id) * 0.15); frames.push(lamp); shining.push(lamp); shine(m.x, y - 0.6, m.z, 1.7 * comes);
+      }
+      const dark = kind === 'snufferer' && news?.act === 'snuff' && clock < SNUFF.snuff.lands + 0.25;
+      dim += ((dark ? 1 : 0) - dim) * (1 - Math.exp(-seconds * (dark ? 2.2 : 7)));
+      for (const [id, l] of lamps) {
+        l.age += seconds; if (l.off >= 0 && (l.off += seconds) > 0.5) { lamps.delete(id); continue; }
+        // It drops to the ground where the moth was, bounces once, and stays.
+        const t = l.age, y = t < 0.28 ? 0.8 * (1 - (t / 0.28) ** 2) : t < 0.5 ? 0.22 * Math.sin((t - 0.28) / 0.22 * Math.PI) : 0, size = 1.5 * (l.off < 0 ? 1 : 1 - over(l.off, 0.1, 0.5)), m = matrix(l.x, 0.38 + y, l.z, id, size);
+        frames.push(m); if (l.off < 0) { shining.push(m); shine(l.x, 0.7, l.z, SNUFF.lamp.radius * (1 + 0.35 * dim)); safe.push(matrix(l.x, 0.06, l.z, 0, over(t, 0.2, 0.5) * (1 + dim * 0.025 * Math.sin(now * 0.008)))); }
+      }
+      place('moth', mothShape, bodies); place('moth-wing', mothWingShape, flaps); place('lamp', smallLampShape, frames); place('lamp-light', smallLightShape, shining, true); place('lamp-safe', safeRing, safe, true);
+      const rays: THREE.Matrix4[] = [];
+      for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]!, t = (b.age += seconds) / 0.28; if (t > 1) { beams.splice(i, 1); continue; } const w = 1.5 * (1 - t) ** 1.5 + 0.02; rays.push(matrix(b.x, 0.4, b.z, b.way, [w, w * 0.6, 1])); }
+      place('beam', beam, rays, true);
+      if (dim > 0.02 && news) {
+        const spots = [...lamps.values()].filter(l => l.off < 0), key = spots.map(l => `${l.x} ${l.z}`).join();
+        if (!night || key !== holes) {
+          holes = key;
+          const round = new THREE.Shape().absarc(0, 0, SNUFF.snuff.reach, 0, Math.PI * 2);
+          for (const l of spots) round.holes.push(new THREE.Path().absarc(l.x - news.x, news.z - l.z, SNUFF.lamp.radius, 0, Math.PI * 2, true));
+          const shape = new THREE.ShapeGeometry(round, 40).rotateX(-Math.PI / 2);
+          if (night) { night.geometry.dispose(); night.geometry = shape; } else { night = new THREE.Mesh(shape, flat(0x1a1238, 0)); night.renderOrder = -5; night.frustumCulled = false; group.add(night); }
+          night.position.set(news.x, 0.04, news.z);
+        }
+        night.visible = true; (night.material as THREE.MeshBasicMaterial).opacity = 0.72 * dim;
+      } else if (night) night.visible = false;
 
       // The seam: a needle every so often, up and back down, and a stitch of thread between them.
       const { sew } = MANTIS;
@@ -647,16 +728,16 @@ function sceneOf(game: Game, kind: BossKind): Scene {
 }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), nudge = { x: 0, z: 0 }, scenes = new Map(BOSS_KINDS.map(kind => [kind, sceneOf(game, kind)])), all = [...scenes.values()];
+  const group = new THREE.Group(), nudge = { x: 0, z: 0 }, lamps: Lamp[] = [], scenes = new Map(BOSS_KINDS.map(kind => [kind, sceneOf(game, kind)])), all = [...scenes.values()];
   for (const scene of all) group.add(scene.group);
   return {
-    group, nudge,
+    group, nudge, lamps,
     get walkers() { return all.flatMap(scene => [...scene.walkers ?? []]); },
     welcome() { for (const scene of all) scene.welcome?.(); },
     news(message) { scenes.get((message as BossNews).kind)?.news?.(message); },
     frame(now, elapsed) {
-      nudge.x = nudge.z = 0;
-      for (const scene of all) { scene.frame?.(now, elapsed); nudge.x += scene.nudge?.x ?? 0; nudge.z += scene.nudge?.z ?? 0; }
+      nudge.x = nudge.z = 0; lamps.length = 0;
+      for (const scene of all) { scene.frame?.(now, elapsed); lamps.push(...scene.lamps ?? []); nudge.x += scene.nudge?.x ?? 0; nudge.z += scene.nudge?.z ?? 0; }
     },
   };
 }

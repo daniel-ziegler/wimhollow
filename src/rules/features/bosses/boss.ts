@@ -16,7 +16,7 @@ import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './m
 import { far, round } from '../../numbers';
 import { sourceOr, type Source } from '../sources';
 
-export type BossKind = 'seamantis' | 'bellwether' | 'knightshift';
+export type BossKind = 'seamantis' | 'bellwether' | 'knightshift' | 'snufferer';
 /** Whose ground it is on, for `setBodies`. */
 export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 /** The note that says when a beaten boss is back, which outlasts a restart. */
@@ -342,7 +342,7 @@ export abstract class Boss {
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
-      if (this.kind !== 'knightshift') bossPage(this.adventure, this.kind, [...this.owed]);
+      if (this.kind !== 'knightshift' && this.kind !== 'snufferer') bossPage(this.adventure, this.kind, [...this.owed]);
       for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
       // Saved, because the world may restart before the farewell is over.

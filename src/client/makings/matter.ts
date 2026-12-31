@@ -90,6 +90,7 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   seamantis: matter('Petals and thread', [0xd3759d, 0xe898b6, 0xf4c6d2, 0xfffaf0], [['petal', 11, [0xf4c6d2, 0xe898b6, 0xd3759d]], ['wool', 5, [0xf8e6d6, 0xfffaf0]]], { burns: 0.9, leads: 0.3, lives: 0.9, wet: 0.1 }),
   bellwether: matter('Storm wool', [0x7f5f9e, 0x9b78b4, 0xb593c6, 0xcbb0d8], [['wool', 16, [0xcbb0d8, 0xb593c6, 0x9b78b4]]], { burns: 0.8, leads: 0.9, lives: 0.3, wet: 0.3 }),
   knightshift: matter('Ghost and old cloth', [0x4d5296, 0x8ff0dc, 0xd8fff2, 0x373b75], [['petal', 9, [0x4d5296, 0x373b75]], ['spore', 6, [0x8ff0dc, 0xd8fff2]]], { burns: 0.5, leads: 0.5, lives: 0.1, glows: 0.4 }),
+  snufferer: matter('Moth dust and fur', [0x66578f, 0x8371ab, 0xa898c2, 0xb9acc9], [['spore', 11, [0xa898c2, 0xb9acc9, 0x8371ab]], ['wool', 6, [0x66578f, 0xa898c2]]], { burns: 1, leads: 0.2, lives: 0.3, glows: 0.3 }),
 };
 
 /** What an element does to pieces of something. tint: how far their colors become its own, 1 is all the way. bright: how much more it shines, or less. The rest changes the numbers of a Piece: those with `x` multiply, the others are added. */

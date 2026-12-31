@@ -44,6 +44,8 @@ export interface App {
   ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** Shows more of the world while you fight something very tall, until you call it with null. You stay in view, and can walk and aim as usual. */
+  room(at: { tall: number; up: number } | null): void;
   /** What `look` was last given. */
   readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */

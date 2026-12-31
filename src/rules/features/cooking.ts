@@ -27,7 +27,7 @@ import { hasCook } from '../cook';
 import { anyoneCooks, knowsCooking, mayCook } from './cook-stage';
 
 /** The bosses whose pages there are. */
-type BossKind = Exclude<AnyBoss, 'knightshift'>;
+type BossKind = Exclude<AnyBoss, 'knightshift' | 'snufferer'>;
 export type CookingNews =
   | { open: number }
   | { book: Book }
