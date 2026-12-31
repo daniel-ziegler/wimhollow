@@ -9,7 +9,7 @@ export type Heft = keyof typeof HEFT;
 /** What isn't here is of middle weight. */
 const WEIGHS: { readonly [W in WeaponName]?: Heft } = {
   fists: 'light', harvest_sickle: 'light', nightglass_daggers: 'light', edelweiss_spear: 'light',
-  greatsword: 'heavy', frostfang: 'heavy', acorn_maul: 'heavy', bellringer: 'heavy', nightglass_shield: 'heavy',
+  greatsword: 'heavy', frostfang: 'heavy', acorn_maul: 'heavy', bellringer: 'heavy',
   nightglass_halberd: 'own',
 };
 export const heftOf = (weapon: WeaponName): Heft => WEIGHS[weapon] ?? 'middle';

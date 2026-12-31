@@ -13,9 +13,9 @@
 | `client/ui/brief.ts` | The short version, which every long tooltip opens with. `SHORT` in `effect.ts` has its few words for each kind of effect |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
 
-## Short first, everything with C
+## Short first, everything while Control is held
 
-Tobias asked for this: a tooltip opens in a version that is "way, way, way shorter" and still says how the thing works. C opens the whole one and closes it again, and that is remembered. On a phone the line at the bottom does it. Where no tooltip shows, C opens Crafting.
+Tobias asked for this: a tooltip opens in a version that is "way, way, way shorter" and still says how the thing works. Holding Control shows the whole one, and letting go the short one again. C only opens Crafting. On a phone a tap on the line at the bottom does it, and that is remembered. Control also explains all words of a tooltip that has only one version. Browsers close the tab with Ctrl+W, so `words.ts` has them ask first while a tooltip shows, and in full screen Chrome and Edge leave W to the game.
 
 | Kind | What the short version has |
 | --- | --- |
