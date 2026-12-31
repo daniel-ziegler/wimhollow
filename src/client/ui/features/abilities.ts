@@ -250,8 +250,8 @@ export const abilities: StartScreen = app => {
       if (holding.down || holding.off || holding.fresh || fight.charging.has(game.you)) {
         const begun = holding.off || fight.charging.has(game.you);
         if (!charges() && begun) giveUp();
-        // A dash is the way out of charging the spear, and nothing goes off behind a window. Whoever still holds the button afterwards begins anew, see `between`.
-        else if (begun && (unable() || (dash.active && fight.charging.has(game.you) && charges() === 'spear'))) drop();
+        // Nothing goes off behind a window. A dash keeps the charge of every weapon, and it goes on growing meanwhile: Tobias asked for that. The way out is an attack.
+        else if (begun && unable()) drop();
         else if (holding.off) goOff();
         else if (holding.fresh) {
           if (!charges() || unable() || now - holding.at > REMEMBERS) holding.fresh = false;
