@@ -3,7 +3,7 @@
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
-import { OURS, REST, TEST } from '../address';
+import { OURS, REST, TEST, SOUND_LAB } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -84,7 +84,7 @@ export class Notes {
   private readonly talk: HTMLButtonElement;
   private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
-  private readonly on = !__TRY__ && OURS;
+  private readonly on = !__TRY__ && OURS && !SOUND_LAB;
 
   /** Make it before anything else that listens for keys, so that nothing in the game hears what is typed here. */
   constructor(private readonly around: () => Around | null) {

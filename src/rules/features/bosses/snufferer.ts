@@ -2,7 +2,8 @@
 // 1: hunched under its folded wings, which look like a cloak. 2: the wings open. 3: its five lanterns burst, and it burns. Its ribs and its five lanterns are the same all along.
 // Small moths carry lamps to it. A beaten one leaves its lamp on the ground, and when the Snufferer puts out all light, only whoever stands at such a lamp is safe.
 // Between two stages it lies there and small moths feed it their light: the sooner they fall, the less health it gets back.
-// Only in the combat lab (/?test=feel): no land has a place for it, and it drops nothing yet.
+// It waits behind the storm doors at the end of the lamp camp (features/late.ts), and in the combat lab (/?test=snufferer).
+import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -17,7 +18,9 @@ import { ahead, wayTo, type Rock, type Spot } from './marks';
 export const SNUFF = {
   health: 8000, radius: 1.6, body: 1.25, pace: 0.9, stagger: 320,
   /** How much harder each stage hits, and how much harder it hits two, three, and four or more people. */
-  harder: [1, 1.25, 1.5], group: [1, 1.3, 1.6, 2],
+  harder: [1, 1.25, 1.5], group: [1, 1.12, 1.6, 2],
+  /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
+  few: [0.6, 0.7, 0.92, 1],
   /** One claw, the other, and then both come down in front of it. Only the last shows on the ground: the first two are to be read from its arm. */
   claws: { lands: [0.75, 1.3, 2.35], steps: [1.4, 1.4, 1.8], still: 0.16, radius: 5.8, arc: 1.15, hurts: [30, 30, 56], slam: { ahead: 3.2, radius: 3.6 }, ends: 0.8 },
   /** Heavy dust falls off it onto one person after another. */
@@ -74,6 +77,8 @@ export class Snufferer extends Boss {
   protected readonly key = null;
   protected lockedFor() { return 'It doesn’t stir.'; }
   protected readonly gift = null;
+  protected override readonly late = 'snufferer';
+  protected override readonly xp = LATE_XP.snufferer;
   /** 1, 2 or 3. */
   stage = 1;
   private moths: Moth[] = []; private lamps: (Lamp & { until: number })[] = []; private next = 1;
@@ -83,6 +88,7 @@ export class Snufferer extends Boss {
   private darkAt = 0;
 
   /** Between its attacks it goes after whoever it is angriest at, as every harder boss does. */
+  protected override firmFor(here: readonly Player[]) { return SNUFF.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   protected override get chases() { return CHASE.on; }
   protected override wakes() { const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : Math.min(3, Math.max(1, Math.round(NIGHTFALL.from))); this.darkAt = 0; }
   /** It is the last time that it falls. */
