@@ -168,7 +168,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
-    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: Object.keys(MOMENTS) as RecipeId[],
+    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: (Object.keys(MOMENTS) as RecipeId[]).filter(id => id !== 'golden_thread'),
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
@@ -230,6 +230,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
   { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the Queen Bee, the Ember Clogs and the Rose Quartz Binding', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal'], level: 9, xp: 0, bag: { reed: 9, bellsquash: 2, bell_petal: 2, edelweiss: 3, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
+  { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, six times', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 2, golden_silk: 11, gem_heart: 1 } },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
   { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },

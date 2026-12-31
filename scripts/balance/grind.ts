@@ -18,6 +18,7 @@ import { silkFor } from '../../src/rules/features/silk';
 import { trickle } from '../../src/rules/features/teaching';
 import { dangerOf, stormXp } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
+import { THREAD } from '../../src/rules/golden-thread';
 import { RECIPES, recipesOf, type ItemId } from '../../src/rules/items';
 import { isPatch } from '../../src/rules/patchwork';
 import { LANDS, WORLDS } from '../../src/rules/lands';
@@ -48,7 +49,7 @@ const people = ROLES.map((role, i) => {
   // Their board of level 7, and about half of the other patches from puzzles and enemies on the way.
   for (const item of patches(7, role)) { const id = recipeOf(item); if (id) adventure.learnFor(p, id); }
   for (const id of recipesOf(true)) if (isPatch(RECIPES[id].makes) && luck() < 0.5) adventure.learnFor(p, id);
-  return { p, role, silk: 0, has: new Set<ItemId>(patches(7, role)), xp: xpUpTo(7) };
+  return { p, role, silk: 0, threads: 0, has: new Set<ItemId>(patches(7, role)), xp: xpUpTo(7) };
 });
 let t = 0, level = 7, kit: 7 | 10 | 'best' = 7, beaten = 0;
 const say = (text: string) => console.log(`${String(Math.floor(t / 3600)).padStart(2)}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}  ${text}`);
@@ -61,6 +62,9 @@ function sew() {
     // What they don't know yet, another one of about the same worth stands in for.
     if (other && one.silk >= costs(other)) { one.silk -= costs(other); one.has.add(item).add(other); }
   }
+  // Then Golden Threads, which each fight counts as many of as the one with the fewest has.
+  const thread = costs('golden_thread');
+  if (kit === 'best' && THREAD.on) for (const one of people) while (one.threads < THREAD.most && !aims(one).some(i => !one.has.has(i)) && one.silk >= thread) { one.silk -= thread; one.threads++; }
   const done = people.filter(one => aims(one).filter(i => !one.has.has(i)).length <= 1).length;
   if (kit !== 'best' && level >= 10 && done >= 3) { kit = kit === 7 ? 10 : 'best'; say(`the group's boards are ${kit === 'best' ? 'the best there are' : 'good ones of level 10'}`); sew(); }
 }
@@ -101,9 +105,10 @@ function hunt(until: () => boolean, most: number) {
 }
 
 let tries = 0;
+const fewest = () => Math.min(...people.map(o => o.threads));
 /** One try, played out. */
 function attempt(boss: 'knightshift' | 'snufferer' | 'midnight'): { won: boolean; seconds: number } {
-  const env: NodeJS.ProcessEnv = { ...process.env, ONLY: boss === 'midnight' ? 'seamantis' : boss, WHO, RUNS: '1', LOSE: '1', MOST: '1500', SEED: String(Number(SEED) * 1000 + tries++), LIFT: String(level) };
+  const env: NodeJS.ProcessEnv = { ...process.env, ONLY: boss === 'midnight' ? 'seamantis' : boss, WHO, RUNS: '1', LOSE: '1', MOST: '1500', SEED: String(Number(SEED) * 1000 + tries++), LIFT: String(level), THREADS: String(fewest()) };
   delete env.KIT; if (kit !== 'best') env.KIT = String(kit); if (boss === 'midnight') { env.FIERCE = '1'; env.LAST = '1'; }
   const said = execFileSync('node', [join(process.cwd(), 'scripts/balance/run.mjs'), '--allies'], { env, encoding: 'utf8' }), [, won, seconds] = /(\d)\/1 in (\d+) s/.exec(said) ?? [];
   if (seconds === undefined) throw new Error(said);
@@ -120,7 +125,7 @@ for (const boss of ['knightshift', 'snufferer', 'midnight'] as const) {
     n++; const { won, seconds } = attempt(boss); t += seconds + 60;
     say(`${boss}, try ${n} with ${kit === 'best' ? 'the best boards' : `boards of level ${kit}`}: ${won ? 'WON' : 'lost'} after ${seconds} s`);
     if (won) break;
-    if (n % 3 === 0) { hunt(() => false, 40 * 60); say(`hunted 40 minutes: level ${level}, silk ${people.map(o => o.silk).join('/')}, still missing ${people.map(o => (kit === 7 ? patches(10, o.role) : BEST[o.role]).filter(i => !o.has.has(i)).map(i => `${i}${recipeOf(i) && !adventure.hasLearned(o.p, recipeOf(i)!) ? '?' : ''}`).join('+') || '-').join(' / ')}`); }
+    if (n % 3 === 0) { hunt(() => false, 40 * 60); say(`hunted 40 minutes: level ${level}, silk ${people.map(o => o.silk).join('/')}, Golden Threads ${people.map(o => o.threads).join('/')}, still missing ${people.map(o => (kit === 7 ? patches(10, o.role) : BEST[o.role]).filter(i => !o.has.has(i)).map(i => `${i}${recipeOf(i) && !adventure.hasLearned(o.p, recipeOf(i)!) ? '?' : ''}`).join('+') || '-').join(' / ')}`); }
   }
   report.push(`${boss} ${(t / 3600).toFixed(1)} h, ${n} tries`);
 }
