@@ -111,6 +111,8 @@ export interface Imp {
   heavy?: number;
   /** What `heavy` was as it began what it does now. It stays so until that is over, so that nothing jumps and the ground shows the right moment. */
   held?: number | undefined;
+  /** Between these two moments roots hold it where it is. It can still turn, attack and shoot. */
+  rooted?: { from: number; until: number };
   /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
   thrown?: Thrown;
   /** Who pushed it lately, and how far, see kinds/shared-push.ts. */
@@ -368,7 +370,7 @@ export class Imps {
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
       // What is left of a heavy blow by then may only be a light one.
-      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now, true), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now, true), goes = !dead && !hit.pulls && this.held(imp) ? null : drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
         const { tiles, ms } = shorter(goes, left), { x, z, short } = endOf(land, from, way, tiles);
         if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
@@ -432,6 +434,10 @@ export class Imps {
     return true;
   }
 
+  /** Holds its feet for so long, once whatever drags it there is over, while it can still do everything else. */
+  root(imp: Imp, after: number, ms: number) { const from = this.adventure.now + after; imp.rooted = { from, until: Math.max(from + ms, imp.rooted?.until ?? 0) }; }
+  private held({ rooted }: Imp) { const { now } = this.adventure; return !!rooted && now >= rooted.from && now < rooted.until; }
+
   /** Throws it through the air to a place, where it lies dizzy for a while. Unlike a stun this always works, and only what is dug in or behind a shell stays where it is. */
   toss(imp: Imp, to: { x: number; z: number; short: boolean }, ms: number, dizzy: number): boolean {
     const { now } = this.adventure;
@@ -462,7 +468,7 @@ export class Imps {
       if (!this.leash(imp)) this.think(imp);
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
-      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : (imp.slowed ?? 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
+      const pace = this.held(imp) ? 0 : imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : (imp.slowed ?? 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
       if (imp.thrown && isThrown(imp, this.adventure.now)) {
         // Straight to where it ends, also from a little further on, where it was by the time the server heard of the blow.
         const { at, ms, to, aloft } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** (aloft ? 1 : 2);

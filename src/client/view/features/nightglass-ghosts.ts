@@ -12,6 +12,7 @@ import { hush, share } from '../../others';
 import { sentOf } from '../../sent';
 import { tuned } from '../../tune';
 import { ghostEdge, ghostPane } from '../gear/nightglass-shield';
+import { yours } from '../mountain/ground';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
@@ -24,6 +25,9 @@ const EYE = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.55, 0.733, 0,
 const PUSHED = { far: 1.5, ms: 240 }, DRIFTS = 0.7;
 /** How long the way of a dash stays in the air, in milliseconds. */
 const STREAK = 260;
+
+/** A place that counts from the ground up, as everything in here does. The one of a joint counts from the sea, which is more on the mountain. */
+const grounded = (place: THREE.Matrix4) => { const own = place.clone(); own.elements[13] = own.elements[13]! - yours.lift; return own; };
 
 interface Ghost { on: THREE.Group; glass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }
 interface Echo { at: number; ms: number; matrix: THREE.Matrix4; by: number; strong: number; /** Which way it drifts, and how far. */ dir: number; far: number; grows: number }
@@ -82,9 +86,9 @@ export function ghosts(game: Game) {
         if ((swing.move < 2 || spins) && ms > contact - (spins ? 170 : 50) && ms < contact + (spins ? 90 : 45) && now - (last.get(swing) ?? -1e9) >= LOOKS.every * (spins ? 1.5 : 1)) {
           last.set(swing, now); joint.updateWorldMatrix(true, false);
           const e = joint.matrixWorld.elements, dir = Math.atan2(e[12]! - at.x, e[14]! - at.z);
-          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: joint.matrixWorld.clone(), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
+          echoes.push({ at: now, ms: LOOKS.stays * (spins ? 1.5 : 1), matrix: grounded(joint.matrixWorld), by: who, strong: LOOKS.slashes, dir, far: spins ? DRIFTS : 0.12, grows: 0 });
         }
-        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: joint.matrixWorld.clone(), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
+        if (swing.move === 2 && !done.has(swing) && ms >= contact - 15) { done.add(swing); joint.updateWorldMatrix(true, false); echoes.push({ at: now, ms: PUSHED.ms, matrix: grounded(joint.matrixWorld), by: who, strong: 1, dir: swing.dir, far: PUSHED.far, grows: 0.35 }); }
         if (swing.move === DASHES && !done.has(swing)) { done.add(swing); dashes.push({ by: who, until: now + 420, places: [] }); }
       }
       for (const swing of last.keys()) if (![...fight.swings.values()].includes(swing)) last.delete(swing);

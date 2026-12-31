@@ -373,7 +373,7 @@ export const GEAR_RECIPES = {
   golden_thread: { makes: 'golden_thread', needs: { golden_silk: threadCost(1) } }, ...THREAD_RECIPES,
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
   moonwood_lantern: { makes: 'moonwood_lantern', needs: { nightglass: 8, moon_wood: 3 } },
-  emberwood_greatbow: { makes: 'emberwood_greatbow', needs: { nightglass: 8, ember_wood: 3 } },
+  emberwood_greatbow: { makes: 'emberwood_greatbow', needs: { nightglass: 8, ember_wood: 3, birch_wood: 8 } },
   nightglass_shield: { makes: 'nightglass_shield', needs: { nightglass: 8, moon_wood: 3 } },
   nightglass_halberd: { makes: 'nightglass_halberd', needs: { nightglass: 8, ember_wood: 3 } },
   nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },

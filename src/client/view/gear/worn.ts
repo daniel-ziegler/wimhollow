@@ -8,6 +8,7 @@ import { DAWN } from './dawnsilver';
 import type { Shape } from '../items';
 import type { Three } from '../soft';
 import { ball, bare, flank, golds, join, lathe, O, outline, piece, rod, scales, slab, TAU, teals, woods, wound, type Flat } from './pieces';
+import { BIRCHBARK, CHARRED } from './emberwood-greatbow';
 
 const { leaves, plums } = COLORS, EDGE = 0xe4ebf5, CREAM = 0xfff0d4, NUT = 0xd08a45;
 
@@ -112,6 +113,17 @@ export function willowArrow(color?: number): THREE.BufferGeometry {
   return join([
     rod([[0, 0, 0], [0, 0.66, 0]], 0.018, c(woods[3]), 1, 6), piece(new THREE.ConeGeometry(0.048, 0.15, 4), c(EDGE), [0, 0.705, 0], O, [1, 1, 0.55]),
     ...Array.from({ length: 3 }, (_, i) => { const a = i / 3 * TAU; return piece(new THREE.BoxGeometry(0.075, 0.17, 0.012), c(i ? CREAM : corals[2]), [Math.sin(a) * 0.045, 0.11, Math.cos(a) * 0.045], [0, a + Math.PI / 2, 0]); }),
+  ]);
+}
+/** An arrow of the Emberwood Greatbow, as long as the others but far heavier: a shaft of charred ember wood with bands of birch bark, a broad head with two barbs, cut like a leaf, and long white feathers with black ends. color: of its head and feathers, for one with an element. */
+export function greatArrow(color?: number): THREE.BufferGeometry {
+  const head = outline([[0, 0.8], [0.05, 0.7], [0.082, 0.575], [0.1, 0.5], [0.05, 0.53], [0.02, 0.555], [-0.02, 0.555], [-0.05, 0.53], [-0.1, 0.5], [-0.082, 0.575], [-0.05, 0.7]]), inner = outline([[0, 0.755], [0.034, 0.68], [0.05, 0.575], [0, 0.6], [-0.05, 0.575], [-0.034, 0.68]]);
+  const vane = outline([[0.012, 0.02], [0.085, -0.045], [0.092, 0.1], [0.062, 0.2], [0.012, 0.29]]), end = outline([[0.05, -0.02], [0.088, -0.05], [0.095, 0.05], [0.06, 0.04]]);
+  return join([
+    rod([[0, 0, 0], [0, 0.6, 0]], 0.021, CHARRED.COAL, 1, 7), ...[0.33, 0.36, 0.52].map(y => piece(new THREE.CylinderGeometry(0.027, 0.027, 0.016, 8), BIRCHBARK.PALE, [0, y, 0])),
+    // Two blades across each other, so that it is broad from every side.
+    ...[0, 1].flatMap(i => [piece(slab(head, 0.014, 0.004), color ?? BIRCHBARK.PALE, O, [0, i * Math.PI / 2, 0]), bare(piece(slab(inner, 0.03, 0.002), color ? BIRCHBARK.PALE : CHARRED.COAL, O, [0, i * Math.PI / 2, 0]))]),
+    ...[0, 1, 2].flatMap(i => { const turn: Three = [0, i / 3 * TAU, 0]; return [piece(slab(vane, 0.01, 0.002), color ?? BIRCHBARK.PALE, O, turn), bare(piece(slab(end, 0.016, 0.002), CHARRED.COAL, O, turn))]; }),
   ]);
 }
 /** A quiver of the bow's wood with a pale carved band, bound with twine, a cut twig at its side and arrows in it. It stands on y = 0, and its mouth is at 0.56. */

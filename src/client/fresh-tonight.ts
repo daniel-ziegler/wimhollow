@@ -21,7 +21,7 @@ export const FRESH_TONIGHT: readonly Stop[] = asked([
   ...stop('mantis-last', 'Press “The tide” and “The clock” at the left. Can you tell from how she holds her scissors what comes, and where to go?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
   ...stop('lantern', 'Hold left click on an enemy and watch the notes bounce on to your friends. PRESS for the next of its three songs, and after Shift for the strong one. Can you tell which song is on?'),
-  ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS to pull a loose group into one line. Is finding the line fun?'),
+  ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS at a loose group: roots drag everyone into one line and hold them there. Is finding the line fun?'),
   ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click for the slashes. Is the dash quick and precise enough?'),
   ...stop('daggers', 'PRESS at an enemy to send a figure of you there, and hold left click while it copies you. PRESS again to dash to it. Is it clear what it does?'),
   ...stop('camp-frozen'),
