@@ -12,8 +12,11 @@ import type { ForestView } from '../forest/forest';
 import { LinearSRGBColorSpace as LINEAR } from 'three';
 import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
+import { PIECES } from '../../makings/matter';
 import { COLORS } from '../palette';
+import { pools } from '../puddles';
 import { rattleOf } from '../rattle';
+import { SKY } from '../sky';
 import type { Bits } from './bits';
 import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
@@ -55,6 +58,10 @@ const HEAVY = 1.1, FLAT = 0.5;
 const CUT = 3;
 /** What flies up where a blade goes through water. */
 const WATER = [0xe2f6e8, 0xb9e4dc, 0x70c0ac];
+/** Steam: pale puffs that rise slowly, few of them: this many on water, and in the rain. */
+const STEAM = { ...PIECES.dust, up: [0.9, 1.5], life: [0.55, 0.95], size: [0.1, 0.19], drag: 1.6 } as const, PALE_STEAM = [0xf4f8f8, 0xdfeaec], STEAMS = { water: 5, rain: 3 };
+/** What hangs in wet leaves and on wet wood falls once, and needs this long to gather again, in milliseconds. many: drops from a tree, and from anything smaller. */
+const GATHERS = 2600, RAINDROPS = [0xe4f3f6, 0xb5d8e2], FALLS = { ...PIECES.drop, up: [-0.2, 0.7], life: [0.5, 0.75], size: [0.045, 0.075], shape: [0.7, 1.9, 0.7] } as const, DRIPS = { tree: 26, small: 9 };
 /** The most bits of plants that one blow with an element tears off. */
 const TORN = 3;
 
@@ -72,6 +79,9 @@ export class Stir {
   /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
   private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
 
+  /** When the water in something last fell. */
+  private readonly shed = new Map<string, number>();
+
   constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void) {}
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. es: what the weapon is made of, which the plants show too. */
@@ -88,7 +98,7 @@ export class Stir {
       // A few bits of what it goes through fly off, glowing.
       if (ms > contact * 0.7) for (const { x, z } of this.land?.passed({ x: (at.x + tip.x) / 2, z: (at.z + tip.z) / 2 }, tip, 0.4) ?? []) if (done.torn < TORN && Math.random() < 0.05) { done.torn++; this.bits.throw('leaf', 1, x, z, way, 1.2, 2, [LIGHT[es[done.torn % es.length]!].color.getHex(LINEAR)], 0.8); }
     }
-    if (lands) this.meets(at, dir, blade, es.length > 0);
+    if (lands) this.meets(at, dir, blade, es);
     if (yaw) {
       const from = dir + yaw(was), to = dir + yaw(ms), turn = Math.sign(to - from);
       if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
@@ -113,15 +123,25 @@ export class Stir {
   }
 
   /** The moment a blow lands: it strikes the water, or takes a few bits of the plants along, and flapkins fly off. */
-  private meets(at: At, dir: number, far: number, glows: boolean) {
+  private meets(at: At, dir: number, far: number, es: readonly Element[]) {
     const { land } = this, x = at.x + Math.sin(dir) * far * 0.8, z = at.z + Math.cos(dir) * far * 0.8;
     if (!land) return;
     land.startle(x, z, far + 1);
+    if (es.includes('fire')) this.steams(x, z, land.groundAt(x, z) === 'water');
+    if (this.pool(x, z, 0.55)) return;
     if (land.splash(x, z)) { this.bits.throw('drop', 5, x, z, dir, 0.9, 2.6, WATER, 0.05, 0.3); return; }
     // An element tears off its own, which glow.
-    if (glows) return;
+    if (es.length) return;
     const met = [...land.passed(at, { x: at.x + Math.sin(dir) * far, z: at.z + Math.cos(dir) * far }, 0.6)];
     for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal } = met[Math.floor(Math.random() * met.length)]!; this.bits.throw('leaf', 1, px, pz, dir, 1.1, 2.6, petal === null ? FRESH : [petal], 0.5); }
+  }
+
+  /** A puddle here splashes. */
+  private pool(x: number, z: number, big: number) { return pools.strike?.(x, z, big) ?? false; }
+  /** Fire meets water: on a pond or the sea, or in the rain. */
+  private steams(x: number, z: number, onWater: boolean) {
+    const much = onWater ? STEAMS.water : SKY.uRain.value > 0.3 ? STEAMS.rain : 0;
+    if (much) this.bits.fling(STEAM, much, x, z, 0, Math.PI, 0.5, PALE_STEAM, 0.35, 0.35);
   }
 
   /** An arrow leaves the bow, and takes the air along. hard: 1 for a quick shot. */
@@ -137,9 +157,10 @@ export class Stir {
   ring(x: number, z: number, far: number, power: number, now: number, es: readonly Element[] = []) {
     const { land } = this;
     land?.startle(x, z, far + 1.5);
+    const wet = this.pool(x, z, 0.9);
     // On water it splashes in the middle and makes rings around it.
     if (land?.splash(x, z)) { for (let i = 0; i < 3; i++) land.splash(x + Math.sin(i * 2.1) * far * 0.45, z + Math.cos(i * 2.1) * far * 0.45); this.bits.throw('drop', Math.round(7 * power), x, z, 0, Math.PI, 2.4, WATER, 0.05, 0.4); }
-    else if (power >= HEAVY) land?.flatten(x, z, far * FLAT);
+    else if (power >= HEAVY && !wet) land?.flatten(x, z, far * FLAT);
     this.rings.push({ x, z, at: now, far, power, es, was: 0, bushes: this.around({ x, z }, far).filter(s => s.what !== 'stone') });
   }
 
@@ -268,9 +289,22 @@ export class Stir {
       case 'mushroom': bits.throw('spore', more(14), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.4, SPORES, 0.95 * s.size, 0.55 * s.size); break;
     }
   }
-  private shake({ item, thing }: Target, way: number, hard: number) {
+  private shake(target: Target, way: number, hard: number) {
+    const { item, thing } = target;
+    this.drips(target, hard);
     if (item) this.land?.strike(item, way, hard);
     if (thing) rattleOf(this.game).strike(thing.id, way, hard);
+  }
+  /** On a wet day the water in a crown, or on what people built, comes down. */
+  private drips({ id, x, z, size, what, item, thing }: Target, hard: number) {
+    if (SKY.uWet.value < 0.35 || hard < 0.2 || what === 'stone' || item?.kind === 'pine') return;
+    const now = performance.now();
+    if (now - (this.shed.get(id) ?? -GATHERS) < GATHERS) return;
+    if (this.shed.size > 60) this.shed.clear();
+    this.shed.set(id, now);
+    const tree = what === 'wood' && !thing, n = Math.round((tree ? DRIPS.tree : DRIPS.small) * Math.min(1.3, 0.5 + hard * 0.6));
+    if (tree) this.bits.fling(FALLS, n, x + 0.9 * size, z + 0.9 * size, 0, Math.PI, 0.35, RAINDROPS, 2 * size, 1.35 * size);
+    else this.bits.throw('drop', n, x, z, 0, Math.PI, 1.3, RAINDROPS, (thing ? 0.9 : 0.75) * size, 0.45 * size);
   }
 }
 
