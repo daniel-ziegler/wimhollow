@@ -2,7 +2,9 @@
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
 import { HOP } from '../../../rules/features/crossbow';
-import { plungeTo } from '../../../rules/features/nightglass-shield';
+import { DASHES, GHOST, PASSES } from '../../../rules/features/nightglass-shield';
+import { whereIs, type Sending } from '../../../rules/features/sent';
+import { sentOf } from '../../sent';
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
 import { notYet, REMEMBERS, type AbilityNews, type PressSlot } from '../../../rules/features/abilities';
@@ -39,6 +41,11 @@ const HOLD = 250, AGAIN = 500;
 /** What someone without a pendant hears, at most this often, in milliseconds. */
 const NEEDS = 'You need a pendant for this.', SAYS = 6000;
 
+/** Whose right click sends something out (rules/features/sent.ts). own: how it goes. wide: how wide it hits on its way, or 0. dashes: the move with which people dash to it when they press again. */
+const SENDS: { readonly [I in ItemId]?: { readonly own: Sending; readonly wide: number; readonly dashes: number } } = { nightglass_shield: { own: GHOST, wide: PASSES.wide, dashes: DASHES } };
+/** Milliseconds: so soon after it left nobody follows it, or the server might not have sent it yet. In tiles: so far past an enemy it goes for whoever has no mouse. */
+const LEAVES = 70, PAST = 1.5;
+
 export const abilities: StartScreen = app => {
   const { game } = app;
   if (!game.gear) return {};
@@ -67,19 +74,35 @@ export const abilities: StartScreen = app => {
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
     if (slot === 'offhand' && !may()) return false;
-    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'moonwood_lantern' && to ? null : item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
+    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = (item === 'moonwood_lantern' || item === 'nightglass_shield') && to ? null : item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     const behind = slot === 'offhand' && item === 'nightglass_daggers' ? fight.comesOut(aim) : null;
-    const hops = slot === 'offhand' && item === 'emberwood_crossbow', dash = behind ?? (stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : slot === 'offhand' && item === 'nightglass_shield' ? { dir: aim, far: plungeTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity) } : hops ? { dir: aim, far: HOP.far } : null), way = hops ? aim + Math.PI : dash?.dir ?? aim, dir = hops ? aim : behind?.back ? Math.atan2(-Math.sin(way), -Math.cos(way)) : way;
+    const hops = slot === 'offhand' && item === 'emberwood_crossbow', dash = behind ?? (stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : hops ? { dir: aim, far: HOP.far } : null), way = hops ? aim + Math.PI : dash?.dir ?? aim, dir = hops ? aim : behind?.back ? Math.atan2(-Math.sin(way), -Math.cos(way)) : way;
     if (slot === 'offhand') fight.charged = isHeld(item) && since !== undefined ? heldFor(item, performance.now() - since) : 0;
-    if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf('offhand', now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far, way)) return false; }
+    if (slot === 'offhand' && waitOf('offhand', performance.now()).left > 0 && SENDS[item!]) return false;
+    if (slot === 'offhand' && takesBoth(item) && !SENDS[item!]) { const now = performance.now(); if (waitOf('offhand', now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far, way)) return false; }
+    // It goes to the very spot, and past an enemy that nobody pointed at with a mouse.
+    const sends = slot === 'offhand' && SENDS[item!] ? { far: at ? Math.hypot(at.x - me.x, at.z - me.z) + (foe ? PAST : 0) : SENDS[item!]!.own.far } : null, goal = sends ? { x: me.x + Math.sin(aim) * sends.far, z: me.z + Math.cos(aim) * sends.far } : at;
+    if (sends && !fight.sends(performance.now(), dir, { ...goal!, item: item!, own: SENDS[item!]!.own, wide: SENDS[item!]!.wide })) return false;
     if (stabs) app.ask('spear', { stabs, far: dash!.far });
     else if (behind) app.ask('daggers', { far: behind.far });
-    else if (dash && !hops) app.ask(item === 'bellringer' ? 'rightClicks' : item === 'nightglass_shield' ? 'nightglassShield' : 'moreRightClicks', { far: dash.far });
+    else if (dash && !hops) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' || item === 'moonwood_lantern' ? app.pointedAt : null;
-    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
+    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(goal && { x: Math.round(goal.x * 100) / 100, z: Math.round(goal.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
+    return true;
+  };
+  /** What you sent out with the weapon in your hands, and until when a press that came a moment too early still takes you there. */
+  const ghostOut = () => { const one = sentOf(game).get(game.you); return one && one.item === heldIn(game.worn, 'offhand') ? one : null; };
+  let follows = 0;
+  /** You dash to it, wherever it is just now. */
+  const follow = (now: number) => {
+    const one = ghostOut(); if (!one || now - one.off < LEAVES) return false;
+    const { x, z } = whereIs(one, now), { position: me } = game;
+    if (!fight.dashAt(now, { x, z }, SENDS[one.item]!.dashes)) return false;
+    sentOf(game).delete(game.you); fight.note({ t: 'comes', by: game.you, x, z, dir: Math.atan2(x - me.x, z - me.z), n: 0 });
+    app.ask('abilities', { press: 'offhand', dir: Math.round(Math.atan2(x - me.x, z - me.z) * 1000) / 1000, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, again: true });
     return true;
   };
   const made = (slot: PressSlot) => {
@@ -168,6 +191,7 @@ export const abilities: StartScreen = app => {
   };
   /** Uses it, or begins to charge it. */
   const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => {
+    if (slot === 'offhand' && ghostOut()) { const now = performance.now(); right = null; if (!unable() && !follow(now)) follows = now + REMEMBERS; return; }
     if (slot === 'offhand' && !unable() && !may()) return;
     if (slot === 'pendant' && energy()) { pressShift(); return; }
     if (slot !== 'offhand') { press(slot, to); return; }
@@ -204,6 +228,7 @@ export const abilities: StartScreen = app => {
     },
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
+      if (follows && (now > follows || unable() || !ghostOut() || follow(now))) follows = 0;
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
       if (right) {
         const { until, button } = right;
@@ -228,7 +253,7 @@ export const abilities: StartScreen = app => {
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       const surge = energy() === 'blue' && releaseOf(game).surge;
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      const second = { surge, ...waitOf('offhand', now), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
+      const second = { surge, ...(ghostOut() ? { left: 0, every: 0, on: true } : waitOf('offhand', now)), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
