@@ -4,12 +4,13 @@
 import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, PIECES, placeFor, planOrWhy, STONE_PIECES } from '../../../rules/features/building-plan';
 import { DECK, finishFor, finishOf, isSame } from '../../../rules/house';
 import { hasRoof, roofsOf } from '../../../rules/roofs';
+import { furnishing } from '../../furnishing';
 import { builtAt } from '../../view/decks';
 import { holds } from '../../../rules/items';
 import { edgeAt, floorAt, isTurned, pieceAt, placeOf, sideIn, SOMEONE_HERE } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts } from '../../../rules/floor-parts';
-import { CURVE, DIAGONAL, endsOf, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
+import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { TRAY, wand, type Aim, type WandTool } from '../../building';
 import { soundFiles } from '../../sound-files';
 import './building.css';
@@ -55,11 +56,13 @@ export const building: StartScreen = app => {
   hud.prepend(says); hud.append(bar);
   const next = () => { const tools = TOOLS[wand.kit]; return tools[(tools.indexOf(wand.tool) + 1) % tools.length]!; };
 
-  /** With the tray everything keeps the way it stands until it is rotated, by 45 degrees each time and curves by 90. */
+  /** With the tray everything keeps the way it stands until it is rotated, by 45 degrees each time. */
   const rotate = () => {
     if (wand.tool === 'take') return;
-    if (isWall(wand.tool) && wand.form >= CURVE) wand.turn = (wand.turn + 1) % TURNS[wand.form];
-    else {
+    if (isWall(wand.tool) && wand.form >= CURVE) {
+      const plain = plainOf(wand.form), to = (wand.turn * 2 + (isAslant(wand.form) ? 0 : 1)) % 8;
+      wand.form = to % 2 ? plain + 2 as Form : plain; wand.turn = Math.ceil(to / 2) % 4;
+    } else {
       const ways = wand.tool === 'stairs' ? 8 : wand.tool === 'floor' ? 2 : 4, gate = wand.tool === 'stone_gate', now = (wand.form === DIAGONAL && !gate ? 1 : 0) + wand.turn * 2, to = (now + (gate ? 2 : 1)) % ways;
       wand.form = to % 2 ? DIAGONAL : STRAIGHT; wand.turn = to >> 1;
     }
@@ -78,7 +81,7 @@ export const building: StartScreen = app => {
     const o = app.ground(0, 0), a = app.ground(100, 0), b = app.ground(0, 100), ax = (a.x - o.x) / 100, az = (a.z - o.z) / 100, bx = (b.x - o.x) / 100, bz = (b.z - o.z) / 100, whole = ax * bz - az * bx || 1;
     const turn = form === wand.form ? wand.turn : 0, onScreen = ({ x, z }: Spot) => ({ x: (x * bz - z * bx) / whole, y: (z * ax - x * az) / whole });
     if (wand.tool === 'floor') return floorPicture((form ? [[0, -1], [1, 0], [0, 1], [-1, 0]] : [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]).map(([x, z]) => onScreen({ x: x!, z: z! })));
-    return formPicture(pathOf({ x: 0, z: 0, state: { form, turn } }, form >= CURVE ? 8 : 1).map(onScreen), isStone(wand.tool), form === CURVE ? 19 : 32);
+    return formPicture(pathOf({ x: 0, z: 0, state: { form, turn } }, form >= CURVE ? 8 : 1).map(onScreen), isStone(wand.tool), plainOf(form) === CURVE ? 19 : 32);
   };
   const drawn = new Map<Element, string>();
 
@@ -199,7 +202,7 @@ export const building: StartScreen = app => {
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing } : null; }
     const { x, z, form, turn } = meant(exact ? at : under(at, tool), tool, like, at), finish = finishFor(tool, wand.finish), { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
     if (!inReach(position, place)) return null;
-    const found = planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5);
+    const found = planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts(land.things.values()).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || !plan?.instead && there?.kind === tool && isSame(finishOf(there.state), finish) && (!place.form || (formOf(there.state) === place.form && Number(there.state.turn) === place.turn));
     const was = plan?.instead, lacks = lacksFor(bag, costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes);
@@ -313,7 +316,8 @@ export const building: StartScreen = app => {
       if (out !== wand.out) hold(out);
       if (said && performance.now() > said.until) said = null;
       app.pin(says, said ? { x: said.at.x, y: said.high, z: said.at.z } : null);
-      wand.aim = wand.out && mouse ? aimAt(app.ground(mouse.x, mouse.y)) : null;
+      // Furniture stands on the floors, so it goes first.
+      wand.aim = wand.out && mouse && !(wand.tool === 'take' && furnishing.taking && furnishing.over) ? aimAt(app.ground(mouse.x, mouse.y)) : null;
     },
   };
 };
