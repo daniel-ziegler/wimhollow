@@ -1,4 +1,5 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
+import { takesOf } from './sung';
 import type { Adventure } from '../adventure';
 import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
@@ -893,7 +894,8 @@ class Fight {
     if (unseen) (imp.grazed ??= new Map()).set(key, adventure.now); else imp.hitBy.add(key);
     // A Huffball that holds them has some of their strength.
     const weak = weakOf(adventure, player);
-    if (weak < 1) move = { ...move, damage: round(move.damage * weak) };
+    const much = weak * takesOf(imp);
+    if (much !== 1) move = { ...move, damage: round(move.damage * much) };
     let did: number;
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage, true, player.id); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
@@ -938,6 +940,7 @@ class Fight {
   /** Harm on top of a blow, by an imp's own rules. */
   sting(player: Player, imp: Imp, damage: number) {
     if (imp.state === 'dead' || imp.state === 'sprout') return;
+    damage *= takesOf(imp);
     const key = this.adventure.key(player), grazed = imp.grazed?.get(key) ?? -Infinity;
     // It burns on after a hit that nobody saw, or whoever did it is long gone.
     const isQuiet = !imp.hitBy.has(key) && this.adventure.now - grazed < GRAZED, minds = !isQuiet && Math.hypot(player.x - imp.x, player.z - imp.z) <= LEASH.lingers;

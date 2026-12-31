@@ -1,5 +1,6 @@
 // Grudges: whom each enemy is angriest at, and taunts, which come before that. They fade within ten seconds. Only in worlds with gear, and kept only while a world runs.
 // Damage and healing add to them in combat.ts and healing.ts, shields in shield-throw.ts. imps.ts and toad.ts ask against() whom to go for.
+import type { Sung } from './sung';
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 
@@ -42,6 +43,8 @@ export interface Mind {
   readonly hitBy: Set<number>;
   /** Wind on it: its pauses between attacks go by at this part of their speed, see stacks.ts. */
   slowed?: number;
+  /** What the songs of a harp do to it, see harp.ts. */
+  sung?: Sung | undefined;
   /** Fills this part of its stun bar, whatever its size. */
   shake(part: number): void;
 }

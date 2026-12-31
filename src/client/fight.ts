@@ -160,7 +160,7 @@ export type Happening =
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
   | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'shot' | 'lands' | 'charged' | 'pours' | 'cracks' | 'lets-out' | 'sends' | 'comes' | 'pops'; by: number; x: number; z: number; dir: number; n: number }
   /** The Moonwood Harp, see view/features/harp.ts: a note bounces on, somebody goes on to another song, or plays it for everyone. n: which one of the melody. */
-  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; n: number; /** How often this note has bounced. */ hop?: number }
+  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; /** Of a note: which stroke of the combo sent it out. */ n: number; /** How often this note has bounced. */ hop?: number }
   /** Someone comes down with a Kettle Drum, see view/features/energy.ts. */
   | { t: 'drum'; by: number; x: number; z: number; reach: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
