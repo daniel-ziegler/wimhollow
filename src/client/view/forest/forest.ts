@@ -8,23 +8,28 @@ import { deckAt } from '../../../rules/decks';
 import { CHUNK, chance, noise } from '../../../rules/forest';
 import { chunkOf, type Cleared, type Land } from '../../../rules/land';
 import type { Scenery } from '../../../rules/map';
+import { rareTreesOf, type RareWood } from '../../../rules/chopping';
+import { RARE_LOOKS } from '../../../rules/rare-tree';
 import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
-import { LATE, lateShadows, SKY, type Lamp } from '../sky';
+import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
 import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
+import { ontoBridges } from './bridge-ways';
+import { wholeHollow } from './hollow-whole';
 import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
 import { clearedAround, clearing, growBed, NUMBERS, PLAIN, PLANTS, solidsUnder, wornAt, type Bed, type Solid } from './plants';
+import { logCovers } from '../features/hollow-log';
 import { HollowThings } from './hollow-things';
 import { layOut, type Plot } from './plot';
 import { IN_WATER, Ripples } from './ripples';
 import { CoastView } from '../coast/coast';
 import { seaMap } from '../coast/line';
-import { Drops } from '../coast/drops';
+import { Drops, endingAtRims } from '../coast/drops';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
@@ -33,18 +38,18 @@ import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
 import { Masks } from './hidden';
 import { clumpOf } from '../../../rules/solid-rocks';
-import { CROWN, growShapes, isLeafy, NO_SHAPES, type Blob, type Shape } from './shapes';
+import { CROWN, growShapes, isLeafy, NO_SHAPES, RARES, type Blob, type Shape } from './shapes';
 import { CUT, soilCovers, stanceOf } from './trunks';
 import { Unseen } from './unseen';
 import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
-import { fromMarket } from '../../../rules/market';
+import { fromMarket } from '../../market-place';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
-import { onMountain, snowIn } from '../mountain/ground';
+import { hasGround, heightAt, onMountain, snowIn } from '../mountain/ground';
 import { mountainPath, withMountainPath } from '../../../rules/mountain-path';
 import { feet } from './feet';
 import { copyHoles, noHoles, type Behind, type Holes, type Stirred } from '../backdrop';
@@ -105,6 +110,12 @@ const BLOWS = 1, LEANS = 0.7, PLANT = 1.4;
 const ROOMS = { bush: { reach: 1.5, tall: 1.8 }, tree: { reach: 3.4, tall: 5.5 }, fall: { reach: 6.5, tall: 5.5 } } as const;
 interface Shaken { item: Scenery; x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
+
+/** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
+interface Rare { item: Scenery; wood: RareWood; up: boolean; /** It is gone from the land, and only shows until it has turned into light. */ left?: true }
+/** Each glows at night, so that people see it from far away. */
+const RARE_LIGHT = { golden: LAMPLIGHT.gold, moon: LAMPLIGHT.blue, ember: LAMPLIGHT.rose } as const;
+const versionsOf = (shape: Shape, all: number) => (shape === 'oak' || shape === 'hollowtree' ? Math.max(0, all - RARES[shape]) : all);
 
 /** stub: only its stump. */
 interface Copy { item: Scenery; tilt: number; stub: boolean }
@@ -245,7 +256,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = land.map.wild!;
+    this.wild = wholeHollow(ontoBridges(endingAtRims(land.map.wild!)));
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -306,6 +317,7 @@ export class ForestView implements LandView {
       return shape && { shape: this.shapes[shape][this.version(item, shape)]!, place: out => this.put(out, shape, item) };
     });
     this.group.add(this.unseen.group);
+    this.lookForRares();
   }
 
   /** Past the end of the forest the sun always shines on people, and there is no water. The last point there counts for all that lies further out. */
@@ -355,7 +367,7 @@ export class ForestView implements LandView {
       chunk.cleared = now;
       if (bare || (changed.size && [-1, 0, 1].some(b => [-1, 0, 1].some(a => this.wild.scenery(chunk.cx + a, chunk.cz + b).some(s => changed.has(s.id)))))) this.again(chunk);
     }
-    this.stale = this.furnishing = true; this.areas?.changed();
+    this.stale = this.furnishing = true; this.areas?.changed(); this.lookForRares();
   }
   /** Chunks whose light, ground and plants have to be worked out again, the most urgent first. A felled tree changes nine of them, so they take turns (`regrow`). */
   private readonly due = new Set<Chunk>();
@@ -412,6 +424,7 @@ export class ForestView implements LandView {
     if (item.kind === 'grand') this.areas?.hold(item, how);
     if (item.kind !== 'grand') this.moved.set(item.id, { item, left: 2, falls: !!(how ?? before)?.parted });
     if (how) this.held.set(item.id, how); else this.held.delete(item.id);
+    if (!how && this.rares.some(r => r.left && r.item.id === item.id)) this.rares = this.rares.filter(r => r.item.id !== item.id);
     if (before?.parted === how?.parted && !before === !how) return;
     this.stale = true;
     if (!how && before?.parted) this.around(item);
@@ -456,7 +469,7 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = open ? withMountainPath(map, map.wild!) : map.wild!;
+    this.wild = wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!)));
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
@@ -523,6 +536,9 @@ export class ForestView implements LandView {
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
       if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) yield { x, z, r: 0.6 }; continue; }
+      if (thing.kind === 'floor' && formOf(thing.state)) { for (const [dx, dz] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]] as const) yield { x: thing.x + dx, z: thing.z + dz, r: dx || dz ? 0.55 : 0.7 }; continue; }
+      // Grass grows right up to a hollow log, and it is longer than wide.
+      if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
       if (radius > 0) yield { x: thing.x, z: thing.z, r: radius + 0.1 };
     }
@@ -548,7 +564,24 @@ export class ForestView implements LandView {
     return found;
   }
   /** Call this when something was put down or taken away. Only the plants around it grow again. */
-  furnished() { this.furnishing = true; }
+  furnished() { this.furnishing = true; this.lookForRares(); }
+  private rares: Rare[] = [];
+  private rareLamps: Lamp[] = [];
+  /** Whether those on the mountain stand at its height, which is only known a moment after the start. */
+  private raised = false;
+  /** Which rare trees there are, and which of them stand. Ground and plants around one that came or went are worked out again. */
+  private lookForRares() {
+    const before = new Map(this.rares.map(r => [r.item.id, r])), now = rareTreesOf(this.land);
+    if (!now.length && !this.rares.length) return;
+    this.rares = now.flatMap(({ item, wood }): Rare[] => (this.crowns[item.kind as 'oak' | 'hollowtree'][this.version(item, item.kind as Shape)] ? [{ item, wood: wood as RareWood, up: this.land.beyond(item.x, item.z) }] : []));
+    this.rareLamps = this.rares.filter(r => !r.left).map(({ item: { x, z }, wood }) => ({ x, y: 1.6, z, wide: 6.5, color: RARE_LIGHT[wood], even: true }));
+    for (const rare of this.rares) {
+      const was = before.get(rare.item.id); before.delete(rare.item.id);
+      if (was) continue;
+      this.around(rare.item); this.stale = true;
+    }
+    for (const old of before.values()) { if (this.held.has(old.item.id)) this.rares.push({ ...old, left: true }); if (!old.left) this.around(old.item); this.stale = true; }
+  }
 
   /** Where the ground is bare: what people cleared, and what the land wears bare by itself. */
   private bareness(cx: number, cz: number, cleared: Uint8Array) {
@@ -589,9 +622,11 @@ export class ForestView implements LandView {
     // Only shade that reaches into this chunk counts. Its edge is soft over a quarter of a tile, and ragged by up to 0.55.
     const reach = 0.8, inside = (s: Dark) => s.x + s.r + reach > cx * CHUNK && s.x - s.r - reach < (cx + 1) * CHUNK && s.z + s.r + reach > cz * CHUNK && s.z - s.r - reach < (cz + 1) * CHUNK;
     const keep = (list: Dark[], s: Dark) => { if (inside(s)) list.push(s); };
-    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) {
+    const standing: Scenery[] = this.rares.filter(r => Math.abs(r.item.x - cx * CHUNK) < 3 * CHUNK && Math.abs(r.item.z - cz * CHUNK) < 3 * CHUNK).map(r => r.item);
+    for (let b = cz - 1; b <= cz + 1; b++) for (let a = cx - 1; a <= cx + 1; a++) for (const s of this.wild.scenery(a, b)) if (this.isStanding(a, b, s)) standing.push(s);
+    for (const s of standing) {
       const shape = shapeOf(s);
-      if ((!shape && s.kind !== 'boulder' && s.kind !== 'grand') || !this.isStanding(a, b, s)) continue;
+      if (!shape && s.kind !== 'boulder' && s.kind !== 'grand') continue;
       const cast = (x: number, y: number, z: number, r: number) => {
         keep(near, { x: x - (this.sun.x / this.sun.y) * y, z: z - (this.sun.z / this.sun.y) * y, r });
         keep(later, { x: x - (LATE.x / LATE.y) * y, z: z - (LATE.z / LATE.y) * y, r });
@@ -656,6 +691,7 @@ export class ForestView implements LandView {
       const card = this.tread.moves(cx, cz) ? this.bendy : this.card;
       if (geometry.index !== card.index) { geometry.index = card.index; geometry.setAttribute('position', card.getAttribute('position')); }
     }
+    if (!this.raised && hasGround() && this.rares.length) this.raised = this.stale = true;
     this.shake(look.elapsed);
     this.unseen.frame(this.land, me);
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
@@ -706,16 +742,18 @@ export class ForestView implements LandView {
     else { this.waited = 0; this.arrange(look); }
   }
 
-  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return item.shape !== undefined ? CLUMPS.length + item.shape : clumpOf(item, shape === 'hollowrock'); return item.look !== undefined ? item.look % this.shapes[shape].length : Math.floor(chance(item.id, 3, 8) * this.shapes[shape].length); }
+  private version(item: Scenery, shape: Shape) { if (shape === 'trunk' || shape === 'soil' || shape === 'stump') return stanceOf(item).look; if (shape === 'rock' || shape === 'hollowrock') return item.shape !== undefined ? CLUMPS.length + item.shape : clumpOf(item, shape === 'hollowrock'); const usual = versionsOf(shape, this.shapes[shape].length); if (item.look !== undefined && item.look >= RARE_LOOKS) return usual + item.look - RARE_LOOKS; return item.look !== undefined ? item.look % usual : Math.floor(chance(item.id, 3, 8) * usual); }
 
   /** How many tiles of the screen lie between the middle line of your body and the nearest treetop in front of you, below 0 behind one. Bushes don't count. middle, head and feet: how high its middle is, and how far it reaches from there on the screen. */
   private gap(me: { x: number; z: number }, middle = MIDDLE, head = HEAD, feet = FEET) {
     let least = Infinity;
-    for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
+    const over: { s: Scenery; high: number }[] = this.rares.map(({ item, up }) => ({ s: item, high: up ? heightAt(item.x, item.z) - heightAt(me.x, me.z) : 0 }));
+    for (const chunk of this.chunks.values()) for (const s of chunk.scenery) if (isTree(s) && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) <= 16 && (this.isStanding(chunk.cx, chunk.cz, s) || this.falling.has(s.id))) over.push({ s, high: 0 });
+    for (const { s, high } of over) {
       const dx = s.x - me.x, dz = s.z - me.z;
-      if ((s.kind !== 'oak' && s.kind !== 'hollowtree') || Math.abs(dx) + Math.abs(dz) > 16 || !(this.isStanding(chunk.cx, chunk.cz, s) || this.falling.has(s.id))) continue;
+      if ((s.kind !== 'oak' && s.kind !== 'hollowtree') || Math.abs(dx) + Math.abs(dz) > 16) continue;
       for (const [bx, by, bz, r] of this.crowns[s.kind][this.version(s, s.kind)]!) {
-        const x = dx + bx * s.size, y = by * s.size - middle, z = dz + bz * s.size, behind = x * this.away.x + y * this.away.y + z * this.away.z;
+        const x = dx + bx * s.size, y = by * s.size + high - middle, z = dz + bz * s.size, behind = x * this.away.x + y * this.away.y + z * this.away.z;
         if (behind > 0) continue; // this part of the tree is behind you
         // What is hardly in front of you counts as further off, so that nothing jumps as you come past it.
         const across = x * this.right.x + z * this.right.z, upward = x * this.up.x + y * this.up.y + z * this.up.z;
@@ -753,7 +791,7 @@ export class ForestView implements LandView {
     const shrink = tilt > 0.8 ? Math.max(0.01, (1 - tilt) / 0.2) : 1;
     TURN.setFromAxisAngle(this.away, tilt * 1.5); SIZE.setScalar(item.size * shrink);
     if (shape === 'trunk' || shape === 'soil' || shape === 'stump') { const own = stanceOf(item); TURN.multiply(ABOUT.setFromAxisAngle(UP, own.turn)); SIZE.x *= own.thick; SIZE.z *= own.thick; if (shape === 'soil') SIZE.y *= own.heap; }
-    out.compose(PLACE.set(item.x, this.wild.raised?.(item.x, item.z) ?? 0, item.z), TURN, SIZE);
+    out.compose(PLACE.set(item.x, this.highAt(item), item.z), TURN, SIZE);
     if (stub) { out.elements[7] = -CUT; return out; }
     const held = shape === 'soil' || shape === 'stump' || shape === 'hollowstump' ? undefined : this.held.get(item.id);
     if (held) return this.lean(out, item, held);
@@ -766,14 +804,15 @@ export class ForestView implements LandView {
     return out;
   }
 
-  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off }: Held) {
+  private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
+  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, wide = 1, tall = 1 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
     e[4]! += x * item.size; e[6]! += z * item.size;
     const foot = PLACE.set(e[12]!, e[13]!, e[14]!).clone();
-    out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size, size, size)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
+    out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size * wide, size * tall, size * wide)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
     out.elements[12]! += foot.x + Math.sin(dir) * off; out.elements[13]! += foot.y + high - sink; out.elements[14]! += foot.z + Math.cos(dir) * off;
-    e[3] = rustle; e[7] = parted ? CUT : 0;
+    e[3] = rustle; e[7] = parted ? CUT : 0; e[11] = fade;
     return out;
   }
 
@@ -892,6 +931,12 @@ export class ForestView implements LandView {
       if (isTree(item)) add(kind === 'oak' ? 'stump' : 'hollowstump', item);
       if (kind === 'hollowtree') add(kind, item, 0, true);
     }
+    for (const { item, up } of this.rares) {
+      const high = up ? heightAt(item.x, item.z) * this.up.y : 0, held = this.held.get(item.id), oak = item.kind === 'oak', stands = !held?.parted;
+      if (this.onScreen(item.x + this.up.x * high / (this.up.x ** 2 + this.up.z ** 2), item.z + this.up.z * high / (this.up.x ** 2 + this.up.z ** 2), 5, look) > this.beyond) continue;
+      if (oak && !up) add('soil', item);
+      if (stands || held) { add(oak ? 'oak' : 'hollowtree', item); if (oak) add('trunk', item); }
+    }
     for (const tree of this.canopy) if (this.onScreen(tree.x, tree.z, 3.5, look) <= this.beyond) add('oak', tree);
     for (const stand of this.stands) {
       const { shape, version, whole, mesh } = stand, list = lists.get(shape + version + whole) ?? [];
@@ -930,7 +975,7 @@ export class ForestView implements LandView {
     return best;
   }
   /** Everything of the land itself that shines at night. */
-  lamps(): Lamp[] { return [...this.chunks.values()].flatMap(c => c.lamp ?? []).concat(this.hollow?.lamps ?? [], this.areas?.lamps ?? [], this.mountain?.lamps ?? []); }
+  lamps(): Lamp[] { return [...this.chunks.values()].flatMap(c => c.lamp ?? []).concat(this.hollow?.lamps ?? [], this.areas?.lamps ?? [], this.rareLamps, this.mountain?.lamps ?? []); }
   /** Where the moon shows in the water around a place. */
   moonsNear(x: number, z: number) { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z); return this.moons.filter(m => far(m) < 40).sort((a, b) => far(a) - far(b)); }
 

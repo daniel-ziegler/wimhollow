@@ -2,7 +2,7 @@
 import { phaseAt } from '../rules/daytime';
 import { readSoundList, SOUNDS_PATH, type SoundFile, type SoundList } from '../rules/sound-files';
 import type { Game } from './game';
-import { music, songAt, type SongId } from './music';
+import { music, regionAt, type Region } from './music';
 import { moment } from './view/sky';
 import { soundVolume } from './volume';
 
@@ -26,7 +26,7 @@ class SoundFiles {
   private readonly open = new Map<SoundFile, AudioBuffer | 'coming' | 'none'>();
   private readonly last = new Map<SoundFile, number>();
   private readonly beds = new Map<Around, GainNode>();
-  private place: SongId | null = null;
+  private place: Region | null = null;
   private lookedAt = -Infinity;
 
   /** The world shows. Browsers allow no sound before the first press, so everything waits for one. */
@@ -72,8 +72,8 @@ class SoundFiles {
     const a = this.audio;
     if (!a || a.state !== 'running' || now - this.lookedAt < 700) return;
     this.lookedAt = now;
-    this.place = songAt(game.land, game.position.x, game.position.z, this.place);
-    const { phase } = phaseAt(moment()), here: Around | null = this.place.startsWith('hollow') ? 'hollow' : (this.place.startsWith('meadow') || this.place === 'calm-theme') && phase !== 'night' ? 'forest' : null;
+    this.place = regionAt(game.land, game.position.x, game.position.z, this.place);
+    const { phase } = phaseAt(moment()), here: Around | null = this.place === 'hollow' ? 'hollow' : (this.place === 'meadow' || this.place === 'start') && phase !== 'night' ? 'forest' : null;
     for (const id of ['forest', 'hollow'] as const) {
       const bed = this.beds.get(id), loud = id === here ? LOUD[id] * (music.dramatic ? HUSHED : 1) : 0;
       if (bed) bed.gain.setTargetAtTime(loud, a.currentTime, SLOWLY);

@@ -29,7 +29,7 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
-import { music, songAt } from './music';
+import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -47,7 +47,7 @@ import { SpeedCheck } from './ui/speed-check';
 import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
-import { Quality } from './quality';
+import { Behind, Quality } from './quality';
 import { SpeedWatch } from './speed-watch';
 import { PlayWatch } from './play-watch';
 import { consent } from './consent';
@@ -443,7 +443,7 @@ function reveal() {
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
   // A page made for trying is one file, without the songs.
-  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? songAt(game.land, game.position.x, game.position.z, now) : now ?? 'calm-theme'); music.begin(); }
+  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'start'); music.begin(); }
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
@@ -518,9 +518,9 @@ const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventurin
 /** Tells the server how smoothly the shared worlds run here. */
 const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
 let last = performance.now();
-/** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows it is, but only this often, and not while something is dragged, because both at once are slow. */
-const BEHIND_MS = 100;
-let behind = 0, overBefore = false;
+/** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */
+const behind = new Behind(share => view.soften(share));
+let overBefore = false, keptKeys = false;
 const covers = ['bag', 'bench'].map(id => document.getElementById(id));
 
 view.renderer.setAnimationLoop(() => {
@@ -560,11 +560,14 @@ function picture() {
     const tree = online && hud.tool === 'chop' && pointedAt ? view.forest.pick(pointedAt) : null, from = game.position;
     view.forest.point(tree && Math.hypot(tree.x - from.x, tree.z - from.z) <= REACH ? tree : null);
   }
+  const over = covers.some(c => c && !c.hidden), keeps = over || isHalted();
+  if (keptKeys && !keeps) input.again();
+  keptKeys = keeps;
   // A picture for a reload needs the world, even then.
-  const over = covers.some(c => c && !c.hidden);
   if (over !== overBefore) { overBefore = over; menu.covered(over); }
-  view.covered = !reloading && !notes.wants && over && (!windowed() || document.body.classList.contains('dragging') || now - behind < BEHIND_MS);
-  if (!view.covered) behind = now;
+  view.covered = !reloading && !notes.wants && over && !windowed();
+  // Pictures that a program takes are always sharp, as in `Quality`.
+  behind.frame(elapsed, over && windowed() && !document.hidden && !navigator.webdriver);
   const tour = speedTest?.frame(now, online && loaded) ?? lab?.frame(now, elapsed);
   view.draw(online || game.me ? game : null, now, elapsed, tour);
   notes.take(canvas, view.zoomed);

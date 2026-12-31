@@ -1,11 +1,12 @@
 // The farm's crops: each grows and gives what it says, all of them grow somewhere in the wild, and mushrooms from the Hollow give spores.
+import { eat } from '../src/rules/features/food';
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD, WILD_CROPS, WILD_KINDS } from '../src/rules/crops';
+import { CROP_IDS, cropInfo, CROPS, lovesShade, OPEN_NIGHT, PLANTER_SEEDS, RIPE, WILD, WILD_CROPS, WILD_KINDS, type WildKind } from '../src/rules/crops';
 import { ROUND_MS } from '../src/rules/daytime';
 import { BOUNTY } from '../src/rules/food';
 import { sow, takeBack } from '../src/rules/features/farming';
-import { wildCrops } from '../src/rules/features/wild-crops';
+import { noteOf, wildCrops } from '../src/rules/features/wild-crops';
 import { ITEMS, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
@@ -64,7 +65,7 @@ describe('crops', () => {
   it('that grow wild give three times as much under a harvest moon, ten times and no more, and garden plants never do', () => {
     const { adventure, join, wait } = start(), ada = join(), kind = Object.keys(WILD_CROPS)[0] as keyof typeof WILD_CROPS, fruit = CROPS[WILD_CROPS[kind]!].fruit;
     adventure.give(ada, { shining_harvest_moon_crepes: 1 });
-    adventure.receive(ada, { t: 'ask', feature: 'food', ask: { eat: 'shining_harvest_moon_crepes' } }); wait(50);
+    eat(adventure, ada, 'shining_harvest_moon_crepes'); wait(50);
     const gets = (id: number) => { const before = adventure.bag(ada)[fruit] ?? 0; adventure.receive(ada, { t: 'use', id }); wait(50); return (adventure.bag(ada)[fruit] ?? 0) - before; };
     adventure.receive(ada, { t: 'use', id: adventure.add('planter', X - 1, Z, { crop: 'dewberry', stage: RIPE }).id }); wait(50);
     expect(Array.from({ length: 11 }, () => { const plant = adventure.add(kind, X + 1, Z, {}), many = gets(plant.id); adventure.remove(plant); return many; })).toEqual([...Array<number>(10).fill(WILD.fruit * BOUNTY), WILD.fruit]);
@@ -123,11 +124,13 @@ describe('crops', () => {
 
   it.each(['gear', 'wide'] as const)('all grow wild in the world %s, apart from each other, and a first find gives a seed', world => {
     const { adventure, join } = start(LANDS[WORLDS[world]]()), plants = WILD_KINDS.map(kind => adventure.thingsOf(kind)), all = plants.flat();
-    expect(WILD_KINDS.filter((_, i) => plants[i]!.length < 3)).toEqual([]);
+    const GONE: readonly WildKind[] = ['wild_moonmorel', 'wild_lantern_gourd', 'wild_button_squash', 'wild_moon_truffle']; // Only old saves have these on a wide land.
+    expect(WILD_KINDS.filter((kind, i) => plants[i]!.length < 3 && !(world === 'wide' && GONE.includes(kind)))).toEqual([]);
     expect(all.filter(a => all.some(b => b !== a && Math.hypot(a.x - b.x, a.z - b.z) < 1.1))).toEqual([]);
     const ada = join();
     const known = new Set<string>(); // Two wild kinds can bring the same fruit, since some of their plants left the game. Its seed comes with the first.
     for (const [i, kind] of WILD_KINDS.entries()) {
+      if (!plants[i]!.length) continue;
       const { x, z, id } = plants[i]![0]!, { seed, fruit } = CROPS[WILD_CROPS[kind]];
       adventure.moveTo(ada, x + 0.6, z); adventure.receive(ada, { t: 'use', id });
       const seeds = adventure.bag(ada)[seed] ?? 0;
@@ -139,7 +142,7 @@ describe('crops', () => {
   it('that are new to a world people already play in come one kind after another, and only once', () => {
     const { adventure, wait } = start(LANDS[WORLDS.gear]()), late = ['wild_elderberry', 'wild_heartbeet'] as const, there = () => late.map(kind => adventure.thingsOf(kind).length);
     const before = there();
-    for (const kind of late) { for (const { id } of [...adventure.thingsOf(kind)]) adventure.remove(adventure.things.get(id)!); adventure.remember(`farming:wild:${WILD_CROPS[kind]}`, false); }
+    for (const kind of late) { for (const { id } of [...adventure.thingsOf(kind)]) adventure.remove(adventure.things.get(id)!); adventure.remember(noteOf(kind), false); }
     wildCrops.open!(adventure);
     expect(there()).toEqual([0, 0]);
     // Looking for their places is spread over many steps.

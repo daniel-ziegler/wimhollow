@@ -30,9 +30,13 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   hunting: 'world=divided&show=hunt&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  // The board that stands in for whoever will sell weapon maps, beside the puzzle that the first one leads to, with enough for all maps and a workbench.
+  maps: 'world=divided&show=maps&quiet&time=day',
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',
+  // A full chest that fills again by itself beside an empty one, with buttons for what is in it, day and night.
+  'chest-open': 'show=chests&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
   // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.
@@ -40,6 +44,10 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   house: 'show=house&quiet',
   // A small wooden house to furnish, with all five packs and plenty to make them of.
   furnish: 'show=furnish&quiet&time=day',
+  // The new building screen: the same house, with every wall, floor and piece of furniture in one tray.
+  tray: 'show=tray&quiet&time=day',
+  // Floors, walls and a door turned by 45 degrees, and plenty to build more.
+  turned: 'show=turned&quiet&time=day',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',

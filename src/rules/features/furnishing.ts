@@ -37,6 +37,7 @@ export function closedOn(land: Land): Closed[] {
   for (const { x, z } of land.ofKind('ruin')) all.push({ x, z, radius: RUIN_ROOM, why: 'Too close to the ruin' });
   // A rock that was mined comes back.
   for (const { x, z } of land.ofKind('ore_rock')) all.push({ x, z, radius: ROCK_ROOM, why: 'A rock grows back here' });
+  for (const { x, z } of land.ofKind('rare_tree')) all.push({ x, z, radius: 1.5, why: 'Too close to a rare tree' });
   return all;
 }
 

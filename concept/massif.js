@@ -7,6 +7,7 @@ import { land, SLATE, STONE, HEATH, TURN } from './kit.js';
 import { span } from './span.js';
 import { baker } from './bake.js';
 import { CLIMB } from './picture.js';
+import { REACH } from './earth.js';
 
 const CELL = .25;
 /** A field of how far inside an uneven outline each place is, at most 6, and its outline. raw: about how far inside an even one. flats: [u, v, wide] where the edge runs straight, for steps and bridges. */
@@ -32,7 +33,7 @@ export const wayTo = pts => { const c = new T.CatmullRomCurve3(pts.map(p => V(p[
 
 /**
  * o.raw: the even outline. o.steps: [{ u, v, h, w }] steps down out of it at its front, to ground that lies h lower. o.raised: [{ raw, h, on, steps: [{ u, v }], ... }] higher ground, on another when `on` says which.
- * o.ways: lists of points. o.keep: [u, v, r] where nothing grows. The rest is as for `land` in kit.js.
+ * o.ways: lists of points. o.earthen: they are dirt paths, drawn by `earth.js`. o.keep: [u, v, r] where nothing grows. The rest is as for `land` in kit.js.
  */
 export function massif(name, o) {
   const A = CLIMB[name], { hw, hd } = A, STEEP = 1.3, all = [];
@@ -41,8 +42,10 @@ export function massif(name, o) {
   const raised = []; for (const r of o.raised ?? []) { const lo = r.on === undefined ? 0 : raised[r.on].hi, hi = lo + r.h, shape = outline(r.raw, hw, hd, r.seed, [...flatsOf(r.steps ?? []), ...(r.flats ?? [])], r.rough ?? .55); raised.push({ ...r, ...shape, lo, hi, steps: (r.steps ?? []).map(s => step(s, lo, hi)) }); }
   const isles = (o.isles ?? []).map((raw, i) => outline(raw, hw, hd, o.seed + 3 + i, [], .35)), brink = (u, v) => { let d = edge.inside(u, v); for (const e of isles) d = Math.max(d, e.inside(u, v)); return d - .1; }, stairs = (u, v) => { for (const s of all) if (Math.abs(u - s.u) < s.w && v < s.S0 && v > s.S1) return s.lo + (s.S0 - v) / (s.S0 - s.S1) * (s.hi - s.lo) - .3; return null; };
   const flat = (u, v) => { let y = 0; for (const r of raised) y += r.h * ss(0, .42, r.inside(u, v) + .35); return y; }, steep = (u, v) => raised.some(r => Math.abs(r.inside(u, v)) < 1.1) || all.some(s => Math.abs(u - s.u) < s.w + .6 && v < s.S0 + 1.2 && v > s.S1 - .8);
-  const ways = (o.ways ?? []).map(wayTo), far = new Map(), way = (u, v) => { const i = Math.round(u * 5), j = Math.round(v * 5), k = i * 4096 + j; let d = far.get(k); if (d === undefined) { d = 99; for (const w of ways) d = Math.min(d, w(i / 5, j / 5)); far.set(k, d); } return d; }, WIDE = o.wayWide ?? 1.25, onWay = (u, v) => way(u, v) < WIDE + (ns(u * 1.3, v * 1.3) - .5) * .8;
-  const pool = o.pool ?? (() => -1), snowAt = (u, v) => (o.snow?.(u, v) ?? -2) + (ns(u * .42 + 7, v * .5 + 3) - .5) * 1.5 + (ns(u * 1.2, v * 1.4 + 9) - .5) * .5 + (ns(u * 4, v * 5) - .5) * .1;
+  const ways = (o.ways ?? []).map(wayTo), far = new Map(), way = (u, v) => { const i = Math.round(u * 5), j = Math.round(v * 5), k = i * 4096 + j; let d = far.get(k); if (d === undefined) { d = 99; for (const w of ways) d = Math.min(d, w(i / 5, j / 5)); far.set(k, d); } return d; }, WIDE = o.wayWide ?? 1.25, wayFine = (u, v) => { const a = u * 5, b = v * 5, i = Math.floor(a), j = Math.floor(b), x = a - i, y = b - j, f = (p, q) => way(p / 5, q / 5); return (f(i, j) * (1 - x) + f(i + 1, j) * x) * (1 - y) + (f(i, j + 1) * (1 - x) + f(i + 1, j + 1) * x) * y; }, onWay = (u, v) => way(u, v) < WIDE + (ns(u * 1.3, v * 1.3) - .5) * .8;
+  /** Bare ground ends some way before every rim of a snowy area. The snow that hangs over the rim would cut it off in a straight line, which looked like a hole in the snow. */
+  const rimSnow = (u, v) => { if (!o.snowy) return 0; let k = ss(6, 2.2, brink(u, v)); for (const q of raised) { const d = q.inside(u, v); if (d > -.2) k = Math.max(k, ss(4, 1.4, d)); } return 7 * k; };
+  const pool = o.pool ?? (() => -1), snowAt = (u, v) => (o.snow?.(u, v) ?? -2) + rimSnow(u, v) + (ns(u * .42 + 7, v * .5 + 3) - .5) * 1.5 + (ns(u * 1.2, v * 1.4 + 9) - .5) * .5 + (ns(u * 4, v * 5) - .5) * .1;
   const height = (x, z) => { const [u, v] = un(x, z), s = stairs(u, v); if (s !== null) return s; const b = brink(u, v); if (b < 0) return Math.max(-9 - A.y, b * 60 - .15); return flat(u, v) + (ns(x * .5, z * .5) - .5) * .2 * (pool(u, v) > -.6 ? 0 : 1) - .1 * ss(.5, 0, b); };
   const on = (u, v) => { const [x, z] = at(u, v); return V(x, height(x, z), z); };
   // ---- its rock ----
@@ -50,8 +53,8 @@ export function massif(name, o) {
     const { line } = shape; if (!steps.length) return cliff(line, { ...c, closed: true, lid: false }); const cut = p => steps.findIndex(s => Math.abs(p[0] - s.u) < s.w + .45 && Math.abs(p[1] - s.v) < 2.2), first = line.findIndex((p, i) => cut(p) >= 0 && cut(line[(i + 1) % line.length]) < 0), turned = [...line.slice(first + 1), ...line.slice(0, first + 1)], parts = [[]]; for (const p of turned) if (cut(p) >= 0) { if (parts.at(-1).length) parts.push([]); } else parts.at(-1).push(p); const good = parts.filter(p => p.length > 4);
     const cheek = (p, end) => { const [u, v] = p, s = steps.reduce((a, b) => Math.hypot(b.u - u, b.v - v) < Math.hypot(a.u - u, a.v - v) ? b : a), side = u < s.u ? -1 : 1, x = s.u + side * (s.w + .12), pts = [[x + side * .2, s.v - .25], [x, s.v - .7], [x, (s.v + s.S1) / 2], [x, s.S1 - .15]]; return end ? pts : pts.reverse(); };
     good.forEach((p, i) => cliff([...cheek(p[0], false), ...p, ...cheek(p.at(-1), true)], { ...c, closed: false, seed: c.seed + i * 5, calm: (u, v) => Math.min(...steps.map(s => .12 + .88 * ss(.2, 2, Math.hypot(Math.max(0, Math.abs(u - s.u) - s.w), Math.max(0, Math.abs(v - s.v) - 2))))) })); };
-  for (const e of [edge, ...isles]) if (e.line.length) face(e, e === edge ? mine : [], { foot: -9 - A.y, top: .02, seed: o.seed, color: o.rock ?? '#838da6', out: 1.1, rim: [-.05, .07], inward: 1.5, lean: .7, cap: .12, each: .1, whole: true, turf: true });
-  for (const r of raised) face({ line: r.line.map(p => p) }, r.steps, { foot: r.lo - .1, top: r.hi + .1, seed: r.seed + 40, color: SLATE, inward: 1.4, cap: .2, whole: true, each: .085, out: 1, ...r.o });
+  for (const e of [edge, ...isles]) if (e.line.length) face(e, e === edge ? mine : [], { foot: -9 - A.y, top: .02, seed: o.seed, color: o.rock ?? '#838da6', out: 1.1, rim: [-.05, .07], inward: 1.5, lean: .7, cap: .12, each: .1, whole: true, turf: true, snowAt });
+  for (const r of raised) face({ line: r.line.map(p => p) }, r.steps, { foot: r.lo - .1, top: r.hi + .02, seed: r.seed + 40, color: SLATE, inward: 1.4, cap: .2, whole: true, each: .085, out: 1, ...r.o, rim: [-.05, .07], turf: true, snowAt }); // The ground itself goes to the rim, without a strip or a line of its own.
   for (const s of all) { const h = s.hi - s.lo, N = Math.round(h * 4.4), d = (s.S0 - s.S1) / N; for (let i = 0; i < N; i++) { const v = s.S0 - (i + .5) * d, y = s.lo + (i + 1) / N * h, W = s.w * 2 + (i < 2 ? .4 - i * .15 : 0), n = 3 + (i % 2), cuts = [0, ...Array.from({ length: n - 1 }, (_, k) => (k + 1 + rr(-.2, .2)) / n), 1]; for (let k = 1; k < cuts.length; k++) { const a = cuts[k - 1] * W, b = cuts[k] * W, [x, z] = at(s.u - W / 2 + (a + b) / 2, v - .05 + rr(-.04, .04)); block(x, y - .14 + rr(-.03, .02), z, [(b - a) / 2 * .98, .16, d * .74], TURN + rr(-.04, .04), { rz: rr(-.03, .03), rx: rr(-.02, .04), broken: r01() < .2, moss: o.snowy && r01() < .4 ? rr(.2, .4) : 0 }); } } }
   // ---- what stands on it ----
   const taken = (o.keep ?? []).map(k => [...k]), solid = [], spans = [], spots = new Map(), grid = new Map();
@@ -74,9 +77,9 @@ export function massif(name, o) {
   const place = (u, v, make) => { const n = taken.length, g = { taken: [], solid: [], levels: [], stairs: () => null, pool: () => -1, brink: () => 9, on: (a, b) => { const p = on(a + u, b + v), [x, z] = at(a, b); return V(x, p.y, z); } }; moved(u, v, () => make(g)); for (const [a, b, q] of g.taken) take(a + u, b + v, q); for (const [a, b, q] of g.solid) solid.push([a + u, b + v, q]); };
   const base = land({ ...o, levels: [], isles: [], rim: null, edge: null, tufts: 0 }).scene, high = Math.max(0, ...raised.map(q => q.hi));
   const finish = (more = {}) => {
-    const scene = { ...base, rimSnow: o.snowy ? 1 : -1, height, step: .085, mist: ['#e3ebf6', -1.6 - A.y, -7 - A.y], tall: 26,
-      aux: (x, z) => { const [u, v] = un(x, z), b = brink(u, v), st = raised.some(q => Math.abs(q.inside(u, v) + .2) < .3), w = way(u, v); let p = Math.max(-1, pool(u, v)); if (p < -.2 && w < WIDE + 1.2) p = Math.max(p, -1 + clamp((WIDE - w) * .4 + .25, 0, .5)); return [b, st ? 1 : 0, p, snowAt(u, v)]; },
-      tufts: { many: o.tufts ?? 60, tall: .3, where: (x, z) => { const [u, v] = un(x, z); if (brink(u, v) < .35 || pool(u, v) > -.2 || snowAt(u, v) > -.06 || onWay(u, v) || steep(u, v) && (stairs(u, v) !== null || raised.some(q => Math.abs(q.inside(u, v)) < .9))) return 0; return .25 + .75 * ss(.4, .65, ns(x * .8, z * .8)); }, tint: () => pick([[1, 1, 1], [1.06, 1.05, .93], [.94, 1.02, 1.05]]) },
+    const scene = { ...base, height, step: .085, mist: ['#e3ebf6', -1.6 - A.y, -7 - A.y], tall: 26,
+      aux: (x, z) => { const [u, v] = un(x, z), b = brink(u, v), st = raised.some(q => { const d = q.inside(u, v); return d > -.5 && d < -.1; }), w = way(u, v); let p = Math.max(-1, pool(u, v)); if (o.earthen) p = Math.max(p, Math.min(-.01, -wayFine(u, v) / REACH)); else if (p < -.2 && w < WIDE + 1.2) p = Math.max(p, -1 + clamp((WIDE - w) * .4 + .25, 0, .5)); return [b, st ? 1 : 0, p, snowAt(u, v)]; },
+      tufts: { many: o.tufts ?? 60, tall: .3, where: (x, z) => { const [u, v] = un(x, z); if (brink(u, v) < .35 || pool(u, v) > -.2 || snowAt(u, v) > -.06 || onWay(u, v) || steep(u, v) && (stairs(u, v) !== null || raised.some(q => { const d = q.inside(u, v); return d > -.9 && d < .15; }))) return 0; return .25 + .75 * ss(.4, .65, ns(x * .8, z * .8)); }, tint: () => pick([[1, 1, 1], [1.06, 1.05, .93], [.94, 1.02, 1.05]]) },
       ...more, middle: [0, 0], big: { high, back: -hd - 14, front: hd + 24, steps: all, stands: spots, list: (list, round) => list.flatMap(s => (spots.get(s.n) ?? []).map(p => { const [a, b] = un(p.x, p.z); return [round(a), round(b), round(p.y), s.x, s.y, s.w, s.h, round(s.l), round(s.d), s.stiff]; })).sort((a, b) => a[1] - b[1]) } };
     scene.bake = baker({ area: A, height, brink, solid, spans, pool, snowAt, water: more.water, big: scene.big }); return scene; };
   return { A, on, height, brink, flat, room, open, way, near, take, taken, solid, spans, kind, stand, strew, tree, bush, patch, heap, stone, cross, place, finish, r, raised, edge, snowAt, pool, steps: all };

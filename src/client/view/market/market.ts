@@ -3,13 +3,14 @@
 // Where half of the city stands again after the ending (rules/features/mending.ts) there is another set of them, `mended-`. While it rebuilds itself both show, stone by stone.
 // Only the squares near you are kept. How they were painted is in docs/guide/land.md.
 import * as THREE from 'three';
-import { DOOR, fromMarket, onMarket, type MarketShape } from '../../../rules/market';
+import { DOOR, fromMarket, onMarket } from '../../market-place';
+import type { MarketShape } from '../../../rules/market';
 import { custom } from '../ink';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { changeGround, hasMarketGround, HIGHS, marketGround } from './heights';
 import { Hiding } from './hides';
-import { MEND, REACHES, WIDE } from './mend';
+import { MEND, reachesText, WIDE } from './mend';
 import { Opening } from '../opening';
 
 type Files = Record<string, string>;
@@ -63,7 +64,7 @@ export class Market {
     shape.setIndex([0, 1, 2, 0, 2, 3]);
     const paint = custom(/* glsl */`out vec2 vUv, vDepth; out vec3 vWorld;
 void main() { vUv = uv; vWorld = position; gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`,
-    /* glsl */`in vec2 vUv, vDepth; in vec3 vWorld; uniform sampler2D uColor, uDepth, uInside, uInsideDepth, uBehind, uBehindDepth; uniform vec3 uFrom; uniform vec4 uOpenings[2]; uniform float uCuts, uMend, uMends; uniform sampler2D uAfter, uAfterDepth; ${REACHES}
+    /* glsl */`in vec2 vUv, vDepth; in vec3 vWorld; uniform sampler2D uColor, uDepth, uInside, uInsideDepth, uBehind, uBehindDepth; uniform vec3 uFrom; uniform vec4 uOpenings[2]; uniform float uCuts, uMend, uMends; uniform sampler2D uAfter, uAfterDepth; ${reachesText()}
 float bright = 0.; // what shines by itself, in the blue of these pictures
 float nearOf(sampler2D s) { vec3 d = texture(s, vUv).rgb; bright = d.b; d = floor(d*255. + .5); return (d.x*256. + d.y - 2000.)/100.; }
 // Every stone comes at its own moment.

@@ -1,6 +1,6 @@
 // Sliders for how each weapon is swung, worked out from the numbers of its combo, so that a new combo in combat.ts has them by itself. Only on test links (client/tune.ts).
 import { BLADE_WAYS } from '../../../rules/features/blade-way';
-import { HERO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
+import { COMBO, WEAPONS, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { PULL_SHAPES, type PullShape } from '../../../rules/features/swing-pull';
 import { SPIN, spinning } from '../../../rules/features/twirl';
 import { knobsFor, tuned, type Words } from '../../tune';
@@ -31,14 +31,14 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   }
   const shapes: readonly (PullShape | undefined)[] = PULL_SHAPES[weapon] ?? [];
   const hits = base.map((cut, i) => {
-    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked, aimed = !clocked && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked && !cut.hurls, aimed = !clocked && !cut.hurls && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
       wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull, begins: shapes[i]?.before ?? 0, fades: shapes[i]?.after ?? 0, aside: shapes[i]?.aside ?? 0,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,
       behind: degrees(cut.blade[0].yaw), past: degrees(cut.blade[1].yaw), up: Math.round(cut.blade[0].elev / RAD), end: Math.round(cut.blade[1].elev / RAD), reach: 1,
     };
     const words: { [K in keyof typeof values]?: Words } = {
-      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], ...((nth < 0 || nth === more.length - 1) && { after: ['Until the next hit, ms', 0, 1000] as Words }), reach: ['Arm stretched out', 0.5, 2] }), stop: ['Slowdown on this hit, ms', 0, 300], holds: ['Holds the end, ms', 0, 500], strong: ['Weight: trail, shake and dust', 0, 4],
+      ...(!clocked && { wind: ['Drawing back, ms', 10, Math.max(500, cut.from * 2)], cut: ['The swing itself, ms', 20, 500], ...((nth < 0 || nth === more.length - 1) && { after: ['Until the next hit, ms', 0, 1000] as Words }), ...(!cut.hurls && { reach: ['Arm stretched out', 0.5, 2] as Words }) }), stop: ['Slowdown on this hit, ms', 0, 300], ...(!cut.hurls && { holds: ['Holds the end, ms', 0, 500] as Words }), strong: ['Weight: trail, shake and dust', 0, 4],
       push: ['Pushes enemies away', 0, 12], ...((nth < 0 || rule.pull > 0) && { pull: ['Pulls you along, tiles', 0, 2] }),
       ...(shapes[i] && { begins: ['Pull begins before the hit, ms', 10, 500], fades: ['Pull runs out after the hit, ms', 10, 600], aside: ['Pull to the side of the swing', -1, 1] }),
       ...(posed && { away: ['Body turns back, °', 0, 180], into: ['Body turns into it, °', 0, 180], lean: ['Leans forward, °', -45, 60], low: ['Crouches', -3, 9], step: ['Step', 0, 3] }),
@@ -51,9 +51,8 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   const first = own.moves.findIndex(move => move.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[first + 1]!.time };
   const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 170, 450], between: ['Pause between the pairs, ms', 200, 1200] }, () => apply());
   const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
-  // It only says whether a tap goes on with the combo, and never makes a blow come sooner.
-  // Any later than this, and HERO.chain has ended the combo.
-  if (own.hurry) knobsFor(weapon, 'Tapping', own, { hurry: ['Taps this close together go on with the combo, ms', 100, Math.min(...own.moves.filter(move => !move.leads).map(move => move.time)) + HERO.chain] });
+  // The same number for every weapon. It only says whether a tap goes on with the combo, and never makes a blow come sooner.
+  if (own.moves.length > 1) knobsFor(weapon, 'Tapping', COMBO, { part: ['Time to go on with the combo, as a part of the time between two hits', 0, 2] });
   const pause = own.pause, paced = WHIPPED.has(weapon) && !clocked;
   const apply = () => { const next = base.map((cut, i) => {
     const { was, is: set } = hits[i]!, paces = paced && i < own.moves.length ? RHYTHM : { wind: 1, wait: 1 }, is = { ...set, wind: set.wind * paces.wind, after: set.after * paces.wait + longer(i) }, rule = rules[i]!, by = <K extends keyof typeof was>(key: K) => is[key] - was[key], end = cut.from + cut.for;

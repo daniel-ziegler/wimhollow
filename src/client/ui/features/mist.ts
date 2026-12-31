@@ -1,6 +1,6 @@
 // While you sleep outside the mist, nothing you press does anything. Then you wake up and wonder.
 import type { MistNews } from '../../../rules/features/mist';
-import { LIGHT_AT } from '../../../rules/market';
+import { LIGHT_AT } from '../../market-place';
 import { companionOf } from '../../companion';
 import { mistOf } from '../../mist';
 import { wimText } from '../../wim-lines';

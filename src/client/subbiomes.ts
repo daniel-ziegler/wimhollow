@@ -7,7 +7,7 @@ import { mistAt } from '../rules/features/mist';
 import { traderSpot } from '../rules/features/trader';
 import type { Land } from '../rules/land';
 import type { WorldMap } from '../rules/map';
-import { fromMarket } from '../rules/market';
+import { fromMarket } from './market-place';
 import { CLIMB_AREAS, type ClimbId } from '../rules/climb';
 import { fromMountain, mountainOf } from '../rules/mountain';
 import islands from './view/mountain/areas.json';

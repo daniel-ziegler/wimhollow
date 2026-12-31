@@ -12,13 +12,16 @@ import mended from './market-room-mended.json';
 const RIGHT = { x: 0.7431, z: -0.6691 }, DOWN = { x: 0.6691, z: 0.7431 };
 /** Where its middle lies on the map. */
 const MIDDLE = { x: -8, z: 283 } as const;
-export const onMarket = (x: number, z: number) => { const dx = x - MIDDLE.x, dz = z - MIDDLE.z; return { r: dx * RIGHT.x + dz * RIGHT.z, u: dx * DOWN.x + dz * DOWN.z }; };
-export const fromMarket = (r: number, u: number) => ({ x: MIDDLE.x + r * RIGHT.x + u * DOWN.x, z: MIDDLE.z + r * RIGHT.z + u * DOWN.z });
+/** By how much it stands somewhere else on newer land (`westBy` in moved.ts). */
+type By = { readonly x: number; readonly z: number };
+const HERE: By = { x: 0, z: 0 };
+export const onMarket = (x: number, z: number, by = HERE) => { const dx = x - by.x - MIDDLE.x, dz = z - by.z - MIDDLE.z; return { r: dx * RIGHT.x + dz * RIGHT.z, u: dx * DOWN.x + dz * DOWN.z }; };
+export const fromMarket = (r: number, u: number, by = HERE) => ({ x: MIDDLE.x + r * RIGHT.x + u * DOWN.x + by.x, z: MIDDLE.z + r * RIGHT.z + u * DOWN.z + by.z });
 
 /** The front of the door, in its own tiles. The slab stands a little behind it, where it stops people. */
 export const DOOR = { r: 24, u: 74.4 } as const;
 const SLAB = 1.15;
-export const doorSpot = () => fromMarket(DOOR.r, DOOR.u - SLAB);
+export const doorSpot = (by = HERE) => fromMarket(DOOR.r, DOOR.u - SLAB, by);
 /** Open ground in front of the door, down the screen from it. */
 const YARD = { u: DOOR.u + 5, radius: 7.5 };
 /** Two carved stones beside it. */
@@ -33,7 +36,7 @@ export const LIGHT_AT = fromMarket(-0.5, -15.6);
 
 /** The old lantern tower on the open square between the way in and the temple, which the pearl of the Tollstorm lights (features/tower.ts). */
 export const TOWER = { r: 0.5, u: 13 } as const;
-export const towerSpot = () => fromMarket(TOWER.r, TOWER.u);
+export const towerSpot = (by = HERE) => fromMarket(TOWER.r, TOWER.u, by);
 
 /** Which of its two shapes a land has. `true` is the older one, close around the ruins. `large` is the divided land's, with open ground between the ruins and the cliffs. The ruins, the door and the way are the same on both. */
 export type MarketShape = true | 'large';
@@ -48,23 +51,23 @@ export interface MarketGround {
   /** Moves a spot out of whatever it is too close to, so that people slide along it. */
   keepIn(at: { x: number; z: number }): void;
 }
-function groundOf({ left, back, each, wide, deep, step, room: rooms, zone: zones }: typeof usual): MarketGround {
+function groundOf({ left, back, each, wide, deep, step, room: rooms, zone: zones }: typeof usual, by: By): MarketGround {
   const unpack = (runs: string) => { const into = new Uint8Array(wide * deep); let k = 0; for (const [, level, many] of runs.matchAll(/([a-z])(\d*)/g)) { const n = many ? Number(many) : 1; into.fill(level!.charCodeAt(0) - 97, k, k + n); k += n; } return into; };
   const levels = unpack(rooms), zone = unpack(zones), most = 15 * step;
   const roomIn = (r: number, u: number) => {
     const a = Math.min(wide - 1.001, Math.max(0, (r - left) / each - 0.5)), b = Math.min(deep - 1.001, Math.max(0, (u - back) / each - 0.5)), i = Math.floor(a), j = Math.floor(b), x = a - i, y = b - j, k = j * wide + i;
     return ((levels[k]! * (1 - x) + levels[k + 1]! * x) * (1 - y) + (levels[k + wide]! * (1 - x) + levels[k + wide + 1]! * x) * y) * step;
   };
-  const room = (x: number, z: number) => { const { r, u } = onMarket(x, z); return roomIn(r, u); };
+  const room = (x: number, z: number) => { const { r, u } = onMarket(x, z, by); return roomIn(r, u); };
   return {
     grid: { left, back, each, wide, deep }, room,
     has(x, z) {
-      const { r, u } = onMarket(x, z), i = Math.floor((r - left) / each), j = Math.floor((u - back) / each);
+      const { r, u } = onMarket(x, z, by), i = Math.floor((r - left) / each), j = Math.floor((u - back) / each);
       return i >= 0 && j >= 0 && i < wide && j < deep && zone[j * wide + i] === 1;
     },
     hasRoom: (x, z, radius) => room(x, z) >= Math.min(most, radius) - 0.02,
     keepIn(at) {
-      let { r, u } = onMarket(at.x, at.z);
+      let { r, u } = onMarket(at.x, at.z, by);
       const e = 0.2;
       for (let i = 0; i < 4; i++) {
         const room = roomIn(r, u);
@@ -73,16 +76,22 @@ function groundOf({ left, back, each, wide, deep, step, room: rooms, zone: zones
         if (l < 1e-5) break;
         r += a / l * (PLAYER_RADIUS - room); u += b / l * (PLAYER_RADIUS - room);
       }
-      Object.assign(at, fromMarket(r, u));
+      Object.assign(at, fromMarket(r, u, by));
     },
   };
 }
-let older: MarketGround | undefined, larger: MarketGround | undefined, rebuilt: MarketGround | undefined;
+const made = new Map<string, MarketGround>();
+function ground(name: 'older' | 'larger' | 'rebuilt', by: By) {
+  const key = `${name} ${by.x} ${by.z}`;
+  let all = made.get(key);
+  if (!all) made.set(key, all = groundOf(name === 'older' ? usual : name === 'larger' ? large : { ...large, room: mended.room }, by));
+  return all;
+}
 /** Where people can walk in it. */
-export const marketOf = (shape: MarketShape): MarketGround => (shape === 'large' ? larger ??= groundOf(large) : older ??= groundOf(usual));
+export const marketOf = (shape: MarketShape, by = HERE): MarketGround => ground(shape === 'large' ? 'larger' : 'older', by);
 
 /** The larger one once half of the city stands again (features/mending.ts): the same cliffs, and other walls. */
-export const mendedMarket = (): MarketGround => (rebuilt ??= groundOf({ ...large, room: mended.room }));
+export const mendedMarket = (by = HERE): MarketGround => ground('rebuilt', by);
 
 /** How far around it nothing grows, in tiles, and how far a treetop reaches up the screen. */
 const AROUND = 1.2, TREETOP = 6;

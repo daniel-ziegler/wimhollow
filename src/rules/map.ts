@@ -11,6 +11,8 @@ export type SceneryKind = 'pine' | 'oak' | 'rock' | 'well' | 'bush' | 'hollowtre
 export interface Scenery { id: number; kind: SceneryKind; x: number; z: number; radius: number; size: number; /** Which version, for kinds whose look is chosen here and not by chance. */ look?: number; /** For a great boulder: its place in GREATS of client/view/forest/rocks.ts. */ shape?: number }
 /** A round spot that stops people and isn't drawn. of: the scenery it belongs to, which can be taken away. */
 export interface Solid { x: number; z: number; radius: number; of?: number; /** It stops shots too, like a trunk. */ tall?: true }
+/** `to`: where a place of the older land is now, and `from` the other way round. `by`: how far the ruined market and the trader's beach went, in one piece and by whole tiles. */
+export interface Moves { to(x: number, z: number): readonly [x: number, z: number]; from(x: number, z: number): readonly [x: number, z: number]; readonly by: { readonly x: number; readonly z: number } }
 export interface WorldMap {
   size: number;
   tiles: readonly Tile[]; // row by row: tiles[z * size + x]
@@ -34,6 +36,8 @@ export interface WorldMap {
   beachGate?: true;
   /** Enemy camps with land of their own, see camps-land.ts. */
   camps?: readonly CampSite[];
+  /** On land where a part of an older one lies elsewhere now, see wider-field.ts and moved.ts. */
+  moved?: Moves;
   /** The open ground where the Seamantis hangs in her silk, on land that has a place for her. No enemy lives there and nothing can be built. See features/bosses/. */
   mantis?: { x: number; z: number; radius: number };
   /** The same for the Bellwether, up on the mountain. */

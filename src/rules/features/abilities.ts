@@ -1,19 +1,20 @@
 // What the off-hand and the pendant do when their button is pressed, in worlds with gear. Each piece adds its own line to ABILITIES.
 // This file checks the press, keeps the waits, and tells the browser, whose slots show them (ui/features/abilities.ts).
 import type { Adventure, Note } from '../adventure';
-import { isShield, itemInfo, takesBoth, type ItemId } from '../items';
+import { energyIn, isShield, itemInfo, takesBoth, type ItemId } from '../items';
 import { waitWith } from '../patchwork';
 import type { Player } from '../world';
 import { buildOf, used, type Build, type SlotBuild } from './build';
-import { isDown } from './combat';
+import { interrupt, isDown } from './combat';
 import { brims, keepsBrimming } from './energy';
 import type { Feature } from './feature';
 import { raiseShield } from './guard';
 import { balm } from './healing';
 import { wrap } from './imps';
-import { release, surged, surgeOf } from './release';
+import { refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
-import { SPIRIT } from '../spirit';
+import { RELEASES, SPIRIT } from '../spirit';
+import { stopEating } from './fed';
 import { canSpend, hasRightClick, spend } from './spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -34,6 +35,9 @@ export const ABILITIES: { readonly [I in ItemId]?: Ability } = { acorn_shield: r
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }
 /** A press can arrive a little early. */
 const EARLY = 150;
+/** For so many milliseconds a press of Shift waits for its cooldown to end, or for the last bit of energy. Browser and server count both by themselves, so the browser can be a little ahead. */
+export const REMEMBERS = 400;
+const remembered = new WeakMap<Player, { until: number; ask: Record<string, unknown> }>();
 /** Further than any of them reaches, in tiles. */
 const FAR = 40;
 /** By person and item, so that changing pieces doesn't make one ready sooner. */
@@ -71,13 +75,34 @@ export const abilities: Feature = {
       if (piece && ability?.wait && ready > 0) adventure.news('abilities', { slot, ready, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
     }
   },
-  ask(adventure, player, { press, dir, x, z, who, up }) {
+  left(_, player) { remembered.delete(player); },
+  step(adventure) {
+    for (const player of adventure.players.values()) {
+      const waits = remembered.get(player);
+      if (waits) { remembered.delete(player); abilities.ask!(adventure, player, { ...waits.ask, until: waits.until }); }
+    }
+  },
+  ask(adventure, player, asked) {
+    const { press, dir, x, z, who, up, cut } = asked;
     if ((press !== 'offhand' && press !== 'pendant') || !number(dir) || isDown(adventure, player)) return;
     const build = buildOf(adventure, player), piece = pressed(build, press);
     if (!piece) return;
     if (up === false && !isShield(piece.item)) return;
+    if (up !== false) stopEating(adventure, player);
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
+    const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;
+    // Shift stops what they do. It goes on being remembered while it can't go off yet.
+    if (energy) {
+      remembered.delete(player);
+      if (cut === true) interrupt(adventure, player);
+      if (now < ready - EARLY || !canSpend(adventure, player, RELEASES[energy].costs)) {
+        const until = number(asked.until) ? Math.min(asked.until, now + REMEMBERS) : now + REMEMBERS;
+        if (now < until) { remembered.set(player, { until, ask: { press, dir } }); return; }
+        if (now >= ready - EARLY) spend(adventure, player, RELEASES[energy].costs);
+        refuse(adventure, player, energy); return;
+      }
+    }
     if (now < ready - EARLY) return;
     // With the newer kind of gear the wait of a right click is in clicks.ts.
     const right = SPIRIT.on && press === 'offhand' ? rightOf(piece.item) : null;

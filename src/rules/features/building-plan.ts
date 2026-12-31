@@ -1,15 +1,15 @@
 // What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
 import { CAVE_ROOM, risesOn } from '../cave';
 import { REACH } from '../config';
-import type { Items } from '../items';
+import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
 import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
-import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
-import { nearestOn, solidRadius, type Thing } from '../things';
-import { FORM_COSTS, formOf, STRAIGHT, type Form } from '../wall-forms';
+import { covers, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
+import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
+import { DIAGONAL, FORM_COSTS, formOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
 /** What the wand builds, and what a stone wall in hand does. */
@@ -19,6 +19,8 @@ export const isStone = (value: unknown): value is (typeof STONE_PIECES)[number] 
 export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value) || isStone(value);
 /** Those that can also slant or bend. */
 export const isWall = (piece: unknown): piece is 'wall' | 'stone_wall' => piece === 'wall' || piece === 'stone_wall';
+/** How a piece can stand: walls in every form, floors and doors straight or turned by 45 degrees, and the rest straight. */
+export const formFor = (piece: unknown, form: Form): Form => (isWall(piece) || ((piece === 'floor' || piece === 'door') && form === DIAGONAL) ? form : STRAIGHT);
 /** Taking a piece back returns this. */
 export const costOf = (piece: Piece, form: Form = STRAIGHT): Items => (isStone(piece) ? { stone_wall: FORM_COSTS[form] } : { branch: FORM_COSTS[form] });
 /** The wall whose place a door or gate may take. */
@@ -26,41 +28,55 @@ const WALL_OF: { readonly [P in Piece]?: Piece } = { door: 'wall', stone_gate: '
 /** What needs a place in a base. A storage chest is made at a workbench and put down by hand, see storage.ts. */
 export type Stands = Piece | 'storage_chest';
 /** Where a piece goes: walls and doors on the nearest edge, floors and chests in the middle of the tile. */
-export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z, isWall(piece) ? form : STRAIGHT, turn);
+export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z, formFor(piece, form), turn);
 
 /** A puzzle and its chest need their ground, the Wartlock needs its own, and new people need a way out of the start. */
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
+const NEAR_PUZZLE = 'Too close to a puzzle';
+
+/** What a bag still lacks for a piece, in words, or null when it has enough. */
+export function lacksFor(bag: Readonly<Items>, piece: Piece, form: Form = STRAIGHT): string | null {
+  const short = listItems(costOf(piece, form)).map(([item, wanted]) => [item, wanted - (bag[item] ?? 0)] as const).filter(([, left]) => left > 0);
+  return short.length ? `Need ${short.map(([item, left]) => `${left} more ${left === 1 ? itemInfo(item).name.toLowerCase() : MANY[item] ?? itemInfo(item).name.toLowerCase()}`).join(' and ')}` : null;
+}
+const MANY: { readonly [I in ItemId]?: string } = { branch: 'branches', stone_wall: 'stone walls' };
 
 /** Where a piece would stand. A door may take the place of a wall, and a slanting or curved wall that of the same one turned another way, which costs nothing. */
 export interface Plan extends Place { instead?: Thing }
 
 export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= REACH + slack;
 
-/** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn are for walls. */
+/** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn say how it stands, see formFor(). */
 export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Plan | null {
+  const plan = planOrWhy(land, people, piece, x, z, form, turn);
+  return typeof plan === 'function' ? null : plan;
+}
+/** The same, with the reason when there is no room. */
+export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Plan | WhyNot {
   const place = placeFor(piece, x, z, form, turn), wall = piece === 'storage_chest' ? undefined : WALL_OF[piece], there = wall && pieceAt(land, 'edge', place);
-  if (there && there.kind === wall) return { ...place, instead: there };
+  if (there && there.kind === wall && formOf(there.state) === (place.form ?? STRAIGHT) && (!place.form || Number(there.state.turn) === place.turn)) return { ...place, instead: there };
   const bent = place.form ? pieceAt(land, 'edge', place) : undefined, instead = bent && bent.kind === piece && formOf(bent.state) === place.form && Number(bent.state.turn) !== place.turn ? bent : undefined;
-  const spot = spotFor(land, people, piece, place.x, place.z, place.form, place.turn, instead);
-  if (!spot) return null;
+  const spot = spotOrWhy(land, people, piece, place.x, place.z, place.form, place.turn, instead);
+  if (typeof spot === 'function') return spot;
   const { boss, arena, mantis, ram } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0, form: spot.form ?? STRAIGHT } };
   /** The part of it that is nearest to something. */
   const near = (to: Spot) => { const at = spot.form ? nearestOn(stands, to) : spot; return Math.hypot(to.x - at.x, to.z - at.z); };
-  if (piece !== 'floor' && near(start) < START_ROOM) return null;
-  for (const open of [boss, arena, mantis, ram]) if (open && near(open) < open.radius + 0.5) return null;
+  if (piece !== 'floor' && near(start) < START_ROOM) return () => 'This is where everyone arrives';
+  for (const open of [boss, arena, mantis, ram]) if (open && near(open) < open.radius + 0.5) return () => 'This ground has to stay free';
   // Under a treetop nobody would find it again.
-  if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return null;
+  if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return () => 'A treetop would hide it';
   for (const t of land.things.values()) {
     // Also where one has sunk, because its cave is there.
     const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
-    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return null;
-    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return null;
+    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return () => NEAR_PUZZLE;
+    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
-    if (t.kind === 'ore_rock' && near(t) < 1.4) return null;
+    if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
+    if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
-    if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return null;
+    if (piece === 'floor' ? covers(stands, t) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
   }
   return instead ? { ...spot, instead } : spot;
 }

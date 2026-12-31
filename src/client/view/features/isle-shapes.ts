@@ -6,7 +6,7 @@ import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
-type Drawn = () => { solid: Shape[]; glow?: Shape[] };
+type Drawn = (worn?: number) => { solid: Shape[]; glow?: Shape[] };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** Small things get fewer corners than large ones, because a camp has hundreds of them and nobody sees it from the game's camera. */
 const ball = (r: number, tall = 1) => new THREE.SphereGeometry(r, ...(r < 0.13 ? [10, 7] as const : r < 0.3 ? [14, 10] as const : [18, 13] as const)).scale(1, tall, 1);
@@ -30,13 +30,6 @@ const smallHorn = (): Shape[] => [
   part(torus(0.085, 0.03, 7, 14).rotateX(Math.PI / 2), corals[1], 0, 0.72), ...[0.4, 2.5, 4.6].map((a, i) => part(boulder(0.15, i + 4), stones[1 + i]!, Math.sin(a) * 0.17, 0.04, Math.cos(a) * 0.17)),
   ...horn([V(-0.62, 1.42, 0.1), V(-0.4, 1.12, 0.06), V(0, 1.08, 0.04), V(0.42, 1.24, 0.1), V(0.66, 1.52, 0.26)], 0.055, 0.31),
 ];
-/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with a red pennant and golden bands. */
-const callHorn = (): Shape[] => [
-  ...[-1, 1].map(s => pole(V(s * 0.62, 0, 0.12 * s), V(-s * 0.24, 1.75, 0), 0.1, woods[s > 0 ? 1 : 2])), pole(V(0, 0, -0.7), V(0, 1.3, -0.02), 0.085, woods[1]), part(torus(0.17, 0.06, 7, 16).rotateX(Math.PI / 2), corals[1], 0, 1.27),
-  ...horn([V(-1.12, 1.98, 0.2), V(-0.74, 1.5, 0.12), V(0, 1.42, 0.06), V(0.78, 1.72, 0.2), V(1.26, 2.24, 0.5)], 0.085, 0.52),
-  ...[[-0.72, 0.1, 0.27], [0.74, 0.06, 0.3], [-0.2, -0.62, 0.25], [0.32, -0.52, 0.2], [-0.4, 0.42, 0.18]].map(([x, z, r], i) => part(boulder(r!, i + 2), stones[2 + i % 3]!, x!, 0.07, z!)),
-  put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2),
-];
 const FELL = [[-0.34, 0.12, 0.5, 0.95], [0.1, -0.2, 2.2, 0.8], [0.32, 0.24, 1.2, 1.05]] as const;
 const lying = (): Shape[] => FELL.flatMap(([x, z, way, long], i) => [put(part(new THREE.CylinderGeometry(0.11, 0.13, long, 9).rotateX(Math.PI / 2), woods[(i + 1) % 3 + 1]!), [x, 0.11 + i * 0.02, z], [0, way, 0]), put(part(new THREE.ConeGeometry(0.11, 0.26, 9).rotateX(Math.PI / 2), woods[3]), [x + Math.sin(way) * (long / 2 + 0.13), 0.11 + i * 0.02, z + Math.cos(way) * (long / 2 + 0.13)], [0, way, 0])]);
 const splinters = (color: number, much = 5, out = 0.5): Shape[] => Array.from({ length: much }, (_, i) => { const a = i * 2.4 + 0.5, r = out * (0.6 + 0.4 * (i % 3) / 2); return put(part(block(0.34, 0.07, 0.1), color), [Math.sin(a) * r, 0.05, Math.cos(a) * r], [0, a * 1.7, 0.1]); });
@@ -49,18 +42,28 @@ export const sackShape = (): Shape[] => [
 /** The letter that floats up over whoever sleeps, facing +z. */
 export const zed = (): Shape[] => [part(block(0.3, 0.07, 0.05), stones[4], 0, 0.15), part(block(0.3, 0.07, 0.05), stones[4], 0, -0.15), put(part(block(0.36, 0.07, 0.05), stones[4]), [0, 0, 0], [0, 0, 0.82])];
 
-/** A lantern of stone and gold as tall as a person with their arms up, whose fire has a color. */
-function lamp(color: number | null, pale = golds[3] as number): ReturnType<Drawn> {
-  const flame = (r: number, tall: number, paint: number) => bare(part(new THREE.LatheGeometry([[0, 0], [r * 0.75, tall * 0.1], [r, tall * 0.3], [r * 0.7, tall * 0.56], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y)), 14), paint, 0, 1.24));
+/** A lantern of stone and gold as tall as a person with their arms up, whose fire has a color. With each blow it falls apart a bit more: `worn` goes from 0 to 4, and one that is out (`color` null) is a ruin. */
+const CRACKS: readonly (readonly (readonly [a: number, y: number])[])[] = [
+  [[0.5, 1.04], [0.72, 0.9], [0.46, 0.78], [0.66, 0.62], [0.5, 0.48]], [[1.25, 0.4], [1.02, 0.56], [1.3, 0.7], [1.1, 0.88]], [[-0.1, 0.96], [0.14, 0.8], [-0.14, 0.66], [0.06, 0.5]], [[1.7, 1], [1.5, 0.84], [1.76, 0.68], [1.6, 0.46]],
+];
+function lamp(color: number | null, pale = golds[3] as number, worn = 0): ReturnType<Drawn> {
+  const out = color === null, broken = out ? 5 : worn, small = 1 - 0.13 * broken;
+  const flame = (r: number, tall: number, paint: number) => bare(part(new THREE.LatheGeometry([[0, 0], [r * 0.75, tall * 0.1], [r, tall * 0.3], [r * 0.7, tall * 0.56], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x! * small, y! * small)), 14), paint, 0, 1.24));
+  // Cracks run around the stem, and the fire shines out of them.
+  const wide = (y: number) => 0.2 - 0.06 * (y - 0.34) / 0.72, cracks = CRACKS.slice(0, broken).flatMap(way => way.slice(1).map(([a, y], i) => { const [b, z] = way[i]!; return [V(Math.sin(b) * wide(z), z, Math.cos(b) * wide(z)), V(Math.sin(a) * wide(y), y, Math.cos(a) * wide(y))] as const; }));
+  const roof = () => [part(new THREE.ConeGeometry(0.46, 0.3, 8), stones[1], 0, 0), part(ball(0.08), golds[1], 0, 0.2)], lost = broken >= 4;
   return {
     solid: [
       part(new THREE.CylinderGeometry(0.42, 0.5, 0.2, 8), stones[1], 0, 0.1), part(new THREE.CylinderGeometry(0.3, 0.38, 0.18, 8), stones[2], 0, 0.28), part(new THREE.CylinderGeometry(0.14, 0.2, 0.72, 8), stones[3], 0, 0.7),
-      part(new THREE.LatheGeometry([[0, 0], [0.16, 0], [0.42, 0.17], [0.46, 0.27], [0.4, 0.27], [0.32, 0.18], [0, 0.14]].map(([x, y]) => new THREE.Vector2(x, y)), 20), golds[0], 0, 1.02),
-      ...[0, 1, 2, 3].map(i => { const a = i / 4 * Math.PI * 2 + 0.4; return pole(V(Math.sin(a) * 0.4, 1.24, Math.cos(a) * 0.4), V(Math.sin(a) * 0.3, 1.98, Math.cos(a) * 0.3), 0.035, golds[0]); }),
-      part(new THREE.ConeGeometry(0.46, 0.3, 8), stones[1], 0, 2.1), part(ball(0.08), golds[1], 0, 2.3),
-      ...(color === null ? [part(boulder(0.2, 5), plums[0], 0, 1.24)] : []),
+      put(part(new THREE.LatheGeometry([[0, 0], [0.16, 0], [0.42, 0.17], [0.46, 0.27], [0.4, 0.27], [0.32, 0.18], [0, 0.14]].map(([x, y]) => new THREE.Vector2(x, y)), 20), golds[0]), [0, 1.02, 0], [0, 0, broken > 2 ? -0.07 * (broken - 2) : 0]),
+      ...[0, 1, 2, 3].filter(i => i >= broken - 1).map(i => { const a = i / 4 * Math.PI * 2 + 0.4; return pole(V(Math.sin(a) * 0.4, 1.24, Math.cos(a) * 0.4), V(Math.sin(a) * 0.3, 1.98, Math.cos(a) * 0.3), 0.035, golds[0]); }),
+      // Its roof slips, and in the end it lies beside it.
+      ...roof().map(shape => put(shape, lost ? [0.62, 0.26, 0.42] : [0.05 * broken, 2.1 - 0.03 * broken, 0.02 * broken], lost ? [0.5, 0.3, -1.9] : [0.05 * broken, 0, -0.13 * broken])),
+      ...cracks.map(([from, to]) => pole(from, to, 0.026, plums[0])),
+      ...Array.from({ length: broken * 2 }, (_, i) => { const a = i * 2.4 + 0.9, r = 0.62 + 0.24 * (i % 3) / 2; return part(boulder(0.07 + 0.035 * (i % 3), i + 3), i % 4 === 3 ? golds[0] : stones[1 + i % 3]!, Math.sin(a) * r, 0.04, Math.cos(a) * r); }),
+      ...(out ? [part(boulder(0.2, 5), plums[0], 0, 1.24)] : []),
     ],
-    ...(color !== null && { glow: [flame(0.27, 0.68, color), put(flame(0.15, 0.42, pale), [0.05, 0, 0.06])] }),
+    ...(!out && { glow: [flame(0.27, 0.68, color), put(flame(0.15, 0.42, pale), [0.05, 0, 0.06]), ...cracks.map(([from, to]) => pole(from.clone().multiply(V(1.05, 1, 1.05)), to.clone().multiply(V(1.05, 1, 1.05)), 0.011, color))] }),
   };
 }
 
@@ -256,7 +259,7 @@ const shipHouse = (): Shape[] => [
 ];
 
 // ---- the honey terraces (terraces.ts) ----
-const petals = (x: number, y: number, z: number, r: number, color: number | undefined, many = 6): Shape[] => [...Array.from({ length: many }, (_, i) => { const a = i / many * Math.PI * 2; return part(new THREE.SphereGeometry(1, 7, 4).scale(r * 0.5, r * 0.5, r * 0.2), color!, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 * 0.8, z - Math.sin(a) * r * 0.3); }), part(ball(r * 0.36), golds[1], x, y, z + r * 0.16)];
+const petals = (x: number, y: number, z: number, r: number, color: number | undefined, many = 6): Shape[] => [...Array.from({ length: many }, (_, i) => { const a = i / many * Math.PI * 2; return part(new THREE.SphereGeometry(1, 10, 6).scale(r * 0.5, r * 0.5, r * 0.2), color!, x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62 * 0.8, z - Math.sin(a) * r * 0.3); }), part(ball(r * 0.36), golds[1], x, y, z + r * 0.16)];
 /** A framed bed with flowers in two rows. */
 const flowerBed = (): Shape[] => [
   part(block(1.56, 0.2, 1.05, 0.05), woods[0], 0, 0.06), ...[-0.54, 0.54].map(z => pole(V(-0.82, 0.13, z), V(0.82, 0.15, z), 0.075, woods[2])), ...[-0.8, 0.8].map(x => pole(V(x, 0.14, -0.54), V(x, 0.13, 0.54), 0.075, woods[3])),
@@ -268,11 +271,6 @@ const flowerArch = (): Shape[] => [
   ...[-0.72, 0.72].map(x => put(part(leaf(0.55, 0.2, 0.3), leaves[2]), [x, 2.55, 0.1], [0.6, x > 0 ? 0.8 : -0.8, 0])), pole(V(0, 2.75, 0.05), V(0, 2.3, 0.05), 0.03, golds[0]), ...[0.3, 0.29, 0.23, 0.13].map((r, i) => part(torus(r * 0.8, 0.08, 8, 18).rotateX(Math.PI / 2), golds[1 + i % 2]!, 0, 1.88 + i * 0.12, 0.05)), part(ball(0.2, 1.2), golds[0], 0, 2.02, 0.05), bare(part(new THREE.CircleGeometry(0.07, 14), plums[0], 0, 1.96, 0.33)),
 ];
 const honeySign = (): Shape[] => [pole(V(0, 0, 0), V(0.04, 1.2, 0), 0.07, woods[1]), part(block(1.1, 0.62, 0.1, 0.05), woods[3], 0, 1.18, 0.08), ...[[-0.24, 0], [0, 0.13], [0.24, 0], [0, -0.13]].map(([x, y]) => part(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 6).rotateX(Math.PI / 2), golds[x ? 1 : 2], x!, 1.18 + y!, 0.15))];
-/** A board with four little toadstools on it, for how many a feast is meant. */
-const capSign = (): Shape[] => [
-  ...[-0.62, 0.62].map(x => pole(V(x, 0, 0), V(x * 1.04, 1.35, 0), 0.075, woods[1])), part(block(1.6, 0.72, 0.1, 0.06), woods[3], 0, 1.12, 0.06), ...domed(-0.66, 1.3, 0, 0.26, 0.12, violets[2]), ...domed(0.66, 1.3, 0, 0.22, 0.1, corals[2]),
-  ...[-0.54, -0.18, 0.18, 0.54].flatMap((x, i) => [part(ball(0.07, 1.5), pinks[3], x, 0.99, 0.14), part(ball(0.155, 0.75), i % 2 ? violets[2] : corals[2], x, 1.16, 0.15), bare(part(ball(0.035), pinks[3], x - 0.05, 1.2, 0.29)), bare(part(ball(0.028), pinks[3], x + 0.06, 1.17, 0.29))]),
-];
 /** A screw press over a vat, with a comb in it and honey that runs into a bowl. */
 const honeyPress = (): Shape[] => [
   part(lathe([[0, 0.16], [0.62, 0.16], [0.68, 0.72], [0.58, 0.72], [0.56, 0.62], [0, 0.62]], 20), woods[2]), ...[0.3, 0.58].map(y => part(torus(0.66, 0.035, 6, 26).rotateX(Math.PI / 2), golds[0], 0, y)), part(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 20), golds[1], 0, 0.66), part(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 6), golds[2], 0, 0.78),
@@ -447,6 +445,37 @@ const hoist = (): Shape[] => {
     ...([[-0.14, 0.06, 0], [0.15, 0, 1], [0, -0.16, 2]] as const).map(([x, z, i]) => part(ball(0.17), [corals[2], golds[1], leaves[2]][i]!, 1.86 + x, 2.56, 0.5 + z)), ...lantern(-0.86, 3.5, 0.72),
   ];
 };
+/** A rope on the ground around the winch, between pegs with small flags. As wide as RING in rules/features/isles/ideas.ts. */
+const windRing = (): Shape[] => {
+  const wide = 4.6, pegs = 12, at = (i: number, r = wide) => { const a = (i + 0.5) / pegs * Math.PI * 2; return [Math.sin(a) * r, Math.cos(a) * r] as const; };
+  return Array.from({ length: pegs }, (_, i) => {
+    const [x, z] = at(i), [nx, nz] = at(i + 1), a = Math.atan2(x, z), mx = (x + nx) / 2 * 1.02, mz = (z + nz) / 2 * 1.02;
+    const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.42, z), V(mx, 0.2, mz), V(nx, 0.42, nz)]), 10, 0.035, 6);
+    return [
+      pole(V(x, 0, z), V(x * 1.01, 0.56, z * 1.01), 0.075, woods[1 + i % 2]!), part(ball(0.095), golds[1], x * 1.01, 0.58, z * 1.01), part(rope, golds[0]), part(boulder(0.13, i % 6 + 1), stones[2 + i % 3]!, x + Math.cos(a) * 0.17, 0.03, z - Math.sin(a) * 0.17),
+      ...(i % 2 ? [] : [put(part(new THREE.ConeGeometry(0.12, 0.26, 3).rotateX(Math.PI).scale(1, 1, 0.25), i % 4 ? teals[2] : corals[2]), [mx, 0.13, mz], [0, Math.atan2(mx, mz), 0])]),
+    ];
+  }).flat();
+};
+/** The chest that they are after, so far out of the water: 0 not at all, 3 all of it. */
+const pool = (step: 0 | 1 | 2 | 3): Shape[] => {
+  const y = [-9, -0.42, 0, 0.62][step]!, tilt = [0, 0.16, -0.1, 0.05][step]!, whole = (g: Shape, x = 0, up = 0, z = 0) => { g.translate(x, up, z); return put(g, [0, y, 0], [0, 0.18, tilt]); };
+  const wet = (r: number, color: number, up: number) => bare(part(new THREE.CircleGeometry(r, 30).rotateX(-Math.PI / 2), color, 0, up, 0));
+  return [
+    // The rim, of stones that don't match.
+    ...Array.from({ length: 15 }, (_, i) => { const a = i / 15 * Math.PI * 2, big = 0.25 + 0.07 * Math.abs(Math.sin(i * 1.9)); return part(boulder(big, i % 6 + 1), stones[1 + i % 4]!, Math.sin(a) * 1.42, 0.08, Math.cos(a) * 1.42); }),
+    ...[0.9, 3.3, 5.2].map(a => put(part(leaf(0.5, 0.2, 0.12), leaves[2]), [Math.sin(a) * 1.6, 0.1, Math.cos(a) * 1.6], [0.9, a, 0])),
+    wet(1.34, teals[0], 0.1), wet(1.02, teals[1], 0.115), ...(step ? [bare(part(new THREE.RingGeometry(0.86, 0.95, 28).rotateX(-Math.PI / 2), teals[3], 0, 0.13, 0))] : [[-0.4, 0.2, 0.1], [0.3, -0.3, 0.07], [0.1, 0.45, 0.08]].map(([x, z, r]) => part(ball(r!), teals[3], x, 0.14, z))),
+    ...(!step ? [] : [
+      whole(part(block(1.24, 0.56, 0.78, 0.07), woods[2]), 0, 0.28), whole(part(new THREE.CylinderGeometry(0.4, 0.4, 1.26, 18, 1, false, -Math.PI / 2, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.8, 1), corals[1]), 0, 0.56),
+      ...[-0.44, 0.44].map(x => whole(part(block(0.13, 0.6, 0.84, 0.03), golds[1]), x, 0.28)), ...[-0.44, 0.44].map(x => whole(part(torus(0.4, 0.055, 6, 16, Math.PI).rotateY(Math.PI / 2).scale(1, 0.84, 1), golds[1]), x, 0.56)),
+      whole(part(block(0.26, 0.28, 0.1, 0.04), golds[2]), 0, 0.5, 0.42), whole(part(ball(0.055), plums[0]), 0, 0.5, 0.48),
+      // Water plants that came up with it, and the ropes it hangs on.
+      ...[-0.3, 0.12, 0.5].map((x, i) => { const g = part(leaf(0.5, 0.14, 0.1), leaves[1 + i % 2]!); g.rotateX(2.5); return whole(g, x, 0.8 - i * 0.06, 0.34); }),
+      ...[-0.44, 0.44].map(x => pole(V(x, y + 0.9, 0), V(0, 3.1, 0), 0.03, golds[0])),
+    ]),
+  ];
+};
 /** A long cloth with the imps' face, hung up in front of the rock. */
 const cliffCloth = (): Shape[] => {
   const cloth = (wide: number, top: number, low: number, point: number, color: number, z: number) => { const g = new THREE.Shape([[-wide, top], [wide, top], [wide * 0.96, low], [wide * 0.5, low - point], [0, low], [-wide * 0.5, low - point], [-wide * 0.96, low]].map(([x, y]) => new THREE.Vector2(x, y))); return part(new THREE.ExtrudeGeometry(g, { depth: 0.03, bevelEnabled: false }), color, 0, 0, z); };
@@ -529,12 +558,25 @@ const bentBed = (): Shape[] => {
     ...Array.from({ length: 9 }, (_, i) => { const [x, z] = at((i + 0.6) / 9.2, i % 2 ? 0.2 : -0.18); return bloom(x, z, 0.14, 0.3 + 0.34 * Math.abs(Math.sin(i * 1.7)), i, 0.15 + 0.03 * (i % 3)); }).flat()];
 };
 
+/** The great horn of a camp, taller than a person, on two crossed trunks among stones, with a red pennant and golden bands. */
+const callHorn = (): Shape[] => [
+  ...[-1, 1].map(s => pole(V(s * 0.62, 0, 0.12 * s), V(-s * 0.24, 1.75, 0), 0.1, woods[s > 0 ? 1 : 2])), pole(V(0, 0, -0.7), V(0, 1.3, -0.02), 0.085, woods[1]), part(torus(0.17, 0.06, 7, 16).rotateX(Math.PI / 2), corals[1], 0, 1.27),
+  ...horn([V(-1.12, 1.98, 0.2), V(-0.74, 1.5, 0.12), V(0, 1.42, 0.06), V(0.78, 1.72, 0.2), V(1.26, 2.24, 0.5)], 0.085, 0.52),
+  ...[[-0.72, 0.1, 0.27], [0.74, 0.06, 0.3], [-0.2, -0.62, 0.25], [0.32, -0.52, 0.2], [-0.4, 0.42, 0.18]].map(([x, z, r], i) => part(boulder(r!, i + 2), stones[2 + i % 3]!, x!, 0.07, z!)),
+  put(part(new THREE.ConeGeometry(0.2, 0.62, 3).scale(1, 1, 0.12), corals[2]), [0.02, 0.98, 0.16], [Math.PI, 0, 0]), part(ball(0.06), golds[2], 0.02, 1.22, 0.2),
+];
+/** A board with four little toadstools on it, for how many a feast is meant. */
+const capSign = (): Shape[] => [
+  ...[-0.62, 0.62].map(x => pole(V(x, 0, 0), V(x * 1.04, 1.35, 0), 0.075, woods[1])), part(block(1.6, 0.72, 0.1, 0.06), woods[3], 0, 1.12, 0.06), ...domed(-0.66, 1.3, 0, 0.26, 0.12, violets[2]), ...domed(0.66, 1.3, 0, 0.22, 0.1, corals[2]),
+  ...[-0.54, -0.18, 0.18, 0.54].flatMap((x, i) => [part(ball(0.07, 1.5), pinks[3], x, 0.99, 0.14), part(ball(0.155, 0.75), i % 2 ? violets[2] : corals[2], x, 1.16, 0.15), bare(part(ball(0.035), pinks[3], x - 0.05, 1.2, 0.29)), bare(part(ball(0.028), pinks[3], x + 0.06, 1.17, 0.29))]),
+];
 export const ISLE_SHAPES = {
   hut: () => ({ solid: impHut(0), glow: hutLight(0) }), hutpatched: () => ({ solid: impHut(1), glow: hutLight(1) }), hutthistle: () => ({ solid: impHut(2) }), hutdown: () => ({ solid: hutDown() }), laundry: () => ({ solid: laundry() }),
   boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),
   flowerbed: () => ({ solid: flowerBed() }), flowerarch: () => ({ solid: flowerArch() }), honeysign: () => ({ solid: honeySign() }), honeypress: () => ({ solid: honeyPress() }), honeytree: () => ({ solid: honeyTree() }),
   deadwood: () => ({ solid: deadWood() }), drygrass: () => ({ solid: dryGrass() }), ramp: () => ({ solid: [...ramp(), ...besideStairs(leaves[2])] }), denmouth: () => ({ solid: denMouth() }),
+  windring: () => ({ solid: windRing() }), pool0: () => ({ solid: pool(0) }), pool1: () => ({ solid: pool(1) }), pool2: () => ({ solid: pool(2) }), pool3: () => ({ solid: pool(3) }),
   callhorn: () => ({ solid: callHorn() }), capsign: () => ({ solid: capSign() }), capgate: () => ({ solid: capGate() }), dancering: () => ({ solid: danceRing() }), feasttable: () => ({ solid: feastTable() }), toadseat: () => ({ solid: domed(0, 0, 0, 0.42, 0.26, corals[2]) }), petalthrone: () => ({ solid: petalThrone() }),
   bigcap: () => ({ solid: [...domed(0, 0, 0, 1.15, 1.5, violets[2]), ...domed(0.85, 0, 0.5, 0.45, 0.5, pinks[2])] }), bigcapred: () => ({ solid: [...domed(0, 0, 0, 1.05, 1.3, corals[2]), ...domed(-0.8, 0, 0.5, 0.5, 0.65, violets[2])] }),
   caplamp: () => ({ solid: capLamp(), glow: capLight() }),
@@ -545,5 +587,5 @@ export const ISLE_SHAPES = {
   stakesdown: () => ({ solid: lying() }),
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
-  lampred: () => lamp(corals[2], golds[2]), lampgold: () => lamp(golds[1]), lampteal: () => lamp(teals[2], teals[3]), lampout: () => lamp(null),
+  lampred: worn => lamp(corals[2], golds[2], worn), lampgold: worn => lamp(golds[1], golds[3], worn), lampteal: worn => lamp(teals[2], teals[3], worn), lampout: () => lamp(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };

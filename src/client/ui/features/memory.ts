@@ -1,11 +1,11 @@
 // Wim's memory of the market: once people have looked around there, Wim flies to the way into the round temple and waits. Coming close, or talking to him, shows four pictures of how it was, with his words, a song and a soft wind.
 // The words are in rules/wim-lines.ts, the song in memory-sounds.ts. Wim isn't in the pictures, because they are his own memory (Becca).
-import { fromMarket, REMEMBERS_AT } from '../../../rules/market';
+import { fromMarket, REMEMBERS_AT } from '../../market-place';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';
 import { music } from '../../music';
-import { heightAt } from '../../view/mountain/ground';
+import { aboveYou } from '../../view/mountain/ground';
 import { holdRain } from '../../view/sky';
 import { wimRows, wimText } from '../../wim-lines';
 import { isCovered } from './companion';
@@ -144,7 +144,7 @@ export function memoryScene(app: App) {
         if (wandered < (Math.hypot(x - REMEMBERS_AT.x, z - REMEMBERS_AT.z) < WANDERS.near ? WANDERS.least : WANDERS.longest)) return;
         waitWithMemory(game, remembers); prepares();
       }
-      wim.awaits = { ...REMEMBERS_AT, y: heightAt(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
+      wim.awaits = { ...REMEMBERS_AT, y: aboveYou(REMEMBERS_AT.x, REMEMBERS_AT.z) + 1.15 };
       if (performance.now() > opens) { if (!isCovered()) begins(); return; }
       if (!isCovered() && Math.hypot(wim.at.x - REMEMBERS_AT.x, wim.at.z - REMEMBERS_AT.z) < THERE && Math.hypot(x - wim.at.x, z - wim.at.z) < CLOSE) remembers();
     },

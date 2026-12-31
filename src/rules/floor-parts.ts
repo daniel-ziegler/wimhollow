@@ -1,7 +1,9 @@
 // Where floors end at slanting and curved walls. A floor beside such a wall goes on up to it, also into a tile that has no floor of its own, and none sticks out on its other side.
+// A floor that is turned by 45 degrees covers half of four tiles and fits along diagonal walls as it is. Only curves cut it.
 // Nothing about this is saved: it follows from the floors and walls that stand.
 import { Cuts } from './enclosed';
 import { thingInfo, type Thing } from './things';
+import { isTurned } from './spots';
 import { CURVE, DIAGONAL, formOf, isAcross, pathOf, tilesThrough, type Form } from './wall-forms';
 
 const WAYS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, ALONG = [0.1, 0.3, 0.5, 0.65, 0.9];
@@ -9,15 +11,20 @@ const name = (x: number, z: number) => `${x},${z}`;
 /** One side of a slanting or curved wall in a tile, whose lowest corner is at x and z. across: the side as isAcross() says it. */
 export interface FloorPart { x: number; z: number; wall: Thing; across: boolean }
 
+/** The four tiles that a turned floor lies in. */
+const cornersOf = ({ x, z }: Thing) => [{ x, z }, { x: x - 1, z }, { x, z: z - 1 }, { x: x - 1, z: z - 1 }];
+/** Which of those have no curve in them, as four digits. In the others it is drawn as a part. */
+export const wholeCorners = (floor: Thing, curved: (x: number, z: number) => boolean) => cornersOf(floor).map(({ x, z }) => (curved(x, z) ? 0 : 1)).join('');
+
 /** The parts of tiles with floor in them, for every tile that a slanting or curved wall goes through. */
 export function floorParts(things: Iterable<Thing>): FloorPart[] {
-  const floors = new Set<string>(), edges = new Set<string>(), bent: Thing[] = [];
+  const floors = new Set<string>(), edges = new Set<string>(), bent: Thing[] = [], turned: Thing[] = [];
   for (const t of things) {
     const { grid } = thingInfo(t.kind);
-    if (grid === 'floor') floors.add(name(Math.floor(t.x), Math.floor(t.z)));
+    if (grid === 'floor') { if (isTurned(t)) turned.push(t); else floors.add(name(Math.floor(t.x), Math.floor(t.z))); }
     else if (grid === 'edge') { if (formOf(t.state)) bent.push(t); else edges.add(name(t.x, t.z)); }
   }
-  if (!bent.length || !floors.size) return [];
+  if (!bent.length || !(floors.size || turned.length)) return [];
   const cuts = new Cuts(bent), tiles = bent.flatMap(wall => tilesThrough(wall).map(({ x, z }) => ({ x, z, wall }))), found = new Map<string, FloorPart>(), todo: FloorPart[] = [];
   const reach = (part: FloorPart) => { const key = `${part.x},${part.z},${part.across}`; if (!found.has(key)) { found.set(key, part); todo.push(part); } };
   /** Goes over each edge of a tile that no wall stands on, with the spots along it. */
@@ -34,6 +41,7 @@ export function floorParts(things: Iterable<Thing>): FloorPart[] {
     }
   };
   for (const { x, z, wall } of tiles) around(x, z, (nx, nz, at) => { if (!cuts.on(nx, nz) && floors.has(name(nx, nz))) reach({ x, z, wall, across: isAcross(wall, at) }); });
+  for (const floor of turned) for (const { x, z } of cornersOf(floor)) { const wall = cuts.on(x, z); if (wall && formOf(wall.state) >= CURVE) reach({ x, z, wall, across: isAcross(wall, floor) }); }
   spread();
   // A floor with no whole one beside it: inside a curve, and on both sides of a diagonal.
   for (const { x, z, wall } of tiles) if (floors.has(name(x, z)) && !found.has(`${x},${z},true`) && !found.has(`${x},${z},false`)) {

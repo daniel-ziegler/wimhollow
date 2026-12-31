@@ -47,11 +47,18 @@ export const DISH_ITEMS = {
   cloud_fondue: { name: 'Honey Cloud Fondue', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
+/** What people can cook now: eight dishes, one for each use, and after each its special version with a surprise. The others left the kitchen and stay eatable, because bags and chests still hold them. */
+export const MENU = [
+  'star_salad', 'stubborn_stew', 'heartbeet_soup', 'whirly_omelet', 'squash_roast', 'nutshell_pie', 'dewberry_compote', 'picnic_skillet',
+  'cloudberry_crumble', 'cloud_pudding', 'glazed_carrots', 'magpie_pie', 'lantern_soup', 'wayfinder_soup', 'bilberry_bowl', 'shooting_star_pie',
+] as const satisfies readonly (keyof typeof DISH_ITEMS)[];
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
-/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+/** A tasty dish is an item of its own: `shining_` and the id of the plain one. So is a delicious one, with `delicious_`. */
 export type ShiningId = `shining_${keyof Dishes}`;
+export type DeliciousId = `delicious_${(typeof MENU)[number]}`;
 const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
-const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Tasty ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+const DELICIOUS_ITEMS = Object.fromEntries(MENU.map(id => [`delicious_${id}`, { name: `Delicious ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<DeliciousId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
@@ -144,10 +151,14 @@ export const GEAR_ITEMS = {
   pick_stone: { name: 'Stone Pickaxe', group: 'tools' },
   pick_amber: { name: 'Amber Pickaxe', group: 'tools' },
   pick_silver: { name: 'Silver Pickaxe', group: 'tools' },
+  pick_rose: { name: 'Rose Quartz Pickaxe', group: 'tools' },
+  pick_night: { name: 'Nightglass Pickaxe', group: 'tools' },
   // For cutting wood, see features/chopping.ts.
   axe_stone: { name: 'Stone Axe', group: 'tools' },
   axe_amber: { name: 'Amber Axe', group: 'tools' },
   axe_silver: { name: 'Silver Axe', group: 'tools' },
+  axe_rose: { name: 'Rose Quartz Axe', group: 'tools' },
+  axe_night: { name: 'Nightglass Axe', group: 'tools' },
   // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
   whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
@@ -213,8 +224,9 @@ export const GEAR_ITEMS = {
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
   ...FINE,
-  // The same, boosted.
+  // The same, tasty and delicious.
   ...SHINING_ITEMS,
+  ...DELICIOUS_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
   unicorn_carrot: { name: 'Unicorn carrot', group: 'plants' },
@@ -234,6 +246,8 @@ export const GEAR_ITEMS = {
   /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
   pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
   grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  /** Goes on a dish at the cooking station, see SALT in cooks.ts. */
+  spirit_salt: { name: 'Spirit salt', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
@@ -248,8 +262,10 @@ export const GEAR_ITEMS = {
   golden_mane: { name: 'Golden mane', group: 'materials' },
   whirl_eye: { name: 'Eye of the whirl', group: 'materials' },
   mountain_heart: { name: 'Heart of the mountain', group: 'materials' },
-  // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the extremely rare ones for strong patches, and for weapons of a third tier, which don't exist yet.
+  // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the legendary ones for strong patches, and for weapons of a third tier, which don't exist yet.
   dawnsilver: { name: 'Silver', group: 'materials' },
+  rose_quartz: { name: 'Rose quartz', group: 'materials' },
+  nightglass: { name: 'Nightglass', group: 'materials' },
   star_iron: { name: 'Chunk of star iron', group: 'gems' },
   black_opal: { name: 'Sliver of black opal', group: 'gems' },
   blue_amber: { name: 'Blue amber chip', group: 'gems' },
@@ -260,6 +276,9 @@ export const GEAR_ITEMS = {
   birch_wood: { name: 'Light wood', group: 'materials' },
   oak_wood: { name: 'Purple wood', group: 'materials' },
   redwood: { name: 'Birch wood', group: 'materials' },
+  golden_wood: { name: 'Golden wood', group: 'materials' },
+  moon_wood: { name: 'Moon wood', group: 'materials' },
+  ember_wood: { name: 'Ember wood', group: 'materials' },
   bark_curl: { name: 'Curl of bark', group: 'materials' },
   owl_feather: { name: 'Owl feather', group: 'materials' },
   blue_egg: { name: 'Speckled blue egg', group: 'materials' },
@@ -296,10 +315,10 @@ export const GEAR_RECIPES = {
   hollow_arch: { makes: 'hollow_arch', needs: { oak_wood: 6, glowcap: 3, moon_moss: 2, starlit_fruit: 2 } },
   mountain_arch: { makes: 'mountain_arch', needs: { dawnsilver: 3, cloud_wool: 4, starlit_fruit: 2, moonstone: 1 } },
   // Each takes cloth, a crop, and something else that fits it: Louise found that plants alone made no sense.
-  sun_catcher: { makes: 'sun_catcher', needs: { reed_cloth: 1, buckwheat: 3, amber: 2 } },
-  moonlight: { makes: 'moonlight', needs: { reed_cloth: 1, elderberry: 3, moon_moss: 1 } },
+  sun_catcher: { makes: 'sun_catcher', needs: { reed_cloth: 1, unicorn_carrot: 3, amber: 2 } },
+  moonlight: { makes: 'moonlight', needs: { reed_cloth: 1, glowcap: 3, moon_moss: 1 } },
   butterfly: { makes: 'butterfly', needs: { reed_cloth: 1, starberry: 3, whirl_feather: 1 } },
-  falling_star: { makes: 'falling_star', needs: { reed_cloth: 1, moonmorel: 3, glow_gem: 3 } },
+  falling_star: { makes: 'falling_star', needs: { reed_cloth: 1, bilberry: 3, glow_gem: 3 } },
   tortoise: { makes: 'tortoise', needs: { reed_cloth: 1, bellsquash: 3, stone: 6 } },
   scarecrow: { makes: 'scarecrow', needs: { reed_cloth: 2, acorn_squash: 3, branch: 4 } },
   giant_melon: { makes: 'giant_melon', needs: { reed_cloth: 1, acorn_squash: 3, beeswax: 2 } },
@@ -311,9 +330,18 @@ export const GEAR_RECIPES = {
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
   pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 2, dawnsilver: 6, star_iron: 1, iron_nugget: 1 } },
+  // Each of the last two tools takes a new rock and the wood of a rare tree, so that people have somewhere to go for it.
+  pick_rose: { makes: 'pick_rose', needs: { pick_silver: 1, rose_quartz: 6, golden_wood: 2 } },
+  pick_night: { makes: 'pick_night', needs: { pick_rose: 1, nightglass: 6, ember_wood: 3 } },
   axe_stone: { makes: 'axe_stone', needs: { branch: 3, stone: 3 } },
   axe_amber: { makes: 'axe_amber', needs: { axe_stone: 1, birch_wood: 4, amber: 5, bark_curl: 1 } },
   axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 8, dawnsilver: 6, horn_chip: 1 } },
+  axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
+  axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
+  // The gems that strong patches take, for sure and not only by luck.
+  sunstone: { makes: 'sunstone', needs: { rose_quartz: 4, amber: 4 } },
+  black_opal: { makes: 'black_opal', needs: { nightglass: 4, stone: 8 } },
+  star_sapphire: { makes: 'star_sapphire', needs: { nightglass: 4, dawnsilver: 3 } },
   leather_boots: { makes: 'leather_boots', needs: { thistle_tuft: 2, reed: 2, soft_fur: 1 } },
   fire_pendant: { makes: 'fire_pendant', needs: { ember: 1, amber: 3, glowcap: 3, star_iron: 1 } },
   bloom_staff: { makes: 'bloom_staff', needs: { branch: 6, glow_gem: 3, reed: 1 } },
@@ -341,7 +369,7 @@ export const GEAR_RECIPES = {
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, cloud_wool: 3, horn_chip: 1, blue_amber: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
-  raindrop: { makes: 'raindrop', needs: { golden_silk: 3, glow_gem: 3, moonmorel: 3, star_sapphire: 1, black_opal: 1 } },
+  raindrop: { makes: 'raindrop', needs: { golden_silk: 3, glow_gem: 3, cloudberry: 3, star_sapphire: 1, black_opal: 1 } },
   bramble_thorn: { makes: 'bramble_thorn', needs: { blue_silk: 3, thistle_tuft: 3, branch: 1, star_iron: 1 } },
   quick_feather: { makes: 'quick_feather', needs: { violet_silk: 2, whirl_feather: 3, reed: 2, owl_feather: 1 } },
   puffcap: { makes: 'puffcap', needs: { pale_silk: 3, glowcap: 5, moon_moss: 2 } },
@@ -360,10 +388,11 @@ export const GEAR_RECIPES = {
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
+  spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },
-  // Tobias's four tiers of patches: 3 Pale silk and nothing rare, 3 Blue and a rare find, 3 Violet with a rare and an extremely rare one, 3 Golden with two extremely rare ones. The first two patches take 1 Pale.
+  // Tobias's four tiers of patches: 3 Pale silk and nothing rare, 3 Blue and a rare find, 3 Violet with a rare and a legendary one, 3 Golden with two legendary ones. The first two patches take 1 Pale.
   // One patch for each element. Fire, Lightning, Life and Wind take nothing rare, because so much else is about them.
   wind_patch: { makes: 'wind_patch', needs: { pale_silk: 3, whirl_feather: 1, reed: 3 } },
   shadow_patch: { makes: 'shadow_patch', needs: { blue_silk: 3, moon_moss: 3, glowcap: 4, owl_feather: 1 } },

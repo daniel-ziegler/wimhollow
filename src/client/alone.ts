@@ -9,6 +9,7 @@ import { isMoreGarden, tryGarden } from '../rules/features/gardens-try';
 import { BOSS_KINDS, bossesOf, homeOf, hurryBoss, type BossKind } from '../rules/features/bosses';
 import { BEGIN, isFight, keepTrying, tryFight } from '../rules/features/crags-try';
 import { clearingOf, keepTryingOffhand, prepareOffhands, trialOf, tryOffhand } from '../rules/features/offhands-try';
+import { askChests, tryChests } from '../rules/features/chest-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
@@ -29,8 +30,9 @@ import { isItemId, isRecipeId, isWearSlot, type ItemId } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
+import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryFurnish } from '../rules/features/furnish-try';
-import { tryHouse, tryWalls } from '../rules/features/house-try';
+import { tryHouse, tryTurned, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, nightFalls, readyFriend, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
@@ -38,7 +40,7 @@ import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/sta
 import { Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
-import { DOOR, fromMarket } from '../rules/market';
+import { DOOR, fromMarket } from './market-place';
 import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
@@ -58,6 +60,7 @@ import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
 import { hands } from './hands';
+import { TRAY } from './building';
 
 /** Your look stays in this browser until the world is reset, so that its screen comes once and not at every visit. Pages made for trying don't keep it. */
 const LOOK = 'look-alone';
@@ -73,7 +76,7 @@ const CANOE = TRY.includes('show=canoe');
 /** There the rules have the same time of day as the picture, or no monsters would come. */
 const NIGHT = TRY.includes('show=night');
 /** Which stage of the game it begins at, for ?stages. null: the game as it is. */
-const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
+const HUNT = TRY.includes('show=hunt'), FROM = HUNT ? HUNT_STAGE : TRY.includes('show=maps') ? 'shrine' : isStage(STAGE) && STAGE !== FIRST_STAGE ? STAGE : null;
 /** How long the Wartlock is seen standing before the last blow, in milliseconds and at least so many pictures. */
 const SEEN_FOR = 900, SEEN_PICTURES = 15;
 type Notes = SavedAdventure['notes'];
@@ -167,6 +170,7 @@ export class Alone {
     if (this.adventure && CANOE) { openTrail(this.adventure); this.adventure.learn('canoe'); this.adventure.give(this.you, { canoe: 1, thorn_sword: 1, leather_boots: 1 }); }
     if (this.adventure && TRY.includes('show=trader')) { openTrail(this.adventure); this.adventure.give(this.you, { leather_boots: 1, glow_gem: 18, glowcap: 6, reed: 30, branch: 48, beeswax: 12, bell_petal: 6 }); const { x, z } = traderSpot(this.map) ?? this.you; this.adventure.moveTo(this.you, x + 1.7, z - 1.1); }
     if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
+    if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
     this.adventure?.joined(this.you);
     if (this.situation) this.beginSituation(this.situation);
@@ -201,6 +205,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=farm')) tryFarm(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=station')) tryStation(this.adventure, this.you, Number(/step=([1-4])/.exec(TRY)?.[1] ?? 1));
     if (this.adventure && TRY.includes('show=crops')) tryCrops(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=chests')) tryChests(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=rain')) tryRain(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=mining')) tryMining(this.adventure, this.you, TRY.includes('show=mining-epic') ? 'epic' : TRY.includes('show=mining-rare') ? 'rare' : null);
     if (this.adventure && TRY.includes('show=chopping')) tryChopping(this.adventure, this.you, (['uncommon', 'rare', 'superb', 'epic'] as const).find(r => TRY.includes(`show=chopping-${r}`)) ?? null, TRY.includes('show=chopping-'));
@@ -213,8 +218,10 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
-    if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
+    if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
+    if (this.adventure && TRAY) this.adventure.give(this.you, { stone_wall: 60 });
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
@@ -334,6 +341,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.food === 'object' && m.ask.food) { if (this.adventure) askFood(this.adventure, you, m.ask.food as FoodAsk); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
+        else if (TRY.includes('show=chests') && m.t === 'ask' && m.feature === 'testing' && 'chests' in m.ask) { if (this.adventure) askChests(this.adventure, you, m.ask.chests); }
         else if (TRY.includes('show=rising') && m.t === 'ask' && m.feature === 'testing' && isRising(m.ask.rising)) { if (this.adventure) tryRising(this.adventure, you, m.ask.rising); }
         else if (TRY.includes('show=gardens') && m.t === 'ask' && m.feature === 'testing' && isMoreGarden(m.ask.garden)) { if (this.adventure) tryGarden(this.adventure, you, m.ask.garden); }
         else if (TRY.includes('show=station') && m.t === 'ask' && m.feature === 'testing' && 'step' in m.ask) { if (this.adventure) stationStep(this.adventure, m.ask.step); }

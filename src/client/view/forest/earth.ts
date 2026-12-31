@@ -28,8 +28,8 @@ export function clouds() {
 
 /** How far from the middle of a path its green edge is looked for, in tiles. The place map holds this distance. */
 export const FADE = 4;
-/** Near water a path runs out into the bank little by little. */
-export const fromPath = (path: number, shore: number) => Math.min(1, Math.max(path, 2 - (shore - 0.9) * 1.6) / FADE);
+/** Near water a path runs out into the bank little by little. Never below 0, because the map can't hold that and would show grass there. */
+export const fromPath = (path: number, shore: number) => Math.min(1, Math.max(0, path, 2 - (shore - 0.9) * 1.6) / FADE);
 
 /** Needs the paint's TURF and VIEW, and a uBlades. */
 export const EARTH = /* glsl */`uniform sampler2D uClouds; uniform vec3 uEarth[12];

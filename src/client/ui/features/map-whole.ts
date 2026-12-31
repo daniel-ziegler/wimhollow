@@ -2,14 +2,17 @@
 // The live game's address never does, whatever was merged to it: there the map shows only what you have seen. It changes only what this browser draws, so nobody counts as having been anywhere.
 import type { Coast } from '../../../rules/coast';
 import { noise } from '../../../rules/forest';
-import { marketOf } from '../../../rules/market';
+import { marketOf } from '../../market-place';
 import { middleOfSquare, pastOf, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
-import { mountainOf } from '../../../rules/mountain';
+import { CLIMB_BRIDGE, mountainOf, onMountain } from '../../../rules/mountain';
 import { OURS, query } from '../../address';
 
 /** `?explore` in the address hides it there too, to try the map as players have it. */
 export const WHOLE = OURS && !query.has('explore');
+
+/** In tiles: how far the clouds above the start show before anyone has been there, and how far they keep from the mountain. */
+const HINT = { deep: 26, clear: 7 } as const;
 
 /** How much cloud there is on the map. Its edge over the sea goes up and down, as in the world. */
 export function cloudOf(coast: Coast, x: number, z: number): number {
@@ -35,5 +38,25 @@ export function squaresOf(map: WorldMap): readonly number[] {
     if ([-3, 0, 3].some(a => [-3, 0, 3].some(b => isLand(middle.x + a, middle.z + b)))) found.push(square);
   }
   all.set(map, squares = found);
+  return squares;
+}
+
+const above = new WeakMap<WorldMap, readonly number[]>();
+/** The clouds right above the start, with the near end of the bridge into them. Everyone has these on their map, so that it doesn't look as if the land ended there. Nothing of the mountain itself shows. */
+export function hintsOf(map: WorldMap): readonly number[] {
+  let squares = above.get(map);
+  if (squares) return squares;
+  const coast = map.wild?.coast, found: number[] = [];
+  if (map.mountain === 'climb' && coast?.clouds) {
+    const shape = mountainOf(map), first = -pastOf(map.mountain);
+    for (let z = first; z < 140; z += SQUARE) for (let x = first; x < 190; x += SQUARE) {
+      const square = squareAt(x, z), at = middleOfSquare(square), land = coast.land(at.x, at.z);
+      if (land > 0 || land < -HINT.deep || cloudOf(coast, at.x, at.z) < 0.55) continue;
+      // The pieces of the map are round and reach past their square, so the mountain has to be further away than that.
+      const isMountain = [-1, 0, 1].some(a => [-1, 0, 1].some(b => { const p = { x: at.x + a * HINT.clear, z: at.z + b * HINT.clear }; return onMountain(p.x, p.z).v < CLIMB_BRIDGE.ends.v + 4 && shape.roomAt(p.x, p.z) > 0; }));
+      if (!isMountain) found.push(square);
+    }
+  }
+  above.set(map, squares = found);
   return squares;
 }

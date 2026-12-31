@@ -10,6 +10,9 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { HOME } from '../../home';
+import { isShutOff, noHomes } from '../../../rules/features/homeward';
+import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
 import { whereNext } from '../../goals';
 import { raid } from '../../raid';
@@ -18,10 +21,11 @@ import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
 import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
+import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
-import { squaresOf, WHOLE } from './map-whole';
+import { hintsOf, squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
 import { MORE_TIPS, Tip } from '../tip';
@@ -35,6 +39,8 @@ const ACROSS = 58, BIG_ACROSS = 60;
 const LEAST = 0.6, MOST = 3.5, BIG_MOST = 14;
 /** Whoever has seen no more squares of the land than this has only just begun. */
 const FEW = 12;
+/** The big map has room for the clouds above the start once you have seen land this near to them, in tiles. */
+const CLOUDS_SHOW = 70;
 /** One press of + or −. */
 const STEP = 1.5;
 /** The map is drawn this often, in milliseconds. Walking moves it by about a point each time. */
@@ -122,12 +128,14 @@ export const map: StartScreen = app => {
     const done = () => picture?.map === land && picture.pathed === pathed;
     if (done()) return;
     if (picture?.map !== land) picture = null;
-    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
+    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
-    const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
+    // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) gently(MapPicture.slowly(land, pathed, shownOf), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
+    if (!to) HOME.over();
     big = to; drawnAt = 0;
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
@@ -137,7 +145,8 @@ export const map: StartScreen = app => {
     opener.setAttribute('aria-expanded', String(big));
   }
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
-  box.addEventListener('click', e => { if (dragged) return; const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  HOME.map = grow;
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
@@ -168,7 +177,7 @@ export const map: StartScreen = app => {
   /** The press moved the map, so the click at its end means nothing. */
   let dragged = false, went = 0;
   box.addEventListener('pointerdown', e => {
-    if (e.button || (e.target as Element).closest('.zooms, .shut')) return;
+    if (e.button || (e.target as Element).closest('.zooms, .shut, .home-card')) return;
     if (!fingers.size) { dragged = false; went = 0; }
     fingers.set(e.pointerId, fromMiddle(e));
   });
@@ -198,6 +207,7 @@ export const map: StartScreen = app => {
     const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
     for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if (kind === 'floor' && formOf(state)) { floors.moveTo(x, z - 1); floors.lineTo(x + 1, z); floors.lineTo(x, z + 1); floors.lineTo(x - 1, z); floors.closePath(); continue; }
       if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
       if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
       else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
@@ -227,6 +237,13 @@ export const map: StartScreen = app => {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
     }
+    // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
+    // Whoever has only just begun, far below them, still sees their own land large.
+    const seen = top;
+    if (!WHOLE) for (const { x, z } of hintsOf(game.land.map).map(middleOfSquare)) {
+      const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
+      if (a > left - SQUARE && a < right + SQUARE && b > seen - CLOUDS_SHOW) top = Math.min(top, b);
+    }
     const a = (left + right) / 2, b = (top + bottom) / 2, room = SQUARE * 2.4;
     const fits = Math.min(wide / Math.max(BIG_ACROSS, right - left + room), high / Math.max(BIG_ACROSS * high / wide, bottom - top + room)), scale = fits * bigZoom;
     bigMost = Math.max(1, BIG_MOST / fits);
@@ -249,6 +266,14 @@ export const map: StartScreen = app => {
     }
   }
 
+  /** While you choose your home: what can't be it lies in the dark. */
+  function shade() {
+    const { land } = game, cleared = mistOf(game).clearedAt !== null, dark = new Path2D();
+    for (const { x, z, radius } of noHomes(land)) if (isSeen({ x, z })) { dark.moveTo(x + radius, z); dark.arc(x, z, radius, 0, 7); }
+    for (const square of shownOf()) { const { x, z } = middleOfSquare(square); if (isShutOff(land, { x, z }, cleared)) dark.rect(x - SQUARE / 2, z - SQUARE / 2, SQUARE, SQUARE); }
+    pen.fillStyle = '#1d1830a8'; pen.fill(dark);
+  }
+
   const size = sizeOf(canvas, () => draw());
   function draw() {
     const me = game.me, { wide, high } = size, sharp = Math.min(2, devicePixelRatio);
@@ -266,6 +291,7 @@ export const map: StartScreen = app => {
     pen.setTransform(k * RIGHT.x * sharp, k * DOWN.x * sharp, k * RIGHT.z * sharp, k * DOWN.z * sharp, canvas.width / 2, canvas.height / 2);
     pen.translate(-middle.x, -middle.z);
     if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
+    if (HOME.picking) shade();
     pen.fillStyle = WOOD; pen.fill(floors);
     pen.strokeStyle = INK; pen.lineWidth = Math.max(0.35, 1.4 / k); pen.stroke(walls);
 
@@ -290,12 +316,12 @@ export const map: StartScreen = app => {
       const p = inside(spot(place), place.boss ? 14 : 11);
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      const wide = 24 * (place.shows ? ITEM_SIGN[place.shows.how] : place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The first ones last, so that they lie on top.
-    for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
+    for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), next = whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
@@ -363,6 +389,11 @@ export const map: StartScreen = app => {
         pen.strokeStyle = INK; pen.lineWidth = 4; pen.strokeText(person.name, 0, 21); pen.fillStyle = CREAM; pen.fillText(person.name, 0, 21);
       });
     }
+    const { picking } = HOME;
+    if (picking?.at) {
+      const p = spot(picking.at), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, 1.5, 0, () => { pen.beginPath(); pen.arc(0, 0, 8 + along * 12, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = '#fff8e4'; pen.lineWidth = 2.6; pen.stroke(); pen.globalAlpha = 1; drawIcon(pen, 'home'); });
+    }
     const ahead = { x: Math.sin(at.facing), z: Math.cos(at.facing) };
     sign(spot(at), 0.95, Math.atan2(ahead.x * RIGHT.x + ahead.z * RIGHT.z, -(ahead.x * DOWN.x + ahead.z * DOWN.z)), () => solid(ARROW, '#fff8e4', 1.8));
   }
@@ -404,7 +435,7 @@ export const map: StartScreen = app => {
       const m = news as MapNews;
       hearExplored(game, m); stale = true;
       if (WHOLE) return;
-      if (m.all) picture?.forget();
+      if (m.all && picture) { picture.forget(); picture.reveal(hintsOf(picture.map)); }
       picture?.reveal(m.seen);
     },
     key(code) {

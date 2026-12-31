@@ -6,12 +6,13 @@ import { companionOf } from '../../companion';
 import { dropShard, FORMS, HIGH, leaveShard, shardOf, TAKES } from '../../shard';
 import { heightAt } from '../../view/mountain/ground';
 import { wimText } from '../../wim-lines';
-import { isCovered } from './companion';
+import { showing } from '../showing';
+import { isCovered, isHiding } from './companion';
 import type { mendSounds } from './mending-sounds';
 import type { App } from './screen';
 
 /** Nothing covers the screen for so long before Wim sets off, in milliseconds, so that what you got shows first. */
-const CLEAR = 900;
+const CLEAR = 700;
 /** In tiles: how far you can go until it ends without you, until the view no longer goes there, and how near Wim is to you when he speaks. */
 const LOSES = 26, LOOKS = 11, SPEAKS = 4.5;
 /** At the longest it waits for Wim for so long, in milliseconds. */
@@ -39,7 +40,8 @@ export function shardMoment(app: App, sounds: ReturnType<typeof mendSounds>, don
     frame(now: number, elapsedMs: number) {
       const shard = shardOf(game);
       if (!shard) return;
-      const ms = Math.min(elapsedMs, 100), me = game.position, away = Math.hypot(me.x - shard.x, me.z - shard.z), covered = isCovered();
+      // He flies while a small moment at the side still says what you got, but his words wait for it.
+      const ms = Math.min(elapsedMs, 100), me = game.position, away = Math.hypot(me.x - shard.x, me.z - shard.z), covered = shard.takes !== null && shard.takes >= TAKES.calm ? isCovered() : showing.big || isHiding();
       if (away > LOSES) { end(); return; }
       if (!formed && now - shard.fell > FORMS.from) { formed = true; sounds.forms(); }
       if (now - shard.fell < FORMS.to || covered) { clear = 0; return; }
@@ -49,7 +51,7 @@ export function shardMoment(app: App, sounds: ReturnType<typeof mendSounds>, don
         if (clear < CLEAR || !wim.here) return;
         shard.takes = waited = 0; from = { ...wim.at };
         wim.hush(); wim.telling = true;
-        if (away < LOOKS) { app.look({ x: shard.x - DOWN.x * 0.4, z: shard.z - DOWN.z * 0.4, wide: 13, deep: 10, pace: 1100 }); looks = true; }
+        if (away < LOOKS) { app.look({ x: shard.x - DOWN.x * 0.4, z: shard.z - DOWN.z * 0.4, wide: 13, deep: 10, pace: 550 }); looks = true; }
       }
       const t = shard.takes += ms;
       if (looks && away > LOOKS + 1) lookBack();

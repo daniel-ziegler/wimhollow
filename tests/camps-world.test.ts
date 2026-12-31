@@ -63,13 +63,19 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
   expect(stagesOf(later.adventure).get('harbour')!.foesHere.length).toBe(many); expect(later.adventure.things.get(chest.id)!.state.open).toBe(false);
 }, 120_000);
 
-it('lets the trap of the Too-Quiet Camp pay once a night, and leaves nothing of it behind', () => {
-  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').filter(c => c.state.camp === 'quiet')[0]!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count();
-  const spring = () => { go(adventure, ann, 'quiet', [0, -5.4]); w.run(300); adventure.receive(ann, { t: 'use', id: chest.id } as never); w.run(1500); };
-  const before = adventure.bag(ann).blue_silk ?? 0;
-  spring(); expect(count()).toBeGreaterThan(all); expect(adventure.bag(ann).blue_silk ?? 0).toBe(before + 1);
+it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, also for whoever leaves, and leaves nothing of it behind', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).violet_silk ?? 0, before = has();
+  const stage = () => stagesOf(adventure).get('quiet')!, near = () => adventure.moveTo(ann, chest.x + 1, chest.z + 1), open = () => { near(); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
+  /** Somebody who beats whoever comes at once and can't fall. */
+  const hold = (seconds: number) => { for (let i = 0; i < seconds * 2; i++) { near(); w.run(500); stage().foesHere.forEach(beat); } };
+  go(adventure, ann, 'quiet', [0, -5.4]); w.run(300); expect(stage().foesHere).toHaveLength(1); stage().foesHere.forEach(beat); w.run(1000);
+  expect(count()).toBeGreaterThan(all); hold(20); open(); expect(has()).toBe(before);
+  // Away and back: the watchman is beaten, but the alarm begins again.
   adventure.moveTo(ann, FAR.x, FAR.z); w.run(300); expect(count()).toBe(all);
-  spring(); expect(stagesOf(adventure).get('quiet')!.foesHere.length).toBeGreaterThan(0); expect(adventure.bag(ann).blue_silk ?? 0).toBe(before + 1);
+  go(adventure, ann, 'quiet', [0, -5.4]); w.run(3000); expect(stage().foesHere.length).toBeGreaterThan(0); open(); expect(has()).toBe(before);
+  hold(95); open(); expect(has()).toBeGreaterThan(before);
+  const got = has(); adventure.moveTo(ann, FAR.x, FAR.z); w.run(300); expect(count()).toBe(all);
+  go(adventure, ann, 'quiet', [0, -5.4]); w.run(3000); expect(stage().foesHere).toHaveLength(0); open(); expect(has()).toBe(got);
 }, 120_000);
 
 it('has every camp within reach of the way that leads there, with no home of others in it', () => {

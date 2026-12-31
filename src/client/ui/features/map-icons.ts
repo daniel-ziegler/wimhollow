@@ -38,7 +38,12 @@ const POLE = 'M-6.5 -9.5H-4V9.5H-6.5Z', FLAG = 'M-4 -9Q1 -11 4 -8.4Q6.5 -6.6 9.5
 const PACK = 'M-7.5 -4Q-7.5 -6.5 -4.5 -6.5H4.5Q7.5 -6.5 7.5 -4V6Q7.5 9 4.5 9H-4.5Q-7.5 9 -7.5 6Z', ROLL = 'M-7 -10.5H7Q9 -10.5 9 -8.2Q9 -6 7 -6H-7Q-9 -6 -9 -8.2Q-9 -10.5 -7 -10.5Z';
 const COLUMNS = 'M-8 -4H-4V9H-8ZM4 0H8V9H4ZM-2 5H2V9H-2Z', LINTEL = 'M-10 -4Q-9.5 -9.5 -3 -9.5Q1.5 -9.5 2.4 -6L0.6 -4Z';
 const HULL = 'M-11 -2.5Q-8 0 0 0Q8 0 11 -2.5Q10.5 6.5 4 6.5H-4Q-10.5 6.5 -11 -2.5Z', PADDLE = 'M2.6 -10.5L4.6 -9.6L0.4 1H-1.8ZM1.6 -10.8Q3.6 -13 5.4 -11.6Q7 -10 5.6 -7.4L2.2 -8.6Z';
+const TRUNK = 'M-1.8 4H1.8L3 10H-3Z', ROUND = 'M-9.5 -1Q-11 -5.5 -6.5 -7Q-4.5 -11.5 0 -10.8Q4.5 -11.5 6.5 -7Q11 -5.5 9.5 -1Q10 4 5 4.6Q0 6.5 -5 4.6Q-10 4 -9.5 -1Z', PINE = 'M0 -12L4.5 -5.5H2.8L7 0.2H4.8L9 6H-9L-4.8 0.2H-7L-2.8 -5.5H-4.5Z';
+const PLATES = 'M-10 1.5Q-9 -3 -4.5 -2.4Q-6 -6.5 -4 -8Q0 -12 4 -8Q6 -6.5 4.5 -2.4Q9 -3 10 1.5Q5.5 5.2 0 3.6Q-5.5 5.2 -10 1.5Z';
 const ICONS = {
+  golden: icon(`${ROUND}${TRUNK}`, [TRUNK, '#8a5a34', 1], [ROUND, '#f5b93c', 1.2], ['M-6 -4.5Q-4 -8.8 0.5 -8.6Q-2.6 -6.6 -3 -3.6Q-4.6 -4.8 -6 -4.5Z', '#fff0a0']),
+  moon_tree: icon(`${PLATES}${TRUNK}`, [TRUNK, '#55608f', 1], [PLATES, '#a3bdf5', 1.2], ['M-2.8 -6.4Q0 -9.6 2.4 -7.4Q0 -7.2 -1 -4.8Z', '#f4faff']),
+  ember_pine: icon(`${PINE}${TRUNK}`, [TRUNK, '#6a3a38', 1], [PINE, '#f27c44', 1.2], ['M0 -9.6L2 -6H-1.6ZM-1 -3.8L1.4 -0.6H-4Z', '#ffd9a0']),
   wartlock: icon(`${HAT}${TOAD}`,
     [HAT, '#2f7f83', 1.2], [TOAD, '#8a65a0', 1.2], ['M-10 5.6Q0 9 10 5.6Q8 10.2 0 10.2Q-8 10.2 -10 5.6Z', '#e6d9ba'], [dot(0, -7, 1.7), '#ffdf86'],
     [dot(-4.6, 1.6, 2.7), '#fff8e4'], [dot(4.6, 1.6, 2.7), '#fff8e4'], [dot(-3.9, 2, 1.5), INK], [dot(3.9, 2, 1.5), INK], ['M-8 -1.6L-2 0.8M8 -1.6L2 0.8', null, 2]),
@@ -66,6 +71,8 @@ const ICONS = {
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
   // Not bought yet.
   waystone_off: icon(`${HORNS_OF}${GEM}`, [HORNS_OF, '#8d8794', 1.2], [GEM, '#5b5668', 1.1]),
+  // Where your Homeward Button takes you. Bases are red houses.
+  home: icon('M-10 0L0 -9.5L10 0H7V8.5H-7V0Z', ['M-7 -1H7V8.5H-7Z', '#fbf3dc', 1], ['M-10 0L0 -9.5L10 0Z', '#3fa99f', 1.2], ['M0 7.4Q-4.6 4.4 -4.2 2.3Q-3.4 0.6 -1.6 1.1Q-0.5 1.4 0 2.6Q0.5 1.4 1.6 1.1Q3.4 0.6 4.2 2.3Q4.6 4.4 0 7.4Z', '#3fa99f']),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
   soup: icon('M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', ['M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', '#57527f', 1.2], ['M-9.5 -2.5H9.5V-4.6H-9.5Z', '#948fbe', 1.2], ['M-6.5 -4.8Q0 -11.5 6.5 -4.8Z', '#c9785a', 1.2]),

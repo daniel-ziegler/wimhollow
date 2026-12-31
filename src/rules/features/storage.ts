@@ -89,7 +89,7 @@ export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boo
 /** Puts what didn't fit in someone's bag on the ground beside them, on a pile of the same that lies there already if there is one. */
 export function leave(adventure: Adventure, player: Player, items: Items) {
   for (const [item, count] of listItems(items)) {
-    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST);
+    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST && adventure.land.reaches(player, t));
     if (pile) { adventure.change(pile, { count: Number(pile.state.count) + count }); continue; }
     const spot = landing(adventure, player, player.x, player.z);
     adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
@@ -132,7 +132,27 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
   if (stored(chest) > before) warn(adventure, player, before);
 }
 
+/** Which chest each person has open, by their id. Not saved: a chest is shut unless someone is at it. */
+const lids = new WeakMap<Adventure, Map<number, number>>();
+const lidsOf = (adventure: Adventure) => { let open = lids.get(adventure); if (!open) lids.set(adventure, open = new Map()); return open; };
+const isUp = (adventure: Adventure, chest: number) => [...lidsOf(adventure).values()].includes(chest);
+const isNear = (chest: Thing, player: Player) => Math.hypot(chest.x - player.x, chest.z - player.z) <= USE_REACH + USE_SLACK;
+/** Someone opens a chest, or leaves theirs with null. Everyone sees its lid go up with the first and down with the last. */
+function hold(adventure: Adventure, player: number, chest: number | null) {
+  const open = lidsOf(adventure), had = open.get(player) ?? null;
+  if (had === chest) return;
+  const changes = [had, chest].filter(id => id !== null), were = changes.map(id => isUp(adventure, id));
+  if (chest === null) open.delete(player); else open.set(player, chest);
+  changes.forEach((id, i) => {
+    const thing = adventure.things.get(id);
+    if (thing && isUp(adventure, id) !== were[i]) for (const each of adventure.players.values()) adventure.show(each, thing);
+  });
+}
+
 export const storage: Feature = {
+  // `up` only goes to the browsers and is never saved.
+  seen: { storage_chest: (adventure, _player, { id, state }) => (isUp(adventure, id) ? { ...state, up: true } : state) },
+  left: (adventure, player) => hold(adventure, player.id, null),
   useItem: {
     storage_chest(adventure, player, { x, z }) {
       const spot = chestSpot(adventure.land, adventure.players.values(), x, z);
@@ -144,7 +164,10 @@ export const storage: Feature = {
     },
   },
   use: {
-    storage_chest: (adventure, player, chest) => adventure.news('storage', { open: chest.id } satisfies StorageNews as unknown as Note, player),
+    storage_chest(adventure, player, chest) {
+      hold(adventure, player.id, chest.id);
+      adventure.news('storage', { open: chest.id } satisfies StorageNews as unknown as Note, player);
+    },
     loot(adventure, player, pile) {
       const { item } = pile.state;
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
@@ -155,8 +178,12 @@ export const storage: Feature = {
   },
 
   step(adventure) {
+    for (const [id, open] of lidsOf(adventure)) {
+      const player = adventure.players.get(id), chest = adventure.things.get(open);
+      if (!player || !chest || !isNear(chest, player) || isDown(adventure, player)) hold(adventure, id, null);
+    }
     for (const loot of adventure.thingsOf('loot')) if (!loot.state.placed) for (const player of adventure.players.values()) {
-      if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP) continue;
+      if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP || !adventure.land.reaches(player, loot)) continue;
       const { item } = loot.state;
       if (!isItemId(item)) { adventure.remove(loot); break; }
       // It lies there for whoever has room.
@@ -166,10 +193,14 @@ export const storage: Feature = {
     }
   },
 
-  /** { put, count, from } puts some of an item in, { match } everything that the chest has some of, { take, count, bag } takes some out, with bag: true into the bag and not into a free slot of the bar, and { all } whatever fits. */
-  ask(adventure, player, { chest: id, put, take, count, bag, from, match, all }) {
+  /** { put, count, from } puts some of an item in, { match } everything that the chest has some of, { take, count, bag } takes some out, with bag: true into the bag and not into a free slot of the bar, { all } whatever fits, and { shut: true } says that they closed it. */
+  ask(adventure, player, { chest: id, put, take, count, bag, from, match, all, shut }) {
+    // They may have opened another one already.
+    if (shut === true) { if (lidsOf(adventure).get(player.id) === id) hold(adventure, player.id, null); return; }
     const chest = typeof id === 'number' ? adventure.things.get(id) : undefined;
-    if (chest?.kind !== 'storage_chest' || Math.hypot(chest.x - player.x, chest.z - player.z) > USE_REACH + USE_SLACK || isDown(adventure, player)) return;
+    if (chest?.kind !== 'storage_chest' || !isNear(chest, player) || !adventure.land.reaches(player, chest) || isDown(adventure, player)) return;
+    // Its window is still open for whoever walked off and came back.
+    hold(adventure, player.id, chest.id);
     if (match === true) { store(adventure, player, chest, matching(chest, adventure.bag(player), slotsOf(adventure, player).bar)); return; }
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);

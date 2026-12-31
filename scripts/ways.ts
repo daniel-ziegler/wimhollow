@@ -15,7 +15,7 @@ export function writeWays() {
   writeFileSync('src/client/ways-data.ts', `// Made by "npm run ways" (scripts/ways.ts). Don't change it by hand.\nimport type { WaysText } from './ways-ahead';\n\nexport const WAYS: WaysText = {\n${all.join('')}};\n`);
 }
 function waysOn(name: LandName): string[] {
-  const land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(), search = (from: Spot, to: Spot) => {
+  const land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(land.map), search = (from: Spot, to: Spot) => {
     const route = new Route(land, from, to);
     while (!route.found) route.search(1000);
     if (!route.arrives) throw new Error(`No way from ${text(from)} to ${text(to)}`);

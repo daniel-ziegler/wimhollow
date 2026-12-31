@@ -34,6 +34,9 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   // She gives up with a huff and a few words, and flies off.
   huff: ({ t, tone, hiss }) => { hiss(t, 0.3, 1500, 500, 0.4, 0.06); [620, 700, 560, 760, 540].forEach((f, i) => tone(t + 0.3 + i * 0.13, 0.11, f, f * (i % 2 ? 0.88 : 1.12), 0.14, 'triangle')); },
   wings: ({ t, tone, hiss }) => { for (let i = 0; i < 13; i++) hiss(t + i * 0.15, 0.11, 480, 1300, 0.42 * (1 - i / 15), 0.04); [523, 659, 784, 1047].forEach((f, i) => tone(t + 0.1 + i * 0.09, 0.22, f, f, 0.12, 'triangle')); },
+  // A lamp loses a piece, and a blow that enemies hold off.
+  chip: ({ t, p, tone, hiss }) => { hiss(t, 0.09, 3400, 900, 0.7, 0.002); tone(t, 0.13, 420 * p, 150, 0.7, 'triangle'); [1900, 1500, 2200].forEach((f, i) => tone(t + 0.07 + i * 0.05, 0.05, f * p, f * 0.8, 0.12, 'triangle')); },
+  held: ({ t, p, tone, hiss }) => { tone(t, 0.3, 720 * p, 690 * p, 0.3, 'triangle'); hiss(t, 0.06, 900, 500, 0.3, 0.003); },
   soft: ({ t, p, tone, hiss }) => { tone(t, 0.12, 260 * p, 110, 0.6, 'triangle'); hiss(t, 0.08, 1400, 500, 0.35, 0.003); },
 };
 /** The tones that make a big bell, and how loud each is. */

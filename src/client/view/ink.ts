@@ -32,6 +32,11 @@ export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea
   if (map) INK_VALUES.uMapBox.value.copy(map.box); else INK_VALUES.uMapBox.value.set(0, 0, 0, 0);
   shadow.visible = shadows.visible = risingShadows.visible = map !== null;
 }
+/** Where walls and doors are open around you and around Wim: the middle of each hole, and how wide it is (through-walls.ts). uFrom is the way to the camera, and uFoot how high the ground is there. Their stones below stay. */
+export const WALL_HOLES = { uHoles: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uFrom: { value: new THREE.Vector3(0, 1, 0) }, uFoot: { value: 0 } };
+/** How far inside the rim of a hole a point is, in tiles, for what stands in front of its middle. */
+const HOLED = /* glsl */`uniform vec4 uHoles[2]; uniform vec3 uFrom; uniform float uFoot;
+float holed(vec3 at) { float most = -1.; if (at.y - uFoot < .38) return most; for (int i = 0; i < 2; i++) if (uHoles[i].w > 0.) { vec3 d = at - uHoles[i].xyz; if (dot(d.xz, uFrom.xz) > 0.) most = max(most, uHoles[i].w - length(d - uFrom*dot(d, uFrom))); } return most; }`;
 /** Call for each picture: how many tiles one point of the screen covers. */
 export const setLine = (tilesPerPoint: number) => { INK_VALUES.uLine.value = tilesPerPoint * INK_LINE; };
 
@@ -125,7 +130,14 @@ vec3 stepped(vec3 n) { if (vDeep.r > 0.) { float t = dot(n, uToSun); t = mix(min
   float d = dot(n, uToSun), b = (.12 + .55*smoothstep(-.02, .06, d) + .33*smoothstep(.5, .6, d))*vSun;
   return inLight(vColor*mix(uShade*${per([0.46, 0.5, 0.68], LIGHT.shade)}*(.85 + .35*n.y), uSun*${per([1.2, 1.1, 0.92], LIGHT.sun)}, b), lightOn(vAt)); }`;
 export const inkFill = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`${STEPS}
-void main() { o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
+#ifdef HOLES
+${HOLED}
+#endif
+void main() {
+#ifdef HOLES
+  if (holed(vAt) > 0.) discard;
+#endif
+  o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
 /** For gems and flames: as bright in the shade as in the sun. */
 export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);
@@ -177,9 +189,17 @@ export const showLines = (shown: boolean) => { for (const paint of lines) paint.
  * Parts with tones of their own (soft.ts) get a line between their deep tone and their main one.
  * `soft` is the line of all creatures: finer than the world's, and only a shade darker than the part itself, except where `dark` marked it. */
 export const inkLine = (extra?: THREE.ShaderMaterialParameters, soft = false) => {
-  const paint = make(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge; out float vFine, vDark;
-void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; gl_Position = projectionMatrix*viewMatrix*w; }`,
-  /* glsl */`in vec3 vColor, vEdge; in float vFine, vDark; ${LINE_GLSL} void main() { if (vEdge.r > 0.) { o = vec4(screen(vEdge*uTint), 1.); return; } o = vec4(screen(${soft ? 'vColor*mix(.66, .34, vDark)' : 'mix(lineOf(uInk, vColor), vColor*.42, vFine)'}*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
+  const paint = make(/* glsl */`in vec3 color, aOut, aDeep; out vec3 vColor, vEdge, vAt; out float vFine, vDark;
+void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; float wide = min(1., length(aOut)); vFine = 1. - smoothstep(.6, .95, wide); vDark = step(1.5, length(aOut)); vColor = color; vEdge = aDeep.r > 0. ? mix(aDeep, color, mix(.12, .45, smoothstep(-.2, .7, dot(normalize(n + 1e-5), uToSun)))) : vec3(0.); if (aDeep.r > 0.) wide *= .8; vec4 w = place*vec4(position, 1.); w.xyz += n/max(length(n), 1e-4)*uLine*wide${soft ? '*mix(.62, 1.15, vDark)' : ''}; vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+  /* glsl */`in vec3 vColor, vEdge, vAt; in float vFine, vDark; ${LINE_GLSL}
+#ifdef HOLES
+${HOLED}
+#endif
+void main() {
+#ifdef HOLES
+  if (holed(vAt) > uLine) discard;
+#endif
+  if (vEdge.r > 0.) { o = vec4(screen(vEdge*uTint), 1.); return; } o = vec4(screen(${soft ? 'vColor*mix(.66, .34, vDark)' : 'mix(lineOf(uInk, vColor), vColor*.42, vFine)'}*uTint), 1.); }`, { side: THREE.BackSide, ...extra });
   lines.push(paint);
   return paint;
 };
@@ -241,6 +261,9 @@ const solid = marks(SOLID);
 /** For anything solid. */
 export const fill = inkFill(solid);
 export const line = inkLine(solid); const glow = inkGlow(solid);
+/** The same two for the walls and doors of a house, which open around whoever they hide. */
+const opening = <M extends THREE.ShaderMaterial>(paint: M) => { paint.uniforms = { ...INK_VALUES, ...WALL_HOLES }; return paint; };
+const wallFill = opening(inkFill({ ...solid, defines: { HOLES: '' } })), wallLine = opening(inkLine({ ...solid, defines: { HOLES: '' } }));
 
 /** What one picture shows, for leaving out copies that are off it. See `cullBatches`. */
 interface Frame { /** From a place in the world to the picture, whose edges are at -1 and 1. */ readonly toScreen: THREE.Matrix4; /** How many tiles it reaches from its middle, across and up. */ readonly across: number; readonly up: number; /** How far shadows fall for each tile of height. */ readonly shadeX: number; readonly shadeZ: number }
@@ -267,7 +290,7 @@ export class Batch {
   private measured = false;
   /** Which thing each copy is, if they are things. */
   private ids: readonly number[] = [];
-  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. */ private readonly bright: boolean | 'night' = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false) {}
+  constructor(readonly shape: THREE.BufferGeometry, /** 'night' shines only when it is dark. A paint of its own is for something solid that `fill` can't draw, such as bark. */ private readonly bright: boolean | 'night' | THREE.Material = false, /** Its ink line, for one with a line of its own. */ private readonly outline: THREE.Material = line, /** Whether it comes out of the ground or goes down into it. */ private readonly rises = false, /** Whether it opens around whoever it hides, as walls do. */ private readonly opens = false) {}
 
   /** ids: the numbers of the things that these are, in the same order, so that the one you can use gets its white line. */
   place(places: readonly THREE.Matrix4[], ids: readonly number[] = []) {
@@ -285,14 +308,15 @@ export class Batch {
   private grow(room: number) {
     for (const mesh of this.meshes) { this.group.remove(mesh); mesh.dispose(); }
     this.all = new Float32Array(room * 16); this.spots = new Float64Array(room * 4);
-    this.meshes = [this.bright === 'night' ? nightGlow : this.bright ? glow : fill, this.outline, this.rises ? risingShadows : shadows].map(paint => {
+    const own = this.bright instanceof THREE.Material ? this.bright : null;
+    this.meshes = [own ?? (this.bright === 'night' ? nightGlow : this.bright ? glow : this.opens ? wallFill : fill), this.opens ? wallLine : this.outline, this.rises ? risingShadows : shadows].map(paint => {
       const mesh = new THREE.InstancedMesh(this.shape, paint, room);
       mesh.frustumCulled = false; mesh.count = 0;
       this.group.add(mesh);
       return mesh;
     });
     for (const mesh of this.meshes) mesh.instanceMatrix = this.meshes[0]!.instanceMatrix;
-    this.meshes[0]!.castShadow = !this.bright;
+    this.meshes[0]!.castShadow = !this.bright || !!own;
   }
 
   private measure() {
@@ -337,3 +361,5 @@ export function cullBatches(scene: THREE.Scene, camera: THREE.OrthographicCamera
   scene.traverseVisible(o => { if (o instanceof Copies) { o.batch.cull(frame); each(o.batch); } else if (o instanceof THREE.InstancedMesh) many.push(o); });
   sendShown(many);
 }
+/** The two stages of `inkFill`, for a paint of one's own that adds to them. Take both, because what the second reads comes from the first. */
+export { FILL, STEPS };

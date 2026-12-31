@@ -6,13 +6,13 @@ import { listsKnown } from './ahead';
 import type { Deck } from './decks';
 import { stepDown, type Drop } from './divided-land';
 import { CHUNK, noise, type Wild } from './forest';
-import { GROUNDS, type At, type IsleId, type Strip } from './isles-land';
+import { GROUNDS, type At, type GameIsle, type Strip } from './isles-land';
 import type { Scenery, Solid, Tile, WorldMap } from './map';
 import { greatSolids } from './solid-rocks';
 
 type Point = readonly [x: number, z: number];
 export interface CampSite {
-  readonly id: IsleId; readonly x: number; readonly z: number;
+  readonly id: GameIsle; readonly x: number; readonly z: number;
   /** From its entrance to the closest way, on the land. */
   readonly joins: readonly Point[];
   /** The great horn that calls everyone here (features/rally.ts), beside the way in and out of sight of who lives there. */

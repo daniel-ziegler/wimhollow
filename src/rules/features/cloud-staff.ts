@@ -5,7 +5,7 @@ import type { Adventure } from '../adventure';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
-import { CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
+import { BROKEN, CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, zap, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVED, WAVES_OF_LIGHT } from './healing';
@@ -37,6 +37,7 @@ CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into) => {
     if (move === LAST) for (const heard of CAST) heard(adventure, player, dir);
   });
 };
+BROKEN.push((adventure, player) => { const all = waitingIn(adventure), left = all.filter(w => w.by !== player); waiting.set(adventure, left); return left.length < all.length; });
 /** Whether the light, which got from its middle as far as `to`, touches a body there. */
 function touches({ x, z, dir, big, nth }: Light, to: number, who: { x: number; z: number }, body: number) {
   const dx = who.x - x, dz = who.z - z;
@@ -63,7 +64,7 @@ function shine(adventure: Adventure, light: Light, to: number) {
     if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
-    zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true });
+    zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
   }
 }

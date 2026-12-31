@@ -6,7 +6,8 @@ import { INLAND, type Coast } from '../../../rules/coast';
 import type { SceneryKind, Tile, WorldMap } from '../../../rules/map';
 import { MIST, mistAt } from '../../../rules/features/mist';
 import { fromMountain, mountainOf, onMountain } from '../../../rules/mountain';
-import { fromMarket, marketOf, type MarketShape } from '../../../rules/market';
+import { fromMarket, marketOf } from '../../market-place';
+import type { MarketShape } from '../../../rules/market';
 import { mountainPath } from '../../../rules/mountain-path';
 import marketTrees from '../../view/market/trees-divided.json';
 import { waterIn, woodsOn } from '../../view/mountain/areas';
@@ -227,8 +228,18 @@ export class MapPicture {
   readonly fine: number;
   private readonly whole: HTMLCanvasElement;
 
-  /** Paints it in small parts, one for each time that it is asked to go on. */
-  static *slowly(map: WorldMap, pathed: boolean): Generator<void, MapPicture> { return new MapPicture(map, pathed, yield* paint(map, pathed)); }
+  /** Paints it in small parts, one for each time that it is asked to go on, and then shows these squares of it in the same way. */
+  static *slowly(map: WorldMap, pathed: boolean, seen: () => readonly number[]): Generator<void, MapPicture> {
+    const made = new MapPicture(map, pathed, yield* paint(map, pathed)), done = new Set<number>();
+    for (;;) {
+      yield;
+      // Asked again each time, because people walk on meanwhile.
+      const next = seen().filter(square => !done.has(square)).slice(0, 24);
+      if (!next.length) return made;
+      made.reveal(next);
+      for (const square of next) done.add(square);
+    }
+  }
   constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement) {
     if (!painted) { const painting = paint(map, pathed); let part = painting.next(); while (!part.done) part = painting.next(); painted = part.value; }
     this.fine = fineOf(map); this.whole = painted; this.start = -before(map);

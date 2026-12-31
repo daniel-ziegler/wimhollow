@@ -12,6 +12,11 @@ import { along } from './trail';
 export const CELL = 128;
 /** How high the first step of a camp on a hill is, in tiles. Each further one is a little higher. */
 const STEP_HIGH = 1.9;
+/** Rocks and bushes in turn along a line, for a cliff edge that faces away from the camera: nothing of its rock face shows there, so something else has to say that people can't go on. */
+const edged = (line: readonly At[], apart = 1.5): (readonly [right: number, up: number, kind: SceneryKind, size: number])[] => line.slice(1).flatMap(([r, u], i) => {
+  const [a, b] = line[i]!, parts = Math.max(1, Math.round(Math.sqrt((r - a) * (r - a) + (u - b) * (u - b)) / apart));
+  return Array.from({ length: parts }, (_, n) => [a + (r - a) * n / parts, b + (u - b) * n / parts, (i + n) % 2 ? 'bush' : 'rock', [1.25, 1, 0.95, 1][(i + n) % 4]!] as const);
+});
 const ROW = 4, SIZE = CELL * ROW;
 /** So many tiles to the right on the screen, and so many up. */
 export type At = readonly [right: number, up: number];
@@ -50,8 +55,10 @@ interface Ground {
   /** What grows or lies there. The camp puts up the mushrooms, because only the Mushroom Hollow itself has them as scenery. */
   readonly stands: readonly (readonly [right: number, up: number, kind: SceneryKind, size?: number])[];
 }
-export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town'] as const;
+export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
+/** Those that the land of the game may have. The others are only in the lab so far. */
+export type GameIsle = Exclude<IsleId, 'shields' | 'well' | 'brothers' | 'beds'>;
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in IsleId]: Ground } = {
@@ -67,17 +74,23 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
       [[12.3, -3.2], [6, -2.2], [0, -1.8], [-6, -2.3], [-12.3, -3.4]], [[11.5, 8.8], [5.4, 10.2], [0, 10.8], [-5.4, 10.4], [-11.5, 9]]],
     stands: [[-9.6, -4.6, 'rock', 1.2], [9.8, -4.5, 'rock', 1.3], [-9.4, 7.6, 'rock', 1.3], [9.5, 7.5, 'rock', 1.2], [8.8, 0.6, 'bush'], [-7.4, 20.4, 'bush'], [7.4, 18, 'bush'], [-8.4, 12.6, 'rock', 0.8],
       // At the foot of the cliff, where pieces of it have come down.
-      [5.4, -31.6, 'rock', 1.5], [7.6, -31.8, 'rock', 0.9], [-12.4, -28.6, 'rock', 1.4], [-2.4, -31.4, 'rock', 0.8], [11, -29.4, 'bush'], [9.6, -22.6, 'rock', 1]],
+      [5.4, -31.6, 'rock', 1.5], [7.6, -31.8, 'rock', 0.9], [-12.4, -28.6, 'rock', 1.4], [-2.4, -31.4, 'rock', 0.8], [11, -29.4, 'bush'], [9.6, -22.6, 'rock', 1],
+      // At both ends of the ledge and behind the leader's place, where the edge can't be seen.
+      [-12.9, -21.7, 'rock', 0.9], [-13.2, -20.3, 'rock', 1.3], [-13.2, -18.8, 'rock', 1.5], [-12.6, -17.4, 'rock', 1.2], [13.2, -18.7, 'rock', 1.4], [12.7, -17.4, 'rock', 1.2],
+      ...edged([[10.1, 12.6], [8.6, 20.8], [5.3, 24.2], [0, 25.4], [-5.3, 24.2], [-8.6, 20.8], [-10.4, 12.6]])],
   },
   lamps: {
-    begins: [0, -25],
-    // Where they land, a ledge of rock at the left, an island at the right, a dark hollow far up, and the leader's hill between them. Narrow ways join them, so that one can go round.
-    ground: [[0, -25, 0, -20, 4.8], [0, -14, 0, -12, 7.2], [-6, -13, -15, -13, 3.8], [-18, -5, -17.4, -2, 6.6], [-16.6, 2, -14.6, 8, 2.4], [-14, 13, -13, 14, 6.6], [-9, 11, -5, 9, 2.4], [5, -12, 15, -10, 1.9], [19, -9, 20, -7, 6.4], [18, -4, 8, 5, 1.9], [0.2, 1.6, 0.4, 8, 8]],
-    paths: [[[0, -28], [0, -12], [0, 5], [-1.6, 6.2], [1.6, 6.2], [1.6, 8.6], [-1.6, 8.6]], [[0, -13], [-9, -13.4], [-16, -12.6], [-16.4, -4], [-15, 5], [-13.5, 13], [-6, 9.6], [0, 6]], [[0, -12.4], [14, -10.3], [19, -8], [16.6, -3], [9, 4], [0, 5]]],
-    stairs: ['stairstones', 'stairlogs'],
-    rims: [[[-11.4, -7.4], [-14.6, -8.1], [-19.6, -8.2], [-22.8, -7.6]], [[7.4, -3.6], [3.6, -4.1], [-3.6, -4.1], [-7.4, -3.6]]],
-    darkness: [-14, 14, 8],
-    stands: [[-22, -2.4, 'rock', 1.2], [-13, -5.6, 'rock', 1.1], [-21, -9.8, 'rock', 0.9], [-17.6, 17, 'mushroom', 1.2], [-9.4, 17, 'mushroom', 1.1], [-18.6, 11.6, 'mushroom'], [-10.4, 10.4, 'mushroom', 0.8], [24, -4.6, 'bush'], [-6.6, -9.6, 'bush'], [6.6, -7.6, 'rock', 1.1], [-5.8, 3, 'rock', 1.1], [7.4, 9.6, 'bush']],
+    begins: [0, -23],
+    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a lamp, and from there a neck of land to the hill.
+    // The dark hollow lies behind the left ledge.
+    ground: [[0, -24, 0, -19, 4.8], [0, -12.6, 0, -11.4, 6.8], [-6, -11.6, -14.4, -10.8, 4], [6, -11.6, 14.4, -10.8, 4], [0, 0.4, 0, 4.4, 8], [-14.8, -2.6, -14.8, 0.6, 5.2], [14.8, -2.6, 14.8, 0.6, 5.2], [-9.6, 4, -7, 4, 2.3], [9.6, 4, 7, 4, 2.3], [-14.4, 5, -14, 7, 2.8], [-14, 11.2, -13.4, 11.6, 5.4], [-8.6, 10.6, -6, 9.4, 2]],
+    ponds: [[-8.7, -5.4, -8.6, -1.2, 1.3], [8.7, -5.4, 8.6, -1.2, 1.3]],
+    paths: [[[0, -27], [0, -13.4], [0, -11.4]], [[0, -12.4], [-8, -11.6], [-14, -10.8], [-14.8, -7], [-14.8, -2], [-13.4, 2.6], [-9, 4], [-3, 2.4], [0, 1.8]], [[0, -12.4], [8, -11.6], [14, -10.8], [14.8, -7], [14.8, -2], [13.4, 2.6], [9, 4], [3, 2.4], [0, 1.8]], [[-13.8, 3], [-14, 9.6]], [[-12, 10.6], [-8, 10.2], [-4, 6], [-1, 3]]],
+    stairs: ['stairlogs', 'stairlogs', 'stairstones'], highs: [STEP_HIGH, 2.6, STEP_HIGH],
+    rims: [[[19.8, -5.8], [14.8, -6.4], [10, -6]], [[7, -5], [3.6, -5.5], [-3.6, -5.5], [-7, -5]], [[-10, -6], [-14.8, -6.4], [-19.8, -5.8]]],
+    darkness: [-13.8, 11.4, 6.4],
+    bare: [[-7, -4, 7, -4, 2], [-10, -8.4, 10, -8.4, 3]],
+    stands: [[-18.6, -1.4, 'rock', 1.2], [-11, -2.4, 'rock', 1.1], [-19, 2, 'bush'], [-17, 14.6, 'mushroom', 1.2], [-10.6, 14.8, 'mushroom', 1.1], [-18, 9.4, 'mushroom'], [-10.8, 7.6, 'mushroom', 0.8], [18.8, 2.4, 'bush'], [11, -2.6, 'rock', 1.1], [-5.4, -15.2, 'bush'], [5.6, -15, 'rock', 1.1], [-6.8, 7, 'rock', 1.1], [6.8, 7, 'bush'], [-6.6, -1.6, 'rock', 0.9], [6.6, -1.6, 'rock', 0.9]],
   },
   quiet: {
     begins: [0, -25], bare: [[-9, -15.8, 9, -15.8, 2.4]], ground: [[0, -25, 0, -20, 5], [0, -9.4, 0, -6, 9.8], [-10, -4, -13, -3.4, 5.2], [10, -4, 13, -3.4, 5.2], [0, 6, 0, 13, 8.8]],
@@ -112,13 +125,13 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
       // The way in, between two of them.
       [-6, -18.6, 1, 3.4], [6.2, -18.4, 3, 3.6], [-3.9, -20.6, 8, 1.7], [4.4, -20.8, 11, 1.8],
       // Around the waterhole.
-      [-11.4, -11.6, 4, 3.6], [11.6, -12, 0, 3.8], [-11.8, -7.4, 9, 2.4], [12, -7.6, 5, 2.6], [2.9, -7, 8, 1.3],
+      [-11.4, -11.6, 4, 3.6], [-14, -11.7, 7, 2.5], [11.6, -12, 0, 3.8], [-11.8, -7.4, 9, 2.4], [12, -7.6, 5, 2.6], [2.9, -7, 8, 1.3],
       // The left ledge, with slabs to lie on.
-      [-17.4, 0, 6, 3.4], [-17, 6.6, 10, 3.8], [-12.2, 5.4, 2, 3], [-13.2, 0.8, 11, 1.9], [-12.6, 10.4, 3, 3.2],
+      [-17.4, 0, 6, 3.4], [-17, 6.6, 10, 3.8], [-12.2, 5.4, 2, 3], [-13.2, 0.8, 11, 1.9], [-12.6, 10.4, 3, 3.2], [-11.2, 8, 5, 1.7],
       // The right one.
       [17.4, 0.4, 7, 3.6], [17.2, 6.8, 0, 3.8], [13.6, 9.4, 4, 3], [13.8, 1.2, 8, 1.6],
       // Around the cave.
-      [-9.8, 15.4, 9, 3.4], [-9, 20.6, 6, 4.2], [9.8, 15.2, 5, 3.6], [9, 20.8, 4, 4.4], [-4.6, 24, 0, 4.6], [4.8, 24.2, 3, 4.4], [-5.6, 17.6, 2, 2.6]],
+      [-9.8, 15.4, 9, 3.4], [-9, 20.6, 6, 4.2], [9.8, 15.2, 5, 3.6], [9, 20.8, 4, 4.4], [-4.6, 24, 0, 4.6], [4.8, 24.2, 3, 4.4], [-5.6, 17.6, 2, 2.6], [-12.4, 14.2, 7, 2.4], [-8.4, 17.6, 0, 1.6], [0.8, 24.4, 5, 2]],
     stands: [[-7.6, -14.4, 'rock', 1], [8, -14.8, 'rock', 0.9], [-3.4, -4.8, 'rock', 1.3], [3.4, -4.8, 'rock', 1.2], [-14.6, -8.4, 'bush'], [14.8, -9, 'bush'], [6.6, 13.4, 'rock', 0.8]],
   },
   court: {
@@ -134,8 +147,8 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     // A nook under a rock face.
     begins: [0, -17], woods: 3.4, ground: [[0, -17, 0, -12, 5.6], [0, 0, 0, 3, 12]],
     paths: [[[0, -22], [0, -9], [1, -3]]], dust: [[-0.6, -1.4, 1.4, -1, 2.4]],
-    rims: [[[11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8]]], highs: [2.6],
-    greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2]],
+    rims: [[[14.4, -0.4], [11.5, 0.8], [9.4, 6], [5, 8.8], [0, 9.6], [-5, 8.8], [-9.4, 6], [-11.5, 0.8], [-14.4, -0.4]]], highs: [2.6],
+    greats: [[-7.4, -6.8, 5, 2.6], [7.6, -7, 3, 2.8], [-9.6, -2.4, 9, 2.2], [-12.4, 0.3, 2, 2], [12.4, 0.3, 6, 2], [-11.8, -4.4, 6, 2.2], [11.9, -4.2, 2, 2.2]],
     stands: [[-4.8, -9.6, 'bush'], [5.2, -9.8, 'bush'], [9.4, -2.6, 'rock', 1.2]],
   },
   pier: {
@@ -154,7 +167,7 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     begins: [0, -20], rocky: true, ground: [[0, -20, 0, -14, 5.4], [0, -5, 0, -3, 10.4], [0, 5, 0, 6, 10]],
     paths: [[[0, -24], [0, -12], [-3.4, -7], [-3.4, 2], [0, 6]]], dust: [[-0.4, 6, 0.8, 7, 2.6]],
     stairs: ['ramp'], rims: [[[10.6, 1.6], [6, 0], [0, -0.7], [-5, -0.4], [-10.4, 1.4]]], highs: [STEP_HIGH],
-    greats: [[-5.8, -11.4, 1, 2.8], [6, -11, 7, 3], [-9.8, -6, 0, 3.2], [10, -5.6, 6, 3], [-8.6, 8, 10, 3.4], [8.8, 7.6, 4, 3.4], [-4.6, 12, 3, 3.6], [4.4, 12.4, 0, 3.8], [0, 13.4, 9, 3.2], [5.4, 5.6, 2, 2.2]],
+    greats: [[-5.8, -11.4, 1, 2.8], [6, -11, 7, 3], [-9.8, -6, 0, 3.2], [10, -5.6, 6, 3], [-8.6, 8, 10, 3.4], [8.8, 7.6, 4, 3.4], [-4.6, 12, 3, 3.6], [4.4, 12.4, 0, 3.8], [0, 13.4, 9, 3.2], [5.4, 5.6, 2, 2.2], [7.4, 11.6, 8, 2]],
     stands: [[4.4, -13, 'rock', 1], [-4, -14, 'rock', 0.8]],
   },
   // ---- a large one: three times as much ground, with several ways ----
@@ -170,10 +183,40 @@ export const GROUNDS: { readonly [I in IsleId]: Ground } = {
     greats: [[33.6, -24, 5, 2.8], [-34, -16, 3, 2.8], [-36, 13, 9, 3], [36.4, 13.4, 1, 3], [-12, 33.6, 6, 2.8], [12.4, 34.4, 4, 2.8]],
     stands: [[-26, -50.4, 'bush'], [-14.6, -40, 'rock', 1.2], [-33.6, -9, 'bush'], [33, -8, 'bush'], [-10, -13, 'bush'], [10, -13.2, 'rock', 1.1], [-14, 15.4, 'bush'], [14, 15.6, 'bush'], [-8.6, 22.6, 'bush'], [8.8, 22.8, 'bush'], [-12.6, 6.6, 'rock', 1.1], [12.4, 6.4, 'bush'], [-34, 7.6, 'bush'], [34, 5.4, 'rock', 1.2], [-15.6, -12.6, 'rock', 1], [17.4, -5.6, 'bush'], [-31.8, -5, 'rock', 1.1], [31.6, -4.6, 'bush']],
   },
+  // ---- each about one thing, see features/isles/ideas.ts ----
+  shields: {
+    // A gap between rocks, and a narrow way around it on each side.
+    begins: [0, -26], rocky: true, ground: [[0, -27, 0, -18, 5.4], [0, -9, 0, -3, 12.4], [0, 6, 0, 10, 10.6]],
+    paths: [[[0, -30], [0, 8]], [[0, -16], [-6, -13.6], [-9.4, -8], [-9.4, -1], [-4, 3.4]], [[0, -16], [6, -13.6], [9.4, -8], [9.4, -1], [4, 3.4]]], dust: [[-1, 6, 1, 7, 3]],
+    greats: [[-5.2, -10.2, 5, 2.4], [-5.6, -6.4, 9, 2.6], [-5.2, -2.6, 3, 2.3], [5.2, -10, 7, 2.5], [5.6, -6.2, 2, 2.6], [5.2, -2.4, 8, 2.3], [-13.4, -10, 1, 3.2], [-13.8, -3.4, 4, 3.4], [-4.4, -8.4, 1, 2], [4.5, -4.2, 6, 2], [-4.5, -4.4, 0, 2.1], [4.4, -8, 3, 2], [13.4, -9.4, 3, 3.3], [13.8, -2.8, 0, 3.4], [-10.6, 6.6, 6, 3], [10.8, 7, 10, 3.2], [-8, 13.6, 2, 3.4], [8.4, 14, 5, 3.4], [-3, 17, 9, 3.4], [3.4, 17.2, 4, 3.6], [-6.4, -20.6, 7, 2.4], [6.6, -21, 1, 2.6]],
+    stands: [[-4.6, -14.6, 'rock', 0.8], [4.8, -14.4, 'rock', 0.9]],
+  },
+  well: {
+    begins: [-1, -26], ground: [[-2, -27, 1, -22, 5.6], [0, 0, 0, 0.4, 7.4], [-18, 1.6, -16.6, 2.4, 5], [16.4, -2.4, 18, -1.4, 4.8], [0.6, 18, 3, 18.4, 5]],
+    boards: [[0, -17.6, 0, -6.6], [-13, 1.8, -6.6, 0.8], [12.8, -1.8, 6.6, -0.8], [1.6, 14.2, 0.8, 6.8]],
+    paths: [[[-1, -30], [0, -17.6]], [[-17, 2], [-12.6, 1.8]], [[17, -2], [12.4, -1.8]], [[1.8, 18], [1.6, 13.8]]], dust: [[0, 0, 0, 0.6, 5.4]], bare: [[0, -20, 0, -17, 5], [-14, 1, -13, 2, 3]],
+    stands: [[-6, -25.6, 'bush'], [5, -26, 'bush'], [-21, 4.4, 'bush'], [20.8, 1, 'bush'], [7, 20, 'bush'], [-3.4, 18.4, 'rock', 1], [6.2, -4, 'rock', 0.9], [-20.4, 1, 'rock', 0.9]],
+  },
+  brothers: {
+    // Two rocks in the water with a bridge between them, below a third one with the chest.
+    begins: [0, -27], rocky: true, ground: [[0, -28, 0, -19, 5.4], [0, -11, 0, -10, 8.6], [-5, -6, -12, 1, 4.4], [5, -6, 12, 1, 4.4], [-14, 4, -14, 6.4, 8], [14, 4, 14, 6, 8], [-12, 11, -4, 15.6, 3.8], [12, 11, 4, 15.6, 3.8], [0, 16, 0, 17, 5.6]],
+    boards: [[-7.4, 4.8, 7.4, 4.4]],
+    stairs: ['ramp', 'ramp'], rims: [[[-6.4, -0.8], [-9, -1], [-12, -1.2], [-16, -0.8], [-23, 1.6]], [[23, 1.4], [16, -1], [12, -1.4], [9, -1.2], [6.4, -1]]],
+    paths: [[[0, -31], [0, -10], [-6, -5], [-12, 1], [-14, 6], [-10, 11.6], [0, 16]], [[0, -10], [6, -5], [12, 1], [14, 6], [10, 11.6], [0, 16]], [[-14, 5], [-7, 4.8]], [[14, 5], [7, 4.4]]], dust: [[-14, 5, -14, 6, 3.4], [14, 5, 14, 5.6, 3.4]],
+    greats: [[-21.6, 1.8, 1, 3.4], [-20.8, 8.6, 5, 3.6], [-17, 13, 9, 3.2], [20.6, 2, 4, 3.4], [20.8, 8.2, 0, 3.6], [17, 12.8, 7, 3.2], [-8.8, -11.4, 3, 3], [8.8, -11, 8, 3], [-4.4, 20.6, 6, 3.2], [4.6, 20.8, 2, 3.4], [0, 22, 10, 3.2], [-6, -21, 4, 2.4], [6.2, -21.6, 9, 2.6]],
+    stands: [[-3.6, -17, 'rock', 0.9], [-17.6, -1.6, 'rock', 1.1], [17.8, -2, 'rock', 1.1]],
+  },
+  beds: {
+    begins: [2, -26], ground: [[2, -27, 2, -20, 5.2], [0, -10, 2, -9.6, 11.4], [0, 4, 0, 6, 12.6], [0, 17, 0, 19, 10.4]], ponds: [[8.8, -4.6, 9, -4.4, 1.5], [-10, 7, -10, 7.4, 1.5], [-7.6, 20.4, -7.4, 20.8, 1.5]],
+    paths: [[[2, -30], [2, -18], [-2, -12], [-6, -6], [-6, 1], [0, 3], [5, 6], [6, 13], [2, 16], [0, 21]]], stairs: ['stairlogs', 'stairlogs'],
+    rims: [[[13, 0.4], [8, -1.6], [2, -2.4], [-2, -2.6], [-6, -2.8], [-10, -2.4], [-14, -0.6]], [[13, 12.6], [9, 10.6], [6, 10], [2, 9.8], [-2, 10.4], [-7, 11.8], [-13, 14]]],
+    dust: [[4, -11, 6.6, -9.4, 2.6], [-6.4, 5.4, -4.4, 7.4, 2.8], [-1.6, 17, 1.8, 18, 3]],
+    stands: [[-4.4, -21.6, 'bush'], [8.6, -14.8, 'bush'], [-10.4, -11, 'bush'], [11, -5.6, 'rock', 1], [10.4, 3.4, 'bush'], [-11.4, 2, 'rock', 1.1], [9.4, 17, 'bush'], [-9, 17.4, 'bush']],
+  },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
-const SQUARES: readonly IsleId[] = ['terraces', 'lamps', 'quiet', 'supper', 'court', 'watch', 'den', 'pier', 'harbour', 'town', 'lair', 'ring'];
+const SQUARES: readonly IsleId[] = ['terraces', 'lamps', 'quiet', 'supper', 'court', 'watch', 'den', 'pier', 'harbour', 'town', 'lair', 'ring', 'shields', 'well', 'brothers', 'beds'];
 export const middleOf = (id: IsleId) => { const i = SQUARES.indexOf(id); return { x: (i % ROW + 0.5) * CELL, z: (Math.floor(i / ROW) + 0.5) * CELL }; };
 /** A spot of an island by how it looks on the screen. */
 export const onIsle = (id: IsleId, [right, up]: At) => { const { x, z } = middleOf(id); return { x: x + 0.743 * right - 0.669 * up, z: z - 0.669 * right - 0.743 * up }; };
@@ -185,6 +228,8 @@ export const isleAt = (x: number, z: number): IsleId | null => (x < 0 || z < 0 |
 export const deckMiddle = (id: IsleId): At => { const all = GROUNDS[id].boards ?? [], mid = (some: readonly number[]) => (Math.min(...some) + Math.max(...some)) / 2; return [mid(all.flatMap(b => [b[0], b[2]])), mid(all.flatMap(b => [b[1], b[3]]))]; };
 /** How far up the screen a place of an island is. */
 export const upOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[1];
+/** How far to the right of its middle that is. */
+export const sideOf = (id: IsleId, { x, z }: { x: number; z: number }) => localOf(id, x, z)[0];
 const localOf = (id: IsleId, x: number, z: number): At => { const m = middleOf(id), dx = x - m.x, dz = z - m.z; return [0.743 * dx - 0.669 * dz, -0.669 * dx - 0.743 * dz]; };
 
 export function away(r: number, u: number, a: At, b: At) {
@@ -214,9 +259,12 @@ export function islesLand(): WorldMap {
     const [r, u] = localOf(id, x, z);
     return Math.max(0, Math.min(1, (darkness[2] - Math.hypot(r - darkness[0], u - darkness[1])) / 1.5));
   };
-  /** Whether somebody stands on planks there. */
-  const onBoards = (x: number, z: number) => { const id = isleAt(x, z), boards = id && GROUNDS[id].boards; if (!boards) return false; const [r, u] = localOf(id, x, z); return boards.some(b => away(r, u, [b[0], b[1]], [b[2], b[3]]) < 1.15); };
-  const decks = ISLE_IDS.flatMap(id => (GROUNDS[id].boards ?? []).flatMap(([a, b, r, u]) => { const parts = Math.ceil(Math.hypot(r - a, u - b) / 0.9); return Array.from({ length: parts + 1 }, (_, n): Deck => ({ ...onIsle(id, [a + (r - a) * n / parts, b + (u - b) * n / parts]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); }));
+  /** Whether somebody stands on planks there. Past the end of one there is only something where it goes on, on land or on another one. */
+  const onBoards = (x: number, z: number) => { const id = isleAt(x, z), boards = id && GROUNDS[id].boards; if (!boards) return false; const [r, u] = localOf(id, x, z); const near = boards.filter(b => away(r, u, [b[0], b[1]], [b[2], b[3]]) < 1.15), past = ([a, b, c, d]: (typeof boards)[number]) => { const t = ((r - a) * (c - a) + (u - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2); return t < 0 || t > 1; };
+    return near.length > 1 || near.some(b => !past(b)) || (near.length > 0 && shore(x, z) > -1.6); };
+  /** So far from the ends of the planks, or the foam around these shows past them. */
+  const DECK_IN = 1.3;
+  const decks = ISLE_IDS.flatMap(id => (GROUNDS[id].boards ?? []).flatMap(([a, b, r, u]) => { const long = Math.hypot(r - a, u - b), parts = Math.ceil((long - 2 * DECK_IN) / 0.9), at = (n: number) => (DECK_IN + (long - 2 * DECK_IN) * n / parts) / long; return Array.from({ length: parts + 1 }, (_, n): Deck => ({ ...onIsle(id, [a + (r - a) * at(n), b + (u - b) * at(n)]), cos: 1, sin: 0, long: 0, wide: 1.9, high: 0.2 })); }));
   const tiles = Array.from({ length: SIZE * SIZE }, (_, i): Tile => { const x = (i % SIZE) + 0.5, z = Math.floor(i / SIZE) + 0.5; return shore(x, z) < -0.1 && !onBoards(x, z) ? 'water' : 'grass'; });
   /** Each rim, as far as there is land above and below it. */
   const rimsOf = (id: IsleId) => (GROUNDS[id].rims ?? []).map(rim => {

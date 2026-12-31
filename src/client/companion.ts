@@ -15,9 +15,10 @@ import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId,
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
-import { goalsLeft, isFree, nextFor, type Next, type Stop } from './goals';
+import { goalsLeft, isFree, nextFor, TRADER, type Next, type Stop } from './goals';
 import { goesBack, toMarket } from './market';
-import { beginMemory } from './memory';
+import { isAroundTrader } from '../rules/features/meet-trader';
+import { beginMemory, waitsToRemember } from './memory';
 import { revivedFor } from './revive';
 import { isOver, Route, strolls } from './route';
 import { waysAhead } from './ways-ahead';
@@ -45,7 +46,7 @@ const PACE = {
   /** So long after your first rain began it says something about it, in milliseconds. */
   rained: 4000,
   /** On the longer first trail: so long it stays beside you before it leads the way to what comes next, in milliseconds, unless you come this close to that yourself, in tiles. Becca asked for about 20 seconds. With words about it, it sets off at once (`leadsIn`). While you gather things and there is no place to go, it says something about that only after `mutters`. */
-  patience: 20_000, /** The same up to the light in the market, right after its question about the memory. Becca asked for it to be faster there. */ keen: 7000, mutters: 45_000, joins: 4,
+  patience: 20_000, /** The same up to the light in the market, right after its question about the memory. Becca asked for it to be faster there. Also on the way back to Ondalo, for whoever walked away. */ keen: 7000, mutters: 45_000, joins: 4,
   /** Where nobody gets there at the moment, it looks for a way again once you have gone this far, in tiles. */
   looksAgain: 8,
   /** On the way there it gets at most this far ahead of you, in tiles, so that you still see it. Then it waits right there until you are this close again. The same on an upright screen. */
@@ -90,8 +91,12 @@ const PACE = {
   settles: 17_000,
   /** The same after a tree of yours is down, before it speaks of the old ruins and sets off. Becca asked for at least 10 seconds. */
   chopped: 10_000,
+  /** So long after you took the light it says that the mountain mist is in the north, in milliseconds, unless you are this close to it, in tiles. Becca asked for two minutes. */
+  north: 120_000, sees: 16,
   /** While it leads and is at least this far from you, in tiles, it calls you after a few seconds (`CALLS` in wim-voice.ts). It has gone on to a new spot once it is so far from the last one. */
   calls: 1.5, moved: 1.5,
+  /** Whoever got away from it in a fight, or up to so long after one, in milliseconds, didn't mean to go another way. So it leads on, instead of giving them `patience` again. */
+  fought: 10_000,
   /** With an angry enemy this near it keeps behind you. */
   angry: 6,
 } as const;
@@ -114,6 +119,8 @@ export class Companion {
   private unseen = 0; private fetches = false; private coming = 0;
   /** Where it hovers beside a place, if that isn't right where it wanted to: nobody could stand there. */ private post: Spot | null = null;
   private leads = false;
+  /** When you were last in a fight, or down. */
+  private foughtAt = -Infinity;
   words: WimSays | null = null;
   /** How far its movement takes it from where it is right now, in tiles. Its words go along with `x` and `z`, but not around the loop. */
   readonly drift = { x: 0, z: 0, across: 0, up: 0 };
@@ -280,6 +287,24 @@ export class Companion {
     return true;
   }
 
+  /** Says something about the first rare tree that got away from you. True once it has. */
+  sighs(quiet: boolean): boolean {
+    const me = this.game.me?.shown;
+    if (!me || quiet || !this.here || this.words || this.isDanger(me)) return false;
+    this.chirp('tree.away');
+    return true;
+  }
+
+  private toMist = 0;
+  /** Call for each picture until it has said where the mountain mist is. True once it has: two minutes after you took the light, in a quiet moment, and not right in front of the mist. Then it sets off there. */
+  pointsNorth(elapsedMs: number, quiet: boolean): boolean {
+    const { game } = this, me = game.me?.shown;
+    if (!mistOf(game).carries) { this.toMist = 0; return false; }
+    this.toMist += Math.min(elapsedMs, 100);
+    if (this.toMist < PACE.north || !me || quiet || !this.free || apart(mountainOf(game.land.map).beforeVeil, me) < PACE.sees) return false;
+    return this.leadsIn('mist.north');
+  }
+
   /** What it has said before a hard place already, as the rules keep it. null: they haven't said. */
   warned: Set<string> | null = null; private warnedAt = -Infinity;
   /** When you were last in each area with stones, and the one that you have just come to. */
@@ -345,7 +370,9 @@ export class Companion {
   telling = false;
   /** It flies here and waits for you, however far you go. See ui/features/memory.ts. */
   awaits: { x: number; y: number; z: number } | null = null;
-  /** Whether you can see it and talk to it. */
+  /** You are on ground of its own, the ruined market or the mountain. Tobias wants nobody to talk to it there until they are back: it stays with you, leads you and says what belongs to the story there, and keeps the rest for later. Only its memory of the market still waits for you to talk to it. */
+  get keepsQuiet() { const { land, position: { x, z } } = this.game; return land.beyond(x, z) && !waitsToRemember(this.game); }
+  /** Whether you can see it. */
   get here() { return this.clear > 0.5; }
 
   /** Call for each picture. asleep: you haven't woken up yet. quiet: something covers the screen that has to be read or solved first. */
@@ -356,6 +383,7 @@ export class Companion {
     if (this.clear === 0 && !hides) this.place(this.beside(me));
     this.clear = Math.max(0, Math.min(1, this.clear + (hides ? -dt * 3 : dt * 1.2)));
     if (hides || this.telling || this.awaits || this.holds) this.swings = null;
+    if (hides || this.isDanger(me)) this.foughtAt = performance.now();
     if (hides) { this.words = null; this.hails = false; }
     if (this.hails && this.here) { this.hails = false; this.hailed = performance.now(); this.call = { kind: 'hello', take: this.hellos++, at: this.hailed }; }
     // While something covers the screen it stays where it is headed, so that you see it fly off afterwards.
@@ -372,6 +400,7 @@ export class Companion {
       if (!this.telling && !this.swings && apart(this.at, me) > (this.brief ? PACE.hushesBrief : PACE.hushes)) this.hush();
     } else if (!quiet && !hides && !this.telling && this.here) this.greets(me);
     const stays = quiet || this.isDanger(me);
+    this.callsBack(me, stays || hides);
     this.swingsOn(quiet ? 0 : dt, stays);
     const { awaits } = this;
     if (awaits) {
@@ -382,10 +411,22 @@ export class Companion {
       return;
     }
     this.follow(me, dt, stays);
-    this.beckons(me, ms, stays || hides);
+    // Whoever is still on Ondalo's beach sees where to go, and isn't called.
+    this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
     if (holds) { const share = 1 - Math.exp(-dt * 5); this.at.x += (holds.x - this.at.x) * share; this.at.z += (holds.z - this.at.z) * share; this.at.y += (holds.y - this.at.y) * share; this.going.x = this.going.z = 0; return; }
     this.at.y += (1.15 + 0.09 * Math.sin(time * 2.3) + 0.03 * Math.sin(time * 5.1 + 1) - this.at.y) * (1 - Math.exp(-dt * (this.telling ? PACE.calm : 7)));
+  }
+
+  /** You have left Ondalo's beach without the first talk. */
+  private strayed = false;
+  /** Then it comes to you, says so, and leads you back. Each of its rows comes once, some minutes apart, and after that it leads without words. */
+  private callsBack(me: Spot, stays: boolean) {
+    const { next: { id, stop } } = this, line = 'trader.back';
+    this.strayed = id === TRADER && stop !== null && !isAroundTrader(this.game.land.map, stop, me);
+    if (!this.strayed || stays || this.words || this.telling || !this.here || apart(this.at, me) > PACE.speaks) return;
+    if (!this.isNews(line) || (this.told.get(line)?.times ?? 0) >= wimRows(line).length) return;
+    this.chirp(line); this.off = true;
   }
 
   /** While it waits for you on the way, it calls you now and then, and wiggles. */
@@ -417,7 +458,7 @@ export class Companion {
   /** Says its short thing to whoever comes close to where it hovers. */
   private greets(me: Spot) {
     const { next: { stop, line } } = this;
-    if (!line || !this.isNews(line) || (stop && !this.isAt(stop, me))) return;
+    if (!line || this.keepsQuiet || !this.isNews(line) || (stop && !this.isAt(stop, me))) return;
     if ((stop ? this.off || this.waiting : this.idle > PACE.mutters) && !this.isDanger(me)) this.chirp(line);
   }
 
@@ -436,15 +477,15 @@ export class Companion {
     const { next: { stop }, at, going } = this, far = stop ? Math.max(0, apart(stop, me) - stop.aside) : Infinity;
     this.waiting = far < (narrow ? (this.waiting ? PACE.leavesNarrow : PACE.waitsNarrow) : this.waiting ? PACE.leaves : PACE.waits);
     const { leading } = this;
-    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > (this.next.id === 'explore' ? PACE.keen : PACE.patience) || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
+    if (stop && leading && !this.settles && (far < PACE.joins || this.idle > (this.next.id === 'explore' || this.strayed ? PACE.keen : PACE.patience) || (this.toMarket && (!this.words || this.isLast)))) this.off = true;
     if (leading) this.waiting = false;
-    const wants = leading && stop !== null && this.off && !this.telling;
+    const wants = leading && stop !== null && this.off && !this.telling && !(this.next.id === TRADER && this.isDanger(me));
     this.unseen = wants && !this.inView ? this.unseen + dt : 0;
     this.coming = this.fetches ? this.coming + dt : 0;
     // A trunk beside you can keep it further off than that. Once it rests in sight, it has come back all the same.
     this.fetches = wants && (this.unseen > PACE.unseen || (this.fetches && apart(at, me) > PACE.fetched && !(this.coming > PACE.comes && this.inView && Math.hypot(going.x, going.z) < 0.3)));
     // After the first trail you may well have something else in mind, so it gives you time again.
-    if (this.fetches && this.free && !this.toMarket) { this.off = false; this.idle = 0; }
+    if (this.fetches && this.free && !this.toMarket && performance.now() - this.foughtAt > PACE.fought) { this.off = false; this.idle = 0; }
     const leads = this.leads = wants && !this.fetches, to = leads ? this.lead(me, stop, narrow, dt) : this.telling ? this.standBy(me) : !stays && stop && this.waiting ? this.by(stop) : this.words ? this.standBy(me) : this.beside(me), goes = this.clearOf(leads && this.passes ? to : this.besideTrunks(to), me);
     if (!leads) {
       // A search that isn't done goes on when it leads again. A long one would never end otherwise.
@@ -551,20 +592,22 @@ export class Companion {
     const straight = (i: number) => strolls(land, me, steps[i]!);
     // How far along the way you are yourself, if you are on it. A step behind a wall or a cliff isn't where you are, however near.
     const around = steps.flatMap((s, i) => { const far = apart(s, me); return far < PACE.strays ? [{ i, far }] : []; }).sort((a, b) => a.far - b.far), mine = (around.find(({ i }) => straight(i)) ?? around[0])?.i ?? -1;
+    /** The nearest it leads while you can't walk straight any further. With a rock right before you that is the step beside it, or it would hover behind the rock for good. */
+    const nearest = mine >= 0 && mine + 1 < steps.length && apart(steps[mine]!, me) > 1 && !straight(mine + 1) ? mine : mine + 1;
     const follows = !isThere && this.isFollowed(me, mine), speed = Math.hypot(this.pace.x, this.pace.z);
     // You are on your way somewhere else. It stays beside you, and shows you the way once you stop or turn.
     if (!isThere && !follows && speed >= PACE.moves && this.goal === 0) return this.beside(me);
     if (isThere) this.goal = steps.length - 1;
     else if (follows) {
-      for (let i = Math.max(this.along, mine, this.goal) + 1; i < steps.length && seenFar(steps[i]!) <= (narrow ? PACE.leadNarrow : PACE.lead) && (i <= mine + 1 || straight(i)); i++) this.goal = i;
+      for (let i = Math.max(this.along, mine, this.goal) + 1; i < steps.length && seenFar(steps[i]!) <= (narrow ? PACE.leadNarrow : PACE.lead) && (i <= nearest || straight(i)); i++) this.goal = i;
     } else if (this.followed && !this.isClear(this.goal)) {
       // You stopped while it was under a treetop, so it waits at the closest spot where you see it, or else right beside you.
       const seen = steps.map((_, i) => i).filter(i => i > mine + 1 && seenFar(steps[i]!) <= leash + gap && this.isClear(i) && straight(i)).sort((a, b) => Math.abs(a - this.goal) - Math.abs(b - this.goal))[0];
       this.goal = seen ?? Math.min(steps.length - 1, mine + 2);
-    } else if (speed < PACE.moves && mine >= 0 && this.goal > mine + 1 && !straight(this.goal)) {
+    } else if (speed < PACE.moves && mine >= 0 && this.goal > nearest && !straight(this.goal)) {
       // Something is between you by now, so it comes back to where you can walk to it.
       let i = this.goal - 1;
-      while (i > mine + 1 && !straight(i)) i--;
+      while (i > nearest && !straight(i)) i--;
       this.goal = this.reached = i;
     } else if (speed < PACE.moves && (this.goal === 0 || mine > this.along || apart(at, me) < (narrow ? PACE.followsNarrow : PACE.follows))) {
       const from = Math.max(this.goal, this.along, mine);
@@ -572,12 +615,12 @@ export class Companion {
       for (let i = from + 1; i < steps.length; i++) {
         const far = seenFar(steps[i]!);
         if (far > leash + gap) break;
-        if (i > mine + 1 && !straight(i)) break;
+        if (i > nearest && !straight(i)) break;
         if ((far <= leash || clear < 0) && this.isClear(i)) { clear = i; if (far > leash) break; }
       }
       if (clear >= 0) this.goal = clear;
       // Treetops hide all of the way that is near. It sets off anyway, a little at a time, or nobody would know which way to go.
-      else if (this.goal <= Math.max(this.along, mine)) { const last = steps.length - 1, next = [3, 2].map(on => Math.min(last, from + on)).find(i => seenFar(steps[i]!) <= leash && straight(i)); this.goal = next ?? Math.min(last, from + 1); }
+      else if (this.goal <= Math.max(this.along, mine)) { const last = steps.length - 1, next = [3, 2].map(on => Math.min(last, from + on)).find(i => seenFar(steps[i]!) <= leash && straight(i)); this.goal = next ?? Math.min(last, straight(Math.min(last, from + 1)) ? from + 1 : nearest); }
     }
     this.followed = follows;
     if (this.goal < this.along) return steps[Math.max(this.goal, this.along - 3)]!;
