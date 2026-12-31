@@ -15,7 +15,7 @@ import { canLevelUp, hasUsed } from './levels';
 import { hasSeen } from './map';
 import { hasSewn } from './patchwork';
 import { ownStep, type GuideStep } from './guide-steps';
-import { hasSolved, puzzleFor } from './own-puzzles';
+import { hasOpened, hasSolved, puzzleFor } from './own-puzzles';
 import { isMissing } from './puzzle-places';
 import { GARDENS } from './puzzle-board';
 import { ruinOf } from './ruin';
@@ -50,7 +50,9 @@ const MAKES: { readonly [S in GuideStep]?: RecipeId } = { axe: 'axe_stone', pick
 export const madeAt = (step: GuideStep): RecipeId | null => MAKES[step] ?? null;
 function nextOnIntro(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {
   const recipe = madeAt(step);
-  return recipe && make(adventure, player, recipe);
+  if (recipe) return make(adventure, player, recipe);
+  // Its own lines are about the puzzle, and that one is solved.
+  return adventure.thingsOf('garden').some(g => { const id = String(g.state.board); return hasSolved(adventure, player, id) && !hasOpened(adventure, player, id); }) ? says('now.any', { goal: 'Look inside the old cave' }) : null;
 }
 /** On the first trail: what the group is learning now. */
 function nextOnTrail(adventure: Adventure, player: Player, step: GuideStep): WimSays | null {

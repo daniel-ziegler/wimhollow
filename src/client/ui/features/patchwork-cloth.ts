@@ -75,7 +75,8 @@ function tiled(id: string, wide: number, paint: (pen: CanvasRenderingContext2D) 
       looms.style.cssText = 'position:absolute;width:0;height:0';
       document.body.append(looms);
     }
-    const tile = document.createElement('canvas'), pen = tile.getContext('2d')!;
+    // Drawn by the processor: getting a picture back from the graphics chip held the game up for 50 milliseconds.
+    const tile = document.createElement('canvas'), pen = tile.getContext('2d', { willReadFrequently: true })!;
     tile.width = tile.height = wide * FINER; pen.scale(FINER, FINER);
     paint(pen);
     looms.insertAdjacentHTML('beforeend', `<pattern id="${id}" width="${wide}" height="${wide}" patternUnits="userSpaceOnUse"><image href="${tile.toDataURL()}" width="${wide}" height="${wide}"/></pattern>`);

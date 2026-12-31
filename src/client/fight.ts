@@ -380,6 +380,8 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
+  /** Someone went. Who was down then comes back on their feet, so nothing of that may stay. */
+  left(who: number) { for (const kept of [this.down, this.fell, this.woke, this.walked, this.stood]) kept.delete(who); }
   welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
@@ -430,6 +432,9 @@ export class Fight {
       const who = num(m.drained), health = num(m.health);
       if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
+    } else if ('lie' in m) {
+      // Who was down already when you came.
+      if (Array.isArray(m.lie)) for (const who of m.lie) this.down.add(num(who));
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who); this.walked.delete(who); this.woke.set(who, now);

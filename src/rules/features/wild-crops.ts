@@ -162,12 +162,8 @@ function plant(adventure: Adventure, kind: WildKind) {
 function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: WildKind; work: Slowly<Spot[]> } | null }): boolean {
   if (!left.now) { const next = left.kinds.findIndex(kind => !waits(adventure, kind)), [kind] = next < 0 ? [] : left.kinds.splice(next, 1); if (!kind) return left.kinds.length > 0; left.now = { kind, work: SPOTS[kind](adventure) }; }
   const { kind, work } = left.now;
-  for (let i = 0; i < ROWS; i++) {
-    const { done, value } = work.next();
-    if (!done) continue;
-    left.now = null; put(adventure, kind, value);
-    break;
-  }
+  const { done, value } = adventure.goOn(work, ROWS);
+  if (done) { left.now = null; put(adventure, kind, value); }
   return true;
 }
 /** Glowcaps lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm. */
