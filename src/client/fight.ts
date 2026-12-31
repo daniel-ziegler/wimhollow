@@ -16,7 +16,8 @@ import { ShieldFlight } from './shield-flight';
 import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
-import { VANISH } from '../rules/features/daggers';
+import { DAGGERS } from '../rules/features/dagger-rounds';
+import { turnLasts, vanishes, VANISH } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
@@ -43,7 +44,7 @@ const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: BASH.before ? [42, 46, 70, 0, 90] : [70, 20, 49, 0, 90], nightglass_daggers: [14, 14, 14, 14, 14, 14, 78, 84, 84] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: BASH.before ? [42, 46, 70, 0, 90] : [70, 20, 49, 0, 90], nightglass_daggers: [40, 40, 40, 44, 34, 40, 50, 88, 40, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
@@ -55,8 +56,10 @@ export const SLOWDOWN = 0.2;
 export const slowdown = { now: SLOWDOWN };
 /** Whether this swing lets go of its own slash, which then flies on by itself. Then nothing else draws one. */
 export const sends = (swing: Pick<Swing, 'weapon' | 'move'> | undefined) => (swing?.weapon === 'moonsliver' && swing.move === WEAPONS.moonsliver.moves.length) || (swing?.weapon === 'cloud_staff' && swing.move < WEAPONS.cloud_staff.moves.length);
+/** The Nightglass Daggers in their first round. */
+const STOP_BEFORE = [14, 14, 14, 14, 14, 14, 78, 84, 84];
 /** For the hit of this move, which is counted from 0. */
-const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
+const stopOf = (weapon: WeaponName, move: number, beats = false) => { const all = weapon === 'nightglass_daggers' && DAGGERS.round === 1 ? STOP_BEFORE : STOP_OWN[weapon] ?? STOP[kinOf(weapon)]; return ((beats ? all.at(-1) : all[move]) ?? 0) * slowdown.now; };
 /** How long the picture holds when you are hurt, and how much longer than an imp the boss holds it. */
 const OUCH = 90, HEAVY = 1.4;
 /** When your blow beats the last enemy around, your own screen goes slowly for a moment: for how long, how slowly at first, and how far from you nobody else may be fighting, in tiles. A press ends it at once. */
@@ -527,7 +530,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at + stabLasts(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at + (last.weapon === 'nightglass_daggers' ? turnLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -803,6 +806,7 @@ export class Fight {
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
+    if (weapon === 'nightglass_daggers') { const more = vanishes().slice(1); this.flurry = more.length ? { dir, moves: more } : null; }
     return true;
   }
 
@@ -830,7 +834,7 @@ export class Fight {
   private stab(now: number, dir: number, move: number, far?: number) {
     const { you } = this.game, { weapon } = this, quick = this.built.get(you)?.quick ?? 1;
     this.flurry!.moves.shift(); if (!this.flurry!.moves.length) this.flurry = null;
-    if (far === undefined) this.game.pullAlong(dir, carrySteps(Math.min(carriesOn(move), this.room(dir, LUNGE.near)), move, quick));
+    if (far === undefined && weapon === 'edelweiss_spear') this.game.pullAlong(dir, carrySteps(Math.min(carriesOn(move), this.room(dir, LUNGE.near)), move, quick));
     this.looks.set(you, dir); this.began = { ...this.game.position }; this.swings.set(you, { weapon, dir, move, at: now, checked: false, quick, ...(far !== undefined && { holds: lungeHolds(far, move, quick) }) });
     this.news_.push({ t: 'swing', who: you, move, weapon });
   }

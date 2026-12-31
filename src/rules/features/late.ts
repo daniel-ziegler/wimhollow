@@ -32,10 +32,10 @@ export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) 
 /** Whether both are beaten, which brings the Midnight Seamantis. */
 export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
 
-/** What each gives everyone who was there: the first time, and every other time. */
+/** What each gives everyone who was there: the first time, and every other time. The Midnight Seamantis also teaches the Nightglass Daggers, which nobody else does. */
 const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again: Items } } = {
-  knightshift: { first: { golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
-  snufferer: { first: { golden_silk: 1, sunstone: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
+  knightshift: { first: { rose_binding: 1, golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
+  snufferer: { first: { rose_binding: 1, golden_silk: 1, sunstone: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
   midnight: { first: { golden_silk: 3, star_sapphire: 1, sunstone: 1, black_opal: 1 }, again: { golden_silk: 1, nightglass: 4 } },
 };
 /** So much XP for each. */
@@ -44,6 +44,7 @@ export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as co
 export function lateGifts(adventure: Adventure, player: Player, kind: LateKind): { items: Items; first: boolean } {
   const first = !hasBeaten(adventure, player, kind);
   if (first) adventure.remember(wonNote(kind, adventure.key(player)), true);
+  if (kind === 'midnight') adventure.learnFor(player, 'nightglass_daggers');
   return { items: first ? GIVES[kind].first : GIVES[kind].again, first };
 }
 /** For the goals: whether the doors are open, and whom they have beaten. */
