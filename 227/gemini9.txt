@@ -1,0 +1,104 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Puzzle board: drag the glowing blue crystal post (grab near its crystal tip/top) along pegs to reach the red flag while separating every mouse from every golden seed. First altar is further southeast along the path.
+
+WHAT YOU DID SO FAR (you have played for about 4 minutes 13 seconds)
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: Here goes, I look around first.
+   You did: wait 1500
+Turn 7. You thought: I keep watching.
+   You did: wait 6000; wait 6000
+Turn 8. You thought: Oh cute, character customization! Let's give this little fellow cat ears or bunny ears, pick a nice dark green or purple cloak, and then hit Continue to actually play.
+   You did: click 755 355; wait 500; click 925 355; wait 500; click 855 445; wait 500; click 755 595; wait 500; click 860 865; wait 5000
+   Words that came up and went away again meanwhile: "HoodTwo points" "HoodLittle ears" "CloakFern" "RimSunflower"
+Turn 9. You thought: We're finally in control! The little blue wisp is talking to me, and there are sticks, rocks, and bushes right nearby, plus a prompt saying click to hit and a glowing book icon at the bottom right. Let's hop off this rock, punch some sticks and rocks to see if we gather stuff, and check out that glowing book.
+   You did: walk 588 503; click 588 503 x3; walk 642 517; click 642 517 x3; walk 666 472; click 666 472 x3; walk 788 424; click 788 424 x3; press p; wait 2000
+   Words that came up and went away again meanwhile: "Branch" "EPet"
+Turn 10. You thought: Oh, E picks up branches and even lets me pet that cute little purple critter! Right now the book opened to an empty Crafting tab, so let's check out Professions (K), close the window, grab some more branches with E, and follow the dirt path down to the right to see where it leads.
+   You did: press k; wait 2500; press Escape; wait 500; press e; hold d 1500; press e; hold d+s 2500; press e; hold s 2000
+   Words that came up and went away again meanwhile: "Gathering" "Apprentice" "Farming" "Cooking" "Apprentice, level 1" "0 of 10 points" "Journeyman" "Adept" "Expert" "Artisan" "Master" "Level 4" "Hot streak" "Each perfect blow in a row: +5% chance of rare finds (up to 100%). Any other blow halves that"
+Turn 11. You thought: Oh look, there's a glowing purple stone altar down at the bottom left, and a new goal says to solve the puzzle down the path! Notice the little red heart notification on my book icon too, maybe getting a stone unlocked a tool recipe, so let's walk over to inspect the purple puzzle altar and check our book too.
+   You did: walk 330 800; wait 1000; press e; wait 2000; click 330 850; wait 2000; press p; wait 2000
+   Words that came up and went away again meanwhile: "A game, how fun."
+Turn 12. You thought: The crafting book is still totally empty, looks like that heart icon on the book is just part of its artwork! When I got near the purple altar, the wisp said "A game, how fun," and I notice some glowing symbols on it, so let's close this window, step right up to the purple block to click or press E on it, and explore just south around the ruins to see how the puzzle works.
+   You did: press Escape; wait 500; hold a 700; press e; wait 1000; click 435 510; wait 1000; hold s+a 1500; press e; wait 1500
+   Words that came up and went away again meanwhile: "Hmm, how is this solved?"
+Turn 13. You thought: There's a big carved stone tablet in the ruins right below the purple altar, I bet that has a riddle or hint for solving this puzzle! Let's grab this stone on the path, walk over to read that tablet, and look around the ruins for any glowing buttons or pieces.
+   You did: walk 505 525; press e; walk 725 710; press e; click 735 695; wait 2000; move 735 695; wait 1000
+   Words that came up and went away again meanwhile: "ETake" "Back"
+Turn 14. You thought: Awesome, reading or finishing up near that tablet unlocked recipes for a Stone Pickaxe and a Branch! I barely got to read the tablet before it closed, though, it said something about Moon Fest, "we lit it by hand" and "spirit alcove was so pleased", so let's close this recipe popup, open our crafting book to see if we can make a pickaxe or torch right now, and also read that tablet again properly.
+   You did: press Escape; wait 500; click 500 500; wait 500; press p; wait 2500; press Escape; wait 500; press e; wait 4000
+Turn 15. You thought: Oh, P didn't open the crafting menu at all, let's check C or click the book icon after backing out of this tablet! The tablet says "What a wondrous Moon Fest we had this year... We lit it by hand, no spirits. Alodine was so pleased," so let's follow the dirt path further south and east to see if there are more tablets or torches to light by hand.
+   You did: click 52 48; wait 800; click 372 648; wait 2000; press Escape; wait 500; hold s+d 2500; press e; hold s 2500; press e
+Turn 16. You thought: Oops, hitting Escape when no menu was open just paused the game and blocked all my movement, and I totally missed clicking the book icon too! Let's click the X to unpause, actually click the book at the bottom right to check those new recipes, toggle it closed with P instead of Escape, and follow that dirt road south.
+   You did: click 603 161; wait 500; click 738 935; wait 2500; press p; wait 500; hold s+a 2000; press e; hold s 3000; press e
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Stone Pickaxe" "New!" "Branch" "Tool" "You have 0" "Breaks rocks, amber rocks, silver rocks"
+Turn 17. You thought: So to craft a Stone Pickaxe I need a Workbench nearby, plus one more branch and two more stones, and my goal still says "Solve the puzzle down the path." I wandered off the main dirt road into the trees on the left, so let's grab the branch right below me, get back onto the dirt road to the northeast, and follow it southeast to see where the puzzle actually is!
+   You did: walk 520 680; press e; walk 600 265; press e; hold d+s 3500; press e; hold d+s 3500; press e
+   Words that came up and went away again meanwhile: "Branch"
+Turn 18. You thought: Oops, holding down-right pushed me deep into the thick woods instead of staying on the dirt road, though I can see two more branches lying right over to the left! Let's check what a Workbench costs to build in our crafting book, snatch those branches, and head northwest/north back up onto the dirt road toward the shoreline so we can follow the path properly and maybe find stones by the water.
+   You did: click 738 935; wait 800; click 405 385; wait 2000; press p; walk 375 395; press e; hold w+d 3500; press e; hold w 3500
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tools" "Stone Pickaxe" "Other things" "Branch" "Tool" "You have 0"
+Turn 19. You thought: Haha, I missed clicking the Workbench icon because the crafting menu is way over on the left, not at 405! Let's check what the Workbench actually costs, and then walk northeast to the water's edge on the minimap to pick up stones while looking for the puzzle down the path.
+   You did: click 738 935; wait 800; click 90 80; wait 2000; press p; hold w+d 3000; press e; hold w+d 3000; press e; hold d 2000
+Turn 20. You thought: Ugh, P didn't close the crafting window at all, and I missed the Workbench icon because it's at 176 230! Let's actually click the Workbench icon to see what it needs, click the X button at the top right to shut this window for real, and head northeast out of these trees toward the water's edge and the dirt path.
+   You did: click 176 230; wait 1500; click 858 50; wait 500; hold w+d 3500; press e; hold w+d 3500; press e; hold d 2000; press e
+   Words that came up and went away again meanwhile: "Place it, then craft your recipes there" "From 1 Light wood" "Craft"
+Turn 21. You thought: Aha, a Workbench needs Light wood which I don't even have an axe for yet, and looking at my earlier frames I see the purple stone altar WAS the puzzle! Let's walk out of these trees back to the stone path, head up to that purple altar, and check the shoreline or columns shown on the minimap just north of it to figure out how to light or solve it.
+   You did: hold a 2000; walk 160 400; press e; hold w 2500; press e; hold w+a 2000; press e; click 500 500; wait 1500
+Turn 22. You thought: Oh, my walk carried me all the way past the purple altar into the woods at the top! Looking at the minimap, there are two little arch/ruin icons right below and to the left of me, and I can see the purple altar peeking out at the very bottom edge of the screen, so let's head straight south out of these trees to check both those archways and inspect the symbols on the altar up close.
+   You did: hold s 2000; press e; hold s+a 2000; press e; click 500 550; wait 1000; hold a 2000; press e; wait 1500
+Turn 23. You thought: Whoa, there's ANOTHER purple altar right here with a glowing water droplet floating over it, and I'm stuck behind these thick trees! Let's walk left onto the dirt path, step right up to this water-droplet altar to try clicking or pressing E on it, and check out the shallow water and those two arch icons just north of it on the minimap.
+   You did: hold a 2500; walk 495 315; wait 500; press e; click 495 285; wait 1000; hold w 2000; press e; hold d 2500; press e
+   Words that came up and went away again meanwhile: "EWake" "Free hint"
+Turn 24. You thought: Whoa, pressing E woke up a super cool circular board game right on the ground that says "Reach the goal, protect the seeds"! My walking keys moved me way up behind the trees afterward, so let's walk back down to the puzzle board so it zooms back in and click one of the dots connected to our little blue torch piece to see how we move and keep the mice away from the seeds.
+   You did: walk 310 730; wait 1000; click 255 750; wait 1500; click 265 670; wait 1500; click 250 675; wait 1500
+Turn 25. You thought: Oops, clicking near the board while standing off to the right just made me punch the air and didn't zoom back into the puzzle at all! Let's walk right up next to that purple altar with the water droplet and press E again to actually open the board game, then wait and look carefully at all the nodes and buttons before clicking.
+   You did: walk 375 565; wait 800; press e; wait 2500
+Turn 26. You thought: Ugh, I'm still a tiny bit too far to the right for E to trigger the altar! Let's take a quick step left right in front of the purple block, press E to actually open that seed-protecting puzzle board, and wait to study the layout properly.
+   You did: hold a 500; hold s 200; wait 300; press e; wait 2500
+   Words that came up and went away again meanwhile: "EWake"
+Turn 27. You thought: Awesome, the board zoomed right in! There's a glowing hand icon showing I should drag or click the little crystal-topped fence posts along the orange peg holes to wall off the mice from the two seeds while leaving a path to the red flag, so let's drag this fence up to the middle peg and see how the pieces move!
+   You did: drag 490 500 to 536 437; wait 1500; click 490 500; wait 800; click 536 437; wait 1500; move 476 635; wait 1000
+Turn 28. You thought: Oh, dragging the middle of the fence didn't do anything, I probably need to drag from the crystal post at the top of the fence or click the mice or tiles directly, or just press E to get that free hint from the little bird so I actually understand the rules! Let's try dragging the glowing crystal post, dragging from the bottom post, clicking a tile, and pressing E for the free hint if nothing moves.
+   You did: drag 568 380 to 538 355; wait 1000; drag 568 420 to 430 400; wait 1000; drag 488 688 to 400 505; wait 1000; click 485 450; wait 1000; press e; wait 2500
+Turn 29. You thought: Aha! Dragging the blue crystal post moves the fence along the orange pegs, and pressing E made the little crow build a preview fence down to the bottom-left peg! Looks like I need to create a single fence line from the outer wall to the flag that walls off all three mice from the two seeds, so let's drag the crystal post back through the middle pegs, around the top-right mouse, and straight up to the red flag!
+   You did: drag 400 470 to 285 595; wait 800; drag 285 595 to 400 470; wait 800; drag 400 470 to 505 520; wait 800; drag 505 520 to 565 440; wait 800; drag 565 440 to 538 355; wait 800; drag 538 355 to 512 205; wait 2500
+Turn 30. You thought: Oh, my fence left the top-right mouse and the top seed on the exact same side! Let's pull the crystal post back one peg from the flag, route the fence around the right side of the top seed to wall that mouse off, and then connect up to the red flag.
+   You did: drag 538 300 to 565 420; wait 800; drag 565 420 to 718 330; wait 800; drag 538 220 to 565 420; wait 800; drag 538 220 to 718 330; wait 800; drag 718 330 to 512 205; wait 3500
+
+It is your turn now.
