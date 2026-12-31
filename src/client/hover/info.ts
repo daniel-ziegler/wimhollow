@@ -99,7 +99,7 @@ const packs = (thing: Thing) => { const word = removeWord(thing); return word &&
 const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
+const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Pandragon' };
 
 export class Around {
   private flame: THREE.Mesh[] | null = null;
@@ -115,7 +115,7 @@ export class Around {
       const f = FIGURES[imp.kind];
       out.push({ key: `foe ${imp.id}`, side: 'foe', id: imp.id, x: imp.x, z: imp.z, tall: ((f.tallNow?.(imp) ?? f.tall) - 0.2) * (kindOf(imp).power?.size ?? 1), wide: Math.max(0.36, f.wide * (kindOf(imp).power?.size ?? 1)), low: 0, shape: figured(combat?.figureOf(imp.id)), tell: () => {
         const after = imp.state === 'idle' ? undefined : imp.after === game.you ? 'you' : game.people.get(imp.after)?.name;
-        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null, rank: imp.rank };
+        return { name: upper(kindOf(imp).one), what: after ? `After ${after}` : 'Enemy', text: imp.leavesAt && !after && imp.hp < fullHealth(kindOf(imp), imp, !!imp.gear) ? 'It can’t get to you, so it goes home and heals.' : ((REMADE.on && NEW_FOES[imp.kind]) || FOES[imp.kind]), health: imp.hp / fullHealth(kindOf(imp), imp, !!imp.gear), item: null, has: imp.kind === 'imp' ? 'thistle_tuft' : (imp.gear && DROPS[imp.kind]) || null, rank: imp.rank };
       } });
     }
     const { boss } = fight, toad = boss && links.sceneOf(boss.name === 'wartlock' ? 'toad' : 'bosses');

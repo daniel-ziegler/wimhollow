@@ -1,0 +1,272 @@
+// The Pandragon, half dragon and half red panda. Its body is one long shape that bends along a curve, from the neck to the tip of its tail, and its head, paws, wings and
+// flowers sit on that curve. A pose says where the curve runs and where its paws are, and it goes from one pose to the next.
+import * as THREE from 'three';
+import { PANDA } from '../../../rules/features/bosses/pandragon';
+import { BossFigure, lerp, over, Springy, type P } from './boss-figure';
+import type { Core } from './cores';
+import { fuse } from '../fused';
+import { join, put } from '../shapes';
+import { bodyShapes, EAR_AT, earShapes, eyeShapes, flower, headShapes, LIMB, limb, LONG, mouthOpen, mouthShut, paw, ROSE, ROSE_PALE, thickAt, wing, wreath } from './pandragon-shapes';
+
+const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
+/** How many points a pose gives for the curve, and in how many steps the body bends along it. */
+const POINTS = 18, STEPS = 52;
+/** Where things are in the numbers of a pose. */
+const HEAD = POINTS * 3, PAWS = HEAD + 6, PUFF = PAWS + 16, WING = PUFF + 1;
+type Pose = readonly number[];
+/** x, y, z, and how far it is tipped: 0 stands flat, -1.5 shows its pads to the front. */
+type Paw = readonly [number, number, number, number];
+interface Drawn { spine: readonly P[]; /** From the end of the neck, and how far it nods, turns and tilts. */ head: readonly [number, number, number, number, number, number]; /** Front left, front right, back left, back right. */ paws: readonly [Paw, Paw, Paw, Paw]; puff?: number; wing?: number }
+function pose({ spine, head, paws, puff = 0, wing: spread = 0.35 }: Drawn): Pose {
+  const c = new THREE.CatmullRomCurve3(spine.map(p => new THREE.Vector3(...p)), false, 'centripetal'); c.arcLengthDivisions = 400;
+  return [...Array.from({ length: POINTS }, (_, i) => c.getPointAt(i / (POINTS - 1)).toArray()).flat(), ...head, ...paws.flat(), puff, spread];
+}
+const both = (x: number, y: number, z: number, tip: number): [Paw, Paw] => [[-x, y, z, tip], [x, y, z, tip]];
+const coil = (turns: number, r0: number, r1: number, y0: number, y1: number, n: number, from: number): P[] => Array.from({ length: n }, (_, i) => { const q = i / (n - 1), a = from + q * turns * TAU, r = lerp(r0, r1, q ** 0.8); return [Math.sin(a) * r, lerp(y0, y1, q), Math.cos(a) * r]; });
+/** Its curled body as a wheel around the middle, which is as high as it is wide. */
+const BALL = 2.25;
+const POSES = {
+  asleep: pose({ spine: [[0, 3.5, 0.7], [0.1, 3.1, 0], [0.5, 2.7, -0.7], ...coil(1.72, 1.35, 3.1, 2.4, 0.95, 22, Math.PI * 0.95)], head: [0, 0.35, 1.05, 0.3, 0, 0.1], paws: [[-1.3, 2.2, 3.05, 0.45], [1.3, 2.2, 2.95, 0.45], ...both(0.9, 1.6, 1.2, 0)], wing: 0 }),
+  prowls: pose({ spine: [[0, 3.2, 2.9], [0, 2.75, 1.9], [0, 2.85, 0.6], [0, 3.05, -0.7], [0, 2.7, -1.9], [0.1, 2.35, -3], [0.5, 2.6, -4.2], [1, 3.7, -5], [1.1, 5, -5.1], [0.7, 6.2, -4.6], [0.2, 6.9, -3.6], [-0.1, 6.9, -2.5]], head: [0, 0.6, 0.85, -0.12, 0, 0], paws: [...both(1.35, 0.75, 2.4, 0), ...both(1.4, 0.75, -1.9, 0)] }),
+  stands: pose({ spine: [[0, 5.7, 0.3], [0, 4.8, 0.1], [0, 3.6, 0.05], [0, 2.4, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.4, -0.08, 0, -0.06], paws: [...both(2.35, 3.6, 1.7, -0.6), ...both(1.5, 0.8, 1.2, 0)], puff: 0.6 }),
+  looms: pose({ spine: [[0, 6.1, 0.1], [0, 5.1, -0.1], [0, 3.8, -0.05], [0, 2.5, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.3, -0.12, 0, 0], paws: [...both(2.9, 7.9, 0.9, -1.5), ...both(1.5, 0.8, 1.2, 0)], puff: 0.62, wing: 1 }),
+  slams: pose({ spine: [[0, 3.6, 2.6], [0, 3.4, 1.4], [0, 3, 0.3], [0, 2.3, -0.6], [0, 1.7, -1.6], [-0.6, 1.4, -2.9], [-2, 1.6, -3.9], [-3.6, 2.3, -4], [-4.6, 3.3, -3], [-4.9, 4.2, -1.8], [-4.8, 4.8, -0.6]], head: [0, 0.45, 1, 0.2, 0, 0], paws: [...both(1.6, 0.75, 3.7, 0.1), ...both(1.6, 0.8, 0.2, 0)], puff: 0.45, wing: 1 }),
+  sits: pose({ spine: [[0, 4.6, 0.5], [0, 3.8, 0.2], [0, 2.8, 0], [0, 1.8, -0.2], [0.2, 1.3, -1.2], [1.4, 1.15, -2.3], [3, 1.1, -2], [3.9, 1.1, -0.7], [3.8, 1.1, 0.8], [2.9, 1.1, 2.1], [2.2, 1.5, 3]], head: [0, 1.05, 0.55, -0.25, 0, 0], paws: [...both(1.0, 2.5, 1.7, -0.9), ...both(1.7, 0.95, 1.9, -1.2)], puff: 0.75 }),
+  sulks: pose({ spine: [[0, 1.25, 2.6], [0, 1.15, 1.5], [0, 1.15, 0.2], [0, 1.2, -1.2], [0.2, 1.15, -2.4], [1.2, 1, -3.5], [2.8, 0.95, -3.7], [4, 0.95, -2.7], [4.3, 0.95, -1.2], [3.9, 0.95, 0.2], [3.2, 0.95, 1]], head: [0, 0.2, 1, 0.22, 0, 0.16], paws: [...both(2.2, 0.7, 2.9, 0), ...both(2, 0.7, -2.5, 0)], puff: 0.2, wing: 0 }),
+  leaps: pose({ spine: [[0, 2.6, 2.6], [0, 2.1, 1.6], [0, 1.9, 0.3], [0, 2, -1.1], [0, 2.4, -2.3], [0, 2.9, -3.5], [0.4, 3.7, -4.6], [0.9, 4.8, -5.3], [0.9, 6, -5.5], [0.4, 7, -5], [0, 7.5, -4]], head: [0, 0.5, 0.95, 0.35, 0, 0], paws: [...both(3, 2.5, 2.3, -0.5), ...both(2.7, 2.3, -2.6, -0.4)], puff: 0.5, wing: 1 }),
+  ball: pose({ spine: [[0, BALL + 0.95, 0.3], [0, BALL + 0.7, -0.75], ...Array.from({ length: 15 }, (_, i): P => { const a = -2.2 - i / 14 * TAU * 1.55, r = 1.15 + Math.min(1, i / 3) * 0.25; return [lerp(-0.6, 0.6, i / 14), BALL + Math.cos(a) * r, Math.sin(a) * r]; })], head: [0, 0.1, 0.55, 0.9, 0, 0], paws: [...both(0.8, BALL + 0.2, 1.3, 0.5), ...both(0.9, BALL - 0.9, 0.9, 0)], puff: 0.3, wing: 0 }),
+  flies: pose({ spine: [[0, 4.2, 2.6], [0, 5, 1.7], [0, 5.5, 0.5], [0.1, 4.9, -0.7], [0.4, 4.1, -1.7], [0.3, 4.2, -3], [-0.6, 5.1, -4], [-1.8, 6, -4.2], [-3, 6, -3.4], [-3.8, 5.2, -2.3], [-4.3, 4.4, -1.1]], head: [0, -0.1, 1.05, 0.02, 0, 0], paws: [...both(1.5, 3.7, 2, 0.6), ...both(1.4, 2.9, -1.9, 0.7)], wing: 1 }),
+  /** Along the ground, stretched out. */
+  darts: pose({ spine: [[0, 1.7, 3.6], [0, 1.9, 2.4], [0, 2.2, 1], [0, 2.1, -0.5], [0, 1.8, -2], [0, 1.9, -3.5], [0.1, 2.3, -5], [0.1, 2.6, -6.5], [0, 2.5, -8], [0, 2.2, -9.5], [0, 2.1, -11]], head: [0, 0, 1.1, 0, 0, 0], paws: [...both(1.3, 1.4, 5, -0.2), ...both(1.1, 1.2, -4, 1.2)], wing: 0.7 }),
+  /** Head back, ready to shoot forward. */
+  cocks: pose({ spine: [[0, 5.4, 0.7], [0, 5.9, -0.4], [0, 5.3, -1.4], [0, 4.1, -1.4], [0, 3.2, -0.6], [0.3, 2.9, 0.4 - 1.6], [0, 3.6, -2.9], [-1, 4.7, -3.6], [-2.4, 5.4, -3.6], [-3.6, 5.2, -2.8], [-4.4, 4.6, -1.7]], head: [0, -0.1, 1, 0.1, 0, 0], paws: [...both(1.5, 3.9, 1, 0.3), ...both(1.4, 2, -0.6, 0.5)], wing: 1 }),
+  /** Stretched in a circle around its middle, for a blow all around. */
+  whirls: pose({ spine: [[0.8, 3.1, 1.2], [-0.2, 2.8, 1.5], [-1.3, 2.4, 0.9], [-1.7, 2, -0.4], [-1, 1.7, -1.8], [0.6, 1.5, -2.6], [2.4, 1.4, -2.3], [3.8, 1.3, -1], [4.5, 1.2, 0.7], [4.4, 1.2, 2.4], [3.6, 1.2, 3.9]], head: [0.9, 0.2, 0.3, 0.1, 0.9, 0], paws: [...both(1.6, 2.2, 1.6, 0.4), ...both(1.5, 1.2, -1, 0.4)], wing: 1 }),
+  /** Upright and spiraling into the sky, all its flowers open. */
+  blooms: pose({ spine: [[0, 6.4, 0.4], [0, 5.7, -0.5], [0.5, 5, -1.1], [1.3, 4.4, -0.7], [1.4, 3.9, 0.4], [0.5, 3.4, 1.3], [-0.8, 3, 1.1], [-1.5, 2.6, 0], [-1, 2.2, -1.3], [0.4, 1.9, -1.8], [1.7, 1.7, -1.1], [2.1, 1.5, 0.3], [1.5, 1.2, 1.6], [0.2, 1, 2.2]], head: [0, 0.7, 0.75, -0.2, 0, 0], paws: [...both(2.4, 6.6, 1.1, -1.4), ...both(1.6, 3.2, 1.6, -0.6)], wing: 1 }),
+};
+const mixed = (a: Pose, b: Pose, t: number): number[] => a.map((v, i) => lerp(v, b[i]!, t));
+/** Where on its back the big flowers of the last stage open. */
+const BLOOMS = [0.07, 0.15, 0.23, 0.31, 0.39, 0.47];
+/** From where on its body its legs grow: the front ones and the back ones. */
+const ROOTS = [0.1, 0.37];
+
+export class PandragonFigure extends BossFigure {
+  /** Turns around the middle of the curled body, for rolling. */
+  private readonly wheel = this.joint(this.whole, [0, BALL, 0]); private readonly inside = this.joint(this.wheel, [0, -BALL, 0]);
+  private readonly head = this.joint(this.inside); private readonly ears: THREE.Object3D[];
+  private readonly faces: Record<'open' | 'cross' | 'sleepy' | 'shut', THREE.Object3D>; private readonly mouths: readonly [THREE.Object3D, THREE.Object3D]; private readonly wreath: THREE.Object3D;
+  private readonly legs = [0, 1, 2, 3].map(() => ({ upper: this.joint(this.inside), lower: this.joint(this.inside), paw: this.joint(this.inside) }));
+  private readonly wings = [0, 1].map(() => this.joint(this.inside)); private readonly flowers: THREE.Object3D[];
+  private readonly chest = this.joint(this.inside);
+  /** The body: the corners as if it were straight, and the shape that is bent. */
+  private readonly body: THREE.BufferGeometry; private readonly rest: { at: Float32Array; normal: Float32Array; out: Float32Array; s: Float32Array };
+  private readonly spots = Array.from({ length: STEPS }, () => ({ p: new THREE.Vector3(), t: new THREE.Vector3(), u: new THREE.Vector3(), s: new THREE.Vector3() }));
+  private readonly curve = new THREE.CatmullRomCurve3(Array.from({ length: POINTS }, () => new THREE.Vector3()));
+  private readonly flick = new Springy(0, 90, 7); private blooming = 0; private spun = 0; private yaw = 0; private stage = 1;
+  constructor() {
+    super();
+    this.body = join(bodyShapes()); this.body.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 4, 0), 16);
+    const copy = (name: string) => Float32Array.from(this.body.getAttribute(name).array), at = copy('position'), s = new Float32Array(at.length / 3);
+    for (let i = 0; i < s.length; i++) { s[i] = Math.min(1, Math.max(0, at[i * 3 + 2]! / LONG)); at[i * 3 + 2]! -= s[i]! * LONG; }
+    this.rest = { at, normal: copy('normal'), out: copy('aOut'), s };
+    for (const name of ['position', 'normal', 'aOut']) (this.body.getAttribute(name) as THREE.BufferAttribute).setUsage(THREE.DynamicDrawUsage);
+    this.add(this.inside, this.body);
+    const big = this.joint(this.head); big.scale.setScalar(1.1);
+    this.add(big, join(headShapes()));
+    this.ears = [-1, 1].map(side => { const j = this.joint(big, [side * EAR_AT[0], EAR_AT[1], EAR_AT[2]]); this.add(j, join(earShapes(side))); return j; });
+    const face = (mood: 'open' | 'cross' | 'sleepy' | 'shut') => { const j = this.joint(big); this.add(j, join(eyeShapes(mood))); return j; };
+    this.faces = { open: face('open'), cross: face('cross'), sleepy: face('sleepy'), shut: face('shut') };
+    this.mouths = [mouthShut(), mouthOpen()].map(m => { const j = this.joint(big); this.add(j, join(m)); return j; }) as unknown as [THREE.Object3D, THREE.Object3D];
+    this.wreath = this.joint(big); this.add(this.wreath, join(wreath()));
+    const limbs = [join(limb(0.62)), join(limb(0.55)), join(paw(0.7, 0.78))] as const;
+    for (const leg of this.legs) { this.add(leg.upper, limbs[0]); this.add(leg.lower, limbs[1]); this.add(leg.paw, limbs[2]); }
+    this.wings.forEach((w, i) => this.add(w, join(wing(i ? 1 : -1).map(p => put(p, [0, 0, 0], [0, 0, 0], 1.45)))));
+    const kinds = [join(flower([0, 0, 0], [0, 1, 0], 0.85, ROSE, ROSE_PALE)), join(flower([0, 0, 0], [0, 1, 0], 0.75, ROSE_PALE, 0xffffff))];
+    this.flowers = BLOOMS.map((_, i) => { const j = this.joint(this.inside); this.add(j, kinds[i % 2]!); return j; });
+  }
+  get core(): Core { return { on: this.chest, at: [0, 0, 0], wide: 0.95 }; }
+  /** Its body changes its shape all the time, so that is drawn by itself. */
+  override fuse() { fuse(this.group, [this.body]); return this; }
+  /** How many of these points it hides from the camera, all in the world. from: the way to the camera, 1 long. */
+  hides(points: readonly THREE.Vector3[], from: THREE.Vector3): number {
+    const balls = this.spots.filter((_, i) => i % 3 === 0).map((f, i) => ({ at: this.inside.localToWorld(f.p.clone()), r: thickAt(i * 3 / (STEPS - 1)) * 1.1 }));
+    balls.push({ at: this.head.localToWorld(new THREE.Vector3(0, 0.3, 0.5)), r: 1.9 }, ...this.legs.map(l => ({ at: l.paw.getWorldPosition(new THREE.Vector3()), r: 0.85 })));
+    const way = new THREE.Vector3();
+    return points.filter(p => balls.some(({ at, r }) => { way.subVectors(at, p); const far = way.dot(from); return far > 0 && way.lengthSq() - far * far < r * r; })).length;
+  }
+  /** Where the end of its tail is, for the air behind it. */
+  tailAt(share = 1) { return this.inside.localToWorld(this.spots[Math.round((STEPS - 1) * share)]!.p.clone()); }
+
+  /** Bends its body along the curve. puff: how round its belly is. */
+  private bend(points: Pose, puff: number) {
+    const { curve, spots, rest, body } = this;
+    for (let i = 0; i < POINTS; i++) curve.points[i]!.set(points[i * 3]!, points[i * 3 + 1]!, points[i * 3 + 2]!);
+    curve.arcLengthDivisions = 90; curve.updateArcLengths();
+    for (let i = 0; i < STEPS; i++) {
+      const f = spots[i]!, before = spots[i - 1]; curve.getPointAt(i / (STEPS - 1), f.p); curve.getTangentAt(i / (STEPS - 1), f.t);
+      // Its back stays where it was a step before, and turns up again little by little.
+      if (before) f.u.copy(before.u); else f.u.set(0, 1, f.t.y);
+      f.u.y += 0.14 * (1 - Math.abs(f.t.y));
+      f.u.addScaledVector(f.t, -f.u.dot(f.t)).normalize(); f.s.crossVectors(f.u, f.t);
+    }
+    const names = ['position', 'normal', 'aOut'] as const, from = [rest.at, rest.normal, rest.out];
+    names.forEach((name, n) => {
+      const attribute = body.getAttribute(name) as THREE.BufferAttribute, to = attribute.array as Float32Array, own = from[n]!;
+      for (let i = 0; i < rest.s.length; i++) {
+        const at = rest.s[i]! * (STEPS - 1), k = Math.min(STEPS - 2, Math.floor(at)), q = at - k, a = spots[k]!, b = spots[k + 1]!, wide = n ? 1 : 1 + puff * Math.exp(-(((rest.s[i]! - 0.2) / 0.15) ** 2));
+        const x = own[i * 3]! * wide, y = own[i * 3 + 1]! * wide, z = own[i * 3 + 2]!, j = i * 3;
+        to[j] = x * (a.s.x + (b.s.x - a.s.x) * q) + y * (a.u.x + (b.u.x - a.u.x) * q) + z * (a.t.x + (b.t.x - a.t.x) * q);
+        to[j + 1] = x * (a.s.y + (b.s.y - a.s.y) * q) + y * (a.u.y + (b.u.y - a.u.y) * q) + z * (a.t.y + (b.t.y - a.t.y) * q);
+        to[j + 2] = x * (a.s.z + (b.s.z - a.s.z) * q) + y * (a.u.z + (b.u.z - a.u.z) * q) + z * (a.t.z + (b.t.z - a.t.z) * q);
+        if (!n) { to[j]! += a.p.x + (b.p.x - a.p.x) * q; to[j + 1]! += a.p.y + (b.p.y - a.p.y) * q; to[j + 2]! += a.p.z + (b.p.z - a.p.z) * q; }
+      }
+      attribute.needsUpdate = true;
+    });
+  }
+  private spot(t: number) { return this.spots[Math.round(t * (STEPS - 1))]!; }
+
+  protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
+    const { time, going } = this;
+    this.stage = Number(more.stage) || 1;
+    // The stage counts from the moment at which it rears up, but it looks so only once it is up.
+    const stage = this.stage, was = act === 'rears' && age < PANDA.rears.turns ? stage - 1 : stage, base = [POSES.prowls, POSES.stands, POSES.flies][stage - 1]!;
+    const breath = Math.sin(time * 2.1), blown = (t: number, wide: number) => Math.exp(-(((age - t) / wide) ** 2));
+    let to: number[], quick = 9, mouth = false, mood: 'open' | 'cross' | 'sleepy' | 'shut' = 'cross', turn = 0, tail = 0, lift = 0, on = 0, tilt = 0, shakes = 0, spins = false, sways = 1;
+    const paw = (i: number, x: number, y: number, z: number, tip = 0) => { const at = PAWS + i * 4; to[at]! += x; to[at + 1]! += y; to[at + 2]! += z; to[at + 3]! += tip; };
+    const nod = (by: number, side = 0) => { to[HEAD + 3]! += by; to[HEAD + 4]! += side; };
+    /** Leans the front of its body, the neck most. */
+    const lean = (x: number, y: number, z: number, far = 6) => { for (let i = 0; i < far; i++) { const k = (1 - i / far) ** 1.4; to[i * 3]! += x * k; to[i * 3 + 1]! += y * k; to[i * 3 + 2]! += z * k; } };
+    switch (act) {
+      case 'home': to = [...POSES.asleep]; mood = 'sleepy'; sways = 0.15; to[PUFF] = 0.05 + breath * 0.05; nod(breath * 0.03); break;
+      // It goes back to sleep.
+      case 'beaten': to = mixed(POSES.sulks, POSES.asleep, over(age, 1.5, 2.8)); quick = 6; mood = age > 0.5 ? 'sleepy' : 'open'; mouth = age > 0.9 && age < 1.6; sways = 0.15; to[PUFF]! += breath * 0.05; break;
+      case 'rise': { const up = over(age, 0.7, 1.5); to = mixed(POSES.asleep, base, up); quick = 12; mood = age < 0.45 ? 'sleepy' : 'cross'; mouth = age > 0.9; nod(-0.5 * blown(1.25, 0.4)); shakes = age > 1 ? 0.03 : 0; break; }
+      case 'rears': {
+        const up = over(age, 0.55, PANDA.rears.turns + 0.1), from = was === 1 ? POSES.prowls : POSES.stands;
+        to = mixed(mixed(from, POSES.ball, over(age, 0, 0.5) * (was === 1 ? 0.35 : 1)), stage === 2 ? POSES.looms : POSES.blooms, up); quick = 14; mouth = age > 0.8; mood = age < 0.75 ? 'shut' : 'cross'; shakes = up * 0.05;
+        if (age > PANDA.rears.lasts - 0.5) to = mixed(to, base, over(age, PANDA.rears.lasts - 0.5, PANDA.rears.lasts));
+        break;
+      }
+      case 'bats': {
+        to = [...POSES.prowls]; quick = 26; const { lands } = PANDA.bats;
+        for (const n of [0, 1]) { const at = lands[n]!, i = n, s = n ? 1 : -1, up = over(age, at - 0.6, at - 0.16) * (1 - over(age, at - 0.1, at)), down = over(age, at - 0.12, at + 0.02) * (1 - over(age, at + 0.12, at + 0.4)); paw(i, s * (1.5 * up - 1.9 * down), 3.4 * up + 0.5 * down, 0.4 * up + 2.4 * down, -1.1 * up); lean(s * (0.5 * up - 0.5 * down), 0.5 * up - 0.5 * down, -0.4 * up + 0.7 * down); turn += s * (0.32 * up - 0.4 * down); }
+        const whip = lands[2]!, winds = over(age, whip - 0.75, whip - 0.2) * (1 - over(age, whip + 0.35, whip + 0.65)); tail = winds; turn += winds * lerp(0.7, -0.7, over(age, whip - 0.16, whip + 0.1)); mouth = age > lands[0]! - 0.1 && age < lands[1]! + 0.2; nod(0, -winds * 0.5);
+        break;
+      }
+      case 'swipes': {
+        to = [...POSES.stands]; quick = 24; const { lands } = PANDA.swipes;
+        for (const n of [0, 1]) { const at = lands[n]!, s = n ? 1 : -1, up = over(age, at - 0.65, at - 0.18) * (1 - over(age, at - 0.12, at)), down = over(age, at - 0.13, at + 0.02) * (1 - over(age, at + 0.15, at + 0.4)); paw(n, s * (0.9 * up - 2.6 * down), 4 * up - 2.4 * down, -0.6 * up + 2.6 * down, -0.9 * up + 0.6 * down); lean(s * (0.6 * up - 0.7 * down), 0.2 * up - 1.1 * down, -0.3 * up + 1.5 * down); turn += s * (0.4 * up - 0.45 * down); }
+        const at = lands[2]!; if (age > lands[1]! + 0.4) { to = mixed(to, POSES.looms, over(age, lands[1]! + 0.4, at - 0.5)); to = mixed(to, POSES.slams, over(age, at - 0.16, at)); if (age > at + 0.35) to = mixed(to, POSES.stands, over(age, at + 0.35, at + 0.85)); }
+        mouth = age > at - 0.7 && age < at + 0.3; break;
+      }
+      case 'lunges': {
+        const { lands } = PANDA.lunges; quick = 30; to = [...POSES.cocks];
+        for (const n of [0, 1, 2]) { const at = lands[n]!, k = over(age, at - 0.14, at) * (1 - over(age, at + 0.08, at + 0.3)); if (k > 0) { to = mixed(to, POSES.darts, k); on = Math.max(on, 3.4 * k); mouth = true; } }
+        const at = lands[3]!; if (age > lands[2]! + 0.3) { to = mixed(to, POSES.whirls, over(age, lands[2]! + 0.35, at - 0.35)); turn = -0.7 * over(age, at - 0.8, at - 0.2) + (TAU + 0.7) * over(age, at - 0.2, at + 0.22); if (age > at + 0.3) to = mixed(to, POSES.flies, over(age, at + 0.3, at + 0.7)); }
+        break;
+      }
+      case 'rolls': {
+        const { aims, runs, every, times, ends } = PANDA.rolls, last = (times - 1) * every + aims + runs, n = Math.min(times - 1, Math.floor(age / every)), t = age - n * every;
+        to = mixed(POSES.prowls, POSES.ball, over(age, 0, 0.4) * (1 - over(age, last + 0.15, last + ends - 0.1))); quick = 16; mood = 'shut'; spins = age > 0.3 && age < last + 0.1; sways = 0;
+        // Slowly backwards first, then faster and faster on the spot, and off it goes.
+        if (spins) this.spun += seconds * (t < 0.3 ? -3 * over(t, 0, 0.2) : t < aims ? 16 * over(t, 0.3, aims) : 17);
+        if (t < aims) { shakes = 0.05 * over(t, 0.3, aims); on = -0.5 * over(t, 0.2, aims); }
+        break;
+      }
+      case 'flops': {
+        const { crouch, flies, every, times } = PANDA.flops, n = Math.min(times - 1, Math.floor(age / every)), t = age - n * every, down = crouch + flies;
+        to = mixed(POSES.stands, POSES.slams, over(t, 0, crouch * 0.8) * 0.8); lean(0, -0.8 * over(t, 0, crouch), 0); quick = 18;
+        if (t > crouch) to = mixed(to, POSES.leaps, over(t, crouch, crouch + 0.2));
+        if (t > down - 0.08) to = mixed(to, POSES.sulks, over(t, down - 0.08, down + 0.04));
+        if (t > down + 0.95) to = mixed(to, POSES.stands, over(t, down + 0.95, down + 1.3));
+        tilt = t > crouch && t < down ? 0.35 * over(t, crouch, crouch + 0.25) - 0.35 * over(t, down - 0.3, down) - 0.45 * blown(crouch + 0.12, 0.15) : 0; mouth = t > crouch && t < down + 0.3; mood = t > down && t < down + 0.7 ? 'shut' : 'cross'; break;
+      }
+      case 'dives': {
+        const { aims, runs, every, times } = PANDA.dives, n = Math.min(times - 1, Math.floor(age / every)), t = age - n * every;
+        to = mixed(POSES.flies, POSES.cocks, over(t, 0.1, aims * 0.7)); lift = 2.6 * over(t, 0.1, aims * 0.8) * (1 - over(t, aims - 0.02, aims + runs * 0.4)); quick = 18;
+        if (t > aims - 0.08) { to = mixed(to, POSES.darts, over(t, aims - 0.08, aims + 0.12)); mouth = true; }
+        if (t > aims + runs) to = mixed(to, POSES.flies, over(t, aims + runs, aims + runs + 0.4));
+        break;
+      }
+      case 'sneezes': {
+        const { breaths, first, every, around } = PANDA.sneezes, ways = around[stage - 1]!, [from, side] = (more.turn ?? [0, 1]) as [number, number], n = Math.min(ways.length - 1, Math.max(0, Math.ceil((age - first - 0.12) / every))), at = first + n * every;
+        to = mixed(base, POSES.sits, stage === 3 ? 0 : 0.55); quick = 24; mood = 'open';
+        for (const t of breaths) { const k = over(age, t - 0.35, t + 0.2); lean(0, 0.25 * k, -0.35 * k); to[PUFF]! += 0.22 * k; nod(-0.28 * k); }
+        // It turns to the next way before it sneezes there. Its own way comes late over the line, so this counts from where it looks here.
+        if (age > 1.15) { const want = from + side * ways[n]! * TAU / 3 - this.group.rotation.y, gap = Math.atan2(Math.sin(want - this.yaw), Math.cos(want - this.yaw)); turn = this.yaw + gap * Math.min(1, seconds * 11); }
+        const out = blown(at, 0.09) + (n ? blown(at - every, 0.12) : 0), holds = over(age, at - 0.45, at - 0.1) * (1 - over(age, at - 0.06, at)); lean(0, 0.5 * holds - 1.4 * out, -0.8 * holds + 1.9 * out); nod(-0.35 * holds + 0.5 * out); to[PUFF]! += 0.15 * holds - 0.2 * out;
+        mouth = out > 0.2 || holds > 0.4; if (holds > 0.2 || out > 0.1) mood = 'shut'; sways = 0.4; break;
+      }
+      case 'sprouts': {
+        // It drums on the ground with its front paws.
+        to = mixed(base, POSES.slams, stage === 1 ? 0.5 : 0.85); quick = 22; const { first, every, times } = PANDA.sprouts, end = first + (times[stage - 1]! - 1) * every, drums = over(age, 0.3, 0.6) * (1 - over(age, end - 0.5, end)), beat = age / every * Math.PI;
+        for (const i of [0, 1]) paw(i, 0, 2.6 * Math.abs(Math.sin(beat + i * Math.PI / 2)) ** 1.5 * drums, 0, -0.5 * Math.abs(Math.sin(beat + i * Math.PI / 2)) * drums);
+        lean(0.35 * Math.sin(beat) * drums, 0.25 * Math.abs(Math.sin(beat * 2)) * drums, 0); mouth = drums > 0.5; break;
+      }
+      case 'stomps': {
+        const { first, every, order } = PANDA.stomps, all = order[stage - 1]!, n = Math.min(all.length - 1, Math.max(0, Math.ceil((age - first - 0.2) / every))), at = first + n * every; quick = 24;
+        to = mixed(base, POSES.looms, over(age, 0, 0.7)); if (n && age < at - 0.75) to = mixed(POSES.slams, POSES.looms, over(age, at - every + 0.2, at - 0.45));
+        to = mixed(to, POSES.slams, over(age, at - 0.15, at)); if (n === all.length - 1 && age > at + 0.3) to = mixed(to, base, over(age, at + 0.3, at + 0.8));
+        // How high its paws go tells which ring comes: low for the inner one, high for the outer.
+        const high = over(age, at - 0.6, at - 0.25) * (1 - over(age, at - 0.12, at)), ring = all[n]!; for (const i of [0, 1]) paw(i, 0, (ring - 1.2) * 0.8 * high, 0); lean(0, (ring - 1) * 0.35 * high, 0); lift = ring * 0.5 * high; mouth = high > 0.3; break;
+      }
+      case 'blooms': {
+        const { first, every, flowers } = PANDA.blooms, end = first + (flowers.length - 1) * every; to = mixed(POSES.flies, POSES.blooms, over(age, 0, 1) * (1 - over(age, end + 0.4, end + 0.95))); quick = 12; mouth = false; mood = 'shut';
+        const n = Math.min(flowers.length - 1, Math.max(0, Math.ceil((age - first - 0.25) / every))), at = first + n * every, winds = over(age, at - 1.2, at - 0.15), out = blown(at, 0.16);
+        turn = Math.sin(time * 0.7) * 0.25; lean(0, -0.7 * winds * (1 - over(age, at - 0.12, at)) + 0.7 * out, 0); for (const i of [0, 1]) paw(i, (i ? 1 : -1) * (1.3 * out - 1.1 * winds * (1 - over(age, at - 0.12, at))), 0.5 * out, 0); lift = 0.35 * Math.sin(time * 1.6); if (out > 0.2) { mouth = true; mood = 'cross'; } break;
+      }
+      case 'hungry': {
+        const calls = over(age, 0.2, 0.7); to = mixed(base, POSES.sits, calls); quick = 9; mood = 'open'; const chews = Math.abs(Math.sin(time * 9)); mouth = age > 0.5 && (age < 1.5 || chews > 0.45);
+        // It pats its belly and looks around for them.
+        for (const i of [0, 1]) paw(i, 0, 0, 0.35 * Math.max(0, Math.sin(time * 8 + i * Math.PI)) * calls); nod(0.1 * Math.sin(time * 3), 0.45 * Math.sin(time * 1.3) * calls); break;
+      }
+      case 'sulks': case 'stunned': to = [...POSES.sulks]; quick = 9; mood = act === 'sulks' ? 'sleepy' : 'shut'; sways = 0.3; to[PUFF]! += breath * 0.08; if (act === 'sulks') nod(0, 0.25 * Math.sin(time * 1.1)); break;
+      default: {
+        to = [...base]; const step = this.stride * 0.62;
+        if (stage < 3) for (let i = 0; i < 4; i++) { if (stage === 2 && i < 2) { paw(i, 0, 0.35 * Math.sin(step + i * Math.PI) * going, 0.3 * Math.sin(step + i * Math.PI) * going); continue; } const a = step + (i === 0 || i === 3 ? 0 : Math.PI); paw(i, 0, 0.75 * Math.max(0, Math.cos(a)) * going, 0.95 * Math.sin(a) * going, 0.35 * Math.max(0, Math.cos(a)) * going); }
+        lean(Math.sin(step) * 0.28 * going, Math.abs(Math.sin(step)) * 0.25 * going, 0, 8); nod(0.08 * breath, -this.turning * 0.12); if (stage === 2) to[PUFF]! += breath * 0.03;
+      }
+    }
+    // Its tail comes down to the ground and stretches out behind it.
+    if (tail > 0) for (let i = 8; i < POINTS; i++) { const k = (i - 8) / (POINTS - 9), at = i * 3; to[at] = lerp(to[at]!, 0.9 * Math.sin(k * 3 + time * 2) * k, tail); to[at + 1] = lerp(to[at + 1]!, 1.35, tail); to[at + 2] = lerp(to[at + 2]!, -2.6 - k * 6.2, tail); }
+    // It is never quite still: its body sways, more towards the tail, and in the air all of it goes up and down like a wave.
+    const airy = was === 3 && act !== 'beaten' && act !== 'home' ? 1 : 0; this.flick.to(this.turning * -0.35, seconds);
+    for (let i = 0; i < POINTS; i++) { const k = i / (POINTS - 1), at = i * 3, late = Math.max(0, (k - 0.45) / 0.55); to[at]! += sways * (0.45 * late * Math.sin(time * 1.7 - k * 4) + this.flick.at * late * 1.6); to[at + 1]! += sways * (0.22 * late * Math.sin(time * 1.3 - k * 3) + airy * 0.3 * Math.sin(time * 2.3 - k * 7)); }
+    const now = this.joined.to(`${act} ${was}`, to, seconds, quick), jolt = this.jolt * 0.1;
+
+    this.bend(now, now[PUFF]!);
+    const neck = this.spots[0]!, [dx, dy, dz, pitch, yaw, roll] = now.slice(HEAD, HEAD + 6) as [number, number, number, number, number, number];
+    this.head.position.set(neck.p.x + dx, neck.p.y + dy, neck.p.z + dz); this.head.rotation.set(pitch + jolt * 2, yaw, roll + jolt, 'YXZ');
+    const twitch = Math.max(0, Math.sin(time * 1.9) - 0.93) * 6, down = mood === 'shut' ? 0.35 : mood === 'sleepy' ? 0.25 : 0; this.ears.forEach((e, i) => { const s = i ? 1 : -1; e.rotation.z = -s * (down + (i ? twitch * Math.sin(time * 40) * 0.2 : 0)) - this.flick.at * 0.1; e.rotation.x = -this.going * 0.12; });
+    for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood; this.mouths[0].visible = !mouth; this.mouths[1].visible = mouth;
+    this.chest.position.copy(this.spot(0.16).p);
+    // Its legs, each from its body to where the paw is, with a bend on the way.
+    this.legs.forEach(({ upper, lower, paw: foot }, i) => {
+      const at = PAWS + i * 4, front = i < 2, s = i % 2 ? 1 : -1, f = this.spot(ROOTS[front ? 0 : 1]!), wide = thickAt(ROOTS[front ? 0 : 1]!) * (1 + now[PUFF]! * (front ? 0.55 : 0.2)), end = new THREE.Vector3(now[at], now[at + 1], now[at + 2]);
+      const root = f.p.clone().addScaledVector(f.s, -s * wide * 0.72).addScaledVector(f.u, -wide * 0.25), way = end.clone().sub(root), long = way.length(), bent = Math.sqrt(Math.max(0, LIMB ** 2 - (long / 2) ** 2));
+      const side = new THREE.Vector3(s * 0.8, front ? -0.1 : 0.5, front ? -0.6 : 0.6); side.addScaledVector(way, -side.dot(way) / Math.max(0.01, long ** 2)).normalize();
+      const knee = root.clone().addScaledVector(way, 0.5).addScaledVector(side, bent);
+      for (const [bone, a, b] of [[upper, root, knee], [lower, knee, end]] as const) { const w = b.clone().sub(a), l = w.length(); bone.position.copy(a); bone.scale.set(1, l / LIMB, 1); bone.quaternion.setFromUnitVectors(UP, w.divideScalar(Math.max(0.01, l))); }
+      foot.position.copy(end); foot.rotation.set(now[at + 3]!, s * (front ? 0.08 : 0.2), 0, 'YXZ');
+    });
+    const back = this.spot(airy ? 0.2 : 0.13), basis = new THREE.Matrix4(), spread = now[WING]!, flap = Math.sin(time * (airy ? 13 : 3)) * (airy ? 0.32 : 0.06) + (act === 'flops' ? Math.sin(time * 30) * 0.3 : 0);
+    this.wings.forEach((w, i) => {
+      const s = i ? 1 : -1; w.position.copy(back.p).addScaledVector(back.s, -s * 0.6).addScaledVector(back.u, 0.75);
+      // Upright its back is behind it, so the wings stand on that. On four legs they stand up from it.
+      w.quaternion.setFromRotationMatrix(basis.makeBasis(back.s.clone().negate(), back.t.clone().negate(), back.u.clone().negate())); w.rotateY(s * (0.75 - spread * 0.35)); w.rotateZ(s * ((spread - 0.5) * 0.7 + flap)); w.rotateX(-0.35);
+      w.scale.setScalar(0.75 + spread * 0.25);
+    });
+    this.blooming += ((was === 3 ? 1 : 0) - this.blooming) * Math.min(1, seconds * 5); const opens = Math.max(0.001, this.blooming * (1 + 0.12 * Math.sin(time * 2)) * (act === 'blooms' ? 1.25 : 1));
+    this.wreath.visible = this.blooming > 0.05; this.wreath.scale.setScalar(Math.min(1, opens));
+    this.flowers.forEach((f, i) => { const at = this.spot(BLOOMS[i]!); f.visible = this.blooming > 0.05; f.position.copy(at.p).addScaledVector(at.u, thickAt(BLOOMS[i]!) * 1.08); f.quaternion.setFromUnitVectors(UP, at.u); f.scale.setScalar(opens); });
+
+    // Rolled up, it turns like a wheel. After that it goes on to the next whole turn, so that it ends upright.
+    if (!spins && this.spun) { const whole = Math.ceil(this.spun / TAU - 0.02) * TAU; this.spun += (whole - this.spun) * Math.min(1, seconds * 14); if (whole - this.spun < 0.02) this.spun = 0; }
+    this.wheel.rotation.x = this.spun + tilt;
+    if (act === 'sneezes' || act === 'lunges') this.yaw = turn; else { if (Math.abs(this.yaw) > Math.PI) this.yaw = Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)); this.yaw += (turn - this.yaw) * (1 - Math.exp(-seconds * 22)); }
+    this.whole.rotation.y = this.yaw; const shiver = shakes * Math.sin(time * 70);
+    this.whole.position.set(Math.sin(this.yaw) * on + shiver, lift + jolt * 0.4, Math.cos(this.yaw) * on);
+    this.calm(act === 'home' || act === 'beaten');
+  }
+}

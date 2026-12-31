@@ -24,7 +24,7 @@ import { onBlade, tipOf } from '../people';
 import { cutOf, FACING } from './combat';
 import { middleOf } from './cores';
 import { ChargeMarks } from './charge-marks';
-import { MagicBolts } from './magic-bolts';
+import { MagicBolts, overGround } from './magic-bolts';
 import { WandWaves } from './wand-waves';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
@@ -184,6 +184,7 @@ function live(game: Game): Scene {
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
         case 'orb': {
+          if (news.flung) { bolts.leaves(news, null, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: 0 }); break; }
           if (!news.small) { leavesTip(by); fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
           bolts.leaves(news, news.small ? null : backOfStaff(by, news.dir, x, z), now); break;
         }
@@ -301,7 +302,7 @@ function live(game: Game): Scene {
         const person = game.people.get(who); if (s.weapon !== 'cloud_staff' || !person?.pose) continue;
         const ms = msOf(s, now), { contact, time } = moveIn('cloud_staff', s.move), large = s.move ? 1 : 0, wound = clamp(ms / contact), much = ms < contact ? wound ** 1.5 : 1 - clamp((ms - contact) / (time - contact) * 1.6); if (much <= 0) continue;
         const { x, y, z } = onBlade(person.shown, person.pose, 0.85, spot), colors = magicOf(who), glow = halo(colors[0], MAGIC.tip * much * (large ? 1.3 : 0.9));
-        glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much));
+        glow.position.set(x, y, z); glow.quaternion.copy(FACING); glow.scale.setScalar((large ? 0.85 : 0.6) * (0.5 + 0.5 * much)); overGround(glow);
       }
       actor(null); bolts.frame(now, passed);
       for (let i = shown; i < halos.length; i++) halos[i]!.visible = false;

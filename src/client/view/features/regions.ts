@@ -124,7 +124,7 @@ const pinwheel = (): Shape[] => [
 const BELLS = [[0.34, 1.32, 0.16], [0.56, 1.08, 0.12], [-0.02, 1.3, 0.12]] as const;
 const bellflower = (): Shape[] => [
   part(tube([V(0, 0, 0), V(-0.12, 0.6, 0), V(-0.02, 1.35, 0), V(0.32, 1.58, 0), V(0.58, 1.3, 0)], 0.045, 16), teals[1]),
-  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[0, r * 1.5], [r * 0.55, r * 1.35], [r * 0.75, r * 0.7], [r * 0.85, r * 0.2], [r * 1.25, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
+  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[r * 1.25, 0], [r * 0.85, r * 0.2], [r * 0.75, r * 0.7], [r * 0.55, r * 1.35], [0, r * 1.5]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
   ...[0.2, 2.2, 4.1].map((a, i) => put(part(leaf(0.6, 0.2, 0.4), teals[i % 2 + 1]!), [0, 0.05, 0], [0.7, a, 0])),
 ];
 
@@ -219,7 +219,7 @@ function live(game: Game): Scene {
 
 export const regions = {
   shapes: {
-    landmark: { look: ({ look, deck: at, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) return { solid: join(deck(look.slice(7) as IsleId)) }; const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { look: ({ look, deck: at, meets, dock, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}:${typeof meets === 'string' ? meets : ''}` : dock && look === 'stairhigh' ? `stairhigh:${Number(dock)}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) { const [, id, meets] = look.split(':'), [r, u] = (meets ?? '').split(',').map(Number); return { solid: join(deck(id as IsleId, u === undefined ? undefined : [r!, u])) }; } const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
     camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; return chestShape(look, true); } },
   },

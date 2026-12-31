@@ -19,6 +19,7 @@ import { gainXp, XP } from './levels';
 import { besideRoots, inRoots, rockSpots } from './mining-spots';
 import { builtOn, HOME } from './rare-trees';
 import { shock, WAVES } from './shockwave';
+import { comesDue, hadLuck } from './sure';
 
 /** work: how far along the rock is, from 0 to 1. streak: how many good blows in a row they have made with this one. */
 export interface BlowNews { blow: number; by: number; pick: PickId; quality: Quality; streak: number; work: number; /** A Safety net made it perfect. */ saved?: boolean }
@@ -34,11 +35,13 @@ export type MiningNews = BlowNews | ShakenNews | BrokeNews | WorkNews;
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A rock that nobody strikes for this long is whole again. */
-const HELPED = 0.12, HEALS = 90_000;
+const HELPED = 0.12, HEALS = 4 * 60_000;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
 const LAID = 4;
+/** How much rarer a find is in one of the small boulders that lie everywhere (boulders.ts), so that they are mostly for stone. */
+const LOOSE_HIDES = 1 / 3;
 /** Nothing grows back onto people or what they built. */
 const CLEAR = 1.25;
 
@@ -71,9 +74,11 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   if (rock.work < DONE) return;
   rocks.delete(thing.id);
   const helped = [...adventure.players.values()].flatMap(who => { const did = rock.parts.get(adventure.key(who)); return did && (who === player || did.work >= HELPED) ? [{ who, did }] : []; });
+  const share = thing.state.loose ? LOOSE_HIDES : 1;
   const got = helped.map(({ who, did }) => {
-    const with_ = bestPick(adventure.bag(who)) ?? pick, perfect = did.perfects / did.blows, odds = oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, perfect, luckOf(adventure, who)), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, who, perfect) }, adventure.random());
-    const find: Rarity | null = fell && isBetter(adventure, who) ? 'epic' : fell, whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, haulOf(adventure, who, givesOf(ore, whole), 'work', ore)) }; if (PICKS[with_].more) items[ore] = (items[ore] ?? 0) + PICKS[with_].more; if (find) items[FINDS[ore][find]] = manyOfFind(adventure, who);
+    const with_ = bestPick(adventure.bag(who)) ?? pick, perfect = did.perfects / did.blows, odds = oddsOf(ore, with_, wornBy(adventure, who).boots === LUCKY, perfect, luckOf(adventure, who) * share), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, who, perfect) }, adventure.random());
+    const lucky: Rarity | null = fell && isBetter(adventure, who) ? 'epic' : fell; if (lucky) hadLuck(adventure, who, FINDS[ore][lucky]);
+    const find: Rarity | null = lucky ?? (comesDue(adventure, who, ore, true, share) ? 'rare' : null), whole = did.goods / did.blows >= WHOLE, items: Items = { ...underMoon(adventure, who, haulOf(adventure, who, givesOf(ore, whole), 'work', ore)) }; if (PICKS[with_].more) items[ore] = (items[ore] ?? 0) + PICKS[with_].more; if (find) items[FINDS[ore][find]] = manyOfFind(adventure, who);
     return { who, find, items, whole };
   });
   // The news comes first, so that screens know of a find before it is in the bag.

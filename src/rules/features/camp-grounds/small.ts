@@ -45,7 +45,7 @@ const DANCES: readonly { says: string; who: readonly Who[]; alone: readonly Who[
 
 export const ring: Camp = {
   idea: 'Three dances, one after another. Save your strength for the last.',
-  name: 'The Fairy Ring', people: 'Two or three', size: 'small', group: 3, level: 7, kind: 'struggle',
+  name: 'The Fairy Ring', people: 'One to three', size: 'small', group: 3, level: 7, kind: 'struggle',
   line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
   xp: 450,
   gives: { glowcap: 3, blue_silk: 1, golden_acorn: 1 },
@@ -70,7 +70,7 @@ export const ring: Camp = {
 
 export const lair: Camp = {
   idea: 'She calls her cubs when she is hurt. Keep some strength for them.',
-  name: 'The Old Mother’s Rock', people: 'Two to four, and hard', size: 'small', group: 3, level: 7, kind: 'hard',
+  name: 'The Old Mother’s Rock', people: 'Three or four', size: 'small', group: 3, level: 7, kind: 'hard',
   line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. Hurt her, and her grown cubs come out from behind the rock. A small camp, but no easy one.',
   gives: { blue_silk: 2, golden_acorn: 1, moon_moss: 2 }, rare: true,
   build(s: OnStage) {

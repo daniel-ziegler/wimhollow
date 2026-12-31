@@ -9,7 +9,7 @@ import { Knightshift } from './knightshift';
 import { type Spot } from './marks';
 import { LAST, LastSeamantis } from './last';
 import { Seamantis } from './seamantis';
-import { Snufferer } from './snufferer';
+import { Pandragon } from './pandragon';
 import type { Player } from '../../world';
 import { isOnOwn } from '../guide-steps';
 import { beatBoth, hasBeaten, lateHome } from '../late';
@@ -39,7 +39,7 @@ function turnMidnight(adventure: Adventure, boss: Boss) {
 
 const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot | undefined; readonly make: (adventure: Adventure, home: Spot) => Boss }>> = {
   seamantis: { home: map => map.mantis, make: (adventure, home) => new (LAST.on || atMidnight(adventure, home) ? LastSeamantis : Seamantis)(adventure, home) }, bellwether: { home: map => map.ram, make: (adventure, home) => new Bellwether(adventure, home) },
-  knightshift: { home: map => lateHome(map, 'knightshift'), make: (adventure, home) => new Knightshift(adventure, home) }, snufferer: { home: map => lateHome(map, 'snufferer'), make: (adventure, home) => new Snufferer(adventure, home) },
+  knightshift: { home: map => lateHome(map, 'knightshift'), make: (adventure, home) => new Knightshift(adventure, home) }, snufferer: { home: map => lateHome(map, 'snufferer'), make: (adventure, home) => new Pandragon(adventure, home) },
 };
 export const BOSS_KINDS = Object.keys(KINDS) as BossKind[];
 export const homeOf = (map: WorldMap, kind: BossKind) => KINDS[kind].home(map);

@@ -19,9 +19,12 @@ export interface Tune {
 export const PLAIN: Tune = { loud: 1, pitch: 1, long: 1, vary: 1, bass: 0, bright: 0, late: 0, parts: {}, take: '' };
 
 /** Approved in the sound lab. */
-export const TUNES: Readonly<Record<string, Partial<Tune>>> = {};
+export const TUNES: Readonly<Record<string, Partial<Tune>>> = {
+  // The Golden Thread came with its sounds, and nothing in the game sounded like that before.
+  'scene.spool': { take: 'thread' }, 'scene.stitch': { take: 'thread' }, 'scene.tighten': { take: 'thread' }, 'scene.threaded': { take: 'thread' }, 'scene.unwound': { take: 'thread' },
+};
 /** Sounds that the game didn't have before, and that only the sound lab plays until they are approved. Take a key out once it is. */
-export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'sends', 'comes', 'pops']);
+export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'sends', 'comes', 'pops'].filter(key => !Object.hasOwn(TUNES, key)));
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });
@@ -39,12 +42,13 @@ export function keyOf(h: Happening): string {
     case 'bow': return `bow.${h.does}`;
     case 'boss': case 'crag': case 'wartlock': case 'scene': return `${h.t}.${h.sound}`;
     case 'release': return `release.${h.kind}${h.again ? '.again' : ''}`;
+    case 'dash': return h.flit ? 'dash.flit' : 'dash';
     case 'drop': return h.weight === 1 ? 'drop' : 'drop.leg';
     case 'wave': case 'bolt': return `${h.t}.${h.n > (h.t === 'bolt' ? 1 : 0) ? 'large' : 'small'}`;
     case 'pulse': return `pulse.${h.n}`;
     case 'turn': return h.n >= h.of ? 'turn.last' : 'turn';
     case 'lands': return h.n ? 'lands' : 'lands.nobody';
-    case 'beaten': return 'beaten';
+    case 'beaten': return `beaten.${h.kind}`;
     default: return 'kind' in h ? `${h.t}.${h.kind}${'big' in h && h.big ? '.big' : ''}` : h.t;
   }
 }

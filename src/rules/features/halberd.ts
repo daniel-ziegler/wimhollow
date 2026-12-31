@@ -6,13 +6,14 @@ import { clamp, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { cleave, enemiesNear, isDown, special, STRUCK, SWUNG, toss, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { pullOf } from './gather';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { wrap, type Imp } from './imps';
-import { kindOf } from './kinds';
+import { comesAlong, kindOf } from './kinds';
 import { endOf } from './kinds/thrown';
 import { passes } from './twirl';
 
@@ -33,7 +34,7 @@ interface Turn { at: number; dir: number; dashes: number; was: number; who: Imp 
 const turns = new WeakMap<Adventure, Map<Player, Turn>>();
 const turnsIn = (adventure: Adventure) => turns.get(adventure) ?? turns.set(adventure, new Map()).get(adventure)!;
 const tell = (adventure: Adventure, news: HalberdNews) => adventure.news('halberd', news as unknown as Note);
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const LAST = WEAPONS.nightglass_halberd.moves.length - 1;
 
 const hook: Ability = {
@@ -81,7 +82,7 @@ export const halberd: Feature = {
       const all = cleave(adventure, player, reach, (other, way) => {
         if (other === who || met.has(other) || met.size >= most || !passes(way - dir, was, is)) return null;
         met.add(other);
-        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, kindOf(other).power?.pushed) : null;
+        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, comesAlong(other)) : null;
         return { damage: damage * power, stagger, push, ...(pulls && { pulls }) };
       });
       for (const struck of all) for (const heard of STRUCK) heard(adventure, { ...struck, move: 0 });

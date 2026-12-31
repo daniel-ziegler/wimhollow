@@ -2,6 +2,8 @@
 // Short sounds are played as they are. Of a steady one, a piece is cut out that is as long as it has to be, so that no length needs stretching. All are brought to the same loudness first.
 import { newSounds } from '../../makings/new-sounds';
 import { TUNES } from '../../makings/tunes';
+import { OWN } from '../../makings/own-sounds';
+import { VOICES, type Part } from '../../makings/voices';
 import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Struck, type Texture, STRIKES } from '../../makings/sounds';
 
 import { slow } from '../../pace';
@@ -153,13 +155,27 @@ export async function codedSources(rate: number): Promise<Sources> {
     draw('string', 0.5, ({ note, bit }) => { for (const [f, loud, long] of [[196, 0.5, 0.26], [393, 0.3, 0.2], [591, 0.16, 0.13], [992, 0.08, 0.07]] as const) note(0.001, long, loud, f * 1.05, 'triangle', f); note(0, 0.05, 0.5, 210, 'sine', 80); bit(0, 0.016, 0.5, 3200, 0.9); }),
     // Light that opens: a few soft high notes, one after the other, without a hard beginning.
     draw('glimmer', 1.1, ({ note }) => { ([[1319, 0], [1976, 0.035], [2637, 0.075], [3951, 0.12]] as const).forEach(([f, t], i) => { note(t + 0.001, 0.9 - i * 0.16, 0.2 / (1 + i * 0.6), f); note(t + 0.001, 0.7 - i * 0.12, 0.1 / (1 + i), f * 1.004); }); }),
+    // A silk thread pulled tighter and tighter: it slips in tiny jerks, which come faster, higher and louder, and then it holds.
+    draw('taut', 0.95, ({ note, bit }) => { for (let t = 0.001, x = 0; t < 0.88; x = t / 0.88, t += (0.034 - 0.02 * x) * any(0.85, 1.2)) { const f = 392 * 2 ** (x * 5 / 12), loud = 0.12 + 0.5 * x * x; note(t, 0.05, loud, f, 'triangle'); note(t, 0.03, loud * 0.3, f * 3.01); bit(t, 0.014, loud * 0.8, 2400 + 1500 * x, 1.4); } }),
+    // Something warm that stays: a low chord, whose notes come one after the other and fade slowly together.
+    draw('warmth', 2, ({ note }) => { ([[196, 0.34, 0], [294, 0.26, 0.03], [392, 0.24, 0.06], [587, 0.12, 0.1], [784, 0.06, 0.14]] as const).forEach(([f, loud, t]) => { note(t + 0.001, 1.85 - t, loud, f); note(t + 0.001, 1.7 - t, loud * 0.4, f * 1.003); }); }),
   ])) as Sources;
 }
 /** The recordings in fight-clips, by name. All of one kind are "thump-1", "thump-2" and so on. SOURCES.md there says where they are from. */
 const CLIPS = Object.entries(import.meta.glob('./fight-clips/*.mp3', { eager: true, import: 'default', query: '?url' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string] as const);
 /** What today's sounds are made of. The rest is only for versions in the sound lab, so nobody else loads it until one of them is in TUNES. */
 const TODAYS: ReadonlySet<string> = new Set(['bell', 'blade', 'chop', 'cloth', 'deep', 'leaf', 'poof', 'punch', 'slice', 'swish', 'thump', 'tick']);
-const wanted = () => (Object.keys(TUNES).length || newSounds.offered || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => TODAYS.has(name.split('-')[0]!)));
+/** The recordings in the versions that TUNES has, or null if one of those isn't made of recordings alone, which nobody can tell from here. */
+function shipped(): ReadonlySet<string> | null {
+  const all = new Set<string>(TODAYS);
+  for (const [key, { take }] of Object.entries(TUNES)) {
+    if (!take) continue;
+    const voice = [...(OWN[key] ? [OWN[key]] : []), ...(VOICES[key] ?? [])].find(([id]) => id === take); if (!voice) return null;
+    for (const [source] of voice.slice(2) as Part[]) all.add(source === 'ring' ? 'bell' : source);
+  }
+  return all;
+}
+const wanted = () => (!shipped() || newSounds.offered || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => shipped()!.has(name.split('-')[0]!)));
 export const recordings = (audio: BaseAudioContext) => Promise.all(wanted().map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
 /** How long that takes on the clock of the audio, which slow motion doesn't slow. */
 export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);

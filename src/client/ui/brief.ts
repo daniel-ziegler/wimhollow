@@ -4,7 +4,7 @@ import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
 import { isEdible } from '../../rules/food';
 import { wearOf, type ItemId } from '../../rules/items';
-import { drawOf, isPatch, pieceOf } from '../../rules/patchwork';
+import { drawOf, elementOf, isPatch, pieceOf } from '../../rules/patchwork';
 import { SPIRIT } from '../../rules/spirit';
 import { effectLines, inOne, lower, pips, plainOf, priceLine, SHORT, time, toneOf, upper, WHENS, type Effect } from './effect';
 import { patchEffects } from './effects';
@@ -67,7 +67,7 @@ const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
   const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy, each: 'trigger' }) : '';
   // Its name says which element it gives. What a stack of that does is what people want to know.
-  if (pieceOf(item)?.turns) return `${price}${firsts(all.slice(1), 2)}`;
+  if (elementOf(item)) return `${price}${firsts(all, pieceOf(item)!.greater ? 3 : 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
   return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
 }
@@ -78,7 +78,7 @@ function other(item: ItemId): string {
   if (isEdible(item)) { const lasts = does.find(e => e.lasts)?.lasts, own = does.slice(0, 2).map(({ lasts: _, ...e }) => e); return `${effectLines(own)}${lasts ? `<p class="lasts">${time(lasts)}</p>` : ''}`; }
   if (!does.length) return firsts(all, 2);
   // Not where it goes, but what comes of it. A tool also names what it newly opens.
-  const isPlace = ({ does: d }: Effect) => d.k === 'use' && PLACES.includes(d.use), gains = does.filter(e => !isPlace(e)), opens = gains.find(({ does: d }) => d.k === 'use' && (d.use === 'breaks' || d.use === 'cuts')), first = gains[0] ?? does[0]!, table = statTable(item, 'brief');
+  const isPlace = ({ does: d }: Effect) => d.k === 'use' && PLACES.includes(d.use), gains = does.filter(e => !isPlace(e)), opens = gains.find(({ does: d }) => d.k === 'use' && (d.use === 'breaks_in' || d.use === 'cuts_in')), first = gains[0] ?? does[0]!, table = statTable(item, 'brief');
   return `${table}${table && !gains.length ? '' : firsts(opens && opens !== first ? [first, opens] : [first], 2)}`;
 }
 const lengthOf = (html: string) => plainOf(html).replace(/\s+/g, ' ').trim().length;
@@ -94,6 +94,7 @@ export function briefCard(html: string): string | null {
   page.innerHTML = html;
   const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .price')) : [];
   if (!text || rows.length < 4) return null;
-  for (const row of rows.slice(2)) row.remove();
+  // An element patch works for everything around it, and a spell can have an element of its own there, so they have a line more.
+  for (const row of rows.slice(/^(Element|Spell|Chain)/.test(text.querySelector('.kind')?.textContent ?? '') ? 3 : 2)) row.remove();
   return page.innerHTML;
 }

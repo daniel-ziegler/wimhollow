@@ -1,7 +1,7 @@
 // Where floors end at slanting and curved walls. A floor beside such a wall goes on up to it, also into a tile that has no floor of its own, and none sticks out on its other side.
-// A floor that is turned by 45 degrees covers half of four tiles and fits along diagonal walls as it is. Only curves cut it.
+// A floor that is turned by 45 degrees covers half of four tiles. Curves cut it, and so do walls through its middle: what sticks out of the room behind them isn't drawn, see shownOf().
 // Nothing about this is saved: it follows from the floors and walls that stand.
-import { Cuts } from './enclosed';
+import { Cuts, enclosed } from './enclosed';
 import { thingInfo, type Thing } from './things';
 import { lifts } from './house';
 import { storyOf } from './flights';
@@ -19,8 +19,81 @@ const layOf = ({ x, z, from }: FloorPart) => (!from || !isTurned(from) ? 0 : (fr
 
 /** The four tiles that a turned floor lies in. */
 const cornersOf = ({ x, z }: Thing) => [{ x, z }, { x: x - 1, z }, { x, z: z - 1 }, { x: x - 1, z: z - 1 }];
-/** Which of those have no curve in them, as four digits. In the others it is drawn as a part. */
-export const wholeCorners = (floor: Thing, curved: (x: number, z: number) => boolean) => cornersOf(floor).map(({ x, z }) => (curved(x, z) ? 0 : 1)).join('');
+/** Which eighths of a turned floor show, two for each of those tiles: `shown` from shownOf(), and none where there is a curve, because there it is drawn as a part. */
+export const wholeCorners = (floor: Thing, curved: (x: number, z: number) => boolean, shown = WHOLE) => cornersOf(floor).map(({ x, z }, i) => (curved(x, z) ? '00' : shown.slice(i * 2, i * 2 + 2))).join('');
+export const WHOLE = '11111111';
+
+// Both diagonals part a tile in four, and every floor and every wall that isn't curved goes along their edges. Sides: 0 to +x, 1 to -x, 2 to +z, 3 to -z.
+const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, FACING = [1, 0, 3, 2] as const;
+/** The two beside each side in its tile, and which turn of a diagonal wall stands between them. */
+const BESIDE = [[[2, 1], [3, 0]], [[3, 1], [2, 0]], [[0, 1], [1, 0]], [[1, 1], [0, 0]]] as const;
+/** The sides of the four tiles that a turned floor covers. */
+const EIGHTHS = [[3, 1], [3, 0], [2, 1], [2, 0]] as const;
+const quarter = (x: number, z: number, side: number) => `${x},${z},${side}`;
+const quartersOf = (floor: Thing) => cornersOf(floor).flatMap(({ x, z }, i) => EIGHTHS[i]!.map(side => ({ x, z, side, key: quarter(x, z, side) })));
+/** A room bigger than this many tiles counts as open ground. */
+const LARGEST = 900;
+/**
+ * The turned floors that don't show as a whole, with a digit for each of their eighths. Two things take some away:
+ * - Another turned floor that was there before and reaches under it.
+ * - Walls through its middle. Then only those sides show that are in a room or go on in a whole floor, so none sticks out behind a wall, whichever came first.
+ */
+export function shownOf(things: Iterable<Thing>): Map<number, string> {
+  const stories: Thing[][] = [[]], found = new Map<number, string>();
+  for (const t of things) (stories[storyOf(t)] ??= []).push(t);
+  for (const story of stories) if (story) shownOn(story, found);
+  return found;
+}
+function shownOn(things: readonly Thing[], found: Map<number, string>) {
+  const turned: Thing[] = [], straight: Thing[] = [], edges = new Set<string>(), bent: Thing[] = [], slants = new Map<string, number>(), curved = new Set<string>();
+  for (const t of things) {
+    const { grid } = thingInfo(t.kind);
+    if (grid === 'floor' && !lifts(t)) (isTurned(t) ? turned : straight).push(t);
+    else if (grid === 'edge') {
+      const form = formOf(t.state);
+      if (!form) { edges.add(name(t.x, t.z)); continue; }
+      bent.push(t);
+      if (form === DIAGONAL) slants.set(name(Math.floor(t.x), Math.floor(t.z)), (Number(t.state.turn) || 0) % 2); else for (const { x, z } of tilesThrough(t)) curved.add(name(x, z));
+    }
+  }
+  if (!turned.length) return;
+  turned.sort((a, b) => a.id - b.id);
+  const owner = new Map<string, Thing>();
+  for (const f of turned) for (const { key } of quartersOf(f)) if (!owner.has(key)) owner.set(key, f);
+  /** How many walls end in the middle of a turned floor. Two or more part it. */
+  const crossing = ({ x, z }: Thing) => SIDES.filter(([dx, dz]) => edges.has(name(x + dx / 2, z + dz / 2))).length + cornersOf({ x, z } as Thing).filter((c, i) => slants.get(name(c.x, c.z)) === (i === 0 || i === 3 ? 1 : 0) || curved.has(name(c.x, c.z))).length;
+  const walls = new Map(turned.map(f => [f, crossing(f)])), parted = turned.filter(f => walls.get(f)! > 1), whole = new Set<string>(), covered = new Set<string>();
+  // Where a wall ends in a floor, both sides of it are not taken for one.
+  if (parted.length) {
+    for (const f of turned) if (walls.get(f) !== 1) for (const { x, z, key } of quartersOf(f)) if (!curved.has(name(x, z))) { covered.add(key); if (!walls.get(f)) whole.add(key); }
+    for (const f of straight) { const x = Math.floor(f.x), z = Math.floor(f.z), at = name(x, z); if (!curved.has(at)) for (const side of FACING) { const key = quarter(x, z, side); covered.add(key); if (!slants.has(at)) whole.add(key); } }
+  }
+  const cuts = new Cuts(bent), groups = new Map<string, { size: number; stays: boolean }>();
+  const groupOf = (from: { x: number; z: number; side: number; key: string }) => {
+    const there = groups.get(from.key);
+    if (there) return there;
+    const group = { size: 0, stays: false }, todo = [from];
+    groups.set(from.key, group);
+    for (const { x, z, side, key } of todo) {
+      group.size++; if (whole.has(key)) group.stays = true;
+      const go = (nx: number, nz: number, to: number) => { const next = quarter(nx, nz, to); if (covered.has(next) && !groups.has(next)) { groups.set(next, group); todo.push({ x: nx, z: nz, side: to, key: next }); } };
+      for (const [to, turn] of BESIDE[side]!) if (slants.get(name(x, z)) !== turn) go(x, z, to);
+      const [dx, dz] = SIDES[side]!;
+      if (!edges.has(name(x + 0.5 + dx / 2, z + 0.5 + dz / 2))) go(x + dx, z + dz, FACING[side]!);
+    }
+    const [dx, dz] = SIDES[from.side]!;
+    group.stays ||= enclosed({ x: from.x + 0.5 + dx / 3, z: from.z + 0.5 + dz / 3 }, cuts, LARGEST, (x, z) => edges.has(name(x, z)), () => true) !== null;
+    return group;
+  };
+  const isParted = new Set(parted);
+  for (const f of turned) {
+    const all = quartersOf(f), groupsOf = isParted.has(f) ? all.map(q => (curved.has(name(q.x, q.z)) ? null : groupOf(q))) : null;
+    const any = groupsOf?.some(g => g?.stays), most = groupsOf ? Math.max(...groupsOf.map(g => g?.size ?? 0)) : 0;
+    // Walls that close in nothing yet: the side with more floor stays.
+    const digits = all.map((q, i) => { const group = groupsOf?.[i]; return owner.get(q.key) === f && (!group || (any ? group.stays : group.size === most)) ? 1 : 0; }).join('');
+    if (digits !== WHOLE) found.set(f.id, digits);
+  }
+}
 
 /** The parts of tiles with floor in them, for every tile that a slanting or curved wall goes through. */
 export function floorParts(things: Iterable<Thing>): FloorPart[] {

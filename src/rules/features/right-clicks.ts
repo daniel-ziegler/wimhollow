@@ -7,6 +7,7 @@ import { clamp, far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { cutShort, EMPTY_HANDED, enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -75,7 +76,7 @@ interface Thrown { by: Player; piece: SlotBuild; flies: Hurled; hit: Set<Imp | F
 interface State { thrown: Map<Player, Thrown>; cuts: Cuts[]; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { thrown: new Map(), cuts: [], holding: new Map(), jumps: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const wideOf = (who: Imp | Foe) => ('radius' in who ? who.radius : 0.3);
 /** A right click counts as the last blow of the combo, once for each press. */
 const lastOf = (weapon: 'harvest_sickle' | 'bellringer') => WEAPONS[weapon].moves.length - 1;

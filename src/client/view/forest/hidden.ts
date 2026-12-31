@@ -38,6 +38,7 @@ export class Masks {
 }
 
 interface Corners { /** Away from the spot, across the screen, for a leaf. */ offset: readonly number[]; /** The spot, and what the corner belongs to. */ at: readonly number[]; uv: readonly number[]; index: readonly number[] }
+interface Dot { x: number; y: number; u: number; v: number }
 interface View { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }
 /** A round, solid part behind the leaves. */
 export type Heart = readonly [x: number, y: number, z: number, radius: number];
@@ -55,8 +56,26 @@ export function seenIndex({ offset, at, uv, index }: Corners, hearts: readonly H
   /** How far away the nearest thing is that always covers a point. */
   const cover = new Float32Array(wide * tall).fill(FAR);
 
-  /** Goes over the points of one leaf until `each` says stop. */
-  const leafPoints = (first: number, each: (dot: number, deep: number, points: number) => boolean) => {
+  type Each = (dot: number, deep: number, points: number) => boolean;
+  /** The same for one part of a leaf that bends (hollow-trees.ts): two triangles over a stretch of its stamp, with the stamp's whole width between the first corner and the last. */
+  const partPoints = (from: number, each: Each) => {
+    const [p, , , , , q] = [0, 1, 2, 3, 4, 5].map(k => index[from + k]!) as [number, number, number, number, number, number], cx = across(p) - left, cy = upward(p) - low, points = MASK / Math.hypot(offset[q * 3]! - offset[p * 3]!, offset[q * 3 + 1]! - offset[p * 3 + 1]!);
+    const column = Math.floor(uv[p * 2]! * ACROSS + 1e-6), row = Math.floor(uv[p * 2 + 1]! * DOWN + 1e-6), mask = masks.of(column + row * ACROSS);
+    for (const t of [0, 3]) {
+      const [a, b, c] = [0, 1, 2].map(k => { const i = index[from + t + k]!; return { x: (cx + offset[i * 3]!) * DOTS, y: (cy + offset[i * 3 + 1]!) * DOTS, u: (uv[i * 2]! * ACROSS - column) * MASK, v: (uv[i * 2 + 1]! * DOWN - row) * MASK }; }) as [Dot, Dot, Dot];
+      const whole = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y); if (!whole) continue;
+      for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))); y < tall && y <= Math.max(a.y, b.y, c.y); y++) for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))); x < wide && x <= Math.max(a.x, b.x, c.x); x++) {
+        const dx = x + 0.5 - a.x, dy = y + 0.5 - a.y, k = (dx * (c.y - a.y) - (c.x - a.x) * dy) / whole, l = ((b.x - a.x) * dy - dx * (b.y - a.y)) / whole;
+        if (k < 0 || l < 0 || k + l > 1) continue;
+        const u = Math.min(MASK - 1, Math.max(0, Math.floor(a.u + k * (b.u - a.u) + l * (c.u - a.u)))), v = Math.min(MASK - 1, Math.max(0, Math.floor(a.v + k * (b.v - a.v) + l * (c.v - a.v)))), deep = mask[v * MASK + u]!;
+        if (deep && !each(y * wide + x, deep, points)) return;
+      }
+    }
+  };
+  /** Goes over the points of one leaf until `each` says stop. `from` is where it begins in the index. */
+  const leafPoints = (from: number, each: Each) => {
+    const first = index[from]!;
+    if (Math.abs(uv[index[from + 2]! * 2 + 1]! - uv[first * 2 + 1]!) * DOWN < 0.9) return partPoints(from, each);
     // Its corners go around, so the first and second lie along one side, and the first and fourth along the other.
     const a = first * 3, cx = across(first), cy = upward(first), sx = offset[a + 3]! - offset[a]!, sy = offset[a + 4]! - offset[a + 1]!, size = Math.hypot(sx, sy), r = size * 0.7072;
     const cell = Math.floor(uv[first * 2]! * ACROSS + 1e-6) + Math.floor(uv[first * 2 + 5]! * DOWN + 1e-6) * ACROSS, mask = masks.of(cell), step = MASK / DOTS / (size * size);
@@ -77,7 +96,7 @@ export function seenIndex({ offset, at, uv, index }: Corners, hearts: readonly H
   }
   for (let i = 0; i < index.length; i += isLeaf(index[i]!) ? 6 : 3) if (isLeaf(index[i]!)) {
     const back = far(index[i]!);
-    leafPoints(index[i]!, (dot, deep, points) => { if (deep > SWAY * points + 1 && back < cover[dot]!) cover[dot] = back; return true; });
+    leafPoints(i, (dot, deep, points) => { if (deep > SWAY * points + 1 && back < cover[dot]!) cover[dot] = back; return true; });
   }
 
   const shown: number[] = [];
@@ -86,7 +105,7 @@ export function seenIndex({ offset, at, uv, index }: Corners, hearts: readonly H
     let seen = false;
     if (isLeaf(a)) {
       const back = far(a) - 1e-4;
-      leafPoints(a, dot => !(seen = cover[dot]! >= back));
+      leafPoints(i, dot => !(seen = cover[dot]! >= back));
     } else {
       const xs = [a, b, c].map(across), ys = [a, b, c].map(upward), front = (xs[1]! - xs[0]!) * (ys[2]! - ys[0]!) - (xs[2]! - xs[0]!) * (ys[1]! - ys[0]!) > 0;
       const part = at[a * 4 + 3]!;

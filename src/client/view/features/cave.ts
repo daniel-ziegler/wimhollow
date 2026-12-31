@@ -14,6 +14,7 @@ import { frame, HINGE, leaf, porch } from './cave-gate';
 import { clods, flying, spark } from './ancient';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
+import { fly, shardShape } from '../../shards';
 
 /** Screen height of a tile of depth and of a tile of height. */
 const SIN = 0.6428, COS = 0.766;
@@ -36,7 +37,8 @@ function works({ rings, cogs, gem, shards }: ReturnType<typeof inside>['moving']
   // Without shadows, unlike a Batch: so many of them would look like dirt on the floor.
   sparks.frustumCulled = false; group.add(sparks);
   const light = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
-  const bands = whirl(), outer = new THREE.Mesh(bands, light(0x7fe6ff)), inner = new THREE.Mesh(bands, light(0xeaffff)), wave = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), light(0xeaffff));
+  const bands = whirl(), outer = new THREE.Mesh(bands, light(0x7fe6ff)), inner = new THREE.Mesh(bands, light(0xeaffff)), wave = new THREE.Mesh(shardShape(), light(0xeaffff)); // splinters of light over the floor
+  wave.rotation.x = -Math.PI / 2; wave.scale.setScalar(2); wave.material.opacity = 1;
   for (const m of [outer, inner, wave]) { m.frustumCulled = false; m.position.set(x, 0, z); group.add(m); }
   const turn = new THREE.Quaternion(), place = (a: number, b: number, c: number, q: THREE.Quaternion, size = 1) => new THREE.Matrix4().compose(new THREE.Vector3(a, b, c), q, new THREE.Vector3(size, size, size));
   const about = (ax: number, ay: number, az: number, angle: number) => turn.clone().setFromAxisAngle(new THREE.Vector3(ax, ay, az).normalize(), angle);
@@ -60,7 +62,7 @@ function works({ rings, cogs, gem, shards }: ReturnType<typeof inside>['moving']
         outer.scale.set(1.12, grows, 1.12); inner.scale.set(0.72, grows * 1.02, 0.72);
       }
       const bursts = after > 0 && after < BURSTS, wide = bursts ? after / BURSTS : 0;
-      wave.visible = bursts; wave.position.y = 0.3; wave.scale.setScalar(0.3 + 2.1 * (1 - (1 - wide) ** 3)); wave.material.opacity = 0.9 * (1 - wide) ** 1.4;
+      wave.position.y = 0.2; fly(wave, after > 0 ? after / (BURSTS * 0.6) : -1, 0, 0.4);
       // Sparks come in from the floor all around, and fly out again at the end.
       sparks.visible = ms !== Infinity && after < BURSTS;
       if (sparks.visible) Array.from({ length: 34 }, (_, i) => {

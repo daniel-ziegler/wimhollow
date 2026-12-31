@@ -144,6 +144,8 @@ html[data-look] {
   #weapon-maps#weapon-maps .list button { border-color: var(--l-slot-line); background: var(--l-slot); box-shadow: var(--l-slot-shadow); color: var(--l-card-text); }
   #weapon-maps#weapon-maps .list button:hover:not(:disabled) { background: var(--l-over); }
   #weapon-maps#weapon-maps .list button[aria-pressed=true] { border-color: var(--l-pick); background: var(--l-over); box-shadow: 0 0 0 1.5px var(--l-pick), var(--l-slot-shadow, 0 0 transparent); }
+  #weapon-maps#weapon-maps .list button:is(.sold, .own)[data-map]:not(.deer) { border-left-color: var(--sold); }
+  #weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) { border-left-color: var(--own); }
   #weapon-maps#weapon-maps .list small, #weapon-maps#weapon-maps .list button:not(.own, .known, .made, .sold) em { color: var(--l-card-dim); }
   #weapon-maps#weapon-maps .list .far { border-color: var(--l-dim); background: var(--l-empty); box-shadow: none; color: var(--l-dim); }
   #weapon-maps#weapon-maps .list .far :is(small, em) { color: var(--l-dim); }

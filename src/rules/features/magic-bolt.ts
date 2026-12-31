@@ -6,7 +6,7 @@ import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
-import type { Element, SlotBuild } from './build';
+import { buildOf, type Element, type SlotBuild } from './build';
 import { enemiesNear, harm, isDown, STRUCK, SWUNG, WEAPONS, wield, type Foe } from './combat';
 import { heal } from './healing';
 import { wrap, type Imp } from './imps';
@@ -66,7 +66,7 @@ const LAST = WEAPONS.storm_staff.moves.length - 1;
 
 type Enemy = Imp | Foe;
 /** What a press sent out: one bolt, and whatever comes of it. heard: those whose first hit counted as one of the staff. All others only put on what its element does. */
-interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number> }
+interface Press { by: Player; piece: SlotBuild; damage: number; stagger: number; charge: number; heard: Set<Enemy>; struck: boolean; /** How many stacks a cone has put on each so far. */ stacks: Map<Enemy, number>; /** A patch threw it, so it is no blow of the weapon and sets nothing off. */ flung?: true }
 /** met: whom it doesn't hit again. */
 interface Orb { id: number; press: Press; way: BoltWay; x: number; z: number; dir: number; left: number; size: number; part: number; small: boolean; met: Set<Enemy>; next: number }
 /** What pours out of a staff, or stays somewhere. */
@@ -80,7 +80,7 @@ const wayTo = (from: { x: number; z: number }, to: { x: number; z: number }) => 
 function send(adventure: Adventure, press: Press, way: BoltWay, from: { x: number; z: number }, dir: number, far: number, size: number, part: number, small = false) {
   const state = stateOf(adventure), orb: Orb = { id: state.next++, press, way, x: from.x, z: from.z, dir, left: far, size, part, small, met: new Set(), next: 0 };
   state.orbs.push(orb);
-  tellTier(adventure, { t: 'orb', by: press.by.id, x: round(from.x), z: round(from.z), id: orb.id, element: press.piece.element, dir: round(dir), far: round(far), speed: way.speed, size: round(size), power: round(press.charge), small });
+  tellTier(adventure, { t: 'orb', by: press.by.id, x: round(from.x), z: round(from.z), id: orb.id, element: press.piece.element, dir: round(dir), far: round(far), speed: way.speed, size: round(size), power: round(press.charge), small, ...(press.flung && { flung: true as const }) });
 }
 /** One press of someone's staff. stagger and damage: of a full hit. far: how far it can fly. to: how far away the mouse points, if it does. */
 export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: BoltWay, dir: number, far: number, damage: number, stagger: number, charge: number, to: number | null = null) {
@@ -94,11 +94,19 @@ export function shoot(adventure: Adventure, by: Player, piece: SlotBuild, way: B
   const free = !adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06), start = free ? START : 0;
   send(adventure, press, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, way.stays && to !== null ? Math.max(0.1, Math.min(far, to - start)) : far, grown(way.size, charge) * piece.bigger, way.part);
 }
+/** The plain bolt that a patch throws (casts.ts). It throws nobody back, as with its Fireball. */
+export function flingBolt(adventure: Adventure, by: Player, dir: number, damage: number, own: readonly Element[], might = 1) {
+  const { weapon } = buildOf(adventure, by).slots, way = BOLTS.none!;
+  if (!weapon) return;
+  const piece: SlotBuild = { ...weapon, elements: own, element: own[0] ?? null, might, bigger: 1 }, start = adventure.land.stopsShot(by.x + Math.sin(dir) * START, by.z + Math.cos(dir) * START, 0.06) ? 0 : START;
+  send(adventure, { by, piece, damage, stagger: 0, charge: 0, heard: new Set(), struck: false, stacks: new Map(), flung: true }, way, { x: by.x + Math.sin(dir) * start, z: by.z + Math.cos(dir) * start }, dir, 9, way.size[1], way.part);
+}
 const coneOf = ({ far, half }: NonNullable<BoltWay['pours']>, piece: SlotBuild, charge: number) => ({ far: round(grown(far, charge) * piece.bigger), half: round(grown(half, charge)) });
 /** soft: it neither pushes nor stops them. stacks: how many hits of a press leave a stack of its element. Any other element on the staff leaves one, with the first. Only the first hit of a press on somebody counts as one of the staff, or a cone of flames would set off everything seven times. */
 function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, part: number, push: number, { drag = false, soft = false, stacks = Infinity } = {}) {
   const { by: player, heard, piece } = press, damage = round(press.damage * part), move = heard.size ? 0 : LAST;
-  if (soft) dealsAs('ability', () => { slowly(adventure, player, who, damage, much => { harm(adventure, player, who, much); }); }); else wield(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
+  if (press.flung) dealsAs('ability', () => { harm(adventure, player, who, damage); }); else if (soft) dealsAs('ability', () => { slowly(adventure, player, who, damage, much => { harm(adventure, player, who, much); }); }); else wield(adventure, player, who, dir, { damage, stagger: press.stagger * part, push, ...(!push && { still: true }), ...(drag && push > 0 && { drag }) });
+  if (press.flung) { if (piece.elements.length) soak(adventure, player, piece.elements, [{ who, damage }], false, piece.might); return; }
   const has = press.stacks.get(who) ?? 0; press.stacks.set(who, has + 1);
   if (heard.has(who)) { if (SPIRIT.on && has < stacks) soak(adventure, player, piece.elements.slice(0, 1), [{ who, damage }]); return; }
   heard.add(who);
@@ -106,7 +114,7 @@ function strike(adventure: Adventure, press: Press, who: Enemy, dir: number, par
 }
 /** What counts as the end of the swing, once for each press. */
 function counts(adventure: Adventure, press: Press) {
-  if (press.struck) return;
+  if (press.struck || press.flung) return;
   press.struck = true;
   for (const heard of SWUNG) heard(adventure, { player: press.by, damage: press.damage, dir: press.by.facing, move: LAST + 1 });
 }

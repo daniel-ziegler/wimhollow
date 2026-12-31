@@ -31,6 +31,7 @@ import { inLamplight } from '../spirit-lamp';
 import { wayAround } from './way';
 import { isEnding, NIGHT, nightNow } from './night';
 import { spotOf, villageOf } from './villages';
+import { POST, postsOf, type Post } from './map-guards';
 
 interface Spot { x: number; z: number }
 /** The way from Ondalo's gate to the moon door, where the story leads people soon after the Wartlock, also someone alone who is still level 2. The ground there is meant for level 4, and an Elite beside it beats them in seconds. */
@@ -142,7 +143,9 @@ export interface Den extends Spot {
   used: boolean;
   /** One of the homes of a rare enemy (rares.ts), which is in only one of them at a time. */
   readonly rare?: RareKind;
-  /** In a village (villages.ts), where each group has its own place. */
+  /** They guard a puzzle that teaches a weapon (map-guards.ts), always the same ones. */
+  readonly post?: Post;
+  /** In a village (villages.ts), where each group has its own place, and beside a guarded puzzle. */
   readonly stays?: true;
 }
 
@@ -152,6 +155,9 @@ export class Dens {
   /** The first one that people come by, on land with a first trail. */
   private first: Den | null = null;
   private readonly trees = new Map<string, Spot[]>();
+
+  /** Whether it is too close to those who guard a puzzle. */
+  private byPost(at: Spot) { return this.all.some(d => d.post && far(d, at) < POST.room); }
 
   /** What is left to plan. A world that starts does it over a hundred steps or so, because at once it would stand still for seconds online. */
   private planning: Generator<void> | null;
@@ -182,7 +188,7 @@ export class Dens {
     const { u, v } = onMountain(at.x, at.z), { from, to, quiet, around, free } = MOUNTAIN;
     if (!land.isFree(at.x, at.z, 0.85) || inLamplight(land, at)) return false;
     if (climb ? !climbAt(land.map, at.x, at.z) || far(at, land.map.ram!) < CLIMB_RAM || CLIMB_SHRINES.some(s => far(s, at) < CLIMB_QUIET) : (!peak && (u < from.u || u > to.u || v < from.v || v > to.v)) || quiet.some(q => Math.hypot(u - q.u, v - q.v) < q.far)) return false;
-    if (campAt(land.map, at.x, at.z, 4)) return false;
+    if (campAt(land.map, at.x, at.z, DENS.camps)) return false;
     const things = [...this.adventure.things.values()];
     if (gardenAt(gardensIn(things), at) !== null || things.some(t => (t.kind === 'cairns' && far(t, at) < MOUNTAIN.cairns) || (t.kind === 'waystone' && far(t, at) < DENS.waystone))) return false;
     const up = mountainOf(this.adventure.land.map);
@@ -231,10 +237,12 @@ export class Dens {
   }
   /** Throws darts at the land, and keeps those that are far enough from all others. After enough of them no gap is left. It rests after every `AT_ONCE` darts. */
   private *plan(): Generator<void> {
-    const { adventure } = this, { map } = adventure.land, made = this.made(), random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
+    const { adventure } = this, { map } = adventure.land, random = () => adventure.random(), spots: (Spot & { inHollow: boolean })[] = [];
+    yield* this.planPosts();
+    const made = this.made();
     const { places } = map, apart = places ? WIDE.apart : DENS.apart, apartInHollow = places ? WIDE.inHollow : DENS.inHollow;
     if (places) { this.planAreas(places.regions); yield; }
-    const offAreas = (at: Spot) => !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
+    const offAreas = (at: Spot) => !this.byPost(at) && !places?.regions.some(r => { const dx = r.x - at.x, dz = r.z - at.z, off = r.radius + WIDE.off; return dx * dx + dz * dz < off * off; }) && !(this.first && far(this.first, at) < WIDE.around) && !places?.startImps?.some(([x, z]) => far({ x, z }, at) < START.around);
     const middle = map.wild?.hollowAt, widest = Math.max(...IMP_KIND_IDS.map(kind => kindOf({ kind }).room ?? 0));
     // Most darts end here, tens of thousands of them, so this only looks at the homes around, and does without Math.hypot, which is slow.
     const wide = Math.max(apart, apartInHollow), row = Math.ceil(map.size / wide) + 4, homes = new Map<number, typeof spots>(), cell = (at: Spot) => (Math.floor(at.z / wide) + 2) * row + Math.floor(at.x / wide) + 2;
@@ -271,13 +279,19 @@ export class Dens {
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
     if (map.mountain && adventure.gear) { yield; this.planUp(); }
     // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
-    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
+    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.post && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
     for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
-    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !den.post && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
     if (places && adventure.gear) yield* this.planRares();
+  }
+  /** Those who guard the puzzles come first, and all other homes keep away from them. */
+  private *planPosts(): Generator<void> {
+    const { land } = this.adventure, made = this.made(), isUp = (at: Spot) => !!climbAt(land.map, at.x, at.z), hollowAt = (at: Spot) => (land.map.wild?.hollow?.(at.x, at.z) ?? 0) >= 1;
+    const posts = yield* postsOf(this.adventure, at => (isUp(at) ? this.isGoodUp(at) : this.isGood(at, hollowAt(at)) && roomAt(land, at.x, at.z) >= 1.2) && this.isLonely(at, false, made));
+    for (const post of posts) this.all.push({ x: post.x, z: post.z, kind: post.guard.who[0]![0], inHollow: !isUp(post) && hollowAt(post), ...(isUp(post) && { onMountain: true as const }), post, stays: true, left: 0, due: 0, used: false });
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
   private *planRares(): Generator<void> {
@@ -315,7 +329,7 @@ export class Dens {
       for (let i = 0; i < (village ? 0 : WIDE.tries); i++) {
         // Even over the whole of it, and a little closer together toward its middle.
         const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
-        if (here.some(o => far(o, at) < region.apart) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
+        if (here.some(o => far(o, at) < region.apart) || this.byPost(at) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
         here.push(at);
       }
       const big = bigOf(here, region, hunt?.big?.homes ?? 0);
@@ -339,7 +353,7 @@ export class Dens {
   }
   /** The mountain's own kinds take turns, so that there are as many of each. */
   private planUp() {
-    if (this.adventure.land.map.mountain === 'climb') { for (const { at, kind, hunt, big } of homesUp(at => this.isGoodUp(at))) this.all.push({ ...at, kind, inHollow: false, onMountain: true, left: 0, due: 0, used: false, ...(hunt && { hunt, group: hunt.group }), ...(big && { big }) }); return; }
+    if (this.adventure.land.map.mountain === 'climb') { for (const { at, kind, hunt, big } of homesUp(at => !this.byPost(at) && this.isGoodUp(at))) this.all.push({ ...at, kind, inHollow: false, onMountain: true, left: 0, due: 0, used: false, ...(hunt && { hunt, group: hunt.group }), ...(big && { big }) }); return; }
     const { adventure } = this, { from, to, homes, apart } = MOUNTAIN, kinds = IMP_KIND_IDS.filter(kind => kindOf({ kind }).mountain), up: Spot[] = [], first = Math.floor(adventure.random() * kinds.length);
     for (let i = 0; i < TRIES && up.length < homes; i++) {
       const at = fromMountain(from.u + adventure.random() * (to.u - from.u), from.v + adventure.random() * (to.v - from.v));
@@ -409,7 +423,7 @@ export class Dens {
   /** The strongholds that are really some now: below the danger RAISES they are like any other home. */
   bigOnes(): Den[] { return this.all.filter(d => this.strong(d)); }
   /** Who lives there, if it is a stronghold now. */
-  strong(den: Den) { return den.big ? strongholdAt(den.big, dangerOf(this.adventure, den, this.fromStart(den))) : null; }
+  strong(den: Den) { if (den.post) return den.post.guard.who; return den.big ? strongholdAt(den.big, dangerOf(this.adventure, den, this.fromStart(den))) : null; }
   /** Whether several kinds live there together, or it is a stronghold. Tobias wants all of those whole again each night, and not after some minutes as packs of one kind. */
   isCamp(den: Den): boolean { return den !== this.first && (!!den.crew || !!den.rare || this.strong(den) !== null); }
   /** How long after one of them was beaten it is full again. */
@@ -423,9 +437,9 @@ export class Dens {
   /** Whether it is in this one of its homes, and nobody has beaten it since the last night. */
   private isIn(den: Den & { readonly rare: RareKind }): boolean { return this.rareHome(den.rare) === den && Number(this.adventure.recall(BEATEN_RARE + den.rare) ?? 0) <= this.adventure.moment; }
   /** Which stronghold it is: its area, and the how many-th there. Its spot is another one each time the world starts. */
-  private nameOf(den: Den) { return `${den.region?.id ?? this.adventure.land.map.mountain}:${den.kind}:${this.all.filter(d => d.big === den.big).indexOf(den)}`; }
+  private nameOf(den: Den) { return den.post ? `guards:${den.post.id}` : `${den.region?.id ?? this.adventure.land.map.mountain}:${den.kind}:${this.all.filter(d => d.big === den.big).indexOf(den)}`; }
   /** A stronghold that was beaten stays so until the night, also when the world was asleep since then, or people would only have to come back for its prize. */
-  private stillBeaten() { const { adventure } = this; for (const den of this.all) if (den.big) { const until = Number(adventure.recall(BEATEN + this.nameOf(den)) ?? 0) - adventure.moment; if (until > 0) Object.assign(den, { left: 0, due: adventure.now + until, short: true }); } }
+  private stillBeaten() { const { adventure } = this; for (const den of this.all) if (den.big || den.post) { const until = Number(adventure.recall(BEATEN + this.nameOf(den)) ?? 0) - adventure.moment; if (until > 0) Object.assign(den, { left: 0, due: adventure.now + until, short: true }); } }
 
   step() {
     if (this.adventure.land.map.empty) return;
@@ -443,7 +457,7 @@ export class Dens {
       if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
       // Never while somebody still has it beside them at the home it had before nightfall.
       if (den.rare && !here.length && (!this.isIn(den as Den & { readonly rare: RareKind }) || this.all.some(d => d.rare === den.rare && living.has(d)))) continue;
-      if (den.crew || den.big) this.call(here);
+      if (den.crew || den.big || den.post) this.call(here);
       if (quiet && !here.length) continue;
       const extra = here.filter(imp => imp.night);
       // Each at a time of its own (goAway in imps.ts).
@@ -513,7 +527,7 @@ export class Dens {
     }
     if (!at) return false;
     // The first imps that people ever meet are always plain ones, and so are those near the start.
-    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew || den.big ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first || den.start ? [] : this.ranksOf(den, den.left, fresh), strong = this.strong(den), who = strong ? (fresh ? strong : strong.slice(-den.left)).map(([kind]) => kind) : den.crew;
+    const turn = random() * Math.PI * 2, r = den.left > 1 ? den.crew || den.big || den.post ? CAMPS.beside : DENS.beside : 0, ranks = den === this.first || den.start ? [] : this.ranksOf(den, den.left, fresh), strong = this.strong(den), who = strong ? (fresh ? strong : strong.slice(-den.left)).map(([kind]) => kind) : den.crew;
     if (fresh) { den.helped?.clear(); den.short = false; }
     if (den.crew && fresh) den.left = ranks.length;
     let grown = 0;

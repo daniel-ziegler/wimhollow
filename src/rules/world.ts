@@ -4,7 +4,7 @@ import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
 import { OBJECTS, type ObjectKind, type PlacedObject } from './objects';
 import { nearestOn, solidRadius } from './things';
-import { isPerched, landingOn } from './waterfall';
+import { freeLanding, isPerched } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
@@ -27,6 +27,8 @@ export interface Player extends Body {
   quick: number;
   /** Dashes this player may still start. Fills with real time too, up to what the boots hold. */
   charge: number;
+  /** Dashes besides, from a White Spirit Pendant (features/flit.ts), which go first and take none of the boots' own. flits: the last one was such a one. */
+  extra: number; flits: boolean;
   /** Which step of a dash was taken last, or 0. */
   dash: number;
   /** Which way that dash goes. */ dashWay: Move;
@@ -88,9 +90,9 @@ export class World {
     if (map.wild) for (const item of map.scenery) if (item.kind === 'oak' || item.kind === 'hollowtree' || item.kind === 'bush') this.choppable.set(item.id, item);
   }
 
-  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
+  join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...freeLanding(this.land.map, this.players.values()), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, extra: 0, flits: false, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -133,8 +135,11 @@ export class World {
     this.jumped.add(player);
   }
 
+  private canDash(player: Player): boolean { return player.boots !== null && (player.extra > 0 || player.charge >= 1 - EARLY); }
+  private takeDash(player: Player) { player.flits = player.extra > 0; if (player.flits) player.extra--; else player.charge--; }
+
   /** Whether they have begun a dash whose steps are here but not taken yet. */
-  dashComes(player: Player): boolean { return player.boots !== null && player.charge >= 1 - EARLY && player.queue.some(move => move.dash === 1); }
+  dashComes(player: Player): boolean { return this.canDash(player) && player.queue.some(move => move.dash === 1); }
 
   /** Where someone will be once their dash is over, or where they are without one. */
   dashEnds(player: Player): { x: number; z: number } {
@@ -151,7 +156,7 @@ export class World {
   /** Whether this step is one of a run. The first takes a dash. */
   private mayRun(player: Player, run: Move['run']): boolean {
     const { run: now, boots } = player;
-    if (run === 1 && boots?.runs && player.charge >= 1 - EARLY) { player.charge--; now.left = RUN.steps; now.since = this.tick; now.count++; }
+    if (run === 1 && boots?.runs && this.canDash(player)) { this.takeDash(player); now.left = RUN.steps; now.since = this.tick; now.count++; }
     if (!run || now.left <= 0 || this.tick - now.since > RUN.steps + RUN.late) return false;
     now.left--;
     return true;
@@ -159,8 +164,8 @@ export class World {
 
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
   private allowed(player: Player, asked: Move): Move {
-    const { pull, run, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.boots !== null && !player.boots.runs && player.charge >= 1 - EARLY;
-    if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
+    const { pull, run, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && !player.boots?.runs && this.canDash(player);
+    if (starts) { this.takeDash(player); player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; player.dashWay = move; return move; }
     player.dash = 0;
     const long = Math.hypot(dx, dz), runs = this.mayRun(player, run) && { run: 2 as const };

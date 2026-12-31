@@ -2,7 +2,7 @@
 // Two small gardens teach it, one after the other. Finishing the third opens the chest, which teaches the builder's wand.
 // Everyone sees the same fences, except on the longer first trail and wherever puzzles lie in the ground, where each person has their own (own-puzzles.ts). See puzzle-board.ts for the rules of a fence.
 import type { Adventure } from '../adventure';
-import { CAVE, gotNoteOf, isEachOwn, isUp, SIGN_REACH, signOf } from '../cave';
+import { CAVE, CAVE_ROOM, gotNoteOf, isEachOwn, isUp, SIGN_REACH, signOf } from '../cave';
 import { leaveCaves, oldPuzzles, takeInCaves, thingOfOld } from './cave-doors';
 import { far } from '../numbers';
 import type { Thing } from '../things';
@@ -155,7 +155,8 @@ export function startOver(adventure: Adventure) {
 function wakeOld(adventure: Adventure, player: Player, id: unknown) {
   const old = oldPuzzles(adventure).find(g => g.id === id), thing = old && thingOfOld(adventure, old), state = thing && puzzleFor(adventure, player, thing);
   if (!old || !thing || !state || state.up !== false || state.gone || state.waits || isDown(adventure, player) || far(player, signOf(old)) > SIGN_REACH + 0.5) return;
-  changePuzzle(adventure, player, thing, { up: true });
+  // Where the others have built once they were all through with it, it can't come up. Whoever is new gets what it keeps right away (cave.ts).
+  changePuzzle(adventure, player, thing, isBuiltOn(adventure, old, CAVE_ROOM) ? { solved: true, gone: true } : { up: true });
 }
 
 /** Worlds from before a puzzle had a sign have it out of the ground already. Each goes to sleep once, just as it is. Where one was solved, its cave has been there and gone, and what it gave stays given. */

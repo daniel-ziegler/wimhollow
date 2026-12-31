@@ -93,3 +93,16 @@
   #weapon-maps .pairs li { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; line-height: 1.15; }
   #weapon-maps .pairs img { grid-row: span 2; }
 }
+/* From something that you are short of to the page with what he knows about it. */
+#weapon-maps .where { display: block; margin: 2px 0 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* Every card in the list has the same shape. Its left edge and its last line have the color of how far you are with it. */
+#weapon-maps { --sold: #a8620f; --own: #1f7480; --learned: #3b7a45; }
+#weapon-maps#weapon-maps#weapon-maps .list button[data-map]:not(.deer) { border-left: .45rem solid var(--sold); }
+#weapon-maps#weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) { border-left-color: var(--own); }
+#weapon-maps#weapon-maps#weapon-maps .list button:is(.known, .made)[data-map]:not(.deer) { border-left-color: var(--learned); }
+#weapon-maps#weapon-maps .list button.own[data-map]:not(.deer) em { color: var(--own); }
+#weapon-maps#weapon-maps .list button.sold em.short { color: var(--l-card-dim, #7a5130); }
+/* Dashed all around, with its picture in line with the others. */
+#weapon-maps .list button.far { padding-left: calc(1.05rem - 3px); }
+#weapon-maps .list button:is(.known, .made) .art b { background: var(--learned); }

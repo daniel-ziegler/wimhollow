@@ -30,7 +30,7 @@ export function firstEnergy(adventure: Adventure, player: Player): FirstEnergy {
   if (now.flows && !adventure.recall(note)) adventure.remember(note, true);
   const linked = adventure.recall(note) === true, pendant = energyIn(wornBy(adventure, player).pendant) !== null;
   return {
-    used: (['yellow', 'blue'] as const).filter(kind => adventure.recall(usedNote(adventure, player, kind)) === true), linked,
+    used: (['yellow', 'blue', 'white'] as const).filter(kind => adventure.recall(usedNote(adventure, player, kind)) === true), linked,
     dry: linked || !pendant ? null : now.dry, beads: listItems(adventure.bag(player)).some(([item]) => pieceOf(item)?.conducts),
   };
 }

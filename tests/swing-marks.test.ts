@@ -70,7 +70,7 @@ function worst(kind: ImpKind, rank: number, tells: boolean) {
   return off;
 }
 it('show the way in which they hurt, also when an enemy turns, is pushed or goes for somebody else in the middle of them', () => {
-  for (const kind of ['imp', 'cub', 'totter', 'thistlurk', 'moletain'] as const) for (const tells of [false, true]) {
+  for (const kind of ['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'huffball', 'barkguard'] as const) for (const tells of [false, true]) {
     const off = worst(kind, 2, tells), what = `${kind}, ${tells ? 'without marks for ordinary blows' : 'as in the game'}`;
     expect(off.strikes, what).toBeGreaterThan(5);
     // The charge and the stones of a Grumpeak keep their mark, whatever its slap has.

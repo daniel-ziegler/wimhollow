@@ -6,6 +6,7 @@ import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { alongLine, enemiesNear, foesIn, hurled, HURTS, impsIn, isDown, special, STRUCK, stun, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -47,7 +48,7 @@ const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states
 const holds = (adventure: Adventure, player: Player) => !isDown(adventure, player) && weaponOf(wornBy(adventure, player)) === 'nightglass_shield';
 export const cracksOf = (adventure: Adventure, player: Player) => stateOf(adventure).cracks.get(player)?.many ?? 0;
 const LAST = WEAPONS.nightglass_shield.moves.length - 1;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 function closes(adventure: Adventure, player: Player) { if (stateOf(adventure).cracks.delete(player)) tell(adventure, { t: 'cracks', by: player.id, many: 0 }); }
 
 // A hit cracks it however little of it is left after armor.

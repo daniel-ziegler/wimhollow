@@ -1,17 +1,20 @@
 // Old stones with a faded red eye along the edge of every hard area, so that people see where one begins: a pair wherever a path leads in, and single ones between them.
 // The people who lived here once set them up. Which areas those are is in rules/hard-places.ts.
 import { isOnBridge } from '../brook';
+import { signOf } from '../cave';
 import { atRockFace, onStairs } from '../divided-land';
 import type { Adventure } from '../adventure';
 import { noise } from '../forest';
 import { BORDER_LOOKS, hardGround, hardness, isBorderLook } from '../hard-places';
 import type { Land } from '../land';
+import { smallRuinsOn } from '../small-ruins';
 import type { LandmarkLook } from '../things';
+import { oldPuzzles } from './cave-doors';
 import type { Feature } from './feature';
 import { hidden } from './gathering';
 
 /** Raise it after a change here or to where an area lies: worlds that people play in then get their stones anew. Saved as a note. */
-const ROUND = 3, NOTE = 'borders:round';
+const ROUND = 4, NOTE = 'borders:round';
 /** In tiles: how finely the edge is looked for, how far apart stones stand, how close to a path a pair stands, and how much further the next pair is. */
 const EDGE = { fine: 3, apart: 24, path: 1.2, pairs: 16 } as const;
 /** Under a bridge's stones nobody sees one, but it would still stop everyone who crosses. */
@@ -28,8 +31,8 @@ function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
     if (here !== rows[j]![i + 1]!) edge.push({ x: (i + 1) * fine, z: (j + 0.5) * fine });
     if (here !== rows[j + 1]![i]!) edge.push({ x: (i + 0.5) * fine, z: (j + 1) * fine });
   }
-  const others = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && !t.kind.startsWith('wild_')), path = (x: number, z: number) => wild!.path(x, z);
-  const fits = ({ x, z }: Spot) => !land.beyond(x, z) && !onStairs(wild!.drops, x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !atRockFace(wild!.drops, x, z) && !hidden(land, x, z) && !onBridge(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4);
+  const others = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && !t.kind.startsWith('wild_')), path = (x: number, z: number) => wild!.path(x, z), ruins = smallRuinsOn(land.map), signs = oldPuzzles(adventure).map(signOf);
+  const fits = ({ x, z }: Spot) => !land.beyond(x, z) && !onStairs(wild!.drops, x, z) && path(x, z) > 1.25 && wild!.shore(x, z) > 1.2 && land.isFree(x, z, 0.7) && !atRockFace(wild!.drops, x, z) && !hidden(land, x, z) && !onBridge(land, x, z) && others.every(t => Math.hypot(t.x - x, t.z - z) > 4) && /* A stone hides whatever stands behind it. */ ruins.every(r => Math.hypot(r.x - x, r.z - z) > Math.max(r.wide, r.deep) + 4) && signs.every(s => Math.hypot(s.x - x, s.z - z) > 5);
   const stones: (Spot & { look: LandmarkLook })[] = [], apart = (at: Spot, all: readonly Spot[], least: number) => all.every(o => Math.hypot(o.x - at.x, o.z - at.z) >= least);
   // Both sides of every path that leads in.
   const gates: Spot[] = [];

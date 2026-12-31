@@ -1,26 +1,14 @@
 // "node scripts/items/elements.mjs" draws the pictures of the element patches: the sign of the element itself, in clean flat shapes. No two have the same outline.
-// It also draws the two pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in SIGNS. It needs Playwright with Chromium, which cloud sessions have.
+// It also draws the three pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in SIGNS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const INK = '#4b2f3f', THREAD = '#fff3d6';
-/** Two threads that go over and under each other, with a knot and loose ends at both sides. */
-const braid = colors => {
-  const at = (x, s) => 62 + s * 17 * Math.sin((x - 40) / 176 * 3 * Math.PI), way = (from, to, s) => Array.from({ length: 13 }, (_, i) => { const x = from + (to - from) * i / 12; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${at(x, s).toFixed(1)}`; }).join('');
-  const piece = (from, to, k) => `<path d="${way(from, to, k ? -1 : 1)}" fill="none" stroke-width="27" stroke-linecap="butt"/><path d="${way(from - 1, to + 1, k ? -1 : 1)}" fill="none" stroke="${colors[k]}" stroke-width="15" stroke-linecap="butt"/>`, part = 176 / 6;
-  // At every crossing the other thread is on top.
-  const pieces = Array.from({ length: 6 }, (_, i) => { const top = Math.floor((i + 1) / 2) % 2; return [1 - top, top].map(k => piece(40 + i * part, 40 + (i + 1) * part, k)).join(''); }).join('');
-  const ends = [-1, 1].map(s => { const x = 128 + s * 92; return colors.map((c, k) => `<path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke-width="20"/><path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke="${c}" stroke-width="9"/>`).join('') + `<circle cx="${x}" cy="62" r="13" fill="#ffe9b0"/>`; }).join('');
-  // The dot at the top leaves room for the outline, which the felt would cut off otherwise.
-  return `<path d="M128 14v1" stroke="none"/>${pieces}${ends}`;
-};
 /** Round buttons of felt with a face, and a sign on top. felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160.
  * Those that change what elements do: more stacks, friends, and another way to burn. */
 const PLAIN = {
-  friendship_braid: { felt: '#f4b6bc', rim: '#cf7f8c', sign: braid(['#f0743a', '#6cc7bd']) },
-  acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
   honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
   night_owl: { felt: '#4d4680', rim: '#2f2a52', sign: `<path d="M80 10c8 12 20 16 48 16s40-4 48-16c8 22 8 50-4 72H84C72 60 72 32 80 10Z" fill="#8470b8"/><circle cx="108" cy="52" r="17" fill="#ffd257"/><circle cx="148" cy="52" r="17" fill="#ffd257"/><circle cx="108" cy="52" r="5" fill="#2a1c2e"/><circle cx="148" cy="52" r="5" fill="#2a1c2e"/><path d="M122 66h12l-6 11Z" fill="#f29a3a"/>` },
   tinderbox: { felt: '#9a8272', rim: '#6d594d', sign: `<path d="M84 92L160 34M172 92L96 34" stroke-width="28"/><path d="M84 92L160 34M172 92L96 34" stroke="#c98a5a" stroke-width="14"/><path d="M128 8c8 16 22 24 20 42c-1 12-10 19-20 19s-19-7-20-19c-1-16 14-24 20-42Z" fill="#ff9a3c"/>` },
@@ -77,12 +65,11 @@ const CLOCKS = {
   cuckoo_clock: figure(`<path d="M92 196V222M164 196V214" stroke-width="7"/><path d="M92 218c14 0 14 32 0 32s-14-32 0-32ZM164 210c14 0 14 32 0 32s-14-32 0-32Z" fill="#f2b63d"/><path d="M56 204V92L128 34L200 92V204Z" fill="#c98a5a"/><path d="M128 10L230 92L212 114L128 48L44 114L26 92Z" fill="#e8504a"/><circle cx="128" cy="166" r="33" fill="#fff3d6"/><path d="M128 166V144M128 166L144 174" stroke-width="6"/><path d="M82 128a46 46 0 0 1 92 0Z" fill="#584866"/><path d="M92 128a36 38 0 0 1 72 0Z" fill="#6cc7bd"/><path d="M119 116h18l-9 14Z" fill="#ffc93f" stroke-width="5"/>`, '<path d="M50 92L128 30L206 92M68 136V192H88M188 136V192H168"/>', [0, 0, 0], [-1, 1].map(s => `<circle cx="${128 + s * 17}" cy="110" r="6.5" fill="#2a1c2e"/><circle cx="${128 + s * 17 + 2}" cy="107.5" r="2.5" fill="#fff"/><ellipse cx="${128 + s * 25}" cy="121" rx="6" ry="4" fill="#ff9db0"/>`).join('')),
 };
 
-/** Those that make room for more patches: a wooden pin with a spring, and a line that two small cloths hang from. */
+/** What makes room for more patches: a wooden pin with a spring. */
 const hung = (x, color) => `<path d="M${x - 40} 92C${x - 14} 97 ${x + 14} 97 ${x + 40} 92L${x + 44} 196C${x + 14} 206 ${x - 14} 206 ${x - 44} 196Z" fill="${color}"/>${[-25, 25].map(d => `<rect x="${x + d - 8}" y="66" width="16" height="44" rx="6" fill="#f2b63d" stroke-width="5"/>`).join('')}`;
 const small = (x, y) => [-1, 1].map(s => `<ellipse cx="${x + s * 27}" cy="${y + 11}" rx="7" ry="5" fill="#ff9db0" opacity=".9"/><circle cx="${x + s * 16}" cy="${y}" r="7" fill="#2a1c2e"/><circle cx="${x + s * 16 + 2.5}" cy="${y - 2.5}" r="2.7" fill="#fff"/>`).join('') + `<path d="M${x - 7} ${y + 8}q7 7 14 0" fill="none" stroke="#2a1c2e" stroke-width="4" stroke-linecap="round"/>`;
 const ROOMS = {
   clothespin: figure(`<path d="M60 22C74 12 106 14 112 30L122 96V226C122 240 76 240 74 226L64 120Z" fill="#c98a5a"/><path d="M196 22C182 12 150 14 144 30L134 96V226C134 240 180 240 182 226L192 120Z" fill="#c98a5a"/><path d="M58 92H198" stroke-width="32"/><path d="M58 92H198" stroke="#f2b63d" stroke-width="17"/><circle cx="128" cy="92" r="25" fill="#f2b63d"/><circle cx="128" cy="92" r="9" fill="#fff3d6" stroke-width="5"/>`, '<path d="M78 34L84 66M178 34L172 66M88 206H108M148 206H168"/>', [128, 156, 0.95]),
-  clothesline: figure(`<path d="M32 40V232M224 40V232" stroke-width="28"/><path d="M32 40V232M224 40V232" stroke="#c98a5a" stroke-width="15"/><path d="M32 64C84 90 172 90 224 64" fill="none" stroke-width="16"/><path d="M32 64C84 90 172 90 224 64" fill="none" stroke="#fff3d6" stroke-width="6"/>${hung(80, '#e8504a')}${hung(176, '#4fb8bd')}`, '<path d="M48 124L45 187C68 195 92 195 115 187L112 124M144 124L141 187C164 195 188 195 211 187L208 124"/>', [0, 0, 0], small(80, 146) + small(176, 146)),
 };
 
 /** A fat little pot whose lid is pushed up by what bubbles in it. */
@@ -98,6 +85,7 @@ const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="
 const PENDANTS = {
   yellow_pendant: pendant('#6b4312', `<path d="M128 146c5 21 11 29 32 38c-21 9-27 17-32 38c-5-21-11-29-32-38c21-9 27-17 32-38Z" fill="#ffd23f" stroke="#fff3b8" stroke-width="4" stroke-linejoin="round"/><path d="M128 166c3 10 7 14 17 18c-10 4-14 8-17 18c-3-10-7-14-17-18c10-4 14-8 17-18Z" fill="#fff9dc"/>`),
   blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
+  white_pendant: pendant('#46558c', `<g stroke-linejoin="round" stroke-linecap="round"><path d="M101 220C97 196 104 166 134 148c8-5 14-8 19-9c5 12 5 24 1 35l-9 2l5 7c-4 9-10 16-17 21l-9-1l2 7c-6 4-13 5-20 5Z" fill="#f4f7ff" stroke="#c3cff0" stroke-width="4"/><path d="M96 226C108 200 122 176 145 153" fill="none" stroke="#8fa2d6" stroke-width="5"/></g>`),
 };
 
 /** Patches that cast a spell: a small scroll of violet cloth with a face, and what it casts above. */
@@ -106,6 +94,7 @@ const scroll = sign => `<svg xmlns="http://www.w3.org/2000/svg" width="256" heig
 <rect x="64" y="64" width="128" height="132" rx="8" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="11 8" stroke-linecap="round" opacity=".8"/>
 ${[-1, 1].map(s => `<ellipse cx="${128 + s * 38}" cy="185" rx="9" ry="6.5" fill="#ff9db0" opacity=".9"/><circle cx="${128 + s * 23}" cy="173" r="9" fill="#2a1c2e"/><circle cx="${128 + s * 23 + 3}" cy="170" r="3.4" fill="#fff"/>`).join('')}<path d="M118 183q10 10 20 0" fill="none" stroke="#2a1c2e" stroke-width="4.5" stroke-linecap="round"/></svg>`;
 const SPELLS = {
+  spirit_bolt: scroll(`<path d="M196 84c-26 2-46 6-62 14a30 30 0 1 0 26 34c10-14 22-30 36-48Z" fill="#a9cdf5"/><circle cx="130" cy="121" r="17" fill="#fdfeff" stroke="none"/>`),
   fireball_patch: scroll(`<path d="M172 70c-12 2-22 0-32 6c-24 3-42 20-42 42a33 33 0 0 0 66 0c0-14 2-28 8-48Z" fill="#f2703a"/><circle cx="131" cy="120" r="17" fill="#ffd45e" stroke="none"/>`),
   bolt_patch: scroll(`<path d="M146 66L98 122h26l-12 36l50-52h-28Z" fill="#ffc93f"/>`),
   healing_patch: scroll(`<path d="M114 70h28v28h28v28h-28v28h-28v-28H86V98h28Z" fill="#7fd05f"/>`),
@@ -120,11 +109,18 @@ const beads = (r, ...at) => `<svg xmlns="http://www.w3.org/2000/svg" width="256"
 ${at.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${r / 40})"><circle r="40" fill="#a4dcf0" stroke="${INK}" stroke-width="6"/><circle cy="4" r="22" fill="#fff3b0" opacity=".75"/><path d="M-27-8c4-11 11-16 20-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="-11" cy="3" r="5" fill="#2a1c2e"/><circle cx="11" cy="3" r="5" fill="#2a1c2e"/><path d="M-6 12q6 6 12 0" fill="none" stroke="#2a1c2e" stroke-width="3" stroke-linecap="round"/><ellipse cx="-20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/><ellipse cx="20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/></g>`).join('')}</svg>`;
 const STRINGS = { bead_string: beads(38, [44, 128], [128, 128], [212, 128]), bead_corner: beads(50, [66, 72], [190, 72], [190, 190]) };
 
+/** Greater element patches, which are three of the lesser one's sign, and a burst without an element. */
+const shrunk = (look, x, y, size) => `<g transform="translate(${x} ${y}) scale(${size})">${look.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`, whole = inside => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">${inside}</svg>`;
+const LATER = {
+  ...Object.fromEntries(Object.keys(SIGNS).map(e => [`greater_${e}`, whole(shrunk(SIGNS[e], 0, 62, 0.56) + shrunk(SIGNS[e], 114, 62, 0.56) + shrunk(SIGNS[e], 38, 18, 0.7))])),
+  firecracker: figure('<path d="M128 26C186 60 214 108 208 158C202 212 166 236 128 236S54 212 48 158C42 108 70 60 128 26Z" fill="#8fc46a"/><path d="M128 26C152 66 160 120 154 232M128 26C104 66 96 120 102 232" fill="none"/><path d="M128 40C142 80 146 130 142 234H114C110 130 114 80 128 40Z" fill="#d9f0a8" stroke-width="4"/>', '<path d="M74 118C68 160 76 196 92 212M182 118C188 160 180 196 164 212"/>', [128, 160, 0.9]),
+};
+
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS };
+const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS, ...LATER };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

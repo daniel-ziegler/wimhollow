@@ -19,10 +19,12 @@ export const ELEMENTS: { readonly [I in ItemId]?: Element } = Object.fromEntries
 /** What the board makes of the piece in one slot. 1 is as it is, and 1.2 is 20% more. */
 export interface SlotBuild {
   readonly item: ItemId;
-  /** Everything that it is made of, each once: from element patches that point at it, and from a pendant that is an element. The rules ask only this. */
+  /** Everything that it is made of, each once: from element patches that touch it, and from a pendant that is an element. The rules ask only this. */
   readonly elements: readonly Element[];
   /** The first of them, for what can show only one. */
   readonly element: Element | null;
+  /** Elements that only the Finisher of a main hand has, see embers.ts. might: so many stacks for each hit, where that isn't 1. level: that of its element, see ELEMENTS in patchwork.ts. */
+  readonly embers?: readonly Element[]; readonly might?: number; readonly level?: number;
   /** Multiplies everything good that this piece does. `stronger` has it already, so this is only for what goes by neither damage nor healing of its own: how long a Stun, a Taunt or a glow lasts, and the fixed extras of the pendants. Never for waits, reach or penalties. */
   readonly efficacy: number;
   /** More damage and more healing, with the Efficacy in it. */
@@ -124,7 +126,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     if (!item || isQuiver(item)) return null;
     if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, grudge: ownGrudge(item), elements: own ? [own] : [], element: own ?? null }; }
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, plates, dares, simmers } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
+    return { item, elements: core.elements, element: core.elements[0] ?? null, ...(core.embers && { embers: core.embers }), ...(core.might && core.might !== 1 && { might: core.might }), ...(core.level && { level: core.level }), efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
   return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }

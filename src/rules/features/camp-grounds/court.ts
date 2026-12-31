@@ -5,12 +5,12 @@ import { FRONT, type Camp, type OnStage } from './stage';
 const FLOOR = { at: [0, -1] as const, wide: 4.4, turns: 0.34 };
 
 /** Who dances. Only one of them whirls: Whirligills are there to get in the way, and never the heart of a fight. */
-const DANCERS = [['fleecer', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran']] as const;
+const DANCERS = [['totter', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran']] as const;
 
 export const court: Camp = {
   idea: 'Do not wake the dance, the guests and the host at the same time.',
   name: 'The Mushroom Court', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'deadly',
-  line: 'A feast in the Hollow, and nobody has invited you. Two Totterstacks keep the door, a Woolgather, an imp and a Whirligill dance in the great ring, and the guests sit in the bowers at both sides. Up at the high table a Bellstilt holds court, and claps for one more dance when you think that you have won.',
+  line: 'A feast in the Hollow, and nobody has invited you. Two Totterstacks keep the door, the oldest of them dances in the great ring with an imp and a Whirligill, and the guests sit in the bowers at both sides. Up at the high table a Bellstilt holds court, and claps for one more dance when you think that you have won.',
   gives: { violet_silk: 1, golden_acorn: 1, glowcap: 4 }, rare: true,
   build(s: OnStage) {
     // The door, under two old mushrooms.
@@ -28,12 +28,13 @@ export const court: Camp = {
     s.put('feasttable', -16.6, 5.6, FRONT); s.put('toadseat', -18.6, 4, FRONT); s.put('toadseat', -14.6, 4, FRONT); s.put('toadseat', -18.4, 7.4, FRONT); s.put('caplamp', -20.4, 6.4, FRONT); s.put('caps', -12.8, 8.4);
     const left = s.squad([['totter', 'veteran', -15.4, 3], ['imp', 'scrapper', -13.6, 5.6]], { near: 5.5 });
     s.put('feasttable', 16.6, 5.6, FRONT); s.put('toadseat', 18.6, 4, FRONT); s.put('toadseat', 14.6, 4, FRONT); s.put('toadseat', 18.4, 7.4, FRONT); s.put('caplamp', 20.4, 6.4, FRONT); s.put('caps', 12.8, 8.4);
+    // The Blarebell has come down from the mountain to play the music, the only one here who doesn't live in the Hollow.
     const right = s.squad([['imp', 'scrapper', 15.4, 3], ['imp', 'scrapper', 18, 2.6], ['oompaw', 'veteran', 13.6, 5.6]], { near: 5.5 });
     // The high table.
     s.put('petalthrone', 0, 22.4, FRONT); s.put('feasttable', -4.8, 20.4, FRONT); s.put('feasttable', 4.8, 20.4, FRONT); for (const r of [-7, 7]) { s.put('caplamp', r, 17.6, FRONT); s.put('bellflower', r * 1.05, 14.4); }
     const host = s.squad([['bellstilt', 'master', 0, 18.6, 0.8], ['totter', 'veteran', -3.8, 16.6], ['mender', 'veteran', 3.8, 17.4]], { near: 6.5 });
-    s.below(host, 0.65, () => s.come([['whirl', 'veteran', -5, 14.4], ['fleecer', 'elite', 5, 14.4, 0.35]], 'The host claps for the last dance!'));
-    s.noise([door, dance, left, right, host], [['imp', 'elite', -5, 12], ['imp', 'elite', 5, 12], ['oompaw', 'elite', 0, 12, 0.6]], 'Two groups at once! The noise brings the host\'s guards.');
+    s.below(host, 0.65, () => s.come([['whirl', 'veteran', -5, 14.4], ['totter', 'veteran', 5, 14.4]], 'The host claps for the last dance!'));
+    s.noise([door, dance, left, right, host], [['imp', 'elite', -5, 12], ['imp', 'elite', 5, 12], ['totter', 'elite', 0, 12]], 'Two groups at once! The noise brings the host\'s guards.');
     s.says = 'The dance goes on until somebody disturbs it.';
     s.lastChest(2.6, 20);
     s.each(() => {

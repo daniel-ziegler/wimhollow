@@ -3,7 +3,7 @@
 import { KEY } from '../../keys';
 import type { WeaponMapNews } from '../../../rules/features/weapon-maps';
 import { holds, itemInfo, listItems, RECIPES, wearOf, type ItemId, type Items } from '../../../rules/items';
-import { BIOMES, MAP_IDS, WEAPON_MAPS, type MapId } from '../../../rules/weapon-maps';
+import { alongWith, BIOMES, WEAPON_MAPS, type BiomeId, type MapId } from '../../../rules/weapon-maps';
 import { fightOf } from '../../fight';
 import { HOME } from '../../home';
 import { standingOf } from '../../levels';
@@ -14,7 +14,7 @@ import { ownsSteed, steedName } from '../../steed/ride';
 import { hands } from '../../hands';
 import { handOver, spiritIn, spiritStageOf } from '../../stump-spirit';
 import deer from './spirit-deer.webp';
-import { hearWeaponMaps, mapmakerIn, stepOf, type MapStep } from '../../weapon-maps';
+import { BOSS_MAPS, hearWeaponMaps, mapmakerIn, mapsHere, placeName, stepOf, weaponMapsOf, type MapStep } from '../../weapon-maps';
 import { drawnIn } from '../drawn';
 import { hintOf } from '../item-effects';
 import { picture } from '../pictures';
@@ -32,12 +32,15 @@ const TALL = 1.7, WIDE = 0.8;
 /** Something this much higher looks like one tile farther up the ground. Down the screen, along the ground. */
 const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" aria-hidden="true"><path d="m9 9 30 30M39 9 9 39"/></svg>', ARROW = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M28 9 13 24l15 15M13 24h25"/></svg>', TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 13 5 5L19 7"/></svg>';
-const SAYS: Readonly<Record<MapStep, string>> = { far: 'Not visited yet', later: '', sold: '', own: 'On your map', known: 'Recipe learned', made: 'Made' };
+/** The order of the list, from what you can do now to what is done. */
+const ORDER: readonly MapStep[] = ['sold', 'own', 'far', 'known', 'made'];
+/** The first place that somebody still has to visit before he sells this map, as it reads within a sentence. */
+const visitFirst = (id: MapId, been: ReadonlySet<BiomeId>): string => { const place = WEAPON_MAPS[id].needs.find(one => !been.has(one)); return place ? BIOMES[place].replace(/^The /, 'the ').replace(/^Foot /, 'the Foot ') : 'its region'; };
 /** What it is made out of that people wear, such as the Willow Bow of a finer bow. */
 const buildsOn = (id: MapId): ItemId[] => listItems(RECIPES[id].needs).map(([item]) => item).filter(item => wearOf(item));
 
 type ShopPage = 'things' | 'riddles';
-const PAGES = { things: { tab: 'Things', title: 'The finest things', sub: 'A spirit to ride, and maps to the puzzles that teach weapons.' }, riddles: { tab: 'Knowledge', title: 'What he knows', sub: 'He knows where things are. He won’t make it easy.' } } as const;
+const PAGES = { things: { tab: 'Things', title: 'The finest things', sub: 'A spirit to ride, and maps to where you learn to make weapons.' }, riddles: { tab: 'Knowledge', title: 'What he knows', sub: 'He knows where things are. He won’t make it easy.' } } as const;
 /** For the old spirit, whose shop this is. at: who has it open. */
 export const mapShop = { isOpen: false, at: null as 'spirit' | 'board' | null, box: null as HTMLElement | null, open(_page: ShopPage = 'things') {}, close() {}, draw() {} };
 
@@ -63,7 +66,7 @@ export const weaponMaps: StartScreen = app => {
     page = to; shown = null; riddle = null;
     box.querySelector<HTMLElement>('.tabs')!.hidden = !sellsDeer();
     for (const tab of box.querySelectorAll<HTMLElement>('[data-page]')) tab.setAttribute('aria-pressed', String(tab.dataset.page === to));
-    box.querySelector('h2')!.textContent = sellsDeer() ? PAGES[to].title : 'Weapon maps'; box.querySelector('.sub')!.textContent = sellsDeer() ? PAGES[to].sub : 'Each map marks the puzzle that teaches you the recipe.';
+    box.querySelector('h2')!.textContent = sellsDeer() ? PAGES[to].title : 'Weapon maps'; box.querySelector('.sub')!.textContent = sellsDeer() ? PAGES[to].sub : 'Each map marks the place where you learn the recipe.';
     // Which areas you have been to is only asked for here.
     if (to === 'riddles') app.ask('riddles', { open: true });
     draw();
@@ -71,28 +74,37 @@ export const weaponMaps: StartScreen = app => {
   }
   Object.assign(mapShop, { box, draw, open(to: ShopPage = 'things') { if (open || spiritStageOf(game) !== 'done') return; mapShop.at = 'spirit'; page = to; show(true); }, close() { show(false); } });
   const first = () => (sellsDeer() ? 'deer' as const : firstMap());
-  const firstMap = () => MAP_IDS.find(id => stepOf(game, id) === 'sold') ?? MAP_IDS.find(id => stepOf(game, id) !== 'far') ?? null;
+  const firstMap = () => mapsHere(game).find(id => stepOf(game, id) === 'sold') ?? mapsHere(game).find(id => stepOf(game, id) !== 'far') ?? null;
   const pocket = (id: MapId, on: boolean) => {
-    const step = stepOf(game, id), { biome, price, level } = WEAPON_MAPS[id], far = step === 'far';
-    return `<button type="button" class="${step}" data-map="${id}" aria-pressed="${on}" ${far ? 'disabled' : ''}><i class="art">${picture(id, false, true)}${step === 'known' || step === 'made' ? `<b>${TICK}</b>` : ''}</i><span><small>${far ? 'Unknown area' : BIOMES[biome]}</small><strong>${far ? '? ? ?' : itemInfo(id).name}</strong>${SAYS[step] ? `<em>${SAYS[step]}</em>` : step === 'later' ? `<em>From level ${level}</em>` : holds(game.bag, price) ? '<em class="can">You can buy this map</em>' : ''}</span></button>`;
+    const step = stepOf(game, id), done = step === 'known' || step === 'made', art = `<i class="art">${picture(id, false, true)}${done ? `<b>${TICK}</b>` : ''}</i>`;
+    // Every card has the same shape. How far you are with it shows in its colors and its last line.
+    if (step === 'far') return `<button type="button" class="far" data-far="${id}" disabled>${art}<span><strong>???</strong><em>Visit ${visitFirst(id, weaponMapsOf(game).been)} first</em></span></button>`;
+    const says = step === 'made' ? 'Made' : step === 'known' ? 'Learned, not made yet' : step === 'own' ? 'On your map' : holds(game.bag, WEAPON_MAPS[id].price) ? 'You can buy this map' : 'Materials missing';
+    return `<button type="button" class="${step}" data-map="${id}" aria-pressed="${on}">${art}<span><small>${placeName(id)}</small><strong>${itemInfo(id).name}</strong><em class="${says === 'Materials missing' ? 'short' : ''}">${says}</em></span></button>`;
+  };
+  /** All maps, and of those for sale first what you can pay for. */
+  const pockets = (now: MapId | 'deer' | null) => {
+    const rank = (id: MapId) => { const step = stepOf(game, id); return ORDER.indexOf(step) * 2 + Number(step === 'sold' && !holds(game.bag, WEAPON_MAPS[id].price)); };
+    return mapsHere(game).sort((a, b) => rank(a) - rank(b)).map(id => pocket(id, id === now));
   };
   const deerPocket = (on: boolean) => `<button type="button" class="deer ${ownsSteed(game) ? 'own' : 'sold'}" data-map="deer" aria-pressed="${on}"><i class="art"><img src="${deer}" alt="">${ownsSteed(game) ? `<b>${TICK}</b>` : ''}</i><span><small>${ownsSteed(game) && steedName(game) ? 'Spirit Mount' : 'His prize'}</small><strong>${(ownsSteed(game) && steedName(game)) || 'Spirit Mount'}</strong>${ownsSteed(game) ? '<em>Yours</em>' : holds(game.bag, STEED_PRICE) ? '<em class="can">You can buy it</em>' : ''}</span></button>`;
   function deerDetails() {
     const own = ownsSteed(game), how = hands.touch ? 'Tap the whistle' : `Press ${KEY.mount}`, name = own ? steedName(game) : null;
     return `<button type="button" class="back" data-back aria-label="Back to the list">${ARROW}</button><div class="tells mount"><img src="${deer}" alt=""><div><h3>${name ?? 'Spirit Mount'}</h3><p>Carries you fast, over ponds too. Comes with a whistle that calls it from anywhere. Stays away while you fight.</p></div></div><div class="foot">${own ? `<p>It is yours. ${how} to call it and to get off.</p><button type="button" class="buy" data-name>${name ? 'Change its name' : 'Give it a name'}</button>` : `<h4>What he wants for it</h4><ul class="pairs">${rows(STEED_PRICE)}</ul><button type="button" class="buy" data-deer ${holds(game.bag, STEED_PRICE) ? '' : 'disabled'}>Buy the Spirit Mount</button>`}</div>`;
   }
-  const rows = (needs: Items) => listItems(needs).map(([item, of]) => {
-    const has = game.bag[item] ?? 0, short = has < of, hint = short ? hintOf(item) : '';
-    return `<li class="${short ? 'short' : ''}">${picture(item, false, true)}<span>${itemInfo(item).name}${hint ? `<small>${hint}</small>` : ''}</span><b>${has}/${of}</b></li>`;
+  /** asksHim: with a way to what he knows about it. The card of the mount has no room for that. */
+  const rows = (needs: Items, asksHim = false) => listItems(needs).map(([item, of]) => {
+    const has = game.bag[item] ?? 0, short = has < of, hint = short ? hintOf(item) : '', asks = short && asksHim && sellsDeer() && isRiddleId(item);
+    return `<li class="${short ? 'short' : ''}">${picture(item, false, true)}<span>${itemInfo(item).name}${hint ? `<small>${hint}</small>` : ''}${asks ? `<button type="button" class="where" data-riddle="${item}">Ask him where to find it</button>` : ''}</span><b>${has}/${of}</b></li>`;
   }).join('');
   function details(id: MapId) {
-    const step = stepOf(game, id), { biome, price, level } = WEAPON_MAPS[id], on = buildsOn(id);
+    const step = stepOf(game, id), { boss, price, level } = WEAPON_MAPS[id], on = buildsOn(id), along = alongWith(id).filter(one => one !== id);
     const about = `<header>${picture(id, false, true)}<div><h3>${itemInfo(id).name}</h3><p>${kindLine(id)}</p>${on.length ? `<p>Builds on: ${on.map(item => itemInfo(item).name).join(', ')}</p>` : ''}</div></header>`, tells = `<div class="tip-text">${withWords(tipBody(id, false))}</div>`;
-    const learned = step === 'known' || step === 'made', needs = learned ? `<h4>What the recipe needs</h4><ul>${rows(RECIPES[id].needs)}</ul>` : '';
+    const learned = step === 'known' || step === 'made', needs = learned ? `<h4>What the recipe needs</h4><ul>${rows(RECIPES[id].needs, true)}</ul>` : '';
     // Always in view below what scrolls, because it is what people came for.
     const foot = learned ? `<p>${step === 'made' ? 'You have made it.' : 'You know the recipe. Craft it at a workbench.'}</p>`
-      : step === 'own' ? `<p>The puzzle is marked with this picture on your map, in ${BIOMES[biome].replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.</p><button type="button" class="buy" data-opens-map>Open the map</button>`
-      : `<h4>Price of the map</h4><ul>${rows(price)}</ul>${step === 'later' ? `<p class="danger">That place is too dangerous for you yet. Come back when you are level ${level}.</p>` : ''}<button type="button" class="buy" data-buy="${id}" ${step === 'sold' && holds(game.bag, price) ? '' : 'disabled'}>${step === 'later' ? `From level ${level}` : 'Buy the map'}</button>`;
+      : step === 'own' ? `<p>${boss ? `The place is marked on your map. ${BOSS_MAPS[boss].task}` : `The puzzle is marked with this picture on your map, in ${placeName(id).replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.`}</p><button type="button" class="buy" data-opens-map>Show it on the map</button>`
+      : `${along.length ? `<p>The same map leads to the ${along.map(one => itemInfo(one).name).join(', ')}.</p>` : ''}<h4>Price of the map</h4><ul>${rows(price, true)}</ul>${standingOf(game).level < level ? `<p class="danger">It’s dangerous there. Level ${level} would be about right.</p>` : ''}<button type="button" class="buy" data-buy="${id}" ${step === 'sold' && holds(game.bag, price) ? '' : 'disabled'}>Buy the map</button>`;
     return `<button type="button" class="back" data-back aria-label="Back to all maps">${ARROW}</button><div class="tells">${about}${needs}${tells}</div><div class="foot">${foot}</div>`;
   }
   function draw() {
@@ -105,7 +117,7 @@ export const weaponMaps: StartScreen = app => {
       return;
     }
     const now = shown ?? first();
-    into.list.draw([...(sellsDeer() ? [deerPocket(now === 'deer')] : []), ...MAP_IDS.map(id => pocket(id, id === now))]);
+    into.list.draw([...(sellsDeer() ? [deerPocket(now === 'deer')] : []), ...pockets(now)]);
     into.one.draw([`<article>${now === 'deer' ? deerDetails() : now ? details(now) : '<p class="none">Explore beyond the start, and the weapon of every area that you visit shows here.</p>'}</article>`]);
     box.classList.toggle('picked', shown !== null);
   }
@@ -115,7 +127,7 @@ export const weaponMaps: StartScreen = app => {
     if (on.closest('.shut')) show(false);
     else if (tab) turn(tab as ShopPage);
     else if (isRiddleId(asks)) { riddle = asks; app.ask('riddles', { buy: asks }); }
-    else if (isRiddleId(about)) { riddle = about; draw(); }
+    else if (isRiddleId(about)) { if (page !== 'riddles') turn('riddles'); riddle = about; draw(); }
     else if (on.closest('[data-deer]')) app.ask('steed', { buy: true });
     else if (on.closest('[data-name]')) handOver.renames();
     else if (buy) { shown = buy as MapId; app.ask('weaponMaps', { buy }); }
@@ -135,7 +147,12 @@ export const weaponMaps: StartScreen = app => {
   return {
     welcome() { show(false); },
     changed: draw,
-    news(news) { hearWeaponMaps(game, news as WeaponMapNews); draw(); },
+    news(news) {
+      const was = shown && shown !== 'deer' ? stepOf(game, shown) : null;
+      hearWeaponMaps(game, news as WeaponMapNews); draw();
+      // A map that you have just bought moves down in the list, which then shows it there.
+      if (open && shown && shown !== 'deer' && stepOf(game, shown) !== was) box.querySelector(`[data-map="${shown}"]`)?.scrollIntoView({ block: 'center' });
+    },
     key(code) { if (!open || code !== 'Escape') return false; show(false); return true; },
     frame() {
       // One of the menus was opened by its key, which would lie behind the shop.

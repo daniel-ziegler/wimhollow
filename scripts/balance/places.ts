@@ -17,10 +17,20 @@ import { World } from '../../src/rules/world';
 import { sewnBoard } from '../../src/rules/features/feel-try';
 import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
+import { restAsLater } from './resting';
+
+restAsLater();
 
 SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | /** Stays there until a chest has come up. */ { hold: At } | { clear: true };
 const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
+  drill: [{ go: [-3, -28] }, { go: [4, -20] }, { clear: true }, { go: [2, -11] }, { go: [-2, -6.6] }, { clear: true }, { go: [-1, 3] }, { go: [1, 8] }, { go: [0, 13] }, { clear: true }, { open: [3.6, 23.4] }],
+  tower: [{ go: [0, -23] }, { go: [0, -17] }, { go: [-7, -9] }, { go: [-3.4, -1] }, { go: [0, 5] }, { clear: true }, { open: [0, 25] }],
+  band: [{ go: [2, -14] }, { go: [1, -8] }, { clear: true }, { open: [-3.6, 11] }],
+  flock: [{ go: [19, -17] }, { go: [13, -16] }, { clear: true }, { open: [-8, 8.4] }],
+  pass: [{ go: [-26, -2] }, { go: [-12, 0] }, { clear: true }, { open: [31, 13.6] }],
+  quarry: [{ go: [-20, -5] }, { go: [-13, -2] }, { clear: true }, { open: [6.4, 9.8] }],
+  puffball: [{ go: [0, -23] }],
   // With more care than here, trial.ts plays it (PLACE=world, WORLD_PLANS).
   frozen: [{ go: [14, -16.4] }, { go: [10, -13] }, { clear: true }, { hit: 'icemole', at: [-5, -14] }, { clear: true }, { hit: 'icewolf', at: [8, 0] }, { clear: true }, { hit: 'icebark', at: [8, 11] }, { clear: true }, { hit: 'icehorn', at: [-13, 10] }, { clear: true }, { hit: 'icelarge', at: [-5, 9] }, { clear: true }, { open: [-1.4, 10.6] }],
   barracks: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-13, -20] }, { hit: 'drum', at: [-20.4, -10] }, { go: [-19, -12] }, { go: [0, -30] }, { go: [13, -20] }, { hit: 'drum', at: [20.4, -10] }, { go: [19, -12] }, { go: [8, 0] }, { clear: true }, { open: [3.4, 7.4] }],
@@ -31,7 +41,7 @@ const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
   lair: [{ go: [0, -12] }, { go: [0, -6] }, { go: [-3.4, -3] }, { go: [-3.4, 3] }, { clear: true }, { open: [2.4, 9.2] }],
   town: [{ go: [-20, -45] }, { go: [-20, -29] }, { go: [-25, -21] }, { go: [-24.6, -9] }, { go: [0, -10] }, { go: [24, -9] }, { go: [25, -19] }, { go: [24.4, -9] }, { go: [24, 5] }, { go: [12, 9] }, { go: [0, 7.6] }, { go: [-12, 9] }, { go: [-22, 8] }, { go: [-10, 10] }, { go: [0, 11] }, { go: [0, 24] }, { clear: true }, { open: [2.6, 35] }],
   watch: [{ go: [-6, -31.6] }, { go: [-6, -23.4] }, { go: [0, -12] }, { go: [-3, -9] }, { go: [4.8, -6] }, { go: [4.8, 2] }, { go: [1, 4.6] }, { go: [-5.8, 2.6] }, { go: [-4.8, 12.4] }, { go: [0, 14] }, { clear: true }, { open: [0, 17.4] }],
-  lamps: [{ go: [0, -10] }, { go: [-15, -13] }, { go: [-16.4, -5] }, { hit: 'lampred', at: [-18.8, 1.4] }, { go: [-16, -1] }, { go: [-15, 4] }, { go: [-13.6, 13] }, { hit: 'lampteal', at: [-14.4, 17.6] }, { go: [-11, 12] }, { go: [-6, 9.6] }, { go: [8, 5] }, { go: [17, -3] }, { go: [20, -8] }, { hit: 'lampgold', at: [21.6, -4.4] }, { go: [17, -3] }, { go: [8, 5] }, { go: [0, 7] }, { clear: true }, { open: [0, 10] }],
+  lamps: [{ go: [0, -10] }, { go: [-15, -13] }, { go: [-16.4, -5] }, { hit: 'stonered', at: [-18.8, 1.4] }, { go: [-16, -1] }, { go: [-15, 4] }, { go: [-13.6, 13] }, { hit: 'stoneteal', at: [-14.4, 17.6] }, { go: [-11, 12] }, { go: [-6, 9.6] }, { go: [8, 5] }, { go: [17, -3] }, { go: [20, -8] }, { hit: 'stonegold', at: [21.6, -4.4] }, { go: [17, -3] }, { go: [8, 5] }, { go: [0, 7] }, { clear: true }, { open: [0, 10] }],
   quiet: [{ go: [0, -12] }, { clear: true }, { open: [0, -4] }],
   harbour: [{ go: [0.6, -18.4] }, { go: [5, -10.4] }, { go: [8, -5.6] }, { go: [-4, -3.8] }, { go: [-9, -0.7] }, { go: [-7.6, 4] }, { go: [-5, 12] }, { go: [2, 13.6] }, { go: [8, 14.9] }, { go: [13.6, 14.6] }, { clear: true }, { open: [14, 17.4] }],
   terraces: [{ go: [3, -16] }, { go: [2, -13] }, { go: [-2.6, -11] }, { go: [-2.8, -7] }, { go: [-7, -3.6] }, { go: [1.4, -2] }, { go: [2, 2.4] }, { go: [6, 5] }, { go: [1, 7] }, { go: [0.6, 11.4] }, { go: [-1, 17] }, { clear: true }, { open: [1.8, 20.6] }],
@@ -44,12 +54,12 @@ const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
 };
 /** The next step of the shortest way on a grid of half tiles, or null when there is none. */
 function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, near: number, /** Tiles. Narrow places only show on a finer grid, which takes longer. */ step = 0.5): { x: number; z: number } | null {
-  const key = (i: number, j: number) => i * 10_000 + j, si = Math.round(from.x / step), sj = Math.round(from.z / step), back = new Map<number, number>([[key(si, sj), -1]]), queue = [[si, sj]];
+  const key = (i: number, j: number) => (i + 5000) * 10_000 + j + 5000, si = Math.round(from.x / step), sj = Math.round(from.z / step), back = new Map<number, number>([[key(si, sj), -1]]), queue = [[si, sj]];
   // Tight against a fence the nearest spot can be a closed one, so any open one close by will do.
   for (let i = si - 3; i <= si + 3; i++) for (let j = sj - 3; j <= sj + 3; j++) if (Math.hypot(i * step - from.x, j * step - from.z) < 1.3 && land.canWalk(i * step, j * step) && !back.has(key(i, j))) { back.set(key(i, j), -1); queue.push([i, j]); }
   for (let head = 0; head < queue.length && head < 45_000 / step; head++) {
     const [i, j] = queue[head]!;
-    if (Math.hypot(i! * step - to.x, j! * step - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const first = path[path.length - 1]!, begin = Math.hypot(Math.floor(first / 10_000) * step - from.x, first % 10_000 * step - from.z) > 0.4, next = path[Math.max(0, path.length - (begin ? 1 : 2))]!; return { x: Math.floor(next / 10_000) * step, z: next % 10_000 * step }; }
+    if (Math.hypot(i! * step - to.x, j! * step - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const first = path[path.length - 1]!, begin = Math.hypot((Math.floor(first / 10_000) - 5000) * step - from.x, (first % 10_000 - 5000) * step - from.z) > 0.4, next = path[Math.max(0, path.length - (begin ? 1 : 2))]!; return { x: (Math.floor(next / 10_000) - 5000) * step, z: (next % 10_000 - 5000) * step }; }
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { const k = key(i! + di, j! + dj); if (back.has(k) || !land.canWalk((i! + di) * step, (j! + dj) * step) || (di && dj && !(land.canWalk((i! + di) * step, j! * step) && land.canWalk(i! * step, (j! + dj) * step)))) continue; back.set(k, key(i!, j!)); queue.push([i! + di, j! + dj]); }
   }
   return step > 0.3 ? wayTo(land, from, to, near, 0.25) : null;

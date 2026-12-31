@@ -10,7 +10,7 @@ import { kindOf } from './kinds';
  * The new one: `beat` comes again and again while its beam is on somebody, and says how much they got, until `ends`. `warns` begins the twirl of its staff.
  * `slam` lets the green blast go from there, as far as `wide`: it waits for `waits` milliseconds and then runs `runs` tiles a second. `pulse` mends all these at once, with every step of the blast for whoever it just reached. */
 export type HealerNews = { t: 'lights'; by: number; on: number; ms: number } | { t: 'healed'; by: number; on?: number }
-  | { t: 'beat'; by: number; on: number; much: number } | { t: 'ends'; by: number } | { t: 'warns'; by: number; ms: number } | { t: 'slam'; by: number; x: number; z: number; wide: number; waits: number; runs: number } | { t: 'pulse'; by: number; wide: number; to: [id: number, much: number][] };
+  | { t: 'beat'; by: number; on: number; much: number } | { t: 'ends'; by: number } | { t: 'warns'; by: number; ms: number } | { t: 'slam'; by: number; x: number; z: number; wide: number; waits: number; runs: number } | { t: 'pulse'; by: number; wide: number; to: [id: number, much: number][]; /** Small numbers: water that mends all the time, or one that gets well by itself on its way home (out-of-reach.ts). */ quiet?: boolean };
 const tell = (adventure: Adventure, news: HealerNews) => adventure.news('healer', news as unknown as Note);
 export const lights = (adventure: Adventure, by: Imp, on: Imp, ms: number) => tell(adventure, { t: 'lights', by: by.id, on: on.id, ms: Math.round(ms) });
 export const healed = (adventure: Adventure, by: Imp, on: Imp | null) => tell(adventure, { t: 'healed', by: by.id, ...(on && { on: on.id }) });

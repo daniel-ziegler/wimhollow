@@ -48,10 +48,10 @@ export const covers = (floor: Pick<Thing, 'x' | 'z' | 'state'>, { x, z }: Spot) 
 /** The turned floors that cover half of a tile. There is room for two, at corners across from each other. */
 export const turnedOver = (land: Land, tx: number, tz: number): Thing[] =>
   [[0, 0], [1, 0], [0, 1], [1, 1]].flatMap(([dx, dz]) => { const floor = pieceAt(land, 'floor', { x: tx + dx!, z: tz + dz! }); return floor ? [floor] : []; });
-/** The floor under a spot. A turned one lies on top. */
+/** The floor under a spot. A turned one lies on top, and of two the one that was there first. */
 export const floorAt = (land: Land, at: Spot): Thing | undefined => {
   const x = Math.floor(at.x), z = Math.floor(at.z);
-  return turnedOver(land, x, z).find(f => covers(f, at)) ?? pieceAt(land, 'floor', { x: x + 0.5, z: z + 0.5 });
+  return turnedOver(land, x, z).filter(f => covers(f, at)).sort((a, b) => a.id - b.id)[0] ?? pieceAt(land, 'floor', { x: x + 0.5, z: z + 0.5 });
 };
 /** The turn of a diagonal wall that stands on the side of a turned floor in this tile, or null without one. */
 export function sideIn(land: Land, tx: number, tz: number): 0 | 1 | null {
@@ -60,7 +60,9 @@ export function sideIn(land: Land, tx: number, tz: number): 0 | 1 | null {
 }
 /** Why a turned floor can't lie around this corner, or null. */
 function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot | null {
-  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! }))) return () => `It would lie over another turned ${grid}`;
+  // Each of those four lies over a quarter of it. A floor fills what is left between them, see shownOf() in floor-parts.ts.
+  const others = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! })).length;
+  if (others > (grid === 'floor' ? 3 : 0)) return () => `It would lie over another turned ${grid}`;
   for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) {
     const at = { x: x + dx, z: z + dz }, tile = tileAt(land.map, at.x, at.z);
     if (tile === undefined || tile === 'water') return () => WET;

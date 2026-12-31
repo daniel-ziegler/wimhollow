@@ -91,7 +91,7 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   seamantis: matter('Petals and thread', [0xd3759d, 0xe898b6, 0xf4c6d2, 0xfffaf0], [['petal', 11, [0xf4c6d2, 0xe898b6, 0xd3759d]], ['wool', 5, [0xf8e6d6, 0xfffaf0]]], { burns: 0.9, leads: 0.3, lives: 0.9, wet: 0.1 }),
   bellwether: matter('Storm wool', [0x7f5f9e, 0x9b78b4, 0xb593c6, 0xcbb0d8], [['wool', 16, [0xcbb0d8, 0xb593c6, 0x9b78b4]]], { burns: 0.8, leads: 0.9, lives: 0.3, wet: 0.3 }),
   knightshift: matter('Light and old cloth', [0x4d5296, 0xffc93f, 0xfff3bd, 0x373b75], [['petal', 9, [0x4d5296, 0x373b75]], ['spore', 6, [0xffc93f, 0xfff3bd]]], { burns: 0.5, leads: 0.5, lives: 0.1, glows: 0.4 }),
-  snufferer: matter('Moth dust and fur', [0x66578f, 0x8371ab, 0xa898c2, 0xb9acc9], [['spore', 11, [0xa898c2, 0xb9acc9, 0x8371ab]], ['wool', 6, [0x66578f, 0xa898c2]]], { burns: 1, leads: 0.2, lives: 0.3, glows: 0.3 }),
+  snufferer: matter('Red fur and petals', [0xb94c2d, 0xd96a3c, 0xf6c794, 0xffb9cf], [['wool', 9, [0xd96a3c, 0xe9874f, 0xfff1dc]], ['petal', 7, [0xf07fa8, 0xffb9cf]]], { burns: 0.9, leads: 0.4, lives: 1 }),
 };
 
 /** What an element does to pieces of something. tint: how far their colors become its own, 1 is all the way. bright: how much more it shines, or less. The rest changes the numbers of a Piece: those with `x` multiply, the others are added. */
@@ -123,8 +123,8 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 },
     // Cold air is heavy: it runs down from the blade, with ice that glitters in it.
     wears: { many: 0.8, drift: [0.2, -0.75, 0.15], sinks: 1.5, shines: true, wisps: { many: 4, lasts: 620, wide: 0.12, strong: 0.7, air: [0xf6fdff, 0xa9d2f2] }, things: [{ part: 3, size: 0.07, shape: [0.55, 1.2], colors: [0xffffff, 0xd4eeff, 0x9fd0f5] }, { part: 2, size: 0.05, shape: [1, 1], colors: [0xffffff, 0xe6f6ff] }] } },
-  // It carries off what is light and leaves the color as it is.
-  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 },
+  // It carries off what is light and leaves the color as it is. Only its swings are teal, because those without an element are white already. Its bursts stay clear (view/wind/burst.ts).
+  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, air: [0xeafff6, 0x4fc4ae], after: { how: 'carries', ms: 800, size: 0.17 },
     wears: { many: 1, drift: [0.95, 0.3, 0.3], sinks: 0.55, wisps: { many: 3, lasts: 520, wide: 0.1, strong: 0.8 }, things: [{ part: 5, size: 0.12, shape: [0.85, 1.15], colors: [0x82bc5c, 0xa3c763, 0xcfe07c, 0x5f9f55] }, { part: 2, size: 0.09, shape: [1.1, 0.9], colors: [0xf2b5c4, 0xf8d3da] }, { part: 3, size: 0.07, shape: [0.4, 1.2], colors: [0xfff8e2, 0xf3e6c0] }] } },
   // Slow and dark, and it eats the light of whatever shines.
   shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xa06cc8, 0x3c1762], after: { how: 'clings', ms: 900, size: 0.55 },

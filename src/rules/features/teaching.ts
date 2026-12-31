@@ -4,7 +4,7 @@
 import type { Adventure } from '../adventure';
 import { BY_MATERIAL, isPiece } from '../builds';
 import { cavesOn, isEachOwn, isGiven } from '../cave';
-import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
+import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, wearOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
 import { isGem } from '../mining';
@@ -33,7 +33,7 @@ const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).fl
 /** What the puzzles of this world bring of their own. */
 const ownOf = (adventure: Adventure) => (hasMaps(adventure) ? MAPPED : adventure.intro ? INTRO_TEACHES : TEACHES);
 /** With a certain weapon at a certain puzzle, so that maps can lead there (rules/weapon-maps.ts). */
-const MAPPED: typeof TEACHES = { ...INTRO_TEACHES, ...Object.fromEntries(MAP_IDS.map(id => [WEAPON_MAPS[id].puzzle, { recipe: id }])) };
+const MAPPED: typeof TEACHES = { ...INTRO_TEACHES, ...Object.fromEntries(MAP_IDS.flatMap(id => { const { puzzle } = WEAPON_MAPS[id]; return puzzle ? [[puzzle, { recipe: id }]] : []; })) };
 const hasMaps = (adventure: Adventure) => adventure.intro && isEachOwn(adventure) && hasWeaponMaps(adventure.land.map);
 /** The weapon that a map leads to at this puzzle. */
 const mappedAt = (adventure: Adventure, puzzle: string) => (hasMaps(adventure) ? weaponOf(puzzle) : undefined);
@@ -242,6 +242,8 @@ export function teach(adventure: Adventure, puzzle: string, by?: Player) {
 
 /** The garden beds also wait for the cook in the Mushroom Hollow, where there is one. */
 const growsFood = (adventure: Adventure, player: Player) => knowsCooking(adventure, player) && hasHarvested(adventure, player);
+/** What people fight with. */
+const isWielded = (recipe: RecipeId) => wearOf(RECIPES[recipe].makes) === 'weapon';
 /** Whether someone has done what teaches these, see `MOMENTS`. */
 const HAS_DONE: Readonly<Record<keyof typeof MOMENTS, (adventure: Adventure, player: Player) => boolean>> = {
   garden_plot: growsFood, planter_row: growsFood, long_planter: growsFood,
@@ -304,6 +306,11 @@ export const teaching: Feature = {
     if (!isIntro(adventure)) for (const [part, recipe] of PARTS) {
       // The cook in the Mushroom Hollow gives everyone their own.
       if (recipe === 'cooking_fire' && hasCook(adventure.land.map)) continue;
+      // Weapons are each person's own where puzzles are, so whoever finds the first silver doesn't teach their friends the sword. What the group knew before stays known.
+      if (isEachOwn(adventure) && isWielded(recipe)) {
+        for (const player of adventure.players.values()) if (!isOnOwn(adventure, player) && !adventure.hasLearned(player, recipe) && (adventure.bag(player)[part] ?? 0) >= manyOf(part)) adventure.learnFor(player, recipe);
+        continue;
+      }
       // On land with a cave that brings it, it comes from there.
       if (adventure.knows(recipe) || cavesOn(adventure.land.map).some(c => c.learns?.includes(recipe))) continue;
       // Whoever knows the other thing it teaches had an ember, even if it is used up by now.

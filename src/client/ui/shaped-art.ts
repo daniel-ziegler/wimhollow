@@ -1,5 +1,5 @@
 // Pictures of pieces that aren't a square, drawn so that they stay inside their own squares however the piece is turned. The others are one picture in the middle (patchwork.ts).
-import { cellsOf, pieceOf, type Cell, type Placed } from '../../rules/patchwork';
+import { cellsOf, elementOf, type Cell, type Placed } from '../../rules/patchwork';
 import cherry from './items/parts/cherry.webp';
 import leatherBoot from './items/parts/leather_boot.webp';
 import cloverBoot from './items/parts/clover_boot.webp';
@@ -24,16 +24,20 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
     return `<image href="${PARTS[`./items/parts/${placed.item}.webp`]}" x="${-wide / 2}" y="${-wide / 2}" width="${wide}" height="${wide}" transform="translate(${(ax + bx) / 2} ${(ay + by) / 2}) ${placed.turn === 3 ? 'scale(-1 1)' : `rotate(${placed.turn * 90 - 90})`}"/>`;
   }
   // An element is its own sign, as large as its cloth has room for.
-  if (pieceOf(placed.item)?.turns && cells.length === 1) return part(clothUrl(placed.item)!, 0, q * 0.84);
+  if (elementOf(placed.item) && cells.length === 1) return part(clothUrl(placed.item)!, 0, q * 0.84);
+  // A greater one is three of its sign in a row, the middle one in front.
+  if (elementOf(placed.item) && cells.length === 2) { const [ax, ay] = mid(0), [bx, by] = mid(1), url = clothUrl(placed.item)!, sign = (at: number, size: number) => `<image href="${url}" x="${ax + (bx - ax) * at - size / 2}" y="${ay + (by - ay) * at - size / 2}" width="${size}" height="${size}"/>`; return sign(-0.08, q * 0.6) + sign(1.08, q * 0.6) + sign(0.5, q * 0.84); }
   if (typeOf(placed.item) === 'spell') return part(clothUrl(placed.item)!, 0, q * 0.76);
   switch (placed.item) {
     // A cherry on each square. They stay upright.
     case 'twin_cherry': return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;
     case 'leather_boots': case 'clover_boots': case 'ember_clogs': { const url = { leather_boots: leatherBoot, clover_boots: cloverBoot, ember_clogs: emberBoot }[placed.item]; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
-    // These have a picture as large as their squares, which turns along.
-    case 'harvest_sickle': case 'forked_twig': {
-      const wide = placed.item === 'forked_twig' ? 3 : 2, xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x = (Math.min(...xs) + Math.max(...xs) + 1) / 2 * q, y = (Math.min(...ys) + Math.max(...ys) + 1) / 2 * q;
-      return `<image href="${clothUrl(placed.item)}" x="${x - wide * q / 2}" y="${y - q}" width="${wide * q}" height="${2 * q}" transform="rotate(${placed.turn * 90} ${x} ${y}) translate(${x * (1 - scale)} ${y * (1 - scale)}) scale(${scale})"/>`;
+    // Its two arms point where it passes things on to, so it turns along.
+    case 'forked_twig': { const [x, y] = mid(0), wide = q * 0.72; return `<image href="${clothUrl(placed.item)}" x="${x - wide / 2}" y="${y - wide / 2}" width="${wide}" height="${wide}" transform="rotate(${placed.turn * 90} ${x} ${y})"/>`; }
+    // This one has a picture as large as its squares, which turns along.
+    case 'harvest_sickle': {
+      const xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x = (Math.min(...xs) + Math.max(...xs) + 1) / 2 * q, y = (Math.min(...ys) + Math.max(...ys) + 1) / 2 * q;
+      return `<image href="${clothUrl(placed.item)}" x="${x - q}" y="${y - q}" width="${2 * q}" height="${2 * q}" transform="rotate(${placed.turn * 90} ${x} ${y}) translate(${x * (1 - scale)} ${y * (1 - scale)}) scale(${scale})"/>`;
     }
   }
   return null;

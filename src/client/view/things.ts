@@ -4,7 +4,7 @@ import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
-import { floorParts, partName, wholeCorners } from '../../rules/floor-parts';
+import { floorParts, partName, shownOf, wholeCorners } from '../../rules/floor-parts';
 import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
 import { held } from './held';
@@ -26,6 +26,8 @@ import { beside, CAIRNS } from '../../rules/features/cairns';
 import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
 
+/** The glowing stones of a camp, less with each blow. */
+const STONES = { stonered: LAMPLIGHT.rose, stonegold: LAMPLIGHT.gold, stoneteal: LAMPLIGHT.mint } as const;
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
@@ -42,7 +44,7 @@ function lampOf(thing: Thing): Lamp[] {
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'waystone') return [{ x, y: 1.1 + heightAt(x, z), z, wide: 3, color: state.powered ? LAMPLIGHT.blue : LAMPLIGHT.gold }];
-  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'cookpot' || state.look === 'restfire' ? lamp(0.7, 3.8, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
+  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'cookpot' || state.look === 'restfire' ? lamp(0.7, 3.8, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : Object.hasOwn(STONES, String(state.look)) ? [{ x, y: 0.9, z, wide: 3.4 - 0.4 * Number(state.worn ?? 0), color: STONES[state.look as keyof typeof STONES] }] : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
   const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', glowcap: 'mint' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
@@ -171,7 +173,7 @@ export class ThingsView {
     for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = `${spot(at.x, at.z)},${storyOf(wall)}`, end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
     const pairs = pairsOf(all.filter(t => t.kind === 'door'));
     // Floors end at slanting and curved walls, and go on up to them.
-    const parted = new Set<string>(), curved = new Set<string>();
+    const parted = new Set<string>(), curved = new Set<string>(), shown = shownOf(all);
     for (const piece of floorParts(all)) {
       const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? skinOf(piece.from) : ''}`;
       let list = lists.get(key);
@@ -183,7 +185,7 @@ export class ThingsView {
       if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size || shown.has(id)) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`), shown.get(id))}~${skinOf(thing)}` : look ? look(state, thing) : '';
       if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {

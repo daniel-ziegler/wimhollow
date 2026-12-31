@@ -42,7 +42,7 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
     showSweeps(adventure, { by: player.id, x: player.x, z: player.z, dir, reach, arc: Math.PI, heals: true, rings: true }, elements);
     dealsAs(elements[0]!, () => { for (const who of found) harm(adventure, player, who, damage, piece); });
     // A ring that meets nobody changes nothing. So a dash away from an enemy doesn't end a hunt with the Night Owl.
-    if (found.length) addAll(adventure, player, elements, found, damage, piece.efficacy);
+    if (found.length) addAll(adventure, player, elements, found, damage, piece.efficacy, piece.might);
   }
   if (piece.mends) balm(adventure, player);
   // Stopped by a wall, it began where it ends.

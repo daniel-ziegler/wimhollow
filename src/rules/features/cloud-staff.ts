@@ -6,10 +6,11 @@ import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
+import { twiceOf } from './way-numbers';
 import { alongLine, BROKEN, CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, wield, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, lightAt, WAVED, WAVES_OF_LIGHT } from './healing';
+import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, lightAt, lightTakes, WAVED, WAVES_OF_LIGHT } from './healing';
 import { Imps, type Imp } from './imps';
 import { tellTier } from './tier-news';
 import { dealsAs } from './sources';
@@ -18,13 +19,13 @@ import { dealsAs } from './sources';
 interface Light { by: Player; x: number; z: number; dir: number; ms: number; was: number; far: number; big: number; nth: number; heals: number; damage: number; /** How old the enemies are that whoever sent it sees. */ behind: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
 const lights = new WeakMap<Adventure, Light[]>();
 const lightsIn = (adventure: Adventure) => lights.get(adventure) ?? lights.set(adventure, []).get(adventure)!;
-/** Its hits come this much before its front is drawn at an enemy, in milliseconds: a hair early feels right, and late feels broken. */
-const EARLY = 25;
+/** Its hits come a little before its front is drawn at an enemy, because an exact touch already feels late, but not before it has left the staff, which felt too early (70 and 45). In milliseconds. EARLY: so much sooner it sets off here than on the screen. AHEAD: so far its hitting front then runs ahead of the drawn one. That one ends where the drawn one does, so it reaches no further. */
+const EARLY = 22, AHEAD = 10;
 /** What hasn't left the staff yet. */
 const waiting = new WeakMap<Adventure, { by: Player; at: number; run: (since: number) => void }[]>();
 const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.set(adventure, []).get(adventure)!;
 const LAST = WAVES_OF_LIGHT.length - 1;
-const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1); };
+const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * twiceOf(piece?.twice); };
 
 /** Without a mouse: to the friend who needs it most, or else to the nearest enemy, or straight ahead. */
 function ahead(adventure: Adventure, player: Player, reach: number): number {
@@ -80,9 +81,9 @@ export function stepLights(adventure: Adventure) {
   const holds = (by: Player) => !isDown(adventure, by) && weaponOf(wornBy(adventure, by)) === 'cloud_staff', soon = waitingIn(adventure), all = lightsIn(adventure);
   for (const w of soon.filter(o => adventure.now >= o.at - 1)) { soon.splice(soon.indexOf(w), 1); if (holds(w.by)) w.run(Math.max(0, adventure.now - w.at)); }
   for (const light of [...all]) {
-    const to = lightAt(light.far, light.ms += STEP_MS);
+    const to = lightAt(light.far, (light.ms += STEP_MS) + AHEAD);
     if (holds(light.by)) shine(adventure, light, to);
     light.was = to;
-    if (to >= light.far - 1e-6) all.splice(all.indexOf(light), 1);
+    if (light.ms >= lightTakes(light.far)) all.splice(all.indexOf(light), 1);
   }
 }
