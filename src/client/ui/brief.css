@@ -3,6 +3,7 @@
 #hud .tip-text .lasts { margin: .25rem 0 0; font-size: .9em; color: #7a5130; }
 #hud .more { display: block; width: 100%; min-height: 0; margin: .5rem 0 0; padding: .35rem 0 0; border: 0; border-top: 2px dashed #dcc9a0; border-radius: 0; background: none; box-shadow: none; font: 800 .8rem/1.4 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; text-align: center; cursor: pointer; }
 #hud .more kbd { position: static; display: inline; min-width: 0; height: auto; padding: .02rem .4rem; border: 1.5px solid #7a5130; border-radius: .35rem; background: #fffaf0; font: inherit; color: inherit; }
+#hud p.more { cursor: default; }
 #hud #tip.in-bag .more { border-color: #a996e0; color: #4b3a86; }
 #hud .combo-dots + .stats { margin-top: 0; padding-top: 0; border-top: 0; }
 /* The rest of a tooltip lets a finger through. */
