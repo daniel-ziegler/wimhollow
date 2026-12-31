@@ -82,6 +82,8 @@ export const NAMES = {
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
 /** One patch on one piece. from, to: their places in board.pieces. effects: what it does there, as data. text: that in plain words, with the name of the piece. bare: as HTML, without the name. */
 export interface Attached { from: number; to: number; patch: ItemId; item: ItemId; effects: Effect[]; text: string; bare: string; /** What it is for this piece. */ tone: Tone; /** Something has to set it off first. */ onTrigger?: true; /** Only the patch says so, because a chain is told on what starts it (chain-text.ts), not on the gear that it uses. */ quiet?: true }
+/** Without the second patch of the same element on the same piece: they put it there together, and each already says how much that is in all. */
+export const onceEach = (all: readonly Attached[]): Attached[] => all.filter((a, i) => { const turns = elementOf(a.patch); return !turns || all.findIndex(b => b.to === a.to && elementOf(b.patch) === turns) === i; });
 /** Everything that is attached to something. */
 export function attachedOn(board: Board, does: Working = work(board)): Attached[] {
   const { slots } = buildFrom(board, wornOn(board));
@@ -213,6 +215,7 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
     if (behind && Object.values(does.cores).some(c => c.placed === behind.to && c.added.some(a => a.pays && a.does !== 'bramble_thorn'))) return { k: 'penalty', item: itemAt(behind.to!) };
     return { k: 'useless', item };
   }
+  if (info.raises) return does.areas.some(a => a.from === id && a.feels.length) ? null : needs({ what: 'lesser', place: 'touching' });
   if (info.counts && !does.areas.some(a => a.from === id && a.feels.length)) { const { of, zone } = info.counts; return needs({ what: isKind(of) ? { kind: of } : { tag: of }, place: placeIn(zone) }); }
   if (wornIn(placed.item) || !info.arrows.length || mine.some(a => a.state === 'on')) return null;
   const at = mine.find(a => a.to !== null), item = at ? itemAt(at.to!) : null, point = info.arrows.length > 1 ? 'either' : 'front', full = mine.find(a => a.state === 'full');
@@ -236,12 +239,11 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
+  const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
   if (guards) whole.push(factOf('guards', { ...more('taken', -Math.min(SHELTER.most, guards)), to: 'group', within: SHELTER.reach }));
   if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });
-  if (cools) whole.push(factOf('cools', more('cooldowns', -cools)));
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }
 const said = ({ value, word }: Fact) => `${value} ${word}`;

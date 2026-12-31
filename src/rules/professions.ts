@@ -9,7 +9,14 @@ export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];
 export const isCraft = (value: unknown): value is Craft => typeof value === 'string' && Object.hasOwn(CRAFTS, value);
 
 /** The points that each level begins at. Saves hold the points and not the level, so nobody's level may get lower. `npm run balance:professions` says how long each takes. */
-export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], farming: [0, 10, 25, 55, 80, 110, 155, 190, 230, 290, 330, 370, 430, 475, 520, 590], cooking: [0, 10, 25, 55, 75, 100, 140, 170, 200, 250, 285, 320, 370, 405, 440, 500] };
+export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 30, 55, 100, 150, 210, 285, 370, 460, 580, 710, 860, 1100, 1380, 1700], farming: [0, 10, 25, 55, 80, 110, 155, 190, 230, 290, 330, 370, 430, 475, 520, 590], cooking: [0, 10, 25, 55, 75, 100, 140, 170, 200, 250, 285, 320, 370, 405, 440, 500] };
+/** Where the levels of gathering began before harder trees and rocks taught much more. */
+const BEFORE = [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860] as const;
+/** What somebody's points from then are now: the same level, and as far on the way to the next. */
+export function moved(points: number): number {
+  const i = BEFORE.filter(from => points >= from).length - 1, from = FROM.gathering[Math.max(0, i)]!, next = BEFORE[i + 1];
+  return i < 0 ? 0 : next === undefined ? from + points - BEFORE[i]! : Math.floor(from + (points - BEFORE[i]!) / (next - BEFORE[i]!) * (FROM.gathering[i + 1]! - from));
+}
 export const topOf = (craft: Craft) => FROM[craft].length;
 /** From 1. */
 export const levelAt = (craft: Craft, learned: number) => FROM[craft].filter(from => learned >= from).length;
@@ -206,11 +213,11 @@ export function picksAt(craft: Craft, level: number): string {
 // ---- what teaches ----
 /** Points for the first tree or rock of a kind, on top of what each gives. */
 export const FIRST_OF_KIND = 5;
-/** Points for a tree or rock by its kind, and for doing it well. Whoever helped learns as much. */
-export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3, golden: 4, moon: 5, ember: 5 } as const;
-export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3, rose_quartz: 4, nightglass: 5 } as const;
+/** Points for a tree or rock by its kind, and for doing it well. Whoever helped learns as much. Harder ones teach far more, so that levels and tools go up together. */
+export const TREE_TEACHES = { birch: 1, oak: 3, redwood: 8, golden: 14, moon: 20, ember: 20 } as const;
+export const ROCK_TEACHES = { stone: 1, amber: 3, dawnsilver: 8, rose_quartz: 14, nightglass: 20 } as const;
 export const WELL_TEACHES = 1;
-/** Points for each plant that people harvest at home: more for one that takes at least a day of the game. Gem plants are ready so fast that they teach nothing. */
-export const HARVEST_TEACHES = { quick: 1, slow: 2 } as const;
+/** Points for each plant that people harvest at home: more for one that takes at least a day of the game. Gem plants are ready so fast that they teach only a little, and their first one nothing extra. */
+export const HARVEST_TEACHES = { quick: 1, slow: 2, gem: 0.25 } as const;
 /** Points for what people find in the wild. What lies around everywhere, such as branches and stones, teaches nothing. */
 export const FIND_TEACHES = { plant: 1, hideaway: 2, rare: 2, common: 1 } as const;

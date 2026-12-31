@@ -15,7 +15,7 @@ import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeIm
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
-import { ease } from '../kinds/dread';
+import { ease, FULL } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
@@ -39,7 +39,7 @@ export interface Camp {
   readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
-  /** Its Elites go easy on somebody who has come alone, as in every camp for one or two. */
+  /** Its Elites go easy on somebody who has come alone. It settles by itself who two and three people meet. Camps that are meant for one or two do so by themselves (`suit`). */
   readonly eases?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
@@ -209,7 +209,8 @@ export class Stage {
   /** Everyone in this camp, also who is knocked out. */
   get here(): Player[] { return [...this.adventure.players.values()].filter(p => this.holds(p)); }
   /** Whether only one person is around, also a little outside of the camp. Then a small camp may go easier on them. */
-  get alone() { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length < 2; }
+  get alone() { return this.around < 2; }
+  private get around(): number { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length; }
   /** Those who can fight. */
   get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
   nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }
@@ -278,14 +279,18 @@ export class Stage {
     }
     return null;
   }
-  private get eases() { return this.camp.eases || this.camp.group <= 2; }
-  /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
-  private suit(imp: Imp) { if (this.eases && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
+  /** For how many people its Elites are made easier now, FULL for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for up to four, so that a friend never makes it harder. Whoever comes alone to one for two gets what two would. */
+  private get few(): number {
+    const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : FULL;
+    return eases ? this.alone ? 1 : FULL : Math.max(fewest, Math.min(4, this.around));
+  }
+  /** That is settled before the first blow and stays so, also when a friend comes later. */
+  private suit(imp: Imp) { if (ease(imp, this.few)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
     const rank = rankOf(tier), free = this.adventure.land.nearestFree(at.x, at.z), imp = spawnFoe(this.adventure, kind, free.x, free.z, null, rank, lastsAt(kind, DANGER, rank) * lasts);
-    if (imp) { imp.climbs = imp.regrown = true; squad.foes.push(imp); const who = this.nearest(imp); if (who) rouse(this.adventure, [imp], who); }
+    if (imp) { imp.climbs = imp.regrown = true; squad.foes.push(imp); this.suit(imp); const who = this.nearest(imp); if (who) rouse(this.adventure, [imp], who); }
     return imp;
   }
   wake(squad: Squad, foes: readonly Imp[] = squad.foes) {
@@ -420,7 +425,7 @@ export class Stage {
     const { adventure } = this;
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
-    if (this.eases) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
+    for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }

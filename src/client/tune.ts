@@ -21,7 +21,7 @@ function rangeOf(was: number, words: Words): { min: number; max: number; step: n
   return { min: Math.min(min, was), max: Math.max(max, was), step: Number((nice((max - min) / 200)).toPrecision(1)) };
 }
 /** Sliders for numbers that something else holds, such as those of the rules, which the page with its own world shares. */
-export function knobsFor<K extends string>(item: ItemId, part: string, own: { readonly [_ in K]?: unknown }, words: { readonly [_ in K]?: Words }, changed: () => void = () => {}) {
+export function knobsFor<K extends string>(item: ItemId, part: string, own: { readonly [_ in NoInfer<K>]: unknown }, words: { readonly [_ in K]?: Words }, changed: () => void = () => {}) {
   if (TEST === null) return;
   const held = own as Record<string, number>;
   for (const [key, said] of Object.entries(words) as [string, Words][]) {

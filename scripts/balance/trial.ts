@@ -27,6 +27,9 @@ import { SPIRIT } from '../../src/rules/spirit';
 import { World, type Player } from '../../src/rules/world';
 import { random } from './camp-fight';
 import { PLANS, WORLD_PLANS, type Goal } from './isle-plans';
+import { restAsLater } from './resting';
+
+restAsLater();
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };

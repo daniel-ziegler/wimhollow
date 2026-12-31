@@ -15,7 +15,7 @@ import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { buildsNow } from '../builds';
 import { nextThread } from '../threads';
 import { threadLevel } from '../../rules/golden-thread';
-import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
 import { isRose } from '../rose';
 import { numbersOf, plain } from './numbers';
@@ -24,6 +24,7 @@ import { RATE } from './rate';
 import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
 import { days } from './days';
+import { WHAT_NOW } from './what-now';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -141,6 +142,13 @@ export function statTable(item: ItemId, which: 'all' | 'always' | 'click' | 'bri
 export function thanOf(item: ItemId): string {
   const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null;
   return worn && worn !== item && statsOf(item).length ? `<span class="than"><span><i class="better">▲</i><i class="worse">▼</i></span> vs. ${ITEMS[worn].name}${changed(pieceNow(worn)) ? ' without patches' : ''}</span>` : '';
+}
+/** What a find is good for first, in a few words: what to do with it, or the simplest thing that you know how to make from it. finds: also says so when nothing is known yet. */
+export function firstUseOf(item: ItemId, finds = false): string {
+  if (WHAT_NOW[item]) return WHAT_NOW[item];
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && RECIPES[id].makes !== item && listItems(RECIPES[id].needs).some(([need]) => need === item)), takes = (id: RecipeId) => listItems(RECIPES[id].needs).reduce((sum, [, many]) => sum + many, 0);
+  const [first] = uses.filter(id => who()?.recipes.has(id)).sort((a, b) => takes(a) - takes(b));
+  return first ? `For: ${ITEMS[RECIPES[first].makes].name}` : finds && uses.length ? 'Keep it for a later recipe' : '';
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {

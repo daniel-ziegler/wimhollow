@@ -2,14 +2,14 @@
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
 import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
-import { TWICE } from '../../rules/features/elements';
+import { TWICE } from '../../rules/features/way-numbers';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { TOUGH } from '../../rules/features/tough';
 import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { pieceOf, PRICE, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
-import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
+import { attachedOn, onceEach, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import { inOne, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
@@ -54,7 +54,7 @@ export function gainsOf(board: Board): Gains {
   };
   const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
   // A cooldown says only how long it is, and which patches that comes from.
-  const cools: Part[] = on.flatMap(({ id, info }) => (info.cools ? [{ from: id, name: nameOf(id), value: '' }] : [])), waits: { [S in WearSlot]?: Part[] } = {};
+  const waits: { [S in WearSlot]?: Part[] } = {};
 
   for (const slot of WEAR_SLOTS) {
     const core = cores[slot], piece = slots[slot];
@@ -69,8 +69,8 @@ export function gainsOf(board: Board): Gains {
     // A pendant with energy fills faster.
     else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))]); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...cools, ...faster].map((p): Part => ({ ...p, value: '' })), true);
-    waits[slot] = [...of('quicker'), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...cools, ...faster].map((p): Part => ({ ...p, value: '' }));
+    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...faster].map((p): Part => ({ ...p, value: '' })), true);
+    waits[slot] = [...of('quicker'), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...faster].map((p): Part => ({ ...p, value: '' }));
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, of('steals'));
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
@@ -99,7 +99,7 @@ export function gainsOf(board: Board): Gains {
   /** Whether this is a number that stands among the stats of that piece already. */
   const counted = (slot: WearSlot, from: number, { does, when, next }: Effect) => does.k === 'stat' && !when && !next && stats.some(s => s.to === slot && s.own && s.parts.some(p => p.from === from));
   return {
-    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, core: cores[slot], waits: waits[slot] ?? [], lines: attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets').flatMap(a => addedBy(a.from, a.patch, a.effects.filter(e => !isWait(e) && !counted(slot, a.from, e)))) }; }),
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, core: cores[slot], waits: waits[slot] ?? [], lines: onceEach(attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets')).flatMap(a => addedBy(a.from, a.patch, a.effects.filter(e => !isWait(e) && !counted(slot, a.from, e)))) }; }),
     everywhere: on.flatMap(({ id, info }) => (info.bends ? addedBy(id, board.pieces[id]!.item, patchEffects(board.pieces[id]!.item)) : [])),
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,

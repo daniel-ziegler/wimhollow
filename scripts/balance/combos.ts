@@ -6,6 +6,7 @@ import { fitsIn } from './builds';
 import { buildFrom, boardWith, type Row } from '../../src/rules/features/build';
 import type { ItemId } from '../../src/rules/items';
 import { sewnBoard } from '../../src/rules/features/feel-try';
+import { twiceOf } from '../../src/rules/features/way-numbers';
 import { wornOn } from '../../src/rules/patchwork';
 
 const many = (n: number, foe: Fight['foes'][number]): Fight['foes'][number][] => Array.from({ length: n }, () => foe);
@@ -20,7 +21,7 @@ const COMBOS: readonly string[] = OWN.length ? OWN : [
 ];
 const read = (combo: string) => combo.split('+').flatMap(part => { const [item, n = '1'] = part.split('*') as [ItemId, string?]; return Array.from({ length: +n }, () => item); });
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, int = (n: number) => Math.floor(rnd() * n);
-const strong = (rows: Row[]) => { const board = boardWith(rows), { slots: { weapon }, bends } = buildFrom(board, wornOn(board)); return weapon!.stronger * weapon!.quicker * (weapon!.twice ? 1.5 : 1) * (1 + 0.3 * weapon!.elements.length) * (1 + bends.length * 0.1); };
+const strong = (rows: Row[]) => { const board = boardWith(rows), { slots: { weapon }, bends } = buildFrom(board, wornOn(board)); return weapon!.stronger * weapon!.quicker * twiceOf(weapon!.twice) * (1 + 0.3 * weapon!.elements.length) * (1 + bends.length * 0.1); };
 /** What a board does, without the bonuses that its tags bring: a patch that only counts for those isn't in its place. */
 const works = (rows: Row[]) => { const board = boardWith(rows), { slots, health, guards, clings, pricks, moments, chains, bends } = buildFrom(board, wornOn(board)); return JSON.stringify([slots, health, guards, clings, pricks, moments.length, chains.length, bends]); };
 /** Of many random ways to lay them, the few that promise the most, with everything on them doing something. Fewer patches left out comes first. */

@@ -11,6 +11,7 @@ import { isDown } from './combat';
 import { cookStage, lookBack, setCookStage, type CookStage } from './cook-stage';
 import { bookOf, findKeptPages, giveBook, hasBook } from './cooking';
 import type { Feature } from './feature';
+import { plantNear } from './wild-crops';
 
 /** now: it has just come to that. wrong: what they put in wasn't it. */
 export type CookNews = { stage: CookStage | null; now?: true } | { wrong: true };
@@ -35,6 +36,8 @@ export function thank(adventure: Adventure, player: Player) {
   if (!adventure.bag(player).cooking_fire) adventure.give(player, { cooking_fire: 1 });
   findKeptPages(adventure, player);
   giveSeeds(adventure, player);
+  // Enough for a first dish, a few steps from the pot. Becca wants that one to be possible right after the riddle.
+  if (adventure.thingsOf('mushroom_cook').length) plantNear(adventure, 'wild_dewberry', [POT_AT.x, POT_AT.z], 3);
 }
 /** One seed each of what gives no fruit in the wild, once for everyone, also for those who found out its riddle before it had any. */
 function giveSeeds(adventure: Adventure, player: Player) {

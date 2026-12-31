@@ -33,7 +33,7 @@ export function spreadKnobs(changed: () => void, meet: (ranks: number[]) => void
   const danger = () => dangerAt(look.way, look.late);
   const say = () => {
     const chances = chancesAt(danger()), all = [1 - chances.reduce((a, b) => a + b, 0), ...chances];
-    says.textContent = `Whoever leads a home there: ${TIER_IDS.map((id, i) => `${Math.round(all[i]! * 100)}% ${TIERS[id].name}`).join(', ')}.`;
+    says.textContent = `Whoever leads a home there: ${TIER_IDS.map((id, i) => `${Math.round((all[i] ?? 0) * 100)}% ${TIERS[id].name}`).join(', ')}.`;
   };
   bring.type = 'button'; bring.textContent = 'Meet a home from there';
   bring.addEventListener('click', () => { meet(ranksAt(danger(), 3, Math.random)); bring.blur(); });

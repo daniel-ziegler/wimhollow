@@ -7,7 +7,8 @@ import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import { reached, started } from './all-lands';
 
 it('no closed place opens when people cut every tree that they can', () => {
-  const { world: { land }, adventure } = started('wide'), things = [...adventure.things.values()], shut = () => { const canReach = reached(land); return things.filter(t => !canReach(t, 1)).map(t => `${t.kind} ${t.x} ${t.z}`); };
+  // The small boulders of the land lie anywhere, also between trees, and hold nothing back.
+  const { world: { land }, adventure } = started('wide'), things = [...adventure.things.values()].filter(t => !(t.kind === 'ore_rock' && t.state.loose)), shut = () => { const canReach = reached(land); return things.filter(t => !canReach(t, 1)).map(t => `${t.kind} ${t.x} ${t.z}`); };
   const before = shut(), trees = [...treesOf(land).values()].filter(t => !isHeld(land, t));
   expect(before.length).toBeGreaterThan(0); expect(trees.length).toBeGreaterThan(5000);
   for (const tree of trees) land.felled.add(tree.id);

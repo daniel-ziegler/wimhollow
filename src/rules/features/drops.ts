@@ -3,6 +3,7 @@ import type { Adventure } from '../adventure';
 import type { Ingredient } from '../dishes';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
+import { knowsCooking } from './cook-stage';
 import type { ImpKind } from './kinds';
 import { isFrom, levelOfChampion, powerOf, tierOf } from './kinds/ranks';
 import { isPatchTime } from './patch-steps';
@@ -33,6 +34,15 @@ export function luckyFind(adventure: Adventure, player: Player): ItemId | null {
   const bag = adventure.bag(player), left = LUCKY.items.filter(item => !bag[item] && (!adventure.gear || isPatchTime(adventure, player, item)) && (item !== 'acorn_rattle' || FOR_ROLES.some(role => bag[role])));
   return left[Math.floor(adventure.random() * left.length)] ?? null;
 }
+/** What goes into a dish waits until someone can cook. After the first one, the next waits until that one is used, so that people learn what it is for. Whoever has more from before has used some. */
+function mayHave(adventure: Adventure, player: Player, tasty: Ingredient): boolean {
+  if (!knowsCooking(adventure, player)) return false;
+  const used = `drops:used:${tasty}:${adventure.key(player)}`, has = adventure.bag(player)[tasty] ?? 0;
+  if (adventure.recall(used) === true || adventure.recall(`drops:${tasty}:${adventure.key(player)}`) !== true) return true;
+  if (has === 1) return false;
+  adventure.remember(used, true);
+  return true;
+}
 /** What this person gets for an enemy that was just beaten. rank: from an Elite on it always drops its thing, a Champion two, and rare finds come more often. silk: this part of the usual chance that it has some, as in a stronghold (hunts.ts). rare: so many times the usual chance for its rarer thing. */
 export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, rank = 0, silk = 1, rare = 1): ItemId[] {
   const usual = DROPS[kind], tasty = INGREDIENTS_OF[kind], found: ItemId[] = [], { finds, lucky: better } = powerOf(kind, rank), tier = tierOf(rank);
@@ -41,7 +51,7 @@ export function dropsFor(adventure: Adventure, player: Player, kind: ImpKind, ra
     const first = isFirst(usual);
     if (first || finds || adventure.random() < AGAIN) found.push(...Array<ItemId>(Math.max(1, finds)).fill(usual));
   }
-  if (tasty && (isFirst(tasty) || isFrom('champion', rank) || adventure.random() < TASTY)) found.push(tasty);
+  if (tasty && mayHave(adventure, player, tasty) && (isFirst(tasty) || isFrom('champion', rank) || adventure.random() < TASTY)) found.push(tasty);
   const chance = ((RARE_ODDS as { readonly [tier: string]: number })[tier] ?? 0) * rare;
   if (chance && adventure.random() < chance) found.push(RARE_DROPS[kind]);
   found.push(...silkFor(adventure, player, tier, levelOfChampion(rank), silk));
