@@ -1,8 +1,8 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
-import { bringsAt, chance, CRAFTS, FROM, isBigJump, KNACK, type Craft, knacksAt, levelAt, titleOf } from '../../rules/professions';
-import { hasKnack, learned, trial } from '../skills';
+import { chance, CRAFTS, FROM, isBigJump, KNACK, type Craft, knacksAt, levelAt, titleOf } from '../../rules/professions';
+import { before, brings, hasKnack, learned } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BETTER, BUFF_OF, EATS, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
@@ -20,7 +20,7 @@ import { picture } from './pictures';
 /** A drawing of the open recipe book. */
 export const BOOK = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#1d1830" stroke-width="3.5" stroke-linejoin="round"><path d="M24 12C18 7 10 7 4 9v29c6-2 14-2 20 3 6-5 14-5 20-3V9c-6-2-14-2-20 3Z" fill="#fbf3dc"/><path d="M24 12v29" fill="none"/><path d="M10 17c3-.6 6-.2 8 1M10 24c3-.6 6-.2 8 1M30 18c2-1.200 5-1.600 8-1M30 25c2-1.200 5-1.600 8-1" fill="none" stroke="#b98a58" stroke-width="3" stroke-linecap="round"/></svg>';
 /** has: whether you have the book. ladle: whether the golden ladle hangs in every pot. rose: the level that you just reached, until a card said so. heard: called when any of this changes. */
-export const cookbook = { book: EMPTY_BOOK as Book, has: false, ladle: false, rose: 0, /** See Skill in rules/cooks.ts. */ since: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
+export const cookbook = { book: EMPTY_BOOK as Book, has: false, ladle: false, rose: 0, heard: (): void => {}, /** Opens the bag at this page, at a dish or at how it all works. */ show: (_dish?: DishId): void => {} };
 export const knowsDish = (id: DishId) => cookbook.book.made.includes(id) || cookbook.book.pages.includes(id);
 
 export const mixOf = (id: DishId): Items => { const all: Items = {}; for (const one of DISHES[id].mix) all[one] = (all[one] ?? 0) + 1; return all; };
@@ -82,7 +82,7 @@ export const foundText = (): string => { const { book: { made }, ladle } = cookb
 const percent = (part: number) => Math.round(part * 100);
 /** How often a dish of yours comes out better than plain at a station of this step. */
 export function oddsText(step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
-  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt, since: cookbook.since });
+  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt, since: before.cooking });
   const fine = hasKnack('exquisite') ? KNACK.cook.exquisite : 0;
   return `${dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`}, ${chance(delicious * (1 - fine))} delicious${fine ? `, ${chance(delicious * fine)} exquisite` : ''}`;
 }
@@ -97,7 +97,7 @@ export const CARD_MS = { plain: 3200, new: 5500 } as const;
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
 /** For a new level: its number, the new title if it has one, and what it brings. */
-export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${bringsAt(craft, level, trial.on)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
+export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${brings(craft, level)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;
