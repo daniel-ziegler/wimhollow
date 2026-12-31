@@ -137,7 +137,17 @@ describe('raised floors, windows and styles', () => {
     const ada = join('Ada', 5), [spot] = freeTiles(ada);
     ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
     expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // that pack isn't theirs
-    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
+    ada.ask({ build: 'wall', ...spot!.edge, pane: true });
+    expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // a window needs a wall
+    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true, cut: 'round', style: 'cream' });
+    expect(ada.bag().branch).toBe(3);
+    // The wall in another style keeps its window, and the window comes out before the wall.
+    ada.ask({ build: 'wall', ...spot!.edge, style: 'oak' });
+    expect(ada.built().at(-1)!.state).toMatchObject({ style: 'oak', pane: true, cut: 'round', frame: 'cream' });
+    ada.ask({ take: ada.built().at(-1)!.id });
+    expect(ada.built().at(-1)!.state).toMatchObject({ style: 'oak', pane: false });
+    expect(ada.bag().branch).toBe(4);
+    ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
     expect(ada.bag().branch).toBe(4);
     ada.ask({ take: ada.built().at(-1)!.id });
     expect(ada.bag().branch).toBe(5);

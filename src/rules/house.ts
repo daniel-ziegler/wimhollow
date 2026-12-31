@@ -20,7 +20,7 @@ export const isPlain = (value: unknown): value is Plain => typeof value === 'str
 export type Style = '' | Plain | Pack;
 export const isStyle = (value: unknown): value is Style => value === '' || isPlain(value) || isPack(value);
 /** The designs of doors, windows and floors, which each come in every style. '' is the first one, and for a floor the one of its style. Saved, so never rename one. */
-export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
+export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch', 'flower', 'moon', 'stained', 'irongate', 'curtain', 'leaves', 'slab', 'woven'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
 /** What can be on a tile of roof: a window that comes out of it, or a chimney. Saved, so never rename one. */
 export const TOPS = ['', 'dormer', 'chimney', 'brick', 'pipe'] as const;
 /** Doors with a round top in a frame of stones. */
@@ -30,25 +30,30 @@ export type Cut = (typeof DOORS)[number] | (typeof WINDOWS)[number] | (typeof FL
 export const cutsOf = (kind: string, pane = false): readonly Cut[] => (kind === 'door' ? DOORS : kind === 'wall' && pane ? WINDOWS : kind === 'floor' ? FLOORS : kind === 'roof' ? TOPS : ['']);
 const cutFor = (kind: string, pane: boolean, cut: unknown): Cut => cutsOf(kind, pane).find(c => c === cut) ?? '';
 /** How a piece looks besides how it stands. pane: a wall with a window. up: a raised floor. gable: a roof with two slopes (roofs.ts). */
-export interface Finish { style: Style; pane: boolean; up: boolean; gable?: boolean; /** Its design. */ cut?: Cut }
+export interface Finish { style: Style; pane: boolean; up: boolean; gable?: boolean; /** Its design. */ cut?: Cut; /** The style of the window in a wall, where that is another than the wall's. */ frame?: Style }
 export const PLAIN: Finish = { style: '', pane: false, up: false };
 export const styleOf = ({ style }: ThingState): Style => (isStyle(style) ? style : '');
-/** Its style and its design in one word, for what draws it. */
-export const skinOf = ({ kind, state }: Pick<Thing, 'kind' | 'state'>): string => { const cut = cutFor(kind, state.pane === true, state.cut); return `${styleOf(state)}${cut && `.${cut}`}`; };
-export const finishOf = (state: ThingState): Finish => ({ style: styleOf(state), pane: state.pane === true, up: state.up === true, gable: state.gable === true, cut: (typeof state.cut === 'string' ? state.cut : '') as Cut });
+/** The style of the window in a wall. */
+export const frameOf = ({ style, frame }: Pick<Finish, 'style' | 'frame'>): Style => frame ?? style;
+/** Its style, its design and the style of its window in one word, for what draws it. */
+export const skinOf = ({ kind, state }: Pick<Thing, 'kind' | 'state'>): string => { const pane = state.pane === true, cut = cutFor(kind, pane, state.cut), own = pane && isStyle(state.frame) && state.frame !== styleOf(state); return `${styleOf(state)}${own ? `.${cut}.${state.frame}` : cut && `.${cut}`}`; };
+export const finishOf = (state: ThingState): Finish => ({ style: styleOf(state), pane: state.pane === true, up: state.up === true, gable: state.gable === true, ...(state.pane === true && isStyle(state.frame) && { frame: state.frame }), cut: (typeof state.cut === 'string' ? state.cut : '') as Cut });
 /** What a kind of piece can have of it. */
-export const finishFor = (kind: string, { style, pane, up, gable, cut }: Finish): Finish => ({ style: ['wall', 'floor', 'door', 'stairs', 'roof'].includes(kind) ? style : '', pane: kind === 'wall' && pane, up: kind === 'floor' && up, gable: kind === 'roof' && gable === true, cut: cutFor(kind, pane, cut) });
-export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane === b.pane && a.up === b.up && !a.gable === !b.gable && (a.cut ?? '') === (b.cut ?? '');
+export const finishFor = (kind: string, { style, pane, up, gable, cut, frame }: Finish): Finish => ({ style: ['wall', 'floor', 'door', 'stairs', 'roof'].includes(kind) ? style : '', pane: kind === 'wall' && pane, up: kind === 'floor' && up, gable: kind === 'roof' && gable === true, cut: cutFor(kind, pane, cut), ...(kind === 'wall' && pane && frame !== undefined && { frame }) });
+export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane === b.pane && a.up === b.up && !a.gable === !b.gable && (a.cut ?? '') === (b.cut ?? '') && (!a.pane || frameOf(a) === frameOf(b));
 /** What one piece takes in each style. */
 const stuffOf = (style: Style): 'branch' | 'stone' => (style === 'stone' || style === 'spirit' || (isPlain(style) && 'stony' in PLAINS[style]) ? 'stone' : 'branch');
+/** What a window adds to its wall, in every style. */
+export const WINDOW_COST: Items = { branch: 1 };
 /** What a window or a chimney adds to its tile of roof. */
 export const TOP_COSTS: { readonly [C in Cut]?: Items } = { dormer: { branch: 4 }, chimney: { stone: 5 }, brick: { stone: 5 }, pipe: { stone: 3 } };
-export function priceOf(kind: string, { style, up, cut }: Finish, times: number): Items {
+export function priceOf(kind: string, { style, up, cut, pane }: Finish, times: number): Items {
   const stuff = stuffOf(style), top = kind === 'roof' && cut ? TOP_COSTS[cut] : undefined;
   if (top) return { ...top, [stuff]: times + (top[stuff] ?? 0) };
   // Large stairs take as much as the wood and stone of six walls.
   if (kind === 'stairs') return stuff === 'stone' ? { stone: 6 } : { branch: 4, stone: 2 };
   if (up) return stuff === 'stone' ? { stone: 2 * times } : { branch: times, stone: times };
+  if (kind === 'wall' && pane) return { ...WINDOW_COST, [stuff]: times + (WINDOW_COST[stuff] ?? 0) };
   return { [stuff]: times };
 }
 
