@@ -254,9 +254,7 @@ export function feelPage(app: App) {
   /** Whom you fought before they only stood there. */
   let fought: Crowd | null = null;
   const befriend = (count: number) => { group.show(null); friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };
-  /** A fight is over 4 seconds after the last enemy fell, and this leaves 10 more to right-click a friend. In milliseconds. */
-  const LULL = 14_000;
-  const sendCrowd = () => app.ask('testing', { meet: crowdText(crowd), ...(about?.id === 'your-group' && { rests: LULL }) });
+  const sendCrowd = () => app.ask('testing', { meet: crowdText(crowd) });
   const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); sendCrowd(); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
