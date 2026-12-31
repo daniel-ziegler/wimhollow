@@ -39,7 +39,7 @@ export const frozen: Camp = {
         last = s.now;
         if (++hits < needs) { s.adventure.change(thing, { worn: Math.ceil(hits / (needs - 1) * 4) }); return; }
         off(); block.whole = false; s.change(thing, 'icebroken'); s.adventure.change(thing, { worn: 0 });
-        s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
+        s.news({ t: 'sound', what: 'shatter' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
         for (const foe of s.foesHere) if (far(foe, thing) < ICE.near) stun(s.adventure, foe, ICE.blinds);
         // Settled as it comes out, by how many people are there. Elites are as scary as anywhere in camps, except for somebody alone (`eases`), so two people get sturdy Veterans.
         const [kind, tier] = who, [as, lasts] = s.here.length > 2 ? (large ? [tier, 1.5] as const : ['master', 1.7] as const) : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.6] as const : [large ? 'elite' : 'veteran', large ? 1 : 1.8] as const;

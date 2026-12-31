@@ -5,6 +5,7 @@ import { campAt, onSite, type CampSite } from '../camps-land';
 import type { Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
+import { levelOf, MOST_LEVEL } from './levels';
 import { hasStorm } from './tower';
 
 export const LATE_KINDS = ['knightshift', 'snufferer', 'midnight'] as const;
@@ -37,6 +38,19 @@ const wonNote = (kind: LateKind, key: string) => `late:won:${kind}:${key}`;
 export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) => adventure.recall(wonNote(kind, adventure.key(player))) === true;
 /** Whether both are beaten, which brings the Midnight Seamantis. */
 export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
+
+/** How much harder the two behind the storm doors hit someone for each level that they are short of the highest. The goals send people there at that level, and whoever goes sooner feels it. */
+export const EARLY = { harder: 0.18 };
+export function earlyHarm(adventure: Adventure, player: Player): number {
+  const level = levelOf(adventure, player);
+  // Pages for trying a boss have no levels, so nobody there is too early.
+  return level > 1 || lateHome(adventure.land.map, 'knightshift') ? 1 + EARLY.harder * (MOST_LEVEL - level) : 1;
+}
+
+/** Tells whoever is there too soon why it hurts so much. */
+export function warnEarly(adventure: Adventure, people: readonly Player[], name: string) {
+  for (const p of people) if (earlyHarm(adventure, p) > 1) adventure.say(p, `${name} hits you ${Math.round((earlyHarm(adventure, p) - 1) * 100)}% harder until you reach level ${MOST_LEVEL}.`);
+}
 
 /** What each gives everyone who was there: the first time, and every other time. Each also teaches an endgame weapon (TEACHES). */
 const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again: Items } } = {

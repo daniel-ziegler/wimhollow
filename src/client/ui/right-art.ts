@@ -33,6 +33,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   bellringer: dashes('M4 38C5 20 12 9 21 8') + put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-13-7H13V7H-13Z', STEEL) + shape('M-13-7H-8V7H-13ZM8-7H13V7H8Z', GOLD, 2.6), 30, 25, 24, 0.95) + dashes('M15 43H42M9 34 13 37M44 34 41 37'),
   // The big arrow inside the broad light that flies along with it.
   willow_bow: put(shape('M0-27C7-19 9-8 7 4L2.5 31H-2.5L-7 4C-9-8-7-19 0-27Z', '#4fb0ae') + `<path d="M0-21C4-15 5.5-7 4 4L0 27-4 4C-5.5-7-4-15 0-21Z" fill="#f7fff4"/>` + shape('M-1.4-8H1.4V11H-1.4Z', WOOD, 2) + shape('M0-19 5-8H-5Z', STEEL, 2) + shape('M-5 15V8L0 4 5 8V15L0 11Z', RED, 2), 26, 22, 45, 0.98),
+  // Three bolts one way, and a hop the other way.
+  emberwood_crossbow: put(arrow('#9d92f5'), 33, 12, 62, 0.7) + put(arrow('#9d92f5'), 35, 24, 90, 0.7) + put(arrow('#9d92f5'), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32', '#6b4bc0'),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,

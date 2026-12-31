@@ -215,14 +215,14 @@ function oldPuzzle(game: Game): Goal[] {
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.river && landing(game);
-  return at ? [{ text: 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
+  return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
     // Once it lies on the water somewhere, that is where to go.
     const mine = game.bag.canoe ? null : canoeNear(game), { x, z } = mine ?? at.boat;
     return [{ x, z, wide: 3.6, ...STARS, deep: 1.8, count: 7, sign: { icon: 'canoe', name: mine ? 'Your canoe' : 'Put your canoe on the river here' } }];
   } }] : [];
 }
 /** Where people are sent with the canoe from the old cave. */
-function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; return cave ? towardsRiver(game.land, cave) : null; }
+function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; const at = cave && towardsRiver(game.land, cave); return at ? { ...at, /** Far enough that people need to know which way: someone followed a brook east instead. */ west: at.x < cave.x - 60 } : null; }
 const canoeNear = (game: Game) => { const far = (t: Thing) => Math.hypot(t.x - game.position.x, t.z - game.position.z); return [...game.land.things.values()].filter(t => t.kind === 'canoe' && t.state.afloat && !t.state.ridden).sort((a, b) => far(a) - far(b))[0]; };
 /** Where to draw a canoe of light on the river, while a goal sends you there with yours and nothing lies there yet. */
 export function canoeMark(game: Game): Berth | null {
@@ -240,8 +240,8 @@ function beenInHollow(game: Game) {
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
-  // Once it is awake, nobody needs to be told to wake it.
-  const awake = fightOf(game).boss?.resting === false;
+  // Once it is awake, nobody needs to be told to wake it, and not in the moment between its end and the news of it either.
+  const awake = isFighting(game);
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
@@ -505,7 +505,7 @@ export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(i
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
-/** Whether the Seamantis is awake or was so until just now, because she is gone a few seconds before what she brings arrives. */
+/** Whether the boss is awake or was so until just now, because it is gone a few seconds before what it brings arrives. */
 function isFighting(game: Game) {
   if (fightOf(game).boss?.resting === false) awake.set(game, performance.now());
   return performance.now() - (awake.get(game) ?? -Infinity) < 10_000;

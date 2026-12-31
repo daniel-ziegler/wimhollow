@@ -70,7 +70,7 @@ export type Does =
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
   /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
-  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number; /** Out behind the enemy that you aim at, and nothing can hurt you on the way. */ readonly behind?: true }
+  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number; /** Out behind the enemy that you aim at, and nothing can hurt you on the way. */ readonly behind?: true; /** Away from where you aim. */ readonly back?: true }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'simmers' | 'runs'; /** How much more it comes to. */ readonly part: number; readonly ms: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
@@ -163,7 +163,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'hooks': return `hooks ${who} and swings it once around you`;
     case 'fetches': return `pulls ${who} back to you`;
     case 'pull': return `pulls ${who} together in front of you`;
-    case 'move': return does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
+    case 'move': return does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
     case 'uses': return 'triggers every patch that this gear triggers';
     case 'again': return `works twice, the second time with ${pct(does.part)} strength`;
@@ -264,7 +264,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
 /** The few words for one thing in the short version of a tooltip (brief.ts), where whom and how far are left out. Null: it isn't said there. What has none is said as always. */
 export const SHORT: { readonly [K in Does['k']]?: null | ((e: Effect) => string) } = {
   target: null, area: null, no_special: null, grudge: null, back: null, away: null, fewer: null, refresh: null, max: null, use: null, elements: null, seeks: null, carries: null,
-  move: ({ does }) => (does.k === 'move' && does.behind ? 'moves you behind the enemy' : 'moves you ahead'), stun: () => 'Stuns', push: () => 'pushes them away', pull: () => 'pulls enemies together', fetches: () => 'pulls them back to you', toss: () => 'throws them behind you',
+  move: ({ does }) => (does.k === 'move' && does.behind ? 'moves you behind the enemy' : does.k === 'move' && does.back ? 'moves you back' : 'moves you ahead'), stun: () => 'Stuns', push: () => 'pushes them away', pull: () => 'pulls enemies together', fetches: () => 'pulls them back to you', toss: () => 'throws them behind you',
   spins: () => 'spins', heal: ({ does, to }) => `heals ${to === undefined ? 'you' : WHOS[to as keyof typeof WHOS] ?? ''}${does.k === 'heal' && does.much !== undefined ? ` for ${n(round(does.much))}` : ''}`, negates: () => 'blocks the next hit', gain: ({ does, when }) => (does.k === 'gain' ? `${n(round(does.much))} Energy${when === 'hit' ? ' per hit' : ''}` : ''),
 };
 /** "Hit 2 to 4", or "Hit 1, Finisher", as the strip above calls them. */

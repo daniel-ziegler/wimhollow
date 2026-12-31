@@ -4,8 +4,6 @@
 @keyframes full-sign { 0% { opacity: 0; translate: 0 .5rem; } 8% { opacity: 1; translate: 0 -.15rem; } 14%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -.4rem; } }
 /* Its tab says the same for as long. */
 #hotbar .unfold .is-now { display: none; font-style: normal; font-weight: 600; }
-#hud.is-full #hotbar .unfold { animation: full-tab .45s; }
 #hud.is-full #hotbar .unfold span.says-full { > * { display: none; } > .is-now { display: inline; color: #a82d18; } }
-@keyframes full-tab { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 55% { transform: translateX(3px); } 80% { transform: translateX(-2px); } }
 #hotbar .unfold b.low { color: #a25312; }
-@media (prefers-reduced-motion: reduce) { .full-sign span, #hud.is-full #hotbar .unfold { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .full-sign span { animation: none; } }
