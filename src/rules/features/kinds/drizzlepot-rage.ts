@@ -17,11 +17,11 @@ export const RAGE = {
   /** It comes as near as `keeps`, and rests for `rests` after each attack. */
   keeps: 4.2, speed: 2.5, rests: 1000,
   /** A straight jet out of its mouth, that flows for `flows`. */
-  jet: { warns: 900, flows: 650, long: 8.5, wide: 0.6, damage: 28, push: 4 },
+  jet: { warns: 900, flows: 650, long: 8.5, wide: 0.6, damage: 28, push: 2.4 },
   /** Water that it throws high up, `waves` times, one every `every`, and that comes down where people stood. */
   rain: { gulps: 550, waves: 3, every: 600, flies: 1050, wide: 1.3, damage: 18, push: 1.5, far: 10, most: 4 },
   /** All around itself, when somebody is near. */
-  burst: { warns: 850, wide: 2.7, damage: 22, push: 5, lasts: 420 },
+  burst: { warns: 850, wide: 2.7, damage: 22, push: 2.8, lasts: 420 },
 };
 const JET = 1, RAIN = 2, BURST = 3;
 /** Everyone who fought beside it. */
