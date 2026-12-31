@@ -1,0 +1,80 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+Stone tablet at base says: "WHAT A WONDROUS MOON FEST WE HAD THIS YEAR. THE CITY HAS NEVER BUSTLED SO BRIGHTLY. WE LIT IT BY HAND NO SPIRITS. ALODINE WAS SO PLEASED." Base has workbench, chest, planter. Boss "The Seamantis" is SE.
+
+WHAT YOU DID SO FAR (you have played for about 3 minutes 23 seconds)
+Turn 0. You thought: (I look at the game for the first time)
+   You did: wait 1500
+Turn 1. You thought: This rainy forest looks super cozy, and there's a big horn telescope right next to me along with a prompt to press B to build with my wand. Let's check out that horn thing first, then open the build menu with B to see if I can craft that Cooking Fire from the goals list.
+   You did: walk 580 350; click 635 285; wait 2000; press b; wait 2000
+Turn 2. You thought: Pressing B brought up walls and floors for building structures, not crafting items, and clicking the big horn while swinging my sword didn't seem to trigger anything. Let's close the build wand, check Inventory (I) to see if crafting is in there, and check the Map (M) to figure out where the Crusty One is.
+   You did: press b; wait 500; press i; wait 2000; press i; wait 500; press m; wait 2000
+   Words that came up and went away again meanwhile: "Build with your wand!" "Hold Space to Dash" "Inventory 12/23" "Sort" "Type" "Rarity" "Amount" "Outfit" "Press Shift, then right click"
+Turn 3. You thought: That map is huge and totally revealed even though it says 0.1% explored, which is weird, and I still haven't found the crafting menu for the Cooking Fire. Let's zoom in on the map to see where I am, close it, check out P (the book) and C to look for crafting, and try the "Press Shift, then right click" prompt that kept popping up.
+   You did: click 172 60 x3; wait 1000; press m; wait 500; press p; wait 2000; press p; press c; wait 1500; hold Shift 1000 & rclick 610 275
+   Words that came up and went away again meanwhile: "Fire Patch" "Cloth Heart" "Your pendant powers patches that touch it." "Craft a Fireball or a Healing Light at a workbench." "Gear" "2/3 patches" "Combo (left click)" "6.9, 6.9, 18.4 damage" "Right Click14 Energy3 s cooldown" "On Hit: applies 1 Burn" "1/2 patches" "Dash (Space)" "6 damage" "4 s cooldown"
+Turn 4. You thought: Aha, C opened Crafting and that Patchwork grid looks really neat, plus I already have the branches and stones for the Cooking Fire, I just need a workbench nearby! Let's search "workbench" to see if I can craft one right here, or else close the menu and head north up the path toward that red house icon on the minimap where my friend probably built a base.
+   You did: click 220 112; type workbench; wait 1000; press Escape; wait 500; hold w 5000; wait 500; hold w 5000; wait 1000
+   Words that came up and went away again meanwhile: "Made with that"
+Turn 5. You thought: Haha, pressing Escape only cleared the search box instead of closing the menu, so holding W just typed "ww" into search! Let's check what the Workbench actually needs, click the X button to close this menu for real, and walk north toward that red house icon on the minimap where there's probably a base already set up.
+   You did: press Backspace x2; type workbench; click 185 210; wait 1500; click 858 46; wait 500; hold w+a 2500; hold w 5000; hold w 4000; wait 1000
+   Words that came up and went away again meanwhile: "Wooden Sword" "Wooden Staff" "Wooden Sickle" "Wooden Greatsword" "Wooden Bow" "Woven Boots" "Builder’s Wand" "Workbench" "Planter row" "Stone Wall" "Wind Patch" "Made with that" "Thistle Hammer" "Amber Axe"
+Turn 6. You thought: Whoa, I bumped right into a rock, and up ahead there's a spiky bird creature guarding some kind of smiley-face camp with a purple cauldron! I noticed I can craft a Workbench right from my menu without needing anything else, so let's grab this glowing thing on the rock, sneak around the fence to fight that bird, and check out the camp before head-butting any more boulders.
+   You did: press e; click 485 460; wait 1000; walk 820 550; walk 740 320; click 705 220 x6; wait 1000; click 705 220 x6; wait 2000
+   Words that came up and went away again meanwhile: "Something old poked out of the grass down in the Hollow."
+Turn 7. You thought: Oh man, my health just hit 0/148 right as I killed one of them, there were actually three enemies in that camp and they totally melted me while I just stood still swinging! Let's wait a few seconds to see where I respawn (or click a respawn button if one pops up), then check my inventory to see if I dropped my stuff or still have materials to craft that Workbench safely.
+   You did: wait 4000; click 500 500; click 500 600; press Space; wait 3000; press i; wait 2000
+Turn 8. You thought: Nice, I respawned right at this crystal stone without losing any items, and look at that red house icon just north on the minimap while the enemy camp was way further east! Let's close the inventory, follow the stone path northwest straight to that red house to see if my friend's base and workbench are there, and also peek at the map zoomed in on my position so I know where the Crusty One and the Hollow are.
+   You did: press i; wait 500; press m; wait 2000; press m; wait 500; hold w 5000; hold w+a 2000; hold w 4000; wait 1000
+   Words that came up and went away again meanwhile: "Explored 0.3%" "EChop"
+Turn 9. You thought: I walked slightly off the path into a tree, and I see a cool stone with a red eye right behind me, plus that red house icon is super close just up the stone path! Let's step out onto the path, inspect that red-eye stone just in case it's part of the puzzle, and then walk straight up the road to the red house.
+   You did: walk 680 780; wait 1000; press e; click 612 858; wait 1500; walk 720 120; hold w 5000; hold w+a 2500; hold w 3000; wait 1000
+   Words that came up and went away again meanwhile: "EChop" "EPull"
+Turn 10. You thought: Ouch, I ran right past a pack of angry foxes on the road that chewed me down to 40 HP, and now there's a glowing blue portal symbol and that red house right ahead! Let's dash up the path to get away from those foxes and see what's waiting at the portal and the house.
+   You did: walk 550 180; hold Space 1000; hold w 4000; wait 1000; press e; hold w 4000; wait 1000
+   Words that came up and went away again meanwhile: "EPull"
+Turn 11. You thought: Haha, I held W right past the stone bridge into the river bank, while a glowing fairy spirit has been bouncing around behind me! Let's check out that glowing fairy, then walk over onto the bridge on the right and cross the river toward the red house icon across the water.
+   You did: walk 495 690; wait 1500; press e; click 495 690; walk 845 500; hold w 5000; hold w+a 4000; wait 1000
+   Words that came up and went away again meanwhile: "EPull" "Hold on the rock. Let go when the ring reaches the gold."
+Turn 12. You thought: Oh cool, that hint said to hold on rocks and let go when the ring hits the gold to mine them, and up ahead on the minimap I see a little animal head icon along with the red house just north! Let's walk straight north through these flowers to check out that animal icon and finally reach the red house.
+   You did: walk 658 290; press e; hold w 5000; wait 1000; press e; hold w+a 4000; hold w 3000; wait 1000
+   Words that came up and went away again meanwhile: "EPull" "Boss fight" "The Seamantis" "There is a waystone nearby. If you fall, you wake up there."
+Turn 13. You thought: Whoa, I accidentally stumbled straight through a giant Seamantis boss fight in a frilly pink dress and ran past a crystal waystone into the woods, while that red house icon on the minimap is finally right to my northwest! Let's tap that waystone below me to make sure it's saved, then head west around the trees to check out the red house before deciding if I can craft a Cooking Fire and gear up to fight that boss.
+   You did: walk 445 750; wait 1500; press e; walk 280 800; hold a 3000; hold w+a 5000; hold w 3000; wait 1000
+Turn 14. You thought: Whoa, there are weird little wicker-basket enemies with clubs right over by the pond to my left, and that red house icon is still just straight north on my minimap! Let's walk north past those guys without picking another fight so I can finally see what's at that red house, and if there's no base there I'm just gonna craft my own Workbench right on the grass.
+   You did: walk 500 100; hold w 5000; wait 1000; press e; hold w 4000; wait 1500; press e; press m; wait 1500; press m
+   Words that came up and went away again meanwhile: "EPull" "EChop" "Branch" "Good dry wood, for a workbench and for walls." "The Two Brothers" "For four. With each friend, everyone gets more." "Explored 1.6%"
+Turn 15. You thought: Yes! I finally reached the red house and my friend actually did set up a little camp here with a workbench, three walls, a chest, and a carved stone tablet! Let's read that stone tablet first, peek in the chest, and walk over to the workbench to craft that Cooking Fire from our goals list.
+   You did: walk 600 490; wait 1500; press e; click 615 450; wait 1500; walk 615 730; wait 1500; press e; press c; wait 1500
+   Words that came up and went away again meanwhile: "Back"
+Turn 16. You thought: Oh haha, pressing E on the stone tablet actually opened a close-up view of the runes ("WE LIT IT BY HAND NO SPIRITS. ALODINE WAS SO PLEASED."), so my walk command didn't even move me to the workbench below and now Crafting still says "No workbench nearby"! Let's close Crafting, click Back on the tablet or walk straight down to the workbench and chest, craft that Cooking Fire, and see what my friend left in the chest.
+   You did: click 858 46; wait 500; walk 320 960; hold s 2500; wait 500; press e; wait 2000; press c; wait 1000; click 715 790
+   Words that came up and went away again meanwhile: "EOpen" "+1 XP" "Walk to a workbench"
+
+It is your turn now.
