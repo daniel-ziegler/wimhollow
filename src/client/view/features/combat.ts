@@ -572,7 +572,7 @@ const daggerCuts = (): readonly Cut[] => DAGGER_CUTS[DAGGERS.round] ??= danceNow
 const DAGGER_CUTS: { [R in 1 | 2]?: readonly Cut[] } = {};
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
-const CHOP = WEAPONS.nightglass_halberd.moves[2].contact;
+const CHOP = WEAPONS.nightglass_halberd.moves[3].contact;
 /** The speeds with which its hook sets off and ends, so that the body turns exactly as `hookWay` says. */
 const HOOKS = [0.45, 1.55] as const;
 /** The second tier of weapons, each of which goes its own ways. */
@@ -595,10 +595,12 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { tracks: SLAMS, via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 330, for: 150, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
   ],
-  // Two flat sweeps at knee height, as if everyone were raked together, and the axe that is heaved up and comes down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
+  // Two flat sweeps at knee height, as if everyone were raked together, a jab into them, and the axe that is heaved up and comes down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
   nightglass_halberd: [
     { body: [[-1.7, 0.12, 4.6, -1, 0, 0, 0, 0, 0.2], [1.1, 0.34, 4.4, 1.3, 0, 0, 0, 0, 0.12], [1.35, 0.24, 3.8, 1.2, 0, 0, 0, 0, 0.1]], blade: [two(-2.5, 0.02, [-1.1, -0.35], 1.1), two(1.75, -0.16, [1.25, -0.5], 1.45), two(2.15, -0.1, [1.55, -0.45], 1.2)], pace: [0.25, 0.4], from: 318, for: 150, rest: 700, holds: 170, oomph: 1.5 },
     { body: [[1.7, 0.12, 4.6, 1, 0, 0, 0, 0, 0.2], [-1.1, 0.34, 4.4, -1.3, 0, 0, 0, 0, 0.12], [-1.35, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.02, [1.8, -0.35], 1.1), two(-1.85, -0.16, [-0.5, -0.5], 1.45), two(-2.3, -0.06, [-0.65, -0.4], 1.2)], pace: [0.25, 0.4], from: 288, for: 150, rest: 670, holds: 170, oomph: 1.5 },
+    // Straight ahead with the point, out of the hip where the second sweep ended.
+    { thrust: true, body: [[-1.7, -0.1, 5, -2, 0, 0, 0, 0, 0.1], [0.25, 0.42, 5, 3.4, 0, 0, 0, 0, -0.2], [-0.2, 0.32, 4.2, 2.2, 0, 0, 0, 0, -0.1]], blade: [two(-0.02, 0.05, [-2.4, -0.6], 1.2), two(0, 0, [0.02, -0.2], 2.15), two(-0.05, 0.05, [-0.25, -0.4], 1.5)], from: 178, for: 54, stays: 50, rest: 450, holds: 110, oomph: 1.7 },
     { tracks: stretched(SLAMS, CHOP / 480), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 9, from: 370, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 150, for: 150, stays: 280, rest: 1090, holds: 190, oomph: 2.7 },
     { body: [[-0.5, 0.42, 5, 1.7, 0, 0, 0, 0, 0.35], [-0.15, -0.16, 3.4, 0.7, 0, 0, 0, 0, -0.25], [0.35, 0.3, 4.6, 1.2, 0, 0, 0, 0, 0.35]], blade: [two(hookWay(0), -0.02, [-0.35, -0.3], 1.55), two(0, 0, [0, -0.2], 1.5), two(0.5, -0.2, [0.4, -0.5], 1.25)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: WEAPONS.nightglass_halberd.special.contact, for: HOOK_IN.swings, rest: 1150, holds: 130, oomph: 1.8 },
   ],

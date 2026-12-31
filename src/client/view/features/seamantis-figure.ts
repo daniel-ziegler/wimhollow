@@ -97,11 +97,11 @@ const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, 
 let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right' | 'wing' | 'hindwing']: THREE.BufferGeometry } | null = null;
 const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1), wing: wing(3.1, 0.85, PINK, CREAM), hindwing: wing(2.3, 0.75, DEEP, PALE) };
 
-/** How she can look. `last`: as the final boss, in the colors of a black orchid, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
+/** How she can look. `last`: as the final boss, in the colors of Shadow, black over violet to light pink, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
 export type MantisLook = 'usual' | 'last' | 'shadow';
 /** What each color of hers turns into. The pins, the thread and her eyes stay as they are. */
 const DYES: Record<Exclude<MantisLook, 'usual'>, ReadonlyMap<number, number>> = {
-  last: new Map([[CREAM, 0xf1e4e6], [SHADED, 0x8d2f55], [PALE, 0x7a2850], [PINK, 0x4d2152], [DEEP, 0x33183f], [STEEL, 0x67618c], [STEEL_DARK, 0x3f3a5c], [TAPE, 0xd9383d], [0x9a6b2e, 0x6d1424], [corals[2], 0x33183f], [0xfff3e2, 0xd9383d], [golds[1], 0xe9b94a]]),
+  last: new Map([[CREAM, 0xe9dcf7], [SHADED, 0x7a2bb4], [PALE, 0x5b2a8c], [PINK, 0x321650], [DEEP, 0x1f0f38], [STEEL, 0x4b3a78], [STEEL_DARK, 0x281b48], [TAPE, 0xc46bff], [0x9a6b2e, 0x3c1762], [corals[2], 0x1f0f38], [0xfff3e2, 0xc46bff], [golds[1], 0xd78fee], [golds[2], 0xd78fee], [0xb32a35, 0x7a2bb4]]),
   shadow: new Map([[CREAM, 0x6c4fb0], [SHADED, 0x6c4fb0], [PALE, 0x7d5fc2], [PINK, 0x5b419b], [DEEP, 0x4a3585], [STEEL, 0xd9c4ff], [STEEL_DARK, 0xb79bf0], [TAPE, 0xd9c4ff], [0x9a6b2e, 0xb79bf0], [corals[2], 0x4a3585], [0xfff3e2, 0xd9c4ff], [golds[1], 0xb79bf0], [golds[2], 0xb79bf0], [THREAD, 0xb79bf0], [0xb32a35, 0x6c4fb0], [woods[1], 0x4a3585], [woods[3], 0x5b419b], [MARK, 0xffffff]]),
 };
 /** How much larger than usual, and how much larger still her scissors are. */
