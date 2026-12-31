@@ -201,6 +201,8 @@ export class Fight {
   readonly imps = new Map<number, SeenImp>();
   readonly swings = new Map<number, Swing>();
   readonly down = new Set<number>();
+  /** Where you will wake up, while you are down. */
+  wakes: { x: number; z: number } | null = null;
   /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
   readonly fell = new Map<number, number>();
   readonly woke = new Map<number, number>();
@@ -430,6 +432,8 @@ export class Fight {
       const who = num(m.drained), health = num(m.health);
       if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
+    } else if ('wakes' in m) {
+      const { x, z } = m.wakes as { x: unknown; z: unknown }; this.wakes = { x: num(x), z: num(z) };
     } else if ('lie' in m) {
       // Who was down already when you came.
       if (Array.isArray(m.lie)) for (const who of m.lie) this.down.add(num(who));
