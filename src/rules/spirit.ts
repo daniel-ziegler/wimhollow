@@ -12,9 +12,14 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
  * costs: what it takes at once. yellow: every swing that hits gives back so much, once however many it hits and however often, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. */
 export const RELEASES = {
-  yellow: { name: 'Rush', lasts: 4000, wait: 20_000, costs: 15, gives: 4, quicker: 0.25 },
+  yellow: { name: 'Rush', lasts: 4000, wait: 20_000, costs: 15, gives: 4, quicker: 0.25, tops: 1.8 },
   blue: { name: 'Surge', wait: 20_000, costs: 40, stronger: 1.6 },
 };
+/** What a Rush does with this much Efficacy on the yellow pendant: how much faster the main hand is, and what each swing that hits gives. `tops` is as far as Efficacy goes for it, so that no patchwork brings back the Rush from before, which was twice as strong. */
+export function rushWith(efficacy = 1): { quicker: number; gives: number } {
+  const { quicker, gives, tops } = RELEASES.yellow, much = Math.min(tops, efficacy);
+  return { quicker: Math.round(quicker * much * 1000) / 1000, gives: Math.round(gives * much * 10) / 10 };
+}
 /** What patches cost each time they do something by themselves: use a piece of gear, burst, repeat a hit or cast a spell. Those have to be connected to the pendant. Whatever only passes something on, or makes the next use of something better, is free. */
 export const COSTS = { uses: 15, bursts: 10, echoes: 10, casts: 15 };
 /** What a Queen Bee gives back when she points at a pendant. */

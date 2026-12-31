@@ -3,7 +3,7 @@
 import type { Adventure, Note } from '../adventure';
 import { rightOf } from '../clicks';
 import { energyIn } from '../items';
-import { RELEASES, SPIRIT, type Energy } from '../spirit';
+import { RELEASES, rushWith, SPIRIT, type Energy } from '../spirit';
 import type { Player } from '../world';
 import type { Ability } from './abilities';
 import { buildOf } from './build';
@@ -62,7 +62,7 @@ STRUCK.push((adventure, { player }) => {
   // One attack counts once, however many it meets and however often it hits, as a beam or a spin does.
   const attack = attackOf(adventure, player);
   if (!rush || rush.swing === attack) return;
-  rush.swing = attack; refill(adventure, player, RELEASES.yellow.gives);
+  rush.swing = attack; refill(adventure, player, rushWith(buildOf(adventure, player).slots.pendant?.efficacy).gives);
 });
 export const letGo: Feature = {
   gear: true,
