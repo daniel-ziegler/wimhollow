@@ -19,6 +19,7 @@ import { skillOf } from './cooking';
 import { isPathOpen } from './ending';
 import { hasHarvested } from './farming';
 import type { Feature } from './feature';
+import { levelOf } from './levels';
 import { isSilk } from './silk';
 import { hasMinedAmber } from './mining';
 import { hasOwnReached, isIntro, isKeyOnOwn, isOnOwn } from './guide-steps';
@@ -94,18 +95,25 @@ function startSewing(adventure: Adventure, player: Player) {
   for (const recipe of adventure.intro ? WITH_NEEDLE.slice(0, 1) : WITH_NEEDLE) adventure.learnFor(player, recipe);
   openStep(adventure, player, 'first');
 }
-/** So many enemies that someone has beaten bring them one of the patches that puzzles owe, or any that is left once every puzzle is solved. */
-const TRICKLE = 10;
+/**
+ * So many enemies that someone has beaten bring them a patch that puzzles owe, or any that is left once every puzzle is solved.
+ * along: from this level on they bring one now and then while puzzles are left too, because nothing new came for hours to whoever left out a single one.
+ * late: from this level on only the strongest are left, so the fewer there are, the longer each takes. They all came within minutes before.
+ */
+const TRICKLE = { every: 10, along: { level: 4, every: 20 }, late: { level: 8, over: 300, most: 80 } } as const;
 const beaten = new WeakMap<Player, number>();
+/** How many they have beaten since their last one, written down at every tenth, so that whoever plays in short visits gets there too. */
+const beatenNote = (key: string) => `teaches:beaten:${key}`;
 /** Call this for each enemy that this person helped to beat. */
 export function trickle(adventure: Adventure, player: Player) {
-  const owes = owed(adventure, player) > 0, all = !puzzlesLeft(adventure, '', player);
-  if (isOnOwn(adventure, player) || (!owes && !all)) return;
-  const recipe = nextPatch(adventure, player, all);
+  const { every, along, late } = TRICKLE, owes = owed(adventure, player) > 0, all = !puzzlesLeft(adventure, '', player), level = levelOf(adventure, player);
+  if (isOnOwn(adventure, player) || (!owes && !all && !(isEachOwn(adventure) && level >= along.level))) return;
+  const left = patchesLeft(adventure, player), recipe = nextPatch(adventure, player, all);
   if (!recipe) return;
-  const n = (beaten.get(player) ?? 0) + 1;
-  beaten.set(player, n % TRICKLE);
-  if (n < TRICKLE) return;
+  const key = adventure.key(player), n = (beaten.get(player) ?? (Number(adventure.recall(beatenNote(key))) || 0)) + 1, few = owes || all ? every : along.every, takes = level < late.level ? few : Math.min(late.most, Math.max(few, Math.round(late.over / left.length)));
+  beaten.set(player, n < takes ? n : 0);
+  if (n < takes) { if (n % 10 === 0) adventure.remember(beatenNote(key), n); return; }
+  if (adventure.recall(beatenNote(key))) adventure.remember(beatenNote(key), 0);
   bring(adventure, player, recipe);
   if (owes) pays(adventure, player);
 }

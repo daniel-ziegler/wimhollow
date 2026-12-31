@@ -130,7 +130,7 @@ it('teaches every patch after the trail, step by step', () => {
   for (let i = 0; i < 9; i++) w.adventure.add('shrine', w.ada.x, w.ada.z, { name: `test-${i}` });
   for (const { id, x, z } of w.adventure.thingsOf('shrine')) { w.adventure.moveTo(w.ada, x + 1.5, z); w.ask('levels', { shrine: id }); }
   expect(levelOf(w.adventure, w.ada)).toBeGreaterThanOrEqual(Math.max(...Object.values(FROM_LEVEL)));
-  for (let i = 0; i < 1000; i++) trickle(w.adventure, w.ada);
+  for (let i = 0; i < 3000; i++) trickle(w.adventure, w.ada);
   expect(left()).toEqual([]);
 }, 120_000);
 

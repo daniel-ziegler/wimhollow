@@ -1,7 +1,7 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
 import type { Source } from '../rules/features/sources';
-import { isItemId, isShield, lacksQuiver } from '../rules/items';
+import { isItemId, lacksQuiver } from '../rules/items';
 import { BASH } from './acorn-before';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
@@ -327,8 +327,6 @@ export class Fight {
   giantOf(who: number) { return this.built.get(who)?.giant ?? 0; }
   /** What someone has in their off-hand. Yours changes at once. */
   offhandOf(who: number): ItemId | null { return who === this.game.you ? this.game.worn.offhand : this.offhand.get(who) ?? null; }
-  /** The shield that someone has, as their weapon or in their off-hand. */
-  shieldOf(who: number): ItemId | null { const weapon = this.weaponOf(who), off = this.offhandOf(who); return weapon !== 'fists' && isShield(weapon) ? weapon : isShield(off) ? off : null; }
   /** Whether they threw it and it isn't back yet. */
   isAway(who: number): boolean { return this.flights.has(who); }
   /** Whatever else you do now ends your swing. Returns whether there was one. */
