@@ -10,6 +10,8 @@ import { keptFor } from '../places';
 import { isDishId, type DishId } from '../../../rules/dishes';
 import { isFood, type FoodId } from '../../../rules/food';
 import { BITES } from '../../fed';
+import { canBeRose } from '../../../rules/features/rose';
+import { isRose, roseName } from '../../rose';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, chestsBy, contents, matching as matchingIn, stockOf } from '../../../rules/features/storage';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
@@ -345,11 +347,13 @@ export const bag: StartScreen = app => {
   moments.gift = given => { cards.push(given); showing.waits = true; };
   /** The first of something to wear, the needle, and what wakes a boss are unlocked like a recipe. Anything else you are given stays small. */
   const isUnlock = (n: News) => n.item !== undefined && (n.now !== undefined || n.item === 'needle' || itemInfo(n.item).wear !== undefined || WHAT_NOW[n.item]?.startsWith('Wakes') === true);
+  /** Its slot already has a sign that says what to do with it, and the line above the bar that it came. A card would be the third to say so. */
+  const isCalled = (n: News) => small() && n.item !== undefined && !open && bar[calling()] === n.item;
   /** Whatever you unlock comes up big, wherever it came from. Recipes and pages that friends unlocked are only one quiet line, which stays out of the way. Anything else you were given is a small moment. */
   function sayAll() {
     const all = news.splice(0), others = all.filter(n => !n.mine), small: News[] = [];
     const itemOf = (n: News): ItemId => n.item ?? n.page ?? RECIPES[n.recipe!].makes;
-    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else small.push(n); }
+    for (const n of all) if (n.mine) { if (n.recipe) cards.push({ recipe: n.recipe }); else if (n.page) cards.push({ page: n.page }); else if (n.by !== undefined || isUnlock(n)) gifts.push(n.item!); else if (isCalled(n)) landed = n.item!; else small.push(n); }
     const tell = (some: News[], title: string, text?: string, begins?: () => void) => {
       const rows = [...some.filter(n => n.item), ...some.filter(n => !n.item)], more = rows.length - MOST_ROWS;
       moments.tell({
@@ -653,6 +657,8 @@ export const bag: StartScreen = app => {
     if (slot && now === item) return { text: 'Take off', key: 'E', run: () => { takeOff(slot); } };
     if (slot) return { text: 'Wear this', key: 'E', then: now ? `Your ${ITEMS[now].name} goes in its place` : '', run: () => wear(item, slot) };
     if (isFood(item)) return { text: 'Eat', run: () => { app.ask('food', { eat: nextIn(item) }); show(false); } };
+    // Only on what you wear, so that it says which one it will be before it is used up.
+    if (item === 'rose_binding') { const { weapon } = game.worn; return weapon && canBeRose(weapon) && !isRose(game.you, weapon) ? { text: 'Upgrade your weapon', then: `Your ${ITEMS[weapon].name} turns to ${roseName(weapon).toLowerCase()} for good`, run: () => { app.ask('rose', { bind: true }); } } : { text: 'Upgrade your weapon', off: true, then: weapon && isRose(game.you, weapon) ? `Your ${ITEMS[weapon].name} already has one` : 'Wear a silver weapon or a sickle first', run() {} }; }
     return toolOf(item) === 'wand' ? { text: 'Start building', key: 'B', run: () => { build(); } } : null;
   }
   /** Fingers have no card until they tap something, because it takes room there. */

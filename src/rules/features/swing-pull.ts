@@ -1,6 +1,7 @@
 // How the weight of a swing takes people along. Nothing happens while they draw back. As the blade sets off it begins to pull, it pulls hardest as the blow lands, and then it runs out.
 // How far each attack goes is `pull` in WEAPONS (combat.ts). When and which way is here, for all of them. The browser takes the steps (client/fight.ts), and the server works out from it where a blow is struck.
 import type { WeaponName } from './combat';
+import { DAGGER_PULLS, DAGGERS } from './dagger-rounds';
 
 /** before: so many milliseconds before the blow lands the pull begins, and after: so long afterwards it has run out. The heavier the weapon, the longer both are.
  * aside: this part of the way goes to the side that the blade goes, and is above 0 for a blade that comes from their right. */
@@ -15,7 +16,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   harvest_sickle: [pulls(50, 110, 0.25), pulls(55, 100, -0.25), pulls(55, 120, 0.25), pulls(75, 90, -0.15), pulls(90, 180, -0.15)],
   acorn_maul: [pulls(70, 120), pulls(70, 120)],
   moonsliver: [pulls(50, 130), pulls(55, 90, -0.25), pulls(55, 90, 0.25), pulls(55, 90, -0.25), pulls(60, 180)],
-  nightglass_daggers: [pulls(50, 80, 0.2), pulls(50, 80, -0.2), pulls(50, 80, 0.2), pulls(50, 80, -0.2), pulls(60, 60), pulls(60, 90), pulls(55, 200)],
+  get nightglass_daggers() { return DAGGER_PULLS[DAGGERS.round]; },
   frostfang: [pulls(100, 170, -0.3), pulls(100, 170, 0.3), pulls(95, 210, -0.3), pulls(80, 150)],
   bellringer: [pulls(150, 260, 0.35), pulls(150, 260, -0.35), pulls(130, 170)],
   acorn_shield: [pulls(50, 110, 0.25), pulls(50, 110, -0.25), pulls(80, 150)],
