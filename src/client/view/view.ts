@@ -121,7 +121,6 @@ export class View {
     canvas.addEventListener('webglcontextlost', () => { this.forest?.renew(); renewComing(); });
     canvas.addEventListener('webglcontextrestored', () => { this.backdrop.renew(); this.shaders.renew(); this.dark?.renew(); });
     canvas.addEventListener('draw-whole', () => this.backdrop.renew()); // from scripts/look.mjs, which leaves out the pictures that the backdrop is drawn in
-    (window as unknown as Record<string, unknown>).__view = this;
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize(); this.fitCanvas();
   }
@@ -234,7 +233,6 @@ export class View {
 
   /** How many tiles of height are in view. */
   get zoomed() { return this.tall; }
-  /** Concept only. */ closeUp(tall: number) { this.tall = tall; this.aim(); }
   zoom(factor: number) { this.tall = Math.min(22, Math.max(7, this.tall * factor)); this.aim(); }
 
   /** near: how far from the camera the picture begins. */

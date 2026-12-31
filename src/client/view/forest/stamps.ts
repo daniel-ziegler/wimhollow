@@ -3,14 +3,14 @@
 // The last three are what grows around a plant's foot. There, green is where bare soil goes instead of grass.
 import { seeded } from '../../../rules/map';
 
-export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'rose', 'foot', 'widefoot', 'mound', 'withy', 'withytip', 'lance', 'ribbon'] as const;
+export const STAMPS = ['leaves', 'grass', 'fern', 'lupin', 'foxglove', 'daisy', 'broad', 'wild', 'reed', 'solid', 'poppy', 'iris', 'dots', 'pad', 'lily', 'platter', 'rose', 'foot', 'widefoot', 'mound'] as const;
 export type Stamp = (typeof STAMPS)[number];
-export const ACROSS = 4, DOWN = 6; // stamps along the sheet's sides
+export const ACROSS = 4, DOWN = 5; // stamps along the sheet's sides
 const CELL = 512, S = 512; // each is drawn on a 512 grid
 /** How wide every line is, times the width that each drawing gives it, and in softly shaded drawings. */
 const LINES = 0.7, SOFT_LINES = 0.5;
 /** Drawings that are shaded softly, and how much of that their petals get, from 0 to 1. Tall flowers stand in crowds, where all of it is too much. The rest keep flat steps of color. */
-const SOFT: Partial<Record<Stamp, number>> = { grass: 1, fern: 1, broad: 1, reed: 1, daisy: 1, poppy: 1, iris: 1, lily: 1, dots: 1, withy: 1, withytip: 1, lance: 1, ribbon: 1, wild: 0.5, lupin: 0.5, foxglove: 0.5 };
+const SOFT: Partial<Record<Stamp, number>> = { grass: 1, fern: 1, broad: 1, reed: 1, daisy: 1, poppy: 1, iris: 1, lily: 1, dots: 1, wild: 0.5, lupin: 0.5, foxglove: 0.5 };
 /** Tall flowers get lighter from their lowest blossoms to their tips. */
 const SPIKES: readonly Stamp[] = ['lupin', 'foxglove'];
 type Point = readonly [x: number, y: number];
@@ -116,26 +116,6 @@ export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
       const tall = (130 + 270 * own() ** 1.6) * (1 - 0.4 * side * side), w = any(0.75, 1.25) * wide, lean = side * any(20, 90) + any(-44, 44);
       tone(own() < 0.22 ? 1.13 : own() < 0.3 ? 0.87 : 1); g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x - w / 2 + lean * 0.2, y - tall * 0.6, x + lean, y - tall); g.quadraticCurveTo(x + w / 2 + lean * 0.35, y - tall * 0.55, x + w / 2, y); g.quadraticCurveTo(x, y + 14, x - w / 2, y); g.fill();
     }
-  };
-
-  const withy = (ends: boolean) => {
-    pen(5, 0.62); const own = seeded(ends ? 31 : 29), last = ends ? 400 : 512;
-    g.strokeStyle = 'rgb(84,0,0)'; g.lineWidth = 9; g.beginPath(); g.moveTo(256, 0); g.lineTo(256, last); g.stroke();
-    for (let i = 0; i < (ends ? 9 : 10); i++) for (const side of i % 2 ? [-1, 1] : [1, -1]) {
-      const y = -6 + i * 42 + (side > 0 ? 20 : 0), small = ends ? 1 - 0.45 * (i / 9) : 1; if (y > 380 && !ends) continue;
-      leaf(256, y, Math.PI / 2 - side * (0.5 + own() * 0.24) * (ends ? 1 - 0.3 * (i / 9) : 1), (158 + own() * 26) * small, 62 * small, (side < 0 ? 1.04 : 0.8) + own() * 0.14);
-    }
-    if (ends) leaf(256, 372, Math.PI / 2, 130, 46, 1.12);
-  };
-
-  /** One whole hanging leaf, from its stalk at the top to its tip, as wide as the sheet allows. belly: how far down it is widest. */
-  const hanging = (belly: number, wide: number) => {
-    pen(17, 0.8); const half = (side: number, p: Path2D) => { p.bezierCurveTo(256 + side * wide * 0.7, 60, 256 + side * wide * 1.25, 512 * belly - 60, 256 + side * wide * 0.92, 512 * belly + 40); p.bezierCurveTo(256 + side * wide * 0.66, 512 * belly + 170, 256 + side * 26, 440, 256, 502); };
-    const shape = new Path2D(), far = new Path2D(), down = () => g.createLinearGradient(0, 10, 0, 500);
-    shape.moveTo(256, 8); half(-1, shape); shape.moveTo(256, 8); half(1, shape); far.moveTo(256, 8); half(1, far); far.closePath();
-    shaded(shape, shades(down(), 0, [0, 0.74], [0.4, 1], [1, 1.2]), 0, 0, 0, 0);
-    g.fillStyle = shades(down(), 0, [0, 0.58], [0.4, 0.78], [1, 0.95]); g.fill(far);
-    g.strokeStyle = shades(down(), 0, [0, 0.95], [0.5, 1.25], [1, 1.25]); g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(256, 24); g.lineTo(256, 440); g.stroke();
   };
 
   const draw: Record<Stamp, () => void> = {
@@ -291,14 +271,11 @@ export function drawStamps(only?: ReadonlySet<Stamp>): HTMLCanvasElement {
         if (own() < 0.45) for (const lean of [-26, 8, 34]) { const tall = 110 + own() * 130; g.fillStyle = `rgb(${lean > 0 ? 128 : 115},0,0)`; g.beginPath(); g.moveTo(x - 10, y + r * 0.6); g.quadraticCurveTo(x - 8, y - tall * 0.5, x + lean, y - tall); g.quadraticCurveTo(x + 14, y - tall * 0.4, x + 10, y + r * 0.6); g.fill(); }
       }
     },
-    /** A piece of a hanging willow strand, from the top down, and its end. */
-    withy() { withy(false); }, withytip() { withy(true); },
-    lance() { hanging(0.42, 205); }, ribbon() { hanging(0.6, 200); },
     solid() { g.fillStyle = 'rgb(128,0,0)'; g.fillRect(-9, -9, S + 18, S + 18); },
   };
   /** Puts the shade into the finished drawing, which also gets darker toward the ground. */
   const deepen = (name: Stamp) => {
-    const drawn = page.getImageData(cellX, cellY, CELL, CELL), { data } = drawn, under = dim.getImageData(0, 0, S, S).data, tall = SPIKES.includes(name), lying = name === 'lily' || name === 'dots' || name.startsWith('withy') || name === 'lance' || name === 'ribbon';
+    const drawn = page.getImageData(cellX, cellY, CELL, CELL), { data } = drawn, under = dim.getImageData(0, 0, S, S).data, tall = SPIKES.includes(name), lying = name === 'lily' || name === 'dots';
     for (let row = 0, n = 0; row < CELL; row++) {
       const up = 1 - row / CELL, low = Math.min(1, up / 0.55), dark = 1 - low * low * (3 - 2 * low), high = 0.83 + 0.27 * Math.min(1, Math.max(0, (up - 0.22) / 0.6)), less = tall ? 0.42 : 0.2;
       for (const end = n + CELL * 4; n < end; n += 4) {

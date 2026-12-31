@@ -122,7 +122,7 @@ export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread
     uStamps: { value: sheet(drawStamps(only)) }, uOutline: { value: STYLE.outline as number }, uLeafLine: { value: triple(STYLE.leafLine) }, uTreeLine: { value: triple(STYLE.treeLine) }, uPetalLine: { value: triple(STYLE.petalLine) }, uLine: INK_VALUES.uLine, uInk: INK_VALUES.uInk,
     uBlades: { value: sheet(drawBlades()) },
     uHigh: { value: null as THREE.Texture | null }, uHighFrom: { value: new THREE.Vector2() },
-    uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBrown: { value: [0x38222f, 0x503340, 0x6c4947, 0x87604f, 0xa17a62, 0x32202c].map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
+    uTrunk: { value: STYLE.trunk.map(vec) }, uDusk: { value: STYLE.hollow.trunk.map(vec) }, uBark: { value: STYLE.barkTints.map(triple) },
     uGrass: { value: [...STYLE.grass, ...h.grass].map(vec) }, uGround: { value: [STYLE.earth[0], STYLE.earth[1], STYLE.cleared, STYLE.bank, STYLE.earth[2], STYLE.earth[5], STYLE.earth[2], h.cleared, h.bank].map(vec) }, uEarth: { value: [...STYLE.earth, ...h.earth].map(vec) }, uClouds: { value: clouds() },
     uWater: { value: [w, h.water].flatMap(c => [c.shallow, c.middle, c.deep, c.glint, c.shoreLine]).map(vec) }, uBladeStrength: { value: STYLE.blades },
     uLeaf: { value: kinds.map(k => vec(k.leaf)) },
@@ -386,7 +386,7 @@ ${HIGH_GLSL}${SLOPE}
       ${BARK}
       ${LINE_GLSL}
       /** 1 for the Hollow's leaves, which are shaded softly. */
-      float platter(vec2 uv) { vec2 at = floor(uv*vec2(${ACROSS}., ${DOWN}.)); return at == vec2(${cellOf('platter').x}., ${cellOf('platter').y}.) || at == vec2(${cellOf('withy').x}., ${cellOf('withy').y}.) || at == vec2(${cellOf('withytip').x}., ${cellOf('withytip').y}.) || at.y == 5. && at.x > 1.5 ? 1. : 0.; }
+      float platter(vec2 uv) { vec2 at = floor(uv*vec2(${ACROSS}., ${DOWN}.)); return at == vec2(${cellOf('platter').x}., ${cellOf('platter').y}.) ? 1. : 0.; }
       /** Light in three flat steps, which shines at night too. */
       vec3 light(vec3 c, vec2 steps) { float l = dot(c, vec3(.35, .5, .15)); return l > steps.x ? vec3(1., .95, .76) : l > steps.y ? vec3(1., .84, .5) : vec3(.98, .68, .3); }
       vec3 fading(vec3 c) { return vFade < .5 ? c : light(c, vec2(.2, .07)); }
@@ -407,7 +407,7 @@ ${HIGH_GLSL}${SLOPE}
         bool wood = abs(vWay.x) + abs(vWay.y) + abs(vWay.z) > 0.; if (wood && vHigh > vRare.y + (ns(vec2(vHigh*3., vUv.x*9.)) - .5)*.3) discard;
         if (vOpen > .6 || vHeart.z > 0. && ns(vHeart.xy) < vHeart.z*1.3 - .1) discard;
 #ifndef TOPS
-        dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*min(vDusk, 1.));
+        dusky = vDusk; vec3 under = mix(vec3(1.), vec3(.5, .5, .72), vUnder*vDusk);
         if (vInk > .5) { if (gl_FrontFacing) discard; if (vInk > 1.2 && vInk < 1.4) { o = shown(inMist(fading(inLight(bark(normalize(vWay), vUv, vHigh, vTree, 1.)*under*vColor*mix(.7, 1., smoothstep(.15, .6, vCalm)), vLight.rgb)), vLight.a)); return; }
           o = shown(vInk > 1.5 ? inMist(inLight(vColor, vLight.rgb), vLight.a) : lineOf(uInk, vColor)*uTint); return; }
         if (vInk < -2.5) { o = shown(inMist(inLight(texture(uRocks, vUv).rgb*vColor, vLight.rgb), vLight.a)); return; }

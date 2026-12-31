@@ -1,7 +1,7 @@
 // How an oak's bark is painted: long grain in tones that run softly into each other, and lines in the bark's own color.
 
 /** Needs hash, uToSun and uTrunk, which goes from the deepest shade to the sunniest side, and then the color of a crack. */
-export const BARK = /* glsl */`uniform vec3 uToSun, uTrunk[6], uDusk[6], uBrown[6], uBark[5]; vec3 T[6]; float dusky = 0.;
+export const BARK = /* glsl */`uniform vec3 uToSun, uTrunk[6], uDusk[6], uBark[5]; vec3 T[6]; float dusky = 0.;
 float edge(float d) { float e = fwidth(d)*.75 + 1e-5; return smoothstep(-e, e, d); }
 float tone(float d) { return smoothstep(-.075, .075, d); }
 float pick(vec2 i, float n) { return hash(vec2(mod(i.x, n), i.y)); }
@@ -11,7 +11,7 @@ float pn(vec2 p, float n) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f)
 vec3 tintOf(float tree) { return uBark[int(tree*4.999)]; }
 /** way is where the bark faces, around a point on a circle, or further out for a branch, with how far along it. tree is a number of its own for each tree, which moves its grain and the edges between its tones. calm is 1 where a branch leaves the trunk, so that only the light shows there and no grain ends. */
 vec3 bark(vec3 way, vec2 around, float high, float tree, float calm) {
-  for (int i = 0; i < 6; i++) T[i] = dusky > 1.5 ? uBrown[i] : dusky > .5 ? uDusk[i] : uTrunk[i];
+  for (int i = 0; i < 6; i++) T[i] = dusky > .5 ? uDusk[i] : uTrunk[i];
   float a = fract(tree*7.31), b = fract(tree*17.7), c = fract(tree*41.3); bool limb = length(around) > 1.5;
   // On a branch the grain runs along it, with fewer lines around it.
   float u = atan(around.y, around.x)/6.28318, y = (limb ? length(around)*1.4 : high) + floor(tree*61.)*3.7;
