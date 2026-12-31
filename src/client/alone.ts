@@ -39,7 +39,7 @@ import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryFurnish } from '../rules/features/furnish-try';
-import { tryHouse, tryWalls } from '../rules/features/house-try';
+import { tryHouse, tryTurned, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, readyFriend, nightFalls, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { CAMPS as CAMPS_OF, dressForCamps, enter, IN_ORDER } from '../rules/features/isles';
 import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
@@ -248,6 +248,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
