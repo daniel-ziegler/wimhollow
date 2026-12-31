@@ -10,9 +10,12 @@ import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { SNUFF } from '../../../rules/features/bosses/snufferer';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
-import { DOLLS, LAST } from '../../../rules/features/bosses/last';
+import { DOLLS, DUSK, LAST } from '../../../rules/features/bosses/last';
 import { stormFell } from '../../shard';
 import { showVictory } from '../victory';
+import { stackSymbol } from '../stack-symbols';
+import { bullet } from '../effect';
+import { MORE_TIPS } from '../tip';
 import { side, type StartScreen } from './screen';
 
 /** A page made for trying one of them. */
@@ -76,6 +79,18 @@ export const bosses: StartScreen = app => {
     if (other) tethers.set(me, { x: other.x, z: other.z, long: MANTIS.tie.long });
   };
 
+  // The Shadow that the last Seamantis put on you: its moon at the rim of your face, fuller with every stack.
+  let dusk = 0, moon: HTMLElement | null = null;
+  MORE_TIPS.set('dusk', () => `<div class="tip-text"><h2>${dusk} Shadow</h2>${bullet(`The Midnight Seamantis’s hits do <span class="num">+${Math.round(dusk * DUSK.part * 100)}%</span> damage to you.`)}${bullet(`Fades after ${DUSK.lasts} seconds without a hit from her.`)}</div>`);
+  const darken = (many: number) => {
+    if (many === dusk) return;
+    dusk = many; moon?.remove(); moon = null;
+    if (!many) return;
+    moon = document.createElement('div'); moon.className = 'dusk'; moon.tabIndex = 0; moon.dataset.tip = moon.dataset.at = 'dusk'; moon.setAttribute('role', 'img');
+    moon.setAttribute('aria-label', `${many} Shadow: hits of the Midnight Seamantis do ${Math.round(many * DUSK.part * 100)}% more damage to you`);
+    moon.innerHTML = stackSymbol('shadow', many, DUSK.most, '#c565ff', '#f0a6f2'); document.getElementById('hearts')?.append(moon);
+  };
+
   if (TRYING) {
     let players = 1;
     const crowd = document.createElement('button');
@@ -84,7 +99,7 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { bossGone(); calm(); yields = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
+    welcome() { darken(0); bossGone(); calm(); yields = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
@@ -94,6 +109,7 @@ export const bosses: StartScreen = app => {
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: SNUFF }[kind].body * (m.more.last ? LAST.size : 1) }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
         if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
+        if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         if (!near) { hide(kind); return; }
@@ -125,7 +141,7 @@ export const bosses: StartScreen = app => {
         // Everyone this near gets a share.
         if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(nameOf(kind, kind === 'seamantis' && isLast), kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
-      } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
+      } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { darken(0); tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
       if (!yields) return;

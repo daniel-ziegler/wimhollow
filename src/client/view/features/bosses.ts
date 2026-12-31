@@ -4,7 +4,7 @@ import { BOSS, BOSS_KINDS, homeOf, type BossKind, type BossNews } from '../../..
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
-import { DOLLS, numsOf, TWIN } from '../../../rules/features/bosses/last';
+import { DOLLS, DUSK, numsOf, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH, type ManAct } from '../../../rules/features/bosses/knightshift';
 import { ringNow, SNUFF, type MothAct } from '../../../rules/features/bosses/snufferer';
 import { LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
@@ -40,6 +40,7 @@ import { acrossOf } from '../../makings/ways';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 import { BladeGlow } from './blade-glow';
+import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, KnightshiftFigure, spearShape, watchmanShape } from './knightshift-figure';
@@ -130,6 +131,30 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   let chain: (Spot & { r: number }) | null = null, ringOut = 0;
   const dollHurt: number[] = [];
 
+  /** The Shadow that the last Seamantis leaves on people: the same dark pool that lies under whoever takes more from a player's Shadow. It is below every warning on the ground. */
+  let dark: ReturnType<typeof pools> | null = null;
+  const dusky = new Map<number, { there: number; full: number; many: number }>();
+  const dusks = (now: number, seconds: number) => {
+    const on = new Map(isLast() ? news!.more.dusk as [number, number][] ?? [] : []);
+    for (const [id, many] of on) {
+      const was = dusky.get(id) ?? { there: 0, full: 0, many: 0 }; dusky.set(id, was);
+      // A dark cut on whoever gets one more, as where a player's shadow strikes.
+      if (many > was.many) { const who = () => { const p = personAt(id); return { x: p?.x ?? 0, y: 0.75, z: p?.z ?? 0 }; }; if (personAt(id)) elementsOf(game).drawn.push({ element: 'shadow', ms: 500, draw: fx => fx.open('shadow', who, null, 0.4 + 0.06 * many, 0.4, []) }); }
+      was.many = many;
+    }
+    if (!dusky.size && !dark?.mesh.visible) return;
+    if (!dark) { dark = pools(-7); group.add(dark.mesh); }
+    let n = 0; const ease = 1 - Math.exp(-seconds * 1000 / POOL.comes), place = new THREE.Matrix4();
+    for (const [id, d] of dusky) {
+      const many = on.get(id) ?? 0, p = personAt(id); d.there += ((many ? 1 : 0) - d.there) * ease; d.full += ((many || d.many) / DUSK.most - d.full) * ease;
+      if (!many) d.many = 0;
+      if (!p || !many && d.there < 0.02) { dusky.delete(id); continue; }
+      const wide = (0.55 + 0.4 * d.full) * (0.6 + 0.4 * d.there) * 1.25; dark.mesh.setMatrixAt(n, place.makeScale(wide, 1, wide).setPosition(p.x, 0.05, p.z)); dark.own.setXYZ(n++, d.full, d.there, id % 13);
+      if (n >= 24) break;
+    }
+    dark.uniforms.uTime.value = now / 1000 % 1000; dark.uniforms.uDark.value = POOL.dark; dark.uniforms.uRim.value = POOL.rim;
+    dark.mesh.count = n; dark.mesh.visible = n > 0; if (n) { dark.mesh.instanceMatrix.needsUpdate = true; dark.own.needsUpdate = true; }
+  };
   /** What she throws to people when she gives up, and the stitches that she leaves in the air as she flies off. */
   const parcels: { who: number; item: ItemId; age: number; from: THREE.Vector3; aside: number }[] = [], sewn: { at: THREE.Vector3; turn: THREE.Quaternion; age: number }[] = [];
   const tossed = new Map<ItemId, Shape>();
@@ -168,7 +193,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const matrix = (x: number, y: number, z: number, way: number, size: number | [number, number, number], lean = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, way, 0, 'YXZ')), typeof size === 'number' ? new THREE.Vector3().setScalar(size) : new THREE.Vector3(...size));
   /** Stones have edges and a shadow of their own. All else is the same small stuff that flies off when anything is hit (bits.ts). */
   const burst = (kind: 'ember' | 'dust' | 'chunk' | 'silk' | 'petal' | 'wool', x: number, y: number, z: number, count: number, fast: number, size = 1) => {
-    if (kind !== 'chunk') { air.bits?.scatter(kind, x, y, z, count, fast, size); return; }
+    if (kind !== 'chunk') { air.bits?.scatter(isLast() && (kind === 'petal' || kind === 'silk') ? 'gloom' : kind, x, y, z, count, fast, size); return; }
     for (let i = 0; i < count; i++) {
       const way = (i / count) * 6.283 + Math.random(), speed = fast * (0.6 + Math.random() * 0.7);
       chunks.push({ x, y, z, dx: Math.sin(way) * speed, dy: 1.5 + Math.random() * 2.5, dz: Math.cos(way) * speed, age: 0, life: 0.7 + Math.random() * 0.4, size: size * (0.7 + Math.random() * 0.8) });
@@ -176,10 +201,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   };
   // Rings, claws and landings are the same torn air as those of weapons, in the color of who moves it (view/wind/).
   const air = airOf(game);
-  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body) }); };
+  /** The last Seamantis is made of Shadow, so all the air that she moves is dark too. */
+  const own = () => (isLast() ? 'shadow' as const : undefined);
+  const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body, own()) }); };
   /** One that carries off some of the boss. */
-  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element?: Element) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
-  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body), ...more }, performance.now());
+  const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element: Element | undefined = own()) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
+  const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own()), ...more }, performance.now());
   const shake = (strong: number) => { thump = 0; hard = strong; };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
@@ -369,7 +396,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'snip': {
         note('snip');
         const side = news?.more.side === -1 ? -1 : 1;
-        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis'), performance.now());
+        for (const w of [at.facing, at.facing + side * MANTIS.snip.apart]) air.stab(new THREE.Vector3(x + Math.sin(w) * 0.9, aboveYou(x, z) + 0.5, z + Math.cos(w) * 0.9), new THREE.Vector3(x + Math.sin(w) * MANTIS.snip.long, aboveYou(x, z) + 0.5, z + Math.cos(w) * MANTIS.snip.long), 0.16, tintOfBody('seamantis', own()), performance.now());
         break;
       }
       // One of her dashes, and the snip at the end of it: the two blades meet in front of her.
@@ -397,7 +424,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The last fight. One cut across the whole glade: a long line of air, and dust and petals all along it.
       case 'great': {
         shake(0.3); note('snip'); note('swoosh'); const high = aboveYou(at.x, at.z) + 0.5, end = ahead({ x, z }, way, long);
-        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, tintOfBody('seamantis'), performance.now()); }
+        for (const off of [-0.35, 0, 0.35]) { const a = ahead({ x, z }, way + Math.PI / 2, off), b = ahead(end, way + Math.PI / 2, off * 0.3); air.stab(new THREE.Vector3(a.x, high, a.z), new THREE.Vector3(b.x, high, b.z), off ? 0.14 : 0.5, tintOfBody('seamantis', own()), performance.now()); }
         for (let d = 1; d < long; d += 2) { const p = ahead({ x, z }, way, d); burst('dust', p.x, 0.12, p.z, 4, 2.6, 1.3); if (d % 4 === 1) burst('petal', p.x, 0.5, p.z, 3, 2.8, 1.1); }
         break;
       }
@@ -526,7 +553,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', news.more.repeats === true ? 'shadow' : undefined), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', own()), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.
           silk.group.position.set(at.x, 0, at.z); silk.group.rotation.y = at.facing; silk.shine(elapsed); silk.pose(act, age, 0, seconds, news.more);
@@ -808,6 +835,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const owner = personAt(shade.of), away = owner ? far(owner, s) : 0;
         if (owner) for (let d = 0.75 + (now * 0.0012) % 0.45; d < away - 0.4; d += 0.45) { const t = d / away; dots.push(matrix(owner.x + (s.x - owner.x) * t, 0.07, owner.z + (s.z - owner.z) * t, 0, 1)); }
       }
+      if (kind === 'seamantis') dusks(now, seconds);
       place('shade', shadeShape, stood); place('shade-ring', shadeRing, feet, true); place('shade-dot', shadeDot, dots, true);
       // In the last fight they look like the person that they belong to, with their weapon.
       if (kind === 'seamantis') fight.shades = last && seen ? [...shadesAt.values()].map(s => ({ id: s.id, of: s.of, x: s.x, z: s.z, facing: s.facing, age: s.age, swing: s.swing < 0 ? -1 : s.swing < lands ? s.swing / lands : 1 + Math.min(1, (s.swing - lands) / 0.4), hurt: s.hurt })) : [];

@@ -61,6 +61,8 @@ export interface Place { x: number; z: number; wide: number; deep: number; tall:
 /** 'patchwork' opens that page of the bag. */
 export type Names = Readonly<Record<string, ItemId | 'patchwork'>>;
 export interface Goal {
+  /** Its text once it is reached, where the usual one says what is still missing. */
+  short?: string;
   text: string; done: boolean; count?: string; /** What it asks people to craft. Those names in its text open the recipe book there, and the book marks them (`toCraft`). */ crafts?: readonly RecipeId[]; /** What else its text names, by the words it uses: each opens its card there, or its page. Also the words for something in `crafts` that has another name there. */ names?: Names; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
@@ -521,8 +523,8 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), nowhere = () => [], says = { text, crafts: [recipe], names: { [word]: RECIPES[recipe].makes, workbench: 'workbench' } } as const;
     if (!missing.length) return { ...says, places: () => near('workbench', 1.8), line: 'go.make' };
     // How many are still to find, because people came back to the workbench one short.
-    const loose = (['branch', 'stone'] as const).flatMap(item => { const more = ((RECIPES[recipe].needs as Items)[item] ?? 0) - (bag[item] ?? 0); return more > 0 ? [`${more} more ${NAMES[item]![more === 1 ? 0 : 1]}`] : []; });
-    if (loose.length) return { ...says, text: `${text}: ${listed(loose)}`, places: nowhere, line: 'go.sticks' };
+    const loose = (['branch', 'stone', 'reed'] as const).flatMap(item => { const more = ((RECIPES[recipe].needs as Items)[item] ?? 0) - (bag[item] ?? 0); return more > 0 ? [`${more} more ${NAMES[item]![more === 1 ? 0 : 1]}`] : []; });
+    if (loose.length) return { ...says, short: text, text: `${text}: ${listed(loose)}`, places: nowhere, line: missing.some(item => item === 'branch' || item === 'stone') ? 'go.sticks' : 'go.reeds' };
     if (missing.includes('birch_wood')) return { ...says, places: nowhere, hover: tree, line: 'go.wood' };
     if (missing.includes('glow_gem')) {
       const planters = things.filter(t => t.kind === 'planter');
@@ -530,7 +532,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
       return planters.some(t => cropOf(t) !== null) ? { ...says, places: () => near('planter', 1.2, (_, t) => cropOf(t) !== null), line: 'go.grow' } : { ...says, places: () => near('planter', 1.2), line: 'go.seed' };
     }
     if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { ...says, places: imps, line: 'go.imps', leads: 'new.imps' };
-    return { ...says, places: nowhere, line: missing.includes('reed') ? 'go.reeds' : 'go.more' };
+    return { ...says, places: nowhere, line: 'go.more' };
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
