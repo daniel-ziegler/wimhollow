@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { round } from '../numbers';
 import type { Player } from '../world';
-import { buildOf } from './build';
+import { acted, buildOf } from './build';
 import { harm, STRUCK, type Foe, type Struck } from './combat';
 import { steal } from './elements';
 import type { Feature } from './feature';
@@ -32,10 +32,14 @@ export const keen: Feature = {
     const all = blowsIn(adventure);
     for (const [player, hit] of all) {
       const { steals = 0, crits = 0, finishes = 0 } = buildOf(adventure, player).slots.weapon ?? {}, crit = crits > 0 && adventure.random() < Math.min(KEEN.most, crits);
+      let finished = false;
       for (const { who, damage } of hit) {
-        const more = (crit ? KEEN.crit : 0) + (finishes && leftOf(adventure, who) < KEEN.low ? finishes : 0);
+        const low = finishes > 0 && leftOf(adventure, who) < KEEN.low, more = (crit ? KEEN.crit : 0) + (low ? finishes : 0);
+        finished ||= low;
         if (more) harm(adventure, player, who, round(damage * more));
       }
+      if (crit) acted(adventure, player, 'lucky_penny');
+      if (finished) acted(adventure, player, 'stag_beetle');
       if (steals) steal(adventure, player, hit.map(h => ({ ...h, damage: h.damage * (crit ? 1 + KEEN.crit : 1) })), steals);
     }
     all.clear();
