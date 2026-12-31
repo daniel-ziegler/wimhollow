@@ -1,5 +1,6 @@
 // The numbers of an item, in worlds with gear: a small table for the tooltip, the bag's recipes and the workbench, and how it compares to what you wear.
 // What you wear shows what it really does, with everything that is attached to it (numbers.ts). Every number comes from the rules, so nothing here gets old. What a number can't say is in item-effects.ts.
+import type { Game } from '../game';
 import { benchWaits } from '../goals';
 import { cropFrom, cropInfo } from '../../rules/crops';
 import { ringOf } from '../../rules/features/boots';
@@ -13,7 +14,7 @@ import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { trial } from '../skills';
-import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
+import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
 import { isRose } from '../rose';
 import { numbersOf, plain } from './numbers';
@@ -90,7 +91,7 @@ export function stripOf(piece: SlotBuild): string {
 }
 
 // ---- what this person has ----
-let who: () => { worn: Worn; recipes: ReadonlySet<RecipeId>; bag: Readonly<Items>; intro?: boolean; you?: number } | null = () => null;
+let who: () => Game | null = () => null;
 export const statsFor = (person: typeof who) => { who = person; };
 let made: () => Build | null = () => null;
 /** What the board makes of what this person wears. */

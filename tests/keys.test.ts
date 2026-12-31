@@ -5,8 +5,8 @@ import { KEY } from '../src/client/keys';
 
 /** Walking, using, putting away, the pendant, punching and notes. */
 const ELSEWHERE = [...'WASDEQFJN'];
-/** Those that use such a key for something of their own, only while their window or tooltip is open. */
-const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/notes.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts'];
+/** Those that use such a key for something of their own, only while their window or tooltip is open, or in the sound lab, which takes keys before the game does. */
+const ONLY_WHILE_OPEN = ['client/keys.ts', 'client/errand.ts', 'client/input.ts', 'client/ui/notes.ts', 'client/ui/sounds/page.ts', 'client/ui/brief.ts', 'client/ui/features/crafting.ts', 'client/ui/features/bag.ts', 'client/ui/features/tray.ts', 'client/ui/features/knacks.ts'];
 
 it('gives no key to two things', () => {
   const all = [...Object.values(KEY), ...ELSEWHERE];
