@@ -65,12 +65,14 @@ function gear(item: ItemId): string {
   const shift = SPIRIT.on ? shiftOf(item, piece) : null;
   return `${table}${shift ? line(`Shift: ${shift.name}`, gistOf(shift.effects)) : ''}${firsts(itemEffects(item, piece).filter(e => e.does.k !== 'move'), 1)}`;
 }
+/** What only says how a patch is set off. What comes of it stands beside it. */
+const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
-  const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy, each: 'trigger' }) : '';
+  const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy }) : '';
   // Its name says which element it gives. What a stack of that does is what people want to know.
   if (pieceOf(item)?.turns) return `${price}${firsts(all.slice(1), 2)}`;
-  const good = all.find(e => toneOf(e) !== 'pays'), bad = all.find(e => toneOf(e) === 'pays');
-  return `${price}${good ? firsts([good], 1, true) : ''}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
+  const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
+  return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
 }
 /** Uses that only say where something goes. */
 const PLACES: readonly string[] = ['framed', 'sharpens', 'fills', 'grows', 'atop'];
