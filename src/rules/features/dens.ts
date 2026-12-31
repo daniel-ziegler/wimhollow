@@ -250,10 +250,13 @@ export class Dens {
     let settled = 0;
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
     if (map.mountain && adventure.gear) { yield; this.planUp(); }
+    // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
+    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
+    for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
-    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
   }
   /** The homes in each area, all of one kind and close together, and the first imps, close to where the first trail ends. */
   private planAreas(regions: readonly Region[]) {
