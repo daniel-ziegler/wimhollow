@@ -28,7 +28,6 @@ const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): We
 /**
  * One for each area. Each recipe makes the item of the same name. The first number is the character level.
  * Some maps are only for whoever is strong enough for the place. The first three have no limit, and from the second tier on it is the level of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts).
- * The last three are sold one level before that, because the later levels take much longer than when the areas got theirs.
  * The puzzle itself teaches anyone who finds it, at any level.
  */
 export const WEAPON_MAPS = {
@@ -42,9 +41,9 @@ export const WEAPON_MAPS = {
   silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
   frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
   ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
-  cloud_staff: at(5, 'firs', 'garden21', { horn_chip: 1 }),
-  edelweiss_spear: at(5, 'lake', 'garden14', { cloud_wool: 2 }),
-  bellringer: at(6, 'peaks', 'garden12', { cloud_wool: 2 }),
+  cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),
+  edelweiss_spear: at(6, 'lake', 'garden14', { cloud_wool: 2 }),
+  bellringer: at(7, 'peaks', 'garden12', { cloud_wool: 2 }),
 } as const satisfies { readonly [R in RecipeId]?: WeaponMap };
 export type MapId = keyof typeof WEAPON_MAPS;
 export const MAP_IDS = Object.keys(WEAPON_MAPS) as MapId[];
