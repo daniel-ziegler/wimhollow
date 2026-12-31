@@ -31,7 +31,7 @@ export interface SlotState {
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
   /** A Surge makes the next strike stronger, so the main hand and its right click both have it. */ surge?: boolean;
-  /** The dots are the dashes of a Flit. */ flits?: boolean;
+  /** A Flit goes on, in which boots are ready much sooner. */ flits?: boolean;
   /** How many are ready, for boots with more than one dash. What is left of a whole one is how far the next has come back. */ charges?: readonly [ready: number, most: number];
 }
 /** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */

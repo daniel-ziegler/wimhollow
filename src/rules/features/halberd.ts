@@ -18,7 +18,7 @@ import { endOf } from './kinds/thrown';
 import { passes } from './twirl';
 
 /** Distances in tiles, times in milliseconds. wait: the cooldown. reach: how far away the hook catches somebody, and aside: how far beside the way they look, in radians. swings: how long the turn takes, and heavy: how fast it sets off, where 1 is as fast as on average. holds: how far away the one on the hook is meanwhile. ahead: where it ends in front of them. lands: how many times the damage of the turn the one on the hook takes as it lands, and catches: the same as it is caught. dizzy: how long it lies there. */
-export const HOOK_IN = { wait: 8000, reach: 3.7, aside: 0.8, swings: 430, heavy: 0.3, holds: 2.2, ahead: 1.75, catches: 0.25, lands: 0.6, dizzy: 1000 };
+export const HOOK_IN = { wait: 8000, reach: 4, aside: 0.8, swings: 430, heavy: 0.3, holds: 2.2, ahead: 1.75, catches: 0.25, lands: 0.6, dizzy: 1000 };
 export type HalberdNews =
   /** The hook goes in, and the turn begins. who: the one on it, or null. x, z: where it lands. off: where it stood beside the way they look, in radians, and gap: how far away. */
   | { t: 'hook'; by: number; dir: number; ms: number; ends: number; who: number | null; x: number; z: number; off: number; gap: number; element: Element | null }

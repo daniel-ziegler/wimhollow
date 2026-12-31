@@ -17,7 +17,7 @@ import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
 const TAU = Math.PI * 2;
 /** Everything to tune about its fight, in seconds and tiles. What has three numbers is for its three stages. */
 export const PANDA = {
-  health: 10500, radius: 1.7, body: 1.3, stagger: 1800,
+  health: 10500, radius: 2.1, body: 1.3, stagger: 1800,
   /** The share of its health at which the second and the third stage begin. */
   stages: [2 / 3, 1 / 3],
   walks: { speed: [2.9, 2.6, 3.4], far: 8, hurries: 5.2, rests: 0.35 },

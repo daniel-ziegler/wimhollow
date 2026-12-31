@@ -71,7 +71,7 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 /** What Shift does with a pendant's energy. */
 export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
   const { yellow, blue, white } = RELEASES, rush = rushWith(efficacy);
-  if (energy === 'white') return [{ does: stat('charge', white.dashes, true), lasts: white.lasts }, { when: 'dash_hit', does: { k: 'damage', much: white.damage * efficacy }, to: 'enemy' }];
+  if (energy === 'white') return [{ does: stat('charge', white.dashes, true), lasts: white.lasts }, { does: stat('dash', -white.sooner), lasts: white.lasts }];
   return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'strike_next', does: stat('both', blue.stronger - 1), waits: blue.lasts }];
 }
 

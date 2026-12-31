@@ -29,10 +29,9 @@
 #hud :is(.right-click, .ability).locked { background: #b9b4c6; }
 svg.lock { display: none; }
 /* A Surge waits for the next strike, a left or a right click, so its blue is on both. The pendant shows when Shift is ready again. */
-#hud :is(#worn .slot, .right-click, .ability).surge { background: #bfe3ff; animation: surge-waits 1.1s ease-in-out infinite alternate; }
-/* The dashes of a Flit lie ready in the boots. */
-#hud .flits { box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #b9c8ee, 0 0 10px 3px #eef3ff; }
-#hud .flits .charges .has { background: #fff; }
+#hud#hud#hud#hud#hud :is(#worn .slot, .right-click, .ability).surge { background: #bfe3ff; animation: surge-waits 1.1s ease-in-out infinite alternate; }
+/* In a Flit the boots are lit. As strong as this because looks.css takes every shadow off the slots. */
+#hud#hud#hud#hud#hud .flits { box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #b9c8ee, 0 0 10px 3px #eef3ff; }
 @keyframes surge-waits { from { box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #4aa8ff, 0 0 4px 1px #4aa8ff; } to { box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #2f7fe0, 0 0 14px 5px #7cc4ff; } }
 @media (prefers-reduced-motion: reduce) { #hud :is(#worn .slot, .right-click, .ability).surge { animation: none; box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #2f7fe0, 0 0 10px 3px #7cc4ff; } }
 .locked > svg.lock { position: absolute; z-index: 2; display: block; inset: 0; margin: auto; width: 46%; height: 46%; }
