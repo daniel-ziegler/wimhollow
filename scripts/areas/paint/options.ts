@@ -96,9 +96,15 @@ function layered(color, inner, size, seed, rings, open = 1, rows = 14, sides = 1
       toward(c, deep, .85 * (1 - smooth(y, .15, .8))); toward(c, deep, .2 * (1 - smooth(x, 0, .4)) * (1 - smooth(y, .6, .98))); toward(c, C(inner).lerp(C(0xffffff), .2), .3 * smooth(y, .8, 1)); const m = .82 + .26 * lit; times(c, m, m * (.95 + .05 * lit), m ** .75); }).rotateX(Math.PI / 2 - up).translate(0, size * (.03 + .27 * k), from - long * .32).rotateY(a)); }
   return [...out, ...heart(size * .15, 0xf2b63d, 26).map(g => g.translate(0, size * .33, 0))];
 }
-function queen2(color, inner, size, seed, high = .3) {
+/** A leaf that stands out from the grass: dark at its foot and along its fold, lighter on its sunny half, with a thin darker rim. Two shapes, the rim lies right behind the leaf. */
+const LEAVES = [0x8fd68c, 0xa8df92, 0x7fcb92], RIM = 0x17443a;
+const veined = (long, wide, i, m, o = {}, line = .04) => { const shape = { long, wide, thick: .035, cup: .1, bend: .7, tip: 1.2, belly: .42, rows: 24, sides: 24, ...o }, tone = C(LEAVES[i % 3]), deep = C(0x23705a), pale = C(0xcdeca6), side = i % 2 ? 1 : -1;
+  const top = round(petal(shape), green(LEAVES[i % 3]), c => { const y = c.l.y / long, x = c.l.x / (wide / 2); toward(c, tone, .75); toward(c, deep, .75 * (1 - smooth(y, .3, .68))); toward(c, deep, .3 * smooth(x * side, -.02, .06)); toward(c, pale, .35 * smooth(-x * side, .1, .6) * smooth(y, .4, .9)); toward(c, pale, .3 * (1 - smooth(Math.abs(x), .02, .05)) * (1 - smooth(y, .8, .98))); });
+  const back = bare(round(petal({ ...shape, long: long + line * 1.8, wide: wide + line * 3, thick: .012 }), green(RIM), c => toward(c, C(RIM), 1)).translate(0, -line * .7, .016));
+  return [top, back].map(g => g.applyMatrix4(m)); };
+function queen2(color, inner, size, seed, high = .55) {
   const q = seeded(seed), out = [];
-  for (let i = 0; i < 9; i++) out.push(leaf(size * (1.15 + .2 * q()), size * .5, G[i % 3], .8, { bend: .1, rows: 14 }).applyMatrix4(mat([0, .06, 0], [1.5 + .06 * q(), i * .698 + .2, 0])));
+  for (let i = 0; i < 9; i++) out.push(...veined(size * (1.18 + .22 * q()), size * .56, i, mat([0, .06 + .02 * (i % 3), 0], [1.53, i * .698 + .2, 0]), { bend: .1, cup: .04 }, .085));
   out.push(round(tube([[0, -.1, 0], [0, high + .1, 0]], () => size * .16, 4, 12), green(0x58a052)));
   return [...out, ...move(layered(color, inner, size, seed + 20, 7), mat([0, high + .12, 0], [.26, .73, 0]))];
 }
@@ -106,7 +112,7 @@ function court2(color, inner, list, seed) {
   const q = seeded(seed), out = [];
   for (const [x, z, h, r, open] of list) { const lx = x * .25; out.push(round(tube([[x, -.1, z], [x + lx * .4, h * .5, z], [x + lx, h, z + z * .15]], t => .1 - .03 * t, 14, 9), green(0x58a052)));
     out.push(round(ball(12).scale(r * .34, r * .24, r * .34), green(0x58a052)).translate(x + lx, h - .02, z + z * .15), ...move(layered(color, inner, r * (.62 + .4 * open), seed + h * 10 | 0, open > .4 ? 4 : 3, .25 + .75 * open, 8, 8), mat([x + lx, h, z + z * .15], [.2 + .2 * open, .73 + (q() - .5) * .8, 0])));
-    for (let i = 0; i < 3; i++) out.push(leaf(h * .95, .42, G[i], .8, { bend: .4 }).applyMatrix4(mat([x, 0, z], [.35 + .3 * q(), q() * 6.28, 0]))); }
+    for (let i = 0; i < 3; i++) out.push(...veined(h * .95, .46, i, mat([x, 0, z], [.35 + .3 * q(), q() * 6.28, 0]), { bend: .4, rows: 12, sides: 14 }, .03)); }
   return out;
 }
 export const OPTIONS = {
@@ -120,7 +126,7 @@ export const OPTIONS = {
   queens: { pink1: () => queen(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen(0xf08a5a, 0xffdf9a, 2.1, 5),
     pink2: () => court(0xe66a98, 0xffd3dc, [[0, 0, 1.5, .85, .9], [.95, .35, 1, .65, .35], [-.75, .5, .8, .6, .1]], 6), pink3: () => court(0xe66a98, 0xffd3dc, [[0, 0, 1.1, .7, .55], [-.6, .3, .7, .5, .1]], 7), white2: () => court(0xf6cfd2, 0xfffaf0, [[0, 0, 1.6, .8, .85], [-.9, .3, 1.1, .65, .4], [.7, .5, .8, .55, .1]], 8), gold2: () => court(0xf08a5a, 0xffdf9a, [[0, 0, 1.5, .8, .85], [.85, .1, 1.1, .6, .4], [-.55, .6, .75, .5, .1]], 9), gold3: () => court(0xf08a5a, 0xffdf9a, [[0, 0, 1.15, .7, .6]], 10),
     blue2: () => court(0x7d74dc, 0xd9d4ff, [[0, 0, 1.5, .75, .7], [.8, .3, 1, .6, .3], [-.7, .4, .85, .55, .1]], 11) },
-  queens2: { pink1: () => queen2(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen2(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen2(0xf08a5a, 0xffdf9a, 2.1, 5),
+  queens3: { pink1: () => queen2(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen2(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen2(0xf08a5a, 0xffdf9a, 2.1, 5),
     pink2: () => court2(0xe66a98, 0xffd3dc, [[0, 0, 1.5, .85, .9], [.95, .35, 1, .65, .35], [-.75, .5, .8, .6, .1]], 6), pink3: () => court2(0xe66a98, 0xffd3dc, [[0, 0, 1.1, .7, .55], [-.6, .3, .7, .5, .1]], 7), white2: () => court2(0xf6cfd2, 0xfffaf0, [[0, 0, 1.6, .8, .85], [-.9, .3, 1.1, .65, .4], [.7, .5, .8, .55, .1]], 8), gold2: () => court2(0xf08a5a, 0xffdf9a, [[0, 0, 1.5, .8, .85], [.85, .1, 1.1, .6, .4], [-.55, .6, .75, .5, .1]], 9), gold3: () => court2(0xf08a5a, 0xffdf9a, [[0, 0, 1.15, .7, .6]], 10),
     blue2: () => court2(0x7d74dc, 0xd9d4ff, [[0, 0, 1.5, .75, .7], [.8, .3, 1, .6, .3], [-.7, .4, .85, .55, .1]], 11) },
 };
