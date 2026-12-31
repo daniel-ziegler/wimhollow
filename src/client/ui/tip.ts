@@ -151,7 +151,8 @@ export class Tip {
   /** within: what it listens to. home: where the card goes. */
   constructor(private readonly within: HTMLElement, home = within) {
     this.card.id = 'tip'; this.card.hidden = true; this.card.setAttribute('role', 'tooltip');
-    home.append(this.card); Tip.all.add(this);
+    // Above everything on the page, also the bar of the lab, which stands outside of the hud, so that nothing ever covers its name.
+    this.card.popover = 'manual'; home.append(this.card); Tip.all.add(this);
     // On the whole page, because the world lies outside of `within`, and going there has to take it away.
     document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !e.buttons) { this.mouse = { x: e.clientX, y: e.clientY }; this.over(e.target, true); } });
     document.addEventListener('pointermove', e => {
@@ -173,6 +174,8 @@ export class Tip {
     // Away while something is dragged, and when what it is about has gone.
     addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
     document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pin) this.show(null); }); // A finger leaves after each tap.
+    // The menu that Escape opens would lie below it.
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !this.pin) this.show(null); });
     new MutationObserver(() => { if (this.on && !this.on.isConnected) this.again(); }).observe(within, { childList: true, subtree: true });
     const others = PINS.changed;
     PINS.changed = () => { others(); this.pins(); };
@@ -298,8 +301,17 @@ export class Tip {
     const room = innerHeight - 8 - place.top, fits = () => card.offsetHeight <= room, text = card.querySelector<HTMLElement>('.tip-text');
     if (!fits()) card.classList.add('tight');
     if (text && !fits()) shrink(text, fits);
+    this.fits(innerHeight - 16);
     card.style.top = `${Math.max(8, Math.min(place.top, innerHeight - 8 - card.offsetHeight))}px`;
     return true;
+  }
+  /** No higher than this, wherever it stands: its words get smaller, and at last it scrolls below its name. */
+  private fits(room: number) {
+    const { card } = this, text = card.querySelector<HTMLElement>('.tip-text'), fit = () => card.offsetHeight <= room;
+    if (fit()) return;
+    if (!card.classList.contains('small')) card.classList.add('tight');
+    if (text && !text.style.zoom && !fit()) shrink(text, fit);
+    if (!fit()) { card.classList.add('long'); card.style.maxHeight = `${room}px`; }
   }
   /** The page whose gains make way for it. */
   private told: Element | null = null;
@@ -371,6 +383,7 @@ export class Tip {
   private fill() {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
+    if (this.card.isConnected) this.card.togglePopover(!this.card.hidden);
     if (this.card.hidden || !on) { this.tells(null); return; }
     this.card.classList.toggle('small', on.closest('#hotbar, #worn, #swaps') !== null);
     const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
@@ -392,6 +405,7 @@ export class Tip {
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
     if (this.docks(on)) return;
+    this.fits(innerHeight - 16);
     const at = on.getBoundingClientRect(), { offsetWidth: wide, offsetHeight: tall } = this.card, keep = (value: number, most: number) => Math.max(8, Math.min(value, most - 8));
     // Beside it. Above it in the bar, where it would cover the other slots, where the screen is narrow, so that a finger doesn't cover it, and above something long.
     // On the pages for trying things it goes beside the whole side, so that the other pictures there stay free.

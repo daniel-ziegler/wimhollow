@@ -1,5 +1,5 @@
 /* The tooltip of an item, on the same paper as the recipe's panel in the bag. */
-#tip { position: fixed; z-index: 30; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); pointer-events: none; }
+#tip { position: fixed; inset: auto; margin: 0; overflow: visible; z-index: 30; box-sizing: border-box; width: max-content; max-width: min(19rem, calc(100vw - 16px)); padding: .7rem .95rem .8rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38); pointer-events: none; }
 /* Over the bar and what you wear it is smaller, because it stands over the world while you play. */
 #tip.small { max-width: min(15.5rem, calc(100vw - 16px)); padding: .5rem .7rem .55rem; border-width: 2.5px; border-radius: .95rem; }
 #hud #tip.small .tip-text h2 { font-size: 1.02rem; }
@@ -127,6 +127,9 @@
 /* A click keeps it, and then the mouse can go into it. */
 #hud #tip.pinned { pointer-events: auto; box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 3px #fff, 0 0 0 6px #1d1836; }
 #hud #tip.long { overflow-y: auto; scrollbar-width: thin; }
+/* Its name stays while the rest scrolls below it. */
+#hud #tip.long .tip-text > h2 { position: sticky; top: -.55rem; z-index: 1; margin-top: -.55rem; padding: .55rem 0 .25rem; background: #fbf3dc; }
+#hud #tip.long.in-bag .tip-text > h2 { background: #e3d9ff; }
 
 /* In the bag and on the patchwork it has a color of its own, so that it is never taken for the cream panel beside the board or for a pocket. */
 #hud #tip.in-bag { background: #e3d9ff; }
