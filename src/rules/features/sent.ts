@@ -44,12 +44,12 @@ export function fades(adventure: Adventure, item: ItemId): Player[] {
   for (const player of over) callOff(adventure, player);
   return over;
 }
-/** They dash to where it is now, with this blow at the end, which also hits everyone on the way if it has `line` and `behind`. to: where their browser saw it. Returns false if it isn't out or isn't there. */
-export function dashTo(adventure: Adventure, player: Player, to: Spot | null, weapon: WeaponName, move: number, power = 1): boolean {
+/** They dash to where it is now, with this blow at the end, or these with `lasts` as in Fight.flurry, which also hits everyone on the way if it has `line` and `behind`. to: where their browser saw it. Returns false if it isn't out or isn't there. */
+export function dashTo(adventure: Adventure, player: Player, to: Spot | null, weapon: WeaponName, move: number | readonly number[], power = 1, lasts: (move: number, next: number) => number = () => 0): boolean {
   const sent = sentBy(adventure, player);
   if (!sent || !to || gap(whereIs(sent, adventure.now), to) > OFF) return false;
   const far = Math.min(gap(player, to), sent.own.far * 2);
-  if (!flurry(adventure, player, Math.atan2(to.x - player.x, to.z - player.z), [move], () => 0, (move, quick) => holdsFor(far, weapon, move, quick), power)) return false;
+  if (!flurry(adventure, player, Math.atan2(to.x - player.x, to.z - player.z), typeof move === 'number' ? [move] : move, lasts, (move, quick) => holdsFor(far, weapon, move, quick), power)) return false;
   callOff(adventure, player);
   adventure.lunge(player, far + 1, 20); keepSafe(adventure, player, sent.own.safe);
   return true;

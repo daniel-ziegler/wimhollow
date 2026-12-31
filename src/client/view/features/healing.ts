@@ -246,7 +246,7 @@ function live(game: Game): Scene {
         if (swing.weapon !== 'bloom_staff' || swing.move) continue;
         const ms = msOf(swing, now), n = STAFF.pulses.filter(p => p.at <= ms).length, had = pulsed.get(who) ?? 0;
         if (n > had && idle.has(who)) { if (n === 2) fizzles.set(who, { at: now, part: 0.5 }); }
-        else if (n > had) { fight.note({ t: 'pulse', who, n: n - 1 }); shoot(who, n - 1); }
+        else if (n > had) { fight.note({ t: 'pulse', who, n: n - 1, to: beams.get(who)?.to ?? who }); shoot(who, n - 1); }
         pulsed.set(who, n);
       }
       for (const who of idle) if (!game.people.has(who) || (!fight.swings.has(who) && !lit.has(who) && !fizzles.has(who))) idle.delete(who);

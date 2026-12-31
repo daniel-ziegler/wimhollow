@@ -42,9 +42,8 @@ import { aboveYou } from '../mountain/ground';
 import type { ForestView } from '../forest/forest';
 import { footingAt } from '../forest/soil';
 import { CARRY, DEEP, onBlade, tipOf } from '../people';
-import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { HARP_READY, harpMoves } from '../moves/harp-play';
-import { DAGGERS_READY, daggerMoves, danceNow } from '../moves/dagger-dance';
+import { DAGGERS_READY, daggerMoves, DANCE } from '../moves/dagger-dance';
 import { fuseSlowly } from '../fused';
 import { calmer, heldOf, PARTS, type Body, type PartOf } from '../moves/body';
 import { springAt } from '../moves/springs';
@@ -575,12 +574,11 @@ const hauled = (way: number): NonNullable<Cut['acts']> => ([
 const ACTED: Cut['body'] = [RELAXED, RELAXED, RELAXED];
 /** The Moonwood Harp stands upright as it is played. */
 const STRUMMED: Cut['blade'] = [flat(0, 1.2, 1), flat(0.3, 1.2, 1.2), flat(0.3, 1.2, 1.1)];
-/** Those of the Nightglass Daggers, for the round that is played. */
-const daggerCuts = (): readonly Cut[] => DAGGER_CUTS[DAGGERS.round] ??= danceNow().cuts.map(([from, to], i): Cut => {
-  const { rests, holds, oomph, trails } = danceNow(), side = (i % 2 ? 1 : -1) * (i > 7 ? -1 : 1);
-  return { flows: true, body: ACTED, blade: trails[i] || i > 7 ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
+/** Those of the Nightglass Daggers. */
+const DAGGER_CUTS: readonly Cut[] = DANCE.cuts.map(([from, to], i): Cut => {
+  const { rests, holds, oomph, trails } = DANCE, side = i % 2 ? 1 : -1;
+  return { flows: true, body: ACTED, blade: trails[i] ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
 });
-const DAGGER_CUTS: { [R in 2 | 3]?: readonly Cut[] } = {};
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
 const CHOP = WEAPONS.nightglass_halberd.moves[5].contact;
@@ -589,7 +587,7 @@ const HOOKS = [0.45, 1.55] as const;
 /** The second tier of weapons, each of which goes its own ways. */
 const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Their moves are in moves/dagger-dance.ts. Here is only when they cut, which way for whoever is hit, and how hard.
-  get nightglass_daggers() { return daggerCuts(); },
+  nightglass_daggers: DAGGER_CUTS,
   // A stab from the hip, three quick cuts from side to side, and a deep stab that lets the feathers fly. The last cut ends beside the right hip, where that stab begins.
   moonsliver: [
     { ...STABS[2]!, body: [STABS[2]!.body[0], STABS[2]!.body[1], CUTS[1]!.body[0]], blade: [STABS[2]!.blade[0], STABS[2]!.blade[1], CLEAR[1].blade[0]], from: 84, for: 46, stays: 80, rest: 370, holds: 60, oomph: 1.25 },
@@ -715,7 +713,6 @@ const snappier = (weapon: WeaponName, cuts: readonly Cut[]): readonly Cut[] => c
 });
 const SNAPPED = new Map<WeaponName, readonly Cut[]>();
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => {
-  if (weapon === 'nightglass_daggers' && DAGGERS.round === 2) return daggerCuts(); // its sliders are for the newest round
   const moved = MOVED.get(weapon) ?? SNAPPED.get(weapon); if (moved && WHIP.on) return moved;
   const cuts = MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
   if (!WHIP.on || !cuts || !SNAPS[weapon]) return cuts;
@@ -1076,7 +1073,7 @@ export const poseOf = ([twist, lean, drop, stride, upL, outL, upR, outR, bend = 
 /** The trail of the other blade in a swing of both needs a key of its own. */
 const twins = new WeakMap<object, object>(), twinKey = (swing: object): object => twins.get(swing) ?? twins.set(swing, {}).get(swing)!;
 /** One move of a weapon by itself, as somebody does it in the middle of their combo, for a ghost of them (features/echoes.ts). It is always the swing that the game has now. */
-export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null): WindBlade | null }
+export interface Solo { /** When it lands, in milliseconds. */ contact: number; /** It goes straight ahead and leaves no trail around them. */ straight: boolean; pose(ms: number, turn: number): Pose; /** Its trail, as in `Slash.wind`. */ wind(key: object, at: { x: number; z: number }, turn: number, ms: number, big: number, element: Element | null, /** That of the blade in the other hand, for a blow of both. */ twin?: boolean): WindBlade | null }
 export function soloOf(weapon: WeaponName, which: number): Solo {
   const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number; move: number } | null = null, came = STILL, moves: (ms: number) => Moved;
@@ -1092,7 +1089,7 @@ export function soloOf(weapon: WeaponName, which: number): Solo {
   const { stance, blade } = held;
   return { contact, straight: !!waysOf(weapon)![move]!.thrust,
     pose(ms, turn) { const h = moves(ms), b = weapon === 'bellringer' ? grounded(h.stance, h.blade, casts(move, ms) ? 0.2 : 0.33, h.hop) : h.blade; return poseOf(h.stance, b, turn + (h.spin ?? 0), 0, h.hop, h.more); },
-    wind: (key, at, turn, ms, big, element) => Slash.wind(key, weapon, big, at, turn, move, ms, stance, blade, moves, null, 0, element, weapon === 'nightglass_daggers' && danceNow().trails[move] === 'other') };
+    wind: (key, at, turn, ms, big, element, twin) => Slash.wind(key, weapon, big, at, turn, move, ms, stance, blade, moves, null, 0, element, twin ?? (weapon === 'nightglass_daggers' && DANCE.trails[move] === 'other')) };
 }
 
 /** The streak a fist leaves in the air, thin at the shoulder and wide at the knuckles. */
@@ -1401,7 +1398,7 @@ class CombatScene implements Scene {
       }
       if (swing && waysOf(swing.weapon) && !down && !element) {
         const how = [swing.weapon, fight.bigOf(person.id), shown, held.turn ?? shown.facing, swing.move, this.stir.drawn(person.id, swing, msOf(swing, now)), held.from, held.fromBlade, held.moves, person.id === this.game.you ? fight.lent : null, swing.turns ?? 0] as const;
-        if (wind.trail === 'today') held.slash.frame(...how); else { const edge = elementsOf(this.game).edges.get(person.id) ?? null, hands = swing.weapon === 'nightglass_daggers' ? danceNow().trails[swing.move] : 'first', blade = Slash.wind(swing, ...how, edge, hands === 'other'), twin = hands === 'both' ? Slash.wind(swing, ...how, edge, true) : null; if (twin) this.wind.blade(-1 - person.id, { ...twin, key: twinKey(swing) }, now); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && (swing.weapon === 'cloud_staff' ? blastOf(this.game, swing, msOf(swing, now), shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []) : slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []))) }, now); }
+        if (wind.trail === 'today') held.slash.frame(...how); else { const edge = elementsOf(this.game).edges.get(person.id) ?? null, hands = swing.weapon === 'nightglass_daggers' ? DANCE.trails[swing.move] : 'first', blade = Slash.wind(swing, ...how, edge, hands === 'other'), twin = hands === 'both' ? Slash.wind(swing, ...how, edge, true) : null; if (twin) this.wind.blade(-1 - person.id, { ...twin, key: twinKey(swing) }, now); if (blade) this.wind.blade(person.id, { ...blade, ...(sends(swing) && (swing.weapon === 'cloud_staff' ? blastOf(this.game, swing, msOf(swing, now), shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []) : slashOf(this.game, swing, shown, now, fight.bigOf(person.id), elementsOf(this.game).made.get(person.id) ?? []))) }, now); }
       }
       // A finale begins with a turn of the whole body, over whatever the weapon does meanwhile.
       const q = busy ? whirling(swing, now) : null, whirl = q === null ? null : whirled(q, wayOf(swing!.weapon, swing!.move), swing!.finale! > 1), spin = held.spin + (whirl?.spin ?? 0);

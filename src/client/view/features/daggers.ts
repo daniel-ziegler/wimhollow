@@ -1,9 +1,11 @@
-// Draws the right click of the Nightglass Daggers: they come apart into the dark, a streak of it goes through the enemy, and they come out of it behind.
+// Draws the right click of the Nightglass Daggers. A figure of them stands there, which echoes.ts draws, with a puff of dark as it comes and goes. As they dash to it, they come apart into the dark, a streak of it goes through the enemy, and they come out of it where it stood.
 import * as THREE from 'three';
 import type { Game } from '../../game';
 import { NIGHT_RIM, NIGHT_SMOKE } from '../../makings/nightglass';
-import { WEAPONS } from '../../../rules/features/combat';
+import { FIGURE, TURNS, type DaggerNews } from '../../../rules/features/daggers';
+import { goneAt, isThere, whereIs } from '../../../rules/features/sent';
 import { fightOf } from '../../fight';
+import { sentOf } from '../../sent';
 import { tuned } from '../../tune';
 import { Bits } from './bits';
 import { ribbon } from './dash';
@@ -17,6 +19,8 @@ class DaggerScene implements Scene {
   readonly group = new THREE.Group();
   private readonly trips = new Map<number, Trip>();
   private readonly bits = new Bits();
+  /** Whose figure is out, where, and whether it stands. */
+  private readonly figures = new Map<number, { x: number; z: number; stands: boolean; over: number }>();
   private last = 0;
   constructor(private readonly game: Game) { this.group.add(this.bits.mesh); }
   private end(who: number) {
@@ -25,11 +29,28 @@ class DaggerScene implements Scene {
     this.trips.delete(who);
   }
   private puff({ x, z }: { x: number; z: number }, many: number) { for (const [y, wide] of [[0.25, 0.3], [0.7, 0.25], [1.1, 0.15]] as const) this.bits.throw('dust', Math.ceil(many / 3), x, z, 0, Math.PI, 1.3, DARK, y + 0.05, wide); }
+  /** Your own goes at once, and your dash has begun. */
+  news(heard: unknown) {
+    const m = heard as DaggerNews, { game } = this, now = performance.now(), out = sentOf(game); if (m.by === game.you) return;
+    if (m.t !== 'sends') out.delete(m.by);
+    else { out.set(m.by, { item: 'nightglass_daggers', from: { x: m.x, z: m.z }, dir: m.dir, far: m.far, off: now, own: FIGURE }); fightOf(game).note({ t: 'sends', by: m.by, x: m.x, z: m.z, dir: m.dir, n: 0 }); }
+  }
+  private comeAndGo(now: number) {
+    const { figures } = this, out = sentOf(this.game);
+    for (const [who, sent] of out) {
+      if (sent.item !== 'nightglass_daggers') continue;
+      const at = whereIs(sent, now), had = figures.get(who), stands = isThere(sent, now);
+      if (!had) this.puff(sent.from, LOOK.smoke / 2); if (stands && !had?.stands) this.puff(at, LOOK.smoke / 2);
+      figures.set(who, { ...at, stands, over: goneAt(sent) });
+    }
+    for (const [who, at] of figures) if (out.get(who)?.item !== 'nightglass_daggers') { figures.delete(who); if (now >= at.over - 50) this.puff(at, LOOK.smoke); }
+  }
   frame(now: number) {
+    this.comeAndGo(now);
     const look = LOOK;
     const { game } = this, seconds = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     for (const h of fightOf(game).happened) {
-      if (h.t !== 'swing' || h.weapon !== 'nightglass_daggers' || h.move !== WEAPONS.nightglass_daggers.moves.length) continue;
+      if (h.t !== 'swing' || h.weapon !== 'nightglass_daggers' || h.move !== TURNS[0]) continue;
       const person = game.people.get(h.who); if (!person) continue;
       this.end(h.who);
       const streak = new THREE.Group(); streak.add(ribbon(0.34, DARK[0]!, 1), ribbon(0.13, NIGHT_RIM, 2)); streak.visible = false; this.group.add(streak);

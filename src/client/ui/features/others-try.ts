@@ -1,7 +1,5 @@
 // The section "Busy fights" of ?test=feel, and one line of it beside the camps (/?test=camps, /?test=together): how much shows of what other people do.
-import { ELBOW, setElbow } from '../../../rules/features/elbow-room';
-import { setShared, SHARED } from '../../../rules/features/kinds/shared-push';
-import { legible } from '../../legible';
+import { isClear, setClear } from '../../legible';
 import { AT_REST, crowd, hurtSign, jolts, OTHERS, others, setOthers, setRest } from '../../others';
 import { sliderLine, type Slider } from './feel-knobs';
 import { shaking } from '../../shaking';
@@ -20,14 +18,7 @@ export function othersTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'm
   says.textContent = 'Swings, shots, hits, light and sounds of everyone but you. Danger from enemies and help for you always show in full. A few seconds after a fight, the others show more again.';
   const again = () => { slider.replaceChildren(...[othersSlider, restSlider].map(s => sliderLine(s, () => { mark(); changed(); }))); };
   again();
-  return inside(row('When a friend hits an enemy, its body', ...([[false, 'Stays calm'], [true, 'Jolts, as before']] as const).map(([all, name]) => pressed(button(name, () => { jolts.all = all; mark(); changed(); }), () => jolts.all === all))).part,
-    row('How many of your friends’ hits you hear', ...([[true, 'One now and then'], [false, 'All, as before']] as const).map(([few, name]) => pressed(button(name, () => { crowd.few = few; mark(); changed(); }), () => crowd.few === few))).part,
-    row('Shaking of the screen', ...([[true, 'Only for big things'], [false, 'As before']] as const).map(([calm, name]) => pressed(button(name, () => { shaking.calm = calm; mark(); changed(); }), () => shaking.calm === calm))).part,
-    row('When several people push the same enemy', ...([[true, 'Less each time'], [false, 'In full, as before']] as const).map(([on, name]) => pressed(button(name, () => { setShared(on); mark(); changed(); }), () => SHARED.on === on))).part,
+  return inside(row('Busy fights', ...([[true, 'As they are now'], [false, 'As before']] as const).map(([on, name]) => pressed(button(name, () => { setClear(on); mark(); changed(); }), () => isClear() === on))).part,
     row('What others do in a fight', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.fight === much))).part, slider, says,
-    allyRow({ mark, pressed }),
-    row('Where you are', ...([[false, 'As in the game now'], [true, 'A ring at your feet']] as const).map(([ring, name]) => pressed(button(name, () => { legible.ring = ring; mark(); changed(); }), () => legible.ring === ring))).part,
-    row('Big bosses', ...([[true, 'You and the boss stay clear'], [false, 'As before']] as const).map(([big, name]) => pressed(button(name, () => { legible.big = big; mark(); changed(); }), () => legible.big === big))).part,
-    row('Honey on the ground', ...([[false, 'As in the game now'], [true, 'See-through']] as const).map(([calm, name]) => pressed(button(name, () => { legible.honey = calm; mark(); changed(); }), () => legible.honey === calm))).part,
-    row('Room between enemies', ...([[0, 'As in the game now'], [0.5, 'A little'], [1, 'More']] as const).map(([much, name]) => pressed(button(name, () => { setElbow(much); mark(); changed(); }), () => ELBOW.much === much))).part);
+    allyRow({ mark, pressed }));
 }

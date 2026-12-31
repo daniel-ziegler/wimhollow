@@ -191,8 +191,8 @@ export function add(adventure: Adventure, player: Player, element: Element, hit:
   else { const to = [player, friendOf(adventure, player)].filter(o => o !== null); for (const o of to) grow(adventure, o, efficacy); tell(adventure, { t: 'bloom', by: player.id, at: markOf(first), to: to.map(o => o.id) }); }
 }
 /** The same for everything that something is made of. */
-export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1) {
-  if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage }))); return; }
+export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1, might = 1) {
+  if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage })), false, might); return; }
   if (hit.length) for (const element of elements) add(adventure, player, element, hit, damage, efficacy);
 }
 STRUCK.push((adventure, struck) => {
@@ -240,14 +240,14 @@ export function cast(adventure: Adventure, player: Player, dir: number, part: nu
   if (who) addAll(adventure, player, own.filter(e => e !== 'lightning'), [who], THROW.damage * part);
 }
 /** What a patch of Wind, Shadow or Radiance casts: onto the nearest enemy that it can see, and whoever stands around that one. */
-export function callElement(adventure: Adventure, player: Player, call: Call, power: number, own: readonly Element[]) {
+export function callElement(adventure: Adventure, player: Player, call: Call, power: number, own: readonly Element[], might = 1) {
   const { element, damage, near, reach } = CALLS[call], much = power * glowOf(adventure, player), first = enemiesNear(adventure, player, THROW.range).find(o => adventure.land.canShoot(player, o, 0.05));
   if (!first) return;
   const dir = Math.atan2(first.x - player.x, first.z - player.z), at = { x: first.x, z: first.z }, others = reach ? enemiesNear(adventure, at, reach).filter(o => o !== first && adventure.land.canShoot(at, o, 0.05)) : [];
   tell(adventure, { t: 'call', by: player.id, call, dir: round(dir), at: markOf(first) });
   strike(adventure, player, first, damage * much, dir, element, THROW.stagger * power);
   for (const who of others) strike(adventure, player, who, near * much, dir, element);
-  addAll(adventure, player, [...new Set<Element>([...own, element])], [first, ...others], near ? near * much : damage * much);
+  addAll(adventure, player, [...new Set<Element>([...own, element])], [first, ...others], near ? near * much : damage * much, 1, might);
 }
 const isHurt = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return !isDown(adventure, who) && most - health >= 0.1; };
 /** What a patch heals: whoever near them needs it most. Null if nobody is hurt. */
@@ -268,7 +268,7 @@ export function mend(adventure: Adventure, player: Player, to: Player, part: num
   } });
 }
 /** What the Fire Pendant's ball does where it bursts, in worlds with gear. It burns, and throws nobody back. first: what it hit. */
-export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1, own: readonly Element[] = NONE) {
+export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1, own: readonly Element[] = NONE, might = 1) {
   // A pendant with energy has nothing to do with it.
   const { stronger = 1, bigger = 1 } = (!SPIRIT.on && buildOf(adventure, player).slots.pendant) || {}, others = enemiesNear(adventure, at, THROW.blast * bigger).filter(o => o !== first);
   const much = part * stronger * glowOf(adventure, player);
@@ -276,7 +276,7 @@ export function scorch(adventure: Adventure, player: Player, at: { x: number; z:
   for (const who of others) strike(adventure, player, who, THROW.near * much, dir, 'fire');
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });
-  addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'fire'])] : own.filter(e => e !== 'fire'), all, THROW.near * much);
+  addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'fire'])] : own.filter(e => e !== 'fire'), all, THROW.near * much, 1, might);
 }
 /** The second time of a piece that does everything twice. */
 const again = (adventure: Adventure, player: Player, run: () => void) => { worldOf(adventure).later.push({ at: adventure.now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) run(); } }); };

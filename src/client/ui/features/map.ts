@@ -379,7 +379,11 @@ export const map: StartScreen = app => {
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1 || middleAt) && !place.wanted) continue;
       const wide = 24 * (place.shows ? ITEM_SIGN[place.shows.how] : place.boss || place.go ? 1.1 : place.small ? 0.6 : 0.85) * (big ? 1.15 : 0.9) * small * less;
-      if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
+      const lies = () => shown.find(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42));
+      let over = lies();
+      // Where a map leads always shows, because people paid for it. It moves aside instead.
+      if (over && place.shows) { const away = Math.hypot(p.x - over.x, p.y - over.y), by = (over.wide + wide) * 0.43 / (away || 1); p.x = over.x + (away ? p.x - over.x : 1) * by; p.y = over.y + (p.y - over.y) * by; over = lies(); }
+      if (over && !place.shows) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The first ones last, so that they lie on top.
