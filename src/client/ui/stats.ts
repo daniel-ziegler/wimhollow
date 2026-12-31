@@ -19,6 +19,7 @@ import { RATE } from './rate';
 import { rangesOf } from './item-effects';
 import { comboStrip } from './effect';
 import { days } from './days';
+import { WHAT_NOW } from './what-now';
 
 /** One line of the table. much: for comparing. less: the smaller one is better. */
 export interface Stat { name: string; value: string; much?: number; less?: true }
@@ -122,6 +123,13 @@ export function statTable(item: ItemId): string {
   };
   const rows = all.map(s => `<div><dt>${s.name}</dt><dd>${s.value}${than(s)}</dd></div>`).join('');
   return `<dl class="stats">${rows}</dl>${theirs && worn ? `<p class="than"><i class="better">▲</i> better, <i class="worse">▼</i> worse than your ${ITEMS[worn].name}${changed(pieceNow(worn)) ? ' without its patches' : ''}</p>` : ''}`;
+}
+/** What a find is good for first, in a few words: what to do with it, or the simplest thing that you know how to make from it. finds: also says so when nothing is known yet. */
+export function firstUseOf(item: ItemId, finds = false): string {
+  if (WHAT_NOW[item]) return WHAT_NOW[item];
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && RECIPES[id].makes !== item && listItems(RECIPES[id].needs).some(([need]) => need === item)), takes = (id: RecipeId) => listItems(RECIPES[id].needs).reduce((sum, [, many]) => sum + many, 0);
+  const [first] = uses.filter(id => who()?.recipes.has(id)).sort((a, b) => takes(a) - takes(b));
+  return first ? `For: ${ITEMS[RECIPES[first].makes].name}` : finds && uses.length ? 'Keep it for a later recipe' : '';
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {

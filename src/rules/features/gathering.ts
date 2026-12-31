@@ -108,7 +108,8 @@ export function hidden({ map, felled }: Pick<Land, 'map' | 'felled'>, x: number,
 const SEEDS = 10, SEED_GAP = 1.6;
 /** A garden, with some room around it. */
 const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: Math.max(reachOf(g) + 0.7, g.cave ? CAVE_ROOM : 0) });
-export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
+/** Without those that everyone has solved, where people may build. */
+export const gardensOn = (land: Land) => { const free = new Set([...land.ofKind('garden')].flatMap(t => (t.state.free ? [t.state.board] : []))); return gardensLaid(land).filter(g => !free.has(g.id)).map(aroundGarden); };
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
 /** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */

@@ -97,12 +97,12 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return () => 'A treetop would hide it';
   for (const t of land.things.values()) {
-    // Also where one has sunk, because its cave is there.
-    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
+    // Also where one has sunk, because its cave is there, until everyone is through with it.
+    const garden = t.kind === 'garden' && !t.state.free && ALL_GARDENS.find(g => g.id === t.state.board);
     if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return () => NEAR_PUZZLE;
-    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
+    if (t.kind === 'cairns' && !t.state.free && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
-    if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
+    if (t.kind === 'ore_rock' && t.state.loose) { if (!t.state.gone && near(t) < 1) return () => 'A rock is in the way. You can mine it'; } else if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
     if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
     if (piece === 'stairs' ? isOn(stands, t, 0.1) : piece === 'floor' || piece === 'roof' ? covers(stands, t) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
