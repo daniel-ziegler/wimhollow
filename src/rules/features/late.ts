@@ -46,12 +46,15 @@ const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again
 };
 /** So much XP for each. */
 export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as const;
-/** What someone gets now, once: it counts as beaten from then on. */
+/** What someone is about to get. It changes nothing yet: the fall takes a moment, and if the world stops before the end of it, they still get the first gift later. */
 export function lateGifts(adventure: Adventure, player: Player, kind: LateKind): { items: Items; first: boolean } {
   const first = !hasBeaten(adventure, player, kind);
-  if (first) adventure.remember(wonNote(kind, adventure.key(player)), true);
-  if (kind === 'midnight') adventure.learnFor(player, 'nightglass_daggers');
   return { items: first ? GIVES[kind].first : GIVES[kind].again, first };
+}
+/** For the moment when they are given: it counts as beaten from then on. */
+export function wonLate(adventure: Adventure, player: Player, kind: LateKind) {
+  if (!hasBeaten(adventure, player, kind)) adventure.remember(wonNote(kind, adventure.key(player)), true);
+  if (kind === 'midnight') adventure.learnFor(player, 'nightglass_daggers');
 }
 /** For the goals: whether the doors are open, and whom they have beaten. */
 export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }

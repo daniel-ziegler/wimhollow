@@ -16,9 +16,9 @@ import { ahead, wayTo, type Rock, type Spot } from './marks';
 
 /** Everything to tune about its fight, in seconds and tiles. */
 export const SNUFF = {
-  health: 8000, radius: 1.6, body: 1.25, pace: 0.9, stagger: 320,
+  health: 9200, radius: 1.6, body: 1.25, pace: 0.9, stagger: 320,
   /** How much harder each stage hits, and how much harder it hits two, three, and four or more people. */
-  harder: [1, 1.25, 1.5], group: [1, 1.12, 1.6, 2],
+  harder: [1.05, 1.18, 1.28], group: [1, 1.12, 1.6, 2],
   /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
   few: [0.6, 0.7, 0.92, 1],
   /** One claw, the other, and then both come down in front of it. Only the last shows on the ground: the first two are to be read from its arm. */
