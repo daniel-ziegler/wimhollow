@@ -39,6 +39,8 @@ export function pageNow(): (over: HTMLCanvasElement) => Promise<void> {
   });
   copy.querySelectorAll(LEFT_OUT).forEach(e => e.remove());
   const fingers = matchMedia('(pointer: coarse)').matches, classes = root.className, own = root.style.cssText;
+  // Such as the look of the windows (data-look), which many rules ask for.
+  const data = [...root.attributes].filter(a => a.name.startsWith('data-')).map(a => [a.name, a.value] as const);
   return async over => {
     // Pictures in the page, and those inside drawings such as the pieces on the Patchwork.
     const carry = (e: Element, name: string) => async () => { const src = e.getAttribute(name); if (src && !/^(data:|#)/.test(src)) e.setAttribute(name, await asText(new URL(src, location.href).href) || 'data:,'); };
@@ -49,7 +51,7 @@ export function pageNow(): (over: HTMLCanvasElement) => Promise<void> {
     // The root of the drawing is an svg, so the page's rules about `html` are about that.
     style.textContent = `${css.join('\n').replace(/(^|[\s,}(])html(?=[\s.:#[{,>)])/g, '$1:where(:root)').replace(/\(pointer:\s*coarse\)/g, fingers ? '(min-width: 0)' : '(width < 0px)')}\n*, *::before, *::after { animation-delay: -99s !important; animation-play-state: paused !important; transition: none !important; } svg.page, .page body { background: none !important; }`;
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), room = document.createElementNS(NS, 'foreignObject');
-    svg.setAttribute('class', `${classes} page`); svg.setAttribute('style', own); for (const on of [svg, room]) { on.setAttribute('width', String(wide)); on.setAttribute('height', String(high)); }
+    svg.setAttribute('class', `${classes} page`); svg.setAttribute('style', own); for (const [name, value] of data) svg.setAttribute(name, value); for (const on of [svg, room]) { on.setAttribute('width', String(wide)); on.setAttribute('height', String(high)); }
     copy.style.width = `${wide}px`; copy.style.height = `${high}px`; room.append(style, copy); svg.append(room);
     const image = new Image(); image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
     await image.decode();
