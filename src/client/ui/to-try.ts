@@ -79,8 +79,9 @@ export function saidOf(f: ToTry): string {
 /** Those that wait for an answer, in the order of the list. */
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
+type Asks = { id: string; name: string; round?: number; old?: true; covers?: readonly string[] };
 /** Those of another list that wait for an answer. */
-function unanswered<F extends { id: string; round?: number; old?: true; covers?: readonly string[] }>(all: readonly F[]): F[] {
+function unanswered(all: readonly Asks[]): Asks[] {
   const asked = new Set(all.flatMap(f => f.covers ?? []));
   return all.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0)));
 }
