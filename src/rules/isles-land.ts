@@ -57,8 +57,8 @@ interface Ground {
 }
 export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
-/** Those that the land of the game may have. The others are only in the lab so far. */
-export type GameIsle = Exclude<IsleId, 'shields' | 'well' | 'brothers' | 'beds'>;
+/** Those that the land of the game may have. */
+export type GameIsle = IsleId;
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in IsleId]: Ground } = {

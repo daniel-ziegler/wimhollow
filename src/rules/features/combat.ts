@@ -848,6 +848,8 @@ class Fight {
   /** It is beaten. */
   private ended(imp: Imp) {
     const { adventure } = this;
+    // One that got up again has given everything the first time.
+    if (imp.regrown) return;
     // What it only called up brings nothing, but whoever beat that has helped.
     if (kindOf(imp).extra?.(imp)) { for (const part of this.imps.kin(imp)) for (const key of imp.hitBy) part.hitBy.add(key); return; }
     // One in parts is beaten with its last part.

@@ -21,7 +21,7 @@ Tobias asked for this: a tooltip opens in a version that is "way, way, way short
 | --- | --- |
 | Weapon | The hits of its combo as dots, damage, healing, health and Armor with their arrows, and the right click in a few words |
 | Boots, pendant | Their main numbers, and what Shift does |
-| Patch | What it costs, its first effect and its first drawback. An element says what a stack does |
+| Patch | What it costs, its first effect and its first drawback. Where that effect only says how it is set off, what comes of it stands there too. An element says what a stack does |
 | Patch on the board | Why it doesn't work, or its first two lines right there |
 | Food | Its first two effects and how long they last |
 | Tool, material, seed | What comes of it, or else the first places it comes from |
