@@ -1,7 +1,7 @@
 // Finding a way around trees, rocks, water and walls, for enemies that chase someone far.
 import type { Land } from '../land';
 
-interface Spot { x: number; z: number; /** There is no way to the place itself, only nearer to it. */ short?: true }
+interface Spot { x: number; z: number; /** There is no way to the place itself, only nearer to it. */ short?: true; /** How far from the place that way ends, in tiles. */ left?: number }
 
 /** Whether someone can walk there in a straight line. */
 export function straight(land: Land, from: Spot, to: Spot): boolean {
@@ -44,5 +44,5 @@ export function wayAround(land: Land, from: Spot, to: Spot, most = 30): Spot {
   let step = best;
   while (step !== start && cameFrom[step] !== start && !straight(land, from, at(step))) step = cameFrom[step]!;
   if (step === start) return to;
-  return least <= 0.75 ? at(step) : { ...at(step), short: true };
+  return least <= 0.75 ? at(step) : { ...at(step), short: true, left: least };
 }
