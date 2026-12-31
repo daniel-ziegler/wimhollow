@@ -9,7 +9,7 @@ import { TOUGH } from '../../rules/features/tough';
 import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { pieceOf, PRICE, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
-import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
+import { attachedOn, onceEach, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
 import { inOne, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
@@ -99,7 +99,7 @@ export function gainsOf(board: Board): Gains {
   /** Whether this is a number that stands among the stats of that piece already. */
   const counted = (slot: WearSlot, from: number, { does, when, next }: Effect) => does.k === 'stat' && !when && !next && stats.some(s => s.to === slot && s.own && s.parts.some(p => p.from === from));
   return {
-    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, core: cores[slot], waits: waits[slot] ?? [], lines: attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets').flatMap(a => addedBy(a.from, a.patch, a.effects.filter(e => !isWait(e) && !counted(slot, a.from, e)))) }; }),
+    gear: sum.slots.map(({ slot, item, facts }) => { const from = cores[slot]?.item === item ? cores[slot].placed : null; return { slot, item, from, facts, core: cores[slot], waits: waits[slot] ?? [], lines: onceEach(attached.filter(a => a.to === from && !a.quiet && a.tone !== 'sets')).flatMap(a => addedBy(a.from, a.patch, a.effects.filter(e => !isWait(e) && !counted(slot, a.from, e)))) }; }),
     everywhere: on.flatMap(({ id, info }) => (info.bends ? addedBy(id, board.pieces[id]!.item, patchEffects(board.pieces[id]!.item)) : [])),
     draws: does.flows.flatMap(f => (f.draws ? [{ from: f.to, name: nameOf(f.to), costs: f.draws }] : [])),
     stats,
