@@ -1,5 +1,6 @@
 // Builds to go after, on trial with shadow: a material teaches what it is for, what lives in the Shelf Stumps is covered in shadow and drops moon moss, and two camps have a chest with something for it.
 // Only in the lab for now: it does nothing until `startBuilds` is called, which a page does for `&builds` in its address (client/alone.ts). What belongs to a build is in rules/builds.ts, and its page in client/ui/features/builds.ts.
+import { changeOld } from './trader';
 import type { Adventure, Note } from '../adventure';
 import { BUILD_CAMPS, BUILDS, BY_MATERIAL, HAS_STALL, isPiece, IDEAS, isIdea, STITCHES, SURE, SURE_IDS, type BuildsNews, type Idea, type IdeaId, type SureId } from '../builds';
 import type { Wood } from '../chopping';
@@ -77,7 +78,7 @@ export function startBuilds(adventure: Adventure, player: Player, { stall = fals
   HAD.set(player, { ...adventure.bag(player) });
   const bench = roomNear(adventure, [player.x + 3, player.z - 2]);
   if (bench) adventure.add('workbench', bench.x, bench.z);
-  trials.set(adventure, trial); BY_MATERIAL.add(adventure); if (stall) HAS_STALL.add(adventure);
+  trials.set(adventure, trial); BY_MATERIAL.add(adventure); if (stall) { HAS_STALL.add(adventure); changeOld(adventure, player); }
   adventure.news('builds', told(trial, []));
   tellLeft(adventure, trial, player); tellWork(adventure, trial, player);
   TRIED.set(adventure, (player, chest) => openCamp(adventure, trial, player, chest));

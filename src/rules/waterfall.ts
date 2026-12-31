@@ -111,6 +111,15 @@ export function landingOn(map: Pick<WorldMap, 'spawn' | 'wild'>): { x: number; z
   const { x, z } = fallsAt(PERCH.u, PERCH.v);
   return { x: x + falls.x, z: z + falls.z };
 }
+/** Where else on the rock the next ones stand while the first are still up there. */
+const BESIDE = [[3.76, -0.76], [3.02, -1.17], [3.02, -0.72], [3.74, -1.17]] as const;
+/** Where the next newcomer stands, so that friends who come at once don't stand inside each other. */
+export function freeLanding(map: Pick<WorldMap, 'spawn' | 'wild'>, others: Iterable<{ x: number; z: number }>): { x: number; z: number } {
+  const falls = map.wild?.falls, first = landingOn(map);
+  if (!falls) return first;
+  const there = [...others], spots = [first, ...BESIDE.map(([u, v]) => { const { x, z } = fallsAt(u, v); return { x: x + falls.x, z: z + falls.z }; })];
+  return spots.find(spot => there.every(o => Math.hypot(o.x - spot.x, o.z - spot.z) > 0.3)) ?? first;
+}
 /** Whether someone here stands on the rock. From the grass nobody gets this far, because the rock is solid. */
 export function isPerched({ wild }: Pick<WorldMap, 'wild'>, x: number, z: number): boolean {
   if (!wild?.falls) return false;

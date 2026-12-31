@@ -1,8 +1,11 @@
 // The way that computer players take through each camp of /?test=camps, for isles.ts and allies.ts.
 import type { At, IsleId } from '../../src/rules/isles-land';
 
-export type Goal = { go: At } | { hit: string; at: At; /** Not before no more than OUT enemies are left, 0 without it. */ calm?: true } | { open: At } | { clear: true } | { /** Until the camp's chest is there. */ stay: At };
+export type Goal = { go: At } | { hit: string; at: At; /** Not before no more than OUT enemies are left, 0 without it. */ calm?: true } | { open: At } | { clear: true } | { /** Until the camp's chest is there. */ stay: At } | { /** Beside whatever has to be rolled, until it is gone. */ push: true };
 export const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
+  drill: [{ go: [-3, -28] }, { go: [4, -20] }, { clear: true }, { go: [2, -11] }, { go: [-2, -6.6] }, { clear: true }, { go: [-1, 3] }, { go: [1, 8] }, { go: [0, 13] }, { clear: true }, { open: [3.6, 23.4] }],
+  tower: [{ go: [0, -23] }, { go: [0, -17] }, { go: [-7, -9] }, { go: [-3.4, -1] }, { go: [0, 5] }, { clear: true }, { open: [0, 25] }],
+  puffball: [{ go: [0, -23] }, { push: true }, { go: [0, 15] }, { go: [0, 24] }, { clear: true }, { open: [0, 31] }],
   shields: [{ go: [0, -14] }, { go: [-5, -14] }, { go: [-9.4, -9] }, { go: [-9.4, -1] }, { go: [-3, 2] }, { clear: true }, { open: [0, 12.8] }],
   well: [{ go: [0, -17] }, { go: [0, -4] }, { stay: [0, -1.8] }, { clear: true }, { open: [0, -2.6] }],
   brothers: [{ go: [0, -15] }, { go: [0, -9] }, { go: [-7, -4] }, { go: [-13, 3] }, { go: [-6, 4.8] }, { go: [6, 4.4] }, { go: [13, 3] }, { clear: true }, { open: [0, 16.4] }],

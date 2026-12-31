@@ -1,6 +1,7 @@
 // The Dash button, which fills up again after each dash. Space does the same. Its picture is what you wear. It is only there while your boots can dash.
 import type { Dashing, ItemId } from '../../../rules/items';
 import { dashOf } from '../../dash';
+import { releaseOf } from '../../release';
 import { fightOf } from '../../fight';
 import { picture } from '../pictures';
 import { SIGNS } from '../slot-waits';
@@ -21,7 +22,7 @@ export const dash: StartScreen = app => {
     key(code) { if (code !== 'Space') return false; want(); return true; },
     steer(move) {
       const now = performance.now(), { you, position } = app.game;
-      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now); }
+      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now, mine.flew); }
       return mine.active ? mine.step() : mine.running(now, move);
     },
     news(news) {
@@ -30,10 +31,10 @@ export const dash: StartScreen = app => {
       if (boots !== undefined) mine.given = boots;
       if (full && mine.boots) mine.charge = mine.boots.charges;
       if (sooner && mine.boots) mine.charge = Math.min(mine.boots.charges, mine.charge + sooner / mine.boots.recharge);
-      if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now());
+      if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now(), releaseOf(app.game).flitOf(who, performance.now()) !== null);
       if (typeof run === 'number' && run !== app.game.you) fight.ran(run);
     },
-    frame(_now, elapsedMs) {
+    frame(now, elapsedMs) {
       const { boots } = mine, { runs } = app.game.land;
       // How much faster a run is, on this side too.
       if (boots?.runs) runs.set(app.game.position, boots.runs); else runs.clear();
@@ -41,7 +42,7 @@ export const dash: StartScreen = app => {
       if (!boots) return;
       const { boots: worn } = app.game.worn;
       if (worn && worn !== wears) { wears = worn; button.querySelector('.worn')!.innerHTML = picture(worn, false, true); }
-      mine.frame(elapsedMs);
+      mine.frame(elapsedMs, now);
       // With gear, the slot shows it, see abilities.ts.
       if (app.game.gear) return;
       const is = mine.charge >= 1;

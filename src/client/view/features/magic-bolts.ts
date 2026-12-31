@@ -1,4 +1,4 @@
-// What the magic bolts of the Silver Staff look like (rules/features/magic-bolt.ts). Plain ones are a drop of silver light with a star in it. Any other is the ball that its element has everywhere (client/pack/fx.ts).
+// What the magic bolts of the Silver Staff look like (rules/features/magic-bolt.ts). Plain ones are a comet of silver light whose wisps tear off behind it. Any other is the ball that its element has everywhere (client/pack/fx.ts).
 // tiers.ts hears of them and keeps the staff itself, the glow and the sparkles.
 import * as THREE from 'three';
 import { BOLTS, CHARGED, type Stays } from '../../../rules/features/magic-bolt';
@@ -25,7 +25,7 @@ type Pours = Extract<TierNews, { t: 'pours' }>;
 type Twinkle = (one: { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; lasts: number; size: number }, colors: readonly number[]) => void;
 type Halo = (color: number, strong: number) => THREE.Mesh;
 
-const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, spin: 1, glow: 0.6, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], spin: ['Spin of its star', 0, 4], glow: ['Glow around it', 0, 1.5], ball: ['Size with an element', 0.3, 3] });
+const LOOKS = tuned('storm_staff', 'Magic bolt', { size: 1.2, long: 1.9, glow: 0.6, ball: 1.15 }, { size: ['Size without an element', 0.3, 3], long: ['Length of its tail', 0.5, 5], glow: ['Glow around it', 0, 1.5], ball: ['Size with an element', 0.3, 3] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.speed) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: how fast' : `Magic bolt with ${name}: how fast`, way, { speed: ['Speed, tiles a second', 2, 40] });
 for (const [name, way] of Object.entries(BOLTS)) if (way?.bursts) knobsFor('storm_staff', name === 'none' ? 'Magic bolt: its burst' : `Magic bolt with ${name}: its burst`, way.bursts, { wide: ['How wide with a quick press, tiles', 0.3, 4], part: ['Damage to all others, as a part', 0, 1] });
 knobsFor('storm_staff', 'Magic bolt: how wide it bursts', CHARGED, { bursts: ['With a full charge, times as wide', 1, 5] });
@@ -41,23 +41,34 @@ const GARDEN = tuned('storm_staff', 'Magic bolt with life: the garden', { flower
 const SUN = 1.5;
 const SILVER = [DAWN.body, DAWN.light, 0xffffff] as const, SPARKLES = [DAWN.light, DAWN.edge, 0xffffff];
 
-/** A round ball of light that points along x, with a tail that wisps away `long` behind it. */
-function dropShape(r: number, long: number) {
-  const at: number[] = [], colors: number[] = [], index: number[] = [], parts = 26, tail = 14;
-  const row = (x: number, half: number, alpha: number) => { at.push(x, half, 0, x, -half, 0); colors.push(1, 1, 1, alpha, 1, 1, 1, alpha); };
-  for (let i = 0; i <= parts; i++) { const a = i / parts * Math.PI * 0.72; row(Math.cos(a) * r, Math.sin(a) * r, 1); }
-  // From the back of the ball on it gets thin quickly, and fades.
-  const x = Math.cos(Math.PI * 0.72) * r, half = Math.sin(Math.PI * 0.72) * r;
-  for (let i = 1; i <= tail; i++) { const t = i / tail; row(x - (long + x) * t, half * (1 - t) ** 2.2, (1 - t) ** 1.2); }
-  for (let i = 0; i < parts + tail; i++) { const p = i * 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); }
+/** A comet that points along x: a sharp head, and behind it three wisps of uneven length that bend and tear off, up to `long` behind it. */
+function cometShape(r: number, long: number) {
+  const at: number[] = [], colors: number[] = [], index: number[] = [], NOSE = 1.3, parts = 14;
+  /** One lens from `from` back to `to`, `wide` at its thickest place, whose middle line bends off to the side. */
+  const lens = (from: number, to: number, side: number, bends: number, wide: number, thick: number, fades: number) => {
+    const first = at.length / 3;
+    for (let i = 0; i <= parts; i++) {
+      const t = i / parts, x = from + (to - from) * t, half = wide * (t < thick ? Math.sin(t / thick * Math.PI / 2) : (1 - (t - thick) / (1 - thick)) ** 1.5), y = side + bends * t * t, alpha = 1 - fades * t * t;
+      at.push(x, y + half, 0, x, y - half, 0); colors.push(1, 1, 1, alpha, 1, 1, 1, alpha);
+      if (i) { const p = first + i * 2 - 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); }
+    }
+  };
+  lens(0.1 * r, -long, 0.1 * r, 0.16 * r, 0.34 * r, 0.12, 0.8);
+  lens(0.35 * r, -long * 0.62, 0.36 * r, 0.42 * r, 0.24 * r, 0.25, 0.6);
+  lens(0.3 * r, -long * 0.78, -0.36 * r, -0.26 * r, 0.26 * r, 0.22, 0.6);
+  lens(NOSE * r, -1.25 * r, 0, 0, 0.76 * r, 0.5, 0);
   const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); shape.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4)); shape.setIndex(index);
   return shape;
 }
-function starShape() {
+/** The glint in its head, longest the way it flies. */
+function glintShape() {
   const s = new THREE.Shape();
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 0.22 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  for (const [i, [x, y]] of ([[1.25, 0], [0.24, 0.16], [0.05, 0.62], [-0.18, 0.16], [-0.95, 0], [-0.18, -0.16], [0.05, -0.62], [0.24, -0.16]] as const).entries()) s[i ? 'lineTo' : 'moveTo'](x, y);
   const shape = new THREE.ShapeGeometry(s); shape.setAttribute('color', new THREE.Float32BufferAttribute(new Array(shape.getAttribute('position').count * 4).fill(1), 4)); return shape;
 }
+
+/** Moves a glow that faces the camera closer to it, just enough that its lower half isn't cut off by the ground. It stays in its place in the picture. */
+export function overGround(glow: THREE.Mesh) { glow.translateZ(Math.max(0, (glow.scale.x * 0.766 - glow.position.y + 0.05) / 0.643)); }
 
 /** One that flies: from where and since when, so that it can be drawn between two messages. */
 interface Flying { news: Orb; /** It isn't yours. */ quiet: boolean; x: number; z: number; dir: number; left: number; since: number; from: (() => Spot) | null; /** How far ahead of the server's it sets off, and how high. */ start: Spot | null; over: boolean; mesh: THREE.Group | null; at: Spot }
@@ -70,7 +81,7 @@ function setsOff({ from, x, z, left }: Flying): Spot {
 }
 
 export class MagicBolts {
-  private readonly all = new Map<number, Flying>(); private readonly shapes = [dropShape(1, LOOKS.long * 2), dropShape(0.74, LOOKS.long * 1.3), starShape()];
+  private readonly all = new Map<number, Flying>(); private readonly shapes = [cometShape(1, LOOKS.long * 2), cometShape(0.76, LOOKS.long * 1.35), glintShape()];
   /** Yours, and those of others. */
   private readonly paints = [false, true].map(quiet => { hush(quiet); const own = SILVER.map(color => fades(new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); hush(false); return own; });
   /** Those that grow on somebody's staff, as many as there are in this picture. */
@@ -90,10 +101,11 @@ export class MagicBolts {
   private lay(own: THREE.Group, at: Spot, dir: number, size: number, long: number, now: number) {
     const way = new THREE.Vector3(Math.sin(dir), 0, Math.cos(dir)).applyQuaternion(FACING.clone().invert());
     own.position.set(at.x, at.y, at.z); own.quaternion.copy(FACING); own.rotateZ(Math.atan2(way.y, way.x)); own.scale.setScalar(Math.max(0.001, size));
-    const [outer, inner, star] = own.children; const stretch = 0.55 + 0.45 * long; outer!.scale.set(stretch, 1, 1); inner!.scale.set(stretch, 1, 1);
-    star!.rotation.z = now / 160 * LOOKS.spin; star!.scale.setScalar(0.8 + 0.12 * Math.sin(now / 40));
+    // Its wisps change sides and lengths a few times each second, so that they flicker.
+    const [outer, inner, glint] = own.children, beat = Math.floor(now / 65), stretch = (0.55 + 0.45 * long) * (0.9 + 0.2 * (beat * 0.618 % 1)), side = beat % 2 ? 1 : -1;
+    outer!.scale.set(stretch, side, 1); inner!.scale.set(stretch, side, 1); glint!.scale.setScalar(0.62 + 0.1 * Math.sin(now / 40));
   }
-  private shine(at: Spot, size: number, strong: number) { const glow = this.halo(DAWN.edge, LOOKS.glow * strong); glow.position.set(at.x, at.y, at.z); glow.quaternion.copy(FACING); glow.scale.setScalar(Math.min(0.9, size * 3.2)); }
+  private shine(at: Spot, size: number, strong: number) { const glow = this.halo(DAWN.edge, LOOKS.glow * strong); glow.position.set(at.x, at.y, at.z); glow.quaternion.copy(FACING); glow.scale.setScalar(Math.min(0.9, size * 3.2)); overGround(glow); }
 
   /** from: the end of the staff that it leaves, or null if it broke off another one. */
   leaves(news: Orb, from: (() => Spot) | null, now: number) {

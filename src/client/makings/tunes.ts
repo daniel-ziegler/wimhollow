@@ -42,6 +42,7 @@ export function keyOf(h: Happening): string {
     case 'bow': return `bow.${h.does}`;
     case 'boss': case 'crag': case 'wartlock': case 'scene': return `${h.t}.${h.sound}`;
     case 'release': return `release.${h.kind}${h.again ? '.again' : ''}`;
+    case 'dash': return h.flit ? 'dash.flit' : 'dash';
     case 'drop': return h.weight === 1 ? 'drop' : 'drop.leg';
     case 'wave': case 'bolt': return `${h.t}.${h.n > (h.t === 'bolt' ? 1 : 0) ? 'large' : 'small'}`;
     case 'pulse': return `pulse.${h.n}`;

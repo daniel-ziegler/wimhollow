@@ -15,7 +15,7 @@ import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { DREAD } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
-import { FRONT, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
+import { BALL, FRONT, keepsOut, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
 
 type Spot = { readonly x: number; readonly z: number };
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
@@ -23,8 +23,8 @@ const DANGER = 0.4;
 /** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
     before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
 const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
-  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0 },
-  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0 },
+  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0, tower: 0, drill: 0 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0, tower: 0, drill: 0 },
 };
 /** The same on top, for whoever tries them in the lab. */
 export const TRIED = { ranks: 0 };
@@ -165,6 +165,9 @@ export class Stage {
     return () => { removeFoe(this.adventure, foe); this.targets.delete(thing.id); };
   }
 
+  /** Something large that moves and that nobody walks through, or null once it is gone. People and enemies are pushed out of its way. */
+  rolls(ball: { x: number; z: number; radius: number; pushed: number } | null) { this.ball = ball; this.news({ t: 'ball', ball }); keepsOut(this.adventure, ball, this.foesHere); }
+  ball: { x: number; z: number; radius: number; pushed: number } | null = null;
   /** The ground shows that something comes down there, and then it does. */
   warn(mark: Mark, ms: number, then: () => void, safe?: readonly Spot[]) { this.news({ t: 'mark', mark, ms, ...(safe && { safe }) }); this.later(ms, then); }
   /** Hurts whoever stands there, enemies too. way: where it throws them, or away from its middle. */
@@ -269,5 +272,6 @@ export class Stage {
     for (const imp of [...impsIn(this.adventure).values()]) removeImp(this.adventure, imp);
     for (const foe of this.targets.values()) removeFoe(this.adventure, foe);
     for (const thing of this.things) if (this.adventure.things.has(thing.id)) this.adventure.remove(thing);
+    this.adventure.land.setBodies(BALL, []);
   }
 }
