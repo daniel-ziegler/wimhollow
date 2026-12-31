@@ -1,6 +1,6 @@
 // The large attacks of the Seamantis, in the section "Enemies" of ?test=feel: with them or as before, and their sliders. The rules are in rules/features/bosses/seamantis.ts.
 import { BURST, DART, HEM, LARGE, WEAVE } from '../../../rules/features/bosses/seamantis';
-import { DOLLS, GREAT, LAST, SHADOWS, TWIN } from '../../../rules/features/bosses/last';
+import { DOLLS, FEAST, GREAT, LAST, SHADOWS, TWIN } from '../../../rules/features/bosses/last';
 import type { Fresh } from '../../fresh';
 import { inWords, isMoved, sliderLine, type Slider } from './feel-knobs';
 
@@ -18,10 +18,11 @@ const KNOBS: readonly Slider[] = [
 const last = <T extends object>(...args: Parameters<typeof one<T>>): Slider => ({ ...one(...args), part: FINAL });
 /** The last fight's. Health counts from the next fight on. */
 const LASTS: readonly Slider[] = [
-  last(LAST, 'last', 'hurts', 'How hard she hits (1: as the usual one)', 0.5, 5, 0.1), last(LAST, 'last', 'alone', 'How much of that whoever is alone gets', 0.1, 1, 0.05), last(LAST, 'last', 'two', 'How much of that two people get', 0.1, 1, 0.05), last(LAST, 'last', 'three', 'How much of that three people get', 0.1, 1, 0.05), last(LAST, 'last', 'health', 'Health for each person, first stage', 500, 8000, 100), last(LAST, 'last', 'stagger', 'How much she takes until she is stunned', 60, 800, 10),
+  last(LAST, 'last', 'hurts', 'How hard she hits (1: as the usual one)', 0.5, 5, 0.1), last(LAST, 'last', 'alone', 'How much of that whoever is alone gets', 0.1, 1, 0.05), last(LAST, 'last', 'two', 'How much of that two people get', 0.1, 1, 0.05), last(LAST, 'last', 'three', 'How much of that three people get', 0.1, 1, 0.05), last(LAST, 'last', 'health', 'Health for each person', 1000, 30000, 500), last(LAST, 'last', 'stagger', 'How much she takes until she is stunned', 60, 800, 10),
   ...LAST.hastes.map((_, i): Slider => ({ part: FINAL, key: `last.haste${i + 1}`, name: `Stage ${i + 1}: how fast she is (1: as the usual one)`, min: 0.8, max: 2, step: 0.05, was: LAST.hastes[i]!, get: () => LAST.hastes[i]!, set: value => { LAST.hastes[i] = value; } })),
   last(LAST, 'last', 'between', 'Stage 3: runs at you and swings after so many attacks', 1, 6, 1), last(LAST, 'last', 'runs', 'Stage 3: for how many seconds she does', 0.5, 5, 0.1), last(SHADOWS, 'shadows', 'every', 'Shadows: seconds from one to the next', 1, 15, 0.5), last(SHADOWS, 'shadows', 'most', 'Shadows: how many at most', 1, 10, 1), last(SHADOWS, 'shadows', 'health', 'Shadows: health', 10, 200, 5), last(TWIN, 'twin', 'every', 'Stage 2: her shadow repeats one out of so many strikes', 1, 5, 1), last(TWIN, 'twin', 'after', 'Stage 2: how much later it repeats, in seconds', 0.4, 2, 0.05),
   last(GREAT, 'great', 'times', 'Great cut: how many', 1, 8, 1), last(GREAT, 'great', 'every', 'Great cut: from one to the next, in seconds', 0.4, 1.5, 0.05), last(GREAT, 'great', 'wide', 'Great cut: half as wide, in tiles', 0.5, 2.5, 0.1), last(DOLLS, 'dolls', 'health', 'Paper dolls: health of each', 10, 200, 5), last(DOLLS, 'dolls', 'lands', 'Paper dolls: seconds until they crush you', 2.5, 8, 0.1),
+  last(FEAST, 'feast', 'health', 'Shadows that she drinks: health of each', 20, 1500, 20), last(FEAST, 'feast', 'crawls', 'Shadows that she drinks: seconds until they are there', 4, 20, 0.5), last(FEAST, 'feast', 'heals', 'Shadows that she drinks: how much of her health all of them give', 0.05, 0.6, 0.05),
 ];
 const ALL_KNOBS = [...KNOBS, ...LASTS];
 export const largeMoved = () => ALL_KNOBS.filter(isMoved);
@@ -45,7 +46,7 @@ export function readLarge(text: string | null) {
 /** The buttons that start one of her moves right away. */
 export const LARGE_STARTS = [['Dashes and snips', 'dart'], ['Pounce', 'pounce'], ['Slashes', 'slash'], ['Woven bands', 'weave'], ['Needles', 'burst'], ['Big circle', 'hem'], ['Chase and swings', 'chase']] as const;
 /** Only in the last fight. */
-export const LAST_STARTS = [['The great cut', 'great'], ['Paper dolls', 'dolls'], ['Shadows of you', 'shade']] as const;
+export const LAST_STARTS = [['The tide', 'tides'], ['The clock', 'clock'], ['The great cut', 'great'], ['Paper dolls', 'dolls'], ['Shadows of you', 'shade'], ['Drinking shadows', 'feast']] as const;
 /** changed: after each move. It counts from her next attack. choices: what stands above the sliders. */
 export function largeKnobs(changed: () => void, choices: HTMLElement) {
   const element = document.createElement('details'), title = document.createElement('summary'), inside = document.createElement('div');

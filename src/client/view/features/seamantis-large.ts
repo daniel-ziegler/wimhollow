@@ -13,6 +13,8 @@ const strand = (way: (t: number) => readonly [number, number, number], tones: re
     return [x + (z2 - z1) / long * aside, y + Math.sin(t * 9 + i * 2) * thick * 0.5, z - (x2 - x1) / long * aside] as const;
   }), t => 0.004 + thick * Math.min(1, 0.05 + 4 * Math.min(t, 1 - t)), rows, 6), own);
 });
+/** What runs from a shadow to her as she drinks it, one long along +z: dark, with light in the middle. */
+export const drain = () => join(strand(t => [0, 0.55 + 1.5 * t * t, t], [[0x2a1740, 0x4a2470, 0x7a3fb0], [0x8a3fd0, 0xc565ff, 0xf0a6f2], [0x2a1740, 0x4a2470, 0x7a3fb0]], 0.035, 24, 0.06, 2.5));
 /** What a needle pulls along behind it, one long along +z. */
 export const tail = () => join(strand(t => [0, 0, t], [PALE, RED, LILAC], 0.05, 20, 0.05, 1.5));
 /** A band of silk across the clearing, one long along +z: loose strands beside and over each other, with a red one in the middle. */
