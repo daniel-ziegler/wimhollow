@@ -183,15 +183,17 @@ export class Land {
   ofKind(kind: Thing['kind']): Iterable<Thing> { return this.thingsByKind.get(kind) ?? []; }
 
   /** The closest thing that fits, less than `reach` away as `farToUse` measures it. It looks only at the tiles around, so it can be asked in every picture. */
-  nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean): Thing | null {
+  nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean, /** How much farther away something counts, in tiles. */ more: (thing: Thing) => number = () => 0): Thing | null {
     const { story = 0 } = from as Body;
-    if (story !== this.level) return this.on(story).nearestThing(from, reach, fits);
-    let best: Thing | null = null;
+    if (story !== this.level) return this.on(story).nearestThing(from, reach, fits, more);
+    let best: Thing | null = null, least = Infinity;
     // A thing can reach out of the tile that it is found by, as a canoe does.
     const wide = Math.ceil(reach) + 2, cx = Math.floor(from.x), cz = Math.floor(from.z);
     for (let tz = cz - wide; tz <= cz + wide; tz++) for (let tx = cx - wide; tx <= cx + wide; tx++) for (const thing of this.thingsOn(tx, tz)) {
       const far = farToUse(thing, from);
-      if (far < reach && fits(thing)) { best = thing; reach = far; }
+      if (far >= reach || far >= least) continue;
+      const counts = far + more(thing);
+      if (counts < least && fits(thing)) { best = thing; least = counts; }
     }
     return best;
   }

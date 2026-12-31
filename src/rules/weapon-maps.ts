@@ -48,8 +48,8 @@ export const WEAPON_MAPS = {
   queen_bee: at(8, 'flowers', 'cairns2:3', { bellsquash: 2 }),
   // What ember wood is for, besides the last pickaxe. Its level is that of the wood and not of the area: nobody has an axe for it much earlier.
   ember_clogs: at(8, 'glow', 'cairns3:3', { bell_petal: 2 }),
-  // What rose quartz and golden wood are for. Its level is higher than that of the area, because it comes before the late bosses.
-  rose_binding: at(8, 'crystal', 'cairns4:0', { edelweiss: 3 }),
+  // What rose quartz and golden wood are for. Its level is higher than that of the area, because it comes before the late bosses, and level 9 had no map of its own.
+  rose_binding: at(9, 'crystal', 'cairns4:0', { edelweiss: 3 }),
 } as const satisfies { readonly [R in RecipeId]?: WeaponMap };
 export type MapId = keyof typeof WEAPON_MAPS;
 export const MAP_IDS = Object.keys(WEAPON_MAPS) as MapId[];
