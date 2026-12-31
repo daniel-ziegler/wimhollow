@@ -7,7 +7,7 @@ import { Batch } from '../ink';
 import { bare, join, part } from '../shapes';
 import { WorldFires } from '../world-fires';
 
-const { golds, corals, teals } = COLORS;
+const { golds, corals, teals, violets } = COLORS;
 export type BeamLook = 'lampred' | 'lampgold' | 'lampteal';
 const TONES: Record<BeamLook, number> = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] };
 /** In tiles: how high a stream begins and ends, and how far it rises in between. HEALS: seconds that a wave takes. */
@@ -81,6 +81,36 @@ void main() {
   const mesh = new THREE.Mesh(shape, material); mesh.renderOrder = upright ? 6 : -3; mesh.visible = false; mesh.frustumCulled = false;
   if (upright) mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), TO_CAMERA);
   return mesh;
+}
+
+/** What shines out of a gate once it is open, so that everyone sees from afar where it goes on: a tall light that stands in the opening, and its shine on the ground before it. */
+export function gateLight() {
+  const group = new THREE.Group(), tone = violets[2], ground = lampLight(tone), material = new THREE.ShaderMaterial({ ...LIGHT, uniforms: { uTone: { value: new THREE.Color(tone) }, uAge: { value: 0 }, uMuch: { value: 0 } },
+    vertexShader: 'varying vec2 vP; void main() { vP = vec2(uv.x*2. - 1., uv.y); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }',
+    fragmentShader: `varying vec2 vP; uniform vec3 uTone; uniform float uAge, uMuch;
+${NOISE}
+void main() {
+  // Wide below and thinner above, with veils that rise in it. It runs out before each edge of its card.
+  float side = abs(vP.x)/(.92 - .22*vP.y), veil = mist(vec2(vP.x*2.6, vP.y*2.2 - uAge*.35)), e = 1. - side + .35*(veil - .5);
+  float a = (.34*smoothstep(0., .4, e) + .3*smoothstep(.4, .95, e))*smoothstep(0., .08, vP.y)*(1. - smoothstep(.35, 1., vP.y + .25*(veil - .5)))*(1. - smoothstep(.88, 1., abs(vP.x)));
+  a *= uMuch;
+  gl_FragColor = vec4(mix(uTone, vec3(1., .98, .9), .15 + .5*smoothstep(.5, 1., e)), 1.);
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb*a, a*.75);
+}` });
+  const stands = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 8.5).translate(0, 4.25, 0), material); stands.renderOrder = 6; stands.frustumCulled = false; stands.rotation.y = Math.atan2(TO_CAMERA.x, TO_CAMERA.z);
+  group.add(stands, ground); group.visible = false;
+  return {
+    group,
+    /** since: when it opened, for whoever saw that. */
+    frame(at: { x: number; z: number } | null, now: number, since: number) {
+      group.visible = !!at;
+      if (!at) return;
+      const much = Math.min(1, Math.max(0, (now - since - 500) / 900)), y = heightAt(at.x, at.z), breath = 1 + 0.06 * Math.sin(now / 800);
+      stands.position.set(at.x, y, at.z); material.uniforms.uMuch!.value = much; material.uniforms.uAge!.value = now / 1000 % 1000;
+      ground.visible = true; ground.position.set(at.x, y + 0.06, at.z); ground.scale.setScalar(5.4 * breath); ground.material.uniforms.uMuch!.value = much; ground.material.uniforms.uAge!.value = now / 1000 % 1000;
+    },
+  };
 }
 
 export function lampBeams() {

@@ -53,6 +53,7 @@ import { patchLessons } from './patch-lessons';
 import { patchwork } from './patchwork';
 import { placing } from './placing';
 import { puzzle } from './puzzle';
+import { watchGate } from './camp-way';
 import { isles as islesAlone } from './isles';
 import { togetherTry } from './together';
 import { TOGETHER } from '../../together';
@@ -84,4 +85,9 @@ import { waves } from './waves';
 import { wim } from './companion';
 
 /** In this order they hear of a press. The mist comes first, because someone asleep does nothing. The board comes before the bag, which gives it a place. The puzzle comes before building, so that the wand is quiet at a garden, and the cairns before the bag, because both use the number keys. The ruin, Wim and the hogs come before combat, so that a click can read the tablet, talk or pet one. The hogs come before food too, so that a click gives them the carrot in hand. */
-export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { glowTrail, knacks, rose, thread, isles: TOGETHER ? togetherTry : islesAlone, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, riddles, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, steed: steedScreen, stumpSpirit };
+/** What the pages for trying camps show, and the look at the gate that every camp with one has. */
+const campScreen: StartScreen = app => {
+  const page = (TOGETHER ? togetherTry : islesAlone)(app), gate = watchGate(app);
+  return { ...page, welcome() { gate.welcome?.(); page.welcome?.(); }, news(news) { gate.news?.(news); page.news?.(news); }, frame(now, elapsed) { gate.frame?.(now, elapsed); page.frame?.(now, elapsed); } };
+};
+export const FEATURE_SCREENS: { readonly [F in FeatureName]?: StartScreen } = { glowTrail, knacks, rose, thread, isles: campScreen, mist, guide, revive, canoe, furnishing, cairns, patchLessons, patchwork, bag, crafting, cooking, ghostCook: ghostRing, slicing, puzzle, crow, ruin, smallRuins, cave, wim, folk, cook, trader, weaponMaps, riddles, homeward, waystones, requests, beachGate, market, tower, mending, building, placing, farming, rain, hogs, food, mining, chopping, pulling, combat, fireball, dash, simmer, abilities, release, spirit, tiers: weaponsTry, bow: movesTry, between, storage, waves, honey, nets, tending, tendrils, toad, bosses, ending, bellstilt, crags, gathering, gear, goals, builds, map, levels, night, chatting, rally, testing, campGrounds: stageAllies, steed: steedScreen, stumpSpirit };

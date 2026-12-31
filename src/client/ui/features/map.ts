@@ -16,6 +16,7 @@ import { HOME } from '../../home';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
+import { campWay, leadsOn } from '../../camp-way';
 import { whereNext } from '../../goals';
 import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
@@ -384,7 +385,7 @@ export const map: StartScreen = app => {
     // The first ones last, so that they lie on top.
     for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
     // Also where nobody has been yet, because it is where you are sent.
-    const wim = companionOf(game), next = whereNext(game);
+    const wim = companionOf(game), found = leadsOn(game.position), next: ReturnType<typeof whereNext> = found ? { ...found, wide: 1, deep: 1, tall: 1, count: 0, sign: undefined } : whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
     if (next && !(wim.here && wim.leading && (!wim.free || wim.toMarket))) {
       const p = inside(spot(next), 9), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
@@ -394,7 +395,7 @@ export const map: StartScreen = app => {
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 4; pen.stroke(); pen.fillStyle = NEXT.blue; pen.fill();
         pen.beginPath(); pen.arc(0, 0, 2.1, 0, 7); pen.fillStyle = '#ffffff'; pen.fill();
       });
-      shown.push({ place: { ...next, icon: 'shrine', name: next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
+      shown.push({ place: { ...next, icon: 'shrine', name: found ? 'The open gate' : next.sign?.name ?? 'Your next goal' }, x: p.x, y: p.y, wide: 20 * small });
     }
     const goal = wim.here ? wim.leadsTo : null;
     if (goal) {
@@ -409,6 +410,12 @@ export const map: StartScreen = app => {
         solid(WISP, NEXT.blue, 1.6); pen.fillStyle = '#ffffff'; pen.fill(HEART);
       });
       shown.push({ place: { x: wim.at.x, z: wim.at.z, icon: 'shrine', name: 'Wim' }, x: p.x, y: p.y, wide: 20 * small });
+    }
+    // The last ones of a camp whose gate waits for them.
+    for (const foe of campWay.last) {
+      const p = inside(spot(foe), 9);
+      sign(p, big ? 1.15 : 1, 0, () => { pen.beginPath(); pen.arc(0, 0, 4.4, 0, 7); pen.strokeStyle = INK; pen.lineWidth = 3.6; pen.stroke(); pen.fillStyle = RAID.red; pen.fill(); });
+      shown.push({ place: { ...foe, icon: 'camp', name: 'One of the last enemies here' }, x: p.x, y: p.y, wide: 18 * small });
     }
     const raided = raid.at && inside(spot(raid.at), 11);
     if (raided) shown.push({ place: { ...raid.at!, icon: 'camp', name: 'Raiders!' }, x: raided.x, y: raided.y, wide: 22 * small });
