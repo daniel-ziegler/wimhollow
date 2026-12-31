@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), find = createRequire(import.meta.url);
 const playwright = () => { try { return find('playwright'); } catch { return find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); } };
-export const SIZES = { desk: { width: 1280, height: 800 }, phone: { width: 390, height: 844 }, wide: { width: 844, height: 390 }, touchscreen: { width: 1440, height: 689 } };
+export const SIZES = { desk: { width: 1280, height: 720 }, phone: { width: 390, height: 844 }, wide: { width: 844, height: 390 }, touchscreen: { width: 1440, height: 689 } };
 
 /** Runs in the page before the game does. */
 function quick() {
@@ -33,7 +33,7 @@ export async function open(url, { out = '/tmp/look' } = {}) {
   const proxy = !/localhost|127\.0\.0\.1/.test(url) && process.env.HTTPS_PROXY;
   const browser = await playwright().chromium.launch(proxy ? { proxy: { server: proxy } } : {}), errors = [];
   const player = async (name, size = 'desk') => {
-    const context = await browser.newContext({ viewport: SIZES[size] ?? SIZES.desk, hasTouch: size !== 'desk', isMobile: !['desk', 'touchscreen'].includes(size) }), page = await context.newPage();
+    const context = await browser.newContext({ deviceScaleFactor: +(process.env.DSF ?? 1), viewport: SIZES[size] ?? SIZES.desk, hasTouch: size !== 'desk', isMobile: !['desk', 'touchscreen'].includes(size) }), page = await context.newPage();
     page.on('pageerror', error => { errors.push(`${name}: ${error.message}`); console.log(`ERROR in ${name}: ${error.message}`); });
     await page.addInitScript(quick);
     // Windows calls a finger the main pointer of such a computer, and this browser can't pretend that by itself.
@@ -58,7 +58,7 @@ export async function open(url, { out = '/tmp/look' } = {}) {
       return path;
     };
     /** Waits until the loading screen is gone. */
-    const loaded = () => page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 60_000 });
+    const loaded = () => page.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 200_000 });
     /** Goes past the screen "Choose your look", which comes up a moment after someone new arrives. */
     const pastLook = async () => {
       await loaded();

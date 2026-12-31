@@ -9,6 +9,7 @@ import { STYLE } from './style';
 import { growHollowTrees, growMoonTree } from './hollow-trees';
 import type { Wood } from './hollow-wood';
 import { growSoil } from './soil';
+import { FIRST, growWillows, KINDS, OPT } from './willows';
 import { CUT, growCut, TRUNK_LOOKS } from './trunks';
 import { growFoot, growWood, RING } from './wood';
 
@@ -206,6 +207,8 @@ export function growShapes(sun: THREE.Vector3, away: THREE.Vector3, /** Whether 
     hollowtree: hollow.shapes, hollowrock: make(HOLLOW_CLUMPS.length, (b, i) => clump(b, CLUMPS[HOLLOW_CLUMPS[i]!]!, CLUMPS.length + i)), hollowstump: make(1, rings),
     hollowbush: make(STYLE.hollow.bushes.length, (b, i) => { const shades = STYLE.hollow.bushes[i]!; crown(b, bushBlobs(), false, 28, 0.55, random, sun, away, undefined, shades, shades[5]); }, true),
   };
+  if (hasHollow && KINDS[OPT]) growWillows(sun, away).shapes.forEach((g, i) => { hollow.shapes[FIRST + i] = g; });
+  if (hasHollow && KINDS[OPT]) growWillows(sun, away).crowns.forEach((g, i) => { hollow.crowns[FIRST + i] = g; });
   if (hasHollow) { const [shape, blobs] = moonTree(sun, away); shapes.hollowtree = [...hollow.shapes, shape]; hollow.crowns.push(blobs); }
   return { shapes, crowns: { oak: crowns, hollowtree: hollow.crowns } };
 }
