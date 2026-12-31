@@ -15,7 +15,7 @@ import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
 import { leansOf } from './features/bow-pose';
 import { Sleeve } from './sleeve';
-import { CALM_WALK, GAITS, gaits } from './moves/gait';
+import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
 import { slipped } from './moves/slips';
@@ -692,7 +692,7 @@ export class PeopleView {
       if (step) { figure.group.position.x += Math.sin(turn) * step; figure.group.position.z += Math.cos(turn) * step; }
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
-      figure.stride += seconds * 13 * figure.sway;
+      figure.stride += seconds * 13 * figure.sway * (1 + RUNS.quick * (gaits.get(person.id)?.run ?? 0));
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;

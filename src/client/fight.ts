@@ -128,6 +128,8 @@ export type Happening =
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number }
+  /** Someone begins a run in place of a dash, with a Simmering Pot on their boots. */
+  | { t: 'run'; who: number }
   /** Thorns come up in a line, see view/features/greatsword.ts. */
   | { t: 'rift'; by: number; x: number; z: number; dir: number; /** Which of them, from 0, where the blade went in. */ n: number }
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
@@ -190,7 +192,7 @@ export class Fight {
   readonly stood = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
-  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number }>();
+  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number; /** See rules/features/simmer.ts. */ simmers: number }>();
   /** What everyone has in their off-hand. guard's drawing keeps it up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   /** The shields that are in the air, by who threw them. */
@@ -319,7 +321,7 @@ export class Fight {
   hasten(times: number | null) {
     const { you } = this.game, built = this.built.get(you), was = this.slower;
     if (times === null) { if (built && was !== null) this.built.set(you, { ...built, quick: was }); this.slower = null; return; }
-    const own = built ?? { quick: 1, big: 1, finales: 0, opens: false, giant: 0 };
+    const own = built ?? { quick: 1, big: 1, finales: 0, opens: false, giant: 0, simmers: 0 };
     this.slower ??= own.quick; this.built.set(you, { ...own, quick: own.quick * times });
   }
   /** Whether a press still waits until you are free. */
@@ -345,7 +347,7 @@ export class Fight {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
+    else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant), simmers: num(m.simmers) }); }
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
@@ -725,6 +727,9 @@ export class Fight {
     if (who === this.game.you) { if (this.pairs) this.wish = null; this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
+
+  /** Someone begins a run. It is only walking, faster, so a swing goes on. */
+  ran(who: number) { this.news_.push({ t: 'run', who }); }
 
   /** For whatever else belongs to a fight. */
   note(happening: Happening) { this.news_.push(happening); }

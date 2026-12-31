@@ -1,4 +1,4 @@
-import { DASH, MAX_OBJECTS, PLAYER_RADIUS, PULL, REACH, STEP_MS, STEPS_PER_MESSAGE } from './config';
+import { DASH, MAX_OBJECTS, PLAYER_RADIUS, PULL, REACH, STEP_MS, STEPS_PER_MESSAGE, RUN } from './config';
 import type { Dashing } from './items';
 import { Land, type Body, type Changes, type Cleared, type Move } from './land';
 import { tileAt, type Scenery, type WorldMap } from './map';
@@ -30,6 +30,8 @@ export interface Player extends Body {
   /** Which step of a dash was taken last, or 0. */
   dash: number;
   /** Which way that dash goes. */ dashWay: Move;
+  /** How many steps of a run in place of a dash they may still take, in which tick that began, and how many runs they have made. */
+  run: { left: number; since: number; count: number };
   /** How many more steps nothing can hurt them, and how many dashes they have made. */
   dodge: number;
   dashes: number;
@@ -88,7 +90,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -146,20 +148,29 @@ export class World {
     return at;
   }
 
+  /** Whether this step is one of a run. The first takes a dash. */
+  private mayRun(player: Player, run: Move['run']): boolean {
+    const { run: now, boots } = player;
+    if (run === 1 && boots?.runs && player.charge >= 1 - EARLY) { player.charge--; now.left = RUN.steps; now.since = this.tick; now.count++; }
+    if (!run || now.left <= 0 || this.tick - now.since > RUN.steps + RUN.late) return false;
+    now.left--;
+    return true;
+  }
+
   /** The step itself, or a plain one where it asks for a dash that isn't ready. */
   private allowed(player: Player, asked: Move): Move {
-    const { pull, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.boots !== null && player.charge >= 1 - EARLY;
+    const { pull, run, ...move } = asked, { dash = 0, dx, dz } = move, starts = dash === 1 && player.boots !== null && !player.boots.runs && player.charge >= 1 - EARLY;
     if (starts) { player.charge--; player.dodge = DASH.dodge; player.dashes++; }
     if (starts || (dash > 1 && dash === player.dash + 1)) { player.dash = dash; player.dashWay = move; return move; }
     player.dash = 0;
-    const long = Math.hypot(dx, dz);
-    if (player.stride < 1 && long > player.stride) return { dx: dx / long * player.stride, dz: dz / long * player.stride, ...(pull && { pull }) };
+    const long = Math.hypot(dx, dz), runs = this.mayRun(player, run) && { run: 2 as const };
+    if (player.stride < 1 && long > player.stride) return { dx: dx / long * player.stride, dz: dz / long * player.stride, ...runs, ...(pull && { pull }) };
     const far = pull ? Math.hypot(...pull) : 0;
-    if (!pull || dash || far > player.pull + player.lunge.left) return { dx, dz };
+    if (!pull || dash || far > player.pull + player.lunge.left) return { dx, dz, ...runs };
     const lent = Math.min(far, player.lunge.left);
     player.lunge.left -= lent; player.pull -= far - lent;
     player.pulled = [player.pulled[0] + pull[0], player.pulled[1] + pull[1]];
-    return { dx, dz, pull };
+    return { dx, dz, ...runs, pull };
   }
 
   /** Moves time on by one step. elapsedMs is the real time since the last one. Returns who moved. */
