@@ -289,6 +289,8 @@ export function linesOf(all: readonly Effect[]): Line[] {
   } else lines.push({ first: e, html: lineOf(e), text: upper(textOf(e)), same: !!last && !!labelOf(e) && labelOf(last.first) === labelOf(e) && (!!e.when || last.first.at === e.at) }); });
   return lines;
 }
+/** All of them in one sentence. Here too only the first of those about the same moment says which. */
+export const inOne = (all: readonly Effect[]): string => linesOf(all).map(({ first, html, text, same }) => (!same ? html : textOf(first)[0] === text[0] ? text : lower(text))).join(', ');
 /** Lines about the same moment or piece stand below each other, and only the first says which. data-state: all about these stacks is told here, see withWords.
  * arrows: for a patch, with the arrow of the board in front. Everything else has a dot. combo: of how many hits the combo is, to show at which of them something happens. by: the patch that it comes from. */
 export function effectLines(all: readonly Effect[], { arrows = false, combo = 0, by = '' } = {}): string {
