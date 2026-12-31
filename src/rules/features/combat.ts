@@ -5,8 +5,9 @@ import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
+import { DAGGER_ROUNDS } from './dagger-rounds';
 import { Dens } from './dens';
-import { buildOf, type SlotBuild } from './build';
+import { acted, buildOf, type SlotBuild } from './build';
 import { prizeOf, STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
@@ -51,6 +52,8 @@ export interface Weapon {
   walks?: number;
   /** The same for a staff whose beam is on somebody. */
   beams?: number;
+  /** Whoever lets go of the button walks at full speed as soon as the blow is out, see `isLoose` in client/fight.ts. */
+  loose?: true;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
@@ -137,7 +140,7 @@ export const WEAPONS = {
     { time: 1040, contact: 600, damage: 28, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
@@ -151,16 +154,8 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.5, line: 0.9, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4.2, line: 1.05, behind: 0.6, steps: true, charges: true },
   ] },
-  /** Two short blades, one in each hand, only in the lab so far. Right, left, right, left, a whole turn that cuts with one and then the other, and a stab with both. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. The special is the stab from behind, see daggers.ts. How it moves is in client/view/moves/dagger-dance.ts, with these times in it. */
-  nightglass_daggers: { reach: 1.2, arc: 1.5, most: 3, hearts: 0, from: 3.6, walks: 0.85, moves: [
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 220, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 190, contact: 125, damage: 5, stagger: 3, push: 0.2, pull: 0.15, arc: Math.PI, leads: true },
-    { time: 210, contact: 100, damage: 5, stagger: 3, push: 0.2, pull: 0.15, arc: Math.PI },
-    { time: 560, contact: 190, damage: 14.5, stagger: 16, push: 2.6, pull: 0.45, reach: 1.6, line: 0.5 },
-  ], special: { time: 460, contact: 215, damage: 17.5, stagger: 14, push: 1.2, pull: 0, reach: 1.7, line: 0.55, charges: true } },
+  /** Two short blades, one in each hand, only in the lab so far. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
+  nightglass_daggers: { ...DAGGER_ROUNDS[2] },
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash with all of it, a breath, and two quick slashes with its rim right behind each other. The Wooden Sword goes the other way around and builds up to its smash, because Tobias found the two too much alike. The bash hardly pushes, or the slashes would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 630, contact: 280, damage: 11, stagger: 26, push: 2, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
@@ -624,6 +619,8 @@ class Fight {
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }) });
+    if (opens) acted(adventure, player, 'grasshopper');
+    if (finale) acted(adventure, player, 'spinning_top');
     const cast = CASTS[name], { spent } = hero;
     hero.spent = null;
     if (spent && now <= spent.until && next === spent.move) return;
