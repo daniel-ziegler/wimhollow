@@ -147,7 +147,7 @@ function allOf(what: string, less?: string) { return [what, less && `everything 
 function deed(does: Does, who: string, per = '', many = false, told = false): string {
   const to = who && ` to ${who}`;
   switch (does.k) {
-    case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${per}${who && ` for ${who}`}`;
+    case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${does.stat === 'charge' && does.by > 1 ? 's' : ''}${per}${who && ` for ${who}`}`;
     case 'damage': return told ? `hits ${who}` : `deals ${amountOf(does)}${per}${to}`;
     case 'reaches': return `${does.moves ? 'moves you ahead and ' : ''}hits ${who}`;
     case 'level': return [does.far !== undefined && `${tiles(round(does.far))} ahead`, `${does.each.length > 1 ? `${n(does.each.length)} hits for ` : ''}${does.each.map(much => n(round(much))).join('\u00a0· ')} damage`, does.within !== undefined && `${tiles(round(does.within))} far`].filter(Boolean).join(', ');

@@ -425,7 +425,7 @@ export class FightSounds {
       case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
       // A cut of a Flit: the same air, harder and with an edge.
-      case 'dash': if (h.flit) { hiss(t, 0.2, 700 * p, 4600 * p, 0.62, 0.03); hiss(t + 0.03, 0.12, 5200 * p, 1500, 0.3, 0.004); tone(t, 0.14, 170 * p, 62, 0.5); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
+      case 'dash': if (h.flit) { const q = 0.85 + Math.random() * 0.3; hiss(t, 0.055, 6800 * q, 3400 * q, 0.64, 0.004); hiss(t + 0.02, 0.19, 1500 * q, 5600 * q, 0.6, 0.07); hiss(t + 0.11 * q, 0.13, 3800, 1300 * p, 0.22, 0.03); tone(t + 0.012, 0.09, 175 * p, 66, 0.78); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.
