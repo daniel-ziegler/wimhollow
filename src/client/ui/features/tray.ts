@@ -52,7 +52,7 @@ const cuts: Partial<Record<What, Cut>> = {};
 /** What a card builds in its design of now. */
 const cutOf = (what: What, style: Style): Cut => cuts[what] ?? (what === 'chimney' || what === 'dormer' ? what : style !== 'thatch' ? '' : what === 'door' ? 'arch' : what === 'window' ? 'cottage' : '');
 const DESIGNS: Partial<Record<What, Partial<Record<Cut, string>>>> = {
-  door: { '': 'Planks', panel: 'Panels', glass: 'Glass', dutch: 'Half glass', port: 'Round glass', slats: 'Slats', arch: 'Stone arch', archpanel: 'Arch, panels', archglass: 'Arch, glass', archdutch: 'Arch, half glass' },
+  door: { '': 'Planks', panel: 'Panels', glass: 'Glass', dutch: 'Half glass', port: 'Round glass', slats: 'Slats', arch: 'Stone arch', archpanel: 'Arch, panels', archglass: 'Arch, glass', archdutch: 'Arch, half glass', flower: 'Flower', moon: 'Moon', stained: 'Stained glass', irongate: 'Iron gate', curtain: 'Curtain', leaves: 'Leaves', slab: 'Old stone', woven: 'Wicker' },
   window: { '': 'Cross', wide: 'Wide', tall: 'Tall', twin: 'Twin', round: 'Round', shut: 'Shutters', cottage: 'Cottage', arched: 'Stone arch', lattice: 'Lattice' },
   floor: { '': 'Classic', wide: 'Wide boards', parquet: 'Parquet', checks: 'Checks', tiles: 'Tiles', bond: 'Bricks' },
   chimney: { chimney: 'Stone', brick: 'Brick', pipe: 'Stovepipe' },

@@ -8,12 +8,13 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'floors' | 'puzzle' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'puzzle' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
   const home = tryCottage(adventure, player);
   if (home && by === 'walls') tryRow(adventure, player, home);
+  if (home && by === 'doors') tryDoors(adventure, player, home);
   if (home && by === 'floors') tryRoom(adventure, player, home);
   // One that is still under the grass, whose ground stays closed.
   if (home && by === 'puzzle') { const garden = ALL_GARDENS.find(g => g.id === 'hogs-small')!; adventure.add('garden', Math.floor(home.x) + 0.5, Math.floor(home.z) + 9.5, { board: garden.id, fence: fenceText([garden.board.start]), solved: false, up: false, waits: false }); adventure.moveTo(player, Math.floor(home.x) + 4, Math.floor(home.z) + 13); }
@@ -22,6 +23,13 @@ function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: 
   for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
   for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'cottage', 'round', 'archglass', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archglass' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
   adventure.moveTo(player, x - 3.5, z + 8);
+}
+/** A row with each of the newer doors, and at its end two that open together. */
+function tryDoors(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
+  const from = Math.floor(x) - 8.5, row = Math.floor(z) + 7;
+  for (let tx = 0; tx <= 14; tx += 2) for (const tz of [-1, 1, 3]) adventure.clearGround(from + tx, row + tz);
+  for (const [i, [style, cut]] of ([['thatch'], ['thatch', 'flower'], ['sage', 'moon'], ['thatch', 'stained'], ['cream', 'irongate'], ['cedar', 'curtain'], ['oak', 'leaves'], ['gray', 'slab'], ['birch', 'woven'], ['thatch'], ['thatch', 'stained'], ['thatch', 'stained'], ['thatch']] as const).entries()) adventure.add(cut ? 'door' : 'wall', from + i, row, { style, turn: 0, ...(cut && { cut }) });
+  adventure.moveTo(player, from + 5, row + 2.5);
 }
 /** A room of slanting walls with its corners cut off, where turned floors never fit on all sides, and a part of its floor. */
 function tryRoom(adventure: Adventure, player: Player, home: { x: number; z: number }) {
