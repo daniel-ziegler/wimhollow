@@ -88,7 +88,7 @@ export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor'
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
 const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
-const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
+const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 800;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
 const WIDE = {
   apart: 31, inHollow: 35, /** From the edge of an area to the next home outside it. */ off: 12,
@@ -141,7 +141,7 @@ export class Dens {
   private first: Den | null = null;
   private readonly trees = new Map<string, Spot[]>();
 
-  /** What is left to plan. A world that starts does it over some twenty steps, because at once it would stand still for seconds online. */
+  /** What is left to plan. A world that starts does it over a hundred steps or so, because at once it would stand still for seconds online. */
   private planning: Generator<void> | null;
   get planned() { return this.planning === null; }
   private goOn() { if (this.planning?.next().done) { this.planning = null; this.stillBeaten(); } }
@@ -249,7 +249,9 @@ export class Dens {
       const least = Math.min(...could.map(lost)), best = could.filter(at => lost(at) === least), at = best[Math.floor(random() * best.length)];
       if (at) { settle(at, kind); rest.delete(at); }
     }
-    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); }
+    yield;
+    let settled = 0;
+    for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
     if (map.mountain && adventure.gear) { yield; this.planUp(); }
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
