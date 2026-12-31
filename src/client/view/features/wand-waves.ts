@@ -2,10 +2,10 @@
 // flies on and opens into a front (`Opens` in view/wind/wind.ts). So it begins on the wand's tip, and its streaks run the way it was swung. What is in the wand burns, runs or grows along that same air (pack/flying-slash.ts).
 // It is one blow, so it is one body of air: nothing flies behind it that could be taken for another. Here is what goes with it: when it leaves, what it carries along, and what it does to the ground. tiers.ts keeps the wand itself.
 import * as THREE from 'three';
-import { clamp } from '../../../rules/numbers';
+import { braked, clamp } from '../../../rules/numbers';
 import { wideAt } from '../../../rules/features/cloud-staff';
 import { moveIn } from '../../../rules/features/combat';
-import { LIGHT_GOES, WAVES_OF_LIGHT } from '../../../rules/features/healing';
+import { LIGHT_GOES, lightTakes, WAVES_OF_LIGHT } from '../../../rules/features/healing';
 import { elementsOf } from '../../elements';
 import type { Swing } from '../../fight';
 import type { Game } from '../../game';
@@ -17,7 +17,7 @@ import { aboveYou } from '../mountain/ground';
 import { join, part, put } from '../shapes';
 import { petal, soft, TONES, veined, type Tones } from '../soft';
 import { tintOf, type Tint } from '../wind/looks';
-import { airOf, type Blade, type Flight } from '../wind/wind';
+import { airOf, rush, type Blade, type Flight } from '../wind/wind';
 import { fewer, hush, isQuiet } from '../../others';
 
 export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, big: 1.35, bow: 1, leaves: 1, plants: 1 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second blast: how much taller and thicker', 0.5, 3], bow: ['How far it bends back at its sides', 0, 2], leaves: ['Leaves and dust it carries', 0, 3], plants: ['Life: how many plants', 0, 3] });
@@ -43,7 +43,9 @@ export function blastOf(game: Game, swing: Swing, ms: number, { x, z }: { x: num
   return { tint: element ? tintOf('cloud_staff', element) : AIR, flies: w.flight };
 }
 /** It is at its end when the server's light is, which sets off from the middle of whoever swings. */
-function reaches(w: Wave, far: number) { const goes = Math.max(0.3, far - TIP); w.flight.far = goes; w.flight.speed = goes / (far / LIGHT_GOES.speed); }
+function reaches(w: Wave, far: number) { const goes = Math.max(0.3, far - TIP); w.flight.far = goes; w.flight.speed = goes / lightTakes(far) * 1000; w.flight.brakes = LIGHT_GOES.brakes; }
+/** How fast it is just now, in tiles a second. */
+const speedOf = ({ flight }: Wave, ms: number) => { const { speed, brakes = 0 } = flight; return speed * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1) * rush(flight, ms); };
 
 // ---- Life: a meadow that springs up where the wave is, and sinks again behind it.
 const PLANTS = 150, PETALS: readonly Tones[] = [[0xcf6f9a, 0xf6b3cf, 0xffe6f0], [0xcfb258, 0xfbe9a0, 0xfffbe0]];
@@ -65,6 +67,7 @@ const v = new THREE.Vector3();
 export class WandWaves {
   readonly group = new THREE.Group();
   private grown: Plant[] = [];
+  private now = 0;
   private readonly meadow = plants.map(shape => [inkFill(marks(SOLID)), inkLine(marks(SOLID), true)].map(paint => { const m = new THREE.InstancedMesh(shape, paint, PLANTS); m.count = 0; m.visible = false; m.frustumCulled = false; this.group.add(m); return m; }));
 
   constructor(private readonly game: Game) {}
@@ -80,24 +83,25 @@ export class WandWaves {
   told(by: number, nth: number, dir: number, far: number, swing: Swing | undefined) { const w = swing && wavesOf(this.game).get(swing); if (!w || w.nth !== nth || w.told) return; w.told = true; w.by = by; reaches(w, far); w.dir = w.flight.dir = dir; }
 
   frame(now: number) {
+    this.now = now;
     const waves = wavesOf(this.game); if (!waves.size && !this.grown.length && !this.meadow.some(([m]) => m!.visible)) return;
     for (const [swing, w] of waves) {
       const ms = now - w.flight.at, goes = w.flight.far / w.flight.speed * 1000; if (ms > goes + 260 || ms < -1500) { waves.delete(swing); continue; } if (ms < 0) continue;
-      w.on = Math.min(w.flight.far, ms / 1000 * w.flight.speed); const over = clamp((ms - goes * 0.8) / (goes * 0.2 + 170));
+      w.on = w.flight.far * braked(clamp(ms / goes), w.flight.brakes ?? 0); const over = clamp((ms - goes * 0.4) / (goes * 0.6 + 170));
       hush(w.quiet);
-      if (!w.sent) { w.sent = true; const front = () => (ms > goes ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: w.dir, speed: w.flight.speed, wide: this.on(w, 0).wide }), draw = (fx: Effects) => fx.surge(w.e, front, goes, { tall: w.size * WAND.tall, deep: w.size * WAND.deep }); elementsOf(this.game).drawn.push({ element: w.e ?? 'radiance', ms: goes, draw }); }
-      if (!w.e) this.carries(w, over); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
+      if (!w.sent) { w.sent = true; const age = () => this.now - w.flight.at, front = () => (age() > goes ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: w.dir, speed: speedOf(w, age()), wide: this.on(w, 0).wide }), draw = (fx: Effects) => fx.surge(w.e, front, goes, { tall: w.size * WAND.tall, deep: w.size * WAND.deep }); elementsOf(this.game).drawn.push({ element: w.e ?? 'radiance', ms: goes, draw }); }
+      if (!w.e) this.carries(w, over, speedOf(w, ms)); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
     }
     hush(false);
     this.grow(now);
   }
 
   /** What lies in its way flies along inside it, and is left behind. */
-  private carries(w: Wave, over: number) {
+  private carries(w: Wave, over: number, speed: number) {
     const { bits } = airOf(this.game), step = 1 / Math.max(0.05, CARRIES * WAND.leaves * w.flight.opens!.wide(w.on)); if (!bits || over > 0.6) return;
     for (; w.shed + step < w.on; w.shed += step) {
       const u = Math.random() * 1.7 - 0.85, { x, z } = this.on(w, u, 0.2 + 0.5 * Math.random()), leaf = Math.random() < 0.65;
-      bits.throw(leaf ? 'leaf' : 'dust', 1, x, z, w.dir + 0.5 * w.turns, 0.4, w.flight.speed * (leaf ? 0.5 : 0.25), leaf ? LEAVES : DUST, leaf ? 0.3 : 0.12, 0.2);
+      bits.throw(leaf ? 'leaf' : 'dust', 1, x, z, w.dir + 0.5 * w.turns, 0.4, speed * (leaf ? 0.5 : 0.25), leaf ? LEAVES : DUST, leaf ? 0.3 : 0.12, 0.2);
     }
   }
 

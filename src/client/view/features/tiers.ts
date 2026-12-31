@@ -47,7 +47,7 @@ const SUN = tuned('radiance_patch', 'On the Silver Sword’s lance', { wide: 1.3
 knobsFor('moonsliver', 'Lance of light: how fast', FEATHER, { speed: ['Speed, tiles a second', 8, 60] });
 const BELL = tuned('bellringer', 'Ring of the bell', { strong: 0.85, fades: RING_FADES, early: 1.6 }, { strong: ['Strength', 0, 1], fades: ['Time to fade, ms', 40, 1000], early: ['Fast at first', 1, 4] });
 const WALKS = tuned('cloud_staff', 'Walking', { beams: WEAPONS.cloud_staff.beams }, { beams: ['Walking speed while the light reaches an enemy', 0, 1] }, () => { Object.assign(WEAPONS.cloud_staff, { beams: WALKS.beams }); });
-knobsFor('cloud_staff', 'Waves of light: how fast', LIGHT_GOES, { speed: ['Speed, tiles a second', 3, 30] });
+knobsFor('cloud_staff', 'Waves of light: how fast', LIGHT_GOES, { speed: ['Speed as they leave, tiles a second', 3, 60], brakes: ['How hard the air slows them down', 0, 6] });
 const MAGIC = tuned('cloud_staff', 'Magic of the wand', { tip: 0.55 }, { tip: ['Glow of the tip', 0, 1.5] });
 const BOLT = tuned('storm_staff', 'Bolt', { thick: 0.85, jagged: 0.3, corners: 3.4, gap: 26, lasts: 280, forks: 2 }, { thick: ['Thickness', 0.3, 6], jagged: ['How jagged', 0, 1], corners: ['Corners', 0.5, 6], gap: ['Time from one to the next, ms', 5, 150], lasts: ['How long you see it, ms', 100, 900], forks: ['Small branches', 0, 6] });
 const CRACKLE = tuned('storm_staff', 'Sparks on the staff, with lightning', { every: 45, far: 0.65, size: 1.1 }, { every: ['Time between sparks, ms', 15, 300], far: ['How far they leap', 0.1, 2], size: ['Thickness', 0.2, 4] });

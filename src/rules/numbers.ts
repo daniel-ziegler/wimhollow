@@ -18,3 +18,5 @@ export const out3 = (t: number) => 1 - (1 - t) ** 3;
 export const between = (from: number, to: number, at: number) => ease((at - from) / (to - from));
 /** Damage and healing as players see it: never a fraction, always rounded up. The tiny bit off is for sums such as 0.1 + 0.2. */
 export const whole = (n: number) => Math.ceil(n - 1e-6);
+/** How much of its way something has gone that shoots out fast and is braked by the air: both are from 0 to 1. brakes: how hard, where 0 is not at all. At the end it is e^brakes times slower than at the start. */
+export const braked = (time: number, brakes: number): number => (brakes ? (1 - Math.exp(-brakes * time)) / (1 - Math.exp(-brakes)) : time);

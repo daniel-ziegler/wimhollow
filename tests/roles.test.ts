@@ -15,7 +15,7 @@ import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
 import type { FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
-import { snapsTo } from '../src/rules/features/healing';
+import { lightAt, snapsTo, WAVES_OF_LIGHT } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
 import { wornBy } from '../src/rules/features/gear';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
@@ -405,6 +405,19 @@ describe('healing', () => {
       m.punch(ada, 0, bo); m.run(1700);
       expect(m.news('healing').some(n => n.heal === ada.id && n.to === bo.id), `${staff} with ${pendant}`).toBe(true);
       if (staff === 'bloom_staff') expect(m.news('healing').some(n => n.glow === bo.id), `${staff} with ${pendant}`).toBe(pendant === 'life_pendant');
+    }
+  });
+  it('and the light of a wand hits everybody once, as its front gets to them, up to its end', () => {
+    // away: how fast they walk off meanwhile, in tiles a second. The first blast has to go by before the second one can come.
+    for (const [nth, own] of WAVES_OF_LIGHT.entries()) for (const away of [0, 2]) for (let far = 1; far <= own.reach; far += 0.5) {
+      const m = meadow(), ada = m.join('Ada', X, Z, 'cloud_staff'), foe = m.imp(X + 11, Z), sent = () => m.news('tiers').filter(n => n.t === 'wave').length, hits: { ms: number; on: number }[] = [], name = `blast ${nth}, ${far} away, walking ${away}`;
+      m.run(300); for (let i = 0; i <= nth; i++) { m.punch(ada, 0); for (let t = 0; t < 1000 && sent() <= i; t += STEP_MS) m.run(STEP_MS); if (i < nth) m.run(300); }
+      expect(sent(), name).toBe(nth + 1);
+      let on = far, hp = foe.hp; // It is on its way for one step already.
+      for (let ms = STEP_MS; ms < 1600; ms += STEP_MS) { on += away * STEP_MS / 1000; Object.assign(foe, { state: 'hurt', since: m.now(), x: X, z: Z + on }); m.run(STEP_MS); if (foe.hp < hp) { hits.push({ ms, on }); hp = foe.hp; } }
+      if (away && far > own.reach - 1.5) { expect(hits.length, name).toBeLessThan(2); continue; }
+      expect(hits.length, name).toBe(1); const [{ ms, on: where }] = hits as [{ ms: number; on: number }];
+      expect(lightAt(own.reach, ms + STEP_MS), name).toBeGreaterThan(where - 0.7); if (ms > STEP_MS) expect(lightAt(own.reach, ms), name).toBeLessThan(where);
     }
   });
   it('from the beam and from the light of a wand stops no attack and pushes nobody', () => {

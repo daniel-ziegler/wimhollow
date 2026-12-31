@@ -39,6 +39,7 @@ Tobias has said this many times, and it holds for everything that leaves a hand,
 - **As fast as the tip at first**, and it doesn't jump in size as it lets go.
 - **The body follows through** in the same direction.
 - **One hit is one thing.** What flies shows how often it hits: a blow that hits once sends one body with one front, as wide as what it hits, square to the way it goes. Streaks, light and leaves stay inside it or lie behind it on the ground. Loose strands that fly after it look like more shots (eight gusts for one hit, on the Silver Wand once).
+- **Air shoots out fast and slows down.** A gust that keeps its speed looks like a thing that somebody pushes. It leaves at its fastest, loses most of that in the first half of its time, and gets wider and thinner until it is gone. What is heavy, such as a ball, a knife or an arrow, keeps its speed. The hit goes along with the front, so the server and the drawing ask the same function (`lightAt` in `rules/features/healing.ts`, `brakes` of a `Flight`).
 
 Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
 
