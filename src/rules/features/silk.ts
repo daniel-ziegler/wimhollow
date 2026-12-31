@@ -19,6 +19,8 @@ const SILK: { readonly [tier: string]: { chance: number; worth: number } | undef
 const ABOVE = 0.3;
 /** From every boss, each time. */
 export const BOSS_SILK = { violet_silk: 1 } as const;
+/** The Seamantis is most people's first boss, within their first hour, so hers is only enough for one patch of the first tier. Tobias found a Violet one there far too much. */
+export const MANTIS_SILK = { pale_silk: 3 } as const;
 
 /** So much silk in as few pieces as possible, but never a Golden one: people make those. */
 function pieces(worth: number): ItemId[] {
