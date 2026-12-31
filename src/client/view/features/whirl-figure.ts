@@ -6,12 +6,12 @@ import { TOPS } from '../../../rules/features/kinds/lighter';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { WHIRL, WHIRLIGILL } from '../../../rules/features/kinds/whirl';
 import { softBrow, even, eye, MARK, onEgg, piece, spot, type Egg } from '../face';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { flashOf, litPart } from './lit';
 import { COLORS } from '../palette';
 import { bare, join, put } from '../shapes';
+import { SIGNS } from '../../../rules/features/kinds/dread';
 import { Model, tube } from '../model';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 
@@ -79,7 +79,7 @@ export class WhirlFigure {
   private readonly lean = new THREE.Group(); private readonly body = new THREE.Group(); private readonly streaks = new THREE.Group();
   private readonly flash = flashOf();
   private readonly faces; private readonly arms; private readonly rims;
-  private hop = 0; private turned = 0; private whir = 0; private blades = 0;
+  private hop = 0; private turned = 0; private whir = 0; private blades = 0; private grown = 1;
 
   constructor() {
     const s = made ??= shapes();
@@ -106,7 +106,7 @@ export class WhirlFigure {
   }
   get core(): Core { return { on: this.body, at: [0, 0.34, 0], wide: 0.27 }; }
   pose(top: SeenImp, now: number, seconds: number) {
-    const { state, t } = top, time = now / 1000 + top.id * 1.7, sinceHit = (now - top.hitAt) / 1000, reacts = reactsOf(top.kind), walk = clamp(top.speed / WHIRLIGILL.speed), spins = state === 'rush' || state === 'slash';
+    const { state, t } = top, time = now / 1000 + top.id * 1.7, sinceHit = (now - top.hitAt) / 1000, reacts = reactsFor(top), walk = clamp(top.speed / WHIRLIGILL.speed), spins = state === 'rush' || state === 'slash';
     // It hops along on its point, and never stands quite still.
     this.hop += seconds * (3.2 + 9 * walk);
     const jump = Math.abs(Math.sin(this.hop));
@@ -129,12 +129,14 @@ export class WhirlFigure {
     const shape = Math.round(this.blades * (OPEN.length - 1));
     this.rims.forEach((r, i) => { r.visible = i === shape; });
     if (spins) this.turned += TURNS * seconds; else this.turned = 0;
-    const squash = springOf(top.kind, sinceHit, 0.24);
+    const squash = springOf(top, sinceHit, 0.24);
     tall *= 1 + squash;
     const wide = 1 / Math.sqrt(tall);
     this.group.visible = !(state === 'dead' && t > 300);
     this.group.position.set(top.x, 0, top.z); this.group.rotation.y = spins ? 0 : top.facing; this.group.scale.setScalar(size);
-    this.lean.position.y = y; this.lean.scale.set(SIZE * wide, SIZE * tall, SIZE * wide);
+    // An Elite gets wider with everybody it hits in a run.
+    this.grown += ((spins ? 1 + SIGNS.whirl.wider * top.form : 1) - this.grown) * Math.min(1, seconds * 9);
+    this.lean.position.y = y; this.lean.scale.set(SIZE * wide * this.grown, SIZE * tall * (0.5 + 0.5 * this.grown), SIZE * wide * this.grown);
     // A top leans into the way it goes.
     if (spins) this.lean.rotation.set(Math.cos(top.facing) * 0.26, 0, -Math.sin(top.facing) * 0.26); else this.lean.rotation.set(pitch, 0, roll);
     this.body.rotation.y = spins ? top.facing + this.turned : extra;
@@ -142,7 +144,7 @@ export class WhirlFigure {
     this.streaks.visible = this.whir > 0.05; this.streaks.rotation.y = this.turned * 1.35; this.streaks.scale.setScalar(0.6 + 0.4 * this.whir);
     const dizzy = state === 'hurt' || state === 'dead' || state === 'slash' || (state === 'tired' && t < WHIRLIGILL.tired * 0.85) || sinceHit < 0.2 || !!top.wince, angry = !dizzy && (state === 'wind' || state === 'rush');
     this.faces.dizzy.visible = dizzy; this.faces.angry.visible = angry; this.faces.calm.visible = !dizzy && !angry;
-    const white = whiteAt(top.kind, sinceHit);
+    const white = whiteAt(top, now);
     this.flash.color.set(COLORS.golds[3]); this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;
   }
 }

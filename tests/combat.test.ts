@@ -7,6 +7,8 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { HERO, hurtPlayer, removeImp, spawnFoe, spawnImp, standUp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { kindOf } from '../src/rules/features/kinds';
+import { fullHealth } from '../src/rules/features/kinds/strength';
 import { castNet, NET } from '../src/rules/features/nets';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
@@ -15,7 +17,7 @@ import { REVIVE } from '../src/rules/features/revive';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 60, MID = SIZE / 2;
-const FIST = WEAPONS.fists.moves[0].damage;
+const FIST = WEAPONS.fists.moves[0].damage, FULL = fullHealth(kindOf({ kind: 'imp' }), { form: 0 }, false);
 type News = Record<string, Note>;
 
 /** An empty meadow. luck is what random() gives. */
@@ -81,18 +83,18 @@ describe('punches', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
     m.punch(ada, { x: MID - 1, z: MID });
     m.punch(ben, foe);
-    expect(foe.hp).toBe(IMP.hp);
+    expect(foe.hp).toBe(FULL);
     m.run(1000);
     foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
     m.punch(ada, foe); m.run(150);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
     expect(m.news('hit', ada)).toEqual(m.news('hit', ben));
-    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: IMP.hp - FIST }]);
+    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: FULL - FIST }]);
   });
   it('come no faster than the combo allows', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 0.9, MID);
     for (let i = 0; i < 20; i++) m.punch(ada, foe);
-    expect(foe.hp).toBeGreaterThanOrEqual(IMP.hp - 2 * FIST);
+    expect(foe.hp).toBeGreaterThanOrEqual(FULL - 2 * FIST);
     m.run(3000);
     const before = m.news('swing').length;
     for (let i = 0; i < 40; i++) { m.punch(ada, foe); m.run(50); }
@@ -106,10 +108,10 @@ describe('punches', () => {
     // It leaps away right after her fist landed, and the news of that hasn't reached Ada.
     m.run(WEAPONS.fists.moves[0].contact + 50); foe.x += 2.5; m.run(100);
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
     foe.x = MID + 6; m.run(1000); foe.x = MID + 6;
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
   });
   it('never keep an enemy from attacking, however many people hit it', () => {
     for (const kind of ['imp', 'cub'] as const) for (const count of [1, 2, 4]) {
