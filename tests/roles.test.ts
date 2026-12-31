@@ -1,5 +1,4 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
-import { setGathering } from '../src/rules/gathers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
@@ -757,7 +756,7 @@ describe('cutting wood', () => {
     // Every so many blows are perfect, and the others only good.
     const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), good = (right + gold) / 2;
     const goes = (perfect: (nth: number) => boolean, many: number) => {
-      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      const m = meadow(); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
       for (let nth = 0; nth < 120 && m.adventure.things.has(tree.id); nth++) { m.run(950); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off: perfect(nth) ? 0 : good, long }); }
       return m.news('chopping').some(n => 'fell' in n);
     };

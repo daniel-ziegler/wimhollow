@@ -1,6 +1,6 @@
 // What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
 import { CAVE_ROOM, risesOn } from '../cave';
-import { REACH } from '../config';
+import { BUILD_REACH } from '../config';
 import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
@@ -54,7 +54,7 @@ const MANY: { readonly [I in ItemId]?: string } = { branch: 'branches', stone_wa
 /** Where a piece would stand. A door may take the place of a wall, and a slanting or curved wall that of the same one turned another way, which costs nothing. */
 export interface Plan extends Place { instead?: Thing }
 
-export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= REACH + slack;
+export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= BUILD_REACH + slack;
 
 /** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn say how it stands, see formFor(). */
 export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | null {
