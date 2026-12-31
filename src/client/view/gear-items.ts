@@ -6,7 +6,7 @@ import * as more from './gear/more-charms';
 import { CROP_ITEMS } from './crops';
 import { GEM_CHIPS } from './gear/gem-chips';
 import { fireShape } from './features/cooking';
-import { DISH_SHAPES, DELICIOUS_SHAPES, fineSalad, SHINING_SHAPES } from './dishes';
+import { DISH_SHAPES, DELICIOUS_SHAPES, EXQUISITE_SHAPES, fineSalad, SHINING_SHAPES } from './dishes';
 import * as materials from './gear/materials';
 import * as silk from './gear/silk';
 import * as trophies from './gear/trophies';
@@ -54,7 +54,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
-  ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES,
+  ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES, ...EXQUISITE_SHAPES,
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   
   reed: materials.reed, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, 

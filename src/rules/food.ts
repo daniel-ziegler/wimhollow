@@ -1,10 +1,10 @@
 // What people can eat, in worlds with gear, and what it does for them. The server and the browser both work with this.
 // Each plant has one buff of its own: a small one raw, a stronger one when two of it are in a dish, and the strongest with three. It works only for whoever eats.
 import { DISHES, isDishId, plantsOf, unboosted, versionOf, type DishId, type FINE_SALAD, type Version } from './dishes';
-import { MENU, type DeliciousId, type ShiningId } from './gear-items';
+import { MENU, type DeliciousId, type ExquisiteId, type ShiningId } from './gear-items';
 import { LASTS as DISH_LASTS } from './station';
 import type { ItemId } from './items';
-import { FIXED, isTrick, seasonOf, spicesIn, type Season } from './spices';
+import { FIXED, isTrick, lastsIn, seasonOf, spicesIn, strongIn, type Season } from './spices';
 import { phaseAt } from './daytime';
 
 /** The buffs and how much each does: raw, with two of the plant in a dish, with three, and with two or three of it out of the oven. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
@@ -150,9 +150,9 @@ const LIST = {
 } satisfies { readonly [I in ItemId]?: Food };
 
 /** What a version of a dish has more than the plain one: this part of its strength and of its time. Tobias chose these. */
-export const BETTER: Readonly<Record<Version, { stronger: number; longer: number }>> = { plain: { stronger: 0, longer: 0 }, tasty: { stronger: 0.25, longer: 0.5 }, delicious: { stronger: 0.5, longer: 1 } };
+export const BETTER: Readonly<Record<Version, { stronger: number; longer: number }>> = { plain: { stronger: 0, longer: 0 }, tasty: { stronger: 0.25, longer: 0.5 }, delicious: { stronger: 0.5, longer: 1 }, exquisite: { stronger: 0.6, longer: 1.25 } };
 /** How many times as strong and as long as the plain dish: what the version adds, and what honey and edelweiss do. */
-const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season); return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer : 0) }; };
+const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season), more = 1 + strongIn(season) / 100; return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger * more : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer * more : 0) + lastsIn(season) / 100 }; };
 /** What can be a little stronger. The others only count in whole steps, or there is nothing about them that could be more, so in a better dish they just last longer. */
 const GROWS: readonly BuffId[] = ['mends', 'shows', 'armor', 'crits', 'hearts', 'glows', 'luck', 'flow', 'saves', 'rages', 'strikes', 'quick'];
 const neat = (much: number) => Math.round(much * 1000) / 1000;
@@ -166,12 +166,12 @@ function better(food: Food, { strength, length }: { strength: number; length: nu
   const more = food.heals && { ...food.heals, much: Math.round(food.heals.much * strength) };
   return food.does ? { ...food, ...(more && { heals: more }), does: stronger(food.does, strength), lasts: Math.round(food.lasts * length) } : only({ ...more!, times: Math.round(more!.times * length) });
 }
-export type FoodId = keyof typeof LIST | ShiningId | DeliciousId;
+export type FoodId = keyof typeof LIST | ShiningId | DeliciousId | ExquisiteId;
 const COOKED: readonly (DishId | typeof FINE_SALAD)[] = [...(Object.keys(DISHES) as DishId[]), 'fine_star_salad'];
-const versions = (ids: readonly (DishId | typeof FINE_SALAD)[], name: 'shining' | 'delicious') => ids.map(id => [`${name}_${id}`, better(LIST[id], timesOf(`${name}_${id}` as FoodId))]);
-export const FOODS = { ...LIST, ...Object.fromEntries([...versions(COOKED, 'shining'), ...versions(MENU, 'delicious')]) } as Readonly<Record<FoodId, Food>>;
+const versions = (ids: readonly (DishId | typeof FINE_SALAD)[], name: 'shining' | 'delicious' | 'exquisite') => ids.map(id => [`${name}_${id}`, better(LIST[id], timesOf(`${name}_${id}` as FoodId))]);
+export const FOODS = { ...LIST, ...Object.fromEntries([...versions(COOKED, 'shining'), ...versions(MENU, 'delicious'), ...versions(MENU, 'exquisite')]) } as Readonly<Record<FoodId, Food>>;
 /** What it does with these spices on it. Their tricks are in features/spices.ts. */
-export const foodWith = (food: FoodId, season?: Season): Food => (spicesIn(season).some(id => !isTrick(id)) ? better(LIST[unboosted(food)], timesOf(food, season)) : FOODS[food]);
+export const foodWith = (food: FoodId, season?: Season): Food => (lastsIn(season) || spicesIn(season).some(id => !isTrick(id)) ? better(LIST[unboosted(food)], timesOf(food, season)) : FOODS[food]);
 /** Edelweiss is a spice now and nobody eats it by itself, but what it did for those who had just eaten it goes on. */
 export const isFood = (item: unknown): item is FoodId => typeof item === 'string' && Object.hasOwn(FOODS, item);
 export const isEdible = (item: unknown): item is FoodId => isFood(item) && item !== 'edelweiss';
@@ -198,7 +198,7 @@ const surprises = ({ food, does }: Pick<Eaten, 'food' | 'does'>) => idsIn(surpri
 
 /** Each recipe works once for each person, whatever its version and its spices. */
 const sameRecipe = (a: FoodId, b: FoodId) => unboosted(a) === unboosted(b);
-const RANKS = { plain: 0, tasty: 1, delicious: 2 } as const satisfies Record<Version, number>;
+const RANKS = { plain: 0, tasty: 1, delicious: 2, exquisite: 3 } as const satisfies Record<Version, number>;
 const rankOf = (food: FoodId) => RANKS[versionOf(food)];
 /** Whether this is the same recipe but weaker than what works already: a lower version, or the same one with nothing better about it. What was used up of the old one doesn't count any more. */
 function isWeaker(old: Eaten, next: Eaten): boolean {
@@ -236,7 +236,7 @@ export const SHARES = 6;
 export const isShared = (food: FoodId): boolean => { const id = unboosted(food); return isDishId(id) && DISHES[id].shares === true; };
 /** What works for a friend close by after somebody else ate this: its buffs, without the surprise and without the trick of a spice. null if it would bring them nothing, or if three other foods work for them already, because nobody loses what they chose themselves. */
 export function afterShare(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season): Eaten[] | null {
-  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id))), all = eating(food, now, fixed), hidden = surpriseOf(food);
+  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id)), lastsIn(season), strongIn(season)), all = eating(food, now, fixed), hidden = surpriseOf(food);
   const next = { ...all, does: Object.fromEntries(Object.entries(all.does).filter(([buff]) => !Object.hasOwn(hidden, buff))) as Buffs };
   const old = eaten.filter(e => e.until > now), twins = old.filter(e => sameRecipe(e.food, food));
   if (covered(next, now + next.lasts * RENEWS, old) || twins.some(e => surprises(e) || isWeaker(e, next))) return null;

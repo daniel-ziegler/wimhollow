@@ -5,6 +5,7 @@
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, type ItemId, type Items } from '../items';
+import { isFood } from '../food';
 import { isPatch } from '../patchwork';
 import type { Thing } from '../things';
 import type { Player } from '../world';
@@ -16,6 +17,7 @@ import type { Feature } from './feature';
 import { hides } from './gathering';
 import { DEFENDED, RAID_AT, RAIDS } from './waves';
 import { ruinOf } from './ruin';
+import { giveSeasons, lessSeasoned, putSeasons, takeSeasons } from './seasoned';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
 export type StorageNews = { open: number } | { says: WimLineId }
@@ -43,9 +45,11 @@ export function putIn(adventure: Adventure, chest: Thing, item: ItemId, count: n
 /** Takes out as many as there are, up to `most`, and says how many that was. */
 export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most = Infinity): number {
   const had = contents(chest)[item] ?? 0, count = Math.min(had, most);
-  if (count > 0) adventure.change(chest, { [item]: had - count });
+  if (count > 0) { takeSeasons(adventure, chest, item, count); adventure.change(chest, { [item]: had - count }); }
   return count;
 }
+/** The same once what was on them is with whoever took them. */
+const lessIn = (adventure: Adventure, chest: Thing, item: ItemId, count: number) => adventure.change(chest, { [item]: Math.max(0, (contents(chest)[item] ?? 0) - count) });
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });
 
@@ -76,7 +80,8 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   const count = Math.min(most, adventure.bag(player)[item] ?? 0);
   if (count < 1 || !adventure.take(player, { [item]: count })) return false;
   const spot = landing(adventure, player, x, z);
-  adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+  const pile = adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+  if (isFood(item)) putSeasons(adventure, pile, item, lessSeasoned(adventure, player, item));
   return true;
 }
 const FULL = 'Your bag and your bar are full. Put things in a storage chest, or drop some.';
@@ -99,8 +104,9 @@ export function leave(adventure: Adventure, player: Player, items: Items) {
 /** Someone takes as much of a pile as fits, and the rest stays. */
 function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
   const count = Number(pile.state.count), some = Math.min(count, roomOf(adventure, player, item));
-  if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
   adventure.give(player, { [item]: some });
+  giveSeasons(adventure, player, pile, { [item]: some });
+  if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
 }
 /** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
 export const canPutDown = (item: ItemId) => !itemInfo(item).own;
@@ -127,9 +133,23 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
   for (const [item, count] of listItems(items)) {
     const some = Math.min(count, adventure.bag(player)[item] ?? 0);
     if (some < 1 || !canStore(item)) continue;
-    partWith(adventure, player, item, some, from, () => adventure.take(player, { [item]: some }) && (putIn(adventure, chest, item, some), true));
+    partWith(adventure, player, item, some, from, () => {
+      if (!adventure.take(player, { [item]: some })) return false;
+      putIn(adventure, chest, item, some);
+      if (isFood(item)) putSeasons(adventure, chest, item, lessSeasoned(adventure, player, item));
+      return true;
+    });
   }
   if (stored(chest) > before) warn(adventure, player, before);
+}
+/** Someone takes up to so many of this out, as far as they fit, with what is on them. Returns how many. */
+function fetch(adventure: Adventure, player: Player, chest: Thing, item: ItemId, most: number): number {
+  const some = Math.min(most, contents(chest)[item] ?? 0, roomOf(adventure, player, item));
+  if (some < 1) return 0;
+  adventure.give(player, { [item]: some });
+  giveSeasons(adventure, player, chest, { [item]: some });
+  lessIn(adventure, chest, item, some);
+  return some;
 }
 
 /** Which chest each person has open, by their id. Not saved: a chest is shut unless someone is at it. */
@@ -205,7 +225,7 @@ export const storage: Feature = {
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
       if (!fits.length) { if (stored(chest)) adventure.say(player, FULL); return; }
-      for (const [item, most] of fits) { const some = takeOut(adventure, chest, item, Math.min(most, roomOf(adventure, player, item))); if (some > 0) adventure.give(player, { [item]: some }); }
+      for (const [item, most] of fits) fetch(adventure, player, chest, item, most);
       return;
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;
@@ -214,8 +234,7 @@ export const storage: Feature = {
       if (!canStore(put)) { adventure.say(player, 'Patches stay in your Patchwork. You can drop one there for a friend.'); return; }
       store(adventure, player, chest, { [put]: count }, from);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
-      const some = takeOut(adventure, chest, take, Math.min(count, roomOf(adventure, player, take)));
-      if (some > 0) adventure.give(player, { [take]: some });
+      const some = fetch(adventure, player, chest, take, count);
       if (some > 0 && bag === true) staysInBag(adventure, player, take);
     }
   },

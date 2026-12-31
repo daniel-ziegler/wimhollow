@@ -9,7 +9,7 @@ import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
 import { freeAt, heal, healthOf, isDown, SAVES } from './combat';
-import { spiceOn, useSpice } from './cooking';
+import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';

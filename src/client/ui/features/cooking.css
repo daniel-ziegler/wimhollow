@@ -318,3 +318,11 @@
 #hud #cook .salt button:disabled { background: #cdbfa8; color: #75697a; opacity: .7; }
 #cook.cooks .salt { opacity: .55; pointer-events: none; }
 @media (max-height: 520px) { #cook .salt { gap: .25rem; font-size: .9rem; } #cook .salt img { width: 1.5rem; height: 1.5rem; } #hud #cook .salt button { width: 1.6rem; height: 1.6rem; } }
+/* ---- what the ghost of a cook does here ---- */
+#cook .ghost { margin: 0; max-width: 34em; padding: 0 1rem; text-align: center; font: 700 max(20 * var(--p), .88rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); text-wrap: balance; }
+#cook .ghost[hidden] { display: none; }
+/* ---- an exquisite dish: as a delicious one, but violet ---- */
+:is(#cooked, #chopped).exquisite { border-color: #6a3fb0; background: linear-gradient(#eadcff, var(--paper) 60%); box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 7px #b98cff, 0 0 4.5rem 1.2rem rgb(185 140 255 / .95); }
+:is(#cooked, #chopped).exquisite .new { background: #d9c0ff; }
+:is(#cooked, #chopped).exquisite .hero::before { background: repeating-conic-gradient(rgb(160 105 240 / .5) 0 12deg, transparent 12deg 30deg); }
+.dish-shine.finest { background: radial-gradient(circle at 78% 22%, #fff 0 7%, rgb(185 140 255 / 1) 12%, transparent 30%), radial-gradient(circle at 20% 72%, #fff 0 5%, rgb(185 140 255 / 1) 9%, transparent 22%); box-shadow: inset 0 0 .5rem .15rem #a873f5, 0 0 .5rem .1rem rgb(185 140 255 / .8); }

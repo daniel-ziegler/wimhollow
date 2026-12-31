@@ -17,7 +17,7 @@ import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
 import { farToUse, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import { INTRO_KEEPS, KNOWN } from './teaches';
-import type { Player, World } from './world';
+import type { Named, Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
 /** Everything about the adventure that outlasts a restart. */
@@ -117,7 +117,7 @@ export class Adventure {
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
-  key(player: Player) { return nameKey(player.name); }
+  key(player: Named) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
   /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
