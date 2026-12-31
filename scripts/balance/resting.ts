@@ -6,7 +6,9 @@ import { HERO } from '../../src/rules/features/combat';
 export const WAYS = ['trail', 'slow', 'berries'] as const;
 export type Way = (typeof WAYS)[number];
 export const WAY = (process.env.REST ?? 'berries') as Way;
-const { much, each, times } = FOODS.starberry.heals!, WAIT = HERO.rest / 1000, REST = HERO.heals / (HERO.heal / 1000), SLOW = REST / HERO.slower;
+/** Seconds after the last blow until resting heals. */
+export const WAIT = HERO.rest / 1000;
+const { much, each, times } = FOODS.starberry.heals!, REST = HERO.heals / (HERO.heal / 1000), SLOW = REST / HERO.slower;
 /** One berry at a time: so many seconds to eat it and until it has worked, and what it gives in health. */
 const BERRY = { takes: EATS.takes / 1000, works: each * times / 1000, gives: much * times * CALM_HEALS };
 /** Parts of all their health in a second. most: how much that is. */
@@ -18,4 +20,4 @@ export const rested = (health: number, seconds: number, most: number = FIRST_HEA
 /** How many berries that took. */
 export const berriesFor = (before: number, after: number, most: number, way = WAY) => (way === 'berries' ? Math.max(0, after - before) * (1 - SLOW / speed(way, most)) * most / BERRY.gives : 0);
 /** For scripts whose worlds have no first trail but stand for the game after it: rest is as slow there too, unless REST=trail. Nobody eats in them. */
-export function restAsLater() { if (WAY !== 'trail') (HERO as { heals: number }).heals = REST / HERO.slower; }
+export function restAsLater() { if (WAY !== 'trail') (HERO as { heal: number }).heal *= HERO.slower; }

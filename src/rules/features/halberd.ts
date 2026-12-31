@@ -13,7 +13,7 @@ import { pullOf } from './gather';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { wrap, type Imp } from './imps';
-import { kindOf } from './kinds';
+import { comesAlong, kindOf } from './kinds';
 import { endOf } from './kinds/thrown';
 import { passes } from './twirl';
 
@@ -82,7 +82,7 @@ export const halberd: Feature = {
       const all = cleave(adventure, player, reach, (other, way) => {
         if (other === who || met.has(other) || met.size >= most || !passes(way - dir, was, is)) return null;
         met.add(other);
-        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, kindOf(other).power?.pushed) : null;
+        const pulls = 'kind' in other ? pullOf(player, dir, Math.hypot(to.x - player.x, to.z - player.z), other, comesAlong(other)) : null;
         return { damage: damage * power, stagger, push, ...(pulls && { pulls }) };
       });
       for (const struck of all) for (const heard of STRUCK) heard(adventure, { ...struck, move: 0 });

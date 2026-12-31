@@ -43,7 +43,7 @@ class CookScene implements Scene {
         figure.group.position.set(at.x, y, at.z);
         figure.frame(now, answer ? { right: answer.right, ms } : null);
         for (let i = 0; i < (glad ? 12 : 5); i++) { const t = (s * (glad ? 0.7 : 0.33) + i * 0.29) % 1, a = i * 2.1; steam.push(put(pot.x + Math.sin(a) * 0.2 + 0.1 * Math.sin(t * 5 + i), y + POT.soup + 0.15 + t * (glad ? 1.5 : 0.95), pot.z + Math.cos(a) * 0.2, (glad ? 0.11 : 0.075) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4))); }
-        burns = underPot(pot.x, y + 0.03, pot.z, 0.42, 0.42, 1.3, 0.57, 0.5);
+        burns = underPot(pot.x, y + 0.03, pot.z, 0.42, 0.57, 0.5);
         this.lamps = [{ x: pot.x, y: 0.7, z: pot.z, wide: 3.4, color: LAMPLIGHT.gold }];
       }
       const since = smellSince(game);

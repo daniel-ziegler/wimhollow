@@ -1,5 +1,5 @@
 // The Emberwood Greatbow, for lining enemies up: every arrow goes through everybody, as far as anyone sees, and hits harder with each one it has gone through. Trees and rocks don't stop it, only walls, shut doors and cliffs.
-// Its right click looses a straight arrow, and a moment later roots shoot up along its way, drag everyone beside it onto that line, and hold their feet for a second, for the arrows after it. Bosses are only hurt.
+// Its right click looses a straight arrow, and a moment later roots shoot up along its way, drag everyone beside it onto that line, and hold their feet for a second, for the arrows after it. Large ones hardly come along, and bosses are only hurt.
 // Its arrows are in bow.ts, and what each of its shots does is in WEAPONS (combat.ts).
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
@@ -9,6 +9,7 @@ import { aimedBy, aimsAnew, besideWay, drag, loose, might, type Arrow } from './
 import { isDown, root, rootedFor, special, WEAPONS } from './combat';
 import type { Feature } from './feature';
 import { DRAG } from './imps';
+import { comesAlong } from './kinds';
 
 /** wide: how far to each side of the arrow's way the roots reach, in tiles. after: how long after the arrow leaves they get hold of everyone, and drags: how much later they pull, in milliseconds. holds: how long they hold on to whoever they pulled there, in milliseconds. */
 export const ROOTS = { wide: 2.6, after: 260, drags: 90, holds: 1000 };
@@ -52,7 +53,7 @@ export const greatbow: Feature = {
       }
       for (const who of w.has) {
         const off = (who.x - x) * Math.cos(dir) - (who.z - z) * Math.sin(dir);
-        drag(adventure, w.arrow, who, { way: dir - Math.sign(off) * Math.PI / 2, tiles: Math.abs(off) });
+        drag(adventure, w.arrow, who, { way: dir - Math.sign(off) * Math.PI / 2, tiles: Math.abs(off) * ('kind' in who ? Math.min(1, comesAlong(who)) : 1) });
         if ('kind' in who) root(adventure, who, DRAG.ms, rootedFor(who, ROOTS.holds));
       }
     }

@@ -162,7 +162,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'slow': return `slows ${who} and their attacks by ${pct(does.part)}${per}`;
     case 'push': return `pushes ${who} away`;
     case 'toss': return `throws ${who} over your head, and the fall behind you deals ${n(round(does.much))} damage to them`;
-    case 'hooks': return `hooks ${who} and swings it once around you`;
+    case 'hooks': return `hooks ${who} and swings it once around you, unless it is large`;
     case 'fetches': return `pulls ${who} back to you`;
     case 'pull': return `pulls ${who} together in front of you`;
     case 'mark': return `marks ${who}`;

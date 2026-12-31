@@ -158,6 +158,17 @@ void main() {
   if (holed(vAt) > 0.) discard;
 #endif
   o = vec4(screen(inMist(stepped(normalize(vNormal)), mistOn(vAt))), 1.); }`, extra);
+/** In seconds, for `inkDream`. */
+export const DREAM_TIME = { value: 0 };
+/** Dark wood with light that flows up through it in thin veins, from teal over blue and violet to pink. What is pale of it, such as strings, is all light. Its shape is in the units of a held item, `size` tiles each. */
+export const inkDream = (size: number, extra?: THREE.ShaderMaterialParameters) => make(FILL.replace('out vec3 vColor', 'out vec3 vIn, vColor').replace('vColor = color;', 'vIn = position; vColor = color;'), /* glsl */`in vec3 vIn; uniform float uTime; ${STEPS}
+vec3 hue(float h) { h = fract(h)*4.; vec3 a = vec3(.05, .75, .72), b = vec3(.13, .36, 1.), c = vec3(.46, .2, 1.), d = vec3(1., .28, .72); return h < 1. ? mix(a, b, h) : h < 2. ? mix(b, c, h - 1.) : h < 3. ? mix(c, d, h - 2.) : mix(d, a, h - 3.); }
+void main() { vec3 p = vIn*${size.toFixed(4)}; float pale = smoothstep(.42, .55, vColor.g), w = cuts(p*vec3(5., 2.6, 5.) + vec3(40., 40. - uTime*.35, 40.)), off = abs(w - .5);
+  // Broad color that flows up the wood, lit like everything else at its edges, and one bright vein that wanders through it.
+  vec3 light = hue(p.y*.62 - uTime*.13 + w*.3), n = normalize(vNormal); float turned = .5 + .5*smoothstep(-.1, .1, dot(n, uToSun));
+  vec3 c = stepped(n)*.45 + light*mix(.16, .62, smoothstep(.34, .6, w))*turned; c = mix(c, mix(light, vec3(1.), .6), 1. - smoothstep(.035, .06, off));
+  c = mix(c, mix(light, vec3(1.), .55 + .25*sin(uTime*2.6 - p.y*7. + p.x*20.)), pale);
+  o = vec4(screen(c), 1.); }`, { ...extra, uniforms: { ...INK_VALUES, uTime: DREAM_TIME } });
 /** For gems and flames: as bright in the shade as in the sun. */
 export const inkGlow = (extra?: THREE.ShaderMaterialParameters) => make(FILL, /* glsl */`in vec3 vColor, vNormal; in float vSun; ${SOFT}
 void main() { float d = dot(normalize(vNormal), uToSun); if (vDeep.r > 0.) { o = vec4(screen(toned(max(d, d*.4))), 1.); return; } o = vec4(screen(vColor*(.8 + .25*step(.0, d) + .3*step(.55, d)) + .07*step(.55, d)), 1.); }`, extra);

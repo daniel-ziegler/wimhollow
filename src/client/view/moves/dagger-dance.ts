@@ -1,4 +1,4 @@
-// How somebody fights with a short blade in each hand: low, quick, and one hand always follows the other. The hands cut in turn, level and then rising, both blades go around with the whole body, and a stab with one hand and then the other ends it. The right click pushes a figure of them out with both arms. Pressed again, they come out of nowhere where it stands, in two turns the other way around, the first low and the second rising.
+// How somebody fights with a short blade in each hand: low, quick, and one hand always follows the other. The hands cut in turn, one cut by itself and then three at once, both blades go around twice with the whole body, and that turn runs out into drawing both fists back for the stab that ends it. The right click pushes a figure of them out with both arms. Pressed again, they come out of nowhere where it stands, in two turns the other way around, the first low and the second rising.
 // Every part of the body and of both arms has a few places that it goes through (KEYS), and one curve through them, which goes on from wherever the swing before left it and as fast. So nothing stops between two cuts.
 // Less than 0 is the side of the sword arm, here the first hand. The other hand has numbers of its own, beside those that every weapon has (`Body` in body.ts).
 import { bodyOf, heldOf, PARTS, still, type Body } from './body';
@@ -59,14 +59,15 @@ const COILED: Partial<Both> = { ...BEFORE[4]![0]![1], spin: -0.5, twist: -1.05, 
 const WHIRLS: Partial<Both> = { twist: 0, lean: 0.12, bend: 0.12, drop: 4.4, z: 0.4, armYaw: -1.4, armElev: 0.02, far: 1.72, yaw: -1.5, elev: 0, freeYaw: 1.4, freeElev: -0.06, freeFar: 1.72, oYaw: 1.4, oElev: -0.03, headYaw: 0.4, lx: -1.4, rx: 1.4 };
 /** What each move goes through, at which milliseconds. The times fit `time` and `contact` in rules/features/dagger-rounds.ts. */
 const KEYS: readonly (readonly Key[])[] = [
-  CUTS[0]!, hung(CUTS[1]!, 280, { drop: 3.2, z: 1.2 }), CUTS[2]!, hung(CUTS[3]!, 270, { drop: 4.8, z: 0.4 }),
-  // A coil, and out of it twice around without slowing down.
-  [[95, COILED], [150, { ...WHIRLS, spin: 1.1, lz: 2, rz: -2 }], [210, { ...WHIRLS, spin: 3.6, hop: 1.4, lz: -2, rz: 2 }], [300, { ...WHIRLS, spin: 7.2, hop: 2, lz: 2, rz: -2 }]],
-  // It ends at once, low, with both fists already on the way back.
-  [[45, { ...WHIRLS, spin: 9.1, hop: 1.4 }], [110, { ...WHIRLS, spin: 11.6, hop: 0.4, lz: -2, rz: 2 }], [148, { ...WHIRLS, spin: TURN * 2, hop: 0, drop: 5.6, headYaw: 0 }], [200, { spin: TURN * 2, ...DRAWN, armYaw: -1.75, freeYaw: 1.75, yaw: -0.6, oYaw: 0.6 }]],
-  // Both fists sink back a little further, and then the first goes, with the other right behind it.
-  [[120, { spin: 0, ...DRAWN, z: -3.2, drop: 5.4 }], [180, { ...DRAWN, z: -3, drop: 5.6, armYaw: -2, freeYaw: 2 }], [226, { ...THRUST, twist: 0.4, z: 3.4, freeYaw: 1.2, freeElev: -0.25, freeFar: 1.2, oYaw: 0.1 }], [245, { ...THRUST, twist: 0.2, z: 4, freeYaw: 0.7, freeElev: -0.15, freeFar: 1.45, oYaw: 0.05 }]],
-  [[28, { ...THRUST, z: 5, lean: 0.42, armYaw: -0.14, far: 1.7, yaw: 0.08, freeYaw: 0.06, freeFar: 1.8, oYaw: -0.05 }], [190, { ...THRUST, z: 5.2, lean: 0.42, armYaw: -0.14, far: 1.62, yaw: 0.12, freeYaw: 0.08, freeFar: 1.72, oYaw: -0.08 }], [340, { twist: -0.05, z: 2.4, drop: 4.4, lean: 0.28, armYaw: -0.7, far: 1.3, yaw: -0.9, elev: 0.1, freeYaw: 0.7, freeFar: 1.3, oYaw: 0.9, oElev: 0.1, lz: -3.6, rz: 4 }]],
+  // One, and a breath with the blades hanging in the air. Then three without a rest.
+  hung(CUTS[0]!, 270, { drop: 3.2, z: 1.2 }), CUTS[1]!, CUTS[2]!, hung(CUTS[3]!, 215, { drop: 4.8, z: 0.4 }),
+  // A coil, and around so that the second blade is right in front when it hits. There it bites: the body leans into it and drags it through.
+  [[95, COILED], [150, { ...WHIRLS, spin: 1.2, lz: 2, rz: -2 }], [210, { ...WHIRLS, spin: 4.75, lean: 0.3, drop: 5.6, z: 1.6, freeFar: 1.8, headYaw: 0.1, lz: -3, rz: 3 }], [300, { ...WHIRLS, spin: 7.2, hop: 1.6, lz: 2, rz: -2 }]],
+  // Once more, faster and lower, with the same blade in front again. What is left of the turn already pulls both fists back.
+  [[50, { ...WHIRLS, spin: 8.3, hop: 1, drop: 4.8 }], [110, { ...WHIRLS, spin: 11.05, hop: 0, lean: 0.36, drop: 6.4, z: 2, freeFar: 1.85, headYaw: 0.1, lz: -3.4, rz: 3.4 }], [155, { ...WHIRLS, spin: 11.75, drop: 6.2, lean: 0.24, z: 0.6, headYaw: 0 }], [215, { ...DRAWN, spin: 12.2, twist: -0.3, drop: 5.6, armYaw: -1.7, freeYaw: 1.75, yaw: -0.8, oYaw: 0.8 }]],
+  // The turn runs out in the hips while both fists go all the way back, and out of that the first stab goes, with the other right behind it.
+  [[90, { ...DRAWN, spin: 0.1, z: -2.6, drop: 5.6 }], [190, { ...DRAWN, spin: 0.26, z: -3.6, drop: 6.2, armYaw: -2.05, freeYaw: 2.05 }], [264, { ...DRAWN, spin: 0.24, z: -4, drop: 6.4, armYaw: -2.12, freeYaw: 2.12 }], [312, { ...THRUST, spin: 0, twist: 0.3, z: 3.6, freeYaw: 0.9, freeElev: -0.2, freeFar: 1.35, oYaw: 0.08 }], [330, { ...THRUST, spin: 0, twist: 0.18, z: 4.4, freeYaw: 0.5, freeElev: -0.12, freeFar: 1.55, oYaw: 0.04 }]],
+  [[20, { ...THRUST, z: 5, lean: 0.42, armYaw: -0.14, far: 1.7, yaw: 0.08, freeYaw: 0.06, freeFar: 1.8, oYaw: -0.05 }], [190, { ...THRUST, z: 5.2, lean: 0.42, armYaw: -0.14, far: 1.62, yaw: 0.12, freeYaw: 0.08, freeFar: 1.72, oYaw: -0.08 }], [340, { twist: -0.05, z: 2.4, drop: 4.4, lean: 0.28, armYaw: -0.7, far: 1.3, yaw: -0.9, elev: 0.1, freeYaw: 0.7, freeFar: 1.3, oYaw: 0.9, oElev: 0.1, lz: -3.6, rz: 4 }]],
   // The figure goes out of them: both blades crossed before the chest, and both arms flung open after it.
   [[34, { twist: 0, lean: 0.05, bend: 0.25, drop: 4.8, z: -1.6, armYaw: 0.5, armElev: -0.05, far: 0.95, yaw: 0.9, elev: 0.5, freeYaw: -0.5, freeElev: -0.05, freeFar: 0.95, oYaw: -0.9, oElev: 0.5 }], [80, { twist: 0, lean: 0.34, bend: 0.1, drop: 5, z: 3.4, headLean: -0.3, armYaw: -0.75, armElev: 0, far: 1.65, yaw: -0.9, elev: 0.05, freeYaw: 0.75, freeElev: 0, freeFar: 1.65, oYaw: 0.9, oElev: 0.05, lz: -4, rz: 4.6 }], [170, { lean: 0.28, z: 3, armYaw: -1, far: 1.5, yaw: -1.3, freeYaw: 1, freeFar: 1.5, oYaw: 1.3 }]],
   // Out of the dark, twice around the other way, in one go.
@@ -96,13 +97,15 @@ interface Round {
   cuts: readonly (readonly [from: number, to: number])[];
   /** How long each goes on, how long the end of it is held, and how much weight it has. */
   rests: readonly number[]; holds: readonly number[]; oomph: readonly number[];
+  /** Those that go deep into whoever they hit: the two turns of the combo. */
+  digs: readonly number[];
   /** So much of the body's turning and bowing the head takes back, beside what every head does (moves/head.ts). */
   calm: number;
   /** The most that a turn takes over from the one before, in radians for each millisecond. */
   carries: number;
 }
 /** How it goes. Moves are counted as in dagger-rounds.ts: the combo, the figure, and the two turns. */
-export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [100, 300], [0, 150], [184, 226], [0, 28], [40, 80], [120, 290], [0, 145]], rests: [160, 340, 180, 300, 320, 220, 250, 390, 260, 300, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.05, 1.15, 1.05, 1.2, 1.35, 1.5, 1.3, 2, 1.1, 1.35, 1.6], calm: 0.6, carries: 0.06 };
+export const DANCE: Round = { keys: KEYS, trails: ['first', 'other', 'first', 'other', 'both', 'both', null, null, null, 'both', 'both'], cuts: [[58, 114], [58, 114], [58, 114], [58, 114], [110, 300], [0, 155], [270, 314], [0, 20], [40, 80], [120, 290], [0, 145]], rests: [340, 150, 150, 260, 320, 235, 345, 390, 260, 300, 340], holds: [0, 0, 0, 0, 0, 0, 0, 70, 20, 0, 50], oomph: [1.1, 1.05, 1.05, 1.15, 1.8, 2.2, 1.3, 2, 1.1, 1.35, 1.6], digs: [4, 5], calm: 0.6, carries: 0.06 };
 /** How they wait between two swings. */
 export const DAGGERS_READY = made(GUARD);
 /** One move, from how they stood and as fast as each part went. */
@@ -112,7 +115,7 @@ export function daggerMoves(move: number, was: Moment, before: { moves: (ms: num
   for (const p of ALL) {
     const own = keys.flatMap(([ms, at]) => (at[p] === undefined ? [] : [[Math.max(12, ms - (SOONER[p] ?? 0)), at[p]] as const])), first = own[0]?.[1] ?? GUARD[p];
     // The short way there, and never a turn more than that.
-    const start = ROUND.has(p) ? from[p] + Math.round((first - from[p]) / TURN) * TURN : from[p], rests = p === 'spin' ? (move === 4 ? TURN * 2 : move === 9 ? -TURN : own.at(-1)?.[1] ?? 0) : GUARD[p]; // whoever stops after half of the turn still goes all the way around
+    const start = ROUND.has(p) ? from[p] + Math.round((first - from[p]) / TURN) * TURN : from[p], rests = p === 'spin' ? (move === 4 || move === 5 ? TURN * 2 : move === 9 ? -TURN : own.at(-1)?.[1] ?? 0) : GUARD[p]; // whoever stops after half of the turn still goes all the way around
     // What has no place in this move goes on toward where it waits, slowly.
     const cap = ROUND.has(p) ? carries : p === 'drop' || p === 'lz' || p === 'rz' || p === 'z' ? 0.06 : 0.02, sped = a && b ? Math.max(-cap, Math.min(cap, (b[p] - a[p]) / 6)) : 0;
     parts[p] = through([[0, start], ...own, [Math.max(end, own.at(-1)?.[0] ?? 0) + BACK, rests]], sped);

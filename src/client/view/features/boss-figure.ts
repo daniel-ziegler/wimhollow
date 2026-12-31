@@ -81,6 +81,8 @@ export abstract class BossFigure {
     to.add(all);
     return all;
   }
+  /** A part of see-through light. The caller adds its paint, see spirit-light.ts. */
+  protected addClear(to: THREE.Object3D, shape: THREE.BufferGeometry) { this.light.add(to, shape, true); }
   /** Draws all of its parts at once. Call it when they are all there. */
   fuse() { fuse(this.group); return this; }
   /** Without any red: asleep, or beaten. */
@@ -89,6 +91,8 @@ export abstract class BossFigure {
   hurt(strong: number, bright: number, /** Not for the blows of others, see others.ts. */ jolts = true) { if (jolts) this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
   shine(ms: number) { this.light.shine(ms); }
+  /** How white the last blow still makes it, for what has a paint of its own. */
+  protected get white() { return this.light.white; }
   /** What elements leave on it. */
   wears(what: Wears | undefined, now: number) { this.light.worn.frame(what, this.group.rotation.y, now); }
   pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>) {
