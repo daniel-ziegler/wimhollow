@@ -10,11 +10,11 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 1200, /** How much she takes until she is stunned, for each person. */ stagger: 200, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.2, two: 0.5, three: 0.8, wider: 1.15, size: 1.25 };
+export const LAST = { on: false, from: 1, health: 1200, /** How much she takes until she is stunned, for each person. */ stagger: 200, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.2, two: 0.5, three: 0.8, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
-export const SHADOWS = { every: 5, more: 1, most: 6, health: 60, fades: 40 };
+export const SHADOWS = { every: 2.5, more: 3, most: 8, health: 40, fades: 40 };
 /** What her own shadow does comes so much later than what she did, in seconds. */
 export const TWIN = { after: 1, /** She and it turn around a spot at least this far from her, or they would stand in each other. */ near: 3.4, hurts: LIGHT * 1.4 };
 /** One cut after another across the whole glade, each through somebody and turned by `turns` from the one before. first, every: when they land, in seconds. shows: how long each one shows before. */
@@ -49,9 +49,9 @@ export class LastSeamantis extends Seamantis {
   /** Around this spot her shadow stands, across from her. */
   private around: Spot | null = null;
   private ring: Ring | null = null;
-  private extra = 0; private sinceShade = 0; private crossed = 0;
+  private attacks = 0; private extra = 0; private sinceShade = 0; private crossed = 0;
 
-  protected override wakes() { super.wakes(); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.sinceShade = 0; }
+  protected override wakes() { super.wakes(); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.sinceShade = 0; this.attacks = 0; }
   private get haste() { return this.stunned || CALM.has(this.act) ? 1 : LAST.hastes[this.stage - 1]!; }
   /** She lives through more steps than everybody else. */
   override tick() {
@@ -64,8 +64,14 @@ export class LastSeamantis extends Seamantis {
   protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * LAST.hurts * this.forFew * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))), from, push); }
   private get forFew() { return this.crowd >= 4 ? 1 : this.crowd === 3 ? LAST.three : this.crowd === 2 ? LAST.two : LAST.alone; }
   protected override get chases() { return super.chases && this.stage < 3; }
-  protected override done(spent?: number) { super.done(spent); if (this.stage === 3) this.rest *= 0.25; }
-  protected override rested() { super.rested(); if (this.stage === 3) this.rest = steps(0.1); }
+  protected override done(spent?: number) { if (spent !== 0 && this.runs()) return; super.done(spent); if (this.stage === 3) this.rest *= 0.25; }
+  protected override rested() { if (this.runs()) return; super.rested(); if (this.stage === 3) this.rest = steps(0.1); }
+  /** In stage 3 there is no long chase, only a few swings between some of her attacks. */
+  private runs() {
+    if (this.stage < 3 || !super.chases || ++this.attacks % LAST.between) return false;
+    this.rest = 0; this.chasing = steps(LAST.runs); this.begin('chase');
+    return true;
+  }
   protected override get untouched() { return this.act === 'sewn'; }
   /** In the time of everybody else. */
   override get dangers() { const { haste } = this; return super.dangers.map(d => ({ ...d, since: d.since / haste, left: d.left / haste })); }

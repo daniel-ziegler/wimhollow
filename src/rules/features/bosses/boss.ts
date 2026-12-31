@@ -214,7 +214,7 @@ export abstract class Boss {
   /** Whether it runs after people between its attacks, see CHASE. */
   protected get chases(): boolean { return this.harder && CHASE.on; }
   /** For how many more steps it runs after someone now. */
-  private chasing = 0;
+  protected chasing = 0;
   /** Whether a button of the lab waits for its next attack. */
   protected get hurried(): boolean { return false; }
   /** The attack is over, and it goes after someone or pauses. */
