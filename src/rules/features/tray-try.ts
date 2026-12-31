@@ -5,11 +5,18 @@ import type { Player } from '../world';
 import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
-export function tryTray(adventure: Adventure, player: Player) {
+/** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
+export function tryTray(adventure: Adventure, player: Player, byWall = false) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
-  tryCottage(adventure, player);
+  const home = tryCottage(adventure, player);
+  if (home && byWall) tryRow(adventure, player, home);
+}
+function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
+  for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
+  for (const [i, cut] of ['', 'arched', '', 'arch', 'lattice', 'cottage', 'round', 'archglass', 'arched'].entries()) adventure.add(cut === 'arch' || cut === 'archglass' ? 'door' : 'wall', x - 4 + i, z + 5.5, { style: 'thatch', turn: 0, ...(cut && { cut, ...(!cut.startsWith('arch') || cut === 'arched' ? { pane: true } : {}) }) });
+  adventure.moveTo(player, x - 3.5, z + 8);
 }
 function tryStone(adventure: Adventure, at: { x: number; z: number }) {
   const { x, z } = at, style = 'stone';
@@ -32,7 +39,7 @@ function tryStone(adventure: Adventure, at: { x: number; z: number }) {
 /** Everything that the thatched cottage of the concept art needs. */
 function tryCottage(adventure: Adventure, player: Player) {
   const at = [[9, 0], [8, -3], [9, 4], [10, 7], [11, -6], [0, 10], [-10, 5], [-11, -3]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 5));
-  if (!at) return;
+  if (!at) return null;
   const { x, z } = at, style = 'thatch', wall = (px: number, pz: number, turn: number, cut?: string) => adventure.add('wall', x + px, z + pz, { style, turn, ...(cut && { pane: true, cut }) });
   for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
   for (let i = -2; i <= 2; i++) {
@@ -43,4 +50,5 @@ function tryCottage(adventure: Adventure, player: Player) {
   for (let j = -2; j <= 1; j++) for (const side of [-2.5, 2.5]) wall(side, j, 1, j === 0 ? 'arched' : undefined);
   for (const i of [-1, 1]) { const box = hungOn(adventure.land, 'oak_flowerbox', { x: x + i, z: z + 1.6 }, 0); if (box) adventure.add('furniture', box.x, box.z, { piece: box.piece, way: box.way, on: 0 }); }
   for (const [px, pz, piece] of [[-0.75, 1.95, 'oak_pot'], [0.75, 1.95, 'cream_pot'], [2.1, 2, 'birch_trough'], [-2.2, 2, 'oak_barrel'], [2.95, 1.2, 'sage_shrub']] as const satisfies readonly (readonly [number, number, PieceId])[]) adventure.add('furniture', x + px, z + pz, { piece, way: 0, on: 0 });
+  return at;
 }
