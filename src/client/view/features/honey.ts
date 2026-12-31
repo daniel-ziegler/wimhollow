@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { HONEY, type HoneyNews } from '../../../rules/features/honey';
 import type { Game } from '../../game';
 import { legible } from '../../legible';
+import { bridgeHigh, layFlat } from '../decks';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -16,7 +17,9 @@ const FROM = 1.1, CLIMBS = 1.6, SPREADS = 0.22, DRIES = 0.7;
 interface Fling { throw: Throw; size: number; mark: ReturnType<typeof landMark> }
 /** The mark where a deep puddle will come up. */
 interface Brew { size: number; age: number; takes: number; mark: ReturnType<typeof landMark> }
-interface Puddle { group: THREE.Group; age: number; left: number; wide: number }
+interface Puddle { group: THREE.Group; age: number; left: number; wide: number; /** How much of its width there is room for: on a bridge less than on the ground. */ fits: number }
+/** How far to each side of its middle a bridge has room for honey, in tiles. */
+const ON_BRIDGE = 0.86;
 interface Drip { x: number; y: number; z: number; dx: number; dy: number; dz: number; age: number; size: number }
 
 /** A flat blot with round lobes. Its edge stays close to the circle that slows people. */
@@ -55,10 +58,10 @@ function live(game: Game): Scene {
         const whole = new THREE.Group();
         [[m.deep ? deepEdge : edge, line], [rim, dark], [top, gold], [shine, pale], [fleck, pale]].forEach(([shape, paint], i) => lay(whole, shape as THREE.BufferGeometry, paint as THREE.Material, i - 12));
         // Turned a little differently each time.
-        whole.position.set(m.x, 0.04, m.z); whole.rotation.y = Math.sin(m.id * 2.4) * 0.6; group.add(whole);
-        puddles.set(m.id, { group: whole, age: m.splat ? 0 : SPREADS, left: m.left / 1000, wide: m.radius / r });
+        const along = layFlat(whole, m.x, m.z, 0.04, Math.sin(m.id * 2.4) * 0.6), floor = bridgeHigh(m.x, m.z); if (along !== null) layFlat(whole, m.x, m.z, 0.04, along); group.add(whole);
+        puddles.set(m.id, { group: whole, age: m.splat ? 0 : SPREADS, left: m.left / 1000, wide: m.radius / r, fits: along === null ? 1 : Math.min(1, ON_BRIDGE / m.radius) });
         const many = m.deep ? 22 : 12;
-        if (m.splat) for (let i = 0; i < many; i++) { const a = (i / many) * Math.PI * 2 + Math.random() * 0.4, v = (m.deep ? 2.2 : 1.4) + Math.random() * 1.6; drips.push({ x: m.x, y: 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 2, dz: Math.cos(a) * v, age: 0, size: 0.7 + Math.random() * 0.8 }); }
+        if (m.splat) for (let i = 0; i < many; i++) { const a = (i / many) * Math.PI * 2 + Math.random() * 0.4, v = (m.deep ? 2.2 : 1.4) + Math.random() * 1.6; drips.push({ x: m.x, y: floor + 0.15, z: m.z, dx: Math.sin(a) * v, dy: 2 + Math.random() * 2, dz: Math.cos(a) * v, age: 0, size: 0.7 + Math.random() * 0.8 }); }
       } else if (m.t === 'dry') { land(m.id); lift(m.id); }
     },
     frame(_now, elapsed) {
@@ -83,12 +86,12 @@ function live(game: Game): Scene {
         p.age += seconds; p.left -= seconds;
         if (p.left < -1) { lift(id); continue; }
         const q = Math.min(1, p.age / SPREADS), size = (1 - (1 - q) ** 3) * Math.max(0.001, Math.min(1, p.left / DRIES));
-        p.group.scale.set(size * p.wide, 1, size * p.wide);
+        p.group.scale.set(size * p.wide, 1, size * p.wide * p.fits);
       }
       for (let i = drips.length - 1; i >= 0; i--) {
         const d = drips[i]!;
         d.age += seconds; d.dy -= 11 * seconds; d.x += d.dx * seconds; d.y += d.dy * seconds; d.z += d.dz * seconds;
-        if (d.y < 0 || d.age > 1) drips.splice(i, 1);
+        if (d.y < bridgeHigh(d.x, d.z) || d.age > 1) drips.splice(i, 1);
       }
       drops.place(drips.map(d => matrix(d.x, d.y, d.z, 0, 0, d.size)));
     },

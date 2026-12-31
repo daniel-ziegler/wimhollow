@@ -17,3 +17,5 @@ export function deckAt(decks: readonly Deck[] | undefined, x: number, z: number)
   }
   return most;
 }
+/** How far past its ends and its sides a bridge changes where people can stand, in tiles: as far as the land was made dry for it. */
+export const NEAR_DECK = { past: 2.4, aside: 2 } as const;
