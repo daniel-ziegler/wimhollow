@@ -13,7 +13,7 @@ import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-
 import { isSpared } from './chatting';
 import { COMBAT, endCombat, inCombat, tellCombat, threaten, watch } from './in-combat';
 import { harmIn } from './difficulty';
-import { dropsFor } from './drops';
+import { dropsFor, RARE_DROPS } from './drops';
 import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
@@ -411,6 +411,8 @@ class Fight {
     hero.armor = -1; hero.alone = false; hero.dashes = player.dashes; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player); tellCombat(this.adventure, player);
+    const lie = [...this.adventure.players.values()].filter(p => p !== player && this.hero(p).downUntil).map(p => p.id);
+    if (lie.length) this.adventure.news('combat', { lie }, player);
   }
 
   /** Tells what someone fights with, and what their board makes of it. */
@@ -859,9 +861,11 @@ class Fight {
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, ...(strong ? [STRONGHOLD.silk, STRONGHOLD.rare] as const : []))) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, ...(strong ? [STRONGHOLD.silk, STRONGHOLD.rare] as const : den?.rare ? [1, 0] as const : []))) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
       if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
     }
+    // A rare enemy has its rarer thing for sure.
+    if (den?.rare && !parts.length) for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) { const item = RARE_DROPS[den.rare]; adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
     // The last of a stronghold: the prize is for everyone who helped with any of them.
     if (den && strong && !den.left && !parts.length) {
       for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of prizeOf(strong)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }

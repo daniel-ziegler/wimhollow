@@ -19,6 +19,8 @@ import { westBy } from '../moved';
 import type { WorldMap } from '../map';
 import { mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
+import { densOf } from './combat';
+import type { RareKind } from './rares';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
@@ -36,6 +38,7 @@ import { openTrail } from './guide';
 import { hasRemembered, type MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
+import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
 import { outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
@@ -88,8 +91,12 @@ export interface Stage {
   readonly falls?: true;
   /** It begins on the way to this camp. Only on land that has it. */
   readonly camp?: IsleId;
+  /** It begins near this rare enemy. Only on land where that has homes. */
+  readonly rare?: RareKind;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
+  /** The city has been rebuilt already, so the story is over. */
+  readonly mended?: true;
   /** The cook in the Mushroom Hollow has taught them. */
   readonly cooks?: true;
   /** Has the light from the temple there, which clears the mist on the mountain. */
@@ -107,6 +114,9 @@ const atSign = (board: string) => (a: Adventure): Spot => besideSign(gardensOf(a
 const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ram: (a: Adventure) => a.land.map.ram!, boss: (a: Adventure) => a.land.map.boss! };
 
 const atCampOf = (id: IsleId) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
+
+/** Some way from where this rare enemy is now, so that people see it before it sees them. */
+const atRare = (kind: RareKind) => (a: Adventure): Spot => { const home = densOf(a).finish().rareHome(kind); return home ? below(home, 11) : CAMP; };
 
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
@@ -167,6 +177,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
   { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
+  { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
+  { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
@@ -191,6 +203,7 @@ export const STAGES: readonly Stage[] = [
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
+  { id: 'rare-prismhorn', name: 'The Prismhorn', about: 'A rare enemy. Break a half of its shell, or there will be another', rare: 'prismhorn', at: atRare('prismhorn'), level: 7, xp: 60 },
   {
     id: 'bellwether', name: 'The Tollstorm', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
@@ -199,10 +212,11 @@ export const STAGES: readonly Stage[] = [
   { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
+  { id: 'later', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!s.rare || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -306,6 +320,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
+    if (stage.mended) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);

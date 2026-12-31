@@ -24,7 +24,7 @@ import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { TOSS } from '../../rules/features/greatsword';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
-import { IMP_KIND_IDS, LAB_ONLY, plainOf as kindNow } from '../../rules/features/kinds';
+import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
@@ -212,10 +212,10 @@ export function sourcesOf(item: ItemId): Source[] {
   }
   if (item === 'pale_silk') all.push({ from: 'foes' }, { from: 'veterans' }, { from: 'silks' });
   if (item === 'blue_silk') all.push({ from: 'silks' }, { from: 'elites' });
-  if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' });
+  if (item === 'violet_silk') all.push({ from: 'silks' }, { from: 'bosses' }, { from: 'champions' }, { from: 'chests' });
   if (item === 'golden_silk') all.push({ from: 'silks' });
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id && !FARM_ONLY.includes(id)).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
-  for (const kind of IMP_KIND_IDS) if (!LAB_ONLY.has(kind)) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
+  for (const kind of IMP_KIND_IDS) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as (keyof typeof TROPHIES)[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
   // Two wild plants with the same fruit can stand in the same place.
   return all.filter((source, i) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i);

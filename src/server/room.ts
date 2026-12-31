@@ -70,11 +70,11 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Kept<Save>, private readonly now: () => number, private readonly wild?: Kept<WildSave>,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
-    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number; /** Only on the page where several people fight the camps together. */ together?: (world: World, adventure: Adventure, tell: (message: ServerMessage) => void) => Together }) {
+    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** Where it runs in the page, see AdventureHost. */ watch?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number; /** Only on the page where several people fight the camps together. */ together?: (world: World, adventure: Adventure, tell: (message: ServerMessage) => void) => Together }) {
     this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, moment: extra.moment, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
+      now, moment: extra.moment, watch: extra.watch, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
       cleared: chunks => this.shareCleared(chunks),
       felled: id => this.shareFelled(id),
       grown: ids => { for (const id of ids) this.wild?.regrow(id); this.sendAll({ t: 'grown', ids }); },

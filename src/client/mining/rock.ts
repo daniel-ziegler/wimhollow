@@ -40,15 +40,20 @@ export class RockKind {
   /** The rock with none, one or both of those gone. */
   readonly bodies: { solid: Batch; glow: Batch }[] = [];
   readonly shells: Shell[] = [];
-  readonly high: number;
+  high = 0;
   private readonly sides: [number, number, number][] = []; private readonly cellOf: number[] = [];
-  private readonly heart: THREE.Vector3;
+  private readonly heart = new THREE.Vector3();
 
-  constructor(readonly seed: number, readonly ore: Ore, size: readonly [number, number, number]) {
+  /** Makes one in small parts, because all of it at once stopped the picture for up to 0.1 seconds. */
+  static *slowly(seed: number, ore: Ore, size: readonly [number, number, number]): Generator<void, RockKind> { const kind = new RockKind(seed, ore); yield* kind.make(size); return kind; }
+  private constructor(readonly seed: number, readonly ore: Ore) {}
+  private *make(size: readonly [number, number, number]): Generator<void> {
+    const { seed } = this;
     const random = seeded(seed), shape = rockShape({ size, seed, turn: seed, chips: 7, ledges: 1, flat: 0.4 }, DETAIL), p = shape.getAttribute('position'), n = shape.getAttribute('normal'), index = shape.index!;
     for (let i = 0; i < p.count; i++) { this.at.push(new THREE.Vector3().fromBufferAttribute(p, i)); this.out.push(new THREE.Vector3().fromBufferAttribute(n, i)); }
     this.high = Math.max(...this.at.map(v => v.y));
-    this.heart = new THREE.Vector3(0, this.high * 0.36, 0);
+    this.heart.set(0, this.high * 0.36, 0);
+    yield;
     // The middles of the cells lie evenly around it, each a little off its place.
     const seeds = Array.from({ length: CELLS }, (_, i) => {
       const y = 0.96 - 1.12 * i / (CELLS - 1), a = i * 2.39996 + random() * 0.5, r = Math.sqrt(Math.max(0, 1 - y * y));
@@ -74,6 +79,7 @@ export class RockKind {
         }
       }
     }
+    yield;
     // The cells are cut out of small triangles, so their edges begin as little stairs. This straightens them.
     for (let round = 0; round < 3; round++) {
       const was = new Map([...this.beside.keys()].map(k => [k, this.at[k]!.clone()]));
@@ -84,8 +90,8 @@ export class RockKind {
     const one = front[1]!, two = front.slice(2).find(c => c.s.dot(one.s) < 0.55) ?? front[2]!;
     this.first.push(one.i, two.i);
     const tones = this.paint(random);
-    for (let gone = 0; gone <= this.first.length; gone++) this.bodies.push(this.body(this.first.slice(0, gone), tones, random));
-    for (let c = 0; c < CELLS; c++) if (this.cellOf.includes(c)) this.shells.push(this.shell(c, tones));
+    for (let gone = 0; gone <= this.first.length; gone++) { yield; this.bodies.push(this.body(this.first.slice(0, gone), tones, random)); }
+    for (let c = 0; c < CELLS; c++) if (this.cellOf.includes(c)) { yield; this.shells.push(this.shell(c, tones)); }
   }
   /** Every flat side has a tone of its own, and some moss grows on the top. */
   private paint(random: () => number) {

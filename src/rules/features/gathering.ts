@@ -210,7 +210,8 @@ export const gathering: Feature = {
   open(adventure) { clearExtraStones(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
-    if (laying.get(adventure)?.next().done) laying.delete(adventure);
+    const more = laying.get(adventure);
+    if (more && adventure.goOn(more).done) laying.delete(adventure);
     for (const thing of adventure.things.values())
       if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= returnsAt(adventure, thing) && mayReturn(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
     calmDown(adventure);
