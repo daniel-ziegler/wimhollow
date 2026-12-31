@@ -71,9 +71,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_SCREENS } } = await runnerImport<typeof import('./src/client/fresh-screens')>('./src/client/fresh-screens.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_SCREENS } } = await runnerImport<typeof import('./src/client/fresh-screens')>('./src/client/fresh-screens.ts'), { module: { FRESH_TONIGHT } } = await runnerImport<typeof import('./src/client/fresh-tonight')>('./src/client/fresh-tonight.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), screens: alpha ? [] : names(FRESH_SCREENS), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), screens: alpha ? [] : names(FRESH_SCREENS), tonight: alpha ? [] : names(FRESH_TONIGHT), merged }) });
   },
 };
 

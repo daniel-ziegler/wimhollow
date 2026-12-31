@@ -1,19 +1,20 @@
 // Everything there is to try on one page, and what this browser thinks of each: not tried, tried, answered, or changed since then. The box at the top left shows it (newer.ts).
 // Only the lines of client/fresh.ts or fresh-craft.ts are here, because each of them brings all it needs. What else was merged (scripts/merged.ts) has nothing but a title: "Next" onto one of those left people with the gear and enemies of the one before, so it is only told below the list (ALSO).
-import { IN_COMBAT, IN_SCREENS, REST, TRY } from '../address';
+import { IN_COMBAT, IN_SHORT, REST, TRY } from '../address';
 import { FRESH, tryFresh } from '../fresh';
 import { FIRST, FRESH_CAMPS } from '../fresh-camps';
 import { FRESH_CRAFT, tryCraft } from '../fresh-craft';
 import { FRESH_REST } from '../fresh-rest';
 import { FRESH_SCREENS } from '../fresh-screens';
+import { FRESH_TONIGHT } from '../fresh-tonight';
 import { doneTests, keepAnswered, takeBack, without } from './answered';
 import { kept } from './pane';
 
 const CRAFT = TRY.includes('show=craft');
 /** Which of the lists this page has. */
-export const PAGE = IN_COMBAT ? 'feel' : IN_SCREENS ? 'screens' : REST !== null ? 'rest' : CRAFT ? 'craft' : 'feel';
+export const PAGE = IN_COMBAT ? 'feel' : IN_SHORT ? IN_SHORT : REST !== null ? 'rest' : CRAFT ? 'craft' : 'feel';
 /** Whether each line of this list is a page of its own, and where that is. */
-export const LOADS = PAGE === 'rest' || PAGE === 'screens';
+export const LOADS = PAGE === 'rest' || PAGE === 'screens' || PAGE === 'tonight';
 export const pageOf = (id: string) => `/?test=${PAGE}&item=${id}`;
 const TRIED = `${PAGE}-hidden`, SAID = 'tests-said', REMEMBERS = 200;
 /** Pull requests from this one on are told by themselves. */
@@ -23,12 +24,12 @@ export interface ToTry { id: string; name: string; line: string; /** What it is 
 type Merge = (typeof __MERGED__)[number];
 
 /** Whether a player can notice it here. */
-export const showsHere = (m: Merge) => PAGE !== 'rest' && PAGE !== 'screens' && m.pages.includes(PAGE);
+export const showsHere = (m: Merge) => PAGE !== 'rest' && PAGE !== 'screens' && PAGE !== 'tonight' && m.pages.includes(PAGE);
 const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
 /** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
 const LAB: readonly string[] = ['rank-looks', 'fire-plants', 'fire-split', 'whirl-rally', 'turn-slowly', 'tougher', 'radiance-circles', 'wind-boots', 'net-corner', 'lurk-first', 'silver-arc', 'smash-recovers', 'sheathed-clear', 'wind-holds', 'shadow-top', 'rain-barrel', 'patch-tips', 'windows', 'ladder', 'shadow-clone', 'energy-lines', 'energy-ring', 'stone-bounce', 'pocket-along', 'neighbors', 'clover', 'patch-types', 'bow-arms', 'build-healers', 'boom-boom', 'plain-marks', 'boots-ring', 'smooth-patchwork', 'sword-knives', 'build-moon', 'staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'shield-taps', 'sword-taps', 'snappy-cuts', 'shield-throw', 'patch-battery', 'patch-panel', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
 /** The list, all in one shape. */
-const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : PAGE === 'screens' ? FRESH_SCREENS : CRAFT ? FRESH_CRAFT : [...FRESH.filter(f => f.id === FIRST?.id), ...FRESH_CAMPS, ...FRESH.filter(f => f.id !== FIRST?.id)];
+const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : PAGE === 'screens' ? FRESH_SCREENS : PAGE === 'tonight' ? FRESH_TONIGHT : CRAFT ? FRESH_CRAFT : [...FRESH.filter(f => f.id === FIRST?.id), ...FRESH_CAMPS, ...FRESH.filter(f => f.id !== FIRST?.id)];
 /** What another line asks about too, or has asked, so that nobody is asked twice. */
 const covered = new Set(LINES.flatMap(f => f.covers ?? []));
 /** Down to this line of fresh.ts the lab shows its order, because what is new here was never merged. What LAB names comes after. */
@@ -77,7 +78,7 @@ export function saidOf(f: ToTry): string {
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
 /** The other list, for whoever goes through both. Answers count in either. */
-const theirs = PAGE === 'rest' ? [...FRESH_CAMPS, ...FRESH] : PAGE === 'feel' || PAGE === 'screens' ? FRESH_REST : null;
+const theirs = PAGE === 'rest' ? [...FRESH_CAMPS, ...FRESH] : PAGE === 'feel' || PAGE === 'screens' || PAGE === 'tonight' ? FRESH_REST : null;
 export const OTHER = theirs && { name: PAGE === 'rest' ? 'Combat and Patchwork' : 'Everything else', link: PAGE === 'rest' ? '/?test=feel' : '/?test=rest', page: PAGE === 'rest' ? 'feel' as const : 'rest' as const,
   has: (id: string, round: number) => theirs.some(f => f.id === id && (f.round ?? 0) >= round),
   waiting: () => { const asked = new Set(theirs.flatMap(f => f.covers ?? [])); return theirs.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0))); } };

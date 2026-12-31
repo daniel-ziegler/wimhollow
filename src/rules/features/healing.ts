@@ -46,7 +46,7 @@ export const lightTakes = (far: number): number => { const { speed, brakes } = L
 export const lightAt = (far: number, ms: number): number => { const from = Math.min(LIGHT_GOES.from, far); return from + (far - from) * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes); };
 /** The Moonwood Lantern's light, see lantern.ts. throws: what one hop heals or hurts, for each throw of the combo, and hops: whom it reaches in all. self: what part of it whoever holds the lantern gets. hop: how far it goes from one to the next, in tiles. speed: in tiles a second, and least: the shortest hop, in milliseconds. aside: how far beside the way they look it finds somebody, in radians, and near: or this close to the mouse. */
 export const LANTERN = {
-  throws: WEAPONS.moonwood_lantern.moves.map(({ damage }, i) => ({ damage, heals: 4, hops: i === 2 ? 8 : 4 })),
+  throws: WEAPONS.moonwood_lantern.moves.map(({ damage }, i) => ({ damage, heals: 2.6, hops: i === 2 ? 8 : 4 })),
   self: 0.5, hop: 5, speed: 17, least: 130, aside: 0.6, near: 1.5,
 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
