@@ -228,7 +228,8 @@ export const crafting: StartScreen = app => {
   addEventListener('keydown', e => {
     if (at !== null && e.target === search) {
       e.stopImmediatePropagation();
-      if (e.code === 'Escape' && search.value) { e.preventDefault(); search.value = ''; draw(); }
+      // Escape leaves it too, because W and the rest typed into it again. The next one closes the window.
+      if (e.code === 'Escape' && search.value) { e.preventDefault(); search.value = ''; draw(); bench.focus({ preventScroll: true }); }
       else if (e.code === 'Escape' || e.code === 'Enter') { if (search.value.trim()) pockets.querySelector<HTMLElement>('[data-recipe]')?.click(); bench.focus({ preventScroll: true }); }
       return;
     }

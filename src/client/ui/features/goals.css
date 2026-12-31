@@ -3,6 +3,9 @@
 #tracks #goals { width: calc(248 * var(--p)); padding: calc(7 * var(--p)) calc(12 * var(--p)) calc(10 * var(--p)); }
 #tracks #goals h2 { margin-bottom: calc(8 * var(--p)); padding-bottom: calc(5 * var(--p)); border-bottom-width: 1.5px; font-size: calc(18 * var(--p)); }
 #goals[hidden] { display: none; }
+/* While you walk along a trail that lies behind it (steps in goals.ts). The mouse brings it back. */
+#tracks #goals { transition: opacity .25s; }
+#tracks #goals.clear:not(:hover, :focus-within) { opacity: .14; }
 /* The whole heading folds it. */
 #tracks #goals h2 button { flex: 1; display: flex; align-items: center; gap: calc(8 * var(--p)); }
 #tracks #goals.folded { width: auto; }

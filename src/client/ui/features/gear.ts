@@ -17,7 +17,7 @@ import { hands } from '../../hands';
 const line = (paths: string) => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 /** What an empty slot is for. */
 const ICONS = Object.fromEntries(Object.entries(SLOT_ICONS).map(([slot, paths]) => [slot, line(paths)])) as Record<WearSlot, string>;
-const FIST = line('<path d="M10 24v-7a3.6 3.6 0 0 1 7-1.5a3.6 3.6 0 0 1 7-1a3.6 3.6 0 0 1 7 1a3.6 3.6 0 0 1 7 2.5v12c0 7-5 11-11 11h-6c-7 0-11-5-11-11v-3a4 4 0 0 1 4-4h9.5a3.8 3.8 0 0 1 0 7.6H18"/><path d="M17 16v6.5M24 15v7.5M31 16v8"/>');
+export const FIST = line('<path d="M10 24v-7a3.6 3.6 0 0 1 7-1.5a3.6 3.6 0 0 1 7-1a3.6 3.6 0 0 1 7 1a3.6 3.6 0 0 1 7 2.5v12c0 7-5 11-11 11h-6c-7 0-11-5-11-11v-3a4 4 0 0 1 4-4h9.5a3.8 3.8 0 0 1 0 7.6H18"/><path d="M17 16v6.5M24 15v7.5M31 16v8"/>');
 /** Which slot an item is worn in, if any. */
 export const slotFor = (item: ItemId): WearSlot | undefined => wearOf(item);
 
