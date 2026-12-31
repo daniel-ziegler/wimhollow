@@ -35,6 +35,8 @@ const ANSWERS: ReadonlySet<string> = new Set(['soft', 'untied', 'held', 'chip', 
 const ROOM = { mine: 0.6, theirs: 0.28, falls: 0.015, stays: 0.32, rises: 0.16, warns: 1.5 };
 /** Those that were still too soft next to the others in a recorded fight of four, and by how much. */
 const SOFT: Readonly<Record<string, number>> = { 'boss.swoosh': 1.8, 'boss.soars': 1.8, 'boss.snap': 2, 'boss.stitch': 1.7, 'boss.storm': 1.5 };
+/** What ordinary enemies do, which can come again and again. */
+const REPEATS = /^(wind|pounce|brace|blow|crouch|spring|snap|slash|rush|charge|peek|tired)\.|^(slam|struck)$/;
 /** How high each kind's voice is, next to an imp's. */
 const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
@@ -84,12 +86,21 @@ export class FightSounds {
   private ways: { mine: GainNode; theirs: GainNode } | null = null;
   /** The way that the sound which is being made right now goes. */
   private to: AudioNode | null = null;
-  private wayOf(h: Happening, game: Game, key: string, alone: boolean): AudioNode {
+  /** How often each sound of an enemy came in a row, with less than 1.4 seconds between two. A Woolgather that leaps on and on sounded like a metronome. */
+  private readonly row = new Map<string, { at: number; n: number }>();
+  /** What is left of a sound that comes again and again: down to half, so that it still warns. A boss's sounds stay whole. */
+  private worn(key: string, t: number): number {
+    if (!newSounds.on || !REPEATS.test(key)) return 1;
+    const was = this.row.get(key), n = was && t - was.at < 1.4 ? was.n + 1 : 0;
+    this.row.set(key, { at: t, n }); return Math.max(0.5, 0.87 ** n);
+  }
+  /** much: how close it is, and how fresh. */
+  private wayOf(h: Happening, game: Game, key: string, alone: boolean, much: number): AudioNode {
     if (!newSounds.on || alone) return this.out;
     const a = this.audio!, t = a.currentTime, by = doerOf(h);
     if (!this.ways) { const way = () => { const g = a.createGain(); g.connect(this.out); return g; }; this.ways = { mine: way(), theirs: way() }; }
     if (WARNS.test(key) && !ANSWERS.has(key) || ((h.t === 'bit' || h.t === 'fell') && h.who === game.you)) {
-      for (const [way, less] of [[this.ways.theirs, ROOM.theirs], [this.ways.mine, ROOM.mine]] as const) { const g = way.gain; g.cancelScheduledValues(t); g.setTargetAtTime(less, t, ROOM.falls); g.setTargetAtTime(1, t + ROOM.stays, ROOM.rises); }
+      for (const [way, less] of [[this.ways.theirs, ROOM.theirs], [this.ways.mine, ROOM.mine]] as const) { const g = way.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - (1 - less) * Math.min(1, much), t, ROOM.falls); g.setTargetAtTime(1, t + ROOM.stays, ROOM.rises); }
       return this.out;
     }
     return by === null && !ANSWERS.has(key) ? this.out : by === game.you ? this.ways.mine : this.ways.theirs;
@@ -202,15 +213,15 @@ export class FightSounds {
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
     if (close <= 0) return;
     const t = a.currentTime + 0.001;
-    const key = keyOf(h); this.to = this.wayOf(h, game, key, !!alone);
+    const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
     const tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
     // More than the usual difference is for all of it, also for what always sounds the same by itself.
-    const more = Math.max(0, tune.vary - 1), other = 1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
+    const more = Math.max(0, tune.vary - 1), other = (1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more)) * (tired < 1 || (newSounds.on && !alone && h.t === 'thud' && h.by !== game.you) ? 0.92 + Math.random() * 0.16 : 1), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
     if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
     if (this.only && !this.only.has(key)) return;
-    const loud = close * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
+    const loud = close * tired * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
     const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
     const hiss = (at: number, lasts: number, from: number, to: number, much: number, rises = 0.01) => {
@@ -233,9 +244,9 @@ export class FightSounds {
       const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(high(from), when); o.frequency.exponentialRampToValueAtTime(high(to), when + length);
       g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
     };
-    /** The lantern's light goes up a scale from one to the next, whatever it is made of. */
-    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : 1;
-    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
+    /** The lantern's light goes up a scale from one to the next, and so do the cracks in the shield, whatever they are made of. */
+    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).

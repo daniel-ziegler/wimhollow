@@ -75,6 +75,8 @@ export const HEARD: Readonly<Record<string, Heard>> = {
   hop: ['drop', 7.5, 8], warded: ['', 9, 7.5], saved: ['', 9, 7.5], 'scene.ice': ['crack', 4, 8], 'scene.shatter': ['slab', 3, 8.5], 'swing.moonwood_lantern.0': ['sway', 7, 9], 'swing.moonwood_lantern.1': ['sway', 7, 9],
   'swing.moonwood_lantern.2': ['', 9, 6], 'swing.moonwood_lantern.3': ['', 9, 6], 'hit.moonwood_lantern.0': ['', 7.5, 6.5], 'hit.moonwood_lantern.1': ['', 7.5, 6.5], 'hit.moonwood_lantern.2': ['glow', 6.5, 8.5], 'hit.moonwood_lantern.3': ['glow', 6.5, 8.5],
   'hit.moonwood_lantern.next': ['', 0, 0], 'thud.moonwood_lantern.heavy': ['glow', 0, 0],
+  cracks: ['glass', 6, 8], 'lets-out': ['shards', 7, 8.5], plunges: ['leap', 0, 8.5], 'swing.nightglass_shield.0': ['push', 8, 9], 'swing.nightglass_shield.1': ['push', 8, 9], 'swing.nightglass_shield.2': ['cloth', 8, 8.5], 'swing.nightglass_shield.3': ['cloth', 8, 8.5],
+  'hit.nightglass_shield.0': ['slab', 7.5, 8.5], 'hit.nightglass_shield.1': ['slab', 7.5, 8.5], 'hit.nightglass_shield.2': ['slab', 7, 9], 'hit.nightglass_shield.3': ['slab', 7, 9], 'hit.nightglass_shield.next': ['slab', 0, 0], 'thud.nightglass_shield.heavy': ['slab', 7, 9],
 };
 /** Where ChatGPT found nothing good, or no clear winner: a person's ear helps most there. */
 export const isClose = (key: string): boolean => {

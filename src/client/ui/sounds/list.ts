@@ -83,6 +83,11 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
     ['wave.small', 'The small wave of light', 'Leaves the staff with hit 1.', 0, g => ({ t: 'wave', by: g.you, ...at(g), dir: 0, n: 0 })],
     ['wave.large', 'The large wave of light', 'Leaves the staff with the finisher and the right click.', 1, g => ({ t: 'wave', by: g.you, ...at(g), dir: 0, n: 1 })],
   ],
+  nightglass_shield: [
+    ['cracks', 'A hit on you cracks it', 'A little higher with each crack, up to five. You hear the first here.', 0, g => ({ t: 'cracks', by: g.you, ...at(g), dir: 0, n: 1 }), 'imp'],
+    ['lets-out', 'The finisher lets the light out', 'Stronger with each crack. Alone you hear it with all five.', 2, g => ({ t: 'lets-out', by: g.you, ...at(g), dir: 0, n: 5 }), 'imp'],
+    ['plunges', 'Right click: the leap', 'Before it lands.', 'right', g => ({ t: 'plunges', by: g.you, ...at(g), dir: 0, n: 0 })],
+  ],
   moonwood_lantern: [
     ['hop', 'Its light jumps on', 'Up a scale, one step higher with each jump. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), dir: 0, n: 0 })],
     ['warded', 'Right click: light wraps around a friend', '', 'right', g => ({ t: 'warded', by: g.you, ...at(g), dir: 0, n: 0 })],
@@ -176,7 +181,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'plunges', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [
