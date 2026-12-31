@@ -8,6 +8,7 @@ import { fightOf, type SeenImp } from '../../fight';
 import type { Game } from '../../game';
 import { tintOfBody } from '../wind/looks';
 import { airOf } from '../wind/wind';
+import { bridgeHigh } from '../decks';
 import { aboveYou } from '../mountain/ground';
 import { FACING } from './combat';
 import { FIGURES } from './figures';
@@ -32,7 +33,7 @@ function scratches() {
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), wisps = new Wisps(), charms = new Charms(), shapes = scratches();
   let shots: Shot[] = [], bites: Bite[] = [], marks: { who: number; at: number; mesh: THREE.Group; turn: number }[] = [];
-  const sizeOf = (imp: SeenImp) => kindOf(imp).power?.size ?? 1, up = (at: { x: number; z: number }) => (game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : 0);
+  const sizeOf = (imp: SeenImp) => kindOf(imp).power?.size ?? 1, up = (at: { x: number; z: number }) => (game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : bridgeHigh(at.x, at.z));
   group.add(wisps.mesh, charms.group);
   const mark = (who: number, now: number) => {
     const mesh = new THREE.Group();

@@ -11,7 +11,7 @@ import { CHUNK, oakFoot } from './forest';
 import { marketOf, mendedMarket, type MarketGround } from './market';
 import { westBy } from './moved';
 import { mountainOf, type Mountains } from './mountain';
-import { deckAt } from './decks';
+import { deckAt, NEAR_DECK, type Deck } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -62,6 +62,8 @@ export class Land {
   private readonly thingsByKind = new Map<string, Set<Thing>>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
   private readonly solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>();
+  /** The bridges that a tile is under or beside. */
+  private readonly bridgesByTile = new Map<number, readonly Deck[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -104,6 +106,10 @@ export class Land {
     for (const solid of [...bridgeSides(map, withoutBanks(map, solidsOf(map))), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
+    }
+    for (const deck of map.wild?.decks ?? []) if (deck.long > 0) {
+      const reach = Math.ceil(deck.long + NEAR_DECK.past + 1), cx = Math.floor(deck.x), cz = Math.floor(deck.z);
+      for (let tz = cz - reach; tz <= cz + reach; tz++) for (let tx = cx - reach; tx <= cx + reach; tx++) { const key = this.key(tx, tz); this.bridgesByTile.set(key, [...(this.bridgesByTile.get(key) ?? []), deck]); }
     }
     for (const object of objects) this.add(object);
     for (const id of changes?.felled ?? []) this.felled.add(id);
@@ -239,6 +245,13 @@ export class Land {
     return [...changed];
   }
 
+  /** The sides of bridges that reach over a tile. */
+  railsOn(tx: number, tz: number): readonly Rail[] {
+    const found: Rail[] = [];
+    for (const { rail } of this.known(tx, tz) ? this.solidsByTile.get(this.key(tx, tz)) ?? [] : []) if (rail && !found.includes(rail)) found.push(rail);
+    return found;
+  }
+
   /** Solid round things near a point. A wall and the side of a bridge count as a small circle at their nearest point. */
   private *solidsNear(x: number, z: number, walls = true): Generator<Circle> {
     const cx = Math.floor(x), cz = Math.floor(z), rails: Rail[] = [];
@@ -268,8 +281,28 @@ export class Land {
     return undefined;
   }
 
+  /**
+   * What a bridge makes of a spot: its floor, which carries people all the way across, the step off its end, or the deep water right beside it.
+   * Tiles can't say so: under the middle of most bridges they are water, and the dry ones reach out past the sides. Whoever stood on those stood in the river.
+   */
+  byBridge(x: number, z: number): 'floor' | 'end' | 'river' | null {
+    const near = this.level ? undefined : this.bridgesByTile.get(this.key(Math.floor(x), Math.floor(z)));
+    if (!near) return null;
+    let found: 'end' | 'river' | null = null;
+    for (const d of near) {
+      const dx = x - d.x, dz = z - d.z, along = Math.abs(dx * d.cos - dz * d.sin), across = Math.abs(dx * d.sin + dz * d.cos);
+      if (across < d.wide && along < d.long) return 'floor';
+      if (along >= d.long + NEAR_DECK.past) continue;
+      if (across < d.wide) found = 'end'; else if (across < d.wide + NEAR_DECK.aside) found ??= 'river';
+    }
+    return found === 'river' && this.wading(x, z) < 1 ? null : found;
+  }
+
   dry(x: number, z: number) {
     if (this.level) return this.floored(x, z);
+    const bridge = this.byBridge(x, z);
+    if (bridge === 'floor') return true;
+    if (bridge === 'river') return false;
     const r = PLAYER_RADIUS * 0.7;
     for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
       const tile = tileAt(this.map, x + dx, z + dz);
@@ -278,10 +311,16 @@ export class Land {
     return true;
   }
 
+  /** Right past the end of a bridge, where people step off it. The ground there is dry, also where it was laid over the water's edge. */
+  private isOffBridge(x: number, z: number) {
+    return this.bridgesByTile.get(this.key(Math.floor(x), Math.floor(z)))?.some(d => { const dx = x - d.x, dz = z - d.z; return Math.abs(dx * d.sin + dz * d.cos) < d.wide && Math.abs(dx * d.cos - dz * d.sin) < d.long + NEAR_DECK.past; }) === true && this.tileDry(x, z);
+  }
+  private tileDry(x: number, z: number) { const tile = tileAt(this.map, x, z); return tile !== undefined && tile !== 'water'; }
+
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return !this.level && wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
+    return !this.level && wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 && !this.isOffBridge(x, z) ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */
