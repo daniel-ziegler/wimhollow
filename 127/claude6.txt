@@ -1,0 +1,100 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+Quest: bring warm soup to Burlwick (bad temper, sleeps). Yellow leaves now follow the muddy path right, past red-eye stones and wooden planks. Go leaf by leaf, don't overshoot. Goals list folded, top right. Cooking Fire in bag (I), place later. Sparkle only chats.
+
+WHAT YOU DID SO FAR (you have played for about 3 minutes 43 seconds)
+Turn 0. You thought: (I look at the game for the first time)
+   You did: wait 1500
+Turn 1. You thought: Ooh, a rainy purple forest and I'm a tiny red-hooded thing, lovely. "Follow the smell of soup" tells me nothing about where to go, so I'll grab that acorn, then take the stone path up towards the little house on the minimap and check the big map.
+   You did: walk 1060 372; wait 500; walk 640 330; walk 560 230; walk 550 40; hold W 2500; wait 500; press M; wait 1000
+   Words that came up and went away again meanwhile: "Mmm pitter-patter." "Hold Space to Dash"
+Turn 2. You thought: Whoa, that map is huge and I've only seen 0.2% of it! There's a glowing blue swirl just southwest of my arrow, and I smelled soup back that way, so I bet that's the kitchen and I've been walking the wrong way.
+   You did: press M; wait 400; walk 540 660; walk 330 660; hold S+A 2500; hold A 1500; hold S 1500; wait 1000
+Turn 3. You thought: There it is, a little mushroom person stirring a big pot of soup, that must be the smell! Those hat-throwing things in the trees hurt me on the way, rude, so I'm going straight over to say hello and hope for a bowl.
+   You did: walk 325 740; wait 1000; walk 285 765; wait 800; click 240 700; wait 1500; press E; wait 1500
+   Words that came up and went away again meanwhile: "There! A pot! A big, big pot!" "ETalk"
+Turn 4. You thought: Ha, "a nose and someone behind it", I love this mushroom already! Now I'm supposed to put the right ingredients in the pot, but nobody says which ones, so I'll let the cook finish talking and then poke at the pot.
+   You did: press E; wait 2000; press E; wait 2000; press E; wait 1500; walk 535 420; wait 800; press E; wait 1500
+   Words that came up and went away again meanwhile: "My soup isn’t done. I have six things here, and it only wants four." "ETalk"
+Turn 5. You thought: Ooh, a soup riddle, I love this! Orange has to go at both ends, so the glowcap can't sit anywhere, and if the bell rings before the heart, it must be bellsquash, dewberry, heartbeet, acorn squash.
+   You did: click 1008 541; wait 400; click 880 461; wait 400; click 880 541; wait 400; click 1135 461; wait 600; click 1008 608; wait 3000
+   Words that came up and went away again meanwhile: "Your seed bag" "Heartbeet seed" "Seeds go in there by themselves. Choose one at an empty planter" "Cooking Book" "Starry bilberry seed"
+Turn 6. You thought: Yes, the soup riddle worked, and I got a Cooking Fire recipe plus some seeds! I've got plenty of sticks and stones, so I'll close this, hear what the mushroom says about my soup, then look in the build menu for my own fire.
+   You did: wait 800; click 640 437; wait 1500; press E; wait 2000; press E; wait 2000; press B; wait 1500
+   Words that came up and went away again meanwhile: "Take my little fire, and my book. I know it all by heart." "Your seed bag" "Heartbeet seed" "Seeds go in there by themselves. Choose one at an empty planter" "ETalk"
+Turn 7. You thought: Aw, the cook gave me a book and my own fire, and now there's a sleepy friend called Burlwick! Pressing B popped up fence and floor pieces instead of a campfire, which is confusing, so I'll close that, hear the rest of the story, then look in my bag for the fire.
+   You did: press Q; wait 600; press E; wait 2500; press E; wait 2500; press E; wait 2000; press I; wait 1200
+   Words that came up and went away again meanwhile: "Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm." "And mind his temper." "Stir, stir. Are you cooking yet?" "A bowl of soup for a friend" "Warm soup" "Follow the yellow leaves to Burlwick" "Never trust a cook without a spot on the apron."
+Turn 8. You thought: Warm soup for a grumpy sleepyhead, I'm on it! I'll peek at my new cooking fire, then head southeast, because that yellowish trail on the minimap might be the yellow leaves, though nobody actually told me where they start.
+   You did: move 470 618; wait 1000; press I; wait 400; walk 780 640; hold S+D 2500; hold S 1500; hold D 1000; wait 800
+   Words that came up and went away again meanwhile: "Cooking Fire" "Cooking" "Place it, then cook 3 crops into a dish" "Shared by all players"
+Turn 9. You thought: Ooh, a big yellow leaf on the stone path up there, that must be the trail to Burlwick! Something right next to me wants to talk, maybe that little blue sparkle that keeps following me, so I'll say a quick hello first and then follow the path up to the right.
+   You did: press E; wait 2000; press E; wait 1500; walk 815 125; wait 600; walk 990 40; hold W+D 2500; wait 1000
+   Words that came up and went away again meanwhile: "Soup for a sleepyhead. Don’t spill." "Don’t sip, either."
+Turn 10. You thought: Oh, I walked right past them! The yellow leaves left the path back there and went down to the right past the little red mushrooms, and that grumpy face in a hat on the minimap is that way too, so I bet it's Burlwick. The blue sparkle wants to chat again, but my soup is getting cold.
+   You did: walk 330 685; wait 500; hold S+D 2000; wait 500; hold S 1500; wait 500; hold S+D 1500; wait 1000
+Turn 11. You thought: Oops, I drifted off the trail again, the leaves went down on the left behind those bushes. But there are two more by the lily pond, an orange one and a yellow one, so I bet the trail bends round that way. That hat face is up north now, so maybe it's not Burlwick after all.
+   You did: walk 850 640; wait 400; walk 925 670; wait 400; walk 1125 705; wait 600; hold S+D 1500; wait 1000
+Turn 12. You thought: Ha, there they are, yellow leaves going off to the right past that big purple tree, so I'm back on the trail! The blue sparkle keeps begging to chat, but Burlwick's soup is getting cold and this rain isn't helping.
+   You did: walk 820 290; wait 400; walk 1130 285; wait 500; walk 1240 375; wait 500; hold D 2500; wait 500; hold D 1500; wait 1000
+Turn 13. You thought: Ooh, a giant spotty mushroom, and the yellow leaves turn down to the right past that curly glowing plant, so that's my way. The sparkle wants to chat again, but it always pops up when I'm busy, and this soup won't stay warm forever.
+   You did: walk 660 440; wait 300; walk 830 620; wait 400; walk 985 715; wait 600; hold S+D 2000; wait 500; hold S 1500; wait 1000
+Turn 14. You thought: Hmm, I squeezed in behind this big bushy tree and got stuck by the bare branches, but I missed the leaves again. There's one just above me and another on that little dirt mound to the right, so the trail must go over the top towards the river.
+   You did: walk 650 125; wait 400; walk 1000 185; wait 600; walk 1110 250; wait 500; hold D 1500; wait 1000
+Turn 15. You thought: Oops, I ran right past them again! The leaves turn up from that little dirt mound, past the pink flowers to the dirt patch at the top, so I'm going up there and not over this pretty bridge. Sorry sparkle, no chatting, the soup is getting cold.
+   You did: walk 480 200; wait 300; walk 570 85; wait 500; walk 620 25; wait 600; hold W 1200; wait 600; hold W+D 1200; wait 1000
+Turn 16. You thought: Ooh, a little mushroom with something tucked under it, I have to peek inside! Then I think I see a yellow leaf in the gap between those big trees on the right, so I'll go that way, though these leaves are annoyingly easy to miss.
+   You did: press E; wait 2000; walk 800 345; wait 300; walk 935 440; wait 600; walk 950 510; wait 800; hold D 1200; wait 1000
+   Words that came up and went away again meanwhile: "Glowcap" "Rare" "Golden acorn" "+1 XP" "New recipe!" "Shade Cover" "Branch" "Reed"
+Turn 17. You thought: A golden acorn, a shade cover recipe and a glowcap spore from one little mushroom, peeking pays off! And there are the yellow leaves again, one by this tree and more to the right, so I'm following them up past the pink flowers, slowly this time so I don't overshoot.
+   You did: walk 740 440; wait 300; walk 915 385; wait 500; walk 1010 250; wait 500; walk 1050 180; wait 600; hold W+D 1000; wait 1000
+   Words that came up and went away again meanwhile: "EChop"
+Turn 18. You thought: Ha, a crow that wants my golden acorn for puzzle hints, cheeky, but I'm not stuck on anything, so I'll keep it for now. I think there's another yellow leaf half hidden behind my Goals list at the top right, so I'm going around the big trees that way, and that spiky red thing over the bridge can stay there.
+   You did: walk 850 400; wait 300; walk 1010 330; wait 500; walk 1050 245; wait 600; hold W+D 1000; wait 800; hold W 800; wait 1000
+   Words that came up and went away again meanwhile: "EChop"
+Turn 19. You thought: There they are, more yellow leaves, one by the reeds and one under that big tree on the right, so the trail runs along the river! This sparkle always wants to talk right when I'm busy, and I keep overshooting, so I'll go leaf by leaf.
+   You did: walk 700 330; wait 300; walk 880 385; wait 400; walk 945 435; wait 500; walk 1065 370; wait 600; hold D 1200; wait 1000
+Turn 20. You thought: Pretty river, and there are more yellow leaves: an orange one up ahead past the purple flowers and another peeking out behind my Goals list. So the trail goes up past the pink flowers, not over the bridge, and the sparkle can wait because this soup must be lukewarm by now.
+   You did: walk 690 265; wait 300; walk 870 250; wait 500; walk 1000 120; wait 400; walk 1080 75; wait 600; hold W+D 1000; wait 1000
+   Words that came up and went away again meanwhile: "EChop"
+Turn 21. You thought: Oops, I wandered up the muddy path, but the leaves actually cross it and go off to the right, past the puddles and along the river. I'll go leaf by leaf this time, and the sparkle can keep its chatting until Burlwick has his soup.
+   You did: walk 700 440; wait 300; walk 800 535; wait 400; walk 1010 610; wait 500; walk 1235 605; wait 600; hold D 1200; wait 1000
+Turn 22. You thought: Phew, the leaves do carry on along the river: one just above those purple flowers, another on the dirt mound, and I think there's one hiding behind my Goals list. It's pretty here, but I do wish that list didn't sit right on top of my trail, and the sparkle still won't stop asking to chat.
+   You did: walk 690 325; wait 300; walk 885 290; wait 500; walk 1010 230; wait 400; walk 1140 220; wait 600; hold D 1200; wait 1000
+Turn 23. You thought: There are the leaves again, one just past this bare tree and another on the dirt mound to the right, so the trail keeps following the river. I keep getting snagged on trees and this rain is cooling my soup, so I'm going around the trunk and on past the ferns.
+   You did: walk 590 400; wait 300; walk 765 325; wait 500; walk 850 400; wait 500; walk 985 435; wait 400; walk 1090 440; wait 600; hold D 1500; wait 1000
+Turn 24. You thought: I got snagged behind these trees again, and the only new leaf I can see is peeking out above my Goals list at the top right. So I'll go under the big trees, past the pink flowers and up there. Sorry sparkle, soup first!
+   You did: walk 850 425; wait 300; walk 1060 450; wait 400; walk 1150 300; wait 500; hold W 1000; wait 500; hold W+D 700; wait 1000
+   Words that came up and went away again meanwhile: "EChop"
+Turn 25. You thought: Yes, back on the trail: one yellow leaf right beside me and another up ahead, and I think there's a bit of orange peeking out from behind my Goals list. That list has annoyed me long enough, so I'm folding it away with the little minus button, then heading up towards the muddy path.
+   You did: click 1249 112; wait 500; walk 825 285; wait 500; walk 1030 235; wait 500; walk 1045 165; wait 600; hold W+D 900; wait 1000
+Turn 26. You thought: Folding that list away was worth it, now I can see leaves going right along the muddy path, past two stones with creepy red eyes painted on them. Those give me the shivers and I bet they're a warning about Burlwick's temper, but the soup must get through, so on past the old planks I go.
+   You did: walk 775 465; wait 500; walk 900 435; wait 500; walk 1070 485; wait 500; walk 1180 450; wait 600; hold D 1200; wait 1000
+
+It is your turn now.
