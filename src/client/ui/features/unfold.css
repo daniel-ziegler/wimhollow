@@ -1,5 +1,5 @@
 /* The rest of the inventory, unfolded above the hotbar while the game goes on, and the small button for it. It is a part of the hotbar, so whatever hides that hides this too. --up is how high it is (bag.ts). */
-#hotbar .unfolded { position: absolute; left: 0; right: 0; bottom: calc(100% + 8 * var(--p)); box-sizing: border-box; padding: calc(24 * var(--p)) calc(28 * var(--p)) calc(20 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(44 * var(--p)); background: var(--strap); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
+#hotbar .unfolded { position: absolute; left: 0; right: 0; bottom: calc(100% + 8 * var(--p)); box-sizing: border-box; padding: calc(26 * var(--p)) calc(28 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(44 * var(--p)); background: var(--strap); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); }
 #hotbar .rows { display: grid; grid-template-columns: repeat(9, calc(124 * var(--p))); justify-content: space-between; row-gap: calc(13 * var(--p)); }
 #hud #hotbar .unfolded :is(.slot, .seed) { cursor: pointer; }
 #hud #hotbar .unfolded div.slot { cursor: default; opacity: .6; }
@@ -33,9 +33,18 @@
   #hud.unfolds :is(#punch, .ability) { translate: 0 calc(-1 * var(--up) - 1.5rem); }
 }
 html[data-look] {
+  --l-tray: #f0d8ab; --l-tray-line: #b98350; --l-tray-over: #fbeccb;
   #hud#hud#hud #hotbar .unfolded { border-color: var(--l-window-line); background: var(--l-window); box-shadow: 0 4px 9px rgb(20 12 20 / .4); }
   #hud#hud#hud #hotbar .unfold { border-color: var(--l-window-line); color: var(--l-ink); }
-  #hud#hud#hud #hotbar .seed { background: var(--l-box); }
+  /* The same stitch along the edge as on the hotbar. */
+  #hotbar .unfolded::before { content: ""; position: absolute; inset: calc(9 * var(--p)); border: max(2 * var(--p), 1px) dashed var(--l-stitch); border-radius: calc(34 * var(--p)); pointer-events: none; }
+  /* What takes no slot lies on a lighter piece of its own, because pale seeds and brown ones can't be seen on the leather. */
+  #hud#hud#hud #hotbar .seed-row { flex: 0 1 auto; box-sizing: border-box; padding: calc(7 * var(--p)) calc(16 * var(--p)); border: max(3 * var(--p), 1.5px) solid var(--l-tray-line); border-radius: calc(28 * var(--p)); background: var(--l-tray); }
+  #hud#hud#hud #hotbar .seed-row > i { color: var(--l-ink); opacity: .75; }
+  #hud#hud#hud #hotbar .seed { background: none; }
+  #hotbar .seed img { filter: drop-shadow(0 0 1px rgb(84 48 26 / .8)) drop-shadow(0 1px 1px rgb(84 48 26 / .35)); }
+  #hud#hud#hud #hotbar .seed:hover { background: var(--l-tray-over); }
+  #hotbar .top-row > .deeds { margin-left: auto; }
 }
 @media (max-width: 660px) { #hud.unfolds .slot.fresh { margin-bottom: calc(var(--up) + 1.5rem); } }
 /* A tooltip beside the rows is more important than the switches for trying looks. */
