@@ -24,9 +24,19 @@ import type { Element } from '../../pack/look';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven, type Sources } from './woven';
-import { loudness } from '../../others';
+import { doerOf, loudness } from '../../others';
 
 const FAR = 14;
+/** What enemies do that people have to hear in time. Only with the new sounds. */
+const WARNS = /^(boss|wartlock|wind|pounce|brace|blow|crouch|spring|snap|slash|rush|charge)\./;
+/** Sounds of enemies that only answer a blow or say that something is over. */
+const ANSWERS: ReadonlySet<string> = new Set(['soft', 'untied', 'held', 'chip', 'fray', 'lit', 'wings'].map(sound => `boss.${sound}`));
+/** How much is left of what you and others do while an enemy strikes, how quickly it goes and comes back, how long that lasts, in seconds, and how much louder the enemy is. */
+const ROOM = { mine: 0.6, theirs: 0.28, falls: 0.015, stays: 0.32, rises: 0.16, warns: 1.5 };
+/** Those that were still too soft next to the others in a recorded fight of four, and by how much. */
+const SOFT: Readonly<Record<string, number>> = { 'boss.swoosh': 1.8, 'boss.soars': 1.8, 'boss.snap': 2, 'boss.stitch': 1.7, 'boss.storm': 1.5 };
+/** What ordinary enemies do, which can come again and again. */
+const REPEATS = /^(wind|pounce|brace|blow|crouch|spring|snap|slash|rush|charge|peek|tired)\.|^(slam|struck)$/;
 /** How high each kind's voice is, next to an imp's. */
 const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
@@ -57,8 +67,7 @@ export class FightSounds {
   prepare() {
     if (this.audio || typeof AudioContext === 'undefined') return;
     const a = this.audio = new AudioContext();
-    this.out = a.createGain(); this.out.gain.value = 0.4;
-    this.out.connect(a.createDynamicsCompressor()).connect(soundVolume.speakers(a));
+    this.speakTo(a, soundVolume.speakers(a));
     desk.sounds = this;
     this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate);
     const data = this.noise.getChannelData(0);
@@ -66,10 +75,49 @@ export class FightSounds {
     weaving.hear = (parts, after = 0, first = true) => { this.wake(); void this.weaves().then(woven => { if (first) woven.hush(); if (this.on) woven.play(parts, a.currentTime + 0.03 + after); }); };
     if (weaving.on) void this.weaves();
   }
+  /** Where everything of a fight comes together. */
+  private speakTo(a: BaseAudioContext, speakers: AudioNode) {
+    const out = this.out = a.createGain(), all = a.createDynamicsCompressor(); out.gain.value = 0.4; out.connect(all);
+    // The loudest blows of four people pass the first one before it closes, and crackled. Only the new sounds have it until they are approved.
+    if (newSounds.offered) { const last = a.createDynamicsCompressor(), less = a.createGain(); last.threshold.value = -4; last.knee.value = 2; last.ratio.value = 20; last.attack.value = 0.001; last.release.value = 0.08; less.gain.value = 0.78; all.connect(last).connect(less).connect(speakers); } else all.connect(speakers);
+    this.ways = null;
+  }
+  /** With the new sounds, what you do and what others do goes through a way of its own, so that both can step back for a moment when an enemy strikes or you are hurt. Four people hit a boss about twenty times a second, and without this nobody hears it draw its sword. */
+  private ways: { mine: GainNode; theirs: GainNode } | null = null;
+  /** The way that the sound which is being made right now goes. */
+  private to: AudioNode | null = null;
+  /** How often each sound of an enemy came in a row, with less than 1.4 seconds between two. A Woolgather that leaps on and on sounded like a metronome. */
+  private readonly row = new Map<string, { at: number; n: number }>();
+  /** What is left of a sound that comes again and again: down to half, so that it still warns. A boss's sounds stay whole. */
+  private worn(key: string, t: number): number {
+    if (!newSounds.on || !REPEATS.test(key)) return 1;
+    const was = this.row.get(key), n = was && t - was.at < 1.4 ? was.n + 1 : 0;
+    this.row.set(key, { at: t, n }); return Math.max(0.5, 0.87 ** n);
+  }
+  /** much: how close it is, and how fresh. */
+  private wayOf(h: Happening, game: Game, key: string, alone: boolean, much: number): AudioNode {
+    if (!newSounds.on || alone) return this.out;
+    const a = this.audio!, t = a.currentTime, by = doerOf(h);
+    if (!this.ways) { const way = () => { const g = a.createGain(); g.connect(this.out); return g; }; this.ways = { mine: way(), theirs: way() }; }
+    if (WARNS.test(key) && !ANSWERS.has(key) || ((h.t === 'bit' || h.t === 'fell') && h.who === game.you)) {
+      for (const [way, less] of [[this.ways.theirs, ROOM.theirs], [this.ways.mine, ROOM.mine]] as const) { const g = way.gain; g.cancelScheduledValues(t); g.setTargetAtTime(1 - (1 - less) * Math.min(1, much), t, ROOM.falls); g.setTargetAtTime(1, t + ROOM.stays, ROOM.rises); }
+      return this.out;
+    }
+    return by === null && !ANSWERS.has(key) ? this.out : by === game.you ? this.ways.mine : this.ways.theirs;
+  }
+  /** With the new sounds, blows that fall together make room for each other, so that a crowd doesn't turn into one dull rumble. Your own stay as they are. */
+  private amid(h: Happening, game: Game, t: number): number {
+    if (!newSounds.on) return 1;
+    const mine = doerOf(h) === game.you, key = keyOf(h);
+    this.blows = this.blows.filter(b => t - b.at < 0.2);
+    // The same blow of somebody else twice in a moment adds nothing but noise.
+    const much = mine ? 1 : (this.blows.some(b => b.key === key && t - b.at < 0.16) ? 0.4 : 1) / Math.sqrt(1 + 0.6 * this.blows.length);
+    this.blows.push({ at: t, key }); return much;
+  }
   /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
   private readonly struck = new Map<number, number>();
-  /** When the last blows fell, whoever dealt them. */
-  private blows: number[] = [];
+  /** The last blows, whoever dealt them. */
+  private blows: { at: number; key: string }[] = [];
   private woven: Woven | null = null;
   private weaver: Promise<Woven> | null = null;
   /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
@@ -82,14 +130,14 @@ export class FightSounds {
   async render(h: Happening, game: Game, alone: Alone, key: string, tune: Tune, seconds = 3): Promise<{ wave: AudioBuffer; pieces: ReadonlySet<Piece> }> {
     this.prepare(); await this.weaves();
     const { sampleRate: rate } = this.audio!, a = new OfflineAudioContext(1, Math.round(rate * seconds), rate), twin = new FightSounds(), pieces = new Set<Piece>();
-    twin.on = true; twin.tunes = () => tune; twin.audio = a as unknown as AudioContext; twin.noise = this.noise; twin.out = a.createGain(); twin.out.gain.value = 0.4; twin.out.connect(a.createDynamicsCompressor()).connect(a.destination);
+    twin.on = true; twin.tunes = () => tune; twin.audio = a as unknown as AudioContext; twin.noise = this.noise; twin.speakTo(a, a.destination);
     twin.woven = new Woven(a, twin.out, this.sources); twin.only = new Set([key]); twin.heard = (k, all) => { if (k === key) for (const p of all) pieces.add(p); };
     twin.play(h, game, alone);
     return { wave: await a.startRendering(), pieces };
   }
   /** Where a sound goes that was given more or less bass or brightness. */
   private through({ bass, bright, pitch, middle = 1000 }: Tune): AudioNode {
-    const a = this.audio!; let last: AudioNode = this.out;
+    const a = this.audio!; let last: AudioNode = this.to ?? this.out;
     for (const [type, hertz, db] of [['lowshelf', Math.max(90, middle * pitch * 0.8), bass], ['highshelf', Math.min(9000, middle * pitch * 1.25), bright]] as const) if (db) { const f = a.createBiquadFilter(); f.type = type; f.frequency.value = hertz; f.gain.value = db; f.connect(last); last = f; }
     return last;
   }
@@ -109,8 +157,7 @@ export class FightSounds {
     const made: readonly Element[] = alone ? alone.element ? [alone.element] : [] : (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
     const again = alone ? !!alone.next : h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
     if (h.t !== 'swing' && !alone) this.struck.set(who, t);
-    // With the new sounds, blows that fall together make room for each other, so that a crowd doesn't turn into one dull rumble. Your own stay as they are.
-    if (newSounds.on && !alone && h.t !== 'swing') { this.blows = this.blows.filter(b => t - b < 0.12); if (who !== game.you) near /= Math.sqrt(1 + 0.6 * this.blows.length); this.blows.push(t); }
+    if (!alone && h.t !== 'swing') near *= this.amid(h, game, t);
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
     // Each further element adds only its own layer.
     // The recorded blow of a sword stands for everything but what the element adds.
@@ -166,14 +213,15 @@ export class FightSounds {
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
     if (close <= 0) return;
     const t = a.currentTime + 0.001;
+    const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
-    const key = keyOf(h), tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
+    const tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
     // More than the usual difference is for all of it, also for what always sounds the same by itself.
-    const more = Math.max(0, tune.vary - 1), other = 1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
+    const more = Math.max(0, tune.vary - 1), other = (1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more)) * (tired < 1 || (newSounds.on && !alone && h.t === 'thud' && h.by !== game.you) ? 0.92 + Math.random() * 0.16 : 1), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
     if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
     if (this.only && !this.only.has(key)) return;
-    const loud = close * tune.loud * louder, out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
+    const loud = close * tired * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
     const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
     const hiss = (at: number, lasts: number, from: number, to: number, much: number, rises = 0.01) => {
@@ -196,7 +244,9 @@ export class FightSounds {
       const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(high(from), when); o.frequency.exponentialRampToValueAtTime(high(to), when + length);
       g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
     };
-    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch * other, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
+    /** The lantern's light goes up a scale from one to the next, and so do the cracks in the shield, whatever they are made of. */
+    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
