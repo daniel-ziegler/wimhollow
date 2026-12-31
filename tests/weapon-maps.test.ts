@@ -4,6 +4,8 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
 import { gear } from '../src/rules/features/gear';
+import { thread, threadsOf } from '../src/rules/features/golden-thread';
+import { THREAD } from '../src/rules/golden-thread';
 import { lift, readyAt } from '../src/rules/features/levels';
 import { openStep } from '../src/rules/features/patch-steps';
 import { steed } from '../src/rules/features/steed';
@@ -74,6 +76,11 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   gear.ask!(adventure, you, { wear: 'thorn_sword' }); expect(bind()).toBe(2);
   gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
   expect(bind()).toBe(1);
+
+  // The same for Golden Threads, of which nobody can use more than the most.
+  adventure.give(you, { golden_thread: THREAD.most + 1 });
+  for (let i = 0; i < THREAD.most + 3; i++) thread.ask!(adventure, you, { sew: true });
+  expect([adventure.bag(you).golden_thread, threadsOf(adventure, you)]).toEqual([1, THREAD.most]);
 
   // Fights go on teaching patches while puzzles are left. Whoever left out a single one learned nothing new through all the last levels.
   lift(adventure, you, 9); for (const { id } of PATCH_STEPS) openStep(adventure, you, id);

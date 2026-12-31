@@ -20,6 +20,7 @@ import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
 import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
+import { setThreads } from '../../src/rules/features/golden-thread';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import { crowdOf } from '../../src/rules/features/feel-try';
 import type { ImpKind } from '../../src/rules/features/kinds';
@@ -103,6 +104,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   // HIT=2.6: how hard the Knightshift hits four people, against somebody alone.
   if (process.env.HIT) WATCH.group[3] = Number(process.env.HIT);
   if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
+  // THREADS=6: everyone has used so many Golden Threads (features/golden-thread.ts).
+  if (process.env.THREADS) players.forEach(p => setThreads(adventure, p, Number(process.env.THREADS)));
   // SWAP=bloom_staff:moonwood_lantern gives everybody who has the one the other instead.
   if (process.env.SWAP) { const [from, to] = process.env.SWAP.split(':') as [ItemId, ItemId]; players.forEach(p => { const all = boardOf(adventure, p); if (!all.pieces.some(q => q.item === from)) return; adventure.give(p, { [to]: 1 }); lay(adventure, p, { ...all, pieces: all.pieces.map(q => (q.item === from ? { ...q, item: to } : q)) }); if (!boardOf(adventure, p).pieces.some(q => q.item === to)) throw new Error(`${to} does not fit there`); }); }
   // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.

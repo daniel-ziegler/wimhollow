@@ -10,6 +10,7 @@ import { hasCook } from '../cook';
 import { isGem } from '../mining';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
 import { stepOf } from '../station';
+import { THREAD } from '../golden-thread';
 import { AFTER, COMES_WITH, FIRST, FROM_BOSSES, FROM_MAPS, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -19,7 +20,7 @@ import { skillOf } from './cooking';
 import { isPathOpen } from './ending';
 import { hasHarvested } from './farming';
 import type { Feature } from './feature';
-import { levelOf } from './levels';
+import { levelOf, MOST_LEVEL } from './levels';
 import { isSilk } from './silk';
 import { hasMinedAmber } from './mining';
 import { hasOwnReached, isIntro, isKeyOnOwn, isOnOwn } from './guide-steps';
@@ -247,6 +248,7 @@ const HAS_DONE: Readonly<Record<keyof typeof MOMENTS, (adventure: Adventure, pla
   pail: (a, p) => skillOf(a, p).made.length > 0,
   pick_amber: (a, p) => hasMinedAmber(a, p),
   rain_chain: (a, p) => hasPut(a, p, 'garden_plot'),
+  golden_thread: (a, p) => THREAD.on && levelOf(a, p) >= MOST_LEVEL,
   spirit_salt: (a, p) => knowsCooking(a, p) && [...a.thingsOf('cooking_fire')].some(fire => stepOf(fire) > 1),
 };
 /** Saved worlds that are past the moment that teaches a recipe learn it now, because nothing else would. */

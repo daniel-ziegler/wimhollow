@@ -1,5 +1,6 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
+import { THREAD } from './golden-thread';
 import { isOlder } from './older-gear';
 import { SPIRIT, type Energy } from './spirit';
 
@@ -209,6 +210,6 @@ export const isRecipeId = (value: unknown): value is RecipeId => typeof value ==
 /** A recipe that makes or takes something of the trial. Nobody can learn it anywhere else. */
 export const isRecipeOnTrial = (id: RecipeId) => isOnTrial(RECIPES[id].makes) || listItems(RECIPES[id].needs).some(([item]) => isOnTrial(item));
 /** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean, gathers = false) => RECIPE_IDS.filter(id => (gathers || !isRecipeOnTrial(id)) && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+export const recipesOf = (gear: boolean, gathers = false) => RECIPE_IDS.filter(id => (gathers || !isRecipeOnTrial(id)) && (THREAD.on || id !== 'golden_thread') && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
 /** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
 export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);
