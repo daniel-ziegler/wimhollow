@@ -45,7 +45,7 @@ export function readyFriend(adventure: Adventure, leader: Player, friend: Player
   for (const kept of ['levels:xp', 'levels:shrines']) { const has = adventure.recall(`${kept}:${adventure.key(leader)}`); if (has != null) adventure.remember(`${kept}:${adventure.key(friend)}`, has); }
   adventure.joined(friend);
   const { weapon, boots } = wornBy(adventure, leader);
-  for (const item of [weapon, boots]) if (item) adventure.give(friend, { [item]: 1 });
+  for (const item of [weapon, boots]) if (item && !adventure.bag(friend)[item]) adventure.give(friend, { [item]: 1 });
   wearAll(adventure, friend, { ...(weapon && { weapon }), ...(boots && { boots }) });
 }
 

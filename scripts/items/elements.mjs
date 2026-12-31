@@ -106,6 +106,7 @@ const scroll = sign => `<svg xmlns="http://www.w3.org/2000/svg" width="256" heig
 <rect x="64" y="64" width="128" height="132" rx="8" fill="none" stroke="${THREAD}" stroke-width="4" stroke-dasharray="11 8" stroke-linecap="round" opacity=".8"/>
 ${[-1, 1].map(s => `<ellipse cx="${128 + s * 38}" cy="185" rx="9" ry="6.5" fill="#ff9db0" opacity=".9"/><circle cx="${128 + s * 23}" cy="173" r="9" fill="#2a1c2e"/><circle cx="${128 + s * 23 + 3}" cy="170" r="3.4" fill="#fff"/>`).join('')}<path d="M118 183q10 10 20 0" fill="none" stroke="#2a1c2e" stroke-width="4.5" stroke-linecap="round"/></svg>`;
 const SPELLS = {
+  spirit_bolt: scroll(`<path d="M196 84c-26 2-46 6-62 14a30 30 0 1 0 26 34c10-14 22-30 36-48Z" fill="#a9cdf5"/><circle cx="130" cy="121" r="17" fill="#fdfeff" stroke="none"/>`),
   fireball_patch: scroll(`<path d="M172 70c-12 2-22 0-32 6c-24 3-42 20-42 42a33 33 0 0 0 66 0c0-14 2-28 8-48Z" fill="#f2703a"/><circle cx="131" cy="120" r="17" fill="#ffd45e" stroke="none"/>`),
   bolt_patch: scroll(`<path d="M146 66L98 122h26l-12 36l50-52h-28Z" fill="#ffc93f"/>`),
   healing_patch: scroll(`<path d="M114 70h28v28h28v28h-28v28h-28v-28H86V98h28Z" fill="#7fd05f"/>`),
@@ -120,11 +121,18 @@ const beads = (r, ...at) => `<svg xmlns="http://www.w3.org/2000/svg" width="256"
 ${at.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${r / 40})"><circle r="40" fill="#a4dcf0" stroke="${INK}" stroke-width="6"/><circle cy="4" r="22" fill="#fff3b0" opacity=".75"/><path d="M-27-8c4-11 11-16 20-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="-11" cy="3" r="5" fill="#2a1c2e"/><circle cx="11" cy="3" r="5" fill="#2a1c2e"/><path d="M-6 12q6 6 12 0" fill="none" stroke="#2a1c2e" stroke-width="3" stroke-linecap="round"/><ellipse cx="-20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/><ellipse cx="20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/></g>`).join('')}</svg>`;
 const STRINGS = { bead_string: beads(38, [44, 128], [128, 128], [212, 128]), bead_corner: beads(50, [66, 72], [190, 72], [190, 190]) };
 
+/** On trial: lesser and greater element patches, and a burst without an element. */
+const shrunk = (look, x, y, size) => `<g transform="translate(${x} ${y}) scale(${size})">${look.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`, whole = inside => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">${inside}</svg>`;
+const TRIAL = {
+  ...Object.fromEntries(['fire', 'wind'].flatMap(e => [[`lesser_${e}`, whole(shrunk(SIGNS[e], 38, 42, 0.7))], [`greater_${e}`, whole(shrunk(SIGNS[e], 0, 62, 0.56) + shrunk(SIGNS[e], 114, 62, 0.56) + shrunk(SIGNS[e], 38, 18, 0.7))]])),
+  seed_pod: figure('<path d="M128 26C186 60 214 108 208 158C202 212 166 236 128 236S54 212 48 158C42 108 70 60 128 26Z" fill="#8fc46a"/><path d="M128 26C152 66 160 120 154 232M128 26C104 66 96 120 102 232" fill="none"/><path d="M128 40C142 80 146 130 142 234H114C110 130 114 80 128 40Z" fill="#d9f0a8" stroke-width="4"/>', '<path d="M74 118C68 160 76 196 92 212M182 118C188 160 180 196 164 212"/>', [128, 160, 0.9]),
+};
+
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS };
+const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS, ...TRIAL };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

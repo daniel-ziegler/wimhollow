@@ -93,3 +93,5 @@
   #weapon-maps .pairs li { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; line-height: 1.15; }
   #weapon-maps .pairs img { grid-row: span 2; }
 }
+/* From something that you are short of to the page with what he knows about it. */
+#weapon-maps .where { display: block; margin: 2px 0 0; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }

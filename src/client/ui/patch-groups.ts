@@ -3,7 +3,7 @@
 import { isWeapon } from '../../rules/features/combat';
 import { staffOf } from '../../rules/features/healing';
 import { isShield, wearOf, type ItemId } from '../../rules/items';
-import { pieceOf, TAG_IDS, type Change, type Tag } from '../../rules/patchwork';
+import { elementOf, pieceOf, TAG_IDS, type Change, type Tag } from '../../rules/patchwork';
 import './patch-groups.css';
 
 /** The headings, in their order. */
@@ -26,9 +26,9 @@ export function groupOf(item: ItemId): Group | null {
   const piece = pieceOf(item);
   if (!piece) return null;
   if (wearOf(item)) return 'gear';
-  const { turns, bends, braids, chain, conducts, health, grows, guards, clings, cools, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
+  const { turns, runs, bends, braids, chain, conducts, health, grows, guards, clings, cools, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
   if (chain) return 'chain';
-  if (turns || bends || braids || item === 'rainbow_ribbon') return 'element';
+  if (turns || runs || bends || braids || item === 'rainbow_ribbon') return 'element';
   if (health || grows || guards || clings || is.plates || is.dares || is.grudge || is.steals || is.mends || moment === 'mends') return 'health';
   if (conducts || is.holds || is.drums || is.drinks || is.brims || is.bleeds) return 'energy';
   if (passes || copies || joins || rooms || is.efficacy) return 'helps';
@@ -38,7 +38,7 @@ export function groupOf(item: ItemId): Group | null {
 
 /** Who it is for. What nearly every build can use is for all of them, so that no button hides something useful. */
 export function rolesOf(item: ItemId): readonly Role[] {
-  const piece = pieceOf(item)!, { turns, bends, chain, guards } = piece;
+  const piece = pieceOf(item)!, { bends, chain, guards } = piece, turns = elementOf(item);
   switch (groupOf(item)) {
     case 'gear': return !isWeapon(item) && !isShield(item) ? ALL : isShield(item) ? ['tank'] : staffOf(item) ? ['healer'] : ['damage'];
     case 'element': return turns === 'life' ? ALL : bends?.on === 'life' ? ['healer'] : turns || bends?.on ? ['damage'] : ALL;
