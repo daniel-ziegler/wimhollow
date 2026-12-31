@@ -7,7 +7,7 @@ import { canBeHurt, foughtAt, impsIn, nickPlayer } from './combat';
 import type { Feature } from './feature';
 import type { Imp, ImpState } from './imps';
 import { kindOf } from './kinds';
-import { breathes, DREAD, NICKS, nickOf } from './kinds/dread';
+import { breathes, NICKS, nickOf } from './kinds/dread';
 import { harderBy } from './kinds/harder';
 import { tempoOf } from './kinds/tells';
 
@@ -32,7 +32,6 @@ function pick(adventure: Adventure, imp: Imp, shoots: boolean, last: number): Pl
 
 export const nicks: Feature = {
   step(adventure) {
-    if (!DREAD.on) return;
     const { now, players, land } = adventure, tell = (news: NickNews) => adventure.news('nicks', news);
     for (const imp of impsIn(adventure).values()) {
       const nick = nickOf(imp.kind, imp.rank);
