@@ -15,6 +15,26 @@ function still() {
   const high = [...onShelf(-0.96, y2, tr.spool(T.rust), 1.1), ...books(-0.88, y2, [[K[5], 0.075, 0.31], [K[6], 0.08, 0.34], [K[0], 0.065, 0.29]]), ...onShelf(-0.53, y2, rune(1), 1.1), ...onShelf(-0.33, y2, tr.cup(T.china, T.navy), 1.0), ...onShelf(-0.18, y2, tr.marble(T.fall2, 0.06), 1), ...onShelf(0.29, y2 - 0.04, rune(5, 0.2, 0.28), 1.1), ...onShelf(0.47, y2 - 0.04, tr.thimble(), 1.2), ...books(0.54, y2 - 0.04, [[K[2], 0.08, 0.33], [K[3], 0.07, 0.3], [K[1], 0.075, 0.34]]), ...onShelf(0.88, y2 - 0.04, jar(F, 0.075, T.fall2), 1.05)];
   return { stump: out, shelves: [...low, ...high] };
 }
+/** Branches that still grow out of the back of the stump, with yellow leaves. They reach up and to both sides, so that the shelves stay free. */
+const YELLOW = [[0xc98a26, 0xffd23f, 0xfff08a], [0xb8741f, 0xf6b833, 0xffe07a], [0xc99a2c, 0xffe25c, 0xfff6ad]];
+const BOUGHS = [
+  [[[-0.95, 0.5, -1.2], [-1.35, 1.35, -1.6], [-1.9, 2.0, -1.65], [-2.45, 2.35, -1.45]], 0.13], [[[-1.35, 1.35, -1.6], [-1.3, 1.95, -1.8], [-1.05, 2.55, -1.85]], 0.08], [[[-1.8, 1.9, -1.65], [-2.2, 1.85, -1.3], [-2.55, 1.65, -0.95]], 0.06],
+  [[[0.85, 0.5, -1.25], [1.2, 1.4, -1.65], [1.65, 2.15, -1.75], [1.95, 2.85, -1.7]], 0.14], [[[1.25, 1.5, -1.65], [1.85, 1.75, -1.5], [2.45, 1.85, -1.2]], 0.085], [[[1.5, 1.95, -1.75], [1.05, 2.45, -1.9], [0.55, 2.7, -1.95]], 0.07],
+  [[[-0.1, 0.6, -1.5], [-0.15, 1.7, -1.9], [-0.35, 2.35, -2.0], [-0.3, 2.95, -2.0]], 0.09],
+];
+function boughs() {
+  const out = [];
+  BOUGHS.forEach(([points, thick], k) => {
+    out.push(st(tube(points, t => thick * (1 - 0.72 * t), 16, 9), T.bark));
+    const line = new THREE.CatmullRomCurve3(points.map(p => new V(...p))), n = 15;
+    for (let i = 0; i < n; i++) {
+      const t = 0.42 + 0.58 * i / (n - 1), p = line.getPoint(t), a = i * 2.4 + k * 1.3, out2 = 0.1 + 0.13 * (0.5 + 0.5 * Math.sin(i * 5.3 + k)), long = 0.36 + 0.09 * Math.sin(i * 3.7 + k * 2);
+      const leaf = st(petal(8, 6), YELLOW[(i + k) % 3], F, F, [long * 0.3, long, long * 0.07], c => { if (Math.abs(c.p.x) < 0.012) tint(c, [0xb8741f, 0xf0b030, 0xffe07a], 0.6); });
+      out.push(put(leaf, [p.x + Math.cos(a) * out2, p.y + 0.05 + 0.06 * Math.sin(a * 1.7), p.z + Math.sin(a) * out2 * 0.8], [0.55 + 0.5 * Math.sin(a), 0, -Math.cos(a) * 1.35 + 0.3 * Math.sin(i * 1.9)]));
+    }
+  });
+  return out;
+}
 /** Its trunk and its legs, without head and arms. */
 function body() {
   const f = all(0.14, ell([0, Y + 0.32, -0.03], [0.53, 0.4, 0.42]), ell([0, Y + 0.56, 0], [0.36, 0.2, 0.3]), ...S2.map(s => ell([s * 0.33, Y + 0.12, 0.36], [0.19, 0.13, 0.24])));
@@ -55,7 +75,7 @@ const z = () => [st(tube([[-0.5, 0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0], [0.5, 0
 
 export function parts() {
   const { stump, shelves } = still(), neck = point([0, Y + 0.48, 0.02]), out = {
-    stump: { shapes: stump, most: 9000 }, shelves: { shapes: shelves, most: 14000 },
+    stump: { shapes: stump, most: 9000 }, shelves: { shapes: shelves, most: 14000 }, boughs: { shapes: boughs(), at: [0, 0.4, -1.2], most: 9000 },
     body: { shapes: body(), at: [0, Y, FORWARD], most: 4500 }, head: { shapes: head(), at: neck, most: 14000 },
     shut: { shapes: eyes(0.9), at: neck, most: 1400 }, half: { shapes: eyes(0.36), at: neck, most: 1400 }, wide: { shapes: eyes(0.03), at: neck, most: 1400 },
     brows: { shapes: sits(brows(H, 0.17, 0.185, 0.25, 0.056, 0.13, T.lichen)), at: neck, most: 1200 },

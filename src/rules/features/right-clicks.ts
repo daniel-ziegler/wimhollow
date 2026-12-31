@@ -1,6 +1,6 @@
 // What the right mouse button does with weapons that had nothing there before every main hand got both (SPIRIT in rules/spirit.ts). Only that switch lets anyone reach them.
 // The Wooden Sickle is thrown and comes back to the hand by itself, in a slight curve. The Silver Hammer jumps forward and comes down with a slam, right away or whenever the button is let go. The Wooden Bow is drawn for one heavy arrow through everybody.
-// Their blows are `special` in WEAPONS (combat.ts), and the arrow itself is in bow.ts. None has an element of its own: whatever is on the weapon works here as on its other hits, because all of it goes through zap() and STRUCK.
+// Their blows are `special` in WEAPONS (combat.ts), and the arrow itself is in bow.ts. None has an element of its own: whatever is on the weapon works here as on its other hits, because all of it goes through wield() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
@@ -8,7 +8,7 @@ import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { shootHeavy } from './bow';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { cutShort, EMPTY_HANDED, enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { cutShort, EMPTY_HANDED, enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -106,7 +106,7 @@ function fly(adventure: Adventure, one: Thrown) {
     if (one.hit.has(who) || gap(at, who) - wideOf(who) > wide) continue;
     one.hit.add(who);
     const first = !one.struck, { stagger, push } = WEAPONS.harvest_sickle.special; one.struck = true;
-    zap(adventure, by, who, dir, { damage, stagger, push: out ? push : 0, still: true });
+    wield(adventure, by, who, dir, { damage, stagger, push: out ? push : 0, still: true });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: first ? lastOf('harvest_sickle') : 0 });
     if (first) for (const heard of SWUNG) heard(adventure, { player: by, damage, dir, move: lastOf('harvest_sickle') });
   }
@@ -146,7 +146,7 @@ const slam: Ability = {
         const off = gap(who, at) - wideOf(who), close = off <= wide, way = Math.atan2(who.x - at.x, who.z - at.z), does = close ? damage : tenth(damage * SLAM.part);
         if (off > ring) continue;
         stun(adventure, who, stuns);
-        zap(adventure, player, who, way, { damage: does, stagger: close ? stagger : 6, push: close ? push : 0, still: true });
+        wield(adventure, player, who, way, { damage: does, stagger: close ? stagger : 6, push: close ? push : 0, still: true });
         for (const heard of STRUCK) heard(adventure, { player, who, damage: does, dir: way, move: first ? lastOf('bellringer') : 0 });
         first = false;
       }

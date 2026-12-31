@@ -23,7 +23,7 @@ export const knacks: Feature = {
     told.delete(player); player.quick = paceOf(adventure, player); adventure.grow(player, growsOf(adventure, player));
     adventure.news('knacks', { pace: player.quick }, player);
     tell(adventure, player);
-    for (const craft of CRAFT_IDS) tellLearned(adventure, player, craft);
+    for (const craft of CRAFT_IDS) if (craft !== 'cooking') tellLearned(adventure, player, craft);
   },
   step(adventure) {
     for (const player of adventure.players.values()) {

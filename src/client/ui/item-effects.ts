@@ -183,7 +183,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
   gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
-  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
+  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, spirit_whistle: { from: 'stump' }, deeper_backpack: { from: 'trader' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
@@ -257,7 +257,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
   spirit_salt: () => [use('salts', { many: SALT.most }), use('salty')],
-  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
+  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], spirit_whistle: () => [use('calls'), use('kept')], deeper_backpack: () => [use('spaces', { many: 9 })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 
@@ -323,9 +323,9 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   return [...(USES[item]?.() ?? []), ...from, ...(HINTED.includes(item) ? [use('hint')] : [])];
 }
 /** What Shift does with a pendant, and what that costs. Null for any other item. */
-export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price: Price } | null {
+export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: string; effects: Effect[]; price: Price } | null {
   const energy = energyIn(item);
-  return energy ? { name: RELEASES[energy].name, effects: releaseEffects(energy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
+  return energy ? { name: RELEASES[energy].name, effects: releaseEffects(energy, piece.efficacy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
 }
 
 /** The first line of all that, in plain words, for a small card or a list. */

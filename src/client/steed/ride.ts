@@ -1,4 +1,4 @@
-// The spirit deer to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
+// The Spirit Mount to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
 import type { Game } from '../game';
 import { around, passable, STEED_FAST } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
@@ -27,7 +27,16 @@ const owners = new WeakSet<Game>();
 /** Whether you have bought it (rules/features/steed.ts). */
 export const ownsSteed = (game: Game) => owners.has(game);
 export const hearSteed = (game: Game, own: boolean) => { if (own) owners.add(game); else owners.delete(game); };
-class Steed {
+const names = new WeakMap<Game, string>();
+/** What you call yours. null: it has no name yet. */
+export const steedName = (game: Game) => names.get(game) ?? null;
+export const hearSteedName = (game: Game, name: string | undefined) => { if (name) names.set(game, name); else names.delete(game); };
+const riders = new WeakMap<Game, ReadonlySet<number>>();
+const NOBODY: ReadonlySet<number> = new Set();
+/** Who rides right now, by number, you included. */
+export const ridersIn = (game: Game) => riders.get(game) ?? NOBODY;
+export const hearRiders = (game: Game, ids: readonly number[]) => { riders.set(game, new Set(ids)); };
+export class Steed {
   x = 0; z = 0; facing = 0.9; speed = 0; turns = 0; ground = 0; placed = false;
   mode: Mode = 'free'; /** Seconds in this mode. */ t = 0;
   /** Where it is in its stride, from 0 to 1, and how much of it is a gallop. */
@@ -108,6 +117,22 @@ class Steed {
       for (const turn of [0, 0.3, -0.3, 0.65, -0.65, 1.05, -1.05, 1.4, -1.4]) { const a = this.facing + turn; if (!ahead(a, 0) || !ahead(a, abs(turn) > 0.8 ? 0.8 : 0.32)) continue; const k = cos(turn); this.x += sin(a) * far * k; this.z += cos(a) * far * k; if (turn) { /* It follows what is in its way, but never lets that turn it around. */ const to = this.facing + turn * min(1, dt * 7); if (!much || abs(wrap(to - atan2(want.x, want.z))) < 1) this.facing = wrap(to); this.speed *= exp(-dt * abs(turn) * (abs(turn) > 0.8 ? 4 : 1.6)); } went = true; break; }
       if (!went) this.speed *= exp(-dt * 14);
     }
+    this.finish(game, dt);
+  }
+  /** Under someone else: it goes wherever they are shown, and comes and goes as the rules say. */
+  follow(game: Game, at: { x: number; z: number; facing: number }, on: boolean, dt: number) {
+    this.t += dt;
+    if (on && this.mode === 'free') { const { x, z, facing } = at; Object.assign(this, { x, z, facing, from: { x: 0, y: 0, z: 0, facing }, speed: 0, turns: 0, here: 0, t: 0, mode: 'up' }); this.ground = footingAt(game.land.map, x, z); this.pop.x = 0.2; this.pop.v = 0; this.calls++; }
+    else if (!on && this.mode !== 'free') { this.mode = 'free'; this.t = 0; }
+    this.here = clamp(this.here + (on ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
+    if (!this.here) return;
+    if (on) {
+      const dx = at.x - this.x, dz = at.z - this.z, far = hypot(dx, dz), pace = far > 3 ? 0 : min(RIDE.fast, far / max(dt, 0.004)); this.x = at.x; this.z = at.z;
+      this.speed += (pace - this.speed) * (1 - exp(-dt * 7));
+      // News of where they face comes only a few times a second, so at a run it looks where it goes.
+      const off = wrap((this.speed > 2 && far > 0.01 ? atan2(dx, dz) : at.facing) - this.facing), was = this.facing; this.facing = wrap(this.facing + off * (1 - exp(-dt * 8)));
+      this.turns += (clamp(wrap(this.facing - was) / max(dt, 0.004), -4, 4) - this.turns) * (1 - exp(-dt * 8));
+    } else this.speed *= exp(-dt * 5);
     this.finish(game, dt);
   }
   /** Whether there is room on all sides to turn around in. */

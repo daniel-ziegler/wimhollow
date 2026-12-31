@@ -1,7 +1,7 @@
 // Draws furniture, the piece in your hands, and the mark under it: green where it fits, red with stripes where it doesn't, with an arrow at its front.
 // The shapes were made ahead (concept/furniture/bake.ts), one file for each pack. A pack is fetched once some of it stands in the world or is about to.
 import * as THREE from 'three';
-import { heightOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
+import { hangs, heightOf, holderOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
 import type { Thing } from '../../../rules/things';
 import { furnishing as mine } from '../../furnishing';
 import type { Game } from '../../game';
@@ -10,6 +10,10 @@ import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
 import { unpack, type Layer } from '../packed';
 import { COLORS } from '../palette';
+import { low } from '../low';
+import { groundAt } from '../mountain/ground';
+import { storiesAway } from '../things';
+import { STORY, storyOf } from '../../../rules/flights';
 import { join } from '../shapes';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Near, Scene } from './scene';
@@ -71,7 +75,7 @@ class Furniture implements Scene {
   lamps: readonly Lamp[] = [];
   private readonly batches = new Map<PieceId, { solid: Batch; glow: Batch | null }>();
   private drawn: readonly Thing[] = [];
-  private hidden = ''; private loaded = 0; private floors = 0;
+  private hidden = ''; private loaded = 0; private floors = 0; private lows = 0; private stories: ReadonlySet<number> = storiesAway;
   private readonly near = new THREE.MeshBasicMaterial({ colorWrite: false }); private readonly paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
   private readonly held = new THREE.Group(); private readonly mark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), markPaint());
   /** Of each piece, its two layers in one for the hands. */
@@ -85,7 +89,8 @@ class Furniture implements Scene {
     this.group.add(this.held, this.mark);
   }
   first() { const mark = new THREE.Mesh(this.mark.geometry, this.mark.material); mark.frustumCulled = false; return [mark]; }
-  private high(at: Stands) { const { land } = this.game; return footingAt(land.map, at.x, at.z) + heightOf(land, at) + (floorAt(land, at) ? BOARDS : 0); }
+  /** story: on which one it is. Yours, for what you hold or point at. */
+  private high(at: Stands, story = this.game.position.story ?? 0) { const { land } = this.game; return (story ? groundAt(at.x, at.z) + story * STORY : footingAt(land.map, at.x, at.z, 0)) + heightOf(land, at) + (floorAt(land.on(story), at) ? BOARDS : 0); }
 
   private lay(all: readonly Thing[]) {
     const places = new Map<PieceId, { at: THREE.Matrix4[]; ids: number[] }>(), lamps: Lamp[] = [];
@@ -93,8 +98,8 @@ class Furniture implements Scene {
       const at = standsOf(thing);
       if (!at) continue;
       void load(packOf(at.piece));
-      if (mine.away.has(thing.id)) continue;
-      const y = this.high(at), list = places.get(at.piece) ?? { at: [], ids: [] }, { lamp } = roomOf(at.piece), wide = SHINES[partOf(at.piece)];
+      if (mine.away.has(thing.id) || storiesAway.has(thing.id) || (low.ids.size && hangs(at.piece) && low.ids.has(holderOf(this.game.land.on(storyOf(thing)), at)?.id ?? -1))) continue;
+      const y = this.high(at, storyOf(thing)), list = places.get(at.piece) ?? { at: [], ids: [] }, { lamp } = roomOf(at.piece), wide = SHINES[partOf(at.piece)];
       list.at.push(new THREE.Matrix4().makeRotationY(turnOf(at.way)).setPosition(at.x, y, at.z)); list.ids.push(thing.id);
       places.set(at.piece, list);
       if (lamp && wide) { const { x, z } = outOf(at, lamp); lamps.push({ x, y: y + lamp.y, z, wide, color: COLOR_OF[packOf(at.piece)] }); }
@@ -136,7 +141,7 @@ class Furniture implements Scene {
   frame(_now: number, elapsed: number, _near?: Near) {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);
     const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
-    if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lay(all); }
+    if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || low.version !== this.lows || storiesAway !== this.stories || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lows = low.version; this.stories = storiesAway; this.lay(all); }
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
     const shown = at || (mine.taking ? mine.over : null);
     this.held.visible = shown !== null; this.mark.visible = under !== null;

@@ -1,10 +1,11 @@
-// Draws the old spirit on its stump. Its shape comes in a file of its own once someone goes there, and it only moves while it shows. What it does is decided in ui/features/stump-spirit.ts.
+// Draws the old spirit on its stump. Its shape comes in a file of its own once someone goes there, and it only moves while it shows. The yellow leaves that lead there are ordinary things. What it does is decided in ui/features/stump-spirit.ts.
 import * as THREE from 'three';
 import type { Game } from '../../game';
 import { moodOf, showSpirit, spiritIn } from '../../stump-spirit';
 import { footingAt } from '../forest/soil';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import { StumpSpirit } from '../stump-spirit';
+import { yellowLeaf } from '../yellow-leaves';
 import type { FeatureView, Near, Scene } from './scene';
 
 /** How close someone is when its file is fetched, in tiles, how far it reaches with its shadow, and that it looks down the screen. */
@@ -30,4 +31,4 @@ class StumpScene implements Scene {
     this.lamps = [{ x: at.x + CANDLE.x * COS + CANDLE.z * SIN, y: 1.2, z: at.z + CANDLE.z * COS - CANDLE.x * SIN, wide: 3.6, color: LAMPLIGHT.gold }];
   }
 }
-export const stumpSpirit = { shapes: { stump_spirit: { look: () => null, draw: () => ({}) } }, live: game => new StumpScene(game) } satisfies FeatureView;
+export const stumpSpirit = { shapes: { stump_spirit: { look: () => null, draw: () => ({}) }, leaf_patch: { look: ({ shape }) => String(shape), draw: look => ({ solid: yellowLeaf(Number(look)) }) } }, live: game => new StumpScene(game) } satisfies FeatureView;

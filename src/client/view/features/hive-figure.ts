@@ -6,8 +6,7 @@ import { hiveNow } from '../../../rules/features/kinds/gluehive';
 import { HIVE } from '../../../rules/features/kinds/hive';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { softBrow, even, eye, MARK, onEgg, petal, piece, spot } from '../face';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { dark } from '../ink';
 import { ball, lathe, Model, O, tube, type P } from '../model';
@@ -125,7 +124,7 @@ export class HiveFigure {
   get core(): Core { return { on: this.body, at: [0, 0.6, 0], wide: 0.5 }; }
   get hand() { return { on: this.dip, held: this.dip.visible }; }
   pose(hive: SeenImp, now: number, seconds: number) {
-    const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, reacts = reactsOf(hive.kind), sp = clamp(hive.speed / HIVE.speed);
+    const { state } = hive, time = now / 1000 + hive.id * 1.7, t = hive.t, sinceHit = (now - hive.hitAt) / 1000, reacts = reactsFor(hive), sp = clamp(hive.speed / HIVE.speed);
     this.stride += hive.speed * seconds * 6;
     const step = Math.sin(this.stride);
     let tall = 1 + Math.sin(time * 2.2) * 0.02 * (1 - sp), y = Math.abs(step) * 0.05 * sp, pitch = 0.05 * sp, roll = step * 0.11 * sp, turn = 0, arm = REST + step * 0.12 * sp, honey = 1, spin = 0, fall = 0, puff = 0;
@@ -145,7 +144,7 @@ export class HiveFigure {
       case 'dead': { const q = clamp(t / 260); fall = q; y = Math.sin(q * Math.PI) * 0.3 * reacts.fling; pitch = -1.1 * q; spin = q * 3 * reacts.fling; arm = -1.4 * q; break; }
       case 'sprout': { const e = out3(clamp(t / HIVE.sprout)); y = -1.25 * (1 - e); roll = Math.sin(time * 40) * 0.05 * (1 - e); break; }
     }
-    const squash = springOf(hive.kind, sinceHit, 0.24), nudge = 0.16 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = springOf(hive, sinceHit, 0.24), nudge = 0.16 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     tall *= 1 + squash;
     const wide = (1 + puff) / Math.sqrt(tall);
     this.group.visible = !(state === 'dead' && t > 300);
@@ -168,7 +167,7 @@ export class HiveFigure {
       bee.position.set(Math.sin(a) * r, 1.28 + i * 0.09 + Math.sin(time * 5 + i * 2.1) * 0.06 + (state === 'sprout' ? y : 0), Math.cos(a) * r * 0.8);
       bee.rotation.set(0, a + Math.PI / 2, Math.sin(time * 9 + i) * 0.15);
     });
-    const white = whiteAt(hive.kind, sinceHit);
+    const white = whiteAt(hive, now);
     this.flash.color.set(COLORS.golds[3]); this.flash.opacity = clamp(white); this.flash.visible = white > 0.01;
   }
 }

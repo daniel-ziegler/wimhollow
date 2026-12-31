@@ -17,7 +17,7 @@ import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
 import { farToUse, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import { INTRO_KEEPS, KNOWN } from './teaches';
-import type { Player, World } from './world';
+import type { Named, Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
 /** Everything about the adventure that outlasts a restart. */
@@ -117,7 +117,7 @@ export class Adventure {
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
-  key(player: Player) { return nameKey(player.name); }
+  key(player: Named) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
   /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
@@ -328,6 +328,7 @@ export class Adventure {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));

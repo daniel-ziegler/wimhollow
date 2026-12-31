@@ -12,7 +12,7 @@ import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
-import type { FoodId } from '../src/rules/food';
+import { FOODS, type FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -388,7 +388,7 @@ describe('healing', () => {
     for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {
       const m = meadow(), ada = m.join('Ada', X, Z, staff), foe = spawnFoe(m.adventure, 'oompaw', X, Z + 4, null, rank, 50)!;
       m.run(700); let winds = 0, stopped = 0, was = foe.state, least = foe.hp; const full = foe.hp;
-      for (let t = 0; t < 9000; t += STEP_MS) {
+      for (let t = 0; t < 14_000; t += STEP_MS) {
         (healthOf(m.adventure, ada) as { health: number }).health = 100;
         if (t % 1800 === 0) { m.adventure.moveTo(ada, foe.x, foe.z - 4); m.punch(ada, 0, foe as unknown as Player); }
         m.run(STEP_MS); least = Math.min(least, foe.hp);
@@ -533,13 +533,14 @@ describe('food', () => {
     m.run(1200); expect(left()).toBe(0);
   });
 
-  it('lets each recipe work once: a better version takes its place at once, and a weaker one stays in the bag', () => {
+  it('lets each recipe work once: only a better version takes its place, and any other stays in the bag until it runs out', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'shining_nutshell_pie', 'nutshell_pie', 'delicious_nutshell_pie'), eats = (food: FoodId) => eatNow(m.adventure, ada, food), armor = () => fedOf(ada).armor;
     expect(eats('shining_nutshell_pie')).toBe(true); m.run(100); const tasty = armor()!;
     expect(eats('nutshell_pie')).toBe(false);
     expect(eats('delicious_nutshell_pie')).toBe(true); m.run(100); expect(armor()).toBeGreaterThan(tasty);
     m.adventure.give(ada, { shining_nutshell_pie: 1 }); expect(eats('shining_nutshell_pie')).toBe(false);
-    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect(eats('delicious_nutshell_pie')).toBe(true);
+    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect([eats('delicious_nutshell_pie'), m.adventure.bag(ada).delicious_nutshell_pie]).toEqual([false, 1]);
+    m.run(FOODS.delicious_nutshell_pie.lasts - 60_000); expect(eats('delicious_nutshell_pie')).toBe(true);
   });
 
   it('lets a Stubborn Stew keep someone on their feet once', () => {

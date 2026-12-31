@@ -5,7 +5,8 @@ import type { Items, ItemId } from './items';
 import type { Land } from './land';
 import { tileAt } from './map';
 import room from './furniture-room.json';
-import type { Spot } from './spots';
+import { floorAt, type Spot } from './spots';
+import { sizeOf, storyOf } from './flights';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { DIAGONAL, endsOf, formOf, pathOf } from './wall-forms';
 
@@ -114,9 +115,9 @@ function sidesOf(wall: Thing, piece: PieceId): Stands[] {
   const [a, b] = endsOf(wall), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, long = Math.hypot(b.x - a.x, b.z - a.z), out = WALL_THICK - 0.03 + roomOf(piece).back!;
   return [0, 1, 2, 3, 4, 5, 6, 7].flatMap(way => { const to = outOf({ x: 0, z: 0, way }, { x: 0, z: 1 }); return Math.abs(to.x * (b.x - a.x) + to.z * (b.z - a.z)) < 0.01 * long ? [{ piece, x: x + to.x * out, z: z + to.z * out, way, on: 0 }] : []; });
 }
-function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number; at: Stands }> {
+function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number; at: Stands; wall: Thing }> {
   const seen = new Set<Thing>();
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at }; } }
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at, wall }; } }
 }
 const apart = (a: number, b: number) => { const by = Math.abs(a - b) % 8; return Math.min(by, 8 - by); };
 /** Where a piece hangs near a spot: on the closest wall, and on the side that it faces the most when it is turned this way. */
@@ -125,8 +126,9 @@ export function hungOn(land: Land, piece: PieceId, near: Spot, way = 0): Stands 
   for (const { far, at } of hooks(land, piece, near)) if (far < least - 1e-6 || (best && far < least + 1e-6 && apart(at.way, way) < apart(best.way, way))) { least = far; best = at; }
   return best;
 }
-/** Whether the wall that it hangs on is still there. */
-export function isHeld(land: Land, at: Stands): boolean { for (const { at: there } of hooks(land, at.piece, at)) if (there.way === at.way && Math.hypot(there.x - at.x, there.z - at.z) < 0.02) return true; return false; }
+/** The wall that it hangs on, if that is still there. */
+export function holderOf(land: Land, at: Stands): Thing | undefined { for (const { wall, at: there } of hooks(land, at.piece, at)) if (there.way === at.way && Math.hypot(there.x - at.x, there.z - at.z) < 0.02) return wall; return undefined; }
+export const isHeld = (land: Land, at: Stands) => holderOf(land, at) !== undefined;
 
 /** Why a piece can't stand somewhere, in words for players, and the number of what is in its way. */
 export interface Refusal { why: string; by?: number }
@@ -142,15 +144,20 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
     const { x, z } = into(under, at), r = Math.max(own.x, own.z) * 0.8, mx = Math.max(0.02, top.x - r), mz = Math.max(0.02, top.z - r);
     if (top.round ? Math.hypot(x / mx, z / mz) > 1.01 : Math.abs(x) > mx + 0.005 || Math.abs(z) > mz + 0.005) return { why: 'It would fall off the table' };
   } else {
-    // The ground, all over it.
+    // The ground, all over it, or the floor upstairs.
     const nx = Math.max(1, Math.ceil(own.x * 2 / 0.35)), nz = Math.max(1, Math.ceil(own.z * 2 / 0.35));
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
       const { x, z } = outOf(at, { x: (i / nx * 2 - 1) * own.x, z: (j / nz * 2 - 1) * own.z }), tile = tileAt(land.map, x, z);
+      if (land.level) { if (!floorAt(land, { x, z })) return { why: 'It needs floor all under it' }; continue; }
       if (land.beyond(x, z) ? !land.hasRoom(x, z, 0.05) : tile === undefined || tile === 'water') return { why: 'Too close to the water' };
       if (!land.beyond(x, z) && land.steep(x, z)) return { why: 'It’s too steep here' };
     }
     for (const c of closed) if (farFromBox(box, c) < c.radius) return { why: c.why };
     for (const { x, z } of tilesAround(box, wide)) for (const s of land.roundOn(x, z)) if (farFromBox(box, s) < s.radius - 0.02) return { why: 'A tree, bush or rock is in the way' };
+  }
+  if (!hangs(piece) && !at.on) for (const stairs of land.flights) if (storyOf(stairs) === land.level || storyOf(stairs) === land.level - 1) {
+    const { long, wide: across } = sizeOf(stairs);
+    if (Math.hypot(stairs.x - at.x, stairs.z - at.z) < long + wide && meet(box, { x: stairs.x, z: stairs.z, way: (Number(stairs.state.turn) || 0) * 2 + (formOf(stairs.state) ? 1 : 0), wide: across / 2, deep: long / 2 })) return { why: 'The stairs are in the way' };
   }
   const seen = new Set<Thing>();
   for (const { x, z } of tilesAround(box, wide + 1)) for (const thing of land.thingsOn(x, z)) {
@@ -171,7 +178,7 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
       if (thick > 0 && !(rug && thick < 0.2) && [at, ...[[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => outOf(at, { x: x! * own.x, z: z! * own.z }))].some(from => farFromBox(box, nearestOn(thing, from)) < thick)) return { why: `${name} is in the way` };
     }
   }
-  if (!rug && !at.on && !hangs(piece)) for (const p of people) if (farFromBox(box, p) < PLAYER_RADIUS * 0.8) return { why: 'Someone is standing here' };
+  if (!rug && !at.on && !hangs(piece)) for (const p of people) if (((p as { story?: number }).story ?? 0) === land.level && farFromBox(box, p) < PLAYER_RADIUS * 0.8) return { why: 'Someone is standing here' };
   return null;
 }
 function* tilesAround({ x, z }: Spot, far: number): Generator<Spot> { for (let tz = Math.floor(z - far); tz <= Math.floor(z + far); tz++) for (let tx = Math.floor(x - far); tx <= Math.floor(x + far); tx++) yield { x: tx, z: tz }; }

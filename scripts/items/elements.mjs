@@ -75,6 +75,11 @@ const ROOMS = {
   clothesline: figure(`<path d="M32 40V232M224 40V232" stroke-width="28"/><path d="M32 40V232M224 40V232" stroke="#c98a5a" stroke-width="15"/><path d="M32 64C84 90 172 90 224 64" fill="none" stroke-width="16"/><path d="M32 64C84 90 172 90 224 64" fill="none" stroke="#fff3d6" stroke-width="6"/>${hung(80, '#e8504a')}${hung(176, '#4fb8bd')}`, '<path d="M48 124L45 187C68 195 92 195 115 187L112 124M144 124L141 187C164 195 188 195 211 187L208 124"/>', [0, 0, 0], small(80, 146) + small(176, 146)),
 };
 
+/** A fat little pot whose lid is pushed up by what bubbles in it. */
+const POTS = {
+  simmering_pot: figure(`<path d="M84 222l-12 22M172 222l12 22" stroke-width="22"/><path d="M40 142C6 134 6 176 40 170M216 142c34-8 34 34 0 28" fill="none" stroke-width="27"/><path d="M40 142C6 134 6 176 40 170M216 142c34-8 34 34 0 28" fill="none" stroke="#f2b63d" stroke-width="13"/><path d="M50 118C54 84 78 96 88 82C100 66 124 74 132 84C150 70 170 78 174 90C194 88 204 100 206 118Z" fill="#f0607f"/><circle cx="52" cy="66" r="15" fill="#ff93a8"/><circle cx="26" cy="100" r="9" fill="#ff93a8"/><path d="M34 118C28 192 58 232 128 232S228 192 222 118Z" fill="#66789f"/><rect x="24" y="106" width="208" height="28" rx="14" fill="#8294bb"/><g transform="rotate(9 140 60)"><path d="M70 74C74 38 104 28 140 28S206 38 210 74Z" fill="#66789f"/><rect x="60" y="64" width="160" height="19" rx="9" fill="#8294bb"/><circle cx="140" cy="20" r="13" fill="#f2b63d"/></g>`, '<path d="M52 152C56 194 80 216 128 217S200 194 204 152"/>', [128, 166, 1]),
+};
+
 /** The pendants with spirit energy, in the style of the other pendants: a cord, a drop of gold, and what shines inside. */
 const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><g stroke="#4a2a30" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
 <path d="M65 16C60 92 196 92 191 16" fill="none" stroke-width="22"/><path d="M65 16C60 92 196 92 191 16" fill="none" stroke="#97573f" stroke-width="13"/><circle cx="128" cy="80" r="15" fill="#f2ae37"/><circle cx="128" cy="78" r="5" fill="#6d3b2b"/>
@@ -106,7 +111,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url)), find = createReq
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS };
+const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();
