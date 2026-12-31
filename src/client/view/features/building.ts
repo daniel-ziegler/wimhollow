@@ -12,6 +12,7 @@ import { isGable, Roofs, roofWord, turnsWith } from '../../../rules/roofs';
 import { finishOf, isArched, skinOf, styleOf, type Style } from '../../../rules/house';
 import { baseOf } from '../decks';
 import { storyOf } from '../../../rules/flights';
+import { closedGround } from '../../ui/why-red';
 import { shownOf, WHOLE } from '../../../rules/floor-parts';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape } from '../house';
 import { roofsAway } from '../things';
@@ -124,12 +125,29 @@ function live(game: Game): Scene {
     for (const t of now) { const word = roofWord(roofs, t), skin = skinOf(t), one = new THREE.Mesh(shapeOf(`faint/${word}/${skin}`, () => roofShape(skin, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
   };
   group.add(faint);
+  /** The ground that a puzzle keeps free, through whatever stands on it. */
+  const line = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.75, depthTest: false, depthWrite: false }), fill = new THREE.MeshBasicMaterial({ color: COLORS.refused, transparent: true, opacity: 0.12, depthTest: false, depthWrite: false });
+  const closed = new THREE.Group(); closed.visible = false; group.add(closed);
+  let round = 0;
+  const showClosed = () => {
+    const { at } = closedGround;
+    closed.visible = at !== null;
+    if (!at) return;
+    if (at.radius !== round) {
+      round = at.radius;
+      for (const old of closed.children) (old as THREE.Mesh).geometry.dispose();
+      closed.clear();
+      const rim = new THREE.Mesh(new THREE.RingGeometry(round - 0.07, round, 72).rotateX(-QUARTER), line), inside = new THREE.Mesh(new THREE.CircleGeometry(round - 0.07, 72).rotateX(-QUARTER), fill);
+      rim.renderOrder = 2.7; inside.renderOrder = 2.6; closed.add(inside, rim);
+    }
+    closed.position.set(at.x, groundAt(at.x, at.z) - yours.lift + 0.03, at.z);
+  };
   return {
     group,
     welcome() { bursts = []; },
     news(news) { const { x, z, gone, story = 0 } = news as { x: number; z: number; gone: boolean; story?: number }; bursts.push({ x, z, gone, story, began: performance.now() }); },
     frame(now) {
-      showFaint();
+      showFaint(); showClosed();
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';

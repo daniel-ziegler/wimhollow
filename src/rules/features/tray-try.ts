@@ -1,4 +1,6 @@
 // Only for a page made for trying the building tray (/?test=tray): beside the wooden house of furnish-try.ts, one of two stories with windows, stairs and a roof in a style of a pack, and a thatched cottage with its garden. A server never calls this.
+import { ALL_GARDENS } from './puzzle-places';
+import { fenceText } from './puzzle-board';
 import type { Adventure } from '../adventure';
 import type { ThingState } from '../things';
 import type { Player } from '../world';
@@ -6,13 +8,15 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'floors' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'floors' | 'puzzle' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
   const home = tryCottage(adventure, player);
   if (home && by === 'walls') tryRow(adventure, player, home);
   if (home && by === 'floors') tryRoom(adventure, player, home);
+  // One that is still under the grass, whose ground stays closed.
+  if (home && by === 'puzzle') { const garden = ALL_GARDENS.find(g => g.id === 'hogs-small')!; adventure.add('garden', Math.floor(home.x) + 0.5, Math.floor(home.z) + 9.5, { board: garden.id, fence: fenceText([garden.board.start]), solved: false, up: false, waits: false }); adventure.moveTo(player, Math.floor(home.x) + 4, Math.floor(home.z) + 13); }
 }
 function tryRow(adventure: Adventure, player: Player, { x, z }: { x: number; z: number }) {
   for (let tx = -5; tx <= 5; tx += 2) for (const tz of [5, 7]) adventure.clearGround(x + tx, z + tz);
