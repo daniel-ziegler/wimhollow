@@ -7,9 +7,11 @@ import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
 import type { Game } from '../../game';
+import { elementsOf } from '../../elements';
 import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
 import { LinearSRGBColorSpace as LINEAR } from 'three';
+import { PASSES } from '../forest/answers';
 import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
 import { COLORS } from '../palette';
@@ -58,6 +60,11 @@ const WATER = [0xe2f6e8, 0xb9e4dc, 0x70c0ac];
 /** The most bits of plants that one blow with an element tears off. */
 const TORN = 3;
 
+/** The light of enemies that burn, in the plants around them: how far, in tiles, how strong, how often, in milliseconds, and for how many at once. It scorches nothing, or a whole field would turn brown. */
+const EMBERS = { far: 1.25, heat: 0.9, every: 50, most: 8 };
+/** The wind of an enemy that is defeated. */
+const PARTS = { far: 1.9, power: 0.8, most: 3 };
+
 interface At { x: number; z: number }
 interface Ring extends At { at: number; far: number; power: number; es: readonly Element[]; was: number; bushes: Target[] }
 /** Something that a blow can meet: part of the land, or a thing that people built or planted. For a wall, x and z are the point of it that is nearest. */
@@ -71,6 +78,10 @@ export class Stir {
 
   /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
   private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
+
+  /** Enemies whose defeat the plants have felt, and when those that burn last lit them. */
+  private readonly beaten = new Set<number>();
+  private lit = 0;
 
   constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void) {}
 
@@ -175,7 +186,24 @@ export class Stir {
     }
   }
 
+  /** Enemies that burn light up the plants they run through, and one that is defeated parts them once. */
+  private foes(now: number) {
+    const { ails, made } = elementsOf(this.game), { imps } = this.fight, glows = PASSES.foes > 0 && ails.size > 0 && Math.abs(now - this.lit) >= EMBERS.every;
+    let burning = 0, falls = 0;
+    if (glows) this.lit = now;
+    for (const { id, x, z, state, hitBy } of imps.values()) {
+      if (state !== 'dead') {
+        if (glows && burning < EMBERS.most && (ails.get(id)?.burnt ?? 0) > now) { burning++; this.land?.kindle(['fire'], x, z, EMBERS.far, (_dx, _dz, away) => PASSES.foes * EMBERS.heat * (1 - away / EMBERS.far) ** 0.6, false); }
+      } else if (!this.beaten.has(id)) {
+        this.beaten.add(id);
+        if (PASSES.falls > 0 && falls++ < PARTS.most) this.ring(x, z, PARTS.far, PARTS.power * PASSES.falls, now, made.get(hitBy ?? -1) ?? []);
+      }
+    }
+    for (const id of this.beaten) if (!imps.has(id)) this.beaten.delete(id);
+  }
+
   frame(now: number) {
+    this.foes(now);
     for (const [who, run] of this.dashes) {
       const at = this.game.people.get(who)?.shown;
       if (!at || now > run.at + LASTS + 50) { this.dashes.delete(who); continue; }
