@@ -9,7 +9,7 @@ import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
 import { elementOf, cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
-import { attachedOn, chainOn, changes, rowsOf, shinesOn, levelsOf, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
+import { attachedOn, onceEach, chainOn, changes, rowsOf, shinesOn, levelsOf, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
 import { colorOfKind, nameOfKind, whereIn } from '../kind-text';
 
@@ -249,7 +249,7 @@ const gearLines = (all: readonly Attached[], piece: SlotBuild) => {
   const combo = wearOf(piece.item) === 'weapon' ? numbersOf(piece).deals?.length ?? 0 : 0, place = (a: Attached) => (MOMENTS.indexOf(a.effects[0]?.when) + MOMENTS.length + 1) % (MOMENTS.length + 1);
   // Of a cooldown it shows only how long that is now, which the numbers above and the button below say.
   const waits = !!numbersOf(piece).wait;
-  return [...all].sort((a, b) => place(a) - place(b)).map(a => effectLines(a.effects.filter(e => !isWait(e) && !(waits && e.does.k === 'stat' && e.does.stat === 'speed')), { combo, by: ITEMS[a.patch].name })).join('');
+  return onceEach(all).sort((a, b) => place(a) - place(b)).map(a => effectLines(a.effects.filter(e => !isWait(e) && !(waits && e.does.k === 'stat' && e.does.stat === 'speed')), { combo, by: ITEMS[a.patch].name })).join('');
 };
 const CURL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10L9 15M4.5 10H14.5A5 5 0 0 1 14.5 20H10" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** Takes hold of a whole cloth with all that lies on it: arrows in all four directions on a button at its corner. */
