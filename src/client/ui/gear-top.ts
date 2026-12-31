@@ -12,7 +12,7 @@ export { changePage, gearTop };
 export const changeButton = () => (gearTop.offered && !(menus.joined && gearTop.on) ? `<button type="button" class="tidy change" data-at="change" data-change>${gearTop.on ? 'Page before' : 'New page'}</button>` : '');
 
 /** What the card's button does. key: the key that does it too. then: what else comes of it. */
-export interface CardDeed { text: string; key?: string; then?: string; run(): void }
+export interface CardDeed { text: string; key?: string; then?: string; /** It can't be done now, and `then` says why. */ off?: true; run(): void }
 export const cardOf = (item: ItemId, deed: CardDeed | null) => `<header><i${rareMark(item)}>${picture(item)}</i><div><h2>${ITEMS[item].name}</h2><p>${kindHtml(item)}</p></div></header>
   <div class="says tip-text">${withWords(`${tipBody(item, false)}${nowText(item)}`)}</div>
-  ${deed ? `<footer><button type="button" class="do" data-at="deed" data-deed>${deed.key ? `<kbd>${deed.key}</kbd>` : ''}${deed.text}</button>${deed.then ? `<p>${deed.then}</p>` : ''}</footer>` : ''}`;
+  ${deed ? `<footer><button type="button" class="do" data-at="deed" data-deed ${deed.off ? 'disabled' : ''}>${deed.key ? `<kbd>${deed.key}</kbd>` : ''}${deed.text}</button>${deed.then ? `<p>${deed.then}</p>` : ''}</footer>` : ''}`;

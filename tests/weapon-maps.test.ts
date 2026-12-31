@@ -3,9 +3,11 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
+import { gear } from '../src/rules/features/gear';
 import { readyAt } from '../src/rules/features/levels';
 import { steed } from '../src/rules/features/steed';
 import { stumpSpirit } from '../src/rules/features/stump-spirit';
+import { rose, rosesOf } from '../src/rules/features/rose';
 import { STEED_PRICE } from '../src/rules/steed';
 import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { changePuzzle } from '../src/rules/features/own-puzzles';
@@ -61,6 +63,13 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
 
   // With or without a map, at any level.
   for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
+
+  // What makes a weapon better is used up only when it does.
+  const bind = () => { rose.ask!(adventure, you, { bind: true }); return adventure.bag(you).rose_binding ?? 0; };
+  adventure.give(you, { rose_binding: 2, thorn_sword: 1, moonsliver: 1 });
+  gear.ask!(adventure, you, { wear: 'thorn_sword' }); expect(bind()).toBe(2);
+  gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
+  expect(bind()).toBe(1);
 });
 
 it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
