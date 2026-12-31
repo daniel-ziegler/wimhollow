@@ -10,6 +10,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // The new versions of enemies one after the other, and links from when they came in batches.
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
+  // Every sound of a fight one by one, to change, approve or comment on (client/ui/sounds/).
+  sound: 'show=feel&foes=imp&still',
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag, foes }) => [id, `${CRAFT}&about=${id}&bag=${bag}${foes ? `&foes=${foes}` : ''}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,
@@ -17,6 +19,10 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  // A tree and a rock beside you, for how a blade drags through them and marks them.
+  'land-cuts': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&party=none&at=27.2,45.6',
+  // Trees, puddles and a pond on a rainy day, for what blows do to them.
+  'wet-grove': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&at=26.8,46.6&when=rain',
   rain: 'world=gear&show=rain&at=88.5,133&quiet',
   // Three thistlehogs around you, and carrots to give them.
   'hog-treats': 'world=gear&show=hogs&at=57.6,62.6&quiet&say=Take the carrot in hand and give it to a thistlehog.',
@@ -31,6 +37,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // Rounds through places full of one kind of enemy, with a count of how many fall in a minute.
   // Enemy camps, each on a small island of its own, with buttons to go from one to the next. &isle=lamps begins at that one.
   camps: 'world=isles&show=camps&quiet',
+  // The same camps for several people at once, on the server. The key stands behind the # of the link.
+  together: 'world=isles&show=camps&quiet&together',
   hunting: 'world=divided&show=hunt&quiet',
   // Places with a new look, with buttons for before and new, day and night (ui/features/look-try.ts).
   'crystal-night': 'world=divided&show=look-crystals&at=14.6,-272.7&time=night&quiet',
@@ -38,14 +46,26 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   'brook-flowers': 'world=divided&show=look-brook&at=281.5,482.8&time=day&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  // The board that stands in for whoever will sell weapon maps, beside the puzzle that the first one leads to, with enough for all maps and a workbench.
+  maps: 'world=divided&show=maps&quiet&time=day',
+  // What the rare rocks and trees are for: both recipes, all that they take, and a silver weapon to make better.
+  'rare-weapons': 'world=divided&at=226,184&time=day&quiet&wear=moonsliver&bag=rose_quartz*6,golden_wood*3,nightglass*8,moon_wood*3&learn=rose_binding,nightglass_daggers&put=workbench&say=Craft both at the workbench. Then open your bag and click the Rose Quartz Binding.',
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',
+  // A full chest that fills again by itself beside an empty one, with buttons for what is in it, day and night.
+  'chest-open': 'show=chests&quiet',
   // An old fence puzzle that comes out of the ground, with buttons for all that it does.
   rising: 'world=rising&show=rising&quiet',
   // The fence puzzle where the two little portals come first, with the sign that wakes it beside you.
   portals: 'world=divided&at=205.9,78.1&quiet&time=day',
   house: 'show=house&quiet',
+  // A small wooden house to furnish, with all five packs and plenty to make them of.
+  furnish: 'show=furnish&quiet&time=day',
+  // The new building screen: the same house, with every wall, floor and piece of furniture in one tray.
+  tray: 'show=tray&quiet&time=day',
+  // Floors, walls and a door turned by 45 degrees, and plenty to build more.
+  turned: 'show=turned&quiet&time=day',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',

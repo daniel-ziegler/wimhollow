@@ -1,6 +1,7 @@
 // What the figures of enemies share: how each part is drawn, and how it lights up when it is hit.
 import * as THREE from 'three';
 import { BossWorn } from '../../pack/worn';
+import { BIG_BOSS, legible } from '../../legible';
 import { resting } from '../fused';
 import { fill, flashParts, HIDDEN, inkFill, inkFlash, inkGhost, inkHalo, inkLine, marks, PERSON, shadow, SOLID } from '../ink';
 
@@ -25,7 +26,7 @@ export class BossLight {
   private readonly red: THREE.Mesh[] = []; private readonly flashes: THREE.Mesh[] = [];
   private readonly flash = inkFlash(0xfff8e4); private readonly outline = inkHalo(0xe0322e, 4.9);
   /** Milliseconds since the last blow, and how strong it was. */
-  private since = 1e9; private strong = 0; private bright = 0;
+  private since = 1e9; private strong = 0; private bright = 0; /** Since your own last one, which is the only bright kind. */ private yours = 1e9;
   add(to: THREE.Object3D, shape: THREE.BufferGeometry) {
     // After everything that can hide it: first its shape behind trees, then the outline around what is hidden.
     for (const [paint, order] of [[fill, 0], [BOSS_LINE, 0], [shadow, 0], [GHOST, 1], [this.outline, 2]] as const) { const m = new THREE.Mesh(shape, paint); m.renderOrder = order; m.frustumCulled = false; to.add(m); if (order) this.red.push(m); }
@@ -35,10 +36,13 @@ export class BossLight {
   /** Whether it shows red at all. */
   shows(red: boolean) { for (const m of this.red) m.visible = red; }
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
-  hurt(strong: number, bright: number) { this.strong = strong; this.bright = bright; this.since = 0; }
+  hurt(strong: number, bright: number) {
+    if (bright > 0.5) { if (legible.big) bright *= this.yours < BIG_BOSS.rests ? BIG_BOSS.quick : BIG_BOSS.first; this.yours = 0; }
+    if (bright < this.bright && this.since < 150) return; this.strong = strong; this.bright = bright; this.since = 0;
+  }
   /** Goes on while the picture holds still. Its outline is white for a moment too, which shows behind trees. */
   shine(ms: number) {
-    this.since += ms;
+    this.since += ms; this.yours += ms;
     const white = Math.max(0, 1 - (this.since / (150 + 60 * this.strong)) ** 3) * this.bright;
     this.flash.uniforms.uFlash!.value = white;
     for (const m of this.flashes) m.visible = white > 0.01;

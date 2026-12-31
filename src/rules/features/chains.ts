@@ -6,9 +6,9 @@ import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import { CHAIN, type Element, type Link } from '../patchwork';
 import { round } from '../numbers';
 import type { Player } from '../world';
-import { setOffBy } from './between';
+import { hurry, setOffBy } from './between';
 import { lend, showSweeps } from './buckle';
-import { buildOf, USED } from './build';
+import { acted, buildOf, USED } from './build';
 import { enemiesNear, harm, HURT, isDown, KILLED, STRUCK, type Foe, type Struck } from './combat';
 import { strike, type Through } from './echoes';
 import { addAll, castFree } from './elements';
@@ -17,16 +17,16 @@ import { send } from './fireball';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
-import { canCast, SPELLS } from './casts';
+import { canCast, FLIES, SPELLS } from './casts';
 import { spend } from './spirit';
 import { COSTS } from '../spirit';
 
 /** What the browser hears for each patch that a chain gets to. back: the gear that began it. front: the gear that it used or helped. full: a Jam Jar that isn't full yet has this many of CHAIN.jar in it. */
-export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot | null; front: WearSlot | null; full?: number } }
+export interface ChainNews { chain: { from: number; item: ItemId; back: WearSlot | null; front: WearSlot | null; full?: number; /** For a Daisy Chain: so many milliseconds sooner, and the patch in front of it if that is no gear. */ ms?: number; to?: number } }
 
-/** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. */
-interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined }
-interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null }
+/** One chain on its way. boost: Efficacy that it picked up. met: the patches that it has been to. left: where the dash that began it set out. blow: the way of the blow that began it, for whatever flies. */
+interface Spark { at: number; player: Player; id: number; boost: number; met: Set<number>; links: readonly Link[]; back: WearSlot | null; left: { x: number; z: number } | undefined; blow: number | null }
+interface Mine { jars: Map<number, number>; hits: number; hitAt: number; last: { at: number; dir: number; hit: Struck[] } | null; /** When it was last enough hits. */ pecked?: number }
 interface World { sparks: Spark[]; people: Map<Player, Mine> }
 const worlds = new WeakMap<Adventure, World>();
 const worldOf = (adventure: Adventure): World => worlds.get(adventure) ?? worlds.set(adventure, { sparks: [], people: new Map() }).get(adventure)!;
@@ -77,22 +77,30 @@ function echo(adventure: Adventure, player: Player, power: number, own: readonly
   if (weapon) strike(adventure, player, { item: weapon.item, slot: 'weapon', move: first!.move, element: own[0] ?? weapon.element, dir: last.dir, to: { x: first!.who.x, z: first!.who.z } }, strikes); else strikes();
 }
 
+/** Whether this patch, or one that it leads to, throws something. Then nothing on the way there takes time, so that it leaves with the blow. */
+function flies(links: readonly Link[], id: number, met = new Set<number>()): boolean {
+  const link = links.find(l => l.from === id); if (!link || met.has(id)) return false;
+  met.add(id); return (link.does === 'casts' && FLIES.includes(link.spell!)) || link.next.some(next => flies(links, next, met));
+}
 /** One patch does its part, and hands on what it got. */
-function go(adventure: Adventure, { player, id, boost, met, links, back, left }: Spark) {
-  const { chains, moments } = buildOf(adventure, player), mine = mineOf(adventure, player);
+function go(adventure: Adventure, { player, id, boost, met, links, back, left, blow }: Spark) {
+  const { chains, moments, daisies } = buildOf(adventure, player), mine = mineOf(adventure, player);
   // Whoever changes their patchwork ends what was on its way.
   if (chains !== links || !adventure.players.has(player.id) || isDown(adventure, player) || met.has(id)) return;
   met.add(id);
   const tell = (item: ItemId, front: WearSlot | null, full?: number) => adventure.news('between', { chain: { from: id, item, back, front, ...(full !== undefined && { full }) } } satisfies ChainNews as unknown as Note, player);
-  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + CHAIN.step, player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null, left }); };
+  const on = (to: readonly number[], more: number) => { for (const next of to) if (!met.has(next)) worldOf(adventure).sparks.push({ at: adventure.now + (flies(links, next) ? 0 : CHAIN.step), player, id: next, boost: Math.min(CHAIN.most, more), met, links, back: null, left, blow }); };
   const moment = moments.find(m => m.from === id), link = links.find(l => l.from === id);
   if (moment) { if (setOffBy(adventure, player, moment, boost)) tell(moment.item, moment.front); return; }
+  const daisy = daisies.find(d => d.from === id);
+  if (daisy) { hurry(adventure, player, daisy, boost); return; }
   if (!link) return;
   const { item, does, much, next, fronts } = link, power = much + boost;
   // Too little spirit energy, and the chain ends here.
   if (does === 'casts' && !canCast(adventure, player, link.spell!, enemiesNear(adventure, player, CHAIN.sees).length > 0)) return;
   const costs = does === 'uses' || does === 'bursts' || does === 'echoes' || does === 'casts';
   if (costs && !spend(adventure, player, COSTS[does], true)) return;
+  acted(adventure, player, id);
   if (does === 'stores') {
     const full = (mine.jars.get(id) ?? 0) + 1;
     mine.jars.set(id, full % CHAIN.jar); tell(item, null, full);
@@ -109,18 +117,18 @@ function go(adventure: Adventure, { player, id, boost, met, links, back, left }:
     return;
   }
   if (does === 'bursts') burst(adventure, player, power, link.elements); else if (does === 'echoes') echo(adventure, player, power, link.elements);
-  else if (does === 'casts') SPELLS[link.spell!](adventure, player, aim(adventure, player), power, link.elements);
+  else if (does === 'casts') SPELLS[link.spell!](adventure, player, aim(adventure, player), power, link.elements, blow);
   on(next, boost + (does === 'grows' ? CHAIN.grows * much : does === 'bursts' || does === 'echoes' || does === 'casts' ? 0 : much - 1));
 }
 /** Begins a chain at each patch that this fits. It runs in the next step, because whatever happened may still be going on. */
-function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null, left?: { x: number; z: number }) {
+function begin(adventure: Adventure, player: Player, which: (link: Link) => boolean, back: WearSlot | null = null, left?: { x: number; z: number }, blow: number | null = null) {
   const { chains } = buildOf(adventure, player);
   if (!chains.length || isDown(adventure, player)) return;
-  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back, left });
+  for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back, left, blow });
 }
 
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });
-KILLED.push((adventure, player) => { begin(adventure, player, l => l.starts === 'kills'); });
+KILLED.push((adventure, player) => { const { last } = mineOf(adventure, player); begin(adventure, player, l => l.starts === 'kills', null, undefined, last?.at === adventure.now ? last.dir : null); });
 HURT.push((adventure, player) => { begin(adventure, player, l => l.starts === 'hurt'); });
 STRUCK.push((adventure, struck) => {
   if (!buildOf(adventure, struck.player).chains.length) return;
@@ -129,7 +137,8 @@ STRUCK.push((adventure, struck) => {
   // One swing is one hit, however many it meets.
   if (mine.hitAt === now) return;
   mine.hitAt = now;
-  if (++mine.hits % CHAIN.hits === 0) begin(adventure, struck.player, l => l.starts === 'hits', 'weapon');
+  if (CHAIN.apart && now < (mine.pecked ?? -Infinity) + CHAIN.apart) return;
+  if (++mine.hits % CHAIN.hits === 0) { mine.pecked = now; begin(adventure, struck.player, l => l.starts === 'hits', 'weapon', undefined, struck.dir); }
 });
 
 export const chains: Feature = {
@@ -138,8 +147,11 @@ export const chains: Feature = {
   step(adventure) {
     const world = worldOf(adventure);
     if (!world.sparks.length) return;
-    const due = world.sparks.filter(s => s.at <= adventure.now);
-    world.sparks = world.sparks.filter(s => s.at > adventure.now);
-    for (const spark of due) go(adventure, spark);
+    // What takes no time goes on in the same step. No chain comes to a patch twice, so this ends.
+    for (;;) {
+      const due = world.sparks.filter(s => s.at <= adventure.now); if (!due.length) return;
+      world.sparks = world.sparks.filter(s => s.at > adventure.now);
+      for (const spark of due) go(adventure, spark);
+    }
   },
 };

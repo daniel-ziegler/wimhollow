@@ -7,7 +7,9 @@ import { GIFT_EVERY, handsOver, isWishId, isWishPlace, paidFor, PLACES_OF_WISHES
 import type { Items } from '../items';
 import type { Player } from '../world';
 import { isDown } from './combat';
-import { anyPage, giveBook, lessSeasoned } from './cooking';
+import { knowsCooking } from './cook-stage';
+import { anyPage, giveBook } from './cooking';
+import { lessSeasoned } from './seasoned';
 import type { Feature } from './feature';
 import { besideTrader } from './trader';
 
@@ -44,7 +46,7 @@ function bring(adventure: Adventure, player: Player, place: WishPlace) {
   if (!asked || asked.now[place].from > adventure.now) return;
   const { id } = asked.now[place], wish = wishInfo(id), hands = handsOver(adventure.bag(player), wish);
   if (!hands || !adventure.take(player, { [hands.item]: wish.many })) return;
-  const done = asked.done.includes(id) ? asked.done : [...asked.done, id], many = asked.many + 1, got = paidFor(wish, hands.boosted);
+  const done = asked.done.includes(id) ? asked.done : [...asked.done, id], many = asked.many + 1, got = paidFor(wish, hands.version);
   // Written down before anything is given, so that nothing is paid twice.
   keep(adventure, player, { now: { ...asked.now, [place]: { id: next(adventure, place, done, id), from: (Math.floor(adventure.now / ROUND_MS) + 1) * ROUND_MS } }, done, many });
   if (isFood(hands.item)) lessSeasoned(adventure, player, hands.item);
@@ -65,13 +67,13 @@ export function hastenRequests(adventure: Adventure, ms: number) {
 export const requests: Feature = {
   gear: true,
   joined(adventure, player) { const asked = askedOf(adventure, player); if (asked) tell(adventure, player, asked); },
-  /** { hear } the first time that someone looks at its requests. They stand on the Cooking page of the bag too, so whoever has no recipe book yet gets it now.
+  /** { hear } the first time that someone looks at its requests. They stand on the Cooking page of the bag too, so whoever has no recipe book yet gets it now, except where it comes from the cook in the Mushroom Hollow and they haven't done that quest.
    *  { bring } hands over what one of them is about. */
   ask(adventure, player, { hear, bring: place }) {
     if (isDown(adventure, player) || !besideTrader(adventure, player)) return;
     if (hear === true) {
       if (adventure.recall(noteOf(adventure, player))) return;
-      if (giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
+      if (knowsCooking(adventure, player) && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
       keep(adventure, player, { now: Object.fromEntries(PLACES_OF_WISHES.map(p => [p, { id: next(adventure, p, []), from: 0 }])) as Asked['now'], done: [], many: 0 });
     } else if (isWishPlace(place)) bring(adventure, player, place);
   },

@@ -1,7 +1,7 @@
 // The cloth, the thread and the seams of the patchwork. The color of thread and cloth says whose gear a patch helps right now. The stitch is the same on every patch and means nothing.
 // patchwork.ts draws the arrows, the light and what is gray.
 import type { ItemId, WearSlot } from '../../../rules/items';
-import { cellsOf, FIELD, pieceOf, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
+import { cellsOf, FIELD, pieceOf, WAYS, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
 import { around, SLOT_COLORS } from '../kinds';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from '../patch-shapes';
 
@@ -75,7 +75,8 @@ function tiled(id: string, wide: number, paint: (pen: CanvasRenderingContext2D) 
       looms.style.cssText = 'position:absolute;width:0;height:0';
       document.body.append(looms);
     }
-    const tile = document.createElement('canvas'), pen = tile.getContext('2d')!;
+    // Drawn by the processor: getting a picture back from the graphics chip held the game up for 50 milliseconds.
+    const tile = document.createElement('canvas'), pen = tile.getContext('2d', { willReadFrequently: true })!;
     tile.width = tile.height = wide * FINER; pen.scale(FINER, FINER);
     paint(pen);
     looms.insertAdjacentHTML('beforeend', `<pattern id="${id}" width="${wide}" height="${wide}" patternUnits="userSpaceOnUse"><image href="${tile.toDataURL()}" width="${wide}" height="${wide}"/></pattern>`);
@@ -128,8 +129,8 @@ export const linen = (cells: readonly Cell[]) => `${lie(around(cells, Q, -6, 16)
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */
 export const halo = (cells: readonly Cell[]) => `<g class="halo" fill="none" stroke="#ffe08a" stroke-linejoin="round">${[[16, 0.22], [10, 0.4], [5, 1]].map(([wide, bright]) => `<path d="${around(cells, Q, 3, 14)}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`;
-/** What is picked: black and white dashes that run around it, a little off the cloth. Nothing sewn looks like that, so nobody takes it for a part of the patchwork. alone: the rest steps back. */
-export const picks = (cells: readonly Cell[], alone = false) => { const d = around(cells, Q, -6, 18), whole = FIELD * Q + 6; return `${alone ? `<path class="rest" d="M-6 -6H${whole}V${whole}H-6Z${d}" fill="#120d2c" fill-opacity=".4" fill-rule="evenodd"/>` : ''}<g class="picks" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#1d1836" stroke-width="8"/><path class="ants" d="${d}" stroke="#fff" stroke-width="4.5"/></g>`; };
+/** What is picked: black and white dashes that run around it without a gap where they begin (pathLength is a whole number of them), a little off the cloth. Nothing sewn looks like that, so nobody takes it for a part of the patchwork. alone: the rest steps back. */
+export const picks = (cells: readonly Cell[], alone = false) => { const d = around(cells, Q, -6, 18), whole = FIELD * Q + 6, sides = cells.reduce((n, [x, y]) => n + WAYS.filter(([dx, dy]) => !cells.some(c => c[0] === x + dx && c[1] === y + dy)).length, 0); return `${alone ? `<path class="rest" d="M-6 -6H${whole}V${whole}H-6Z${d}" fill="#120d2c" fill-opacity=".4" fill-rule="evenodd"/>` : ''}<g class="picks" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#1d1836" stroke-width="8"/><path class="ants" pathLength="${Math.round((sides * Q + 20) / 22) * 22}" d="${d}" stroke="#fff" stroke-width="4.5"/></g>`; };
 /** The edge of a piece that has spirit energy. patchwork.css gives it its color and lets it run. */
 /** From the back to the front: its dark edge, its color, and what runs in it. */
 export const LAYERS = ['glow', 'line', 'run'] as const;

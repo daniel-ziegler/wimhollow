@@ -5,6 +5,7 @@ import { byWater, isChoose, isReap, isSharp, isThirsty, type FarmingNews } from 
 import { rainAt } from '../../../rules/rain';
 import { ITEMS } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
+import { moreWater } from '../../skills';
 import { fightOf } from '../../fight';
 import { placing } from '../../placing';
 import { SCOOP } from '../../view/features/farming';
@@ -44,15 +45,15 @@ export const farming: StartScreen = app => {
     // The water is in the best pail. An older one beside it is empty.
     const inIt = (id: PailId) => (pailOf(game.bag) === id ? seen() : 0);
     for (const id of Object.keys(PAILS) as PailId[]) {
-      NOW_LOOKS[id] = () => { const has = inIt(id), pours = PAILS[id]; return { file: has ? `${id}-full` : id, over: `<div class="pours ${pours > 5 ? 'many' : ''}" role="img" aria-label="${left(has, pours)}">${`<i class="on"></i>`.repeat(has)}${'<i></i>'.repeat(Math.max(0, pours - has))}</div>` }; };
-      NOW.push(item => (item === id ? `<p class="water">${left(inIt(id), PAILS[id])}</p>` : null));
+      NOW_LOOKS[id] = () => { const has = inIt(id), pours = PAILS[id] + moreWater(); return { file: has ? `${id}-full` : id, over: `<div class="pours ${pours > 5 ? 'many' : ''}" role="img" aria-label="${left(has, pours)}">${`<i class="on"></i>`.repeat(has)}${'<i></i>'.repeat(Math.max(0, pours - has))}</div>` }; };
+      NOW.push(item => (item === id ? `<p class="water">${left(inIt(id), PAILS[id] + moreWater())}</p>` : null));
     }
   }
   function busy() { const { x, z } = game.position; return fight.isDown || fight.nearest(x, z, ANGRY, true) !== null; }
   const far = (t: { x: number; z: number }) => Math.hypot(t.x - game.position.x, t.z - game.position.z);
   function nearest(reach: number, fits: (planter: Thing) => boolean): Thing | null {
     let best: Thing | null = null;
-    for (const thing of game.land.ofKind('planter')) { const f = far(thing); if (f < reach && fits(thing)) { best = thing; reach = f; } }
+    for (const thing of game.land.ofKind('planter')) { const f = far(thing); if (f < reach && fits(thing) && game.land.reaches(game.position, thing)) { best = thing; reach = f; } }
     return best;
   }
   const menu = trinketMenu(app, () => wheel.isOpen || busy() || placing.ghost !== null);
@@ -70,10 +71,10 @@ export const farming: StartScreen = app => {
     if (holds) return holds;
     const pail = pailOf(game.bag);
     if (!game.gear || !pail || busy() || app.aimed || performance.now() < fills) return null;
-    const now = Date.now(), { x, z } = game.position;
+    const now = Date.now();
     const dry = water > 0 ? nearest(USE_REACH, p => cropOf(p) !== null && !isRipe(p) && isThirsty(bedOf(game.land.ofKind('planter'), p), now)) : null;
     if (dry) return { word: `Water (${water} left)`, name: 'Planter', far: far(dry), at: { x: dry.x, y: OVER, z: dry.z }, thing: dry.id, use: () => app.ask('farming', { pour: dry.id }) };
-    if (water < PAILS[pail] && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x, y: 1.5, z }, use: () => app.ask('farming', { fill: true }) };
+    if (water < PAILS[pail] + moreWater() && byWater(game.land, game.position)) return { word: 'Fill pail', name: 'Water', far: USE_REACH, at: { x: game.drawnAt.x, y: 1.5, z: game.drawnAt.z }, use: () => app.ask('farming', { fill: true }) };
     return null;
   }
   return {

@@ -14,12 +14,14 @@ export const FIRST_PATCH = 'ladybird' satisfies RecipeId;
 export const WITH_NEEDLE: readonly RecipeId[] = [FIRST_PATCH, 'cloth_heart'];
 /** Energy begins with a pendant, and those come from bosses: the blue one from the Wartlock and the yellow one from the Bellwether. Whatever is of no use without one (`needsPendant` in patchwork.ts) waits until the group knows either of them. */
 export const PENDANTS: readonly RecipeId[] = ['blue_pendant', 'yellow_pendant'];
+/** Someone's first pendant brings them these two patches right away, whatever steps of patch-order.ts are open, so that people see what its energy is for. In a playtest nobody knew. Each works alone between any gear and the pendant, and the special part of each is dropped by a boss to everyone: the Ember by the Wartlock, who also guards the pendant, and the Living Thread by the Seamantis before it. */
+export const WITH_PENDANT = ['fireball_patch', 'healing_patch'] as const satisfies readonly RecipeId[];
 /** For planters with a frame, see planters.ts. */
 const TRINKET_RECIPES: readonly RecipeId[] = ['reed_cloth', 'sun_catcher', 'moonlight', 'butterfly', 'falling_star', 'tortoise', 'scarecrow', 'giant_melon'];
 /** Whatever can be cooked, whichever of them someone picks first. Gem fruit is no food. */
 const FIRST_CROP: { readonly [I in ItemId]?: readonly RecipeId[] } = Object.fromEntries(CROP_IDS.filter(id => id !== 'gem').map(id => [CROPS[id].fruit, ['cooking_fire']]));
 /** Whoever first has one of these teaches the group what is made of it: a pendant from what a boss drops, the Amber Axe from the first curl of bark, the Lily Pail from the first beeswax, a pickaxe and a sword from the first silver, and the last axe from the wood that the one before it cuts. Tobias wants each recipe to come at a moment of its own, when people can use it, so don't hang many on one part. Of some it takes more than one, see `manyOf`. The first sickle brings whetstones, and the first crop of any kind the cooking fire (`FIRST_CROP`), and the first spore the cover that it grows under. A storage chest brings raiders, so it comes with the first sword. The wand built chests before, so whoever has one knows them too. Patches made of such a part wait for their step too, see PATCH_PARTS in patch-order.ts. */
-export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { ...FIRST_CROP, pale_silk: ['blue_silk'], blue_silk: ['violet_silk'], violet_silk: ['golden_silk'], thorn_sword: ['storage_chest'], builders_wand: ['storage_chest'], ember: ['blue_pendant', 'canoe'], storm_pearl: ['yellow_pendant'], beeswax: ['pail_lily'], dawnsilver: ['pick_silver', 'moonsliver', 'mountain_frame'], oak_wood: ['axe_silver'], bark_curl: ['axe_amber', 'forest_frame'], moon_moss: ['hollow_frame'], forest_frame: TRINKET_RECIPES, hollow_frame: TRINKET_RECIPES, mountain_frame: TRINKET_RECIPES, starlit_fruit: ['forest_arch', 'hollow_arch', 'mountain_arch'], harvest_sickle: ['whet_amber', 'whet_silver'], glowcap_seed: ['shade_cover'], moonmorel_seed: ['shade_cover'] };
+export const FROM_PARTS: { readonly [I in ItemId]?: readonly RecipeId[] } = { ...FIRST_CROP, pale_silk: ['blue_silk'], blue_silk: ['violet_silk'], violet_silk: ['golden_silk'], thorn_sword: ['storage_chest'], builders_wand: ['storage_chest'], ember: ['blue_pendant', 'canoe'], storm_pearl: ['yellow_pendant'], beeswax: ['pail_lily'], dawnsilver: ['pick_silver', 'moonsliver', 'mountain_frame'], oak_wood: ['axe_silver'], rose_quartz: ['pick_rose', 'sunstone'], golden_wood: ['axe_rose'], nightglass: ['pick_night', 'black_opal', 'star_sapphire'], moon_wood: ['axe_night'], bark_curl: ['axe_amber', 'forest_frame'], moon_moss: ['hollow_frame'], forest_frame: TRINKET_RECIPES, hollow_frame: TRINKET_RECIPES, mountain_frame: TRINKET_RECIPES, starlit_fruit: ['heirloom_seed', 'forest_arch', 'hollow_arch', 'mountain_arch'], harvest_sickle: ['whet_amber', 'whet_silver'], glowcap_seed: ['shade_cover'], moonmorel_seed: ['shade_cover'] };
 /** So many of a part it takes at once: enough silk for one of the next kind. A single finer one, which bosses drop, teaches nothing by itself, so that the silks come in their order. */
 const MANY: { readonly [I in ItemId]?: number } = { pale_silk: 4, blue_silk: 4, violet_silk: 4 };
 /** How many of this teach what is made of it. */
@@ -32,11 +34,16 @@ export const MOMENTS = {
   pail: 'You learn it when you cook your first dish.',
   pick_amber: 'You learn it when you mine your first Amber.',
   rain_chain: 'You learn it when you put down your first garden plot.',
+  spirit_salt: 'You learn it when your cooking fire is upgraded for the first time.',
 } as const satisfies { readonly [R in RecipeId]?: string };
 /** Whoever knows the first also knows the others. Branches from light wood come with the first recipe after the first tree. A yard with a lantern is for the nights, which are dangerous from then on (features/night.ts). So no puzzle teaches the others by themselves. */
 export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { thorn_sword: ['stone_wall', 'lantern'], pick_stone: ['branch'] };
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
+/** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs'];
+/** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
+export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 

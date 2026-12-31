@@ -39,18 +39,22 @@ const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7
 const TALL = 3;
 /** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
 const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
-const TRIES = 4000, REST = 60;
+const TRIES = 4000, REST = 8, TILES = 300;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
-/** Every tile that people can walk to from the start, or from another spot. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
-function walkable(land: Land, from: Spot = land.map.spawn, across = false): (at: Spot) => boolean {
+/** Every tile that people can walk to from the start, or from another spot. It rests after every so many, because the whole land takes up to a second, but not so often that the shrines come late: without them people read that they have the highest level. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
+function* walkable(land: Land, from: Spot = land.map.spawn, across = false): Generator<void, (at: Spot) => boolean> {
   const { size } = land.map, spawn = land.nearestFree(from.x, from.z), been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)], ways = across ? [...SIDES, ...CORNERS] : SIDES;
   been[next[0]!] = 1;
-  for (let at = next.pop(); at !== undefined; at = next.pop()) for (const [dx, dz] of ways) {
+  let looked = 0;
+  for (let at = next.pop(); at !== undefined; at = next.pop()) { if (++looked % TILES === 0) yield; for (const [dx, dz] of ways) {
     const x = at % size + dx, z = Math.floor(at / size) + dz, to = z * size + x;
-    if (x < 0 || z < 0 || x >= size || z >= size || been[to] || !(across ? land.canWalk(x + 0.5, z + 0.5) && (!dx || !dz || land.canWalk(x + 0.5 - dx / 2, z + 0.5 - dz / 2)) : land.isFree(x + 0.5, z + 0.5))) continue;
+    if (x < 0 || z < 0 || x >= size || z >= size || been[to]) continue;
+    // What is shut is asked about once and not from each side.
+    if (!(across ? land.canWalk(x + 0.5, z + 0.5) : land.isFree(x + 0.5, z + 0.5))) { been[to] = 2; continue; }
+    if (across && dx && dz && !land.canWalk(x + 0.5 - dx / 2, z + 0.5 - dz / 2)) continue;
     been[to] = 1; next.push(to);
-  }
+  } }
   return ({ x, z }) => been[Math.floor(z) * size + Math.floor(x)] === 1;
 }
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
@@ -64,7 +68,7 @@ function beyondHedge(map: Land['map']): Spot | undefined {
 /** New spots for a biome's shrines. `others` are the shrines that stand already. It rests again and again, because looking for them takes up to half a second. */
 export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Generator<void, Spot[]> {
   if (biome.at) return biome.at(adventure.land).map(tidy);
-  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = yield* walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }

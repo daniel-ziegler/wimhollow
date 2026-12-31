@@ -1,5 +1,7 @@
 // The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
-// Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
+// Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
+// On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
+import { isFor } from '../../keys';
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { QUICK } from '../../address';
@@ -10,20 +12,27 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { HOME } from '../../home';
+import { isShutOff, noHomes } from '../../../rules/features/homeward';
+import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
 import { whereNext } from '../../goals';
 import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
+import { paintedBeside } from './map-maker';
 import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
+import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
-import { squaresOf, WHOLE } from './map-whole';
+import { explorableOn, shareOf, type Explorable } from './map-share';
+import { foundSquares, hintsOf, squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
+import { Pane } from '../pane';
 import { MORE_TIPS, Tip } from '../tip';
 import { side, type StartScreen } from './screen';
 
@@ -35,6 +44,8 @@ const ACROSS = 58, BIG_ACROSS = 60;
 const LEAST = 0.6, MOST = 3.5, BIG_MOST = 14;
 /** Whoever has seen no more squares of the land than this has only just begun. */
 const FEW = 12;
+/** The big map has room for the clouds above the start once you have seen land this near to them, in tiles. */
+const CLOUDS_SHOW = 70;
 /** One press of + or −. */
 const STEP = 1.5;
 /** The map is drawn this often, in milliseconds. Walking moves it by about a point each time. */
@@ -49,7 +60,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'furniture', 'floor', 'stairs', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -102,7 +113,10 @@ export const map: StartScreen = app => {
   beside.id = 'map-beside'; beside.hidden = true;
   shut.addEventListener('click', e => { e.stopPropagation(); grow(false); shut.blur(); });
   beside.addEventListener('click', () => grow(false));
-  box.append(canvas, opener, names, key, zooms, shut);
+  /** How much of the land you have explored. The big map is moved by it. */
+  const share = document.createElement('div');
+  share.className = 'share'; share.hidden = true;
+  box.append(canvas, opener, names, key, zooms, shut, share);
   side().prepend(beside, box);
   friends.id = 'friends'; friends.ariaHidden = 'true';
   const hud = document.getElementById('hud')!;
@@ -110,25 +124,54 @@ export const map: StartScreen = app => {
   // Worlds with gear have one for everything on the screen, see bag.ts.
   if (!game.gear) new Tip(box, hud);
 
-  let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
+  let picture: MapPicture | null = null, pathed = false, big = false, smallZoom = 1, bigZoom = 1, wanted = 1, bigMost = 1, bigLeast = 1, drawnAt = 0, stale = true, bases: Spot[] = [], floors = new Path2D(), walls = new Path2D();
   /** Where on the map a zoom stays still, the middle of the big map once it was moved, and what the map showed last. */
   let from: { x: number; y: number } | null = null, middleAt: Spot | null = null, view: (Spot & { k: number }) | null = null;
+  /** All that there is to explore, once it was looked at. */
+  let explorable: Explorable | null = null, looksAt: WorldMap | null = null;
+  function survey() {
+    const { land } = game, { map } = land;
+    if (looksAt === map) return;
+    looksAt = map; explorable = null;
+    gently(explorableOn(land), found => { explorable = found; tellShare(); drawnAt = 0; }, () => game.land.map !== map);
+  }
+  function tellShare() {
+    share.hidden = !explorable;
+    if (explorable) share.innerHTML = `Explored <b>${shareOf(explorable, exploredOf(game))}</b>`;
+  }
   const arrows = new Map<number, HTMLElement>(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** The squares of land on the map. */
   const shownOf = () => (WHOLE ? squaresOf(game.land.map) : [...exploredOf(game)]);
+  /** What a worker paints now. The same picture is often asked for twice before it is there. */
+  let inWork: { land: WorldMap; pathed: boolean } | null = null;
   /** Painting the land takes a moment, so it is done behind the loading screen. */
   function prepare(land: WorldMap) {
     const done = () => picture?.map === land && picture.pathed === pathed;
-    if (done()) return;
+    if (done() || (inWork?.land === land && inWork.pathed === pathed)) return;
     if (picture?.map !== land) picture = null;
-    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); drawnAt = 0; };
+    const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
-    const paint = () => { if (QUICK || exploredOf(game).size <= FEW) gently(MapPicture.slowly(land, pathed), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) show(new MapPicture(land, pathed)); }); }, asked = pathed;
+    // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
+    const late = () => over() || pathed !== asked, beside = async () => {
+      const mine = inWork = { land, pathed: asked };
+      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had, ({ all, hints }) => foundSquares(land, all, hints));
+      if (inWork === mine) inWork = null;
+      if (late()) return;
+      if (painted) {
+        // Only what people have seen since then is new.
+        const made = new MapPicture(land, asked, painted.whole, painted.shown), known = new Set(had);
+        if (had) made.reveal(shownOf().filter(square => !known.has(square)));
+        picture = made; drawnAt = 0;
+      } else gently(MapPicture.slowly(land, asked, shownOf), show, late);
+    };
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) void beside(); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {
+    if (!to) HOME.over();
     big = to; drawnAt = 0;
+    pane.place();
     // The big one always opens with everything on it. The small one stays as you left it.
     bigZoom = wanted = big ? 1 : smallZoom; from = null; middleAt = null;
     names.replaceChildren(); // This also puts their tooltip away.
@@ -136,13 +179,18 @@ export const map: StartScreen = app => {
     opener.setAttribute('aria-label', big ? 'Make the map small' : 'Make the map big');
     opener.setAttribute('aria-expanded', String(big));
   }
+  const pane = new Pane(box, {
+    name: 'map', least: { w: 360, h: 280 }, own: { on: () => big, handle: '.share' },
+    home: ({ x, y, w, h }) => { const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), wide = Math.min(w, 61 * rem, innerHeight * 1.45 - 15 * rem), high = Math.min(h, 45 * rem); return { x: x + (w - wide) / 2, y: y + (h - high) / 2, w: wide, h: high }; },
+  });
   // A tap on an icon only says what it is, except on a waystone that you have bought, which takes you there.
-  box.addEventListener('click', e => { if (dragged) return; const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  box.addEventListener('click', e => { if (dragged) return; if (HOME.picking && big) { const at = fromMiddle(e); if (view) HOME.tries(shifted(view, at.x / view.k, at.y / view.k)); return; } const to = (e.target as Element).closest<HTMLElement>('#map-names i')?.dataset.go; if (big && isWaystoneId(to)) { grow(false); TRAVEL.to(to); return; } if (!big || !(e.target as Element).closest('#map-names i')) grow(!big); opener.blur(); });
+  HOME.map = grow;
   grow(false);
 
   /** Zooms towards a spot on the map, from its middle. Without one, towards you. */
   function zoomBy(by: number, at: { x: number; y: number } | null = null) {
-    wanted = Math.max(big ? 1 : LEAST, Math.min(big ? bigMost : MOST, wanted * by));
+    wanted = Math.max(big ? bigLeast : LEAST, Math.min(big ? bigMost : MOST, wanted * by));
     from = at;
   }
   /** One step of the way to the wanted zoom. Says whether anything changed. */
@@ -168,8 +216,10 @@ export const map: StartScreen = app => {
   /** The press moved the map, so the click at its end means nothing. */
   let dragged = false, went = 0;
   box.addEventListener('pointerdown', e => {
-    if (e.button || (e.target as Element).closest('.zooms, .shut')) return;
+    if (e.button || (e.target as Element).closest('.zooms, .shut, .home-card')) return;
     if (!fingers.size) { dragged = false; went = 0; }
+    // The window itself is moved or changes its size.
+    if ((e.target as Element).closest('.edge, .share')) { dragged = true; return; }
     fingers.set(e.pointerId, fromMiddle(e));
   });
   addEventListener('pointermove', e => {
@@ -184,7 +234,7 @@ export const map: StartScreen = app => {
       if (before > 10 && after > 10) zoomBy(after / before, { x: (is.x + other.x) / 2, y: (is.y + other.y) / 2 });
     }
     if (went > 8) dragged = true;
-    if (dragged && big && view && bigZoom > 1) { const share = 1 / view.k / fingers.size; view = { ...view, ...shifted(view, -dx * share, -dy * share) }; middleAt = view; drawnAt = 0; }
+    if (dragged && big && view) { const share = 1 / view.k / fingers.size; view = { ...view, ...shifted(view, -dx * share, -dy * share) }; middleAt = view; drawnAt = 0; }
   });
   for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, e => { fingers.delete(e.pointerId); });
 
@@ -198,8 +248,9 @@ export const map: StartScreen = app => {
     const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
     for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if ((kind === 'floor' || kind === 'stairs') && formOf(state)) { floors.moveTo(x, z - 1); floors.lineTo(x + 1, z); floors.lineTo(x, z + 1); floors.lineTo(x - 1, z); floors.closePath(); continue; }
       if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
-      if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
+      if (kind === 'floor' || kind === 'stairs') floors.rect(x - 0.5, z - 0.5, 1, 1);
       else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
     }
   }
@@ -220,19 +271,44 @@ export const map: StartScreen = app => {
     });
   }
 
-  /** What the big map shows: all that you have seen, from the side of the camera. */
-  function whole(me: Spot, wide: number, high: number) {
-    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-    for (const { x, z } of [me, ...shownOf().map(middleOfSquare)]) {
+  /** How far something reaches on the screen, along both of its sides, in tiles. */
+  interface Reach { left: number; right: number; top: number; bottom: number }
+  const NOWHERE: Reach = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  function reachOf(spots: Iterable<Spot>, from = NOWHERE): Reach {
+    let { left, right, top, bottom } = from;
+    for (const { x, z } of spots) {
       const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
       left = Math.min(left, a); right = Math.max(right, a); top = Math.min(top, b); bottom = Math.max(bottom, b);
     }
-    const a = (left + right) / 2, b = (top + bottom) / 2, room = SQUARE * 2.4;
-    const fits = Math.min(wide / Math.max(BIG_ACROSS, right - left + room), high / Math.max(BIG_ACROSS * high / wide, bottom - top + room)), scale = fits * bigZoom;
+    return { left, right, top, bottom };
+  }
+  /** These are thousands of squares and the map is drawn 10 times a second, so each is looked at again only when it is another one. */
+  let ofSeen: { of: unknown; reach: Reach } | null = null, ofAll: { of: unknown; reach: Reach } | null = null;
+  const reachSeen = () => { const of = WHOLE ? game.land.map : exploredOf(game); if (ofSeen?.of !== of) ofSeen = { of, reach: reachOf(shownOf().map(middleOfSquare)) }; return ofSeen.reach; };
+  const reachAll = () => { if (!explorable) return NOWHERE; if (ofAll?.of !== explorable) ofAll = { of: explorable, reach: reachOf([...explorable.squares].map(middleOfSquare)) }; return ofAll.reach; };
+
+  /** What the big map shows, from the side of the camera: at first all that you have seen, and zoomed out all of the land. */
+  function whole(me: Spot, wide: number, high: number) {
+    const seen = reachOf([me], reachSeen()), room = SQUARE * 2.4;
+    // Room for the clouds above what you have seen of the start, so that people see that there may be something up there.
+    // Whoever has only just begun, far below them, still sees their own land large.
+    let { top } = seen;
+    if (!WHOLE) for (const { x, z } of hintsOf(game.land.map).map(middleOfSquare)) {
+      const a = x * RIGHT.x + z * RIGHT.z, b = x * DOWN.x + z * DOWN.z;
+      if (a > seen.left - SQUARE && a < seen.right + SQUARE && b > seen.top - CLOUDS_SHOW) top = Math.min(top, b);
+    }
+    const all = reachAll(), left = Math.min(seen.left, all.left), right = Math.max(seen.right, all.right), first = Math.min(top, all.top), last = Math.max(seen.bottom, all.bottom);
+    const fit = (across: number, down: number) => Math.min(wide / Math.max(BIG_ACROSS, across + room), high / Math.max(BIG_ACROSS * high / wide, down + room));
+    const fits = fit(seen.right - seen.left, seen.bottom - top), least = Math.min(1, fit(right - left, last - first + room) / fits);
+    // Whoever looks at all of it still does once the window has another size.
+    if (wanted <= bigLeast && bigLeast < 1) { if (bigZoom === wanted) bigZoom = least; wanted = least; }
+    bigLeast = least; wanted = Math.max(wanted, least);
     bigMost = Math.max(1, BIG_MOST / fits);
-    // Zoomed in, its middle can be anywhere that keeps the map filled.
-    const to = middleAt ?? { x: a * RIGHT.x + b * DOWN.x, z: a * RIGHT.z + b * DOWN.z }, x = wide / 2 / fits - wide / 2 / scale, y = high / 2 / fits - high / 2 / scale;
-    const c = Math.max(a - x, Math.min(a + x, to.x * RIGHT.x + to.z * RIGHT.z)), d = Math.max(b - y, Math.min(b + y, to.x * DOWN.x + to.z * DOWN.z));
+    const scale = fits * bigZoom, a = (seen.left + seen.right) / 2, b = (top + seen.bottom) / 2;
+    // Its middle can be anywhere that keeps the land on it. Zoomed out there is more room above and below, because the sign with the share lies at the top.
+    const to = middleAt ?? { x: a * RIGHT.x + b * DOWN.x, z: a * RIGHT.z + b * DOWN.z };
+    const held = (n: number, from: number, until: number, size: number) => { const spare = Math.max(0, (until - from + room - size / scale) / 2), middle = (from + until) / 2; return Math.max(middle - spare, Math.min(middle + spare, n)); };
+    const c = held(to.x * RIGHT.x + to.z * RIGHT.z, left, right, wide), d = held(to.x * DOWN.x + to.z * DOWN.z, first, last, high);
     return { x: c * RIGHT.x + d * DOWN.x, z: c * RIGHT.z + d * DOWN.z, scale };
   }
 
@@ -249,6 +325,14 @@ export const map: StartScreen = app => {
     }
   }
 
+  /** While you choose your home: what can't be it lies in the dark. */
+  function shade() {
+    const { land } = game, cleared = mistOf(game).clearedAt !== null, dark = new Path2D();
+    for (const { x, z, radius } of noHomes(land)) if (isSeen({ x, z })) { dark.moveTo(x + radius, z); dark.arc(x, z, radius, 0, 7); }
+    for (const square of shownOf()) { const { x, z } = middleOfSquare(square); if (isShutOff(land, { x, z }, cleared)) dark.rect(x - SQUARE / 2, z - SQUARE / 2, SQUARE, SQUARE); }
+    pen.fillStyle = '#1d1830a8'; pen.fill(dark);
+  }
+
   const size = sizeOf(canvas, () => draw());
   function draw() {
     const me = game.me, { wide, high } = size, sharp = Math.min(2, devicePixelRatio);
@@ -257,7 +341,7 @@ export const map: StartScreen = app => {
     if (canvas.width !== Math.round(wide * sharp) || canvas.height !== Math.round(high * sharp)) { canvas.width = Math.round(wide * sharp); canvas.height = Math.round(high * sharp); }
     const places = placesOn(game).filter(place => place.unseen || isSeen(place)), middle = big ? whole(me.shown, wide, high) : { ...me.shown, scale: (wide / ACROSS) * smallZoom }, k = middle.scale;
     view = { x: middle.x, z: middle.z, k };
-    closer.disabled = wanted >= (big ? bigMost : MOST); further.disabled = wanted <= (big ? 1 : LEAST);
+    closer.disabled = wanted >= (big ? bigMost : MOST); further.disabled = wanted <= (big ? bigLeast : LEAST);
     const spot = ({ x, z }: Spot) => { const dx = x - middle.x, dz = z - middle.z; return { x: (dx * RIGHT.x + dz * RIGHT.z) * k, y: (dx * DOWN.x + dz * DOWN.z) * k }; };
     pen.setTransform(1, 0, 0, 1, 0, 0);
     pen.clearRect(0, 0, canvas.width, canvas.height);
@@ -265,7 +349,9 @@ export const map: StartScreen = app => {
     // On the land, in tiles.
     pen.setTransform(k * RIGHT.x * sharp, k * DOWN.x * sharp, k * RIGHT.z * sharp, k * DOWN.z * sharp, canvas.width / 2, canvas.height / 2);
     pen.translate(-middle.x, -middle.z);
+    if (big && !WHOLE && explorable) pen.drawImage(explorable.shape, explorable.start, explorable.start);
     if (picture) { const { shown, start, fine } = picture; pen.drawImage(shown, start, start, shown.width / fine, shown.height / fine); }
+    if (HOME.picking) shade();
     pen.fillStyle = WOOD; pen.fill(floors);
     pen.strokeStyle = INK; pen.lineWidth = Math.max(0.35, 1.4 / k); pen.stroke(walls);
 
@@ -284,18 +370,19 @@ export const map: StartScreen = app => {
     const solid = (path: Path2D, color: string, line = 2.4) => { pen.lineWidth = line * 2; pen.stroke(path); pen.fillStyle = color; pen.fill(path); };
     const at = me.shown, shown: { place: MapPlace; x: number; y: number; wide: number }[] = [];
     // With the whole land on it there are many, so they are smaller until you zoom in.
-    const less = WHOLE && big ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : 1;
+    const less = !big ? 1 : WHOLE ? Math.min(1, (wide < 500 ? 0.62 : 0.8) * Math.sqrt(bigZoom)) : Math.max(0.62, Math.min(1, Math.sqrt(bigZoom)));
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
+      if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
-      if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;
-      const wide = 24 * (place.boss || place.go ? 1.1 : 0.85) * (big ? 1.15 : 0.9) * small * less;
+      if (p.out && (!big || bigZoom > 1 || middleAt) && !place.wanted) continue;
+      const wide = 24 * (place.shows ? ITEM_SIGN[place.shows.how] : place.boss || place.go ? 1.1 : place.small ? 0.6 : 0.85) * (big ? 1.15 : 0.9) * small * less;
       if (shown.some(o => Math.hypot(o.x - p.x, o.y - p.y) < (o.wide + wide) * (WHOLE && big ? 0.34 : 0.42))) continue;
       shown.push({ place, x: p.x, y: p.y, wide });
     }
     // The first ones last, so that they lie on top.
-    for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => drawIcon(pen, place.icon, place.faded));
+    for (const { place, wide, ...p } of [...shown].reverse()) sign(p, wide / 24 / small, 0, () => (place.shows ? drawItemSign(pen, place.shows.item, place.shows.how) : drawIcon(pen, place.icon, place.faded)));
     // Also where nobody has been yet, because it is where you are sent.
     const wim = companionOf(game), next = whereNext(game);
     // While Wim leads you, it is the sign for where to go. After the first trail there may be a closer goal beside the story.
@@ -363,6 +450,11 @@ export const map: StartScreen = app => {
         pen.strokeStyle = INK; pen.lineWidth = 4; pen.strokeText(person.name, 0, 21); pen.fillStyle = CREAM; pen.fillText(person.name, 0, 21);
       });
     }
+    const { picking } = HOME;
+    if (picking?.at) {
+      const p = spot(picking.at), along = calm.matches ? 0.4 : performance.now() % NEXT.rings / NEXT.rings;
+      sign(p, 1.5, 0, () => { pen.beginPath(); pen.arc(0, 0, 8 + along * 12, 0, 7); pen.globalAlpha = 1 - along; pen.strokeStyle = '#fff8e4'; pen.lineWidth = 2.6; pen.stroke(); pen.globalAlpha = 1; drawIcon(pen, 'home'); });
+    }
     const ahead = { x: Math.sin(at.facing), z: Math.cos(at.facing) };
     sign(spot(at), 0.95, Math.atan2(ahead.x * RIGHT.x + ahead.z * RIGHT.z, -(ahead.x * DOWN.x + ahead.z * DOWN.z)), () => solid(ARROW, '#fff8e4', 1.8));
   }
@@ -397,19 +489,19 @@ export const map: StartScreen = app => {
   }
 
   return {
-    welcome() { for (const arrow of arrows.values()) arrow.remove(); arrows.clear(); stale = true; prepare(game.land.map); },
+    welcome() { for (const arrow of arrows.values()) arrow.remove(); arrows.clear(); stale = true; prepare(game.land.map); survey(); },
     changed() { stale = true; },
     news(news) {
       if ('t' in (news as MapNews | PathNews)) { pathed = (news as PathNews).open; prepare(game.land.map); return; }
       const m = news as MapNews;
-      hearExplored(game, m); stale = true;
+      hearExplored(game, m); stale = true; tellShare();
       if (WHOLE) return;
-      if (m.all) picture?.forget();
+      if (m.all && picture) { picture.forget(); picture.reveal(hintsOf(picture.map)); }
       picture?.reveal(m.seen);
     },
     key(code) {
       if (['Equal', 'NumpadAdd', 'Minus', 'NumpadSubtract'].includes(code)) { zoomBy(code === 'Equal' || code === 'NumpadAdd' ? STEP : 1 / STEP); return true; }
-      if (code !== 'KeyM' && !(code === 'Escape' && big)) return false;
+      if (!isFor(code, 'map') && !(code === 'Escape' && big)) return false;
       grow(!big);
       return true;
     },

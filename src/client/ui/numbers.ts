@@ -5,10 +5,10 @@ import { RING } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
-import { FIRE, grows, LIFE, LIGHTNING, STRENGTH, THROW, TWICE } from '../../rules/features/elements';
+import { FIRE, grows, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
-import { GUARD } from '../../rules/features/shield';
+import { ownGrudge } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 import { SPIRIT } from '../../rules/spirit';
 
@@ -35,7 +35,7 @@ export interface Numbers {
   bigger: number;
 }
 /** A piece with nothing attached. */
-export const plain = (item: ItemId): SlotBuild => ({ item, elements: [], element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false });
+export const plain = (item: ItemId): SlotBuild => ({ item, elements: [], element: null, efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: ownGrudge(item), twice: false, mends: false });
 const tenth = (n: number) => Math.round(n * 10) / 10;
 /** What a burn adds to a hit. It comes in bites, and each is rounded. */
 const burns = (damage: number) => tenth(tenth(damage * FIRE.part / FIRE.bites) * FIRE.bites);
@@ -75,12 +75,8 @@ export function numbersOf(piece: SlotBuild): Numbers {
     };
   }
   switch (item as ItemId) {
-    case 'acorn_shield': {
-      const extra = STRENGTH * power;
-      return { ...all, wait: GUARD.wait / quicker, deals: [tenth(tenth(GUARD.damage * power) + (fire ? burns(extra) : 0))], ...(lightning && { jumps: [jumps(extra)] }), ...(life && { heals: [grown], grows: grown }) };
-    }
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
-    case 'leather_boots': case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }
     case 'fire_pendant': case 'lightning_pendant': return { ...all, wait: THROW.every / quicker, deals: again(THROW.damage * stronger, twice), near: again(THROW.near * stronger, twice) };
   }

@@ -1,9 +1,11 @@
 // Walking for enemies that are wider than people, such as one on stilts. They keep all of themselves away from what is
 // drawn, which is often wider than what stops people: a bush, or the leaf of an open door.
+import { nearestOnRail } from '../../brook';
 import { STEP_MS, WALK_SPEED } from '../../config';
 import type { Land } from '../../land';
 import { tileAt, type SceneryKind } from '../../map';
 import { marketOf } from '../../market';
+import { westBy } from '../../moved';
 import { mountainOf } from '../../mountain';
 import { OBJECTS } from '../../objects';
 import { nearestOn, thingInfo, solidRadius, type Thing } from '../../things';
@@ -25,7 +27,9 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
   for (let tz = cz - far; tz <= cz + far; tz++) for (let tx = cx - far; tx <= cx + far; tx++) {
     const tile = tileAt(land.map, tx + 0.5, tz + 0.5);
     // The mountain has no tiles. roomAt() asks how much room there is.
-    if (tile === 'water' || (tile === undefined && !land.beyond(tx + 0.5, tz + 0.5))) { yield { x: Math.max(tx, Math.min(tx + 1, x)), z: Math.max(tz, Math.min(tz + 1, z)), radius: 0 }; continue; }
+    if (tile === 'water' || land.byBridge(tx + 0.5, tz + 0.5) === 'river' || (tile === undefined && !land.beyond(tx + 0.5, tz + 0.5))) { yield { x: Math.max(tx, Math.min(tx + 1, x)), z: Math.max(tz, Math.min(tz + 1, z)), radius: 0 }; continue; }
+    // Its sides leave too little room for them, so they stay off bridges.
+    for (const rail of land.railsOn(tx, tz)) yield { ...nearestOnRail(rail, x, z), radius: 0.24 };
     for (const s of land.standing(tx, tz)) yield { x: s.x, z: s.z, radius: Math.max(s.radius, DRAWN[s.kind] * s.size) };
     const object = land.objectAt(tx, tz);
     if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
@@ -37,7 +41,7 @@ function* standingNear(land: Land, x: number, z: number, far: number): Generator
 }
 /** How far it is from a spot to the edge of the nearest thing, looking no further than about 1.5 tiles. Below 0 inside one. */
 export function roomAt(land: Land, x: number, z: number): number {
-  let room = !land.beyond(x, z) || land.hasRoom(x, z, 1.5) ? 1.5 : land.inMarket(x, z) ? marketOf(land.map.market!).room(x, z) : mountainOf(land.map).roomAt(x, z);
+  let room = !land.beyond(x, z) || land.hasRoom(x, z, 1.5) ? 1.5 : land.inMarket(x, z) ? marketOf(land.map.market!, westBy(land.map)).room(x, z) : mountainOf(land.map).roomAt(x, z);
   for (const s of standingNear(land, x, z, 3)) room = Math.min(room, Math.hypot(s.x - x, s.z - z) - s.radius);
   return room;
 }

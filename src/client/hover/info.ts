@@ -7,6 +7,7 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { removeWord } from '../../rules/features/placing';
+import { isRare, WOODS } from '../../rules/chopping';
 import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
@@ -20,6 +21,8 @@ import { companionOf } from '../companion';
 import { ONDALO } from '../view/ondalo';
 import { traderIn } from '../trader';
 import { cookIn } from '../cook';
+import { spiritIn, stageName } from '../stump-spirit';
+import { SPIRIT } from '../view/stump-spirit';
 import { COOK } from '../view/mushroom-cook';
 import { crows } from '../view/features/crow';
 import { talkIn } from '../folk';
@@ -40,8 +43,13 @@ export interface Target {
 const FOES: Readonly<Record<ImpKind, string>> = {
   imp: 'Small, grumpy and full of thistles.',
   netter: 'It knits. Not scarves.',
+  mender: 'It smells of camomile tea.',
+  drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
+  huffball: 'It only wants a hug. With all of its arms.',
+  prismhorn: 'Look closely. No, the other one.',
+  barkguard: 'Knock on wood. It won’t mind. Try the back door.',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -54,33 +62,36 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
+  glowcap: 'A small mushroom that shines at night.', brook_flax: 'Its stems make strong cloth, just right for bags.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
+  rare_tree: { tall: 3.4, wide: 0.8, text: 'There are only three of its kind. A spirit lives in it. Only perfect blows hold it back, and it never grows in the same place twice.', what: 'Rare tree' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit.', what: 'Plant' },
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  mapmaker: { tall: 1.7, wide: 0.75, text: 'Maps to the puzzles that teach weapons. Click to look.' },
   waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
-  wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
+  wild_moonmorel: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
   wild_starberry: { tall: 0.45, wide: 0.5, text: 'Sweet, with stars for seeds.', what: 'Plant' },
   hideaway: { tall: 1.2, wide: 0.8, text: 'There could be something in it.' },
   lantern: { tall: 1.3, wide: 0.36, text: 'It glows all night.' },
+  glow_light: { tall: 1.6, wide: 0.5, text: 'It seems to know where glow caps grow.' },
   spirit_lamp: { tall: 2.3, wide: 0.42, text: 'Enemies do not spawn where its light falls.' },
   recipe_book: { tall: 0.5, wide: 0.5, text: 'Somebody wrote down what tastes good.' },
   cooking_fire: { tall: 1.35, wide: 0.8, text: 'Mix three things and see what comes out. It can be upgraded.' },
-  wild_elderberry: { tall: 1.5, wide: 0.4, text: 'Some of the berries shine like little moons at night.', what: 'Plant' },
+  wild_elderberry: { tall: 1.15, wide: 0.45, text: 'Wound up like a unicorn’s horn.', what: 'Plant' },
   wild_lantern_gourd: { tall: 0.8, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
   wild_acorn_squash: { tall: 0.8, wide: 0.45, text: 'Far too big for a squirrel.', what: 'Plant' },
   wild_unicorn_carrot: { tall: 1.15, wide: 0.45, text: 'Wound up like a unicorn’s horn.', what: 'Plant' },
   wild_bilberry: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' },
-  wild_buckwheat: { tall: 1.3, wide: 0.4, text: 'Golden seeds between pale flowers.', what: 'Plant' },
+  wild_buckwheat: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' },
   wild_button_squash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_heartbeet: { tall: 0.95, wide: 0.45, text: 'Striped hearts, half out of the ground.', what: 'Plant' },
-  wild_moon_truffle: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' },
+  wild_moon_truffle: { tall: 0.95, wide: 0.5, text: 'Each has a pale star where its flower was.', what: 'Plant' },
 };
 /** How to take something back that E does something else with. The button for it only shows now and then (ui/features/placing.ts), so whoever wonders can point at it. Fingers have the button. */
 const packs = (thing: Thing) => { const word = removeWord(thing); return word && useWord(thing) !== 'Pick up' && !hands.touch ? ` Hold Q to ${word.toLowerCase()}.` : ''; };
@@ -88,7 +99,7 @@ const packs = (thing: Thing) => { const word = removeWord(thing); return word &&
 const emptied = ({ kind, state }: Thing) => (kind === 'hideaway' || kind === 'chest') && state.open === true;
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
+const BOSSES: Readonly<Record<'wartlock' | BossKind, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
 
 export class Around {
   private flame: THREE.Mesh[] | null = null;
@@ -118,12 +129,13 @@ export class Around {
       } });
     }
     const mine = companionOf(game), wim = mine.here ? mine.at : null;
-    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: 'Goes where you go, mostly. Click to talk.', health: null, item: null, has: null }) });
+    if (wim && near(wim)) out.push({ key: 'folk wim', side: 'folk', id: 0, x: wim.x, z: wim.z, tall: 1.5, wide: 0.35, low: 0.8, shape: this.soft(), tell: () => ({ name: 'Wim', what: 'Spirit', text: `Goes where you go, mostly.${mine.keepsQuiet ? '' : ' Click to talk.'}`, health: null, item: null, has: null }) });
     for (const hog of pettingIn(game).hogs.values()) if (near(hog)) out.push({ key: `folk hog ${hog.id}`, side: 'folk', id: hog.id, x: hog.x, z: hog.z, tall: 0.62, wide: 0.42, low: 0, shape: figured(hog.figure), tell: () => ({ name: 'Thistlehog', what: 'Animal', text: game.gear ? 'Friendly. Likes to be petted, and loves unicorn carrots.' : 'Friendly, and likes to be petted.', health: null, item: null, has: null }) });
     const talk = talkIn(game);
     if (talk.figures) for (const [who, name, text] of [['moth', 'Moth', 'Lives by the pond. You can talk to her.'], ['heron', 'Heron', 'Lives by the pond. You can talk to him.']] as const) if (near(talk.at[who])) out.push({ key: `folk ${who}`, side: 'folk', id: 0, x: talk.at[who].x, z: talk.at[who].z, tall: who === 'moth' ? 1.25 : 1.35, wide: 0.4, low: who === 'moth' ? 0.5 : 0, shape: { figure: talk.figures[who] }, tell: () => ({ name, what: '', text, health: null, item: null, has: null }) });
     if (talk.sister && near(talk.sister)) { const { x, z, figure } = talk.sister; out.push({ key: 'folk sister', side: 'folk', id: 0, x, z, tall: 1.2, wide: 0.45, low: 0.45, shape: { figure }, tell: () => ({ name: 'The moth’s sister', what: 'Moth', text: talk.stage === 'home' ? 'Home again.' : 'Follows any light that is close.', health: null, item: null, has: null }) }); }
-    const trades = traderIn(game), cooks = cookIn(game);
+    const trades = traderIn(game), cooks = cookIn(game), sleeps = spiritIn(game);
+    if (sleeps?.figure?.visible && near(sleeps)) out.push({ key: 'folk stump', side: 'folk', id: 0, x: sleeps.x, z: sleeps.z, tall: SPIRIT.tall, wide: SPIRIT.wide * 0.8, low: 0, shape: figured(sleeps.figure), tell: () => ({ name: stageName(game), what: 'Spirit', text: 'Older than its stump, and not a morning person.', health: null, item: null, has: null }) });
     if (cooks?.figure && near(cooks)) out.push({ key: 'folk cook', side: 'folk', id: 0, x: cooks.x, z: cooks.z, tall: COOK.tall, wide: COOK.wide, low: 0, shape: figured(cooks.figure), tell: () => ({ name: 'Mushroom cook', what: 'Cook', text: 'Wears the lid of its own pot. Click to talk.', health: null, item: null, has: null }) });
     if (trades?.figure && near(trades)) out.push({ key: 'folk trader', side: 'folk', id: 0, x: trades.x, z: trades.z, tall: ONDALO.tall, wide: ONDALO.wide, low: 0, shape: figured(trades.figure), tell: () => ({ name: 'Ondalo', what: 'Trader', text: 'Carries a little of everything. Click to trade.', health: null, item: null, has: null }) });
     for (const [id, crow] of crows) if (near(crow)) out.push({ key: `folk crow ${id}`, side: 'folk', id: 0, x: crow.x, z: crow.z, tall: 1.3, wide: 0.35, low: 0.6, shape: { figure: crow.figure }, tell: () => ({ name: 'Crow', what: '', text: 'It has its eye on your bag.', health: null, item: null, has: null }) });
@@ -137,7 +149,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : kind === 'rare_tree' && isRare(state.wood) ? WOODS[state.wood].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }

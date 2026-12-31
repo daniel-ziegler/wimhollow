@@ -4,11 +4,13 @@ import type { Adventure } from '../../adventure';
 import type { Player } from '../../world';
 import type { Imp, ImpState } from '../imps';
 import type { Power } from './ranks';
+import type { Throw } from './thrown';
 
 type Spot = { x: number; z: number };
 
 /** One hit. far: with something thrown, such as fire. */
-export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean }
+/** soft: it only makes the enemy flinch, see Blow in combat.ts. */
+export interface Hit { readonly damage: number; readonly push: number; readonly far: boolean; readonly soft?: boolean; /** The beam of a staff, which stops no attack. */ readonly light?: 'light' | 'last' | undefined }
 /** The last blow of a combo, fire, or another enemy that flies into it. */
 export const isHeavy = ({ push, far }: Hit) => far || push >= 2;
 
@@ -54,6 +56,12 @@ export interface Kind {
   sprout: number;
   /** What its step on the ladder makes of it, see ranks.ts. Only in what `kindOf` gives for one above a Grunt, and never in a kind's own file. */
   power?: Power;
+  /** So many times the health on top of that, see dread.ts. */
+  sturdy?: number;
+  /** So many times as much harm by every blow (dread.ts). */
+  fierce?: number;
+  /** What one blow takes at most, if not MOST_BLOW (strength.ts). */
+  heavy?: number | undefined;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
@@ -69,6 +77,10 @@ export interface Kind {
   opens?: true;
   /** The state that begins its attack once it is mad. Usually `wind`. */
   strikesBack?: ImpState;
+  /** A hit doesn't turn it around at once to whoever dealt it. */
+  keepsLooking?: boolean;
+  /** In these states lightning hurts it as ever but doesn't stun it. What people stun it with on purpose still does. */
+  finishes?: ReadonlySet<ImpState>;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */
@@ -91,6 +103,10 @@ export interface Kind {
   ofRank?(rank: number): Partial<Kind>;
   /** Its health when nothing has hurt it, for one whose parts can be gone. Otherwise `hp`. */
   full?(imp: { readonly form: number }): number;
+  /** How large it is in this form, next to its `radius` and `target`, for one that grows or has small parts. */
+  bodyOf?(form: number): number;
+  /** A part that it only called up: it brings nothing, and doesn't have to be beaten too. Such a part goes by itself once the rest is beaten. */
+  extra?(imp: { readonly form: number }): boolean;
   /** Whether it is out of reach even for what harms without a blow, such as a burn. */
   covered?(imp: Imp): boolean;
   /** Whether hits don't stop it just now. */
@@ -104,6 +120,8 @@ export interface Kind {
   thinksHurt?: boolean;
   /** Someone hit it, `angle` is the way they hit it, and it lives. Return the state it goes to, true to go on with what it was doing, or null for what every kind does: it is thrown back and goes to `hurt`. gear: whether the world has gear. full: its health when nothing has hurt it. */
   struck?(imp: Imp, angle: number, was: ImpState, blow: Hit, gear: boolean, full: number): ImpState | true | null;
+  /** For one that every hit throws just as far, whatever it was doing: how far this one does, or null for a hit that doesn't. The browser asks too, so it may look only at the hit. See thrown.ts. */
+  thrown?(hit: Pick<Hit, 'push' | 'soft'>): Throw | null;
   /** How much of a hit it feels, for one with something that protects it. 0 when the hit bounces off. The browser asks too, so it may look only at what is in `imp`. */
   takes?(imp: { readonly state: ImpState; readonly form: number; readonly facing: number }, angle: number, hit: Hit): number;
 }
@@ -137,6 +155,8 @@ export interface KindStep {
   far(at: Spot): number;
   /** Whether it may hurt someone: not while they are knocked out, just hurt, or at a fence puzzle. */
   may(player: Player): boolean;
+  /** Whether their blow has landed on their screen already, and only the news of it is still on its way here. Then it counts before a touch. */
+  strikes(player: Player): boolean;
   /** Whether someone is still where it goes after people, and not too far from its home. */
   keeps(player: Player): boolean;
   /** Whether no wall or tree stands between them. */
@@ -157,6 +177,8 @@ export interface KindStep {
   wide(other: Imp): number;
   /** Hits another enemy, as a blow from whoever it goes for. Nothing happens when nobody is there to have done it. */
   bowl(other: Imp, damage: number, push: number, angle: number): void;
+  /** Stuns it, or this one itself, for a moment and without harm. A longer stun goes on, and this one doesn't keep the next real one away. */
+  daze(other: Imp, ms: number): void;
 }
 /** A mad one winds up in this part of its usual time. */
 export const QUICK = 0.7;

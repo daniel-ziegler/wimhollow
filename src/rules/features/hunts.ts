@@ -4,7 +4,8 @@ import { CLIMB_FREE, CLIMB_HOMES, type ClimbId } from '../climb';
 import { far } from '../numbers';
 import type { ItemId } from '../items';
 import type { ImpKind } from './kinds';
-import type { TierId } from './kinds/ranks';
+import { DREAD } from './kinds/dread';
+import { isFrom, rankOf, type TierId } from './kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
 export interface Hunt {
@@ -24,15 +25,24 @@ export interface Big {
 /** Below this danger (tier-spread.ts) a stronghold is like the other homes there, so that nobody new is surprised by one. */
 export const RAISES = 0.2;
 export const STRONGHOLD = {
-  /** What everyone who helped gets once the last of them falls, besides what each enemy drops. It is there once a night, so it is as much as three visits brought when one came back after six minutes. */
-  prize: ['violet_silk', 'violet_silk', 'violet_silk'] as readonly ItemId[],
+  /** What everyone who helped gets once the last of them falls, besides what each enemy drops, once a night. Where a Champion leads them it is `champion`. It was three Violet silk everywhere, far too much for the first hours: Tobias found even one from the Seamantis too much. */
+  prize: ['blue_silk', 'blue_silk'] as readonly ItemId[], champion: ['violet_silk'] as readonly ItemId[],
   /** This part of the usual chance that an enemy there has silk (silk.ts), because the prize is silk. */
   silk: 0.25,
   /** And so many times the usual chance for rarer things (rarer.ts), for the same reason as the prize. */
   rare: 3,
+  /** Where they have the scary Elites (kinds/dread.ts), which is only in the lab's trials, only so many of them, the leader first, are above a Veteran. In `npm run balance:gains` groups win against all of them too, but fall about twice as often for hardly more silk. */
+  scary: 2,
 };
+/** What a stronghold with these enemies gives. */
+export const prizeOf = (who: Big['camps'][number]['who']): readonly ItemId[] => (who[0]![1] === 'champion' ? STRONGHOLD.champion : STRONGHOLD.prize);
 /** Who is in a stronghold of this danger, or null if it is a usual home. */
-export const strongholdAt = (big: Big, danger: number) => (danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null);
+export function strongholdAt(big: Big, danger: number): Big['camps'][number]['who'] | null {
+  const who = danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null;
+  if (!who || !DREAD.on || !DREAD.below) return who;
+  let left = STRONGHOLD.scary;
+  return who.map(one => (!isFrom('elite', rankOf(one[1])) || left-- > 0 ? one : [one[0], 'veteran'] as const));
+}
 /** A beaten pack of one kind is full again there after this long, in milliseconds, and any other after DENS.back. Camps and strongholds come back each night (`isCamp` in dens.ts). About as long as somebody alone takes for a round. Several people are faster, so they never wait long, and with DENS.back they beat hardly more than one person did. */
 export const HUNT_BACK = 60_000;
 
@@ -46,7 +56,7 @@ export const HUNTS: { readonly [region: string]: Hunt } = {
   caps: { big: { homes: 1, camps: [{ from: 0, who: [['totter', 'master'], ['imp', 'elite'], ['totter', 'veteran'], ['imp', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['totter', 'champion'], ['imp', 'master'], ['totter', 'veteran'], ['imp', 'elite'], ['imp', 'veteran']] }] } },
   spin: { big: { homes: 1, camps: [{ from: 0, who: [['whirl', 'master'], ['imp', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['whirl', 'champion'], ['imp', 'master'], ['whirl', 'elite'], ['imp', 'elite'], ['imp', 'elite'], ['whirl', 'veteran']] }] } },
   // The only place with many Snare imps. They lead their homes, because only a leader gets to the ranks that drop rare things often.
-  camp2: { group: [0, 1, 3], crews: [['netter', 'imp', 'imp'], ['imp', 'imp', 'imp']], big: { homes: 2, camps: [{ from: 0, who: [['imp', 'master'], ['netter', 'elite'], ['imp', 'veteran'], ['imp', 'veteran'], ['netter', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['imp', 'champion'], ['netter', 'master'], ['imp', 'master'], ['imp', 'elite'], ['imp', 'elite'], ['netter', 'elite'], ['imp', 'veteran']] }] } },
+  camp2: { group: [0, 1, 3], crews: [['netter', 'imp', 'imp'], ['imp', 'imp', 'mender']], big: { homes: 2, camps: [{ from: 0, who: [['imp', 'master'], ['netter', 'elite'], ['imp', 'veteran'], ['imp', 'veteran'], ['netter', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['imp', 'champion'], ['netter', 'master'], ['imp', 'master'], ['imp', 'elite'], ['imp', 'elite'], ['netter', 'elite'], ['imp', 'veteran']] }] } },
   honey: { group: [0, 1, 1], crews: [['hive', 'imp', 'hive'], ['hive', 'cub', 'hive']], big: { homes: 1, camps: [{ from: 0, who: [['hive', 'master'], ['cub', 'elite'], ['imp', 'veteran'], ['hive', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['hive', 'champion'], ['cub', 'master'], ['imp', 'elite'], ['hive', 'elite'], ['imp', 'veteran']] }] } },
   // One by itself is for whoever comes alone, and two with a helper for a group. It is another one each time.
   bells: { group: [1, 1, 1], crews: [['bellstilt', 'imp', 'bellstilt'], ['bellstilt', 'whirl', 'bellstilt']], big: { homes: 1, camps: [{ from: 0, who: [['bellstilt', 'elite'], ['imp', 'elite'], ['whirl', 'veteran'], ['imp', 'veteran']] }, { from: LATER, who: [['bellstilt', 'master'], ['imp', 'elite'], ['whirl', 'elite'], ['imp', 'elite'], ['imp', 'veteran']] }] } },

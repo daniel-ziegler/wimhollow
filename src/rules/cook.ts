@@ -1,9 +1,14 @@
-// The mushroom that cooks beside the stone path in the Mushroom Hollow, and what its riddle asks for. What people do with it is in features/cook.ts.
+// The mushroom that cooks among the trees of the Mushroom Hollow, and what its riddle asks for. What people do with it is in features/cook.ts.
 import type { ItemId } from './items';
+import type { Land } from './land';
 import type { WorldMap } from './map';
+import { far } from './numbers';
 
-/** Where it stands and where its pot does, a little to its right and in front of it. Only on the divided land that has the climb, on which this was measured: inside the calm around the Hollow's waystone, and on the way to the Wartlock. */
-export const COOK_AT = { x: 283, z: 261 } as const, POT_AT = { x: 282.36, z: 262.41 } as const;
+/** Where it stands and where its pot does, a little to its right and in front of it. Only on the divided land that has the climb, on which this was measured: about 20 tiles from the stone path, behind trees and on the way to nothing else. Becca wants people to find it by the smell of its soup, so it must not show from the path. */
+export const COOK_AT = { x: 269, z: 293 } as const, POT_AT = { x: 268.36, z: 294.41 } as const;
+/** Nobody is attacked this close to it, in tiles: farther than any kind strikes. */
+const QUIET = 11;
+export const isByCook = (land: Pick<Land, 'ofKind'>, at: { x: number; z: number }): boolean => { for (const cook of land.ofKind('mushroom_cook')) if (far(cook, at) < QUIET) return true; return false; };
 export const hasCook = (map: Pick<WorldMap, 'divided' | 'mountain'>) => Boolean(map.divided) && map.mountain === 'climb';
 
 /** What lies beside its pot. Four of these go in, one after the other, and none of them twice. */

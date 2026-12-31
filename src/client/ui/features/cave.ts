@@ -1,9 +1,11 @@
 // The cave that comes up where a solved puzzle was: the view shows the puzzle as it sinks, the cave as it comes up there, and its door as it opens, and comes closer while you are inside. E at the old machine opens its crystal, which whirls and then gives what it kept.
-import { CAVE, caveIn, fromCave, hasCave, isInside, isUp, keepWalls, MACHINE, TIMES, type Old } from '../../../rules/cave';
+import { CAVE, caveIn, fromCave, hasCave, isInside, isUp, keepWalls, MACHINE, MOUTH, TIMES, type Old } from '../../../rules/cave';
 import { slabsUp } from '../../../rules/features/cairns';
 import type { ThingState } from '../../../rules/things';
 import { fightOf } from '../../fight';
 import { oldOn, oldStates } from '../../old-puzzles';
+import { kept } from '../pane';
+import './cave.css';
 import { groundSounds } from './ground-sounds';
 import type { App, Offer, StartScreen } from './screen';
 
@@ -11,6 +13,8 @@ import type { App, Offer, StartScreen } from './screen';
 const RISES = { from: 0, to: 4600 }, SINKS = { from: 0, to: 7800 }, STAYS = { from: 1200, to: 4700 }, DOOR = { from: 0, to: 2600 }, WHIRLS = { from: 0, to: TIMES.whirls + 900 };
 /** Whoever is farther away isn't shown either. */
 const NEAR = 18;
+/** Whether this person has walked into one of these caves before, in this browser. Until then a sign over the open door says that people can, because newcomers took the dark doorway for a shut one. */
+const WENT_IN = 'cave-entered', DOOR_TOP = 2.5;
 
 function one(app: App, at: Old) {
   const { game } = app, sounds = groundSounds();
@@ -24,7 +28,7 @@ function one(app: App, at: Old) {
     look(now: number, state: ThingState | undefined) {
       const cave = hasCave(state) ? caveIn(state) : 0, open = cave >= CAVE.open;
       notes(door, open, now); notes(reads, cave >= CAVE.whirls, now); notes(garden, state?.gone === true, now); notes(wakes, state !== undefined && isUp(state), now); notes(solved, state?.solved === true, now);
-      const { x, z } = game.position, far = Math.hypot(x - at.x, z - at.z), close = far < NEAR && !fightOf(game).fighting(now);
+      const { x, z } = game.position, far = Math.hypot(x - at.x, z - at.z), close = far < NEAR && !fightOf(game).inCombat;
       sounds.frame(state, far);
       return open && game.me && isInside(at, { x, z }) ? during(reads, WHIRLS, now) ? { ...fromCave(at, 0, -1.15), wide: 6.6, deep: 6 } : { ...fromCave(at, 0, -0.7), wide: 9, deep: 8.2 }
         : close && during(door, DOOR, now) ? { ...fromCave(at, 0, 0.3), wide: 11.5, deep: 9.5 }
@@ -39,7 +43,17 @@ function one(app: App, at: Old) {
 };
 export const cave: StartScreen = app => {
   /** Made once the land is there. */
-  let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false;
+  let caves: (ReturnType<typeof one> & { at: Old })[] = [], of: unknown = null, looking = false, went = kept.read(WENT_IN) === true;
+  const sign = document.createElement('div');
+  sign.id = 'cave-sign'; sign.className = 'over'; sign.textContent = 'Go in'; sign.hidden = true;
+  document.getElementById('hud')!.prepend(sign);
+  /** Over the open door of a cave whose crystal still waits, until you have been in one. */
+  function invite(states: ReadonlyMap<string, ThingState>) {
+    if (went) return;
+    const me = app.game.position, open = caves.find(({ at }) => caveIn(states.get(at.id)) === CAVE.open && Math.hypot(at.x - me.x, at.z - me.z) < NEAR);
+    if (open && isInside(open.at, me)) { went = true; kept.write(WENT_IN, true); }
+    app.pin(sign, open && !went && !fightOf(app.game).inCombat ? { ...fromCave(open.at, 0, MOUTH.z), y: DOOR_TOP } : null);
+  }
   const all = () => { const { map } = app.game.land; if (of !== map) { of = map; caves = oldOn(map).map(at => ({ at, ...one(app, at) })); } return caves; };
   return {
     welcome() { for (const c of all()) c.welcome(); },
@@ -53,6 +67,7 @@ export const cave: StartScreen = app => {
       keepWalls(app.game.land, null, there, slabsUp(there));
       if (look) app.look(look); else if (looking) app.look(null);
       looking = look !== null;
+      invite(states);
     },
     offer() { if (!all().length) return null; const states = oldStates(app.game); for (const c of all()) { const offer = c.offer(states.get(c.at.id)); if (offer) return offer; } return null; },
   };

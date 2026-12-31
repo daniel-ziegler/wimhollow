@@ -17,8 +17,10 @@ import { LOOK, ORIGINAL, type Element, type Paint } from './look';
 import { BOX_VERTEX, HEAT, HEATS, ONE_FLAME, OneFlame, UNDER } from './one-flame';
 import { FURTHEST, silhouetteOf, type Silhouette } from './silhouette';
 import { TOKEN } from './skins';
+import { coreOf } from './stone';
 import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
+import { fades, hush, isQuiet } from '../others';
 
 type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
@@ -231,10 +233,10 @@ const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid',
 function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
-  return new THREE.ShaderMaterial({
+  return fades(new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front, FLIES: Number(flies) }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(hot && HEATS),
     uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uHeat: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() }, uHigh: { value: new THREE.Vector3(0, 1, 1) }, uLow: { value: new THREE.Vector3(0, 1, 1) } },
-  });
+  }), hot ? 'whole' : 'clear');
 }
 /** The sliders, and the clock. Lightning jumps a few times a second, and the rest flows. */
 function tune({ uniforms: u }: THREE.ShaderMaterial, e: Element, ms: number, left = 1) {
@@ -244,8 +246,10 @@ function tune({ uniforms: u }: THREE.ShaderMaterial, e: Element, ms: number, lef
 /** One material for each look, made when it is first needed. */
 class Paints {
   private readonly all = new Map<string, THREE.ShaderMaterial>();
+  /** Whose they are is known now, and not any more when one is first needed. */
+  private readonly quiet = isQuiet();
   constructor(private readonly vertex: string, private readonly fragment: string, private readonly front = 0) {}
-  of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); return m; }
+  of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) { const was = isQuiet(); hush(this.quiet); this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); hush(was); } return m; }
 }
 
 /** The one fire of all weapons. Call `frame` in each picture, after the weapons. */
@@ -284,7 +288,7 @@ class Trail {
   /** Moves it on, and says where its light is and how strong. */
   frame(ms: number, now: number, me: Spot, turn: number) {
     if (this.move < 0) return null;
-    this.ms += ms; const blade = tipOf(this.weapon), grown = grownOf(this.weapon), cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
+    this.ms += ms; const core = coreOf(this.weapon), blade = core ? core.y + 0.04 : tipOf(this.weapon), grown = grownOf(this.weapon), cut = cutOf(this.weapon, this.move), end = cut.from + cut.for, { tail, fade } = EDGE[this.e], t = this.ms;
     if (t < end) this.where = { x: me.x, z: me.z, turn };
     if (t > end + fade) { this.stop(); return null; }
     this.mesh.visible = t > cut.from + 8; if (!this.mesh.visible) return null;
@@ -301,7 +305,7 @@ class Trail {
       this.way.setXY(i * 2, along, -OUT); this.way.setXY(i * 2 + 1, along, IN);
     }
     this.at.needsUpdate = this.way.needsUpdate = true; this.mesh.material = this.paints.of(this.e); tune(this.mesh.material, this.e, now, left);
-    const { uFrom, uTo } = this.mesh.material.uniforms; uFrom!.value = from; uTo!.value = along;
+    const { uFrom, uTo, uWide } = this.mesh.material.uniforms; if (core) uWide!.value *= 0.45; uFrom!.value = from; uTo!.value = along;
     return { x: px, y: Math.max(0.3, py), z: pz, power: 0.8 * left };
   }
 }
@@ -341,7 +345,9 @@ export class Coat {
   frame(e: Element | null, now: number, who: number, me: Spot, roused: number, ms: number, move?: number, trails = true) {
     const held = e ? wielded.get(who) : undefined, weapon = held && isWeapon(held.item) ? held.item : null;
     this.group.visible = !!held && !!weapon;
-    const hot = this.group.visible && !!WAKES[e!]; if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
+    // A stone has its own look (stone.ts). Only what a swing leaves in the air is part of the one fire, and nothing is there at rest.
+    const stone = !!weapon && !!coreOf(weapon); for (const { mesh } of this.parts) mesh.visible = !stone;
+    const hot = this.group.visible && !!WAKES[e!] && (!stone || roused > 0.05 || !!this.wakes?.all.some(w => w.mesh.visible)); if (hot !== this.fire.burning.has(this.bound)) { if (hot) { this.fire.burning.add(this.bound); this.fire.scene.add(this.hot); } else this.end(); }
     if (!e || !held || !weapon) { if (this.e) { this.e = null; this.sure = false; for (const w of this.wakes?.all ?? []) w.clear(); } return null; }
     const shape = silhouetteOf(weapon, held.shape), { box, map, thick, parts } = shape;
     if (shape !== this.traced || e !== this.e) { this.traced = shape; this.sure = false; this.wake(e, parts.length); }

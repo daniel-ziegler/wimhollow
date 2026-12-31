@@ -2,7 +2,7 @@
 // Whoever gives one a treat gets something that it digs up. They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, USE_SLACK, WALK_SPEED } from '../config';
-import { CROP_IDS, cropInfo } from '../crops';
+import { CROP_IDS, OLD_CROPS, cropInfo } from '../crops';
 import { ROUND_MS } from '../daytime';
 import type { ItemId } from '../items';
 import { arrivalOn } from '../waterfall';
@@ -46,10 +46,10 @@ export type HogState = (typeof HOG_STATES)[number];
 export const TREATS = ['unicorn_carrot', 'hog_biscuits', 'shining_hog_biscuits'] as const satisfies readonly ItemId[];
 export const isTreat = (item: unknown): item is (typeof TREATS)[number] => TREATS.includes(item as never);
 /** For a biscuit it always digs up one of these, and two for a boosted one. */
-const TREASURES = ['moonmorel', 'golden_acorn'] as const satisfies readonly ItemId[];
+const TREASURES = ['heartbeet', 'golden_acorn'] as const satisfies readonly ItemId[];
 /** What it digs up for a carrot: how often each comes. The rest are seeds of any crop that grows in a plain planter. Every number is a first guess. */
-const FINDS = { truffle: 0.15, gems: 0.2 } as const;
-const SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem' && !cropInfo(id).only).map(id => cropInfo(id).seed);
+const FINDS = { root: 0.15, gems: 0.2 } as const;
+const SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem' && !OLD_CROPS.includes(id) && !cropInfo(id).only).map(id => cropInfo(id).seed);
 /** What the browser hears. `at` and `since` are times on the server's clock. `by`: who pets it. `full`: 1 while it wants no treat. */
 export interface HogNews { at: number; hogs: [id: number, x: number, z: number, facing: number, state: number, since: number, by: number[], full: 0 | 1][] }
 
@@ -109,7 +109,7 @@ class Hogs {
   /** Someone reaches out to one. It always works, also on one that is curled up. */
   pet(player: Player, id: number) {
     const hog = this.all.find(h => h.id === id), { now } = this.adventure;
-    if (!hog || hog.state === 'treat' || far(hog, player) > HOG.reach + USE_SLACK || isDown(this.adventure, player)) return;
+    if (!hog || hog.state === 'treat' || far(hog, player) > HOG.reach + USE_SLACK || !this.adventure.land.reaches(player, hog) || isDown(this.adventure, player)) return;
     hog.pets.set(player.id, { until: now + HOG.pet, x: player.x, z: player.z });
     hog.trusts.set(player.id, now + HOG.trust);
     if (hog.state !== 'pet') this.set(hog, 'pet', HOG.pet);
@@ -119,7 +119,7 @@ class Hogs {
   /** Someone holds out a treat. It takes one, unless it is full. */
   feed(player: Player, id: number, treat: ItemId) {
     const { adventure } = this, { now } = adventure, hog = this.all.find(h => h.id === id);
-    if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
+    if (!hog || hog.state === 'treat' || now < hog.fullUntil || far(hog, player) > HOG.reach + USE_SLACK || !adventure.land.reaches(player, hog) || isDown(adventure, player) || !adventure.take(player, { [treat]: 1 })) return;
     hog.pets.clear();
     hog.trusts.set(player.id, now + HOG.trust);
     hog.fullUntil = now + HOG.full; hog.treat = treat;
@@ -129,8 +129,8 @@ class Hogs {
   private unearth(hog: Hog) {
     const { adventure } = this, roll = adventure.random(), ahead = { x: hog.x + Math.sin(hog.facing) * HOG.finds, z: hog.z + Math.cos(hog.facing) * HOG.finds }, { x, z } = adventure.land.isFree(ahead.x, ahead.z) ? ahead : hog;
     if (hog.treat && hog.treat !== 'unicorn_carrot') drop(adventure, x, z, TREASURES[Math.floor(roll * TREASURES.length)]!, hog.treat === 'hog_biscuits' ? 1 : 2);
-    else if (roll < FINDS.truffle) drop(adventure, x, z, 'moonmorel', 1);
-    else if (roll < FINDS.truffle + FINDS.gems) drop(adventure, x, z, 'gem_seed', 2);
+    else if (roll < FINDS.root) drop(adventure, x, z, 'heartbeet', 1);
+    else if (roll < FINDS.root + FINDS.gems) drop(adventure, x, z, 'gem_seed', 2);
     else drop(adventure, x, z, SEEDS[Math.floor(adventure.random() * SEEDS.length)]!, 1);
   }
 

@@ -71,9 +71,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts');
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), merged }) });
   },
 };
 
@@ -92,15 +92,15 @@ const copyMayTell: Plugin = {
 const landAhead: Plugin = {
   name: 'land-ahead', enforce: 'post',
   async generateBundle(_, bundle) {
-    if (this.meta.watchMode) return;
-    const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
+    if (this.meta.watchMode || process.env.NO_LANDS) return;
+    const { module: { landFile } } = await runnerImport<typeof import('./src/server/land-file')>('./src/server/land-file.ts'), { module: { newWorldFile } } = await runnerImport<typeof import('./src/server/new-world')>('./src/server/new-world.ts'), { module: { HOME, MOVING_FROM, STAYED, WORLDS } } = await runnerImport<typeof import('./src/rules/lands')>('./src/rules/lands.ts');
     // The worlds with the longer first trail and with the divided land too, because people try things there.
     const lands = [...new Set([WORLDS[HOME], WORLDS.intro, WORLDS.divided, ...MOVING_FROM])].map(name => ({ kind: 'land', name, path: landFile(name) }) as const);
     // And what a new one of the world everyone plays in begins with, for whoever starts one for friends.
     for (const [{ kind, name, path }, source] of await landsAhead(import.meta.dirname, { __ALPHA__: String(alpha) }, [...lands, { kind: 'new', name: HOME, path: newWorldFile(HOME) } as const])) {
       this.emitFile({ type: 'asset', fileName: path.slice(1), source });
-      if (name !== HOME && name !== WORLDS[HOME]) continue;
-      // The page takes these two as well (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
+      if (name !== HOME && name !== WORLDS[HOME] && name !== STAYED) continue;
+      // The page takes these as well, and the land where worlds stay that are older than the newest one (client/land-ahead.ts). Named after what is in them, so that a browser keeps them, and beside the scripts, because the lab's files come from there.
       const file = `assets/${kind}-${name}-${createHash('sha256').update(source).digest('hex').slice(0, 10)}.gz`, page = bundle['index.html'];
       this.emitFile({ type: 'asset', fileName: file, source });
       if (page?.type === 'asset') page.source = String(page.source).replace('</head>', `<meta name="${kind}-${name}" content="${process.env.LINK ? './' : '/'}${file}"></head>`);
@@ -136,8 +136,11 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // WORLD=wide SHOW=revive takes your last heart after three seconds, so that Wim brings you back.
 // WORLD=wide SHOW=canoe begins beside the river with a canoe in the bag.
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
+// WORLD=divided SHOW=maps begins beside the board with weapon maps, with enough for all of them.
 // WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
+// WORLD=meadow SHOW=chests begins beside a full chest that fills again by itself, and an empty one.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
+// SHOW=turned has a house whose floors, walls and door are turned by 45 degrees.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, SHOW=hogs between several with carrots to give them, and SHOW=ending with a Wartlock that is almost beaten.
 // WORLD=wide SHOW=acorn begins with your first golden acorn, so a crow comes by. With AT=66.6,131 you are at a fence garden instead, and with AT=177,198 at stacked stones.

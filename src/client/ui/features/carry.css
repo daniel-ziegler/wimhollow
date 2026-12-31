@@ -3,6 +3,8 @@
 #carry :is(.held, .flier) { position: absolute; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); }
 #carry :is(.held, .flier) img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #carry .held { z-index: 2; scale: var(--lift, 1.1); filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
+/* Over the world, while only the rows above the hotbar are unfolded. */
+#carry .held.falls::after { content: "Drop"; position: absolute; left: 50%; top: 100%; translate: -50% 0; padding: .1rem .6rem; border-radius: 1rem; background: rgb(20 38 52 / .8); color: #fff8e6; font: 600 .85rem/1.3 Fredoka, sans-serif; }
 /* It settles where it will go. */
 #carry .held.snaps { transition: translate .09s ease-out; }
 #carry .count { position: absolute; right: -6%; bottom: -8%; color: #fff; font: 600 max(calc(var(--wide) * .34), .85rem)/1 Fredoka, sans-serif; -webkit-text-stroke: 4px var(--ink, #1d1830); paint-order: stroke fill; }
@@ -21,20 +23,22 @@
 #hud .cannot::before { content: "×"; position: absolute; z-index: 3; right: -9px; top: -9px; inset-inline-start: auto; width: 22px; height: 22px; border: 2.5px solid #fff8e6; border-radius: 50%; background: #c9493c; color: #fff8e6; font: 800 20px/20px Nunito, sans-serif; text-align: center; }
 /* What is in hand has left its place, and what makes room is on its way. */
 #hud .leaves > :is(img, .no-picture, .count, span) { opacity: .25; }
-#hud :is(.gives, .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
+#hud :is(.gives:not(.pay), .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
 
 /* The heading says how many pockets are in use, and nothing else has a number. */
 #bag .neat > header h2 b { margin-left: .3rem; color: var(--t3); font: 600 1.05rem/1 Fredoka, sans-serif; }
 #bag .neat > header h2 b.full { color: #ffd98a; }
 #hud #bag .neat .tidy { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
-#hud #bag .neat .tidy:hover { background: var(--button-top); }
+#bag .neat > header .showing { display: flex; align-items: center; gap: .7rem; color: #ffd98a; white-space: nowrap; }
+#hud #bag .neat .showing button { height: 2rem; margin-block: -.4rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
+#hud #bag .neat :is(.tidy, .showing button):hover { background: var(--button-top); }
 #bag .neat .pocket.none { touch-action: pan-y; }
 /* The free pocket for gear is only there while some is in hand, because gear takes no room. */
 body:not(.carrying-gear) #bag .neat :is([data-hole=gear], h3.idle), body:not(.carrying-seed) #hud#hud #bag .neat :is([data-hole=seed]:not(.stands), .seed-bag.idle) { display: none; }
 /* What was tapped, while there is no pointer to carry it. */
 .carrying:not(.dragging) #hud .leaves { outline: 3px dashed #ffe3a1; outline-offset: 2px; }
 /* On a phone the search and the button share the line below the heading, and nothing touches the frame beside a chest. */
-@media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat .search { max-width: none; margin-left: 0; } }
+@media (max-width: 660px) { #bag .neat > header h2 { flex: 1 0 100%; } #bag .neat > header .showing { gap: .5rem; font-size: 1.12rem; } #hud #bag .neat .showing button { padding: 0 .7rem; font-size: .88rem; } #bag .neat .search { max-width: none; margin-left: 0; } }
 #bag.with-chest .items:not(.windowed) .neat .pockets { padding-left: 10px; }
 /* The one place for every tooltip while the bag is open, beside the pockets (docksInBag in ui/tip.ts). Fingers have none: a tap picks something up there. */
 #bag .neat [data-tips] { display: none; }

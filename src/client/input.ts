@@ -1,3 +1,4 @@
+import { keysDown } from './pace';
 import { stripAt } from './ui/sideways';
 import { wheelTurns } from './ui/wheel';
 import type { Body, Move } from '../rules/land';
@@ -6,6 +7,8 @@ const KEYS: Record<string, [right: number, down: number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 const HOLD_MS = 180;
+/** Nobody writes in these. After a click on one the letters and Shift still play, and only the arrows and Space are its own. */
+const PULLED = new Set(['range', 'checkbox', 'radio', 'color']);
 /** Whether something on the screen wants the wheel for itself: a window, or anything that scrolls. */
 function keepsWheel(target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest('[role="dialog"], #unlocked, #map-beside') || stripAt(target)) return true;
@@ -32,6 +35,15 @@ interface Options {
   key(code: string): void;
 }
 
+/** What people reach with Tab, where it must go on moving from one button to the next. */
+const OVER = 'body.reading, body.remembering, body.picking, :is(#menu, #note, #report, #finished, #reward, #waking, #bench):not([hidden])';
+/** Tab does what I does, because Tobias asked for it. Nothing on screen says so. With Shift it still goes through the buttons, and so does Tab for whoever is among them with the keyboard already. */
+function opensBag(e: KeyboardEvent): boolean {
+  if (e.code !== 'Tab' || e.shiftKey || e.defaultPrevented || !document.getElementById('hotbar') || document.querySelector(OVER)) return false;
+  const on = document.activeElement;
+  return !(on instanceof HTMLTextAreaElement) && (!on?.matches(':focus-visible') || on === document.body || on instanceof HTMLCanvasElement || on.closest('#bag, #hotbar, #satchel') !== null);
+}
+
 /** Turns keys, mouse and touch into a direction to walk in. */
 export class Input {
   private readonly held = new Set<string>();
@@ -42,8 +54,10 @@ export class Input {
   constructor(private readonly o: Options) {
     const { canvas } = o;
     window.addEventListener('keydown', e => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(e.code);
+      if (e.target instanceof HTMLInputElement && (!PULLED.has(e.target.type) || !/^(Key|Shift)/.test(e.code)) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tab = opensBag(e);
+      if (tab) e.preventDefault();
+      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(tab ? 'KeyI' : e.code);
     });
     window.addEventListener('keyup', e => this.held.delete(e.code));
     window.addEventListener('blur', () => this.release());
@@ -112,6 +126,8 @@ export class Input {
     document.getElementById('hud')!.addEventListener('wheel', e => { if (!e.defaultPrevented && !keepsWheel(e.target)) wheel(e); }, { passive: false });
   }
 
+  /** Whatever kept keys from the world closed. Someone who pressed one to walk a moment before that and still holds it walks at once, and not only when the key repeats. */
+  again() { for (const code of keysDown) if (KEYS[code]) { this.held.add(code); this.goal = null; } }
   release() { this.held.clear(); this.pointers.clear(); this.press = null; this.goal = null; }
 
   /** The direction for the next step, or null to stand still. */

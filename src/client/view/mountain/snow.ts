@@ -1,5 +1,6 @@
 // Falling snow over the mountain, more of it further up, and what a breeze lifts off the snowfields.
 import * as THREE from 'three';
+import { carved } from '../features/small-ruins';
 import { custom } from '../ink';
 import type { Breeze } from './breeze';
 import { highIn, snowIn } from './ground';
@@ -37,7 +38,8 @@ void main() { vAt = position.xy*2.; vShown = aShown; gl_Position = vec4((aSpot.x
   /** v: how far down the mountain you are. */
   frame(seconds: number, { u, wide, tall }: Seen, v: number) {
     const { breeze, values: { uDrift, uMany }, puffs } = this;
-    this.group.visible = !breeze.still && v < 41;
+    // Up close, flakes would cover the words of a small ruin.
+    this.group.visible = !breeze.still && v < 41 && carved.read === null;
     if (!this.group.visible) return;
     const blow = breeze.at(u), up = Math.min(1, Math.max(0.12, (26 - v) / 34)) * Math.min(1, Math.max(0, (41 - v) / 5));
     uDrift.value.x += seconds * (0.55 + blow * 4.6); uDrift.value.y += seconds * (0.95 + blow * 0.3); uDrift.value.z += seconds;

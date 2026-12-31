@@ -157,11 +157,18 @@ function putBy(adventure: Adventure, mid: readonly [x: number, z: number], kind:
     return;
   }
 }
-/** What stands along the longer trail from the start: a big rock on the way up. */
+/** Around the place where most people put down their first workbench. */
+const CAMP_STONES: readonly (readonly [x: number, z: number])[] = [[76.5, 82], [84.5, 88], [90, 82.5], [77.5, 86]];
+/** And branches, for the same tools: only one lay within fifteen tiles of there. */
+const CAMP_TWIGS: readonly (readonly [x: number, z: number])[] = [[82, 90], [78.5, 79], [91, 87], [74, 85]];
+/** What lies along the longer trail from the start: a big rock on the way up, and some stones near the first workbench. */
 function layAlong(adventure: Adventure) {
   if (adventure.recall('guide:along') || adventure.land.map.places?.without === undefined) return;
   adventure.remember('guide:along', true);
   putBy(adventure, INTRO_SPOTS.rock, 'ore_rock', 0, { ore: 'stone', shape: 1 });
+  // An axe, a pickaxe and a planter take nine stones, and all others lie by the water, a long way from the first workbench. `pond`: back as soon as those at ponds, until the Seamantis is beaten.
+  for (const by of CAMP_STONES) putBy(adventure, by, 'pickup', 0, { item: 'stone', pond: true });
+  for (const by of CAMP_TWIGS) putBy(adventure, by, 'pickup', 0, { item: 'branch', pond: true });
 }
 /** What someone knows and gets by now on the longer trail. */
 function keepUp(adventure: Adventure, player: Player) {
@@ -178,9 +185,11 @@ function keepUp(adventure: Adventure, player: Player) {
   if (reached('boots') && !reached('sew') && !adventure.bag(player).leather_boots) spare(adventure, player, 'soft_fur');
   // The first gem seed that they see. None lie around until the trail is over (gathering.ts).
   if ((reached('seed') || hasPut(adventure, player, 'planter')) && !isArmed) handOver(adventure, player, 'seed', { gem_seed: 1 });
+  // Gem seeds don't come back in the wild, and a sword takes gem fruit. So whoever lost theirs before a gem plant stands gets another.
+  if (adventure.recall(`guide:seed:${adventure.key(player)}`) && !isArmed && !hasWeapon(adventure, player) && (!hasPut(adventure, player, 'gem_seed') || !adventure.thingsOf('planter').some(t => cropOf(t) === 'gem'))) spare(adventure, player, 'gem_seed');
 }
 /** When someone last got a spare of each, and how long until they can get the next. */
-const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>() }, SPARE_MS = 30_000;
+const spared = { thistle_tuft: new WeakMap<Player, number>(), soft_fur: new WeakMap<Player, number>(), gem_seed: new WeakMap<Player, number>() }, SPARE_MS = 30_000;
 /** Gives someone one of these if they have none. */
 function spare(adventure: Adventure, player: Player, item: keyof typeof spared) {
   if (adventure.bag(player)[item] || adventure.now - (spared[item].get(player) ?? 0) <= SPARE_MS) return;

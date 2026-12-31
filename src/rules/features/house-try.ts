@@ -1,4 +1,4 @@
-// A house with two rooms that is ready at once, for trying how its walls slide down. A server never calls this.
+// A house with two rooms that is ready at once, for trying how its walls open around whoever they hide. A server never calls this.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { CURVE, DIAGONAL, LARGE_CURVE } from '../wall-forms';
@@ -52,4 +52,24 @@ export function tryWalls(adventure: Adventure, player: Player) {
   }
   adventure.add('lantern', yx, yz);
   adventure.moveTo(player, x, z + 3);
+}
+
+/** A house that stands at 45 degrees, beside a few turned floors and a straight one to build on from. A server never calls this. */
+export function tryTurned(adventure: Adventure, player: Player) {
+  const at = openGround(adventure, player, 6, 5, 5);
+  adventure.give(player, { builders_wand: 1, branch: 90, stone_wall: 20 });
+  if (!at) return;
+  const x = Math.floor(at.x), z = Math.floor(at.z), hx = x - 2, hz = z - 2;
+  for (let tz = -6; tz <= 6; tz++) for (let tx = -6; tx <= 6; tx++) adventure.clearGround(x + tx, z + tz);
+  const slant = (kind: 'wall' | 'door', wx: number, wz: number, turn: number) => adventure.add(kind, wx, wz, { form: DIAGONAL, turn });
+  // Three by three floors. i goes down the screen and j to the right.
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) adventure.add('floor', hx + i + j, hz + i - j, { form: DIAGONAL, turn: 0 });
+  for (let n = -1; n <= 1; n++) {
+    slant('wall', hx - 1.5 + n, hz - 1.5 - n, 0); slant(n ? 'wall' : 'door', hx + 1.5 + n, hz + 1.5 - n, 0);
+    slant('wall', hx + 1.5 + n, hz - 1.5 + n, 1); slant('wall', hx - 1.5 + n, hz + 1.5 + n, 1);
+  }
+  adventure.add('workbench', hx - 0.9, hz - 0.9);
+  adventure.add('floor', hx + 6, hz, { form: DIAGONAL, turn: 0 }); adventure.add('floor', hx + 7, hz + 1, { form: DIAGONAL, turn: 0 });
+  adventure.add('floor', hx + 6.5, hz + 2.5);
+  adventure.moveTo(player, hx + 3.2, hz + 3.2);
 }

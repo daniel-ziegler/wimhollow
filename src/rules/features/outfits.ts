@@ -54,7 +54,20 @@ export function offerOutfit(adventure: Adventure, player: Player): boolean {
   if (!own.choose) keep(adventure, player, { ...own, choose: true });
   return true;
 }
+/** Whoever reaches the highest level gets every outfit, once, and may put one on right away. Returns whether they may. */
+export function giveAll(adventure: Adventure, player: Player): boolean {
+  const own = closet(adventure, player), note = `outfits:all:${adventure.key(player)}`;
+  if (adventure.recall(note)) return false;
+  adventure.remember(note, true);
+  if (OUTFIT_IDS.every(id => own.has.includes(id))) return false;
+  keep(adventure, player, { ...own, has: [...OUTFIT_IDS], choose: true });
+  return true;
+}
+/** Whether what they choose from is all theirs already, so that they can also keep what they wear. */
+export const hasAll = (adventure: Adventure, player: Player) => OUTFIT_IDS.every(id => closet(adventure, player).has.includes(id));
 export const isChoosingOutfit = (adventure: Adventure, player: Player) => closet(adventure, player).choose;
+/** For trying it out: they have all of them, and wear what they wore. */
+export const giveOutfits = (adventure: Adventure, player: Player) => { keep(adventure, player, { ...closet(adventure, player), has: [...OUTFIT_IDS], choose: false }); };
 /** For trying it out: they have none again. */
 export const forgetOutfits = (adventure: Adventure, player: Player) => { keep(adventure, player, { has: [], worn: null, choose: false }); };
 
@@ -64,10 +77,11 @@ export const outfits: Feature = {
     adventure.news('outfits', { wears: [...adventure.players.values()].map(p => [p.id, outfitWornBy(adventure, p)]), has: [...own.has] } satisfies OutfitNews, player);
     if (own.worn) for (const other of adventure.players.values()) if (other !== player) adventure.news('outfits', { wears: [[player.id, own.worn]] } satisfies OutfitNews, other);
   },
-  /** choose: the one they take as their reward, and put on. wear: one of theirs to put on, or null for their own clothes. */
+  /** choose: the one they take as their reward, and put on, or null to keep what they wear if all are theirs. wear: one of theirs to put on, or null for their own clothes. */
   ask(adventure, player, { choose, wear }) {
     const own = closet(adventure, player);
-    if (own.choose && REWARD.some(id => id === choose)) keep(adventure, player, { has: [...own.has, choose as OutfitId], worn: choose as OutfitId, choose: false });
+    if (own.choose && REWARD.some(id => id === choose)) keep(adventure, player, { has: [...new Set([...own.has, choose as OutfitId])], worn: choose as OutfitId, choose: false });
+    else if (own.choose && choose === null && hasAll(adventure, player)) keep(adventure, player, { ...own, choose: false });
     else if (wear !== own.worn && (wear === null || (isOutfitId(wear) && own.has.includes(wear)))) keep(adventure, player, { ...own, worn: wear });
   },
 };

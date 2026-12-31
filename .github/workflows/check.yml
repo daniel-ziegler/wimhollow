@@ -1,21 +1,42 @@
 name: Check
 # Runs after a merge, so nobody waits for it. If it fails, fix or undo the merge.
+# For dev it runs on pull requests too, before the merge (docs/guide/dev-branch.md).
 on:
   push:
-    branches: [main, prototype]
+    branches: [main, prototype, dev]
+  pull_request:
+    branches: [dev]
+    # edited: someone made dev the base of a pull request that was there already.
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
+# A newer push to a pull request stops the run of the one before. After a merge every run goes to its end.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  check:
+  tests:
+    # Every test one after the other took up to 19 minutes, so four machines share them.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Every test takes 7 to 10 minutes, depending on the machine that GitHub gives it.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version-file: .node-version, cache: npm }
       - run: npm ci
-      - run: npm run check -- --all
+      - run: npm run check -- --all --part ${{ matrix.part }}/4
+  # One answer for all four parts.
+  check:
+    needs: tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.tests.result }}" = success
   # Links to things to test have to open fast, see docs/guide/test-links.md.
   load-speed:
     runs-on: ubuntu-latest

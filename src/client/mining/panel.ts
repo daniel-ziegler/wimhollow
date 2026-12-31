@@ -1,5 +1,6 @@
 // The words and the ring of stamina that show while people mine. All of it is in #mining, over the world and under every window.
 import type { Quality } from '../../rules/mining';
+import { foundLabel } from '../ui/find-rank';
 import './mining.css';
 
 const WORDS: Record<Quality, string> = { perfect: 'Perfect!', good: 'Good', early: 'Too early', late: 'Too late' };
@@ -14,9 +15,9 @@ export class Panel {
   constructor() { this.root.id = 'mining'; this.found.setAttribute('role', 'status'); this.how.hidden = true; this.root.append(this.dim, this.breath, this.struck, this.how, this.found); }
 
   /** What a blow was like, over the place where it landed. */
-  hit(quality: Quality, streak: number, at: Spot) {
+  hit(quality: Quality, under: string, at: Spot) {
     const { struck } = this;
-    struck.replaceChildren(WORDS[quality], ...(streak > 1 ? [el('small', '', `${streak} in a row`)] : [])); struck.className = `struck ${quality}`; void struck.offsetWidth; struck.classList.add('shows');
+    struck.replaceChildren(WORDS[quality], ...(under ? [el('small', '', under)] : [])); struck.className = `struck ${quality}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 70)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
   /** Too many bad blows: what came out is in small pieces. */
@@ -26,14 +27,12 @@ export class Panel {
     struck.style.left = `${within(at.x, 80)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now() + 700;
   }
   /** A friend's rare find, for this long. */
-  tell(name: string, over: string, look: string, at: Spot, stays: number, under: string) {
+  tell(name: string, over: string, look: 'rare' | 'epic', at: Spot, stays: number, under: string) {
     const { found } = this;
-    found.replaceChildren(el('small', '', over), name, el('small', 'also', under)); found.className = `found ${look}`; void found.offsetWidth; found.classList.add('shows');
+    found.innerHTML = foundLabel(look, over); found.append(el('span', 'name', name), el('small', 'also', under)); found.className = 'found find'; found.dataset.rank = look; void found.offsetWidth; found.classList.add('shows');
     found.style.left = `${within(at.x, found.offsetWidth / 2 + 8)}px`; found.style.top = `${Math.max(150, at.y)}px`; this.told = performance.now() + stays;
   }
-  /** It goes at once, for whoever begins to work. */
-  untell() { if (this.told) { this.found.classList.remove('shows'); this.told = 0; } }
-  /** The world steps back for something extremely rare. */
+  /** The world steps back for something legendary. */
   dims(at: Spot | null) { this.dim.classList.toggle('shows', !!at); if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } }
   /** at: at the player's head on the screen, or null while nobody needs to know. side: 1 to show it to the right of them, away from the rock. */
   stamina(share: number, winded: boolean, at: Spot | null, side: 1 | -1) {

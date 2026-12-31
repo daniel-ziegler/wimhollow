@@ -32,7 +32,7 @@ export interface Outcome { seconds: number; lost: number; healed: number; lowest
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow', 'peek', 'brace', 'emerge']);
 const FAR_KINDS = new Set<ImpKind>(['netter', 'hive', 'bellstilt']);
 /** How far away people stand with these, in tiles, and what their right click is for. */
-const STANDS: Partial<Record<WeaponName, number>> = { willow_bow: 5.5, ramhorn_bow: 5.5, bloom_staff: 5, cloud_staff: 4.5 };
+const STANDS: Partial<Record<WeaponName, number>> = { willow_bow: 5.5, ramhorn_bow: 5.5, bloom_staff: 5, cloud_staff: 4.5, moonwood_lantern: 5 };
 const HELD: Partial<Record<WeaponName, ['storm' | 'spear' | 'rightClicks', number]>> = { storm_staff: ['storm', 3000], edelweiss_spear: ['spear', 850], bellringer: ['rightClicks', 800], willow_bow: ['rightClicks', 900] };
 const FRIEND: readonly Row[] = [['thorn_sword', 2, 1, 0], ['leather_boots', 5, 5, 0]];
 const MOST = 120_000;
@@ -61,7 +61,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
     adventure.give(p, count); liftPockets(adventure, p, 40); lay(adventure, p, boardWith(mine)); calmDown(p);
     adventure.moveTo(p, spawn.x + i * 1.5, spawn.z);
     const weapon = mine[0]![0] as WeaponName;
-    return { p, weapon, info: WEAPONS[weapon] as Weapon, habit: i && friend ? { right: 'never', dash: 'away', charge: false } as Habit : habit, seq: 0, had: 0, left: 1, lowest: 1, healed: 0, lost: 0, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0, away: 0, off: 0, rests: false, held: 0, up: false, rights: 0, shifts: 0, short: 0, side: i % 2 ? 1 : -1, rightAt: 0 };
+    return { p, weapon, info: WEAPONS[weapon] as Weapon, habit: i && friend ? { right: 'never', dash: 'away', charge: false } as Habit : habit, seq: 0, had: 0, left: 1, lowest: 1, healed: 0, lost: 0, states: new Map<number, string>(), sees: new Map<number, boolean>(), dash: 0, dashAt: 0, away: 0, off: 0, rests: false, held: 0, rights: 0, shifts: 0, short: 0, side: i % 2 ? 1 : -1, rightAt: 0 };
   });
   for (let i = 0; i < 24; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
   // Everyone begins with all the energy that their pendant holds.
@@ -87,13 +87,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
         if (!danger && COMES.has(f.state) && !(f.kind === 'whirl' && f.state === 'rush') && bot.sees.get(f.id) && now - f.since > 200 && f.target === p.id && gapTo(f) < (FAR_KINDS.has(f.kind) ? 11 : f.kind === 'totter' || f.kind === 'moletain' ? 4.5 : 3.4)) danger = f;
       }
       const at = { x: near.x, z: near.z }, dir = Math.atan2(at.x - p.x, at.z - p.z), off = bot.off * Math.min(2 * skill.aims, 0.55 / Math.max(1, gap)), aim = dir + off;
-      const right = rightOf(weapon as ItemId), waits = ready.get(p.id) ?? {}, pendant = build.slots.pendant?.item, shield = weapon === 'acorn_shield' || weapon === 'silver_shield';
-      // A shield goes up in front of what they see coming, and they stay where they are.
-      if (shield && pendant && bot.habit.right !== 'never') {
-        const wants = !!danger;
-        if (wants !== bot.up) { bot.up = wants; FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir: danger ? Math.atan2(danger.x - p.x, danger.z - p.z) : dir, up: wants }); }
-        if (wants) { world.look(p, Math.atan2(danger!.x - p.x, danger!.z - p.z)); continue; }
-      }
+      const right = rightOf(weapon as ItemId), waits = ready.get(p.id) ?? {}, pendant = build.slots.pendant?.item;
       if (danger && !bot.dash && p.charge >= 1 && now > bot.dashAt && now - danger.since > 250 && gapTo(danger) < 4.5) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 1; bot.side = will() < 0.5 ? 1 : -1; }
       // Into the nearest enemy, to strike out of it. They keep a dash for later only if they have two.
       else if (!danger && !bot.dash && bot.habit.dash === 'into' && p.charge >= 1 && now > bot.dashAt && gap > 1 && gap < 4 && !stands) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 0; }
@@ -113,7 +107,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
       // A right click, best after the last blow of a combo.
       const last = info.moves.length - 1, free = !hero.blow && (hero.move !== last || (hero.finale ?? 0) >= (hero.finales ?? 0)) && (bot.habit.right === 'often' || last < 1 || hero.move === last || hero.move < 0 || hero.move > last);
       const surges = pendant !== 'blue_pendant' || (ready.get(p.id)?.pendant ?? 0) > now - 6000;
-      if (right && !shield && pendant && !dash && !danger && (bot.habit.right === 'often' || (bot.habit.right === 'surge' && surges)) && (waits.offhand ?? 0) <= now && now > bot.rightAt && gap < (stands ?? Math.max(reach + 0.8, 3)) && (free || bot.held)) {
+      if (right && pendant && !dash && !danger && (bot.habit.right === 'often' || (bot.habit.right === 'surge' && surges)) && (waits.offhand ?? 0) <= now && now > bot.rightAt && gap < (stands ?? Math.max(reach + 0.8, 3)) && (free || bot.held)) {
         const held = bot.habit.charge ? HELD[weapon] : undefined;
         if (held && !bot.held) { FEATURES[held[0]].ask!(adventure, p, { hold: true }); bot.held = now; continue; }
         if (held && now - bot.held < held[1]) continue;

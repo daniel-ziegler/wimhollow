@@ -5,6 +5,7 @@ import { bare, join, put } from '../shapes';
 import { soft, turned, type Three, type Tones } from '../soft';
 import { Batch, line } from '../ink';
 import { hewn, line as ribbon } from './cave-shapes';
+import { finished } from '../ahead';
 
 const TAU = Math.PI * 2, FACING_YOU = 0.733; // the way to the camera
 const FRAME: Tones = [0x2b2546, 0x473d68, 0x6b5f8e], KEYS: Tones = [0x7a4a3a, 0xc08a4c, 0xf2cf88], POOL: Tones = [0x3a3aa8, 0x5a58d8, 0x7d78f0], MOTE: Tones = [0x8f86ff, 0xc4bcff, 0xf4f0ff];
@@ -13,15 +14,15 @@ const MIDDLE = 0.34, LIGHT = 0.235, STONES = 0.285, BACK = 0.14;
 /** How long a mote takes from one to the other, and how many are on their way. */
 const FLIES = { takes: 3600, many: 12 };
 
-function frame() {
-  const many = 10;
-  return join([
+function* frame() {
+  const many = 10, parts: THREE.BufferGeometry[] = [
     // A low step that it stands on.
-    soft(turned([[0, 0], [0.3, 0], [0.3, 0.035], [0.27, 0.06], [0, 0.06]], 8, 24).scale(1, 1, 0.62), FRAME),
-    ...Array.from({ length: many }, (_, i) => { const a = (i + 0.5) / many * TAU, at: Three = [Math.sin(a) * STONES, MIDDLE + Math.cos(a) * STONES, 0]; return hewn(at, [0.172, 0.105, 0.16], 410 + i, FRAME, [0, 0, -a], 0); }),
-    // Bronze at its top and its sides, as on the pins of the fence.
-    ...[0, 1, 3].map(i => { const a = i * TAU / 4, r = STONES + 0.045; return put(soft(new THREE.OctahedronGeometry(0.062, 0), KEYS), [Math.sin(a) * r, MIDDLE + Math.cos(a) * r, 0.055], [0, 0, a]); }),
-  ]);
+    soft(turned([[0, 0], [0.3, 0], [0.3, 0.035], [0.27, 0.06], [0, 0.06]], 8, 24).scale(1, 1, 0.62), FRAME)];
+  for (let i = 0; i < many; i++) { yield; const a = (i + 0.5) / many * TAU, at: Three = [Math.sin(a) * STONES, MIDDLE + Math.cos(a) * STONES, 0]; parts.push(hewn(at, [0.172, 0.105, 0.16], 410 + i, FRAME, [0, 0, -a], 0)); }
+  // Bronze at its top and its sides, as on the pins of the fence.
+  for (const i of [0, 1, 3]) { const a = i * TAU / 4, r = STONES + 0.045; parts.push(put(soft(new THREE.OctahedronGeometry(0.062, 0), KEYS), [Math.sin(a) * r, MIDDLE + Math.cos(a) * r, 0.055], [0, 0, a])); }
+  yield;
+  return join(parts);
 }
 const pool = () => bare(soft(new THREE.CircleGeometry(LIGHT + 0.02, 32).translate(0, MIDDLE, 0.01), POOL));
 /** The arms of light, around their own middle. */
@@ -29,12 +30,20 @@ const arms = () => join([0, 1, 2].map(k => ribbon(Array.from({ length: 11 }, (_,
 const mote = () => bare(soft(new THREE.OctahedronGeometry(0.064, 0), MOTE));
 
 let shapes: Record<'frame' | 'pool' | 'arms' | 'mote', THREE.BufferGeometry> | null = null;
+export function keepPortals(made: NonNullable<typeof shapes>) { shapes ??= made; }
+/** Makes them in small parts, for a puzzle that somebody walks up to. */
+export function* portalsSlowly(): Generator<void, NonNullable<typeof shapes>> {
+  if (shapes) return shapes;
+  const made = yield* frame(); yield;
+  const whirl = arms(); yield;
+  return shapes ??= { frame: made, pool: pool(), arms: whirl, mote: mote() };
+}
 /** Where the middle of its light is, over the ground. */
 export const PORTAL_HIGH = MIDDLE;
 
 /** spots: the middles of their two beds in the land. rises: whether they come out of the ground with their puzzle. */
 export function portals(spots: readonly THREE.Vector2[], rises: boolean) {
-  const s = shapes ??= { frame: frame(), pool: pool(), arms: arms(), mote: mote() }, group = new THREE.Group();
+  const s = shapes ?? finished(portalsSlowly()), group = new THREE.Group();
   const stones = new Batch(s.frame, false, line, rises), pools = new Batch(s.pool, true, line, rises), whirls = new Batch(s.arms, true, line, rises), motes = new Batch(s.mote, true, line, rises);
   group.add(stones.group, pools.group, whirls.group, motes.group);
   const at = spots.map(p => new THREE.Vector3(p.x - Math.sin(FACING_YOU) * BACK, 0, p.y - Math.cos(FACING_YOU) * BACK)), stands = at.map(p => new THREE.Matrix4().makeRotationY(FACING_YOU).setPosition(p));

@@ -27,9 +27,10 @@ const SHAPES: { readonly [I in ItemId]?: () => { solid: THREE.BufferGeometry; gl
   ...Object.fromEntries(HOME_IDS.flatMap(home => [[HOMES[home].frame, () => framedPlanter({ home, arch: false, turn: null })], [HOMES[home].arch, () => archShape(home)]])),
   // Beside the planter, where it will hang.
   ...Object.fromEntries(TRINKET_IDS.map(item => [item, () => ({ solid: GARDEN_ITEMS[item]().solid.rotateY(Math.PI / 4).translate(0, 0.75, 0) })])), heirloom_seed: () => ({ solid: GARDEN_ITEMS.heirloom_seed().solid.rotateY(Math.PI / 4).translate(0, 0.75, 0) }),
+  starlit_fruit: () => { const { solid, glow } = GARDEN_ITEMS.starlit_fruit(); return { solid: (glow ? join([solid, glow]) : solid).translate(0, 0.75, 0) }; },
   cooking_fire: () => ({ solid: fireShape() }), rain_chain: () => ({ solid: rainChain(0) }) };
 /** How wide the ring on the ground is, in tiles. */
-const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, storage_chest: 0.75, planter: 0.8, garden_plot: 1.55, rain_chain: 1.55, shade_cover: 0.8, ...Object.fromEntries([...FITS, 'heirloom_seed'].map(item => [item, 0.8])), cooking_fire: 1, lantern: 0.6, spirit_lamp: 0.7, canoe: 1.7 };
+const RING: { readonly [I in ItemId]?: number } = { gem_seed: 0.55, workbench: 1.05, storage_chest: 0.75, planter: 0.8, garden_plot: 1.55, rain_chain: 1.55, shade_cover: 0.8, ...Object.fromEntries([...FITS, 'heirloom_seed', 'starlit_fruit'].map(item => [item, 0.8])), cooking_fire: 1, lantern: 0.6, spirit_lamp: 0.7, canoe: 1.7 };
 /** How quickly it turns red and back, in milliseconds. */
 const TURNS_RED = 100;
 
@@ -59,7 +60,7 @@ function live(_game: Game): Scene {
   const near = new THREE.MeshBasicMaterial({ colorWrite: false }), paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
   const none = new THREE.BufferGeometry(), first = new THREE.Mesh(none, near), ghost = new THREE.Mesh(none, paint), veiled = inkGhost(COLORS.golds[2], {}), behind = new THREE.Mesh(none, veiled);
   const mark = new THREE.MeshBasicMaterial({ transparent: true, ...ON_GROUND }), ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), mark);
-  const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
+  const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
   behind.renderOrder = 2; first.renderOrder = 3; ghost.renderOrder = 3.1; ring.renderOrder = 1.9;
   group.add(ring, behind, first, ghost); group.visible = false;
   const refused = new THREE.Color(COLORS.refused), white = new THREE.Color(0xffffff), gold = new THREE.Color(COLORS.golds[2]), light = new THREE.Color(COLORS.golds[3]);

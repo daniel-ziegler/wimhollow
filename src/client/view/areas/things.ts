@@ -5,9 +5,10 @@ import solid from '../../../rules/area-solids.json';
 import { floorOf, type Bridge } from '../../../rules/brook';
 import { gripOf, type Held } from '../forest/held';
 import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
+import { isBloom } from '../../../rules/blooms';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
-import { custom, marks, TREE } from '../ink';
+import { custom, HEAP, marks, TREE } from '../ink';
 import { breath, Coming, decoded } from '../decoded';
 import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
@@ -18,11 +19,11 @@ import sheets from './sheets.json';
 const PICTURES = import.meta.glob('./*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 /** Where it lies on the sheet, its edges on the screen measured in tiles from its foot, and how near its points are at the least and the most. */
 type Card = readonly [x: number, y: number, wide: number, high: number, left: number, bottom: number, right: number, top: number, least: number, most: number];
-const cardsOf = (look: number) => { const { key, area } = GRANDS[look]!; return (sheets[area].cards as unknown as Record<string, readonly Card[]>)[key] ?? []; };
+const cardsOf = (look: number) => { const { key, area, sheet } = GRANDS[look]!; return (sheets[sheet ?? area].cards as unknown as Record<string, readonly Card[]>)[key] ?? []; };
 const RISE = 0.7660444; // how much of a height shows on the screen
 /** The wind moves these: how far, at the top. The giant trunks have -1 there instead, which bends their roots. */
-const SWAYS: { readonly [A in AreaId]?: number } = { birches: 0.1, flowers: 0.16 };
-const HIGHEST = 30; // where the giant trunks end, above any picture
+const SWAYS: { readonly [A in AreaId | 'blooms']?: number } = { birches: 0.1, flowers: 0.16, blooms: 0.3 };
+const HIGHEST = 44; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
 const turnOf = (key: string) => (Number(key.at(-1)) - 1) as Bridge;
@@ -33,6 +34,8 @@ const SPARK = [-0.2, -0.1, 0, 0.1, 0.2].flatMap(y => [-0.2, -0.1, 0, 0.1, 0.2].m
 const COARSE = 8; // points of a sheet for each one of its outline
 /** Everything here that grows leans away from whoever bumps into it, by default: how far its top goes, in tiles. Only what is as heavy as a house or made of stone stands still. */
 const BUMPED = 0.26;
+/** The wide flowers already lean when somebody walks past this much further from them, in tiles, which Becca asked for. */
+const NEARBY = 0.6;
 const yields = ({ look }: Scenery) => { const { foot } = GRANDS[look!]!; return foot > 0 && foot < 2.1; };
 const NUMBERS = 24, SOON = 30, FAR = 90; // tiles around the picture where an area's sheet is fetched, and where it is let go
 
@@ -44,7 +47,7 @@ void main() { vec2 k = position.xy + .5; vec2 s = mix(aFrame.xy, aFrame.zw, k)*a
   if (aCut.w > 1.5) { vec2 q = s - vec2(0., aCut.y); float c = cos(aCut.x), n = sin(aCut.x); s = vec2(q.x*c + q.y*n, q.y*c - q.x*n) + vec2(0., aCut.y); lean = 0.; }
   vPlain = vec3(aSpot.x, 0., aSpot.y) + uRight*s.x + vec3(0., s.y/${RISE}, 0.); vAt = vPlain; vOwn = vec4(aNear.xy*aSpot.z, aNear.w > 1.5 && aNear.w < 2.5 ? 1. : 0., aSpot.w); vOpens = vec2(floor(aLean.z)/255., fract(aLean.z)/.99); vNearer = aLean.w; vRooted = step(aNear.z, -.5); vPart = vec4(aAt.xy + 1., aAt.zw - 1.)/uSheet.xyxy; vTile = (aAt.zw - aAt.xy)/((aFrame.zw - aFrame.xy)*aSpot.z)/uSheet; vShown = aNear.w > 1.5 ? 1. : aNear.w;
   gl_Position = projectionMatrix*viewMatrix*vec4(vPlain + uRight*lean, 1.); vDepth = vec2(gl_Position.z, projectionMatrix[2][2]); }`;
-const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vNearer, vRooted; flat in vec2 vOpens; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe[2]; uniform vec2 uOpen; uniform float uLeafy;
+const FRAGMENT = /* glsl */`in vec3 vAt, vPlain; in vec2 vUv, vDepth; flat in vec4 vOwn; flat in float vShown, vNearer, vRooted; flat in vec2 vOpens; flat in vec4 vPart; flat in vec2 vTile; in float vUp; flat in vec3 vCut; in float vSide; uniform sampler2D uPicture, uNear, uBare, uLeaves; uniform vec2 uSheet; uniform vec3 uFrom, uRight, uUp, uMe[2]; uniform vec2 uOpen; uniform float uLeafy, uSoft;
 float dot2(vec2 p) { return fract(sin(dot(mod(p, 289.), vec2(12.9898, 78.233)))*43758.5453); }
 float lump(vec2 p) { vec2 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(dot2(i), dot2(i + vec2(1, 0)), f.x), mix(dot2(i + vec2(0, 1)), dot2(i + 1.), f.x), f.y) - .5; }
 /** Whether it is open here. q: from the middle of your body on the screen, in tiles, on: the same place on the land, wide: the opening, and paint: the color, which the pieces at the edge change a little.
@@ -66,6 +69,9 @@ void main() { vec2 uv = vUv;
   // The roots of a giant trunk were painted almost straight. They bend here, each tree's its own way, and less the higher up.
   if (vRooted > .5) { vec2 q = vec2(dot(vPlain, uRight), dot(vPlain, uUp)), rim = min(uv - vPart.xy, vPart.zw - uv)/vTile; float k = smoothstep(2.3, .7, vUp)*smoothstep(0., .5, min(rim.x, rim.y));
     uv += vec2(lump(q*.75 + 7.)*.8 + lump(q*1.9 + 3.)*.28, lump(q*.75 + 41.)*.8 + lump(q*1.9 + 23.)*.28)*k*vTile; }
+  // The petals of a wide flower right beside you bend away from you, and no others. Where they are is taken from the ground a little above it, which has no edges as the painted distances do.
+  if (uSoft > .5) { vec3 low = vPlain + uFrom*((.55 - vPlain.y)/uFrom.y); vec2 off = low.xz - uMe[0].xz; float far = length(off), k = smoothstep(1.8, .3, far)*smoothstep(0., .2, far)*.13; vec3 push = vec3(off.x, 0., off.y)/max(far, .01)*k;
+    uv -= vec2(dot(push, uRight), -dot(push, uUp))*vTile; if (any(lessThan(uv, vPart.xy)) || any(greaterThan(uv, vPart.zw))) discard; }
   vec4 c = texture(uPicture, uv); if (c.a < .5) discard;
   // Cut through: a stump with its rings, or what lay on top of that.
   float ring = 9.; if (vCut.z > .5) { vec2 q = vec2(vSide, (vUp - vCut.x)/.643)/vCut.y; ring = length(q); float rim = abs(q.x) < 1. ? -sqrt(1. - q.x*q.x)*.643*vCut.y : 0.;
@@ -77,7 +83,7 @@ void main() { vec2 uv = vUv;
   // Soil covers its lowest edge, here more and there less. The heap in heaps.ts lies right behind it.
   if (vRooted > .5 && vCut.z < 1.5 && at.y < .3 + lump(at.xz*1.5)*.62 + lump(at.xz*4.3)*.26) discard;
   // What hides you or Wim opens around you, and nothing beside it does, which Becca asked for. A ruin never does: a hole in it looks like a gap between two broken halves.
-  for (int i = 0; i < 2; i++) if (uOpen[i]*vOpens[i] > 0.) { vec3 d = at - uMe[i]; if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen[i]*vOpens[i];
+  for (int i = 0; i < 2; i++) if (uOpen[i]*vOpens[i] > 0.) { vec3 d = at - uMe[i]; if (dot(d, uFrom) > .35) { vec2 q = vec2(dot(d, uRight), dot(d, uUp)); float wide = uOpen[i]*vOpens[i]*(uSoft > .5 ? .58 : 1.); // a larger hole would leave little of a wide flower
     if (uLeafy < .5) { if (opened(q, vec2(dot(at, uRight), dot(at, uUp)), wide, c.rgb)) discard; }
     // A tree loses whole leaves, each at its own distance as in the forest, down to its trunk and branches. scripts/areas/leaves.py painted which point belongs to which leaf.
     else if (length(q) < wide*1.2 + .5) { vec3 leaf = floor(texelFetch(uLeaves, ivec2(uv*uSheet), 0).rgb*255. + .5);
@@ -95,7 +101,7 @@ void main() { vec2 uv = vUv;
 /** Where a sheet is painted and how near, small enough to ask it which points hide you. */
 interface Outline { readonly wide: number; readonly solid: Uint8Array; readonly near: Uint8Array }
 /** What lets a tree lose its leaves one by one: how it looks without them, and which point belongs to which leaf. */
-const LEAFY: readonly AreaId[] = ['birches'];
+const LEAFY: readonly SheetId[] = ['birches'];
 async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: readonly number[]): Promise<Outline> {
   const wide = Math.ceil(w! / COARSE), high = Math.ceil(h! / COARSE), canvas = document.createElement('canvas');
   canvas.width = wide; canvas.height = high;
@@ -108,10 +114,11 @@ async function outlineOf(color: THREE.Texture, near: THREE.Texture, [w, h]: read
   await breath();
   return { wide, solid, near: read(near, 0) };
 }
-interface Sheet { readonly area: AreaId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
+type SheetId = AreaId | 'blooms';
+interface Sheet { readonly area: SheetId; readonly all: Scenery[]; mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null; asked: boolean; outline: Outline | null; readonly box: readonly [west: number, east: number, north: number, south: number] }
 /** Its colors and how near they are, and for trees with leaves also the tree without them and whose leaf is where. */
 type Painted = readonly [color: THREE.Texture, near: THREE.Texture, bare?: THREE.Texture, leaves?: THREE.Texture];
-const load = async (area: AreaId): Promise<Painted> => {
+const load = async (area: SheetId): Promise<Painted> => {
   const [color, near] = await Promise.all([`./${area}.webp`, `./${area}-near.webp`].map((name, i) => decoded(PICTURES[name]!, !i)));
   color!.colorSpace = THREE.SRGBColorSpace; color!.anisotropy = 2;
   near!.generateMipmaps = false; near!.minFilter = THREE.LinearFilter;
@@ -146,8 +153,8 @@ export class AreaThings {
   private readonly fading = new Map<Scenery, number>();
 
   constructor(scenery: readonly Scenery[], private readonly isFelled: (id: number) => boolean, private readonly isBare: (id: number) => boolean, private readonly axes: { right: THREE.Vector3; up: THREE.Vector3; from: THREE.Vector3 }) {
-    const byArea = new Map<AreaId, Scenery[]>();
-    for (const s of scenery) if (s.kind === 'grand') { const { area } = GRANDS[s.look!]!, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
+    const byArea = new Map<SheetId, Scenery[]>();
+    for (const s of scenery) if (s.kind === 'grand') { const own = GRANDS[s.look!]!, area = own.sheet ?? own.area, list = byArea.get(area); if (list) list.push(s); else byArea.set(area, [s]); }
     this.sheets = [...byArea].map(([area, all]) => ({ area, all, mesh: null, asked: false, outline: null, box: [Math.min(...all.map(s => s.x)), Math.max(...all.map(s => s.x)), Math.min(...all.map(s => s.z)), Math.max(...all.map(s => s.z))] }));
     this.shared = { uRight: { value: axes.right }, uUp: { value: axes.up }, uFrom: { value: axes.from }, uTime: { value: 0 }, uMe: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uOpen: { value: new THREE.Vector2() } };
     // Never seen: it gets the shader ready behind the loading screen, for when the first area comes near.
@@ -164,14 +171,15 @@ export class AreaThings {
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }
-    const mesh = this.meshOf(size, painted), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
     this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
   send(renderer: THREE.WebGLRenderer) { this.coming.send(renderer, this.hurried); }
   renew() { this.coming.renew(); }
-  private meshOf(size: readonly number[], painted: Painted | readonly []): NonNullable<Sheet['mesh']> {
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 } }, marks(TREE));
+  /** floors: people walk on all of it, so flat marks lie on it as on the ground. Shadows still don't. */
+  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false, floors = false): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(floors ? HEAP : TREE));
     for (const p of painted) if (p) p.flipY = false;
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
     const mesh = new THREE.Mesh(shape, paint);
@@ -290,7 +298,7 @@ export class AreaThings {
           if (!shown) continue;
         }
         const pose = this.held.get(s.id), parted = pose?.parted, down = parted || this.isFelled(s.id), scale = s.size * (pose?.size ?? 1);
-        if (down && !parted && this.isBare(s.id)) continue;
+        if (down && !parted && (area === 'blooms' || this.isBare(s.id))) continue;
         for (const part of parted ? this.isBare(s.id) ? [2] as const : [1, 2] as const : down ? [1] as const : [0] as const) for (const [ax, ay, w, h, l, b, r, top, least, most] of cardsOf(s.look!)) {
           const t = topOf(top);
           if (!parted && (across + r * s.size < -wide / 2 - size || across + l * s.size > wide / 2 + size || high + t * s.size < -tall / 2 - size || high + b * s.size > tall / 2 + size)) continue;
@@ -315,7 +323,7 @@ export class AreaThings {
 
 const swingOf = (s: Scenery): Swing => {
   const { key, tall } = GRANDS[s.look!]!, foot = FEET[key]?.[0]?.[2] ?? 0;
-  return { x: s.x, z: s.z, reach: foot * s.size + TOUCH, most: BUMPED / Math.max(1.6, tall * s.size), leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
+  return { x: s.x, z: s.z, reach: (isBloom(s) ? NEARBY : 0) + foot * s.size + TOUCH, most: BUMPED / Math.max(1.6, tall * s.size), leanX: 0, leanZ: 0, speedX: 0, speedZ: 0, still: true };
 };
 
 type Circle = readonly [x: number, y: number, z: number, r: number];
@@ -328,6 +336,7 @@ const SHADES = GRANDS.map(({ key, area, foot }, look): readonly Circle[] => {
   if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, 0.4, z, 1.1]);
   if (key.includes('ruin')) return FEET[key]!.map(([x, z, r]) => [x, 0.4, z, r + 0.15]);
   if (key === 'log') return Array.from({ length: 12 }, (_, i): Circle => { const t = i / 11, r = -6.2 + 12.7 * t, u = 1 - 2.1 * t; return [r * 0.7431 - u * 0.6691, 0.7, -r * 0.6691 - u * 0.7431, 1]; });
+  if (key.startsWith('bloom-')) return FEET[key]!.map(([x, z, r]) => [x, r > 1 ? 0.5 : 0.7, z, r > 1 ? r * 0.98 : r * 1.25]);
   if (area === 'birches') return [[0, 4.6, 0, 1.1], [0, 6.1, 0, 0.9], [0, 0.6, 0, 0.45]];
   const [[, , , , left, , right, top] = [0, 0, 0, 0, -1, 0, 1, 1]] = cardsOf(look) as readonly [Card?], half = (right - left) / 2;
   if (area === 'shelves' && foot > 1) return [[0, 0.6, 0, foot + 0.4], [0, 1.8, 0, foot], [0, 3, 0, foot * 0.85]];
@@ -341,6 +350,8 @@ export function groundOf(look: number): readonly (readonly [x: number, z: number
   if (key.startsWith('step')) return [[0, 0, 0.6]];
   if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, z, 1.35]);
   if (key.includes('ruin')) return [...own, ...(PAVED.has(key) ? [[0.2, 0.2, 2.7] as const] : [])];
+  // No grass grows through petals that lie on it.
+  if (key.startsWith('bloom-')) return own.map(([x, z, r]) => [x, z, r > 1 ? r * 1.08 : 0.2]);
   // Under the cap of a small mushroom something may still grow.
   return foot > 2 || foot === 0 ? own.map(([x, z, r]) => [x, z, r + 0.1]) : foot < 0.35 && tall < 1.7 && tall > 1 ? own.map(([x, z, r]) => [x, z, r * 0.45]) : [[0, 0, Math.min(own[0]![2], foot) + 0.05]];
 }

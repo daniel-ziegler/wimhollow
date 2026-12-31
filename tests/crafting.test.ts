@@ -12,7 +12,7 @@ import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isOlder } from '../src/rules/older-gear';
 import { RARE_DROPS, TROPHIES } from '../src/rules/features/drops';
-import { FROM_PARTS, LATE } from '../src/rules/teaches';
+import { FROM_BOSSES, FROM_MAPS, FROM_PARTS, LATE } from '../src/rules/teaches';
 import { stepOfPatch } from '../src/rules/patch-order';
 import { arrivalOn } from '../src/rules/waterfall';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -109,7 +109,7 @@ describe('crafting', () => {
     ada.give(NINE); room.step(); ada.give({ ...needsFor('planter', 2), stone: 20, branch: 40 }); ada.give(needsFor('garden_plot', 1)); ada.walkToBench();
     ada.craft('planter', 1); now += STEP_MS; room.step();
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual(['planter', false, 1]);
-    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: 9 } });
+    ada.say({ t: 'ask', feature: 'bag', ask: { item: 'stone', slot: FRESH } });
     expect(packed().fresh).toBe('planter');
     ada.craft('garden_plot', 1); now += STEP_MS; room.step();
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter, ada.bag().garden_plot]).toEqual(['garden_plot', false, 1, 1]);
@@ -136,7 +136,7 @@ describe('crafting', () => {
     ada.walkToBench(); ada.craft('planter', 1); ada.craft('axe_stone', 1); ada.craft('builders_wand', 1); ada.craft('thorn_sword', 1); wait(FOUND_MS + 1);
     expect([packed().fresh, ada.bag().axe_stone, ada.bag().builders_wand, ada.bag().thorn_sword, packed().bar.some(item => item === 'axe_stone' || item === 'builders_wand' || item === 'thorn_sword')]).toEqual(['planter', 1, 1, 1, false]);
     // Then it goes to the bar too, even out of their hand.
-    free(5); ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'planter', at: FRESH } }); wait(MADE_MS);
+    free(4); ada.say({ t: 'ask', feature: 'bag', ask: { hand: 'planter', at: FRESH } }); wait(MADE_MS);
     expect([packed().fresh, packed().bar.includes('planter'), ada.bag().planter]).toEqual([null, true, 1]);
   });
   // Those of the world with gear are only known there. It takes a while to make, so one is there for all of them.
@@ -195,16 +195,51 @@ describe('the costs in worlds with gear', () => {
     // Older gear isn't made anymore. What a boss's part teaches comes with it.
     expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
-  // Nobody has an extremely rare find that early, so whoever learned such a patch couldn't make it for hours.
-  it('take no extremely rare find in a patch of the steps before chains', () => {
+  // Nobody has an epic or legendary find that early, so whoever learned such a patch couldn't make it for hours.
+  it('take no epic or legendary find in a patch of the steps before chains', () => {
     const rarest = new Set<ItemId>([...Object.values(ROCKS).map(f => f.epic), ...Object.values(TREES).flatMap(f => [f.superb, f.epic])]), early = PATCH_STEPS.slice(0, PATCH_STEPS.findIndex(s => s.id === 'chains')).flatMap(s => patchesOf(s.id));
     expect(recipesOf(true).filter(id => early.includes(RECIPES[id].makes) && listItems(RECIPES[id].needs).some(([item]) => rarest.has(item)))).toEqual([]);
   });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
-    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
+    // Those from maps and late bosses are kept out of all puzzles (keptOut in features/teaching.ts).
+    const later = [...LATE, ...FROM_MAPS, ...FROM_BOSSES, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!, ...FROM_PARTS.rose_quartz!, ...FROM_PARTS.golden_wood!, ...FROM_PARTS.nightglass!, ...FROM_PARTS.moon_wood!];
     // These steps of patches come only from level 5 on, long after the way to the mountain is open: energy comes before them, and that begins with the Wartlock.
     const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
     expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
+  });
+});
+
+describe('silk', () => {
+  /** Everything in Pale silk, by what the recipes take. */
+  const worth = (bag: Items) => (bag.pale_silk ?? 0) + 4 * (bag.blue_silk ?? 0) + 16 * (bag.violet_silk ?? 0) + 64 * (bag.golden_silk ?? 0);
+  const turner = () => { world = 'gear'; sqlite = new DatabaseSync(':memory:'); start(); const ada = join('Ada'); return { ada, turn: (finer: unknown, up: unknown, all?: unknown) => ada.say({ t: 'ask', feature: 'silk', ask: { finer, up, all } }) }; };
+  it('turns both ways, far from a workbench, and is always worth as much as before', () => {
+    const { ada, turn } = turner();
+    ada.give({ pale_silk: 9, golden_silk: 1 });
+    const before = worth(ada.bag());
+    turn('blue_silk', true);
+    expect(ada.bag()).toMatchObject({ pale_silk: 5, blue_silk: 1, golden_silk: 1 });
+    // The second click finds enough, the third doesn't.
+    turn('blue_silk', true); turn('blue_silk', true);
+    expect(ada.bag()).toMatchObject({ pale_silk: 1, blue_silk: 2 });
+    // Two clicks on the only Golden one give four Violet ones, not eight.
+    turn('golden_silk', false); turn('golden_silk', false);
+    expect(ada.bag()).toMatchObject({ violet_silk: 4 });
+    turn('violet_silk', false, true);
+    expect(ada.bag()).toMatchObject({ pale_silk: 1, blue_silk: 18 });
+    for (const [finer, up] of [['pale_silk', true], ['stone', false], [null, true], ['blue_silk', 'yes'], ['golden_silk', true]] as const) turn(finer, up, true);
+    expect(worth(ada.bag())).toBe(before);
+  });
+  it('stays as it is where the bag has no room for more', () => {
+    const { ada, turn } = turner();
+    ada.give({ golden_silk: 40 });
+    const fill = recipesOf(true).flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)).filter((item, i, all) => all.indexOf(item) === i && !item.endsWith('_silk'));
+    for (const item of fill) ada.give({ [item]: 1 });
+    const before = worth(ada.bag());
+    turn('golden_silk', false, true);
+    // Something stayed Golden, and nothing fell on the ground.
+    expect(ada.bag().golden_silk).toBeGreaterThan(0);
+    expect(worth(ada.bag())).toBe(before);
   });
 });

@@ -9,29 +9,20 @@ import { healthOf, impsIn, isDown, WEAPONS } from '../../src/rules/features/comb
 import { enter, stageOf } from '../../src/rules/features/isles';
 import { kindOf } from '../../src/rules/features/kinds';
 import { SPIRIT } from '../../src/rules/spirit';
-import { islesLand, onIsle, ISLE_IDS, type At, type IsleId } from '../../src/rules/isles-land';
+import { islesLand, onIsle, ISLE_IDS, type IsleId } from '../../src/rules/isles-land';
 import type { Land } from '../../src/rules/land';
 import { World } from '../../src/rules/world';
 import { sewnBoard } from '../../src/rules/features/feel-try';
 import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
+import { PLANS } from './isle-plans';
 
 SPIRIT.on = true;
-type Goal = { go: At } | { hit: string; at: At } | { open: At } | { clear: true };
-const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
-  watch: [{ go: [0, -12] }, { go: [-3, -9] }, { go: [4.8, -6] }, { go: [4.8, 2] }, { go: [1, 4.6] }, { go: [-5.8, 2.6] }, { go: [-4.8, 12.4] }, { go: [0, 14] }, { clear: true }, { open: [0, 17.4] }],
-  lamps: [{ go: [0, -10] }, { go: [-15, -13] }, { go: [-16.4, -5] }, { hit: 'lampred', at: [-18.8, 1.4] }, { go: [-16, -1] }, { go: [-15, 4] }, { go: [-13.6, 13] }, { hit: 'lampteal', at: [-14.4, 17.6] }, { go: [-11, 12] }, { go: [-6, 9.6] }, { go: [8, 5] }, { go: [17, -3] }, { go: [20, -8] }, { hit: 'lampgold', at: [21.6, -4.4] }, { go: [17, -3] }, { go: [8, 5] }, { go: [0, 7] }, { clear: true }, { open: [0, 10] }],
-  quiet: [{ go: [0, -12] }, { hit: 'hut', at: [-13, -2.4] }, { hit: 'hutpatched', at: [13, -2.4] }, { go: [0, -6] }, { open: [0, -4] }, { clear: true }],
-  harbour: [{ go: [0.6, -18.4] }, { go: [5, -10.4] }, { go: [8, -5.6] }, { go: [-4, -3.8] }, { go: [-9, -0.7] }, { go: [-7.6, 4] }, { go: [-5, 12] }, { go: [2, 13.6] }, { go: [8, 14.9] }, { go: [13.6, 14.6] }, { clear: true }, { open: [14, 17.4] }],
-  terraces: [{ go: [3, -16] }, { go: [2, -13] }, { go: [-2.6, -11] }, { go: [-2.8, -7] }, { go: [-7, -3.6] }, { go: [1.4, -2] }, { go: [2, 2.4] }, { go: [6, 5] }, { go: [1, 7] }, { go: [0.6, 11.4] }, { go: [-1, 17] }, { clear: true }, { open: [1.8, 20.6] }],
-  den: [{ go: [0, -14] }, { go: [4.4, -10] }, { go: [-4.4, -10] }, { go: [-7, -2] }, { go: [-8.6, 2] }, { go: [-5, 8.4] }, { go: [5, 8.4] }, { go: [8.8, 3] }, { go: [5, 8.4] }, { go: [0, 9.4] }, { go: [0, 15] }, { clear: true }, { open: [2.8, 19.6] }],
-  court: [{ go: [0, -13.4] }, { go: [0, -6] }, { go: [0, -1] }, { go: [-14, 3.4] }, { go: [0, 0] }, { go: [14, 3.4] }, { go: [0, 6] }, { go: [0, 15] }, { clear: true }, { open: [2.6, 20] }],
-};
 /** The next step of the shortest way on a grid of half tiles, or null when there is none. */
 const STEP = 0.5;
 function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, near: number): { x: number; z: number } | null {
   const key = (i: number, j: number) => i * 1000 + j, si = Math.round(from.x / STEP), sj = Math.round(from.z / STEP), back = new Map<number, number>([[key(si, sj), -1]]), queue = [[si, sj]];
-  for (let head = 0; head < queue.length && head < 30_000; head++) {
+  for (let head = 0; head < queue.length && head < 90_000; head++) {
     const [i, j] = queue[head]!;
     if (Math.hypot(i! * STEP - to.x, j! * STEP - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const next = path[Math.max(0, path.length - 2)]!; return { x: Math.floor(next / 1000) * STEP, z: next % 1000 * STEP }; }
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { const k = key(i! + di, j! + dj); if (back.has(k) || !land.canWalk((i! + di) * STEP, (j! + dj) * STEP) || (di && dj && !(land.canWalk((i! + di) * STEP, j! * STEP) && land.canWalk(i! * STEP, (j! + dj) * STEP)))) continue; back.set(k, key(i!, j!)); queue.push([i! + di, j! + dj]); }
@@ -39,7 +30,7 @@ function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: n
   return null;
 }
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow']);
-const LAND = islesLand(), MOST_MS = 300_000;
+const LAND = islesLand(), MOST_MS = 420_000;
 function run(id: IsleId, people: number, gear: keyof typeof GEAR, seed: number, say = false) {
   let now = 1e12;
   const { pieces } = GEAR[gear]!, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), marks: { mark: Mark; until: number; sees: number }[] = [], world = new World(LAND as never);

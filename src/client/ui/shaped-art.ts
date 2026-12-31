@@ -3,13 +3,14 @@ import { cellsOf, pieceOf, type Cell, type Placed } from '../../rules/patchwork'
 import cherry from './items/parts/cherry.webp';
 import leatherBoot from './items/parts/leather_boot.webp';
 import cloverBoot from './items/parts/clover_boot.webp';
+import emberBoot from './items/parts/ember_boot.webp';
 import type { ItemId } from '../../rules/items';
 import { typeOf } from './patch-shapes';
 import { clothUrl } from './pictures';
 
 const PARTS = import.meta.glob('./items/parts/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 /** Long weapons, lying with the handle on the left in items/parts/, and how many squares they lie along. */
-const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, storm_staff: 4, edelweiss_spear: 4, willow_bow: 3, ramhorn_bow: 3 };
+const LONG: { readonly [I in ItemId]?: number } = { greatsword: 4, frostfang: 4, nightglass_halberd: 4, thorn_sword: 3, moonsliver: 3, bloom_staff: 3, cloud_staff: 3, moonwood_lantern: 3, storm_staff: 4, edelweiss_spear: 4, willow_bow: 3, ramhorn_bow: 3 };
 
 /** How much of its squares a picture fills. */
 const scale = 0.84;
@@ -28,7 +29,7 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
   switch (placed.item) {
     // A cherry on each square. They stay upright.
     case 'twin_cherry': return `${part(cherry, 0, q * 0.7, 1)}${part(cherry, 1, q * 0.7, 1)}`;
-    case 'leather_boots': case 'clover_boots': { const url = placed.item === 'leather_boots' ? leatherBoot : cloverBoot; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': { const url = { leather_boots: leatherBoot, clover_boots: cloverBoot, ember_clogs: emberBoot }[placed.item]; return part(url, 0, q * 0.72) + part(url, 1, q * 0.72); }
     // These have a picture as large as their squares, which turns along.
     case 'harvest_sickle': case 'forked_twig': {
       const wide = placed.item === 'forked_twig' ? 3 : 2, xs = cells.map(c => c[0]), ys = cells.map(c => c[1]), x = (Math.min(...xs) + Math.max(...xs) + 1) / 2 * q, y = (Math.min(...ys) + Math.max(...ys) + 1) / 2 * q;

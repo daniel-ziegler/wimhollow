@@ -13,7 +13,7 @@ import { teach, trickle } from '../src/rules/features/teaching';
 import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { isPatch } from '../src/rules/patchwork';
-import { FROM_LEVEL, PATCH_STEPS } from '../src/rules/patch-order';
+import { FROM_LEVEL, PATCH_PARTS, PATCH_STEPS } from '../src/rules/patch-order';
 import { FROM_MANTIS, INTRO_KEEPS, MOMENTS } from '../src/rules/teaches';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
@@ -105,7 +105,8 @@ it('has everything that the trail kept in a world saved after its end, and the c
   w.adventure.give(w.ada, { pale_silk: 1 }); hasPlaced(w.adventure, w.ada, 'garden_plot'); w.wait(1000);
   expect(knows(w, 'blue_silk', 'rain_chain')).toEqual([]);
   w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
-  w.wait(1000);
+  // Spirit salt comes with the first upgrade of a cooking fire.
+  w.adventure.add('cooking_fire', w.ada.x + 2, w.ada.z, { step: 2 }); w.wait(1000);
   expect(knows(w, 'pail_lily', ...later)).toEqual(FROM_MANTIS.recipes);
 }, 120_000);
 
@@ -113,7 +114,7 @@ it('teaches every patch after the trail, step by step', () => {
   const w = world();
   w.adventure.give(w.ada, { needle: 1, thorn_sword: 1, bramble_thorn: 1 }); openTrail(w.adventure); w.wait(1000);
   // Each boss and rock brings what its patches are made of.
-  w.adventure.give(w.ada, { ember: 1, living_thread: 1, storm_pearl: 1, dawnsilver: 1 });
+  w.adventure.give(w.ada, Object.fromEntries(Object.values(PATCH_PARTS).map(part => [part, 1])));
   for (const { id } of gardens) w.solve(id);
   for (const place of w.adventure.thingsOf('cairns')) w.adventure.change(place, { solved: true });
   const left = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && !w.adventure.knows(id));

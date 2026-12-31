@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { COOK_MS, COOKING, FLIP, isDishId, isPart, mainPlant, type DishId, type Ingredient, type Part } from '../../../rules/dishes';
 import { beside, stepOf, TURN, type How } from '../../../rules/station';
 import { clamp, out3 } from '../../../rules/numbers';
-import type { ItemId } from '../../../rules/items';
+import { isItemId, type ItemId } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
@@ -12,6 +12,8 @@ import { some } from '../flames';
 import { Field } from '../../pack/field';
 import { kitchen, OVEN, PAN } from '../kitchen';
 import type { CookingNews } from '../../../rules/features/cooking';
+import type { GhostNews } from '../../../rules/features/ghost-cook';
+import { ghost, ghostArm, hat } from '../slicing/shapes';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
@@ -83,7 +85,7 @@ const disc = (tones: Tones) => bare(soft(new THREE.CylinderGeometry(1, 1, 0.02, 
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 28 }, (_, i) => { const a = i / 28 * TAU, r = i % 2 ? 0.72 : 1; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return bare(part(new THREE.ShapeGeometry(s), 0xffe9a0)); };
 
 /** mix: also the seasoning, as the last one. */
-interface Cooks { mix: Part[]; dish: DishId | null; how: How; at: number; /** When the server is done with it, which tells one go from the next. */ until: number; from: { x: number; z: number } }
+interface Cooks { mix: Part[]; dish: DishId | null; how: How; at: number; /** So many times as fast as a beginner cooks. */ quick: number; /** When the server is done with it, which tells one go from the next. */ until: number; from: { x: number; z: number } }
 /** When the pot is done and the dish, or what went in, comes out again. */
 const DONE = COOKING.hop * 3 + COOKING.simmer;
 const M = new THREE.Matrix4(), at = (x: number, y: number, z: number, size: number | Three = 1, turn: Three = [0, 0, 0]) =>
@@ -98,6 +100,11 @@ function spoonAt(s: number, hot: number): THREE.Matrix4 {
   const way = new THREE.Vector3(mix(0.85, 0.3 * Math.sin(a)), 1, mix(0.5, 0.42 + 0.08 * Math.cos(a))).normalize();
   return new THREE.Matrix4().compose(new THREE.Vector3(mix(0.1, Math.sin(a) * 0.11), SOUP + 0.055, mix(0.115, 0.115 + 0.035 * Math.cos(a))), new THREE.Quaternion().setFromUnitVectors(UP, way), new THREE.Vector3(1, 1, 1));
 }
+
+/** What each ghost has just made, and since when. */
+const made = new Map<number, { item: ItemId; chest: number; at: number }>(), MADE_MS = 1700;
+/** The ghost itself is drawn with its station. */
+export const ghostCook: FeatureView = { live: () => ({ group: new THREE.Group(), news(news) { const { fire, item, chest } = news as GhostNews; made.set(fire, { item, chest, at: performance.now() }); } }) };
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), batches = new Map<Batch, THREE.Matrix4[]>();
@@ -116,22 +123,24 @@ function live(game: Game): Scene {
     if (!mine) { const { solid, glow } = ITEM_SHAPES[id](); items.set(id, mine = [...(solid ? [make(solid)] : []), ...(glow ? [make(glow, true)] : [])]); }
     return mine;
   };
+  /** Only once somebody's ghost cooks (rules/features/ghost-cook.ts). */
+  let ghosts: { body: Batch; hat: Batch; arm: Batch } | null = null;
   let hasLadle = false;
   const cooking = new Map<number, Cooks>();
   /** Notices when something starts to cook, and keeps it until the end of the show. */
   function cooks(fire: Thing, now: number): Cooks | null {
-    const { mix, dish, by, until, how = 'pot' } = fire.state as { mix: string; dish: string; by: number; until: number; how?: How };
+    const { mix, dish, by, until, how = 'pot', quick = 1 } = fire.state as { mix: string; dish: string; by: number; until: number; how?: How; quick?: number };
     let mine = cooking.get(fire.id) ?? null;
     if (mix && mine?.until !== until) {
       const who = game.people.get(by)?.shown ?? { x: fire.x + 0.8, z: fire.z + 0.8 };
-      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
-      if (how === 'pan') flips.set(fire.id, { at: now });
+      cooking.set(fire.id, mine = { mix: mix.split(',').filter(isPart), dish: isDishId(dish) ? dish : null, how, at: now, quick, until, from: { x: who.x - fire.x, z: who.z - fire.z } });
+      if (how === 'pan') flips.set(fire.id, { at: now, quick });
     }
-    if (mine && now - mine.at > COOK_MS + 100 && !mix) { cooking.delete(fire.id); mine = null; }
+    if (mine && now - mine.at > COOK_MS / mine.quick + 100 && !mix) { cooking.delete(fire.id); mine = null; }
     return mine;
   }
   /** The outline of the upper part of each pot, unseen and nearer to the camera, so that no flame is ever drawn over its rim or what is in it. Only the flames in front lick at its lower part. It is drawn after everything solid and before the flames. */
-  const screens: THREE.Mesh[] = [], pots: THREE.Matrix4[] = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide });
+  const screens: THREE.Mesh[] = [], pots: THREE.Matrix4[] = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
   const outline = new THREE.LatheGeometry([...SIDES.slice(4).map(([r, y]) => new THREE.Vector2(r * 0.98, y)), new THREE.Vector2(0.3, RIM + 0.015), new THREE.Vector2(0, RIM + 0.015)], 34);
   function screenPots() {
     while (screens.length < pots.length) { const mesh = new THREE.Mesh(outline, unseen); mesh.matrixAutoUpdate = false; mesh.renderOrder = 9; screens.push(mesh); group.add(mesh); }
@@ -157,7 +166,7 @@ function live(game: Game): Scene {
     fieldAt(y, BEHIND).glow({ x, y: 0.25, z }, 0.22 + 0.1 * hot);
   }
   function draw(fire: Thing, now: number) {
-    const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? now - job.at : -1;
+    const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? (now - job.at) * job.quick : -1;
     const step = stepOf(fire), how: How = job?.how ?? 'pot', inPan = how === 'pan', inOven = how === 'oven';
     const boils = job !== null && how === 'pot' ? job : null, busy = job && ms < DONE ? clamp((ms - COOKING.hop * 2) / 600) : 0;
     const landed = boils ? boils.mix.filter((_, i) => ms > COOKING.hop * (i + 1)).map(mainPlant) : [], hot = boils ? busy : 0, out = job ? clamp((ms - DONE) / COOKING.reveal) : 0, isOut = job !== null && ms >= DONE;
@@ -171,7 +180,7 @@ function live(game: Game): Scene {
     const colors: (Ingredient | 'water')[] = landed.length && !(isOut && out > 0.25) ? landed : ['water'], [first] = colors;
     add(k.soup[first!], inPot(at(0, SOUP, 0, [0.243, 1, 0.243])));
     if (landed.length && colors[0] !== 'water') colors.forEach((c, i) => { const a = s * (1.2 + hot * 3) + i / colors.length * TAU; add(k.soup[c], inPot(at(Math.sin(a) * 0.105, SOUP + 0.006 + i * 0.004, Math.cos(a) * 0.105, [0.115, 1, 0.115]))); });
-    add(hasLadle ? k.ladle : k.spoon, inPot(spoonAt(s, hot)));
+    add(hasLadle ? k.ladle : k.spoon, inPot(fire.state.ghost && !fire.state.ghostWaits && !hot ? spoonAt(s * 0.5, 1) : spoonAt(s, hot)));
     // Gold glints now and then.
     if (hasLadle) { const t = (s / 2.6 + fire.id * 0.37) % 1 / 0.3; if (t < 1) add(k.spark, at(x + 0.24 + AWAY.x * 0.2, y + BAR + SOUP + 0.4 + AWAY.y * 0.2, z + 0.2 + AWAY.z * 0.2, 0.06 * Math.sin(Math.PI * t), [0, 0.73 + t, 0])); }
     // Bubbles come up, grow and pop. A few all the time, and many while it cooks.
@@ -190,7 +199,7 @@ function live(game: Game): Scene {
       // It sizzles.
       for (let i = 0; i < 3 + Math.round(fries * 5); i++) { const t = (s * (0.42 + 0.3 * fries) + i * 0.33) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * (0.42 + 0.2 * fries), to.z + Math.cos(a) * 0.14, (0.034 + 0.02 * fries) * Math.sin(Math.PI * t) ** 0.7)); }
       // What fries shakes a little, and is flipped once: high and all the way round when its cook does it at the right moment, and a little by itself when nobody does.
-      const flip = flips.get(fire.id), since = flip ? (now - (flip.flipped ?? flip.at + FLIP.at + FLIP.good)) / (flip.well ? 760 : 480) : -1, toss = since > 0 && since < 1 ? 4 * since * (1 - since) : 0;
+      const flip = flips.get(fire.id), since = flip ? (now - (flip.flipped ?? flip.at + FLIP.at / flip.quick + FLIP.good)) / (flip.well ? 760 : 480) : -1, toss = since > 0 && since < 1 ? 4 * since * (1 - since) : 0;
       if (job && inPan && !isOut) job.mix.forEach((id, i) => {
         if (ms < COOKING.hop * (i + 1)) return;
         const a = i / job.mix.length * TAU + 0.5, up = Math.max(0, Math.sin(s * 11 + i * 1.9)) * 0.045 * fries + toss * (flip?.well ? 0.95 : 0.3), turn = toss && flip?.well ? since * TAU : 0;
@@ -237,6 +246,20 @@ function live(game: Game): Scene {
     add(k.halo, at(to.x + 0.12 - AWAY.x * away, lift - 0.1 - AWAY.y * away, to.z + 0.12 - AWAY.z * away, 0.62 * Math.max(0.01, up) * (1 - gone) * (1 + 0.04 * Math.sin(s * 8)), [tilt, 0.733, s * 0.7]));
     for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, t = out3(clamp(out * 1.4)); add(k.spark, at(to.x + ahead.x + Math.sin(a) * 0.95 * t, lift + ahead.y + 0.15 + Math.cos(i * 2.6) * 0.45 * t, to.z + ahead.z + Math.cos(a) * 0.95 * t, 0.055 * (1 - clamp(out * 1.25)), [s * 4, s * 3 + i, 0])); }
   }
+  /** The ghost floats behind the pot and stirs it. While something is missing it rests, and holds up what it waits for. */
+  function drawGhost(fire: Thing, now: number) {
+    ghosts ??= { body: make(ghost()), hat: make(hat()), arm: make(ghostArm()) };
+    const s = now / 1000 + fire.id, waits = String(fire.state.ghostWaits ?? ''), to = beside(fire, -0.12, -0.5), y = heightAt(fire.x, fire.z) + (waits ? 1.5 : 1.62) + 0.035 * Math.sin(s * (waits ? 1.1 : 1.9)), stir = waits ? 0 : s * 2.4;
+    const whole = at(to.x, y, to.z, 1.25, [waits ? 0.16 : 0.08, TURN + 0.1 + (waits ? 0 : 0.07 * Math.sin(stir)), waits ? 0.1 : 0.05 * Math.cos(stir)]), on = (place: THREE.Matrix4) => whole.clone().multiply(place);
+    add(ghosts.body, whole); add(ghosts.hat, on(at(0.015, 0.265, -0.02, 1, [-0.12, 0, -0.1])));
+    for (const side of [1, -1]) add(ghosts.arm, on(at(side * 0.25, -0.1, 0.13, 1, waits ? [2.5, side * 0.4, 0] : [1.75 + 0.22 * Math.sin(stir + side), side * -0.35 + 0.25 * Math.sin(stir), 0])));
+    if (waits && isItemId(waits)) for (const b of itemOf(waits)) add(b, at(to.x + AWAY.x * 0.3, y + 0.72 + 0.03 * Math.sin(s * 2.2), to.z + AWAY.z * 0.3, 0.5, [0, 0.73 + 0.25 * Math.sin(s * 1.3), 0]));
+    // What it has made hops out of the pot and into the chest.
+    const last = made.get(fire.id), t = last ? (now - last.at) / MADE_MS : 1, home = t < 1 ? game.land.things.get(last!.chest) : undefined;
+    if (!last || t >= 1) { made.delete(fire.id); return; }
+    const goes = clamp((t - 0.35) / 0.55), end = home ?? { x: fire.x + 0.6, z: fire.z + 0.6 }, high = heightAt(fire.x, fire.z) + BAR, up = spring(clamp(t / 0.3));
+    for (const b of itemOf(last.item)) add(b, at(fire.x + (end.x - fire.x) * goes + AWAY.x * 0.8 * (1 - goes), high + 0.35 * up - (high - 0.5) * goes + 0.9 * Math.sin(Math.PI * goes) + AWAY.y * 0.8 * (1 - goes), fire.z + (end.z - fire.z) * goes + AWAY.z * 0.8 * (1 - goes), 0.8 * Math.max(0.01, up) * (1 - 0.5 * goes) * (t > 0.92 ? (1 - t) / 0.08 : 1), [0, 0.73 + goes * 4, 0]));
+  }
   let drawn = false;
   return {
     group, grounded: true,
@@ -250,7 +273,7 @@ function live(game: Game): Scene {
       for (const places of batches.values()) places.length = 0;
       pots.length = 0;
       seconds = Math.min(0.05, elapsed / 1000);
-      for (const fire of fires) draw(fire, now);
+      for (const fire of fires) { draw(fire, now); if (fire.state.ghost) drawGhost(fire, now); }
       screenPots();
       for (const field of fields.values()) { field.mesh.visible = drawn; field.update(seconds); field.settle(); }
       for (const [batch, places] of batches) batch.place(places);

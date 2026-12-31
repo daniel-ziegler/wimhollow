@@ -1,18 +1,24 @@
 // What people can cook, in worlds with gear: what goes in the pot, which mixes of three work, and where each dish is made. What a dish does follows from its mix, see food.ts. How cooking runs is in features/cooking.ts.
-import { DISH_ITEMS, type ShiningId } from './gear-items';
+import { DISH_ITEMS, MENU, type DeliciousId, type ExquisiteId, type ShiningId } from './gear-items';
 import type { Buffs, FoodId } from './food';
 import type { How } from './station';
 
 export type DishId = keyof typeof DISH_ITEMS;
-export const DISH_IDS = Object.keys(DISH_ITEMS) as DishId[];
+/** Every dish that there ever was. What left the kitchen stays eatable. */
+export const ALL_DISHES = Object.keys(DISH_ITEMS) as DishId[];
+/** What people can cook. Only these are in the recipe book. */
+export const DISH_IDS: readonly DishId[] = MENU;
+export const isOnMenu = (value: unknown): value is (typeof MENU)[number] => MENU.includes(value as (typeof MENU)[number]);
 export const isDishId = (value: unknown): value is DishId => typeof value === 'string' && Object.hasOwn(DISH_ITEMS, value);
 
-/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. Each goes into three special dishes. */
+/** What enemies drop for cooking, see INGREDIENTS_OF in features/drops.ts. The sausage goes into three special dishes, and the honey is a spice. */
 export const FROM_ENEMIES = ['pilfered_sausage', 'grumble_honey'] as const;
-/** What the pot takes: every plant that people can eat. Each has at least a dish of three of its kind, except the starlit fruit, which is for special dishes, as is what enemies drop. */
-export const INGREDIENTS = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bilberry', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
-export type Ingredient = (typeof INGREDIENTS)[number];
-export const isIngredient = (value: unknown): value is Ingredient => INGREDIENTS.includes(value as Ingredient);
+/** What people cook with: nine plants, each for one use, and the sausage. Honey and edelweiss are only spices, see spices.ts. */
+export const INGREDIENTS: readonly Ingredient[] = ['starberry', 'heartbeet', 'acorn_squash', 'bellsquash', 'dewberry', 'cloudberry', 'unicorn_carrot', 'glowcap', 'bilberry', 'pilfered_sausage'];
+/** What is or was in any dish. Old dishes and pots that were saved still have the others. */
+const EVER = ['starberry', 'dewberry', 'cloudberry', 'bellsquash', 'moonmorel', 'glowcap', 'unicorn_carrot', 'acorn_squash', 'elderberry', 'bilberry', 'heartbeet', 'buckwheat', 'edelweiss', 'starlit_fruit', ...FROM_ENEMIES] as const;
+export type Ingredient = (typeof EVER)[number];
+export const isIngredient = (value: unknown): value is Ingredient => EVER.includes(value as Ingredient);
 export const isFromEnemies = (id: Ingredient): id is (typeof FROM_ENEMIES)[number] => FROM_ENEMIES.some(one => one === id);
 /** What nobody has at first, so it isn't shown to them before they have found one. */
 export const isRareIngredient = (id: Ingredient) => id === 'starlit_fruit' || isFromEnemies(id);
@@ -22,7 +28,6 @@ export const POT = 3;
 /** Where the page of a recipe can turn up. Anyone can also find the mix by trying. */
 export const PLACES = { forest: 'the forest', hollow: 'the Mushroom Hollow', mountain: 'the Mountain', wartlock: 'the Wartlock', seamantis: 'the Seamantis', bellwether: 'the Tollstorm' } as const;
 export type PageFrom = keyof typeof PLACES;
-export const isPageFrom = (value: unknown): value is PageFrom => typeof value === 'string' && Object.hasOwn(PLACES, value);
 
 export interface Dish {
   /** A whole dish in it is the filling of a pie. Then the other two, its crust and the last plant, bring no buffs of their own: the last plant sets off the surprise. */
@@ -30,18 +35,23 @@ export interface Dish {
   page?: PageFrom;
   /** Where it is made. What is chopped on the board never sees a fire, see features/slicing.ts. */
   how: How;
+  /** It does this too, besides what its plants do. */
+  also?: Buffs;
   /** Its surprise: it does this too, which no plant can. Only one such dish works at a time. */
   special?: Buffs;
+  /** Friends close by have some of it too, without the surprise. */
+  shares?: true;
 }
 export const DISHES: Readonly<Record<DishId, Dish>> = {
+  // Those on the MENU in gear-items.ts can be cooked. The mixes of all others only say what an old one in a bag does.
   // Three of a kind: the same as eating one, but stronger.
   star_salad: { mix: ['starberry', 'starberry', 'starberry'], how: 'board' },
-  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], how: 'pot' },
+  dewberry_compote: { mix: ['dewberry', 'dewberry', 'dewberry'], how: 'pot', shares: true },
   cloudberry_crumble: { mix: ['cloudberry', 'cloudberry', 'cloudberry'], how: 'oven' },
   roasted_squash: { mix: ['bellsquash', 'bellsquash', 'bellsquash'], how: 'pan' },
   morel_skewers: { mix: ['moonmorel', 'moonmorel', 'moonmorel'], how: 'pan' },
   glowcap_broth: { mix: ['glowcap', 'glowcap', 'glowcap'], how: 'pot' },
-  glazed_carrots: { mix: ['unicorn_carrot', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan' },
+  glazed_carrots: { mix: ['unicorn_carrot', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', also: { luck: 1 } },
   baked_acorn_squash: { mix: ['acorn_squash', 'acorn_squash', 'acorn_squash'], how: 'oven' },
   elderberry_syrup: { mix: ['elderberry', 'elderberry', 'elderberry'], how: 'pot' },
   bilberry_bowl: { mix: ['bilberry', 'bilberry', 'bilberry'], how: 'pot' },
@@ -63,23 +73,23 @@ export const DISHES: Readonly<Record<DishId, Dish>> = {
   // One plant twice, so that its buff is the stronger one.
   cloud_jam: { mix: ['dewberry', 'dewberry', 'cloudberry'], how: 'pot' },
   midnight_jam: { mix: ['elderberry', 'elderberry', 'bilberry'], how: 'pot' },
-  stubborn_stew: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pot', special: { saves: 0.5 } },
-  wayfinder_soup: { mix: ['acorn_squash', 'acorn_squash', 'bilberry'], how: 'pot', special: { leads: 2 } },
+  stubborn_stew: { mix: ['pilfered_sausage', 'starberry', 'starberry'], how: 'pot', page: 'seamantis', special: { saves: 0.5 } },
+  wayfinder_soup: { mix: ['glowcap', 'glowcap', 'bilberry'], how: 'pot', page: 'wartlock', special: { leads: 2 } },
   foragers_hash: { mix: ['unicorn_carrot', 'unicorn_carrot', 'moonmorel'], how: 'pan' },
   squash_roast: { mix: ['acorn_squash', 'acorn_squash', 'bellsquash'], how: 'pan' },
   tiptoe_fritters: { mix: ['grumble_honey', 'bellsquash', 'bellsquash'], how: 'pan', special: { hides: 2 } },
   // Also a treat for thistlehogs, see TREATS in features/hogs.ts.
   hog_biscuits: { mix: ['buckwheat', 'buckwheat', 'unicorn_carrot'], how: 'pan' },
-  // Pies: a mix that people know, a crust of gilded buckwheat, and one last plant that hints at the surprise.
-  nutshell_pie: { mix: ['squash_roast', 'buckwheat', 'edelweiss'], how: 'oven', page: 'mountain', special: { shell: 1 } },
-  magpie_pie: { mix: ['foragers_hash', 'buckwheat', 'acorn_squash'], how: 'oven', page: 'forest', special: { magpie: 1 } },
-  // With a starlit fruit: these always come out boosted.
-  shooting_star_pie: { mix: ['dewberry', 'cloudberry', 'starlit_fruit'], how: 'oven', special: { stars: 3 } },
+  // Pies: a whole dish that people know, and two plants, the last of which hints at the surprise.
+  // Only a little more than the roast in it, because the shell is what it is for. As strong as other pies, it did more for people than their gear.
+  nutshell_pie: { mix: ['squash_roast', 'heartbeet', 'cloudberry'], how: 'oven', page: 'mountain', also: { armor: 20, hearts: 1.5 }, special: { shell: 1 } },
+  magpie_pie: { mix: ['glazed_carrots', 'acorn_squash', 'starberry'], how: 'oven', page: 'forest', special: { magpie: 1 } },
+  shooting_star_pie: { mix: ['bilberry', 'bilberry', 'cloudberry'], how: 'oven', page: 'mountain', special: { stars: 3 } },
   harvest_moon_crepes: { mix: ['buckwheat', 'buckwheat', 'starlit_fruit'], how: 'pan', special: { bounty: 10 } },
   // With something from an enemy, and two of a plant.
   honey_carrots: { mix: ['grumble_honey', 'unicorn_carrot', 'unicorn_carrot'], how: 'pan', special: { bee: 1 } },
-  picnic_skillet: { mix: ['pilfered_sausage', 'acorn_squash', 'acorn_squash'], how: 'pan', special: { lures: 1 } },
-  whirly_omelet: { mix: ['pilfered_sausage', 'bellsquash', 'bellsquash'], how: 'pan', special: { whirls: 1 } },
+  picnic_skillet: { mix: ['pilfered_sausage', 'dewberry', 'dewberry'], how: 'pan', special: { lures: 1 }, shares: true },
+  whirly_omelet: { mix: ['pilfered_sausage', 'heartbeet', 'heartbeet'], how: 'pan', special: { whirls: 1 } },
   cloud_fondue: { mix: ['grumble_honey', 'heartbeet', 'heartbeet'], how: 'pot', special: { softens: 1 } },
 };
 
@@ -112,9 +122,8 @@ export const isPlain = (value: unknown): value is Plain => isIngredient(value) |
 export const plantsOf = (id: DishId): readonly Ingredient[] => { const filling = fillingOf(id); return filling ? plantsOf(filling) : DISHES[id].mix.filter(isIngredient); };
 /** Every plant that goes into it, also those of its filling. */
 export const allPlants = (id: DishId): readonly Ingredient[] => DISHES[id].mix.flatMap(one => (isIngredient(one) ? [one] : allPlants(one)));
-/** With something that is hard to get, a starlit fruit or what an enemy drops, it always comes out boosted. */
+/** With something that is hard to get, such as what an enemy drops, it always comes out at least tasty. */
 export const isRareDish = (id: DishId) => allPlants(id).some(isRareIngredient);
-export const isStarlit = (id: DishId) => DISHES[id].mix.includes('starlit_fruit');
 
 /** A finished dish of three of a kind can go into the oven in place of that ingredient. When a whole dish goes in, two dishes come out. */
 export type Part = Ingredient | DishId;
@@ -125,12 +134,22 @@ export const plainPart = (part: Part): Plain => (isPlain(part) ? part : DISHES[p
 /** The plant that it tastes of most, for its color. */
 export const mainPlant = (part: Part): Ingredient => (isIngredient(part) ? part : plantsOf(part)[0]!);
 
-/** What a salad is when it was chopped on the beat: the same dish, a little better. */
+/** What a salad that was chopped on the beat used to be. Now that makes a better version likelier, as a flip of the pan does. */
 export const FINE_SALAD = 'fine_star_salad';
-/** A boosted dish, and what any dish is without its boost. */
+/** Every dish comes out in one of these. How likely each is stands in cooks.ts, and what they do more in food.ts. */
+export type Version = 'plain' | 'tasty' | 'delicious' | 'exquisite';
+/** The best first. */
+export const VERSIONS: readonly Version[] = ['exquisite', 'delicious', 'tasty', 'plain'];
+/** A tasty dish, a delicious one, an exquisite one, which only a cook who picked that can make, and what any dish is without that. This is the one place that knows how their ids are made. */
 export const shining = (item: DishId | typeof FINE_SALAD): ShiningId => `shining_${item}`;
 export const isShining = (item: unknown): item is ShiningId => typeof item === 'string' && item.startsWith('shining_');
-export const unboosted = (item: FoodId) => (isShining(item) ? item.slice('shining_'.length) : item) as Exclude<FoodId, ShiningId>;
+export const isDelicious = (item: unknown): item is DeliciousId => typeof item === 'string' && item.startsWith('delicious_');
+export const isExquisite = (item: unknown): item is ExquisiteId => typeof item === 'string' && item.startsWith('exquisite_');
+export const VERSION_NAMES: Readonly<Record<Version, string>> = { plain: 'Plain', tasty: 'Tasty', delicious: 'Delicious', exquisite: 'Exquisite' };
+export const versionOf = (item: unknown): Version => (isExquisite(item) ? 'exquisite' : isDelicious(item) ? 'delicious' : isShining(item) ? 'tasty' : 'plain');
+export const unboosted = (item: FoodId) => item.replace(/^(shining|delicious|exquisite)_/, '') as Exclude<FoodId, ShiningId | DeliciousId | ExquisiteId>;
+/** This dish in that version. What left the kitchen is never better than tasty. */
+export const inVersion = (dish: DishId, version: Version): DishId | ShiningId | DeliciousId | ExquisiteId => ((version === 'delicious' || version === 'exquisite') && isOnMenu(dish) ? `${version}_${dish}` : version === 'plain' ? dish : shining(dish));
 
 /** The recipe book, which everyone shares. made: cooked at least once. pages: known from a page that somebody found. tried: mixes that gave nothing. */
 export interface Book { made: DishId[]; pages: DishId[]; tried: string[] }
@@ -139,5 +158,5 @@ export const EMPTY_BOOK: Book = { made: [], pages: [], tried: [] };
 /** Milliseconds: each ingredient hops in this long after the one before, then it simmers, then the lid of steam opens. */
 export const COOKING = { hop: 420, simmer: 3000, reveal: 1300 } as const;
 export const COOK_MS = COOKING.hop * POT + COOKING.simmer + COOKING.reveal;
-/** What fries can be flipped once, `at` milliseconds after it goes on. Within `good` of that, a boosted dish is `luck` likelier. Missing it costs nothing. `slack`: how long the message may take. */
-export const FLIP = { at: COOKING.hop * POT + 1700, ring: 1200, good: 230, slack: 600, luck: 0.2 } as const;
+/** What fries can be flipped once, `at` milliseconds after it goes on. Within `good` of that, a better version is likelier, see WELL in cooks.ts. Missing it costs nothing. `slack`: how long the message may take. */
+export const FLIP = { at: COOKING.hop * POT + 1700, ring: 1200, good: 230, slack: 600 } as const;

@@ -19,6 +19,11 @@ export const givesMore = (adventure: Adventure, player: Player): boolean => hasS
 let spend = (_adventure: Adventure, _player: Player): void => {};
 /** Only for food.ts: what makes the harvest moon one smaller. */
 export const setSpend = (how: typeof spend) => { spend = how; };
+let stops = (_adventure: Adventure, _player: Player): void => {};
+/** Only for food.ts: what ends a bite. */
+export const setStops = (how: typeof stops) => { stops = how; };
+/** They do something with their hands, so they no longer eat. The food isn't used up. */
+export const stopEating = (adventure: Adventure, player: Player) => stops(adventure, player);
 /** What someone gets for one wild plant, rock or tree: three times as much under a harvest moon, which is one smaller then. Call it once for each, and only with what it always gives. */
 export function underMoon(adventure: Adventure, player: Player, items: Items): Items {
   if (!fedOf(player).bounty) return items;

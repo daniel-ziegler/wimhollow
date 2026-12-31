@@ -86,6 +86,8 @@ export function acornShield(): Shape {
     ...scales(0.258, 0.17, 0.12, [woods[1], 0x9a5d46], 3, 16).map(g => g.translate(0, y + 0.085, 0)),
     piece(new THREE.CylinderGeometry(0.03, 0.04, 0.08, 9), woods[0], [0.005, y + 0.29, 0], [0, 0, -0.15]),
     piece(new THREE.TorusGeometry(0.07, 0.02, 8, 20), woods[1], [0, y - 0.045, 0.084]), piece(ball(14, 10), CARVED, [0, y - 0.045, 0.084], O, [0.062, 0.062, 0.04]),
+    // The strap behind it, which the hand goes through.
+    rod([[0, y - 0.1, -0.05], [0, y - 0.055, -0.135], [0, y + 0.055, -0.135], [0, y + 0.1, -0.05]], 0.018, woods[1], 8),
   ]) };
 }
 
@@ -136,6 +138,25 @@ export function cloverBoots(): Shape {
       piece(ball(), teals[1], [0, 0.09, 0.09], O, [0.108, 0.095, 0.19]), piece(new THREE.CylinderGeometry(0.1, 0.092, 0.27, 14), teals[1], [0, 0.22, -0.02]), piece(new THREE.CylinderGeometry(1, 1, 0.038, 18), woods[0], [0, 0.019, 0.06], O, [0.118, 1, 0.225]),
       ...Array.from({ length: 9 }, (_, i) => { const a = i / 9 * TAU; return piece(ball(10, 8), i % 2 ? CREAM : 0xf3dcc0, [Math.sin(a) * 0.088, 0.36 + (i % 2) * 0.012, Math.cos(a) * 0.088 - 0.02], O, [0.056, 0.068, 0.056]); }),
       ...clover(0.072, leaves[3]).map(g => put(g, [-0.056, 0.2, 0.066], [0, -0.62, 0])),
+    ].map(set);
+  })) };
+}
+
+/** A flame around 0 that faces +z, `size` wide to each side. */
+const flame = (size: number, color: number, front: number) => piece(slab(outline([[0, 0], [0.8, 0.25], [0.95, 0.95], [0.55, 1.35], [0.4, 1.1], [0.1, 2.1], [-0.35, 1.45], [-0.6, 1.6], [-0.95, 0.85], [-0.75, 0.2]], true), 0.3, 0.05, 8), color, [0, 0, front], O, size);
+/** Clogs carved out of ember wood, with toes that curl up, a flame on the side and a cuff of orange feathers. */
+export function emberClogs(): Shape {
+  const BARK = 0x6a3a38, WOOD = 0xa8472f, GLOW = 0xffb070, FLAME = 0xf0702a, long = [0.17, 0.155, 0.135];
+  return { solid: join([-1, 1].flatMap(s => {
+    const set = (g: THREE.BufferGeometry) => put(g, [s * 0.15, 0, 0], [0, s * 0.14, 0]);
+    return [
+      piece(ball(), WOOD, [0, 0.1, 0.08], O, [0.112, 0.1, 0.195]), rod([[0, 0.1, 0.2], [0, 0.13, 0.29], [0, 0.2, 0.315]], t => 0.062 - 0.042 * t, WOOD, 10, 10),
+      piece(new THREE.CylinderGeometry(0.1, 0.098, 0.2, 14), WOOD, [0, 0.2, -0.02]), piece(new THREE.CylinderGeometry(0.108, 0.104, 0.034, 16), BARK, [0, 0.262, -0.02]),
+      // The sole, on two carved bars.
+      piece(new THREE.CylinderGeometry(1, 1, 0.03, 18), BARK, [0, 0.03, 0.06], O, [0.116, 1, 0.215]), ...[-0.07, 0.16].map(z => piece(new THREE.BoxGeometry(0.17, 0.034, 0.06), BARK, [0, 0.012, z])),
+      ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU; return piece(petal({ long: long[i % 3]!, wide: 0.075, thick: 0.016, bend: 0.5, cup: 0.25, belly: 0.55, tip: 1.2, rows: 5, sides: 6 }).rotateX(0.4), i % 3 === 1 ? GLOW : FLAME, [Math.sin(a) * 0.088, 0.262, Math.cos(a) * 0.088 - 0.02], [0, a, 0]); }),
+      // It still glows, as a flame on the side.
+      ...[flame(0.062, FLAME, 0), bare(flame(0.036, 0xffd35a, 0.018))].map(g => put(g, [-0.074, 0.135, 0.062], [0, -0.62, 0])),
     ].map(set);
   })) };
 }

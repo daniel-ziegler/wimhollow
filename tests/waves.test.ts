@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note, type SavedAdventure } from '../src/rules/adventure';
 import { STEP_MS, WALK_SPEED } from '../src/rules/config';
+import { impsIn } from '../src/rules/features/combat';
 import { IMP } from '../src/rules/features/imps';
 import { BASE } from '../src/rules/features/waves-paths';
 import { countAs, DEFENDED, EACH_MORE, RAID_AT, raidCount, RAIDS, WAVES, type WaveNews } from '../src/rules/features/waves';
@@ -148,6 +149,8 @@ describe('the attack on the base', () => {
 
   it('drops the things when the thief is beaten, and whoever walks there gets them', () => {
     const { m, ada } = robbed(), thief = m.last('loot')!.imp;
+    // Nearly beaten already: one alone doesn't stop a thief at full health before it is gone.
+    impsIn(m.adventure).get(thief)!.hp = 20;
     let beat = 0;
     m.until(() => m.adventure.bag(ada).branch === RAID_AT, 60, () => {
       const imp = m.seenBy('Ada').find(i => i.id === thief && i.state !== 7), at = imp ?? m.adventure.thingsOf('loot')[0];

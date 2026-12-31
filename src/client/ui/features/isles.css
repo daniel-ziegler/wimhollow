@@ -4,8 +4,8 @@
 .isles-try .facts { color: #d9d4ec; font-weight: 600; }
 .isles-try .facts b, .isles-try .says { color: #ffdf86; }
 .isles-try .row, .isles-try .all { display: flex; flex-wrap: wrap; gap: .3rem; margin: .35rem 0; }
-.isles-try .all { flex-wrap: nowrap; gap: .2rem; }
-.isles-try .all button { padding: 0; min-width: 0; flex: 1; }
+.isles-try .all { display: grid; grid-template-columns: repeat(7, 1fr); gap: .2rem; }
+.isles-try .all button { padding: 0; min-width: 0; }
 .isles-try button { min-height: 2rem; min-width: 1.6rem; padding: .1rem .6rem; font-size: .8rem; white-space: nowrap; }
 .isles-try button[aria-pressed='true'] { background: #8ff5df; color: #181c34; }
 /* On a computer it stands at the right, where nothing covers it: at the left the bar with the questions pushes it under the hotbar on a low window. */
@@ -18,3 +18,7 @@
   .isles-try button { min-height: 1.9rem; min-width: 1.9rem; font-size: .7rem; padding: 0 .5rem; }
   .isles-try p { margin: .1rem 0; } .isles-try .row, .isles-try .all { margin: .2rem 0; }
 }
+/* Your group: who plays what (allies-try.ts). */
+.isles-try .picks { display: flex; flex-wrap: wrap; gap: .25rem; margin: .1rem 0 .35rem; }
+.isles-try .picks button { padding: .1rem .5rem; }
+.isles-try .picks .strength { flex: 1 0 100%; color: #ffdf86; }

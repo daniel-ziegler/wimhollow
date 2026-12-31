@@ -1,66 +1,111 @@
 // What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
 import { CAVE_ROOM, risesOn } from '../cave';
 import { REACH } from '../config';
-import type { Items } from '../items';
+import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
+import { isOn } from '../flights';
+import { finishFor, finishOf, isSame, PLAIN, priceOf, type Finish } from '../house';
 import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
-import { pieceAt, placeOf, spotFor, touches, type Place, type Spot } from '../spots';
-import { nearestOn, solidRadius, type Thing } from '../things';
-import { FORM_COSTS, formOf, STRAIGHT, type Form } from '../wall-forms';
+import { covers, flightAt, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
+import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
+import { fallOf, Roofs } from '../roofs';
+import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
-/** What the wand builds, and what a stone wall in hand does. */
-export const PIECES = ['wall', 'floor', 'door'] as const, STONE_PIECES = ['stone_wall', 'stone_gate'] as const;
-export type Piece = (typeof PIECES)[number] | (typeof STONE_PIECES)[number];
+/** What the wand builds, what it builds only from the tray (client/ui/features/tray.ts), and what a stone wall in hand does. */
+export const PIECES = ['wall', 'floor', 'door'] as const, MORE_PIECES = ['stairs', 'roof'] as const, STONE_PIECES = ['stone_wall', 'stone_gate'] as const;
+export type Piece = (typeof PIECES)[number] | (typeof MORE_PIECES)[number] | (typeof STONE_PIECES)[number];
 export const isStone = (value: unknown): value is (typeof STONE_PIECES)[number] => (STONE_PIECES as readonly unknown[]).includes(value);
-export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value) || isStone(value);
+export const isPiece = (value: unknown): value is Piece => (PIECES as readonly unknown[]).includes(value) || (MORE_PIECES as readonly unknown[]).includes(value) || isStone(value);
 /** Those that can also slant or bend. */
 export const isWall = (piece: unknown): piece is 'wall' | 'stone_wall' => piece === 'wall' || piece === 'stone_wall';
+/** How a piece can stand: walls in every form, floors and doors straight or turned by 45 degrees, and the rest straight. */
+export const formFor = (piece: unknown, form: Form): Form => (isWall(piece) || ((piece === 'floor' || piece === 'door' || piece === 'stairs' || piece === 'roof') && form === DIAGONAL) ? form : STRAIGHT);
 /** Taking a piece back returns this. */
-export const costOf = (piece: Piece, form: Form = STRAIGHT): Items => (isStone(piece) ? { stone_wall: FORM_COSTS[form] } : { branch: FORM_COSTS[form] });
+export const costOf = (piece: Piece, form: Form = STRAIGHT, finish: Finish = PLAIN): Items => (isStone(piece) ? { stone_wall: FORM_COSTS[form] } : priceOf(piece, finish, FORM_COSTS[form]));
+/** What a piece still takes where another one gives back what it is made of, and what is left over. */
+export function costOver(cost: Items, back: Items): { takes: Items; gives: Items } {
+  const rest = (a: Items, b: Items) => Object.fromEntries(listItems(a).map(([item, of]) => [item, of - (b[item] ?? 0)] as const).filter(([, of]) => of > 0)) as Items;
+  return { takes: rest(cost, back), gives: rest(back, cost) };
+}
 /** The wall whose place a door or gate may take. */
 const WALL_OF: { readonly [P in Piece]?: Piece } = { door: 'wall', stone_gate: 'stone_wall' };
 /** What needs a place in a base. A storage chest is made at a workbench and put down by hand, see storage.ts. */
 export type Stands = Piece | 'storage_chest';
 /** Where a piece goes: walls and doors on the nearest edge, floors and chests in the middle of the tile. */
-export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z, isWall(piece) ? form : STRAIGHT, turn);
+export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => placeOf(piece === 'storage_chest' ? 'floor' : piece, x, z, formFor(piece, form), turn);
 
 /** A puzzle and its chest need their ground, the Wartlock needs its own, and new people need a way out of the start. */
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
+const NEAR_PUZZLE = 'Too close to a puzzle';
+
+/** What a bag still lacks for a piece, in words, or null when it has enough. */
+export function lacksFor(bag: Readonly<Items>, cost: Items): string | null {
+  const short = listItems(cost).map(([item, wanted]) => [item, wanted - (bag[item] ?? 0)] as const).filter(([, left]) => left > 0);
+  return short.length ? `Need ${short.map(([item, left]) => `${left} more ${left === 1 ? itemInfo(item).name.toLowerCase() : MANY[item] ?? itemInfo(item).name.toLowerCase()}`).join(' and ')}` : null;
+}
+const MANY: { readonly [I in ItemId]?: string } = { branch: 'branches', stone_wall: 'stone walls' };
 
 /** Where a piece would stand. A door may take the place of a wall, and a slanting or curved wall that of the same one turned another way, which costs nothing. */
 export interface Plan extends Place { instead?: Thing }
 
 export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= REACH + slack;
 
-/** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn are for walls. */
-export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0): Plan | null {
+/** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn say how it stands, see formFor(). */
+export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | null {
+  const plan = planOrWhy(land, people, piece, x, z, form, turn, finish);
+  return typeof plan === 'function' ? null : plan;
+}
+/** What a window or a chimney goes on: the tile of roof at a spot, with how that stands and looks. Without one it has no place. A tile in another style keeps what is on it. */
+export function onRoofs(land: Land, piece: Stands, x: number, z: number, form: Form, turn: number, finish: Finish): { x: number; z: number; form: Form; turn: number; finish: Finish } | WhyNot {
+  if (piece !== 'roof') return { x, z, form, turn, finish };
+  if (!finish.cut) { const there = pieceAt(land, 'roof', placeFor(piece, x, z, form, turn)); return { x, z, form, turn, finish: there ? { ...finish, cut: finishOf(there.state).cut } : finish }; }
+  const roofs = new Roofs([...land.ofKind('roof')].filter(t => (Number(t.state.story) || 0) === land.level)), there = roofs.over(x, z, land.level);
+  if (!there) return () => 'This goes on a roof';
+  if (finish.cut === 'dormer' && fallOf(roofs, there) === null) return () => 'A window needs a slope, not the ridge or a corner';
+  return { x: there.x, z: there.z, form: formOf(there.state), turn: Number(there.state.turn) || 0, finish: { ...finishOf(there.state), cut: finish.cut } };
+}
+/** The same piece in another style, or one that may take its place: a window or door in a wall, or a raised floor for a flat one. */
+function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan | null {
+  if (piece === 'stairs') { const same = flightAt(land, place); return same && formOf(same.state) === (place.form ?? STRAIGHT) && Number(same.state.turn) === place.turn && !isSame(finishFor(piece, finish), finishOf(same.state)) ? { ...place, instead: same } : null; }
+  const grid = piece === 'storage_chest' ? undefined : thingInfo(piece).grid, there = grid && !isStone(piece) && pieceAt(land, grid, place);
+  if (!there || formOf(there.state) !== (place.form ?? STRAIGHT) || (grid === 'edge' && place.form && Number(there.state.turn) !== place.turn)) return null;
+  const like = there.kind === piece, own = !isSame(finishFor(piece, finish), finishOf(there.state)) || (piece === 'roof' && finish.gable === true && (Number(there.state.turn) || 0) % 2 !== place.turn);
+  return (like && own) || (piece === 'door' && there.kind === 'wall') ? { ...place, instead: there } : null;
+}
+/** The same, with the reason when there is no room. */
+export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | WhyNot {
+  const swapped = swapOf(land, piece, placeFor(piece, x, z, form, turn), finish);
+  if (swapped) return swapped;
   const place = placeFor(piece, x, z, form, turn), wall = piece === 'storage_chest' ? undefined : WALL_OF[piece], there = wall && pieceAt(land, 'edge', place);
-  if (there && there.kind === wall) return { ...place, instead: there };
-  const bent = place.form ? pieceAt(land, 'edge', place) : undefined, instead = bent && bent.kind === piece && formOf(bent.state) === place.form && Number(bent.state.turn) !== place.turn ? bent : undefined;
-  const spot = spotFor(land, people, piece, place.x, place.z, place.form, place.turn, instead);
-  if (!spot) return null;
-  const { boss, arena, mantis, ram } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0, form: spot.form ?? STRAIGHT } };
+  if (there && there.kind === wall && formOf(there.state) === (place.form ?? STRAIGHT) && (!place.form || Number(there.state.turn) === place.turn)) return { ...place, instead: there };
+  const bent = place.form ? pieceAt(land, 'edge', place) : undefined, instead = bent && bent.kind === piece && plainOf(formOf(bent.state)) === plainOf(place.form!) && (formOf(bent.state) !== place.form || Number(bent.state.turn) !== place.turn) ? bent : undefined;
+  const spot = spotOrWhy(land, people, piece, place.x, place.z, place.form, place.turn, instead);
+  if (typeof spot === 'function') return spot;
+  const { boss, arena, mantis, ram } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0, form: spot.form ?? STRAIGHT, ...(piece === 'stairs' && { tall: true }) } };
+  // Upstairs is above all of it.
+  if (land.level) return instead ? { ...spot, instead } : spot;
   /** The part of it that is nearest to something. */
-  const near = (to: Spot) => { const at = spot.form ? nearestOn(stands, to) : spot; return Math.hypot(to.x - at.x, to.z - at.z); };
-  if (piece !== 'floor' && near(start) < START_ROOM) return null;
-  for (const open of [boss, arena, mantis, ram]) if (open && near(open) < open.radius + 0.5) return null;
+  const near = (to: Spot) => { const at = spot.form || piece === 'stairs' ? nearestOn(stands, to) : spot; return Math.hypot(to.x - at.x, to.z - at.z); };
+  if (piece !== 'floor' && piece !== 'roof' && near(start) < START_ROOM) return () => 'This is where everyone arrives';
+  for (const open of [boss, arena, mantis, ram]) if (open && near(open) < open.radius + 0.5) return () => 'This ground has to stay free';
   // Under a treetop nobody would find it again.
-  if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return null;
+  if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return () => 'A treetop would hide it';
   for (const t of land.things.values()) {
     // Also where one has sunk, because its cave is there.
     const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
-    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return null;
-    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return null;
+    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return () => NEAR_PUZZLE;
+    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
-    if (t.kind === 'ore_rock' && near(t) < 1.4) return null;
+    if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
+    if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
-    if (piece === 'floor' ? Math.floor(t.x) === Math.floor(x) && Math.floor(t.z) === Math.floor(z) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return null;
+    if (piece === 'stairs' ? isOn(stands, t, 0.1) : piece === 'floor' || piece === 'roof' ? covers(stands, t) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
   }
   return instead ? { ...spot, instead } : spot;
 }

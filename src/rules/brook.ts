@@ -3,6 +3,7 @@
 // Like forest.ts, this may only use + - * / and square roots, because every browser and the server must grow the same.
 import type { Deck } from './decks';
 import { noise } from './forest';
+import type { Solid, WorldMap } from './map';
 import { along } from './trail';
 
 type Point = readonly [x: number, z: number];
@@ -48,14 +49,67 @@ const HIGH_LONG = 6.6, HIGH_HUMP = 2.3;
 const HALF_LONG = 4.4, HALF_WIDE = 1.05, HUMP = 1.12;
 export const bridgeAt = (x: number, z: number, turn: Bridge): Deck => ({ x, z, cos: TURNS[turn][0], sin: TURNS[turn][1], long: turn > 1 ? HIGH_LONG : HALF_LONG, wide: HALF_WIDE, high: turn > 1 ? HIGH_HUMP : HUMP });
 export const STONE = { wide: 0.68, high: 0.18, apart: 1.08 } as const;
+const SIDE = { off: 1.14, apart: 0.4, radius: 0.24 } as const;
 /** What stops people along the sides of a bridge, at size 1 and as area-solids.json has it. */
 export const sidesOf = (turn: Bridge): (readonly [x: number, z: number, r: number])[] => {
   const [cos, sin] = TURNS[turn], all: [number, number, number][] = [], ends = turn > 1 ? 15 : 9;
-  for (let i = -ends; i <= ends; i++) for (const side of [-1.14, 1.14]) all.push([i * 0.4 * cos + side * sin, -i * 0.4 * sin + side * cos, 0.24]);
+  for (let i = -ends; i <= ends; i++) for (const side of [-SIDE.off, SIDE.off]) all.push([i * SIDE.apart * cos + side * sin, -i * SIDE.apart * sin + side * cos, SIDE.radius]);
   return all;
 };
+/** One side of a bridge: a straight line through this spot, from `from` to `to` along it. */
+export interface Rail { readonly x: number; readonly z: number; readonly cos: number; readonly sin: number; readonly from: number; readonly to: number }
+/** What stops people on a map, where each circle along a bridge knows the side that it is a part of, so that `Land` can take that for a smooth wall. The dents between the circles held whoever walked along them at a slant. */
+export function bridgeSides({ tiles, size, wild }: WorldMap, solids: readonly Solid[]): (Solid & { rail?: Rail })[] {
+  const added: (Solid & { rail: Rail })[] = [], rails = (wild?.decks ?? []).filter(d => d.long > 0).flatMap(({ x, z, cos, sin, long }) => [-SIDE.off, SIDE.off].map((side): Rail => {
+    const half = (long > HALF_LONG ? 15 : 9) * SIDE.apart, ax = x + side * sin, az = z + side * cos, ends = [half, half], more: number[] = [];
+    // Over the deep river an end can lie short of the land. The side goes on to there, or people would get caught in the corner behind it.
+    [-1, 1].forEach((way, i) => {
+      const wet = (t: number) => [1, 1.4, 1.8].some(off => { const out = side * off, u = x + way * t * cos + out * sin, v = z - way * t * sin + out * cos; return tiles[Math.floor(v) * size + Math.floor(u)] === 'water'; });
+      let last = 0;
+      for (let step = 1; step <= 8; step++) if (half + step * SIDE.apart / 2 < long + 1 && wet(half + step * SIDE.apart / 2)) last = step;
+      for (let step = 1; step <= last; step++) more.push(way * (ends[i] = half + step * SIDE.apart / 2));
+    });
+    const rail = { x: ax, z: az, cos, sin, from: -ends[0]!, to: ends[1]! };
+    for (const t of more) added.push({ x: ax + t * cos, z: az - t * sin, radius: SIDE.radius, rail });
+    return rail;
+  }));
+  return [...solids.map(s => {
+    const rail = s.radius === SIDE.radius ? rails.find(r => Math.abs(s.x - r.x) < 7 && Math.abs(s.z - r.z) < 7 && farFrom(r, s.x, s.z) < 0.01) : undefined;
+    return rail ? { ...s, rail } : s;
+  }), ...added];
+}
+/** The spot on a side of a bridge that is nearest to a place. */
+export function nearestOnRail({ x, z, cos, sin, from, to }: Rail, px: number, pz: number) {
+  const t = Math.max(from, Math.min(to, (px - x) * cos - (pz - z) * sin));
+  return { x: x + t * cos, z: z - t * sin };
+}
+const farFrom = (rail: Rail, x: number, z: number) => { const at = nearestOnRail(rail, x, z); return length(at.x - x, at.z - z); };
+/** Whether something this wide stands on the floor of a bridge, or in the way right at its end. */
+export const isOnBridge = (decks: readonly Deck[] | undefined, x: number, z: number, radius: number) => decks !== undefined && decks.some(d => {
+  const dx = x - d.x, dz = z - d.z;
+  return d.long > 0 && Math.abs(dx * d.cos - dz * d.sin) < d.long + 1 + radius && Math.abs(dx * d.sin + dz * d.cos) < d.wide + radius;
+});
 /** Spots along the middle of a bridge. */
 export const floorOf = (turn: Bridge): (readonly [x: number, z: number])[] => { const half = turn > 1 ? 6 : 4; return Array.from({ length: half * 2 + 1 }, (_, i) => [(i - half) * 0.95 * TURNS[turn][0], (half - i) * 0.95 * TURNS[turn][1]]); };
+
+/**
+ * Where to go first on the way to a spot, for whoever would walk into the side of a bridge: past the end of it that leads there. null: straight on.
+ * Without it, someone after a person on a bridge stood against its side, in the water.
+ */
+export function overBridge(decks: readonly Deck[] | undefined, from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } | null {
+  for (const d of decks ?? []) {
+    if (d.long === 0 || Math.abs(from.x - d.x) > 16 || Math.abs(from.z - d.z) > 16) continue;
+    const end = d.long + 0.6, of = (p: { x: number; z: number }) => { const dx = p.x - d.x, dz = p.z - d.z; return { on: dx * d.cos - dz * d.sin, off: dx * d.sin + dz * d.cos }; };
+    const a = of(from), b = of(to), isOn = (p: typeof a) => Math.abs(p.off) < d.wide && Math.abs(p.on) < end;
+    if (isOn(a) === isOn(b)) continue;
+    const [inside, outside] = isOn(a) ? [a, b] : [b, a], side = Math.abs(outside.on) > 1 ? Math.sign(outside.on) : Math.sign(inside.on) || 1;
+    // Where the straight way passes the end of the bridge.
+    if (Math.abs(outside.on) > end) { const t = (side * end - inside.on) / (outside.on - inside.on); if (Math.abs(inside.off + (outside.off - inside.off) * t) < d.wide - 0.45) continue; }
+    const on = side * (end + 0.3);
+    return { x: d.x + on * d.cos, z: d.z - on * d.sin };
+  }
+  return null;
+}
 
 export interface Crossing { readonly kind: 'bridge' | 'steps' | 'ford'; readonly x: number; readonly z: number; /** The way the water runs there. */ readonly dx: number; readonly dz: number; readonly turn: Bridge }
 const EVERY = 21, ORDER = ['steps', 'bridge', 'ford', 'bridge', 'steps', 'bridge', 'ford'] as const;

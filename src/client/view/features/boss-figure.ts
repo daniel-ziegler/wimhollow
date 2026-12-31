@@ -65,6 +65,8 @@ export abstract class BossFigure {
   /** How much a blow still shakes it. */
   protected jolt = 0; protected time = 0; protected stride = 0; protected going = 0;
   /** How fast it turns, softened: more than 0 to its left. And how high it is in the air, from 0 to 1 and back, and how much of the way is behind it. */
+  /** Which side its swing begins on, 1 or -1. Each goes the other way from the last. */
+  protected swings = 1; private swung = { act: '', age: 0 };
   protected turning = 0; protected high = 0; protected flown = 0;
   private looked = 0;
   /** Where arrows and knives stick. */
@@ -84,7 +86,7 @@ export abstract class BossFigure {
   /** Without any red: asleep, or beaten. */
   protected calm(on: boolean) { this.light.shows(!on); }
   /** A blow landed. strong: 1 for most. bright: how white it gets. */
-  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
+  hurt(strong: number, bright: number, /** Not for the blows of others, see others.ts. */ jolts = true) { if (jolts) this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still. */
   shine(ms: number) { this.light.shine(ms); }
   /** What elements leave on it. */
@@ -97,7 +99,11 @@ export abstract class BossFigure {
     if (seconds > 0) this.turning += (Math.max(-4, Math.min(4, Math.atan2(Math.sin(turn), Math.cos(turn)) / seconds)) - this.turning) * Math.min(1, seconds * 7);
     const air = more.air as [number, number] | null | undefined;
     this.flown = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0; this.high = 4 * this.flown * (1 - this.flown);
+    if (act === 'swing' && (this.swung.act !== 'swing' || age < this.swung.age - 0.2)) this.swings = -this.swings;
+    this.swung.act = act; this.swung.age = age;
     this.move(act, age, seconds, more);
   }
+  /** Whether its last swing went to the other side. */
+  get swungBack() { return this.swings < 0; }
   protected abstract move(act: string, age: number, seconds: number, more: Record<string, unknown>): void;
 }

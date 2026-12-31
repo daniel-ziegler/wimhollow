@@ -51,8 +51,8 @@ export const fitsIn = (rows: Rows, pockets: number) => {
 };
 /** What a board does, without where things lie. */
 export const does = (rows: Rows): string => {
-  const board = boardWith(rows), { slots, health, guards, pricks, moments, chains, tags, bends } = buildFrom(board, wornOn(board)), name = (i: number) => rows[i]?.[0];
-  return JSON.stringify([slots, health, guards, pricks, moments.map(m => ({ ...m, from: name(m.from) })), chains.map(l => ({ ...l, from: name(l.from), next: l.next.map(name) })), Object.values(tags).map(t => [t.count, t.much]), bends]);
+  const board = boardWith(rows), { slots, health, guards, clings, pricks, moments, chains, tags, bends } = buildFrom(board, wornOn(board)), name = (i: number) => rows[i]?.[0];
+  return JSON.stringify([slots, health, guards, clings, pricks, moments.map(m => ({ ...m, from: name(m.from) })), chains.map(l => ({ ...l, from: name(l.from), next: l.next.map(name) })), Object.values(tags).map(t => [t.count, t.much]), bends]);
 };
 /** Everything on it does something. */
 const idle = (rows: Rows): ItemId[] => { const all = does(rows); return rows.slice(gearIn(rows)).filter((_, i) => does(rows.filter((_, j) => j !== i + gearIn(rows))) === all).map(r => r[0]); };
@@ -63,8 +63,10 @@ const net = (o: Outcome) => Math.max(0, o.lost - o.healed);
 export const powerOf = (all: readonly Outcome[]) => { const mean = (get: (o: Outcome) => number) => all.reduce((a, o) => a + get(o), 0) / all.length; return 10 / Math.sqrt(mean(o => o.seconds) * (0.25 + mean(o => (o.friend ? (net(o) + Math.max(0, o.friend)) / 2 : net(o))))); };
 export const tryOut = (made: Made, fights: readonly Fight[], seeds: number, from = 0): Outcome[] => Array.from({ length: seeds }, (_, i) => arena(made.rows, fights[i % fights.length]!, made.habit, from + i + 1));
 
-export function searcher(step: number, kind: string, seed: number, ban: ReadonlySet<string> = new Set()) {
-  const stage = stageOf(step), fights = FIGHTS(step)[kind]!, rnd = random(seed * 7717 + step * 31 + kind.length), int = (n: number) => Math.floor(rnd() * n), pick = <T>(list: readonly T[]): T => list[int(list.length)]!;
+/** What somebody can have: the league (roster.ts) has stages of its own. */
+export interface Has { pockets: number; patches: readonly ItemId[]; weapons: readonly ItemId[]; pendant: ItemId | ''; boots: ItemId }
+export function searcher(step: number, kind: string, seed: number, ban: ReadonlySet<string> = new Set(), has: Has = stageOf(step), against: readonly Fight[] = FIGHTS(step)[kind]!) {
+  const stage = has, fights = against, rnd = random(seed * 7717 + step * 31 + kind.length), int = (n: number) => Math.floor(rnd() * n), pick = <T>(list: readonly T[]): T => list[int(list.length)]!;
   const pool = stage.patches.filter(p => !ban.has(p)), known = new Map<string, number>();
   const start = (weapon: ItemId): Made => {
     for (;;) {
@@ -81,13 +83,13 @@ export function searcher(step: number, kind: string, seed: number, ban: Readonly
     }
     return null;
   };
-  const change = ({ rows, habit }: Made, must: string | null): Made | null => {
+  const change = ({ rows, habit }: Made, must: readonly string[]): Made | null => {
     const gear = gearIn(rows), r = rnd(), n = rows.length - gear;
     if (r < 0.12) return { rows, habit: pick([{ ...habit, right: pick(['often', 'surge', 'never'] as const) }, { ...habit, dash: habit.dash === 'away' ? 'into' : 'away' }, { ...habit, charge: !habit.charge }] as Habit[]) };
     let next: Rows | null = rows;
     // Room for what comes, now and then for two that need each other.
     const drops = r < 0.3 ? 0 : r < 0.8 ? 1 : 2;
-    for (let i = 0; i < drops && next.length > gear; i++) { const k = gear + int(next.length - gear); if (next[k]![0] !== must || next.filter(q => q[0] === must).length > 1) next = next.filter((_, j) => j !== k); else if (n === 1) break; }
+    for (let i = 0; i < drops && next.length > gear; i++) { const k: number = gear + int(next.length - gear), it: ItemId = next[k]![0]; if (!must.includes(it) || next.filter(q => q[0] === it).length > must.filter(m => m === it).length) next = next.filter((_, j) => j !== k); else if (n <= must.length) break; }
     if (r > 0.97) { const k = int(gear), moved: Rows = next.map((q, j): Row => (j === k ? [q[0], int(7), int(7), int(4)] : q)); if (fitsIn(moved, stage.pockets)) next = moved; }
     const adds = r < 0.45 ? 1 : 1 + int(3), pairs = step >= 6 && rnd() < 0.4;
     for (let i = 0; i < adds; i++) next = put(next, pick(pool), pairs) ?? next;
@@ -96,10 +98,10 @@ export function searcher(step: number, kind: string, seed: number, ban: Readonly
   const seedsNow = fights.length * 2;
   const score = (made: Made) => { const key = does(made.rows) + JSON.stringify(made.habit); let n = known.get(key); if (n === undefined) known.set(key, n = powerOf(tryOut(made, fights, Math.max(3, seedsNow), 100))); return n; };
   /** Many small changes, taking a worse one less and less often. */
-  const climb = (from: Made, tries: number, must: string | null = null): { made: Made; power: number } => {
+  const climb = (from: Made, tries: number, must: readonly string[] = []): { made: Made; power: number } => {
     let now = from, had = score(now), best = now, top = had;
     for (let i = 0; i < tries; i++) {
-      const next = change(now, must); if (!next || (must && !next.rows.some(r => r[0] === must))) continue;
+      const next = change(now, must); if (!next || !must.every(m => next.rows.some(r => r[0] === m))) continue;
       const n = score(next);
       if (n >= had || rnd() < Math.exp((n / had - 1) / (0.06 * (1 - i / tries) + 0.002))) { now = next; had = n; if (n > top) { top = n; best = now; } }
     }

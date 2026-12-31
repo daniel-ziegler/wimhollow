@@ -10,29 +10,32 @@ import { fightOf } from '../fight';
 import type { Game } from '../game';
 import { choppingOf } from '../chopping/chopping';
 import { miningOf } from '../mining/mining';
+import type { Given } from './recipe-card';
 import './moments.css';
 
 export interface Moment {
   title: string;
   /** Each with its picture as HTML. */
-  rows?: readonly { picture: string; name: string; text?: string }[];
+  rows?: readonly { picture: string; name?: string; text?: string; /** What gets better, and what it is then: a line for each. */ gains?: readonly { name: string; value: string }[] }[];
   /** Below the rows. */
   after?: string;
   /** Less than a card: one line without a heading, with only the pictures of its rows. */
   quiet?: boolean;
   /** Called when it comes up. */
   begins?(): void;
+  /** It was cut short once and shows for the second and last time. */
+  again?: boolean;
 }
 /** What to do with it, for things that go on the ground or open a boss. */
-export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', spirit_lamp: 'Place it in your base', canoe: 'Put it on the river', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', planter_row: 'It runs away from you', long_planter: 'It runs away from you', shade_cover: 'Put it over a planter', rain_chain: 'Put it over a garden plot', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Very rare. Grand planters take some', grumble_honey: 'Cook it, such as with two unicorn carrots', pilfered_sausage: 'Cook it, such as with two acorn squash', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
-/** Milliseconds: how long one stays, and more for each letter to read, how long it takes to go, and how long after the last angry enemy was near the next may come. */
+export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', rose_binding: 'Click it in your bag to upgrade your weapon', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', spirit_lamp: 'Place it in your base', canoe: 'Put it on the river', homeward_button: 'It takes you home. Here is its place', spirit_whistle: 'It calls your Spirit Mount', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', planter_row: 'It runs away from you', long_planter: 'It runs away from you', shade_cover: 'Put it over a planter', rain_chain: 'Put it over a garden plot', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Put it on a growing plant to make it ripe', grumble_honey: 'A spice: it makes a dish last longer', spirit_salt: 'Put it on a dish at your cooking station', pilfered_sausage: 'Cook it, such as with two acorn squash', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
+/** Milliseconds: how long one stays, and more for each letter to read, how long it takes to go, and how long after you were down the next may come. */
 const STAYS = 2800, READS = 28, MOST = 7000, GOES = 300, CALMS = 3000;
-/** In tiles: an angry enemy this near means a fight, even if nobody has hit anybody yet. */
+/** In tiles: with an angry enemy this near, what the fight brought still waits. */
 const ANGRY = 12;
 
 const element = document.createElement('div'), waiting: Moment[] = [];
 element.id = 'moments'; element.setAttribute('role', 'status');
-let now_: { moment: Moment; since: number; until: number; card: HTMLElement } | null = null, foeAt = -Infinity;
+let now_: { moment: Moment; since: number; until: number; card: HTMLElement } | null = null, fellAt = -Infinity;
 
 function draw({ title, rows = [], after, quiet }: Moment): HTMLElement {
   const card = document.createElement('div'), line = (tag: string, words: string) => { const e = document.createElement(tag); e.textContent = words; return e; };
@@ -47,7 +50,8 @@ function draw({ title, rows = [], after, quiet }: Moment): HTMLElement {
     const list = document.createElement('ul');
     for (const row of rows) {
       const li = document.createElement('li'), words = document.createElement('span');
-      li.innerHTML = row.picture; words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      li.innerHTML = row.picture; if (row.name) words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      for (const { name, value } of row.gains ?? []) { const gain = line('small', `${name} `); gain.className = 'gain'; gain.append(line('b', value)); words.append(gain); }
       li.append(words); list.append(li);
     }
     card.append(list);
@@ -64,24 +68,30 @@ export const moments = {
   got: (_item: ItemId, _now: string): void => {},
   /** A page of the recipe book was found, by whom if it was one person. ui/features/bag.ts shows it like a new recipe. */
   page: (_dish: DishId, _by?: number): void => {},
+  /** Someone gave you something that you shouldn't miss. ui/features/bag.ts shows it on the big card of a new recipe, which stays until you close it. */
+  gift: (_given: Given): void => {},
   /** Whether one of your own still has to come or shows, so that Wim waits with talking. */
   get own() { return waiting.some(m => !m.quiet) || (now_ !== null && !now_.moment.quiet); },
   get empty() { return !waiting.length && !now_; },
-  clear() { waiting.length = 0; now_?.card.remove(); now_ = null; foeAt = -Infinity; },
-  /** Whether you are in a fight, or were a moment ago. */
-  inFight(game: Game, now: number): boolean {
-    const { x, z } = game.position, fight = fightOf(game), near = fight.nearest(x, z, ANGRY, true);
-    if (fight.isDown || (near && !(near === fight.boss && fight.boss.resting))) foeAt = now;
-    return now - foeAt < CALMS || fight.fighting(now);
+  clear() { waiting.length = 0; now_?.card.remove(); now_ = null; fellAt = -Infinity; },
+  /** Whether you are in a fight, or were a moment ago. won: for what the fight itself brought, which only waits until no enemy is left. */
+  inFight(game: Game, now: number, won = false): boolean {
+    const fight = fightOf(game);
+    if (fight.isDown) fellAt = now;
+    if (won) {
+      const { x, z } = game.position, near = fight.nearest(x, z, ANGRY, true);
+      return fight.isDown || fight.hunted(game.you, x, z) || (near !== null && !(near === fight.boss && fight.boss.resting));
+    }
+    return now - fellAt < CALMS || fight.inCombat;
   },
   /** Whether something big would be in the way: in a fight, and while people time their blows at a tree or a rock. Finds teach recipes, so that is when their cards come. */
-  inTheWay(game: Game, now: number): boolean { return moments.inFight(game, now) || choppingOf(game).working || miningOf(game).working; },
+  inTheWay(game: Game, now: number, won = false): boolean { return moments.inFight(game, now, won) || choppingOf(game).working || miningOf(game).working; },
   /** Call it for every picture. covered: something else fills the screen. */
   frame(now: number, game: Game, covered: boolean) {
     const waits = moments.inTheWay(game, now) || covered;
     if (now_ && waits && now < now_.until) {
-      // Whoever has seen most of it doesn't need it again.
-      if (now - now_.since < (now_.until - now_.since) / 2) waiting.unshift({ ...now_.moment, begins: undefined });
+      // Whoever has seen most of it doesn't need it again, and nobody needs it a third time, long after it happened.
+      if (now - now_.since < (now_.until - now_.since) / 2 && !now_.moment.again) waiting.unshift({ ...now_.moment, begins: undefined, again: true });
       now_.until = now;
     }
     if (now_) {

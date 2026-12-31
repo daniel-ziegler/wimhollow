@@ -1,6 +1,7 @@
 // A world of one's own: the same Room that the server runs, in this page, with one person in it. What changes in it is kept in this browser
 // within a second (keep.ts, worlds.ts), so closing the page needs no goodbye. On the outside it is like Connection.
 import { START } from '../address';
+import { forgetFirsts } from '../firsts';
 import { STEP_MS } from '../../rules/config';
 import { WAS_RESET, WAS_RETURNED } from '../../rules/features/testing';
 import type { Difficulty } from '../../rules/features/difficulty';
@@ -9,7 +10,7 @@ import { ADVENTURES, HOME, isLandName, LANDS, type LandName } from '../../rules/
 import type { WorldMap } from '../../rules/map';
 import { nameKey, type ClientMessage, type ServerMessage } from '../../rules/protocol';
 import { beginWith, type NewWorld } from '../../server/new-world';
-import { moveLand } from '../../server/move-land';
+import { goesOn, moveLand } from '../../server/move-land';
 import { Room } from '../../server/room';
 import { realTime, usual } from '../pace';
 import { aheadBy, clock, goAhead } from '../view/sky';
@@ -45,12 +46,14 @@ export class Solo {
   private sent: Iterable<string> = [];
   private db: IDBDatabase | null = null;
   private over = false;
+  /** They go although it couldn't be saved, so the browser needn't ask once more. */
+  private givenUp = false;
   /** Since when nothing could be saved, and how often it was tried. */
   private failing: { since: number; tries: number } | null = null;
   private last = performance.now();
 
   /** map: the land that the page has already made, and its name. */
-  constructor(private readonly id: string, private readonly map: WorldMap, private readonly landName: LandName, private readonly events: Events, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
+  constructor(private readonly id: string, private readonly map: WorldMap, private readonly mapName: LandName, /** What new worlds begin on. */ private readonly landName: LandName, private readonly events: Events, /** What a new world begins with, if the build worked it out. */ private readonly begins: NewWorld | null = null) {
     void this.open().catch((error: unknown) => this.refused(error));
   }
 
@@ -92,11 +95,11 @@ export class Solo {
 
   private begin() {
     const { rows, landName, begins } = this, isNew = rows.get('land', 'name') === undefined, { save, wild, adventure, db } = keepIn(rows, landName);
-    const landOf = (name: LandName) => (name === landName ? this.map : LANDS[name]());
-    const map = moveLand(db, landName, wild, save, adventure, landOf) ?? landOf(wild.land);
+    const landOf = (name: LandName) => (name === this.mapName ? this.map : LANDS[name]());
+    const map = moveLand(db, goesOn(wild.land, landName), wild, save, adventure, landOf) ?? landOf(wild.land);
     // Working out where everything lies takes seconds, so a new world begins with what the build made. Without it, or if it is of no use, the rules do it.
     if (isNew && begins) try { beginWith(begins, HOME, db, wild, adventure); } catch (error) { console.warn('What was made ahead was no use, so it is made here', error); }
-    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
+    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, watch: () => performance.now(), failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
     this.room = new Room(map, save, () => Date.now(), wild, extra);
     this.enter();
     this.last = performance.now();
@@ -108,7 +111,7 @@ export class Solo {
     window.addEventListener('pagehide', this.closed);
     // A page that a browser put away whole and shows again was already left.
     window.addEventListener('pageshow', event => { if (event.persisted) again(); });
-    window.addEventListener('beforeunload', event => { if (this.failing && !this.over) event.preventDefault(); });
+    window.addEventListener('beforeunload', event => { if (this.failing && !this.over && !this.givenUp) event.preventDefault(); });
   }
 
   private enter() {
@@ -162,6 +165,21 @@ export class Solo {
   };
 
   // ---- the end of it in this page ----
+  /** Saves everything and ends it, for the way to the main menu. If that doesn't work the world goes on, and this says why, in words for the player. */
+  async leave(): Promise<string | null> {
+    if (!this.entry || !this.room) return 'This world isn’t being saved, so it is gone when you leave.';
+    const saved = async () => { await this.keep(); if (this.rows.waiting && !this.over) await this.keep(); return !this.failing && !this.rows.waiting; };
+    const why = 'Your browser couldn’t save the game just now. If you leave, what you did last may be lost.';
+    // Once before they go out of the world, so that nothing has changed for whoever stays.
+    this.room.savePlaces();
+    if (!await saved() || this.over) return why;
+    this.guest?.closed(); this.guest = null;
+    if (!await saved() || this.over) { if (!this.over) this.enter(); return why; }
+    this.stop();
+    return null;
+  }
+  /** They want to go all the same. */
+  giveUp() { this.givenUp = true; }
   private stop() {
     this.over = true;
     clearInterval(this.steps); clearTimeout(this.soon);
@@ -210,7 +228,7 @@ export class Solo {
     await this.keep();
     this.stop();
     let said: string;
-    try { said = await work(entry); } catch (error) { console.error(error); said = 'That didn’t work, so your world is as it was.'; }
+    try { said = await work(entry); if (said === WAS_RESET) forgetFirsts(); } catch (error) { console.error(error); said = 'That didn’t work, so your world is as it was.'; }
     try { sessionStorage.setItem('was-reset', said); } catch { /* then it says nothing */ }
     again();
   }

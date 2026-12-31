@@ -94,6 +94,9 @@ export function glowcaps(clump = CLUMP) {
   return { solid: put(join(stems), [0, 0, 0], [0, 0, 0], 0.66), glow: put(join(caps), [0, 0, 0], [0, 0, 0], 0.66) };
 }
 
+/** Only the cap of a large one, around its middle, for the one that floats (features/glow-trail.ts). */
+export const loneCap = () => glowcaps([[0, 0, -0.2, 0.6, 0, 0, BIG_SPOTS]]).glow;
+
 /** A golden key whose handle has three rings, like a clover, around a red stone. */
 export function chestKey(): THREE.BufferGeometry {
   const lobes = [0, 2.094, 4.189].map(a => [Math.sin(a) * 0.145, 0.3 + Math.cos(a) * 0.145] as const);

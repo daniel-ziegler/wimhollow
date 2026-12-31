@@ -8,13 +8,12 @@ import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
 import { boardWith, type Row } from './build';
-import { calmDown, shieldNews } from './between';
+import { calmDown } from './between';
 import { backAt } from './bosses/boss';
 import { heal as giveHealth, healthOf, impsIn, isDown } from './combat';
 import { grudgesOf, TOAD_ID } from './grudges';
 import { another, CHOICES, clearingOf, FOES, leaveInPeace, meet, standing, type FoesName } from './offhands-try';
 import { boardOf, freely, lay, liftPockets } from './patchwork';
-import { cleanSooner } from './shield';
 
 const PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
 const LAID = {
@@ -30,7 +29,7 @@ export type WayName = keyof typeof LAID;
 export const isWay = (value: unknown): value is WayName => typeof value === 'string' && Object.hasOwn(LAID, value);
 /** The level that people have when they get their needle, more or less. */
 export const BEGINS_AT = 4;
-/** One of them as a board. Pockets beyond those under its patches wait to be placed, as after a new level. */
+/** One of them as a board. Pockets beyond those under its patches go on by themselves, as after a new level. */
 export const boardOfWay = (way: WayName): Board => boardWith(LAID[way]);
 /** Whether every piece of a board has its place, for the test. */
 export const liesWell = (board: Board): boolean => board.pieces.every(p => fits({ ...board, pieces: board.pieces.filter(o => o !== p) }, p));
@@ -58,7 +57,7 @@ export function layWay(adventure: Adventure, player: Player, way: WayName) {
 }
 /** What you wear at first, where the game puts it by itself. */
 const STARTS: readonly Row[] = [['thorn_sword', 2, 1, 0], ['acorn_shield', 3, 1, 0], ['lightning_pendant', 1, 2, 0], ['leather_boots', 5, 2, 0]];
-/** As many pockets as someone of this level has. New ones wait to be placed. */
+/** As many pockets as someone of this level has. New ones go on by themselves. */
 export function beLevel(adventure: Adventure, player: Player, level: number) {
   if (!Number.isInteger(level) || level < 1 || level >= MOST_POCKETS) return;
   liftPockets(adventure, player, 1 + level);
@@ -82,7 +81,6 @@ export function fightBetween(adventure: Adventure, player: Player, { fight, tank
   crowds.delete(adventure);
   if (!fight) { leaveInPeace(adventure); return; }
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
-  cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
   const most = CROWD[fight];
   if (most) crowds.set(adventure, { fight, most, come: FOES[fight].length, since: adventure.now });
   meet(adventure, player, fight, () => fightBetween(adventure, player, { fight, tank }));

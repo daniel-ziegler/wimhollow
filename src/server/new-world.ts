@@ -26,7 +26,7 @@ export function makeNewWorld(name: WorldName, map: WorldMap = LANDS[WORLDS[name]
     bag: never, recipe: (recipe: string) => { recipes.add(recipe); }, note: (key: string, value: Note) => { notes.set(key, JSON.stringify(value)); },
   };
   const wild = { land, changes: () => ({ felled: [], cleared: [] }), moveTo: never, fell: (id: number) => { felled.add(id); }, regrow: (id: number) => { felled.delete(id); }, clear: (chunks: readonly Cleared[]) => { for (const [chunk, low, high] of chunks) cleared.set(chunk, [chunk, low, high]); } };
-  const save = { objects: () => [], nextObjectId: () => 1, addObject: never, deleteObject: never, player: () => null, playerCount: () => 0, putPlayer: never };
+  const save = { objects: () => [], nextObjectId: () => 1, addObject: never, deleteObject: never, player: () => null, playerKeys: () => [], playerCount: () => 0, putPlayer: never };
   new Room(map, save, now, wild, { ...ADVENTURES[name]!, save: adventure, random });
   return { land, testing: ADVENTURES[name]!.testing, felled: [...felled], cleared: [...cleared.values()], things: [...things.values()].map(t => JSON.parse(t) as Thing), recipes: [...recipes], notes: [...notes].map(([key, value]) => [key, JSON.parse(value) as Note]) };
 }

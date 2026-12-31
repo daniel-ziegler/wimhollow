@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { FeatureName } from '../../../rules/features';
 import type { Thing, ThingKind, ThingState } from '../../../rules/things';
+import type { Spot } from '../../../rules/spots';
 import type { Game } from '../../game';
 import type { ForestView } from '../forest/forest';
 import type { Walker } from '../land';
@@ -13,14 +14,16 @@ export type Beside = (end: 0 | 1) => readonly WallEnd[];
 
 /** How one kind of thing is drawn. All things that look the same are drawn in one go, so hundreds are fine. */
 export interface ThingShape {
-  /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. */
-  look?(state: ThingState): string | null;
-  /** For walls and doors: how far this look slides into the ground while you are in the room behind it, in tiles. See view/inside.ts. */
-  sinks?(look: string): number;
-  /** More looks to draw with it. `end` says at which of its ends it meets others: such a part slides down only when all that meet there do. */
-  also?(thing: Thing, beside: Beside): readonly { look: string; end?: 0 | 1 }[];
-  /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. */
-  draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry };
+  /** A word for how it looks in this state, like 'open'. null hides it. Leave it out if it always looks the same. `at` is where it stands, for kinds that aren't all alike. */
+  look?(state: ThingState, at: Spot): string | null;
+  /** For walls and doors: whether it opens around whoever it hides. See view/through-walls.ts. */
+  opens?: boolean;
+  /** More looks to draw with it. */
+  also?(thing: Thing, beside: Beside): readonly { look: string }[];
+  /** For shapes that a worker makes beside the game: asks for one and says whether it is there. Null where there is no worker, so that `draw` makes it. close: it stands where people see it. hurried: the loading screen covers the world. */
+  later?(look: string, close: boolean, hurried: boolean): boolean | null;
+  /** Its shape for each look, standing at 0,0 and facing +z. Runs once for each look. `glow` is drawn bright, also in the dark. `paint` is for a solid shape with a paint of its own. */
+  draw(look: string): { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry; paint?: THREE.Material };
 }
 
 export type Near = (x: number, z: number, radius: number) => boolean;

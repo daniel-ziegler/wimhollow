@@ -1,14 +1,16 @@
 // What moves in the camps that are tried in the lab (/?test=camps): red ground before something hits it, dust, light from the lamps to their leader, and who sleeps. See rules/features/isles/.
 import * as THREE from 'three';
-import type { IsleNews } from '../../../rules/features/isles/stage';
+import type { IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
-import { Batch, ON_GROUND } from '../ink';
+import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { bare, join, part } from '../shapes';
 import type { Lamp } from '../sky';
 import { zed } from './isle-shapes';
+import { lampBeams, lampLight } from './lamp-beams';
+import { lampBreaks } from './lamp-breaks';
 import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { stretch, stripMesh } from './strip';
@@ -22,25 +24,19 @@ const LASTS = { dust: 0.7, fade: 0.2, bump: 0.35 }, /** The way that the camera 
 const SOUNDS = { horn: 'bleat', gate: 'crash', break: 'jam', coin: 'thread', out: 'shade' } as const;
 const LIGHTS = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
 
-type GlowMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-/** A round pool of light that fades out to its edge. */
-function glowShape(): THREE.BufferGeometry {
-  const at = [0, 0, 0], tone = [1, 1, 1, 1], index: number[] = [], RINGS = [[0.35, 0.72], [0.68, 0.28], [1, 0]] as const, MANY = 32;
-  RINGS.forEach(([r, light], k) => { for (let i = 0; i < MANY; i++) { const a = i / MANY * Math.PI * 2, next = (i + 1) % MANY, here = 1 + k * MANY, inner = here - MANY; at.push(Math.sin(a) * r, 0, Math.cos(a) * r); tone.push(1, 1, 1, light); if (k) index.push(inner + i, here + i, here + next, inner + i, here + next, inner + next); else index.push(0, here + i, here + next); } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tone, 4)); g.setIndex(index); return g;
-}
-/** At the lamp, at whoever it helps, and on its way between them. */
-const glowsOf = (shape: THREE.BufferGeometry, color: number): GlowMesh[] => [0, 1, 2].map(() => { const g = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, ...ON_GROUND })); g.renderOrder = -3; g.visible = false; g.frustumCulled = false; return g; });
+type GlowMesh = ReturnType<typeof lampLight>;
+/** On the ground at the lamp and at whoever it helps, and in the air around the lamp's flame. */
+const glowsOf = (color: number): GlowMesh[] => [lampLight(color), lampLight(color), lampLight(color, true)];
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
   const letters = new Batch(join(zed()), true);
-  const dust = dot(stones[3]), glow = glowShape(), glows = { lampred: glowsOf(glow, LIGHTS.lampred), lampgold: glowsOf(glow, LIGHTS.lampgold), lampteal: glowsOf(glow, LIGHTS.lampteal) };
-  const batches = [letters, dust];
+  const dust = dot(stones[3]), glows = { lampred: glowsOf(LIGHTS.lampred), lampgold: glowsOf(LIGHTS.lampgold), lampteal: glowsOf(LIGHTS.lampteal) };
+  const batches = [letters, dust], beams = lampBeams(), breaks = lampBreaks(); group.add(beams.group, breaks.group);
   group.add(...batches.map(b => b.group), ...Object.values(glows).flat());
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);
   const marks: { mark: Mark; safe: readonly { x: number; z: number }[]; lands: number; age: number; draw: (fill: number, show: number, age: number) => void; drop: () => void }[] = [];
-  let bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], idle = false;
+  let bursts: Burst[] = [], links: Links = [], asleep: readonly number[] = [], idle = false, shown = 0;
   function add(mark: Mark, lands: number, safe: readonly { x: number; z: number }[] = []) {
     if (mark.shape === 'spot') {
       const mesh = landMark('plain', mark.x, mark.z, mark.radius); mesh.position.y += heightAt(mark.x, mark.z); group.add(mesh);
@@ -50,7 +46,7 @@ function live(game: Game): Scene {
       marks.push({ mark, safe, lands, age: 0, draw: (fill, show, age) => stretch(mesh, mark.long, mark.wide, fill, show, { age, box: true }), drop: () => { group.remove(from); mesh.geometry.dispose(); mesh.material.dispose(); } });
     }
   }
-  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; };
+  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; breaks.clear(); };
   const spot = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, heightAt(x, z) + y, z);
   return {
     group, grounded: true, lamps,
@@ -61,15 +57,17 @@ function live(game: Game): Scene {
         case 'begin': clear(); break;
         case 'mark': add(m.mark, m.ms / 1000, m.safe); break;
         case 'burst': bursts.push({ ...m, age: 0 }); break;
-        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
+        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { const lamp = breaks.hit(m.id, shown); if (lamp) { fight.note({ t: 'boss', sound: lamp === 'held' ? 'held' : 'chip', x: thing.x, z: thing.z }); break; } bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
         case 'sound': fight.note({ t: 'boss', sound: SOUNDS[m.what], x: game.position.x, z: game.position.z }); break;
         case 'links': links = m.links; break;
+        case 'lamps': breaks.set(m.lamps); break;
+        case 'heals': beams.heals(); break;
         case 'asleep': asleep = m.ids; break;
       }
     },
     frame(now, elapsed) {
-      lamps.length = 0;
-      if (!marks.length && !bursts.length && !links.length && !asleep.length) { if (!idle) { for (const b of batches) b.place([]); for (const g of Object.values(glows).flat()) g.visible = false; } idle = true; return; }
+      lamps.length = 0; shown = now; breaks.frame(now, elapsed / 1000);
+      if (!marks.length && !bursts.length && !links.length && !asleep.length) { if (!idle) { for (const b of batches) b.place([]); for (const g of Object.values(glows).flat()) g.visible = false; beams.frame(now, [], null); } idle = true; return; }
       idle = false;
       const seconds = elapsed / 1000, { imps } = fightOf(game);
       for (const m of [...marks]) {
@@ -90,17 +88,18 @@ function live(game: Game): Scene {
       }
       bursts = bursts.filter(b => b.age < LASTS.dust);
       dust.place(specks);
-      // Each lamp stands in its own light. Its color also lies around whoever it helps, and a wide, faint glow drifts over the ground from one to the other.
+      // Each lamp stands in its own light, and its beam goes to whoever it helps (lamp-beams.ts).
+      const [first] = links, helped = first && imps.get(first[3]);
+      beams.frame(now, links, helped ? (helped.hp > 0 ? helped : null) : first ? { x: first[4][0], z: first[4][1] } : null, look => breaks.bright(look, now));
       for (const [n, look] of (Object.keys(glows) as (keyof typeof glows)[]).entries()) {
         const link = links.find(l => l[2] === look), leader = link && imps.get(link[3]), lies = glows[look];
         const helps = !!link && !!leader && leader.hp > 0;
         lies.forEach(g => { g.visible = helps; });
         if (!helps) continue;
-        const [x, z] = link, t = (now / 5200 + n / 3) % 1, turn = now / 2600 + n * 2.09, breath = 1 + 0.08 * Math.sin(now / 700 + n * 2);
-        const lay = (g: GlowMesh, a: number, b: number, size: number, bright: number) => { g.position.set(a, heightAt(a, b) + 0.05 + n * 0.004, b); g.scale.set(size, 1, size); g.material.opacity = bright; };
-        lay(lies[0]!, x, z, 2.6 * breath, 0.8);
-        lay(lies[1]!, leader.x + Math.sin(turn) * 0.95, leader.z + Math.cos(turn) * 0.95, 2.5 * breath, 0.85);
-        lay(lies[2]!, x + (leader.x - x) * t, z + (leader.z - z) * t, 2.2 + 1.2 * Math.sin(Math.PI * t), 0.45 * Math.sin(Math.PI * t));
+        const [x, z] = link, turn = now / 2600 + n * 2.09, breath = 1 + 0.08 * Math.sin(now / 700 + n * 2);
+        const lay = (g: GlowMesh, a: number, b: number, size: number, bright: number) => { g.position.set(a, heightAt(a, b) + 0.05 + n * 0.004, b); g.scale.set(size, size, size); g.material.uniforms.uMuch!.value = bright * breaks.bright(look, now); g.material.uniforms.uAge!.value = now / 1000 % 1000 + n * 17; };
+        lay(lies[0]!, x, z, 3.7 * breath, 1); lay(lies[2]!, x, z, 1.9 * breath, 1); lies[2]!.position.y += 1.75;
+        lay(lies[1]!, leader.x + Math.sin(turn) * 0.95, leader.z + Math.cos(turn) * 0.95, 2.7 * breath, 0.8);
       }
       letters.place(asleep.flatMap(id => {
         const imp = imps.get(id);

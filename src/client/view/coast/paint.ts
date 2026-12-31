@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CLOUDS } from '../../../rules/coast';
 import { GATE } from '../../../rules/mountain';
 import { COS, SIN, SNOWLIGHT_GLSL } from '../mountain/picture';
+import { SHINING_GLSL } from '../forest/kindle';
 import { KIND } from './rock';
 
 const color = (hex: string) => { const c = new THREE.Color(hex); return `vec3(${[c.r, c.g, c.b].map(v => v.toFixed(4)).join(', ')})`; };
@@ -19,19 +20,24 @@ float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return 
 float fbm(vec3 p) { return n3(p)*.55 + n3(p*2.1 + 7.)*.29 + n3(p*4.3 + 3.)*.16; }`;
 
 /** Painted by where it was made. A step inside the land is then moved toward the camera, see drops.ts. */
-export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w; }`;
+export const ROCK_VERTEX = /* glsl */`in vec3 aLook; out vec3 vAt, vN, vLook; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = position; vN = normal; vLook = aLook; gl_Position = projectionMatrix*viewMatrix*w;
+  // Such a step counts as lying nearly flat on the ground where it is seen, so that it is behind everything that stands there: whoever stands at its foot, and the plants on its rim.
+  // So does the turf on every rim, or it would hide the blades that grow there.
+  if (modelMatrix[3].y > 0. || (w.y > .004 && int(aLook.y + .5) == ${KIND.turf})) gl_Position.z = (projectionMatrix*viewMatrix*vec4(w.xyz - uAway*((w.y - .004 - .004*w.y)/uAway.y), 1.)).z; }`;
 export const ROCK_FRAGMENT = /* glsl */`in vec3 vAt, vN, vLook; uniform sampler2D uBlades; uniform float uBladeStrength; ${NOISE}
 void main() {
   vec3 n = normalize(vN), at = vec3(vAt.x, 0., vAt.z); vec2 p = vAt.xz; vec3 k = lightOn(at); float mist = mistOn(at); int kind = int(vLook.y + .5);
   if (kind == ${KIND.glow}) { vec3 c = mix(${color('#7fe6cf')}, ${color('#dcfaf0')}, smoothstep(.3, .9, vLook.x + n.y*.3)); o = shown(inMist(c*mix(inLight(vec3(1.), k), vec3(1.1), .5 + .5*uDark), mist)); return; }
   bool violet = kind == ${KIND.column} || kind == ${KIND.lid} || hollow(p) > .5, column = kind == ${KIND.column} || kind == ${KIND.lid};
   float t = dot(n, normalize(vec3(-.6, .86, .42))), s = sunny(p, ground(p).r);
-  // Grass that grows over the rim, hangs down in tongues and sits on the upper ledges.
+  // Grass that grows over the rim, hangs down in tongues and sits on the upper ledges. Only a little hangs down, so that the tufts of "over" in plants.ts reach past most of it.
   if (kind == ${KIND.turf} || kind == ${KIND.lid}) {
-    float hang = kind == ${KIND.lid} ? .1 + .12*n3(vec3(p*5., 2.)) : .13 + .42*pow(n3(vec3(p.x*1.5, 4., p.y*1.5)), 2.2) + .14*n3(vec3(p.x*7., vAt.y*1.5, p.y*7.));
+    float hang = kind == ${KIND.lid} ? .1 + .12*n3(vec3(p*5., 2.)) : .05 + .5*pow(n3(vec3(p.x*1.5, 4., p.y*1.5)), 2.4) + .1*n3(vec3(p.x*7., vAt.y*1.5, p.y*7.));
     float rag = (n3(vAt*2.3) - .5)*.8 + (n3(vAt*11.) - .5)*.25;
     if (vAt.y > -hang || (kind == ${KIND.turf} && vAt.y > -2.6 && n.y + rag > 1.04 + .12*max(0., -vAt.y))) {
       vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.; vec3 c = turf(p, stroke)*(1. + stroke*uBladeStrength);
+      // A path goes on over the rim to its bridge.
+      if (kind == ${KIND.turf} && vAt.y > -.03) { vec4 dirt = earth(p, c, stroke, fromPath(p)); c = mix(c, dirt.rgb, dirt.a); if (stony(p) > .02) { vec4 stone = slab(p); if (violet) stone.rgb = stone.g > stone.r*1.08 ? stone.rgb*vec3(.5, .8, 2.2) : stone.rgb*vec3(.62, .56, 1.05); c = c*(1. - stone.a) + stone.rgb; } }
       c *= mix(.62, 1., max(smoothstep(-hang + .02, -hang + .08, vAt.y), step(-.03, vAt.y)))*mix(.82, 1., smoothstep(-.14, -.06, vAt.y));
       o = shown(inMist(inLight(lit(c, s), k), mist)); return; } }
   vec3 stone = vLook.x < .5 ? mix(${color('#857b88')}, ${color('#a8998b')}, vLook.x*2.) : mix(${color('#a8998b')}, ${color('#c2b097')}, vLook.x*2. - 1.);
@@ -85,16 +91,16 @@ vec3 surf(vec3 c, vec2 p, vec2 q, float w, float beach, vec3 foam) {
   float in1 = fract(uTime*.07), at = 2.3 - 1.9*in1, strong = smoothstep(0., .25, in1)*smoothstep(1., .75, in1), line = abs(lap - at - .3*(ns(q*vec2(.5, .3) + 60.) - .5)), thick = (.13*smoothstep(.32, .75, ns(q*vec2(.42, .2) + 15.)) - .02)*strong;
   return mix(c, foam, (1. - smoothstep(thick - .015, thick + .015, line))*step(0., thick)*(1. - .75*smoothstep(.62, .66, ns(q*3.7 + 40.)))*beach); }`;
 /** vSea: how much of a beach is near, and how much of the Hollow. vRun: how far the water of a river has come, how far it is from its middle, and 1 where one is near. */
-export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}
+export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}${SHINING_GLSL}
 void main() {
   // The sea lies a little lower than the river. Beside one it is painted as if it didn't, so that a streak goes on right where it was.
-  vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.35, .65, vSea.y);
+  vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.1, .9, vSea.y);
   // It goes on a little way under land that is higher above it, so that no gap shows in between.
   if (beach > .5 && edge > .2 + max(0., -.1 - vAt.y)*4.) discard;
   float w = max(0., -edge), rock = texture(uContact, (p - uSquare.xy)/uSquare.z).r*4.;
   // Where a river runs out, both depths add up, so that the shallows bend around the corner of the land into it. Right between the two, only the river's own is left, which the river goes by too.
-  // Further out the ground's map may not be filled in yet, and would say that all of it is a river.
-  float river = vRun.z > .01 ? 4. - ground(p).a*8. : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
+  // Further out the ground's map isn't filled in, and would say that all of it is a river. There no water is further into it than its middle allows.
+  float river = vRun.z > .01 ? min(4. - ground(p).a*8., mix(9., 3.9 - abs(vRun.y)/(1. + w*.15), smoothstep(.8, 3.5, w))) : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
   vec3 c = openSea(q, near, hollow);
   // The river goes on into the sea: it fans out, slows down and is lost.
   float left = vRun.z > .01 ? vRun.z*smoothstep(${REACH.toFixed(1)}, 3., w + (ns(q*.45 + 50.) - .5)*4.) : 0.;
@@ -115,7 +121,7 @@ void main() {
   float ring = abs(rock - .52 - .2*(n1 - .5) - .1*n2 - breath*2.), here = smoothstep(.46, .56, ns(q*1.15 + 31. + uTime*.06)); c = mix(c, foam, (1. - smoothstep(.018, .038, ring))*here*.72);
   beach *= waves(river); if (beach > 0.) c = surf(c, p, q, length(vec2(w, bed)), beach, foam);
   // The low mist of dawn drifts out over the beach and is lost soon after: the ground's map, which it goes by, ends a few tiles from land, and the mist ended there in a straight line.
-  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(inLight(c*vec3(1.04), lightOn(on)), mistOn(on, off)*smoothstep(0., .5, off))); }`;
+  float off = 1. - smoothstep(.5, 5.5, w); vec3 on = vec3(p.x, 0., p.y); o = shown(inMist(shining(inLight(c*vec3(1.04), lightOn(on)), p), mistOn(on, off)*smoothstep(0., .5, off))); }`;
 
 /** What clouds look like in the mountain's own tiles, as in its pictures. */
 const CLOUDY = /* glsl */`

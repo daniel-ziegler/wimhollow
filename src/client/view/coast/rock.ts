@@ -66,39 +66,42 @@ function uneven(s: number, apart: number, seed: number) {
   return chance(k, 2, seed) + (chance(k + 1, 2, seed) - chance(k, 2, seed)) * (s - a) / (b - a);
 }
 const TURF_ROWS = 5, DOWN_STEP = 0.125;
-interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
+interface Face { readonly out: number; readonly lean: number; readonly seed: number; /** Whether nobody sees its front, only its rim. */ readonly behind?: boolean; /** How many tiles it comes out at most, where people walk right up to it. */ readonly most?: (rim: Rim) => number; /** For each column, how far it comes out, from 0 for back under the rim to 1. */ readonly full?: readonly number[] }
 /** A rock face below a rim, with buttresses, clefts and ledges of very different sizes. Its first and last column only shape the ones beside them. */
-export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, full }: Face) {
-  const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], look: number[] = [], index: number[] = [];
+export function* face(rims: readonly Rim[], level: Level, into: Shapes, { out, lean, seed, behind, most: atMost, full }: Face) {
+  const steps = rims.map(({ x, z }) => (behind ? 4 : Math.ceil((0.5 - level(x, z)) / DOWN_STEP))), rows = TURF_ROWS + Math.max(...steps) + 1, at: number[] = [], shaped: number[] = atMost ? [] : at, look: number[] = [], index: number[] = [];
   for (let c = 0; c < rims.length; c++) {
     if (c % 12 === 11) yield;
     const { s, x, z, nx, nz } = rims[c]!, foot = level(x, z) - 0.5, tall = -foot, high = -0.06 + 0.13 * uneven(s, 1.9, seed + 1), big = out * uneven(s, 2.3, seed), deepest = clamp(tall / 2.4);
-    const clefts: number[][] = [], most = full?.[c] ?? 1;
+    const clefts: number[][] = [], most = full?.[c] ?? 1, limit = atMost?.(rims[c]!);
     for (let k = Math.floor(s / 2.7) - 1; k <= Math.floor(s / 2.7) + 1; k++) if (chance(k, 3, seed) < 0.8) clefts.push([(k + chance(k, 4, seed)) * 2.7, (chance(k, 5, seed) - 0.5) * 0.4, 0.05 + 0.09 * chance(k, 6, seed), 0.2 + 0.4 * chance(k, 7, seed)]);
     /** How far the rim is drawn back at the top. People walk up to where the land ends, so its grass goes on only a little further, and the rock swells out below. */
     let back = 0;
-    const surface = (y: number): readonly [far: number, tone: number, cleft: number] => {
+    const surface = (y: number): readonly [far: number, tone: number, cleft: number, full: number] => {
       const f = clamp((y - foot) / tall), [a, own] = chisel(s / 1.7, y / 2.1 + s * 0.13, seed + 10), [b, own2] = chisel(s / 0.62 + y * 0.2, y / 0.8, seed + 20);
       let far = 0.22 + (big + a * 0.55) * (0.35 + 0.65 * deepest) + b * 0.15 + lean * (1 - f) ** 1.3 * deepest, cleft = 0;
       const ledge = (up: number, wide: number, salt: number) => wide * ss(0.42, 0.62, noise(s * 0.8, 7, seed + salt)) * ss(up + 0.05, up - 0.03, y);
       far += (ledge(foot + tall * (0.38 + 0.5 * (noise(s * 0.55, 3, seed) - 0.5) + 0.12 * (own - 0.5)), 0.6, 31) + ledge(foot + tall * (0.72 + 0.4 * (noise(s * 0.7, 9, seed) - 0.5) + 0.14 * (own2 - 0.5)), 0.45, 32)) * deepest;
       for (const [middle, tilt, wide, deep] of clefts as [number, number, number, number][]) { const g = (s - middle - tilt * (y - foot) - 0.12 * Math.sin(y * 3 + middle)) / wide; if (Math.abs(g) < 3) { const k = Math.exp(-g * g) * (0.2 + 0.8 * ss(high, high - 0.8, y)); far -= deep * k; cleft = Math.max(cleft, k); } }
-      return [(Math.max(far, 0.12) - back * ss(high - 1.7, high - 0.1, y)) * most - 0.3 * (1 - most), own * 0.65 + own2 * 0.35, cleft];
+      // Close to what it may be at most, it comes out less and less. Its light still falls as on the full shape (`shaped`).
+      const less = limit && far > 0 ? far / (1 + (far / limit) ** 3) ** (1 / 3) : far, drawn = back * ss(high - 1.7, high - 0.1, y), at = (out: number) => (Math.max(out, 0.12) - drawn) * most - 0.3 * (1 - most);
+      return [at(less), own * 0.65 + own2 * 0.35, cleft, at(far)];
     };
-    back = Math.max(0, surface(high)[0] - 0.16) * 0.86 * most;
+    back = Math.max(0, surface(high)[0] - 0.16) * (limit ? 0.5 : 0.76) * most;
     const [rim] = surface(high), last = steps[c]!;
     for (let i = 0; i < rows; i++) {
-      let y: number, far: number, tone = 0.5, cleft = 0;
-      if (i < TURF_ROWS) { const w = 1 - i / TURF_ROWS; far = rim - 0.05 - w * (rim + 0.4); y = 0.012 + (high - 0.03) * (1 - w) ** 2; }
-      else { y = high - Math.min(1, (i - TURF_ROWS) / last) * (behind ? 0.6 : high - foot); [far, tone, cleft] = surface(y); }
+      let y: number, far: number, tone = 0.5, cleft = 0, shape: number;
+      if (i < TURF_ROWS) { const w = 1 - i / TURF_ROWS; far = rim - 0.05 - w * (rim + 0.4); shape = far; y = 0.012 + (high - 0.03) * (1 - w) ** 2; }
+      else { y = high - Math.min(1, (i - TURF_ROWS) / last) * (behind ? 0.6 : high - foot); [far, tone, cleft, shape] = surface(y); }
       at.push(x + nx * far, y, z + nz * far); look.push(tone, KIND.turf, cleft);
+      if (limit) shaped.push(x + nx * shape, y, z + nz * shape);
     }
   }
   // It has to face out, whichever way the rim runs.
   const a = rims[0]!, b = rims[1]!, turned = (b.x - a.x) * a.nz - (b.z - a.z) * a.nx > 0;
   for (let c = 0; c < rims.length - 1; c++) for (let i = 0; i < rows - 1; i++) { const p = c * rows + i, q = p + rows; if (turned) index.push(p, p + 1, q, q, p + 1, q + 1); else index.push(p, q, p + 1, q, q + 1, p + 1); }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(index); g.computeVertexNormals();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(shaped, 3)); g.setIndex(index); g.computeVertexNormals();
   yield;
   const strip = (rows - 1) * 6;
   into.add(at, g.getAttribute('normal').array, look, index.slice(strip, index.length - strip)); g.dispose();
@@ -119,7 +122,8 @@ export function* columns(west: number, north: number, east: number, south: numbe
       if (many <= 0 || (many < 1 && (d < 0.12 || chance(i, j, 886) > many * 1.15))) continue;
       const sea = level(cx, cz), wide = 0.6 + 2.1 * ss(0.3, 0.72, noise(cx * 0.28, cz * 0.3, 883)), t = clamp((d + 0.15) / wide), group = noise(cx * 0.75, cz * 0.8, 884), own = chance(i, j, 885), lid = d < 0.12;
       let y = lid ? 0.015 + 0.05 * own : Math.min(-0.22 - 0.4 * own, sea * t ** 0.85 * 1.02 - (group - 0.5) * 2.4 + (own - 0.5) * 0.5);
-      if (y < sea - 0.15 || (t >= 1 && own < 0.7)) continue;
+      // One that ends under water isn't seen, and only its foam would lie there.
+      if (y < sea + 0.06 || (t >= 1 && own < 0.7)) continue;
       if (t >= 1) y = sea + 0.1 + own * 0.7;
       if (many < 1) y = Math.min(y, sea + 0.25 + own * 0.4 + (-0.5 - sea) * many * many);
       // The part of the ground that is nearer to it than to any other.

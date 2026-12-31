@@ -3,17 +3,20 @@
 import * as THREE from 'three';
 import type { WeaponName } from '../../rules/features/combat';
 import { SIZE } from '../view/people';
+import { coreOf } from './stone';
 import { clamp } from '../../rules/numbers';
 
 /** Which parts of a weapon burn, in tiles along it from the hand: what strikes, and not the grip that people hold. Anything else burns from `USUAL` on. */
 const BURNS: { readonly [W in WeaponName]?: readonly (readonly [from: number, to: number])[] } = {
-  greatsword: [[0.42, 9]], frostfang: [[0.42, 9]], bloom_staff: [[0.62, 9]], harvest_sickle: [[0.5, 9]], acorn_maul: [[0.48, 9]], bellringer: [[0.34, 9]], cloud_staff: [[0.3, 9]], edelweiss_spear: [[0.98, 9]],
-  willow_bow: [[-9, -0.2], [0.2, 9]], ramhorn_bow: [[-9, -0.2], [0.2, 9]], storm_staff: [[-9, -0.8], [0.2, 9]],
+  greatsword: [[0.42, 9]], frostfang: [[0.42, 9]], nightglass_halberd: [[0.42, 9]], harvest_sickle: [[0.5, 9]], acorn_maul: [[0.48, 9]], bellringer: [[0.34, 9]], edelweiss_spear: [[0.98, 9]],
+  willow_bow: [[-9, -0.2], [0.2, 9]], ramhorn_bow: [[-9, -0.2], [0.2, 9]],
 };
 const USUAL = [[0.2, 9]] as const;
 /** The size of one point of the picture and the room around the weapon in it, in tiles, and the furthest distance that it can say. */
 const CELL = 0.025, ROOM = 0.2;
 export const FURTHEST = 0.4;
+
+const BLANK = new THREE.DataTexture(new Uint8Array(4), 1, 1);
 
 export interface Silhouette {
   /** Red: how far outside the outline a point is, from -FURTHEST to FURTHEST. Green and blue: the middle of the weapon and half its width at that height, as parts of the picture's width. */
@@ -28,6 +31,8 @@ export interface Silhouette {
 
 /** shape: as it is held, with the hand in 0 and in the figure's own units. */
 function trace(weapon: WeaponName, shape: THREE.BufferGeometry): Silhouette {
+  // Of a weapon with a stone only that counts, and nothing is drawn around its outline.
+  const core = coreOf(weapon); if (core) { const { y, wide, tall } = core; return { map: BLANK, box: new THREE.Vector4(-wide, wide, y - tall, y + tall), parts: [[y - tall, y + tall]], thick: 1 }; }
   const at = shape.getAttribute('position'), { index } = shape, burns = BURNS[weapon] ?? USUAL, inside = (y: number) => burns.findIndex(([from, to]) => y >= from && y <= to);
   const parts = burns.map(() => [Infinity, -Infinity] as [number, number]); let left = Infinity, right = -Infinity, deep = 0;
   for (let i = 0; i < at.count; i++) {

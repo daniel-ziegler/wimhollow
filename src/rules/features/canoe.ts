@@ -4,10 +4,11 @@ import { CAVES, gotNote } from '../cave';
 import type { Land } from '../land';
 import type { WorldMap } from '../map';
 import { round } from '../numbers';
-import { lasts, laneAt, laneOf, onLane, ridingAt, type Ride } from '../ride';
+import { BERTHS, berthOf, fastFor, lasts, laneAt, laneOf, onLane, ridingAt, RIDE, type Ride } from '../ride';
 import type { Spot } from '../spots';
-import type { Thing } from '../things';
+import { nearestOn, solidRadius, type Thing } from '../things';
 import type { Player } from '../world';
+import { intoBarNow } from './bag';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { isHidden } from './views';
@@ -39,6 +40,8 @@ const QUARTER = Math.PI / 2;
 
 /** Set once somebody rode down the river to the beach. */
 const rodeNote = (adventure: Adventure, player: Player) => `canoe:rode:${adventure.key(player)}`;
+/** Whether they have ridden down the river to the beach. */
+export const hasRidden = (adventure: Adventure, player: Player) => adventure.recall(rodeNote(adventure, player)) === true;
 /** Whether they got the canoe that an old cave keeps, and have never ridden one. */
 export const isForRiver = (adventure: Adventure, player: Player) => CAVES.some(c => c.gives?.canoe && adventure.recall(gotNote(adventure, player, c.board)) === true) && !adventure.recall(rodeNote(adventure, player)) && !isRiding(adventure, player);
 /** How far above the end of the river people are sent with their canoe, in tiles: a ride of about fifteen seconds. And how far from any rock or trunk that is, because Tobias found the first one behind a rock. */
@@ -71,21 +74,64 @@ export function towardsRiver(land: Land, from: Spot): Landing | null {
 }
 
 /** One ride: who, in which canoe, how it goes, and how many milliseconds ago it began. */
-export type RideNews = [who: number, canoe: number, from: number, off: number, x: number, z: number, ago: number];
-interface Under extends Ride { readonly canoe: Thing; readonly began: number }
+export type RideNews = [who: number, canoe: number, from: number, off: number, x: number, z: number, ago: number, berth: number, fast: number];
+/** full: other riders are on the way to every place on the beach, so this canoe doesn't stay there. */
+interface Under extends Ride { readonly canoe: Thing; readonly began: number; readonly full: boolean }
 const rides = new WeakMap<Adventure, Map<Player, Under>>();
 const ridesIn = (adventure: Adventure) => { let all = rides.get(adventure); if (!all) rides.set(adventure, all = new Map()); return all; };
 export const isRiding = (adventure: Adventure, player: Player) => ridesIn(adventure).has(player);
-const tell = (adventure: Adventure, to?: Player) => adventure.news('canoe', { rides: [...ridesIn(adventure)].map(([{ id }, { canoe, from, off, x, z, began }]): RideNews => [id, canoe.id, from, off, x, z, adventure.now - began]) }, to);
+const tell = (adventure: Adventure, to?: Player) => adventure.news('canoe', { rides: [...ridesIn(adventure)].map(([{ id }, { canoe, from, off, x, z, began, berth, fast }]): RideNews => [id, canoe.id, from, off, x, z, adventure.now - began, berth, fast]) }, to);
 
-/** The canoe lies on the sand at the end of the ride. */
+/** How far apart the middles of two canoes are at least, and how much room there is between one and anything else. */
+const ABREAST = 1, CLEAR = 0.6;
+/** A place on the beach for whoever gets in now: where no canoe or anything else lies, and no other rider is on the way to. It stays theirs, so nobody has to make room at the end. null if all are taken. reeds: also where something to pick up grows, once no other place is left. without: as if this canoe weren't there. */
+function freeBerth(adventure: Adventure, riders: readonly Ride[], without?: Thing, reeds = false): number | null {
+  const { land, things } = adventure, taken = new Set(riders.map(r => r.berth)), river = land.map.wild!.river!;
+  for (let berth = 0; berth < BERTHS; berth++) {
+    if (taken.has(berth)) continue;
+    const lane = laneOf(river, berth)!, [[ax, az], [bx, bz]] = berthOf(lane), along = Array.from({ length: 9 }, (_, i) => ({ x: ax + (bx - ax) * i / 8, z: az + (bz - az) * i / 8 }));
+    if (!land.isFree(lane.out[0], lane.out[1])) continue;
+    if (![...things.values()].some(t => t !== without && t.kind !== 'loot' && !(reeds && t.kind === 'pickup') && Math.hypot(t.x - ax, t.z - az) < 9 && along.some(s => { const at = nearestOn(t, s); return Math.hypot(at.x - s.x, at.z - s.z) < (t.kind === 'canoe' ? ABREAST : solidRadius(t) + CLEAR); }))) return berth;
+  }
+  return reeds ? null : freeBerth(adventure, riders, without, true);
+}
+/** A place for whoever gets in now. Nobody can take a canoe off the sand again, so once all places are taken, the one that has been there longest makes room. */
+function berthFor(adventure: Adventure, riders: readonly Ride[]): number | null {
+  const free = freeBerth(adventure, riders);
+  if (free !== null) return free;
+  for (const old of [...adventure.thingsOf('canoe')].filter(t => !t.state.afloat).sort((a, b) => a.id - b.id)) {
+    const berth = freeBerth(adventure, riders, old);
+    if (berth !== null) { adventure.remove(old); return berth; }
+  }
+  return null;
+}
+/** Canoes that lie on the sand where something now stands go to a free place beside the others. If all are taken they stay. */
+export function makeWay(adventure: Adventure, at: Spot) {
+  for (const old of [...adventure.thingsOf('canoe')]) {
+    const near = nearestOn(old, at), river = adventure.land.map.wild?.river;
+    if (old.state.afloat || !river?.ride || Math.hypot(near.x - at.x, near.z - at.z) > 0.5 + CLEAR) continue;
+    const berth = freeBerth(adventure, []);
+    if (berth === null) continue;
+    const { x, z, way } = laneAt(laneOf(river, berth)!, laneOf(river, berth)!.end);
+    adventure.remove(old);
+    adventure.add('canoe', round(x), round(z), { turn: round(way / QUARTER), afloat: false });
+  }
+}
+/** How many seconds lie between two canoes that come to the beach at least, so that they don't glide through each other there. */
+const APART_BY = 2.4;
+/** How fast someone goes who gets in now, so that nobody else arrives at the same time. The later one takes it slower from the start. */
+function speedFor({ now, land }: Adventure, riders: readonly Under[], berth: number, from: number): number {
+  const river = land.map.wild!.river!, lane = laneOf(river, berth)!, others = riders.map(r => (r.began - now) / 1000 + lasts(laneOf(river, r.berth)!, r)).sort((a, b) => a - b);
+  let there = lasts(lane, { from, fast: RIDE.fast });
+  for (const other of others) if (Math.abs(there - other) < APART_BY) there = other + APART_BY;
+  return round(fastFor(lane, from, there));
+}
+/** The canoe lies on the sand at the end of the ride, for good: Becca wants nobody to pick it up there. */
 function land(adventure: Adventure, player: Player, ride: Under) {
-  const lane = laneOf(adventure.land.map.wild!.river!)!, { canoe: { x, z, way } } = ridingAt(lane, ride, lasts(lane, ride));
-  // On the sand they lie side by side, away from the open part of the beach.
-  const there = adventure.thingsOf('canoe').filter(t => !t.state.afloat && Math.hypot(t.x - x, t.z - z) < 8).length;
+  const lane = laneOf(adventure.land.map.wild!.river!, ride.berth)!, { canoe: { x, z, way } } = ridingAt(lane, ride, lasts(lane, ride));
   ridesIn(adventure).delete(player);
   adventure.remove(ride.canoe);
-  adventure.add('canoe', round(x - Math.min(there, 2) * 1.2), round(z + (there % 3) * 0.3), { turn: round(way / QUARTER), afloat: false });
+  if (!ride.full) adventure.add('canoe', round(x), round(z), { turn: round(way / QUARTER), afloat: false });
   if (!adventure.recall(rodeNote(adventure, player))) adventure.remember(rodeNote(adventure, player), true);
 }
 
@@ -98,15 +144,14 @@ export const canoe: Feature = {
     if (!ride) return;
     // In the middle of the river nobody could reach it from the shore, so they have it with them when they are back.
     ridesIn(adventure).delete(player);
-    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 });
+    adventure.remove(ride.canoe); adventure.give(player, { canoe: 1 }); intoBarNow(adventure, player, 'canoe');
     tell(adventure);
   },
   step(adventure) {
     const all = ridesIn(adventure);
     if (!all.size) return;
-    const lane = laneOf(adventure.land.map.wild!.river!)!;
     for (const [player, ride] of [...all]) {
-      const at = ridingAt(lane, ride, (adventure.now - ride.began) / 1000);
+      const at = ridingAt(laneOf(adventure.land.map.wild!.river!, ride.berth)!, ride, (adventure.now - ride.began) / 1000);
       // Nothing reaches them on the water.
       player.dodge = Math.max(player.dodge, 3);
       adventure.carry(player, round(at.x), round(at.z), at.facing);
@@ -126,11 +171,11 @@ export const canoe: Feature = {
   use: {
     canoe(adventure, player, thing) {
       if (isDown(adventure, player) || ridesIn(adventure).has(player)) return;
-      if (!thing.state.afloat) { adventure.remove(thing); adventure.give(player, { canoe: 1 }); return; }
+      if (!thing.state.afloat) return;
       const river = adventure.land.map.wild?.river, lane = river && laneOf(river);
       if (!lane) return;
-      const { at, off } = onLane(lane, thing.x, thing.z);
-      ridesIn(adventure).set(player, { canoe: thing, from: round(at), off: round(off), x: round(player.x), z: round(player.z), began: adventure.now });
+      const { at, off } = onLane(lane, thing.x, thing.z), riders = [...ridesIn(adventure).values()], berth = berthFor(adventure, riders), from = round(at);
+      ridesIn(adventure).set(player, { canoe: thing, from, off: round(off), x: round(player.x), z: round(player.z), berth: berth ?? 0, fast: speedFor(adventure, riders, berth ?? 0, from), full: berth === null, began: adventure.now });
       adventure.change(thing, { ridden: true });
       tell(adventure);
     },

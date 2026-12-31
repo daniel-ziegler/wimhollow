@@ -1,0 +1,27 @@
+/* The moment after a level-up (level-up.ts). Nothing here takes a click. */
+#level-cloth { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; }
+/* On a phone the bar of the trying page lies over this very spot, and over the button of the shrine, so it goes while either is there. */
+@media (max-width: 700px) { body:has(:is(#level-cloth, #shrine):not([hidden])) #newer { visibility: hidden; } }
+#level-cloth .piece-of { display: grid; justify-items: center; animation: cloth-opens .5s cubic-bezier(.2, 1.35, .5, 1) backwards; }
+#level-cloth h2 { margin: 0 0 -.55rem; z-index: 1; padding: .1rem .8rem .15rem; border: 3px solid #1d1830; border-radius: 1rem; background: #a2f3e0; color: #1d1830; font: 600 1.25rem/1.2 Fredoka, sans-serif; }
+#level-cloth svg { display: block; width: min(13rem, 56vw); height: auto; filter: drop-shadow(0 .3rem 0 rgb(29 24 48 / .38)); }
+#level-cloth p { margin: -.6rem 0 0; z-index: 1; padding: .3rem .95rem .4rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fbf3dc; color: #1d1830; font: 600 1.2rem/1.15 Fredoka, sans-serif; text-align: center; opacity: 0; transition: opacity .25s .55s; }
+#level-cloth .maps { margin-top: -.1rem; }
+#level-cloth .sewn p { opacity: 1; }
+#level-cloth small { display: block; font: 700 .85rem/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
+/* The square is only a faint seam until its pocket comes. */
+#level-cloth .to-come { opacity: .55; }
+#level-cloth .comes-on { transform-box: fill-box; transform-origin: center; transform: scale(0); }
+#level-cloth .sewn .comes-on { transform: none; transition: transform .5s cubic-bezier(.2, 1.7, .4, 1); }
+#level-cloth .lit-edge { fill: none; stroke: #a2f3e0; stroke-width: 7; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
+#level-cloth .sewn .lit-edge { stroke-dashoffset: 0; transition: stroke-dashoffset .8s .3s ease-in-out; }
+@keyframes cloth-opens { from { transform: translateY(2.5rem) scale(.15); opacity: 0; } }
+
+#level-cloth[hidden] { display: none; }
+body.at-garden #level-cloth { visibility: hidden; }
+
+/* In the patchwork, until a patch is on it or the page is closed. */
+.patchwork .new-pocket path { fill: none; stroke: #3fc7b4; stroke-width: 6; stroke-linejoin: round; animation: pocket-shines 1.1s ease-in-out infinite alternate; }
+.patchwork .new-pocket { pointer-events: none; }
+@keyframes pocket-shines { from { stroke-opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #level-cloth .piece-of, .patchwork .new-pocket path { animation: none; } #level-cloth .comes-on, #level-cloth .lit-edge { transition: none !important; } }

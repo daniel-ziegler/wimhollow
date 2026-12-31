@@ -3,12 +3,13 @@
 import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { wrap, type Imp } from './imps';
 import { round } from '../numbers';
+import { dealsAs } from './sources';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second. */
 export const BOW = {
@@ -78,12 +79,14 @@ CASTS.willow_bow = CASTS.ramhorn_bow = (adventure, player, _at, quick, dir, move
   } });
 };
 
+BROKEN.push((adventure, player) => { const state = stateOf(adventure), had = state.later.length; state.later = state.later.filter(l => l.by !== player); return state.later.length < had; });
+
 /** An arrow on its way out meets somebody and stays in them. */
 function strike(adventure: Adventure, a: Arrow, who: Enemy) {
   const n = a.shot.hits.get(who) ?? 0, damage = tenth(a.damage * (n ? a.again : 1)), { move } = a.shot, player = a.by;
   a.hit.add(who); a.shot.hits.set(who, n + 1);
   tell(adventure, { t: 'pierced', by: player.id, x: round(who.x), z: round(who.z), dir: round(a.dir), n: n + 1 });
-  zap(adventure, player, who, a.dir, { damage, stagger: a.push ? WEAPONS.willow_bow.special.stagger : n ? 2 : 5, push: a.push, still: true });
+  dealsAs(a.heavy ? 'ability' : 'swing', () => { wield(adventure, player, who, a.dir, { damage, stagger: a.push ? WEAPONS.willow_bow.special.stagger : n ? 2 : 5, push: a.push, still: true }); });
   a.until = adventure.now + BOW.fades;
   if (a.through) a.through--;
   else if (alive(adventure, who)) { a.state = 'stuck'; a.in = who; tell(adventure, { t: 'stuck', id: a.id, imp: 'kind' in who ? who.id : null, x: round(who.x), z: round(who.z), turn: round('kind' in who ? a.dir - who.facing : a.dir) }); }

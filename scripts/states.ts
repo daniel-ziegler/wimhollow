@@ -1,11 +1,12 @@
 // Styles like `#hud:has(#bag:not([hidden])) #offhand` are easy to write, but with one of them about the whole page, Chrome looks at every element again
 // after each small change anywhere. That made dragging a patch stutter. So the build writes them as a class of the page or of #hud instead,
-// and src/client/ui/states.ts keeps those classes true. Nobody has to think of it: write `body:has(…)` or `#hud:has(…)` as always.
+// and src/client/ui/states.ts keeps those classes true. Nobody has to think of it: write `body:has(…)`, `#hud:has(…)` or `#hud:not(:has(…))` as always, only not as `&:has(…)`
+// inside of one of them. A single one that slips through makes each number that changes in a fight cost the whole interface again (9 ms a picture on a weak computer).
 import type { Plugin } from 'vite';
 
 /** What `body`, `#hud` and the class of the test pages, which is on the body too, may be followed by. */
 const ON: Record<string, 'body' | '#hud'> = { body: 'body', '.trying-feel': 'body', '#hud': '#hud' };
-const START = /(^|[\s,({}>+~])(body|#hud|\.trying-feel)(?=:has\()/g;
+const START = /(^|[\s,({}>+~])(body|#hud|\.trying-feel)(?:#hud|\.[\w-]+)*(?=:(?:has|(?:not|is)\(:has)\()/g;
 export type State = [on: string, name: string, about: string];
 
 const nameOf = (about: string) => { let h = 7; for (const c of about) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `has-${h.toString(36)}`; };
@@ -22,12 +23,19 @@ export function withoutHas(css: string): { css: string; states: State[] } {
   for (let m; (m = START.exec(css));) {
     let at = m.index + m[0].length;
     out += css.slice(from, at);
-    while (css.startsWith(':has(', at)) {
+    /** The class instead of the `:has(` that begins at `at`, which moves on behind it. */
+    const swap = () => {
       const end = closes(css, at + 4), about = css.slice(at + 5, end).trim(), name = nameOf(about);
-      states.push([ON[m[2]!]!, name, about]);
+      states.push([ON[m[2]!]!, name, about]); at = end + 1;
       // The second half never matches. It is there so that the rule weighs exactly as much as it did.
-      out += `:is(.${name}, :is(${about}):not(*))`;
-      at = end + 1;
+      return `:is(.${name}, :is(${about}):not(*))`;
+    };
+    for (let group; (group = /^:(?:has|(?:not|is)\(:has)\(/.exec(css.slice(at, at + 10)));) {
+      if (group[0] === ':has(') { out += swap(); continue; }
+      // `:not(:has(…))` and `:is(:has(…), :has(…))`: each one in it by itself.
+      const end = closes(css, at); out += css.slice(at, at = css.indexOf('(', at) + 1);
+      while (at < end) { if (css.startsWith(':has(', at)) out += swap(); else out += css[at++]; }
+      out += css[at++];
     }
     from = START.lastIndex = at;
   }

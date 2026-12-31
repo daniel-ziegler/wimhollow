@@ -26,7 +26,7 @@ export interface Behind { trees: readonly THREE.Object3D[]; plants: readonly THR
 export type Holes = readonly [THREE.Vector4, THREE.Vector4];
 export const noHoles = (): Holes => [new THREE.Vector4(), new THREE.Vector4()];
 export const copyHoles = (to: Holes, from: Holes) => to.forEach((hole, i) => hole.copy(from[i]!));
-interface Drawn { holes: Holes; /** The lights it was drawn in, the same for all its shares. */ lights: Lit; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Tiles past the picture's edge. */ spare: number }
+interface Drawn { holes: Holes; /** The lights it was drawn in, the same for all its shares. */ lights: Lit; camera: THREE.OrthographicCamera; seconds: number; target: THREE.WebGLRenderTarget; at: THREE.Vector3; tall: number; near: number; wide: number; high: number; /** Of its points, for each of the picture it was drawn for. */ fine: number; /** Tiles past the picture's edge. */ spare: number }
 
 export class Backdrop {
   /** Lie behind everything: one has its colors and hides what is behind trees or below the ground, and one marks where trees are. */
@@ -86,7 +86,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   }
   private empty(): Drawn {
     const target = new THREE.WebGLRenderTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-    return { holes: noHoles(), lights: noLights(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0, spare: SPARE };
+    return { holes: noHoles(), lights: noLights(), camera: new THREE.OrthographicCamera(), seconds: 0, target, at: new THREE.Vector3(1e9, 0, 0), tall: 0, near: 0, wide: 0, high: 0, fine: 1, spare: SPARE };
   }
   /** Makes its shaders ready. They differ a little from those that draw to the page. */
   prepare(shaders: Shaders, samples: readonly THREE.Object3D[], camera: THREE.Camera) { return shaders.whenReady('backdrop', samples, camera, this.stage, this.next.target); }
@@ -100,13 +100,15 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   /** What has to stay out of it until its shaders are there. */
   private late: ReadonlySet<THREE.Object3D> = new Set();
 
-  /** Where in a finished one the picture's corner is now, in its points, or null where it doesn't cover the picture any more. */
+  /** Whether it was drawn for a picture with as many points. */
+  private fits(of: Drawn, wide: number, high: number) { return of.wide === wide && of.high === high && of.fine === this.fine; }
+  /** Where in a finished one the picture's corner is now, in its points, or null where it doesn't cover the picture any more. fine: how many of its points there are for each of the picture. The picture may have become sharper or less sharp since, as long as it shows the same: then the next one is drawn in shares too, and nothing stops for it. */
   private moved(of: Drawn, camera: THREE.OrthographicCamera, wide: number, high: number, tall: number) {
-    if (of.tall !== tall || of.near !== camera.near || of.wide !== wide || of.high !== high) return null;
-    const { step, fine } = this, points = high / tall, spare = Math.ceil(of.spare * points), { width, height } = of.target;
+    if (of.tall !== tall || of.near !== camera.near || !of.high || Math.abs(of.wide / of.high - wide / high) > (this.fits(of, wide, high) ? 0 : 3 / Math.min(of.high, high))) return null;
+    const { step } = this, fine = of.fine * of.high / high, points = of.high / tall, spare = Math.ceil(of.spare * points), { width, height } = of.target;
     step.copy(camera.position).sub(of.at);
     const x = step.dot(this.right) * points, y = step.dot(this.up) * points;
-    return Math.abs(x) <= spare && Math.abs(y) <= spare ? { x: width / 2 + (x - wide / 2) * fine, y: height / 2 + (y - high / 2) * fine, closer: -step.dot(this.away) / (camera.far - camera.near) } : null;
+    return Math.abs(x) <= spare && Math.abs(y) <= spare ? { x: width / 2 + x * of.fine - wide / 2 * fine, y: height / 2 + y * of.fine - high / 2 * fine, fine, closer: -step.dot(this.away) / (camera.far - camera.near) } : null;
   }
 
   /** The graphics chip lost both pictures, so the next one is drawn all at once. */
@@ -139,18 +141,18 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
     if (!this.moved(this.shown, camera, wide, high, tall)) { this.begin(camera, land, time.value, wide, high, tall, 1); draw(); }
     else {
       const opening = land.holes.map((hole, i) => hole.w > 0 && !this.shown.holes[i]!.w), opens = opening.includes(true); // the treetops above you or Wim, which should not wait
-      if (!this.shares.length || opening.some((is, i) => is && !this.next.holes[i]!.w) || (this.trees > 0 && this.arranged !== land.arranged) || !this.moved(this.next, camera, wide, high, tall)) this.begin(camera, land, time.value, wide, high, tall, Math.min(opens ? 3 : MOST_SHARES, Math.max(FEWEST_SHARES, Math.round(TAKES / this.pace))));
+      if (!this.shares.length || opening.some((is, i) => is && !this.next.holes[i]!.w) || (this.trees > 0 && this.arranged !== land.arranged) || !this.fits(this.next, wide, high) || !this.moved(this.next, camera, wide, high, tall)) this.begin(camera, land, time.value, wide, high, tall, Math.min(opens ? 3 : MOST_SHARES, Math.max(FEWEST_SHARES, Math.round(TAKES / this.pace))));
       draw();
     }
     const at = this.moved(this.shown, camera, wide, high, tall)!, u = this.mesh.material.uniforms;
-    if (land.stirred.length) for (const piece of this.pieces(land.stirred, new THREE.Box2(new THREE.Vector2(at.x, at.y), new THREE.Vector2(at.x + wide * this.fine, at.y + high * this.fine)))) {
+    if (land.stirred.length) for (const piece of this.pieces(land.stirred, new THREE.Box2(new THREE.Vector2(at.x, at.y), new THREE.Vector2(at.x + wide * at.fine, at.y + high * at.fine)))) {
       const { target } = this.shown, { min, max } = piece;
       target.scissor.set(min.x, min.y, max.x - min.x, max.y - min.y); target.scissorTest = true;
       this.see(this.shown, piece);
       paint(this.shown, [...land.trees, ...land.plants, ...land.ground].filter(this.shows), true);
       target.scissorTest = false;
     }
-    u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = this.fine;
+    u.uColor!.value = this.shown.target.texture; u.uDepth!.value = this.shown.target.depthTexture; (u.uFrom!.value as THREE.Vector2).set(at.x, at.y); u.uCloser!.value = at.closer; u.uFine!.value = at.fine;
     this.follow(camera, tall / high, wide, high);
     land.left(this.shown.holes);
   }
@@ -195,7 +197,7 @@ void main() { vec2 at = gl_FragCoord.xy*uFine + uFrom; ivec2 n = ivec2(at), by =
   private begin(camera: THREE.OrthographicCamera, { trees, plants, ground, arranged, holes }: Behind, seconds: number, wide: number, high: number, tall: number, parts: number) {
     const { next } = this, points = high / tall * this.fine, spare = Math.ceil(this.spare * points) + 1, w = Math.ceil(wide * this.fine) + spare * 2, h = Math.ceil(high * this.fine) + spare * 2;
     if (next.target.width !== w || next.target.height !== h) next.target.setSize(w, h);
-    Object.assign(next, { tall, near: camera.near, wide, high, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
+    Object.assign(next, { tall, near: camera.near, wide, high, fine: this.fine, spare: this.spare }); next.at.copy(camera.position); copyHoles(next.holes, holes); keepLights(next.lights); next.seconds = seconds;
     // Its points always lie on the same places of the land, or edges would shiver with each new one while you walk.
     for (const way of [this.right, this.up]) { const at = next.at.dot(way) * points; next.at.addScaledVector(way, (Math.round(at) - at) / points); }
     next.camera.copy(camera, false); next.camera.position.copy(next.at); next.camera.updateMatrixWorld();

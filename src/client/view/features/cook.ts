@@ -17,7 +17,7 @@ import type { FeatureView, Near, Scene } from './scene';
 const COMES = 45, MAKES_MS = 4;
 /** It looks down the screen. */
 const SIN = 0.6691, COS = 0.7431, FACING = Math.atan2(SIN, COS), REACH = 4;
-/** How far the smell reaches, in tiles, and how many puffs of it there are. */
+/** How much of the smell is drawn, in tiles, how far away people smell it, and how many puffs of it there are. */
 const SMELL = { long: 11, from: 3.5, far: 40, puffs: 18, grows: 0.22 } as const;
 /** As in features/cooking.ts: flames are drawn half a tile closer than they are, and this puts them back. */
 const AWAY = { x: 0.5125, y: 0.643, z: 0.569 }, BEHIND = 0.53;
@@ -50,8 +50,12 @@ class CookScene implements Scene {
       }
       const since = smellSince(game);
       if (since !== null && away > SMELL.from && smellsSoup(game, hasWonHere(game))) {
-        const way = { x: (me.x - pot.x) / away, z: (me.z - pot.z) / away }, long = Math.min(SMELL.long, away - 1.5), there = (performance.now() - since) / 1000 * SMELL.grows;
-        for (let i = 0; i < SMELL.puffs; i++) { const t = (s * 0.09 + i / SMELL.puffs) % 1, off = Math.sin(t * 9 - s * 1.1) * 0.55 * t; if (t < there) smell.push(put(pot.x + way.x * long * t - way.z * off, y + 1.15 + 0.5 * Math.sin(t * 3) + 0.12 * Math.sin(t * 14 + s * 2), pot.z + way.z * long * t + way.x * off, 0.075 * Math.sin(Math.PI * t) ** 0.6)); }
+        // It drifts along the whole way from the pot, and only its last part, which ends beside you, is drawn. So it leads there from far away too.
+        const way = { x: (me.x - pot.x) / away, z: (me.z - pot.z) / away }, end = away - 1.5, long = Math.min(SMELL.long, end), from = end - long, there = (performance.now() - since) / 1000 * SMELL.grows, apart = SMELL.long / SMELL.puffs, moved = s % apart;
+        for (let i = Math.ceil((from - moved) / apart); i * apart + moved < end; i++) {
+          const d = i * apart + moved, t = (d - from) / long, off = Math.sin(d * 0.82 - s * 1.1) * 0.05 * Math.min(d, SMELL.long);
+          if (t < there) smell.push(put(pot.x + way.x * d - way.z * off, y + 1.3 + 0.35 * Math.sin(d * 0.27) + 0.12 * Math.sin(d * 1.27 + s * 2), pot.z + way.z * d + way.x * off, 0.095 * Math.sin(Math.PI * t) ** 0.6));
+        }
       }
     }
     if (this.field) { this.field.mesh.visible = shows; this.field.update(Math.min(0.05, elapsedMs / 1000)); this.field.settle(); }

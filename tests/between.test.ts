@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, unpack, waitWith, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, DAISY, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -124,11 +124,14 @@ it('a patch without the light or wind it needs stops, and a Sun Button takes Eff
   expect(cores.weapon!.efficacy).toBeLessThan(1); expect(cores.boots!.efficacy).toBe(1);
 });
 
-it('beads that lay in pockets stay where they are, and those pockets wait for a new place', () => {
+it('beads that lay in pockets stay where they are, and those pockets go somewhere else', () => {
   const old = { spaces: [[3, 4], [3, 5], [4, 3], [5, 3], [6, 3], [2, 2]], pieces: [['moonsliver', 0, 0, 1], ['yellow_pendant', 3, 3, 0], ['leather_boots', 5, 5, 1], ['glass_bead', 3, 4, 0], ['firecracker', 3, 5, 0], ['bead_string', 4, 3, 0]] };
   const bag = { moonsliver: 1, yellow_pendant: 1, leather_boots: 1, glass_bead: 1, firecracker: 1, bead_string: 1 }, board = unpack(old)!, now = settle(board, bag, wornOn(board), 11);
   expect(pack(now).pieces.map(String).sort()).toEqual(old.pieces.map(String).sort());
   expect(now.spaces).toEqual([[3, 5], [2, 2]]);
+  const all = withAllPockets(now, 6);
+  expect(all.pieces).toEqual(now.pieces); expect(all.spaces.slice(0, 2)).toEqual(now.spaces); expect(all.spaces.length).toBe(6);
+  expect(settle(all, bag, wornOn(all), 6)).toEqual(all);
   expect(pack(settle(now, bag, wornOn(now), 11))).toEqual(pack(now));
 });
 
@@ -165,11 +168,13 @@ it('every whole board to try has room for its pieces, and all of its patches wor
   SPIRIT.on = true;
   try {
     for (const id of SEWN_IDS) {
-      const board = sewnBoard(id), { arrows, areas, chains: links, cools, guards, healths, tags } = work(board);
+      const laid = sewnBoard(id);
+      // Its sword is of rose quartz, which no board says by itself.
+      const board = id === 'rose_four' ? { ...laid, pieces: laid.pieces.map(p => (wornIn(p.item) === 'weapon' ? { ...p, rose: true as const } : p)) } : laid, { arrows, areas, chains: links, cools, guards, clings, healths, tags } = work(board);
       expect(liesWell(board), id).toBe(true);
       expect(boardOfFeel(sewnFeel(id)), id).not.toBeNull();
       // On this one people connect the patches themselves.
-      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
+      if (id !== 'lines') board.pieces.forEach((p, n) => { if (!wornIn(p.item)) expect(links.some(l => l.from === n) || arrows.some(a => a.from === n && a.state === 'on' && !a.back) || areas.some(a => a.from === n) || (p.item === 'pocket_watch' && cools > 0) || healths.has(n) || (p.item === 'rainbow_ribbon' && tags.fire.from.includes(n)) || (p.item === 'bluebell' && guards > 0) || (p.item === 'burdock' && clings > 0) || !!pieceOf(p.item)!.bends || !!pieceOf(p.item)!.conducts, `${id}: ${p.item}`).toBe(true); });
     }
   } finally { SPIRIT.on = false; }
 });
@@ -213,11 +218,11 @@ it('bonuses of eight tags do their part in a fight, and stop once it is over', (
     lay(adventure, you, board);
     const { tags } = buildOf(adventure, you), foes = [0, 1].map(i => spawnFoe(adventure, 'cub', you.x + i - 0.5, you.z + 1.2)!), lost = [0, 0];
     expect(Math.max(tags.fire.count, tags.lightning.count, tags.life.count), id).toBe(8);
-    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + 1.2 }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
+    const run = (ms: number, hits: boolean) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; foes.forEach((foe, i) => { Object.assign(foe, { hp: 1e6, state: 'hurt', x: you.x + i - 0.5, z: you.z + (hits ? 1.2 : 40) }); }); if (hits && t % 200 === 0) adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } }); world.step(STEP_MS); adventure.step(); foes.forEach((foe, i) => { lost[i]! += 1e6 - foe.hp; }); } };
     run(6000, true);
     const [a, b] = lost; if (process.env.SHOW) console.log(id, a, b);
     expect(a! > 60 && b! > 60, `${id}: ${a}, ${b}`).toBe(true);
-    // Long after the last hit nothing goes on.
+    // Long after they are gone nothing goes on.
     run(6000, false); const quiet = lost.join(); run(6000, false);
     expect(lost.join(), id).toBe(quiet);
   }
@@ -319,4 +324,41 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   // With the newer gear bows need no quiver.
   SPIRIT.on = true;
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
+});
+
+it('Daisy Chains never set off each other, keep their rest, and leave every cooldown its shortest', () => {
+  SPIRIT.on = true;
+  try {
+    // Two in a circle, and one that hears only another one.
+    expect(work(boardWith([['daisy_chain', 3, 3, 0], ['daisy_chain', 4, 3, 2]])).daisies).toEqual([]);
+    expect(work(boardWith([['moonsliver', 4, 0, 0], ['lucky_penny', 3, 1, 0], ['daisy_chain', 3, 2, 1], ['daisy_chain', 3, 3, 1], ['leather_boots', 3, 4, 0]])).daisies).toEqual([]);
+
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    /** A minute of pressing everything as fast as it goes. Every hit is critical. */
+    const minute = (board: 'daisies' | 'daisies_none') => {
+      let now = 1e12; const went = new Map<number, number[]>(), dashes: number[] = [], shifts: number[] = [];
+      const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
+        now: () => now, random: () => 0, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} },
+        tell: message => { const { chain } = (message.t === 'news' && message.feature === 'between' ? message.news : {}) as { chain?: { from: number; ms?: number } }; if (chain?.ms) went.set(chain.from, [...(went.get(chain.from) ?? []), now]); },
+      }, true, true);
+      const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+      prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); lay(adventure, you, sewnBoard(board));
+      USED.push((_, player, slot) => { if (player === you && slot === 'boots') dashes.push(now); if (player === you && slot === 'pendant') shifts.push(now); });
+      const cub = spawnFoe(adventure, 'cub', you.x, you.z + 1)!; let seq = 0, side = 1;
+      for (let t = 0; t < 60_000; t += STEP_MS) {
+        now += STEP_MS; Object.assign(cub, { hp: 1e6, state: 'hurt', x: you.x, z: you.z + 1 });
+        adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } });
+        adventure.receive(you, { t: 'ask', feature: 'abilities', ask: { press: 'pendant', dir: 0 } });
+        if (you.charge >= 1) { side = -side; for (let dash = 1; dash <= 12; dash++) world.receive(you, ++seq, [{ dx: side, dz: 0, dash }]); }
+        world.step(STEP_MS); adventure.step();
+      }
+      const mean = (all: readonly number[]) => (all.at(-1)! - all[0]!) / (all.length - 1), least = (all: readonly number[]) => Math.min(...all.slice(1).map((t, i) => t - all[i]!));
+      return { went, dash: mean(dashes), shortest: least(dashes), shift: mean(shifts), quickest: least(shifts) };
+    };
+    const without = minute('daisies_none'), chained = minute('daisies');
+    expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
+    for (const times of chained.went.values()) for (const [i, t] of times.slice(1).entries()) expect(t - times[i]!).toBeGreaterThanOrEqual(DAISY.every);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(1000);
+    expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
+  } finally { SPIRIT.on = false; }
 });

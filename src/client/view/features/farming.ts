@@ -15,6 +15,7 @@ import { between, CARRY } from '../people';
 import { DOWN_ROW, hasCorner, homeOf, isTrinket, type HomeId } from '../../../rules/planters';
 import { framedPlanter, goldenWreath, starlit } from '../planter-kinds';
 import { earth, inShade, planterBox, plotCorner, rowPart, shadeCover, SOIL } from '../planter';
+import { pullsOf } from '../../pulls';
 import { rattleOf } from '../rattle';
 import { bare, part } from '../shapes';
 import { Bits } from './bits';
@@ -54,13 +55,15 @@ const SPORES = [0xf4ecff, 0xcfd8f8, 0xe9dcc4];
 const STARDUST = [0xffe27a, 0xfff6cf, 0xffb84a];
 /** The things that crops grow in, and those that grow wild. */
 const FIELDS = ['planter', ...WILD_KINDS] as const;
+/** How much larger a farmer's giant plants are drawn. */
+const HUGE = 1.55;
 const DROPS = 9, FALL_MS = 420, POUR_MS = 1100;
 
 /** Which square of which planter this is, or the one so many further along its row. */
 const squareOf = ({ id, state }: Thing, further = 0) => (state.long ? `${state.bed}/${Number(state.nth) + further}` : `${id}`);
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle);
+  const group = new THREE.Group(), rattle = rattleOf(game), plants = growing<CropId>(group, rattle, pullsOf(game), who => game.people.get(who)?.shown);
   const soils = new Map([false, true].flatMap(wet => [false, true].flatMap(whole => [false, true].map(dim => { const soil = earth(wet, whole), batch = new Batch(dim ? inShade(soil) : soil); group.add(batch.group); return [`${wet}/${whole}/${dim}`, batch]; }))));
   const drops = new Batch(bare(part(new THREE.SphereGeometry(0.035, 7, 6).scale(1, 1.7, 1), 0xa8e4ee)), true);
   /** When each planter's soil dries, and when someone poured. */
@@ -69,6 +72,8 @@ function live(game: Game): Scene {
   let lit = new Set<number>();
   /** What was ripe in the last picture, and when a sickle cut something, which has leaves of its own. */
   let ripe = new Set<number>();
+  /** The wild plants of the last picture, which are gone for good once somebody picks them. */
+  let wilds = new Map<number, Thing>();
   const reaped = new Map<number, number>(), grew = new Map<number, CropId>();
   /** Who has the Lily Pail, everyone's water, and who scoops some up right now. */
   const lilies = new Set<number>(), sharps = new Map<number, SickleId | null>(), chains = chainWater(game);
@@ -102,10 +107,10 @@ function live(game: Game): Scene {
     ripples.place(rings);
   }
   /** Leaves fly up from everything that was cut, away from whoever did it. */
-  function fall({ cut, reaps }: ReapNews, x: number, z: number) {
+  function fall({ cut, reaps }: ReapNews, x: number, z: number, stood?: Map<number, Thing>) {
     const glint = GLINTS[reaps];
     for (const id of cut) {
-      const plant = game.land.things.get(id);
+      const plant = game.land.things.get(id) ?? stood?.get(id); // wild ones are gone by now
       if (!plant) continue;
       const y = aboveYou(plant.x, plant.z) + SOIL, way = Math.atan2(plant.x - x, plant.z - z);
       bits.throw('leaf', 9, plant.x, plant.z, way, 1.6, 1.5, CUT_LEAVES, y + 0.25, 0.2);
@@ -132,7 +137,7 @@ function live(game: Game): Scene {
       person.pose = poseOf(LOW.map((_, i) => mix(mix(mix(0, WOUND[i]!, drawn), LOW[i]!, through), 0, rests)) as unknown as Stance, between(between(between(CARRY, SWEEP[0], drawn), SWEEP[1], through), CARRY, rests), facing + wrap * drawn * (1 - rests));
       if (s.done || ms < THROUGH) continue;
       s.done = true;
-      fall(s, x, z);
+      fall(s, x, z, s.stood);
     }
     bits.frame(Math.min(0.1, (now - before) / 1000)); before = now;
   }
@@ -140,6 +145,7 @@ function live(game: Game): Scene {
     group,
     news(news) {
       if (isChoose(news)) return;
+      if (typeof news === 'object' && news && 'starred' in news) { const t = game.land.things.get(Number(news.starred)); if (t) bits.throw('spore', 26, t.x, t.z, 0, Math.PI, 2.4, STARDUST, aboveYou(t.x, t.z) + SOIL + 0.7, 0.35); return; }
       if (isSharp(news)) { sharps.set(news.who, news.sharp); return; }
       if (isReap(news)) {
         for (const id of news.cut) reaped.set(id, performance.now());
@@ -154,16 +160,18 @@ function live(game: Game): Scene {
       if (fills && person) scoops.set(who, { at: performance.now(), ...toWater(game, person.shown), had: water.get(who) ?? 0 });
       water.set(who, now);
     },
-    welcome() { lit.clear(); ripe.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
+    welcome() { lit.clear(); ripe.clear(); wilds.clear(); reaped.clear(); chains.welcome(); lilies.clear(); sharps.clear(); water.clear(); scoops.clear(); cuts.clear(); plants.welcome(); wets = new Map(); poured = new Map(); arrived = true; },
     frame(now) {
       const lists = new Map<string, THREE.Matrix4[]>([...soils.keys()].map(key => [key, []])), here: Growing<CropId>[] = [], falling: THREE.Matrix4[] = [], clock = Date.now(), still = new Map<number, number>(), covered = new Map<string, { at: THREE.Matrix4[]; ids: number[] }>(), cloths = new Map<string, Thing>(), golden: THREE.Matrix4[] = [], shining: THREE.Matrix4[] = [];
       chains.frame(now, falling);
       const ripeNow = new Set<number>(), stood = new Map([...cuts.values()].filter(s => !s.done).flatMap(s => [...s.stood]));
       for (const person of game.people.values()) person.sharp = sharps.get(person.id) ?? null;
+      const wildNow = new Map<number, Thing>();
       for (const kind of FIELDS) for (const real of game.land.ofKind(kind)) {
         const thing = stood.get(real.id) ?? real, wild = wildCrop(thing);
         if (wild ? !real.state.gone : isRipe(real)) { ripeNow.add(real.id); grew.set(real.id, wild ?? cropOf(real)!); }
         else if (ripe.has(real.id)) plucked(real, grew.get(real.id)!, now);
+        if (wild && !real.state.gone) wildNow.set(real.id, real);
         if (wild) here.push({ id: thing.id, crop: wild, stage: !thing.state.gone ? RIPE : wild === 'moonmorel' ? RIPE - 2 : RIPE - 1, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z });
         if (thing.kind !== 'planter') continue;
         const { id, x, z, state } = thing, y = aboveYou(x, z), crop = cropOf(thing), wet = Number(state.wet);
@@ -179,13 +187,20 @@ function live(game: Game): Scene {
         const since = now - (poured.get(id) ?? -Infinity);
         // It turns dark when the first drops are down.
         lists.get(`${isWet(thing, clock) && since > FALL_MS}/${!state.bed}/${dim}`)!.push(rattle.apply(new THREE.Matrix4().makeTranslation(x, y, z), id, 'stiff'));
-        if (crop) here.push({ id, crop, stage: Number(state.stage), x, y: y + SOIL - 0.03, z, dim });
+        if (crop) here.push({ id, crop, stage: Number(state.stage), x, y: y + SOIL - 0.03, z, dim, big: state.giant ? HUGE : 1 });
         // What a rain chain gives comes from its bowl, see rain-chain.ts.
         if (since < POUR_MS + FALL_MS && !chains.pours(Number(state.bed), now)) for (let i = 0; i < DROPS * 2; i++) {
           const t = (since - i / (DROPS * 2) * POUR_MS) / FALL_MS, a = i * 2.4 + id, r = 0.38 * Math.sqrt((i * 0.618) % 1);
           if (t > 0 && t < 1) falling.push(new THREE.Matrix4().makeTranslation(x + Math.sin(a) * r, y + SOIL + 1.15 * (1 - t * t), z + Math.cos(a) * r));
         }
       }
+      for (const [id, thing] of wilds) {
+        if (game.land.things.has(id)) continue;
+        // It stands until the sickle is through.
+        if (stood.has(id)) { here.push({ id, crop: wildCrop(thing)!, stage: RIPE, x: thing.x, y: aboveYou(thing.x, thing.z), z: thing.z }); wildNow.set(id, thing); }
+        else if (Math.hypot(thing.x - game.position.x, thing.z - game.position.z) < CLOSE) plucked(thing, wildCrop(thing)!, now);
+      }
+      wilds = wildNow;
       wets = still; ripe = ripeNow; arrived = false; lit = new Set();
       for (const t of game.land.ofKind('planter')) if ((stood.get(t.id) ?? t).state.lit) lit.add(t.id);
       wreaths.place(golden); lights.place(shining);

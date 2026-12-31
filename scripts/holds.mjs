@@ -1,14 +1,15 @@
 // "npm run holds" checks that a button that is held goes on by itself: it holds the left or the right button in the combat field, interrupts that in every way there is, and looks how soon the next attack comes.
+// It also stops each weapon on its way between the back and the hand, where none may stay.
 // It plays the built game, so run "npm run build" first.
 import { serveBuilt } from './built.mjs';
 import { film } from './film.mjs';
 
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const url = take('url'), only = take('only')?.split(','), log = given.includes('--log');
-const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'silver_shield'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
+const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'silver_shield', 'nightglass_halberd'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
 /** How long after an interruption the next attack may begin at most, in milliseconds. A few pictures, because everything goes by those. */
 const SOON = 90;
-/** The Silver Shield flies at the end of its combo and has to be back first. */
+/** The two pairs of the Silver Shield have a long pause between them. */
 const AWAY = 900;
 
 const server = url ? null : await serveBuilt(), base = url ?? server.url;
@@ -17,9 +18,9 @@ const says = (name, wrong) => { if (wrong) { bad++; process.exitCode = 1; } if (
 
 async function open(weapon, touch = false) {
   const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`, { warm: 10, size: { width: 900, height: 640 } }), { page, tick } = it;
-  // Every swing that begins, every hit, and whether a beam, a charge or a shield is on, by the clock of the page.
+  // Every swing that begins, every hit, and whether a beam or a charge is on, and whether the shield is away, by the clock of the page.
   await page.evaluate(() => {
-    const { fight, dash } = window.feelWatch, seen = window.seen = { swings: [], hits: [], over: 0, now: 0, beam: false, charging: false, up: false, away: false }, me = fight.game.you;
+    const { fight, dash } = window.feelWatch, seen = window.seen = { swings: [], hits: [], over: 0, now: 0, beam: false, charging: false, away: false }, me = fight.game.you;
     let last = null, was = false;
     const look = () => {
       const swing = fight.swings.get(me) ?? null, now = performance.now();
@@ -27,7 +28,7 @@ async function open(weapon, touch = false) {
       for (const harm of fight.harmed) if (harm.by === me) seen.hits.push(now);
       if (was && !dash.active) seen.over = now;
       was = dash.active;
-      Object.assign(seen, { now, beam: !!fight.beam, charging: fight.charging.has(me), up: fight.isUp(me), away: fight.isAway(me) });
+      Object.assign(seen, { now, beam: !!fight.beam, charging: fight.charging.has(me), away: fight.isAway(me) });
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -57,7 +58,7 @@ const LEFT = {
   menu: async ({ page, tick }) => { await page.keyboard.press('Escape'); await tick(400); await page.keyboard.press('Escape'); },
 };
 /** Weapons whose right button does something for as long as it is held. */
-const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer', 'willow_bow', 'acorn_shield', 'silver_shield'];
+const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer', 'willow_bow'];
 
 const cases = [];
 for (const weapon of ALL) for (const [name, does] of Object.entries(LEFT)) if (['dash', 'right click'].includes(name) || FEW.includes(weapon)) cases.push([weapon, `${weapon}, left held, ${name}`, async it => {
@@ -84,7 +85,7 @@ for (const weapon of FEW) cases.push([weapon, `${weapon}, finger held, dash`, as
   return wrong ?? ((await seen()).swings.some(s => s.at > later) ? 'it went on after the finger was up' : null);
 }, true]);
 for (const weapon of RIGHT) for (const by of ['dash', 'map']) cases.push([weapon, `${weapon}, right held, ${by}`, async ({ page, tick, seen }) => {
-  const shield = weapon.endsWith('shield'), on = async () => { const now = await seen(); return shield ? now.up : now.charging; };
+  const on = async () => (await seen()).charging;
   await page.mouse.down({ button: 'right' }); await tick(500);
   if (!await on()) return 'it never began';
   if (by === 'dash') { await page.keyboard.press('Space'); await tick(300); } else {
@@ -93,11 +94,25 @@ for (const weapon of RIGHT) for (const by of ['dash', 'map']) cases.push([weapon
   if (!await on()) return 'it did not go on';
   await tick(500); const { now } = await seen(); await page.mouse.up({ button: 'right' }); await tick(400);
   if (await on()) return 'it stayed on after letting go';
-  return shield || (await seen()).swings.some(s => s.at >= now) ? null : 'letting go did nothing';
+  return (await seen()).swings.some(s => s.at >= now) ? null : 'letting go did nothing';
 }]);
 cases.push(['storm_staff', 'storm_staff, right let go behind the map', async ({ page, tick, seen }) => {
   await page.mouse.down({ button: 'right' }); await tick(500); await page.keyboard.press('m'); await tick(100); const { now } = await seen(); await page.mouse.up({ button: 'right' }); await tick(200); await page.keyboard.press('m'); await tick(600);
   const { swings, charging } = await seen(); return charging || swings.some(s => s.at > now) ? 'it went off half charged' : null;
+}]);
+
+// Whatever stops a weapon on its way between the back and the hand, it never stays halfway over the shoulder.
+for (const weapon of ALL) cases.push([weapon, `${weapon}, stopped halfway to the hand or the back`, async ({ page, tick }) => {
+  const drawn = () => page.evaluate(() => { const { game } = window.feelWatch.fight; return game.people.get(game.you).drawn; }), wrong = async why => { const much = await drawn(); return much > 0 && much < 1 ? `${why} left it at ${much.toFixed(2)}` : null; };
+  await page.evaluate(() => window.feelWatch.fight.game.send({ t: 'ask', feature: 'testing', ask: { give: 'branch' } })); await tick(300);
+  // They take something from the bar in hand, and begin and break off an attack.
+  await page.keyboard.press('1'); await tick(1000); if (await drawn()) return 'it did not go on the back for what they took in hand';
+  await page.mouse.down(); await tick(50); await page.mouse.up(); await page.keyboard.press('Space'); await tick(1200);
+  const cut = await wrong('a dash'); if (cut) return cut;
+  // They put it away again before the weapon is on the back.
+  await tick(4000); await page.mouse.down(); await tick(300); await page.mouse.up(); await tick(1000); if (await drawn() < 1) return weapon.endsWith('bow') ? null : 'it was not in the hand after an attack';
+  await page.keyboard.press('1'); await tick(200); if (!await wrong('')) return 'it was not on its way to the back'; await page.keyboard.press('1'); await tick(600);
+  return wrong('what they put back in the bar');
 }]);
 
 const queue = cases.filter(([weapon]) => !only || only.includes(weapon)), many = queue.length;

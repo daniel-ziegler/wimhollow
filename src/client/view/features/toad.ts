@@ -1,7 +1,8 @@
 // The Wartlock's fight: where its claw will land, its fireballs, and what flies around when something is hit.
 import * as THREE from 'three';
-import { actName, isTucked, TOAD, type ToadNews } from '../../../rules/features/toad';
-import { fightOf } from '../../fight';
+import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
+import { actName, GREAT, HUNT, isTucked, LOB, TOAD, type ToadNews } from '../../../rules/features/toad';
+import { fightOf, type WartlockSound } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch } from '../ink';
@@ -10,6 +11,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
+import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -27,9 +29,13 @@ interface Ball { x: number; y: number; z: number; way: number; age: number; /** 
 interface Burn { x: number; z: number; age: number; lasts: number; radius: number; ground: BurntGround; /** Where it eats into the ground, and most flames stand. */ spots: ReturnType<typeof burnSpots> }
 /** How much bigger its fireballs are than the ones that people throw, and those of the rain. */
 const BIG = 2, SMALL = 1.5, STAFF = 0.72;
+/** Its rain grows out of the glow on its staff: a ball swells at the tip for the share `rests` of its way, is as big as it gets at `grown`, and is thrown over by then. */
+const SPROUT = { rests: 0.2, grown: 0.55 };
+/** The great fire pours out of its staff all at once, `falls` seconds before it bursts, over its whole circle: so many balls on each ring, this far out. */
+const POUR = { falls: 0.6, rings: [[1, 0], [5, 0.42], [10, 0.82]] } as const;
 /** The ring that a smash sends out along the ground. */
 interface Shock { x: number; z: number; radius: number; marks: ReturnType<typeof landMark>[] }
-interface Drop { x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: ReturnType<typeof landMark>[]; flat: FlatBall }
+interface Drop { /** How big it gets, and whether it is only a part of the great fire, which burns nothing by itself. */ size: number; over: boolean; x: number; y: number; z: number; from: { x: number; y: number; z: number }; to: [number, number]; age: number; marks: ReturnType<typeof landMark>[]; flat: FlatBall; /** How far it reaches, how long the ground burns, and how full its circle was already when it was thrown. */ radius: number; burns: number; from0: number }
 /** How high it flies. */
 const FLIES = 0.8;
 /** The legs, in the order they come down. */
@@ -67,6 +73,29 @@ function live(game: Game): Scene {
   let smash: { x: number; z: number; marks: ReturnType<typeof landMark>[] } | null = null;
   const endSmash = () => { if (smash) lift(smash.marks); smash = null; };
   const lift = (marks: ReturnType<typeof landMark>[]) => { for (const m of marks) { group.remove(m); m.material.dispose(); } };
+  // What it does to groups: circles that follow everybody, a great fire over it with the ring that it will reach, and the lane that it will run along.
+  let circles: ReturnType<typeof landMark>[] = [], great: { marks: ReturnType<typeof landMark>[]; poured: boolean } | null = null;
+  const lane = stripMesh(); lane.renderOrder = -3; group.add(lane);
+  const endGreat = () => { if (great) lift(great.marks); great = null; };
+  const forGroup = (act: string, age: number, seconds: number) => {
+    const at = news!.circles ?? [], since = (news!.since ?? 0) + Math.min(0.3, (performance.now() - heard) / 1000);
+    while (circles.length < at.length) { const [x, z] = at[circles.length]!; circles.push(...mark('scorch', x, z, LOB.radius)); }
+    // Those that were thrown went over to their fireballs already, so what is left here has nobody any more.
+    if (!at.length) { if (!news!.circles) { lift(circles); circles = []; } }
+    circles.forEach((m, i) => { const to = at[i]; if (!to) return; const share = 1 - Math.exp(-seconds * 20); m.position.x += (to[0] - m.position.x) * share; m.position.z += (to[1] - m.position.z) * share; fillMark(m, since / (LOB.throws + LOB.falls), Math.min(1, since / 0.2), since); });
+    if (act === 'great' && age < GREAT.lands + (great ? 0.15 : -0.2)) {
+      if (!great) great = { marks: mark('scorch', news!.x, news!.z, GREAT.radius), poured: false };
+      if (!great.poured && age >= GREAT.lands - POUR.falls) {
+        great.poured = true;
+        const { x, z } = news!;
+        for (const [many, out] of POUR.rings) for (let i = 0; i < many; i++) { const a = (i / many) * 6.283 + out * 2; pour(x + Math.sin(a) * out * GREAT.radius, z + Math.cos(a) * out * GREAT.radius, { size: BIG, over: true }); }
+      }
+      for (const m of great.marks) fillMark(m, age / GREAT.lands, Math.min(1, age / 0.3), age);
+    } else endGreat();
+    lane.visible = act === 'hunt' && age < HUNT.aims + 0.15;
+    if (lane.visible) { lane.position.set(at0().x, 0.03, at0().z); lane.rotation.y = at0().facing; stretch(lane, HUNT.long, HUNT.wide, age / HUNT.aims, Math.min(1, age / 0.15), { look: 'charge', age }); }
+  };
+  const at0 = () => at;
   // The ball that grows on its staff, and the ground around you that it aims at. Both are handed on to the ball that flies.
   let growing: FlatBall | null = null, aimed: ReturnType<typeof landMark>[] = [], spent = false;
   const tipWas = new THREE.Vector3(), tipWay = new THREE.Vector3(), spotOf = new THREE.Vector3();
@@ -108,6 +137,12 @@ function live(game: Game): Scene {
     spent = !aimed.length;
   };
   const dropBall = (id: number) => { lift(balls.get(id)?.marks ?? []); douse(balls.get(id)?.flat); balls.delete(id); };
+  /** One ball of its rain begins as a spark in the glow of its staff. */
+  const pour = (x: number, z: number, { size, over = false, marks = [], radius = 0, burns = 0, from0 = 0 }: { size: number; over?: boolean; marks?: ReturnType<typeof landMark>[]; radius?: number; burns?: number; from0?: number }) => {
+    if (toad) toad.flameAt(staffAt); else staffAt.set(x, 3, z);
+    const from = { x: staffAt.x, y: staffAt.y, z: staffAt.z };
+    drops.push({ ...from, from, to: [x, z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, 0.1), marks, radius, burns, from0, size, over });
+  };
   const dropRain = () => { for (const d of drops) { lift(d.marks); douse(d.flat); } drops.length = 0; };
   const quench = ({ ground }: Burn) => { group.remove(ground); ground.material.dispose(); };
   /** The small fires of the rain, which count down so that they never share a number with a big one. */
@@ -138,11 +173,11 @@ function live(game: Game): Scene {
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
-    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true);
+    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true, m.from ?? 'swing');
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
+    toad?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by), moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
     const mine = m.by === game.you;
     // A fireball brings its own sparks.
     if (hitLook.now === 'star') { burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1); if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
@@ -160,7 +195,9 @@ function live(game: Game): Scene {
   const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
   /** The last of its acts that was shown, and whether it has burst out of its shell. */
   let shown = '', mumbled = 0, burstOut = false;
-  const leave = () => { charge(null, false, 0); nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
+  /** What it does, for the ear. Several of the same at once make one sound. */
+  const heardAt = new Map<string, number>(), sounds = (sound: WartlockSound, x: number, z: number) => { const now = performance.now(); if (now - (heardAt.get(sound) ?? -1e9) < 70) return; heardAt.set(sound, now); fight.note({ t: 'wartlock', sound, x, z }); };
+  const leave = () => { charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
 
@@ -176,19 +213,27 @@ function live(game: Game): Scene {
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
-        case 'ball': launch(m); break;
-        case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
+        case 'ball': launch(m); sounds('throws', m.x, m.z); break;
+        case 'burst': sounds('bursts', m.x, m.z); splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
         case 'drop': {
-          const from = toad ? { ...toad.flameAt(staffAt) } : { x: m.x, y: 3, z: m.z }, r = TOAD.rain.radius;
-          drops.push({ x: from.x, y: from.y, z: from.z, from: { x: from.x, y: from.y, z: from.z }, to: [m.x, m.z], age: 0, flat: throwOne(from.x, from.y, from.z, 0, SMALL), marks: mark('scorch', m.x, m.z, r) });
+          const r = m.r ?? TOAD.rain.radius;
+          // One for everyone takes over the circle that followed its person.
+          const own = m.r ? circles.map((c, i) => ({ i, off: Math.hypot(c.position.x - m.x, c.position.z - m.z) })).sort((a, b) => a.off - b.off)[0] : undefined, took = own ? circles.splice(own.i, 1) : null;
+          for (const c of took ?? []) { c.position.x = m.x; c.position.z = m.z; }
+          sounds('pours', at.x, at.z); pour(m.x, m.z, { size: m.r ? BIG : SMALL, marks: took ?? mark('scorch', m.x, m.z, r), radius: r, burns: m.burns ?? TOAD.rain.burns, from0: took ? LOB.throws / (LOB.throws + LOB.falls) : 0 });
           break;
         }
+        case 'calm': for (const d of drops) fire.wink(d, 0.8); dropRain(); break;
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
+        case 'quenched': sounds('quenched', m.x, m.z); endGreat(); for (const d of drops) fire.wink(d, 0.8); dropRain(); burst('dust', m.x, 2.6, m.z, 26, 3, 2.2); burst('ember', m.x, 2.8, m.z, 22, 4, 1.5); gust(m.x, m.z, 3.4); break;
         case 'land':
+          if (actName(m.act) === 'great') { sounds('great', m.x, m.z); endGreat(); fire.splash(m.x, m.z, GREAT.radius); fire.wink({ x: m.x, y: 1, z: m.z }, 5); burst('ember', m.x, 0.6, m.z, 60, 9, 2); burst('dust', m.x, 0.2, m.z, 40, 8, 2.4); gust(m.x, m.z, GREAT.radius, 450); thump = 0; break; }
+          sounds(actName(m.act) === 'smash' ? 'smash' : 'claw', m.x, m.z);
           if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius) }); }
+          else if (actName(m.act) === 'swing') { air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: CHASE.arc, far: SWINGS.wartlock.reach, deep: 0.55, back: toad?.swungBack ?? false, tint: tintOfBody('wartlock', 'fire') }, performance.now()); const tip = { x: m.x + Math.sin(at.facing) * 2.4, z: m.z + Math.cos(at.facing) * 2.4 }; burst('dust', tip.x, 0.15, tip.z, 7, 2.6, 1.2); }
           else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, back: !(news !== null && actName(news.act) === 'double' && news.age > (TOAD.double.lands[0] + TOAD.double.lands[1]) / 2), tint: tintOfBody('wartlock', 'fire') }, performance.now());
           break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
@@ -205,7 +250,7 @@ function live(game: Game): Scene {
       if (toad) toad.group.visible = seen;
       if (!seen) fight.boss = null;
       if (toad && news && seen) {
-        const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' ? 22 : 12)), was = { ...at };
+        const act = actName(news.act), age = news.age + Math.min(0.3, (now - heard) / 1000), share = 1 - Math.exp(-seconds * (act === 'dash' || act === 'hunt' ? 22 : 12)), was = { ...at };
         at.x += (news.x - at.x) * share; at.z += (news.z - at.z) * share;
         // Beaten, it staggers round to you, so that you see its face and the cracks above it.
         const facing = act === 'beaten' ? FALLS : news.facing;
@@ -226,13 +271,15 @@ function live(game: Game): Scene {
         const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
         nudge.x = nudge.z = push * 0.7;
         fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
-        while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
+        while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         toad.group.position.set(at.x + shove.x * shove.size + shake, 0, at.z + shove.z * shove.size); toad.group.rotation.y = at.facing;
         if (act !== shown) {
           if (act === 'grumble') { fight.note({ t: 'grumble', x: at.x, z: at.z }); write(MUMBLES[mumbled++ % MUMBLES.length]!); burst('dust', at.x, 0.1, at.z, 10, 1.6, 1.2); }
+          if (act === 'dash' || act === 'hunt') sounds('rush', at.x, at.z);
+          if (act === 'fire' || act === 'great') sounds('gathers', at.x, at.z);
           if (act === 'rise') burstOut = age > TOAD.rise.bursts + 0.3;
           shown = act;
         }
@@ -247,19 +294,23 @@ function live(game: Game): Scene {
         words.visible = act === 'grumble' && age < TOAD.grumble.lasts;
         if (words.visible) { const t = age / TOAD.grumble.lasts, paint = words.material as THREE.MeshBasicMaterial; words.position.set(at.x, 2.5 + t * 0.5, at.z); words.scale.setScalar(Math.min(1, 0.5 + t * 4)); paint.opacity = Math.min(1, (1 - t) * 4); }
         toad.shine(elapsed); toad.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
+        if (!fight.frozen) toad.pose(act, age, act === 'walk' || act === 'dash' || act === 'double' || act === 'hunt' || act === 'chase' || act === 'swing' ? Math.hypot(at.x - was.x, at.z - was.z) : 0, seconds);
         if (smash && (act !== 'smash' || age >= TOAD.smash.lands)) endSmash();
         if (act === 'smash' && age < TOAD.smash.lands) {
           const { radius, lands } = TOAD.smash, { reach } = TOAD.shock, [x, z] = news.aim;
           if (!smash) { smash = { x, z, marks: [landMark('smash', x, z, radius), landMark('outer', x, z, reach, { from: radius })] }; group.add(...smash.marks); }
           for (const m of smash.marks) { m.position.set(x, 0.06, z); fillMark(m, age / lands, Math.min(1, age / 0.15), age); }
         }
-        if (act === 'dash' && age > TOAD.dash.aims) { if (Math.random() < seconds * 45) burst('dust', at.x, 0.15, at.z, 2, 1.6, 1.5); }
+        if ((act === 'dash' && age > TOAD.dash.aims) || (act === 'hunt' && age > HUNT.aims)) { if (Math.random() < seconds * 45) burst('dust', at.x, 0.15, at.z, 2, 1.6, 1.5); }
         // How far the sweep that is coming has got, from 0 to 1. The second of two starts as soon as the first is over.
         const [one, two] = TOAD.double.lands, second = act === 'double' && age >= one + 0.1, coming = act === 'slash' ? age / TOAD.slash.lands : act !== 'double' ? 1 : age < one ? age / one : age < one + 0.1 ? 1 : (age - one - 0.1) / (two - one - 0.1);
         claw.visible = false;
         if (coming < 1) { claw.visible = coming > 0.02; claw.position.set(at.x, 0.03, at.z); claw.rotation.y = at.facing; stretch(claw, TOAD.slash.radius, 0, coming, Math.min(1, coming * 5), { look: 'claw', arc: TOAD.slash.arc, side: second ? 1 : -1 }); }
-        fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire);
+        // For all that rains out of it the staff only glows: its flame stays small, and its light grows. Blows at the Wartlock take the glow of the great fire down.
+        const wells = act === 'rain' ? Math.min(1, age / TOAD.rain.starts) * Math.min(1, Math.max(0, TOAD.rain.starts + TOAD.rain.pours + TOAD.rain.ends - age) / TOAD.rain.ends) : act === 'lob' ? Math.min(1, (news.since ?? age) / LOB.throws) : act === 'great' ? Math.min(1, age / GREAT.lands) * (news.left ?? 1) : 0;
+        fire.hold(toad.flameAt(staffAt), seconds, STAFF * toad.fire * (act === 'great' ? 0.5 + 0.5 * (news.left ?? 1) : 1));
+        if (wells) fire.glow({ x: staffAt.x, y: staffAt.y, z: staffAt.z }, 1.8 * wells);
+        forGroup(act, age, seconds);
         // The news of a ball can be a little late, and until then it stays on the staff.
         charge(act === 'fire' && age < TOAD.fire.lands + 0.25 ? age : null, news.health * 2 <= news.full, seconds);
         if (act === 'fire' && age < TOAD.fire.lands + 0.3 && Math.random() < seconds * 26) { const p = toad.flameAt(new THREE.Vector3()), a = Math.random() * 6.28; air.bits?.scatter('fire', p.x + Math.sin(a) * 0.7, p.y, p.z + Math.cos(a) * 0.7, 1, 1.2, 0.8); }
@@ -279,16 +330,20 @@ function live(game: Game): Scene {
       }
       for (let i = drops.length - 1; i >= 0; i--) {
         const d = drops[i]!, t = (d.age += seconds) / TOAD.rain.falls, was = { x: d.x, y: d.y, z: d.z };
-        // Up out of the staff and down on its spot.
-        d.x = d.from.x + (d.to[0] - d.from.x) * t; d.z = d.from.z + (d.to[1] - d.from.z) * t; d.y = d.from.y * (1 - t) + 0.2 * t + 7 * t * (1 - t);
-        fillMark(d.marks[0]!, t, Math.min(1, d.age / 0.1), d.age);
+        // It swells at the tip of the staff, wherever that swings, and then goes up out of it and down on its spot.
+        const goes = Math.max(0, (t - SPROUT.rests) / (1 - SPROUT.rests)), grown = Math.min(1, t / SPROUT.grown);
+        if (!goes && toad?.group.visible) d.from = { ...toad.flameAt(spotOf) };
+        d.x = d.from.x + (d.to[0] - d.from.x) * goes; d.z = d.from.z + (d.to[1] - d.from.z) * goes; d.y = d.from.y * (1 - goes) + 0.2 * goes + 7 * goes * (1 - goes);
+        if (d.marks[0]) fillMark(d.marks[0], d.from0 + (1 - d.from0) * t, d.from0 ? 1 : Math.min(1, d.age / 0.1), d.age);
         if (t < 1) {
           const dir = new THREE.Vector3(d.x - was.x, d.y - was.y, d.z - was.z), long = dir.length(); dir.normalize();
-          d.flat.show(d.x, d.y, d.z, d.age, long ? dir : undefined); fire.glow(d, 0.9); shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
+          d.flat.grow(d.size * (0.12 + 0.88 * grown * (2 - grown)));
+          d.flat.show(d.x, d.y, d.z, d.age, goes && long ? dir : { x: 0, y: 1, z: 0 }); if (!d.over) fire.glow(d, 0.9 * grown); if (goes) shed(fire, d, dir, long / Math.max(seconds, 0.001), seconds * 0.5, SMALL);
           continue;
         }
-        splinters.burst(d.to[0], 0.3, d.to[1], 0, SMALL); douse(d.flat);
-        fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, TOAD.rain.radius * 0.8, TOAD.rain.burns);
+        if (d.over) { douse(d.flat); drops.splice(i, 1); continue; }
+        sounds('bursts', d.to[0], d.to[1]); splinters.burst(d.to[0], 0.3, d.to[1], 0, d.from0 ? BIG : SMALL); douse(d.flat);
+        fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, d.radius * 0.8, d.burns);
         lift(d.marks); drops.splice(i, 1);
       }
       for (let i = shocks.length - 1; i >= 0; i--) {

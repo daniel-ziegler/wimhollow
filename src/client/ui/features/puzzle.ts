@@ -6,6 +6,7 @@ import { fightOf } from '../../fight';
 import { FENCINGS, meetsAfter, type Fencing, type Spot } from '../../fencing';
 import { isAncient } from '../../view/features/ancient';
 import { discAt } from '../../view/discs';
+import { heightAt } from '../../view/mountain/ground';
 import { soundFiles } from '../../sound-files';
 import { clearing } from './clearing';
 import { gardenButtons } from './gardens-try';
@@ -53,9 +54,11 @@ export const puzzle: StartScreen = app => {
   /** The point of the drawn flag that is nearest to a point of the screen. The flag stands up, so most of it shows over ground far behind its foot. */
   const onFlag = ({ garden, flag }: Fencing, p: Point): Point | null => {
     if (!flag) return null;
-    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), top = discAt(garden.x, garden.z), up = top + flag.lift + CLOTH.up;
-    const pole = nearestOn(app.onScreen({ x, y: top, z }), app.onScreen({ x, y: top + flag.lift + POLE, z }), p);
-    const cloth = nearestOn(app.onScreen({ x, y: up, z }), app.onScreen({ x: side.x, y: up, z: side.z }), p);
+    const { x, z } = toLand(garden, flag.at), side = toLand(garden, [flag.at[0] + CLOTH.out / garden.wide * 1000, flag.at[1]]), top = discAt(garden.x, garden.z), up = flag.lift + CLOTH.up;
+    // `onScreen` counts from the ground at each place, and everything here stands on the garden's own top.
+    const over = (at: { x: number; z: number }, y: number) => app.onScreen({ x: at.x, y: y + top - heightAt(at.x, at.z), z: at.z }), foot = { x, z };
+    const pole = nearestOn(over(foot, 0), over(foot, flag.lift + POLE), p);
+    const cloth = nearestOn(over(foot, up), over(side, up), p);
     return apart(cloth, p) < apart(pole, p) ? cloth : pole;
   };
   /** What a press there would take hold of. */
@@ -153,7 +156,7 @@ export const puzzle: StartScreen = app => {
       else if (drawing && by !== app.game.you) fencing?.watch(drawing, by ?? 0);
     },
     frame(now) {
-      const { x, z } = app.game.position, fighting = fightOf(app.game).fighting(now);
+      const { x, z } = app.game.position, fighting = fightOf(app.game).inCombat;
       point();
       // In a fight no garden takes the view or a press, and one that has them lets go.
       const within = (reach: (one: (typeof all)[number]) => number) => (app.game.me && !fighting && all.find(one => thingOf(one.garden) && one.fencing.open && (!one.fencing.solved || now < one.leaveAt)

@@ -4,6 +4,8 @@ import { isItemId, type ItemId } from './items';
 import { needsPendant, isPatch, KINDS, PIECES, roomOf, TAGS, type Tag } from './patchwork';
 import { PATCH_PARTS, PATCH_STEPS, stepOfPatch, type PatchStep, type StepId } from './patch-order';
 
+/** Patches that get stronger with each patch of one element. */
+const COLLECTS: { readonly [I in ItemId]?: Tag } = { candle: 'fire', storm_kite: 'lightning', wind_chime: 'wind', black_cat: 'shadow', star_lantern: 'radiance' };
 export const pocketsAt = (level: number) => 1 + level;
 
 /** What opens a step. Each but the Needle also waits until people have beaten 5 enemies with a patch of the step before.
@@ -35,7 +37,7 @@ export const COMES_IDS = Object.keys(COMES) as Comes[];
 export interface PlanStep { id: StepId; trigger: Trigger; comes: Comes; /** So many of its patches come at once when it opens. */ first: number; patches: ItemId[] }
 export interface Plan { steps: PlanStep[]; /** Patches that nobody gets. */ aside: ItemId[] }
 
-const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level4', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
+const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level3', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
 /** Every patch in the game. */
 export const PATCHES: readonly ItemId[] = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
 /** A patch that has no step yet is set aside, so that the page shows it all the same. */
@@ -146,7 +148,7 @@ export function problemsOf(plan: Plan): Problem[] {
       if (needsPendant(patch) && !pendant) add({ kind: 'pendant', patch });
       if (chain) some(chain.starts ? DOES : STARTS); else if (PIECES[patch]!.conducts) some(STARTS);
       if (counts) { const { of } = counts; some((Object.keys(KINDS) as ItemId[]).filter(p => KINDS[p] === of)); }
-      if (patch === 'candle') some(tagged('fire')); if (patch === 'storm_kite') some(tagged('lightning'));
+      const collects = COLLECTS[patch]; if (collects) some(tagged(collects));
       if (patch === 'acorn_cup') some(ELEMENT_PATCHES); else if (bends?.on) some(tagged(bends.on as Tag));
       if (roomOf(patch) > pocketsAt(level)) add({ kind: 'pockets', patch, much: roomOf(patch) });
       const part = PATCH_PARTS[patch], from = part && PARTS_AT[part];

@@ -1,6 +1,7 @@
 import { BEAT_MS, HEARTBEAT_MS } from '../rules/config';
 import type { WorldName } from '../rules/lands';
 import { Drops } from './drops';
+import { KNOCKS } from '../rules/together';
 import { CLOSE, type ClientMessage, type ServerMessage } from '../rules/protocol';
 
 export type Ending = 'elsewhere' | 'idle' | 'full' | 'outside' | 'fresh' | 'gone' | 'removed';
@@ -14,6 +15,8 @@ interface Events {
 
 /** How long to wait for a world that is still starting. A large one takes several seconds, longer online, and asking again doesn't make it faster. */
 const START_MS = 60_000;
+/** How long to wait for the word that everything is saved. */
+const SAFE_MS = 6000;
 
 /** Keeps a connection to the world, reconnecting by itself. */
 export class Connection {
@@ -27,6 +30,8 @@ export class Connection {
   private openedAt: number | null = null;
   /** The server took us in. A friends' world that was asleep only starts once it knows who is there. */
   private inside = false;
+  /** Waits for the word that everything is saved. */
+  private safe: (() => void) | null = null;
   private readonly drops = new Drops();
   private readonly watch: number;
 
@@ -34,7 +39,9 @@ export class Connection {
     /** Where you are, once you have been in the world. */
     private readonly at: () => { x: number; z: number } | null = () => null,
     /** A world for friends instead of one that has a name (friends.ts). */
-    private readonly friends: { readonly id: string; readonly secret: string } | null = null) {
+    private readonly friends: { readonly id: string; readonly secret: string } | null = null,
+    /** The key of the camps for several people (/?test=together), which are a room of their own. */
+    private readonly key: string | null = null) {
     this.watch = window.setInterval(() => this.check(), 1000);
     // Phones freeze pages in the background, so look at once when the page or the network comes back.
     document.addEventListener('visibilitychange', this.wake);
@@ -47,6 +54,15 @@ export class Connection {
     this.socket.send(JSON.stringify(message));
     this.lastSent = performance.now();
     return true;
+  }
+
+  /** Goes out of the world. Whether the server said that everything is saved. */
+  leave(): Promise<boolean> {
+    return new Promise(done => {
+      if (!this.inside || !this.send({ t: 'leave' })) { done(false); return; }
+      const late = window.setTimeout(() => { this.safe = null; done(false); }, SAFE_MS);
+      this.safe = () => { this.safe = null; clearTimeout(late); this.stop(); done(true); };
+    });
   }
 
   stop() {
@@ -78,7 +94,7 @@ export class Connection {
 
   private open() {
     this.lastHeard = performance.now(); this.openedAt = null; this.inside = false;
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
+    const at = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`, socket = this.key !== null ? new WebSocket(`${at}/api/together`, [KNOCKS, this.key]) : new WebSocket(`${at}/api/world?${this.friends ? `friends=${this.friends.id}` : `name=${this.world}`}`);
     this.socket = socket;
     socket.onopen = () => { this.lastHeard = this.openedAt = performance.now(); const at = this.at(); const hello: ClientMessage = { t: 'hello', name: this.name, ...(at && { at: { x: at.x, z: at.z } }) };
       // In what is said and not in the address, because addresses are written down in many places.
@@ -87,6 +103,7 @@ export class Connection {
       if (this.socket !== socket) return;
       this.lastHeard = performance.now();
       const message = JSON.parse(event.data) as ServerMessage;
+      if (message.t === 'safe') { this.safe?.(); return; }
       if (message.t === 'welcome') { this.inside = true; this.failures = 0; this.drops.back(); }
       this.events.message(message);
     };
@@ -116,7 +133,7 @@ export class Connection {
 
   /** A refused WebSocket doesn't say why, so after a few failures ask whether our pass still works. */
   private async reopen() {
-    if (this.failures >= 3 && !this.friends) {
+    if (this.failures >= 3 && !this.friends && this.key === null) {
       const state = await status();
       if (this.stopped || this.socket) return;
       if (state === 'outside' || state === 'not-set-up') { this.end('outside'); return; }

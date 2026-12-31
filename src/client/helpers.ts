@@ -4,10 +4,12 @@ import { STEP_MS } from '../rules/config';
 import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf, type Mark } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
-import { drainPlayer, healthOf, HERO, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { chainOf, drainPlayer, healthOf, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
 import { kindOf } from '../rules/features/kinds';
-import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
-import type { IsleNews } from '../rules/features/isles/stage';
+import { Party } from './allies/party';
+import { placesFor, type Group } from './allies/roles';
+import { GREAT, HUNT, isTucked, LOB, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
+import type { IsleNews } from '../rules/features/camp-grounds/stage';
 import type { ServerMessage } from '../rules/protocol';
 import type { Player, World } from '../rules/world';
 
@@ -41,34 +43,55 @@ export class Helpers {
 
   get count() { return this.all.length; }
 
+  /** A tank, a healer and people who deal damage, who play their roles (allies/). They are here in place of the helpers. */
+  private party: Party | null = null;
+  /** Brings such a group, or sends it away with null. */
+  gather(group: Group | null) {
+    this.set(0);
+    if (!group) return;
+    this.practice = this.runs = false;
+    const party = this.party = new Party(this.world, this.adventure, this.leader, { ...group }, this.camps);
+    for (const place of placesFor(group)) { const player = this.join(place.name, 1.8); this.adventure.joined(player); party.add(player, place); }
+  }
+  /** Everyone in the group, with what their place is called. */
+  get members(): readonly { player: Player; place: string }[] { return this.party?.allies.map(({ player }, i) => ({ player, place: this.party!.places[i]! })) ?? []; }
+  /** One more beside the leader. */
+  private join(name: string, beside: number): Player {
+    const n = this.all.length + 1, { x, z } = this.leader, { land } = this.adventure, wants = { x: x + (n % 2 ? beside : -beside), z: z + 0.5 }, at = land.canWalk(wants.x, wants.z) ? wants : { x, z }, player = this.world.join(name, n * 3, { ...at, facing: 0 });
+    this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
+    this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
+    return player;
+  }
+
   /** Lets helpers join or leave until there are this many. */
   set(count: number) {
+    if (this.party) { this.party = null; this.set(0); }
     while (this.all.length > count) {
       const { player } = this.all.pop()!;
       this.world.leave(player.id); this.adventure.left(player);
       this.tell({ t: 'left', id: player.id });
     }
     while (this.all.length < count) {
-      const n = this.all.length + 1, { x, z } = this.leader, beside = this.practice ? 3 : 1.5, player = this.world.join(`Helper ${n}`, n * 3, { x: x + (n % 2 ? beside : -beside), z: z + 0.5, facing: 0 });
-      this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
-      this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
+      const player = this.join(`Helper ${this.all.length + 1}`, this.practice ? 3 : 1.5);
       if (this.hunts) this.hunts(player); else this.adventure.joined(player);
     }
   }
 
   /** Everything the world tells people, so that they see fire coming. */
   hear(message: ServerMessage) {
+    if (this.party) { this.party.hear(message); return; }
     if (this.camps && message.t === 'news' && message.feature === 'isles') { const m = message.news as unknown as IsleNews, { now } = this.adventure; if (m.t === 'mark') this.marks.push({ mark: m.mark, seen: now + NOTICES, until: now + m.ms + 150 }); else if (m.t === 'begin') this.marks = []; return; }
     if (message.t !== 'news' || message.feature !== 'toad' || !this.all.length) return;
     const m = message.news as unknown as ToadNews, { now } = this.adventure;
     const add = (x: number, z: number, radius: number, lasts: number, notices = NOTICES) => this.dangers.push({ x, z, radius, seen: now + notices, until: now + lasts });
     if (m.t === 'ball') add(m.to[0], m.to[1], TOAD.fire.blast, 1500);
     else if (m.t === 'burst') add(m.x, m.z, TOAD.burn.radius, TOAD.burn.lasts * 1000, 0);
-    else if (m.t === 'drop') add(m.x, m.z, TOAD.rain.radius, (TOAD.rain.falls + TOAD.rain.burns) * 1000);
+    else if (m.t === 'drop') add(m.x, m.z, m.r ?? TOAD.rain.radius, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, m.r ? 100 : NOTICES);
   }
 
   /** Call before each step of the world. */
   step() {
+    if (this.party) { this.party.step(); return; }
     const { now } = this.adventure;
     if (this.practice) { this.all.forEach((h, i) => { this.stand(h, now); if (this.runs && i % 2) this.circle(h, now); }); return; }
     this.dangers = this.dangers.filter(d => d.until > now); this.marks = this.marks.filter(m => m.until > now);
@@ -117,6 +140,10 @@ export class Helpers {
       if (alive.act === 'smash' && age > NOTICES && age < TOAD.smash.lands * 1000 + 250 && near(alive.aim, TOAD.shock.reach)) { flee(alive.aim); flee(alive, 0.5); }
       // Fireballs, once the circle has stopped following anyone.
       if (alive.act === 'fire' && age < TOAD.fire.lands * 1000 + 200) for (const { x, z } of [...alive.balls.filter(f => f.stopped).map(f => f.to), ...(alive.stopped || age > TOAD.fire.aims * 1000 - 100 ? [alive.aim] : [])]) if (near({ x, z }, TOAD.fire.blast)) flee({ x, z }, 2);
+      // With a circle at their feet they run away from the others, out of the lane of its rush, and from its great fire if it can't be put out any more.
+      if (alive.lob && alive.lob.age * STEP_MS > NOTICES) for (const p of adventure.players.values()) if (p !== me && !isDown(adventure, p) && near(p, LOB.radius * 2)) flee(p);
+      if (alive.act === 'hunt' && age > NOTICES && age < HUNT.aims * 1000 + 500) { const sx = Math.cos(alive.facing), sz = -Math.sin(alive.facing), side = (me.x - alive.x) * sx + (me.z - alive.z) * sz; if (Math.abs(side) < HUNT.wide + 0.6 && (me.x - alive.x) * Math.sin(alive.facing) + (me.z - alive.z) * Math.cos(alive.facing) > 0) { dx += sx * (side < 0 ? -2 : 2); dz += sz * (side < 0 ? -2 : 2); flees = true; } }
+      if (alive.act === 'great' && age > (GREAT.lands - 2.2) * 1000 && age < GREAT.lands * 1000 && alive.fire > 40 && near(alive, GREAT.radius)) flee(alive, 2);
       if ((alive.act === 'slash' || alive.act === 'double') && age > NOTICES && age < sweeps * 1000 && near(alive, TOAD.slash.radius)) flee(alive);
     }
     // The later bosses say themselves what is about to hurt.
@@ -140,7 +167,7 @@ export class Helpers {
       if (aim && !busy && Math.hypot(aim.x - me.x, aim.z - me.z) < weapon.reach + aim.radius + 0.2) {
         adventure.receive(me, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(aim.x - me.x, aim.z - me.z), seen: now } });
         // Too long after the last blow, the combo starts again, as it does in the rules.
-        if (now > h.freeAt + HERO.chain) h.blows = 0;
+        if (now > h.freeAt + chainOf(this.hunts ? mine : wanted)) h.blows = 0;
         h.freeAt = now + weapon.moves[h.blows++ % weapon.moves.length]!.time + 40;
       }
     }

@@ -75,6 +75,8 @@ export const isGuided = (adventure: Adventure) => { const step = guideStep(adven
 export const isIntro = (adventure: Adventure) => adventure.intro && isGuided(adventure);
 /** Whether the group is at this step or past it. */
 export const hasReached = (adventure: Adventure, step: GuideStep) => { const steps = stepsOf(adventure.intro), now = guideStep(adventure); return now !== null && steps.indexOf(now) >= steps.indexOf(step); };
+/** Whether the Seamantis was ever beaten here. The trail alone doesn't tell: a world from the shorter one counts as past it, though nobody may have met her. The note is the one of `backAt` in bosses/boss.ts, which stays, as 0, once she is back. */
+export const wasMantisBeaten = (adventure: Adventure) => adventure.recall('seamantis:back') !== undefined;
 /** Whether the one fence puzzle of the first trail is solved. Also in a world where people had solved one of the next three, which were part of the trail once, or where something stands in its place. */
 export function isLessonDone(adventure: Adventure): boolean {
   const gardens = adventure.thingsOf('garden');

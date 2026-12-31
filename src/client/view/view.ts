@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
 import { QUICK } from '../address';
 import { lap } from '../laps';
@@ -11,15 +12,15 @@ import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
-import { timedNow } from '../keep-clear';
-import type { Game } from '../game';
+import type { Game, Person } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
+import { youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
-import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
+import { type Batch, bridgesNear, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
@@ -29,6 +30,7 @@ import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
+import { standOn } from './decks';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
 
@@ -51,6 +53,8 @@ export interface Pin { x: number; y: number; z: number; free?: boolean }
 
 export class View {
   look: Look | null = null;
+  /** For something very tall that you fight: shows at least this many tiles of height, around a place `up` tiles further up the picture than you. Whoever has zoomed out further keeps that. */
+  room: { readonly tall: number; readonly up: number } | null = null;
   /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
   blind = false;
   /** Something covers the whole world, such as the open bag. Everything goes on, but the graphics chip doesn't draw what nobody sees. */
@@ -127,8 +131,9 @@ export class View {
   get forest(): ForestView | null { return this.land instanceof ForestView ? this.land : null; }
 
   showLand(land: Land) {
+    standOn(land);
     this.people.wading = (x, z) => land.wading(x, z);
-    this.people.footing = (x, z) => footingAt(land.map, x, z);
+    this.people.footing = (x, z, story) => footingAt(land.map, x, z, story);
     const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);
     INK_VALUES.uPerch.value.set(top.x, top.z, high > 0 ? 1 : 0);
     this.people.perch = (x, z) => (isPerched(land.map, x, z) ? high : null);
@@ -137,7 +142,7 @@ export class View {
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
-    lightFrom(this.forest?.sunMap ?? null);
+    lightFrom(this.forest?.sunMap ?? null, this.forest?.kindled ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
@@ -161,6 +166,10 @@ export class View {
 
   /** 1 is as sharp as its level goes. Lower draws fewer points, which is faster. */
   sharpen(sharpness: number) { this.sharpness = sharpness; this.resize(); }
+
+  private softness = 1;
+  /** The same, for the world behind an open window (`Behind` in quality.ts). */
+  soften(share: number) { this.softness = share; this.resize(); }
 
   /** Leaves out one part of the picture until you call it with another, or with null. */
   leaveOut(part: Part | null) {
@@ -202,7 +211,7 @@ export class View {
     this.width = this.canvas.clientWidth || 1;
     this.height = this.canvas.clientHeight || 1;
     const { points, ratio, land } = this.level, most = Math.min(devicePixelRatio, ratio, Math.sqrt(points / (this.width * this.height)));
-    this.wanted = { ratio: most * this.sharpness, fine: Math.min(1, land / most) };
+    this.wanted = { ratio: most * this.sharpness * this.softness, fine: Math.min(1, land / most) };
     this.aim();
   }
   /** How many points the next picture has for each one of the page, and the backdrop for each of those. Null while that stays as it is. */
@@ -255,6 +264,7 @@ export class View {
   }
 
   /** The middle of Wim, if it is there, and tells it whether it is on the screen. */
+  private wimAt(game: Game) { const { here, at } = companionOf(game); return here ? { x: at.x, y: at.y + this.lift, z: at.z } : null; }
   private wimIn(game: Game) {
     const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
     wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
@@ -289,7 +299,7 @@ export class View {
   }
 
   /** The light of this time of day, and at night the lights around you. */
-  private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
+  private light(people: readonly { x: number; z: number; story?: number }[], elapsedMs: number) {
     const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
     const deeps = shareOf(this.map?.wild, 'glow', x, z);
@@ -298,8 +308,8 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
+    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
@@ -321,22 +331,24 @@ export class View {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();
     if (me) {
-      const to = this.look ?? me.shown, away = this.look !== null || this.easing !== null, slow = away ? this.look?.pace ?? 260 : 110;
+      bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
+      const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
+      const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
-      const high = me.shown, under = heightAt(high.x, high.z);
+      const high = me.shown, under = (youAre(high), heightAt(high.x, high.z, high.story ?? 0));
       this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
     }
-    const { tall } = this, { look } = this;
-    if (look || this.easing !== null) {
-      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
+    const { tall } = this, { look } = this, least = Math.max(tall, this.room?.tall ?? 0);
+    if (look || this.easing !== null || least > tall) {
+      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : least;
       this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
       if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
-      if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
+      if (!look && least === tall && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     const usual = this.focus.clone();
@@ -362,21 +374,23 @@ export class View {
     this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 45);
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
-    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.axes.down, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
+    if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land, rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
     if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();
-    const others = [...(game?.people.values() ?? [])].map(p => p.shown);
-    const beds = [...(game?.people.values() ?? [])].flatMap(({ shown: { x, z, facing }, pose }) => {
-      const { lie = 0, turn = facing } = pose ?? {};
-      return lie > 0.01 ? [{ x: x - Math.sin(turn) * 0.5, z: z - Math.cos(turn) * 0.5, lie }] : [];
+    // Where the body is, which can be thrown a little way off (`Pose.step`). It lies on its back, or face down with `lie` below 0.
+    const bodyOf = ({ shown, pose }: Person) => { const { step = 0, turn = shown.facing } = pose ?? {}; return step ? { ...shown, x: shown.x + Math.sin(turn) * step, z: shown.z + Math.cos(turn) * step } : shown; };
+    const others = [...(game?.people.values() ?? [])].map(bodyOf), mine = me && bodyOf(me);
+    const beds = [...(game?.people.values() ?? [])].flatMap(person => {
+      const { lie = 0, turn = person.shown.facing } = person.pose ?? {}, { x, z } = bodyOf(person);
+      return Math.abs(lie) > 0.01 ? [{ x: x - Math.sin(turn) * 0.5 * Math.sign(lie), z: z - Math.cos(turn) * 0.5 * Math.sign(lie), lie: Math.abs(lie) }] : [];
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? revivedOn(this.map) : null; }
+    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
-    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : me?.shown ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

@@ -6,3 +6,10 @@
 .feel-side .needs li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; gap: .4rem; font-size: .85rem; }
 .feel-side .needs img { width: 1.5rem; height: 1.5rem; }
 .feel-side .needs b { font-variant-numeric: tabular-nums; }
+/* A trial that is ready to play says what to do first, and keeps it in sight. */
+.try-first { position: fixed; z-index: 6; left: 50%; top: calc(max(3.4rem, env(safe-area-inset-top) + 3rem) + var(--down, 0px)); translate: -50% 0; box-sizing: border-box; width: min(35rem, calc(100vw - 1.6rem)); display: flex; align-items: center; gap: .9rem; padding: .6rem .7rem .6rem 1.1rem; border: 3px solid #1d1830; border-radius: 1.1rem; background: #fff3d6; color: #1d1830; font: 700 1rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; }
+.try-first[hidden] { display: none; }
+.try-first p { flex: 1; margin: 0; text-wrap: pretty; }
+#hud .try-first button { flex: none; }
+body:is(.at-pot, .in-bag) .try-first { visibility: hidden; }
+@media (max-width: 700px) { .try-first { top: auto; bottom: 8.6rem; } }

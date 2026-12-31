@@ -4,19 +4,33 @@ import { STEP_MS, WALK_SPEED } from '../../config';
 import { ITEMS, type ItemId, type RecipeId } from '../../items';
 import type { Land } from '../../land';
 import { far } from '../../numbers';
+import { WITH_PENDANT } from '../../teaches';
 import type { Player } from '../../world';
 import { easeOut } from '../kinds/roomy';
+import { hadPendant } from '../patch-steps';
 import { wayAround } from '../way';
 import { ahead, turnTo, wayTo, type Spot } from './marks';
 
+/** In their harder fights, which the Tollstorm and the Seamantis have so far, bosses have more armor: it `stops` this part of every blow on top of the usual. It is off while they are stunned, which lasts `stunned` seconds there, so that a stun is worth a lot more. */
+export const GUARD = { stops: 0.2, stunned: 5 };
+/** Between their big attacks, bosses in their harder fights run after whoever they are angriest at and swing at them, for about as long as those attacks take. Tobias wants fights with bosses to go that way: this half is for the tank to hold out, and the other half is for everyone to dodge.
+ * Nothing on the ground shows a swing, only how the boss draws back, and it turns along until just before, so walking doesn't help. A dash at the right moment does, and armor and health make it bearable.
+ * most: for how many seconds at once. speed: of its run, in tiles a second. Someone walks at 4.4. lands, locks, lasts: of one swing, in seconds, and how long before it lands it stops turning. arc: to each side. */
+export const CHASE = { on: true, most: 6, speed: 6.2, lands: 0.5, locks: 0.05, lasts: 1, arc: 1.1 };
+/** How far each one's swing reaches from its middle, what it does, how much of the time between two stuns it runs after people (`share`: the Wartlock's large attacks come as often as before, and the Tollstorm's a little less often), for how many seconds at least, and how much slower than CHASE says it is. The Seamantis is the first boss, so hers are weaker and slower. */
+export const SWINGS = { wartlock: { reach: 4.1, hurts: 58, share: 0.35, least: 1, slower: 1 }, seamantis: { reach: 3.4, hurts: 32, share: 0.45, least: 1.6, slower: 1.2 }, bellwether: { reach: 4.2, hurts: 42, share: 0.42, least: 1.6, slower: 1 }, knightshift: { reach: 3, hurts: 26, share: 0.3, least: 1.2, slower: 1.1 }, snufferer: { reach: 4.5, hurts: 32, share: 0.3, least: 1.4, slower: 1.25 } };
+/** How long it runs after someone, after an attack that took `spent` seconds. */
+export const chaseAfter = (spent: number, { share, least }: { share: number; least: number }) => steps(Math.min(CHASE.most, Math.max(least, spent * share / Math.max(0.05, 1 - share))));
+/** How fast it runs after someone this far away: faster the further they are, so that nobody gets away for good. */
+export const chaseSpeed = (away: number, slower: number) => Math.min(9, CHASE.speed / slower + Math.max(0, away - 4) * 0.8);
 export const steps = (seconds: number) => Math.round((seconds * 1000) / STEP_MS);
 export const seconds = (count: number) => (count * STEP_MS) / 1000;
 /** At home it looks at whoever watches the screen. */
 export const HOMEWARD = Math.PI / 4;
 
-/** What someone is told about the part that a boss dropped. The recipe of its patch comes with a later step of the patches (patch-order.ts), so for most people it isn't there yet. */
+/** What someone is told about the part that a boss dropped. The recipe of its patch comes with the first pendant (`WITH_PENDANT`) or a later step of the patches (patch-order.ts), so for some people it isn't there yet. */
 export const aboutPart = (adventure: Adventure, player: Player, whose: 'Its' | 'Her', part: ItemId, patch: ItemId & RecipeId) =>
-  adventure.hasLearned(player, patch) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
+  adventure.hasLearned(player, patch) || ((WITH_PENDANT as readonly RecipeId[]).includes(patch) && hadPendant(adventure, player)) ? `${whose} ${ITEMS[part].name} makes ${ITEMS[patch].name}, a patch, at a workbench.` : `Keep ${whose.toLowerCase()} ${ITEMS[part].name}. It goes into ${ITEMS[patch].name}, a patch that you learn later.`;
 
 /** So close to where a boss lives, in tiles, it waits for people to step aside before it comes back, and for so many seconds. Then its body moves them aside, or it would never come while a friend waits for it right there. */
 const ASIDE = { near: 3, waits: 8 } as const;
@@ -24,15 +38,23 @@ const ASIDE = { near: 3, waits: 8 } as const;
 const HEARS = { near: 11, again: 30 } as const;
 /** Since when it waits for someone to step aside, by its name, and who heard already when it is back. */
 const waits = new WeakMap<Adventure, Map<string, number>>(), told = new WeakMap<Player, Set<string>>();
-/** Whether a boss that was beaten can come back to its place now. Whoever comes there meanwhile and still needs it is told how long that takes. */
-export function comesBack(adventure: Adventure, name: string, home: Spot, back: number, needs: (player: Player) => boolean): boolean {
+/** Until when each boss is away, as last seen here, by its name. Whoever has beaten it and stands there as it goes saw it, so they aren't told. */
+const falls = new WeakMap<Adventure, Map<string, number>>();
+/** Whether someone has what wakes a boss, for the first time or because they want to beat it again. */
+export type Wakes = 'first' | 'again' | null;
+/** Whether a boss that was beaten can come back to its place now. Whoever comes there meanwhile and could wake it is told how long that takes, also if they have beaten it before. */
+export function comesBack(adventure: Adventure, name: string, home: Spot, back: number, wakes: (player: Player) => Wakes): boolean {
   const { now } = adventure, players = [...adventure.players.values()], since = waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
   if (now < back) {
     since.delete(name);
+    const seen = falls.get(adventure) ?? falls.set(adventure, new Map()).get(adventure)!, isNew = seen.get(name) !== back;
+    seen.set(name, back);
     for (const p of players) {
       const heard = told.get(p) ?? told.set(p, new Set()).get(p)!, away = far(p, home);
       if (away > HEARS.again) heard.delete(name);
-      if (away > HEARS.near || heard.has(name) || !needs(p)) continue;
+      const how = wakes(p);
+      if (isNew && how === 'again' && away <= HEARS.again) heard.add(name);
+      if (away > HEARS.near || heard.has(name) || !how) continue;
       heard.add(name);
       const minutes = Math.ceil((back - now) / 60_000);
       adventure.say(p, `It was beaten a short while ago. It comes back in ${minutes > 1 ? `${minutes} minutes` : 'a minute'}.`);

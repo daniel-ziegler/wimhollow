@@ -7,7 +7,10 @@ import { mixOf } from './mix';
 import { BODIES, MATERIALS, type Foe, type PieceSort, type Way } from './matter';
 
 /** Short sounds, which are only ever played as they are: a stretched blow turns to mush. */
-export type Strike = 'thump' | 'deep' | 'chop' | 'punch' | 'poof' | 'tick' | 'leaf' | 'cloth' | 'drop' | 'ring';
+export const STRIKES = ['thump', 'deep', 'chop', 'punch', 'poof', 'tick', 'leaf', 'cloth', 'drop', 'ring', 'slice', 'blade', 'swish', 'silver', 'plate', 'chink', 'nick', 'clang', 'plank', 'knock', 'clack', 'whump', 'rustle', 'crash', 'crackle', 'rumble', 'string', 'glimmer',
+  // Creatures, and what they do.
+  'growl', 'croak', 'burble', 'snuffle', 'yap', 'chatter', 'bleat', 'squish', 'clatter', 'boing', 'twang', 'buzz', 'gust', 'twig', 'scrape', 'glug', 'toot', 'snarl', 'moan', 'tweet', 'fizz', 'plop', 'pound', 'chime', 'gasp', 'flame', 'whoof', 'roar', 'pant', 'flap', 'creak', 'snip'] as const;
+export type Strike = (typeof STRIKES)[number];
 /** Steady recordings, of which a part is cut out that is as long as it has to be. */
 export type Texture = 'air' | Element;
 export type Source = Strike | Texture;
@@ -16,7 +19,7 @@ export const TEXTURES: readonly Texture[] = ['air', 'fire', 'lightning', 'frost'
 export const LAYERS = { swing: 'Swing', hit: 'Hit', element: 'Element', tail: 'Ring and pieces' } as const;
 export type Layer = keyof typeof LAYERS;
 /** at: in seconds, from when the blow lands. loud: 1 is the usual loudness of its kind. */
-interface Part { layer: Layer; at: number; loud: number; /** How much faster it plays, and so how much higher it is. */ rate: number }
+interface Part { layer: Layer; at: number; loud: number; /** How much faster it plays, and so how much higher it is. */ rate: number; /** It comes from whoever is hit, and not from the weapon. */ foe?: true }
 /** fades: how long until it is gone, if that is shorter than the recording. below, above: what is let through, in hertz. */
 export interface Struck extends Part { source: Strike; fades?: number; below?: number; above?: number }
 /** long: in seconds. peak: how far into it it is loudest, from 0 to 1. bright: how far its tone opens there, in hertz. dull: where that begins and ends. */
@@ -74,7 +77,7 @@ export function hitOf({ weapon, element, foe, long, strong, lasts = 1 }: Asked, 
   if (!again) for (const [source, loud, rate] of WAYS[making.way]) add({ layer: 'hit', source, at: 0, loud: loud * (0.75 + 0.35 * strong) * (source === 'chop' ? 0.6 + 0.5 * stuff.hard : 1), rate: rate * (1.08 - 0.2 * strong), ...(source === 'chop' && { below: 3500 + 6000 * stuff.shines }) });
   // What comes off the enemy: more of it, and for longer, after a hard blow.
   const all = like.gives.reduce((sum, [, many]) => sum + many, 0), bits = again ? 1 : 1 + Math.round(3 * strong);
-  for (const [sort, many] of like.gives) for (let i = 0; i < bits; i++) add({ layer: i ? 'tail' : 'hit', source: PIECE_SOUNDS[sort], at: 0.006 + i * (0.05 + 0.03 * strong), loud: 0.62 * (many / all) ** 0.6 * soft * 0.72 ** i, rate: (1.12 - 0.16 * strong) * (1 + i * 0.05) });
+  for (const [sort, many] of like.gives) for (let i = 0; i < bits; i++) add({ layer: i ? 'tail' : 'hit', source: PIECE_SOUNDS[sort], foe: true, at: 0.006 + i * (0.05 + 0.03 * strong), loud: 0.62 * (many / all) ** 0.6 * soft * 0.72 ** i, rate: (1.12 - 0.16 * strong) * (1 + i * 0.05) });
   if (again) return parts;
   // Metal rings on, and longer in something hard. A slow blow lets it ring out.
   const rings = stuff.hard * stuff.shines; if (rings > 0.3) add({ layer: 'tail', source: 'ring', at: 0.004, loud: rings * (0.2 + 0.1 * strong + 0.2 * like.hard), rate: 1.12 - 0.28 * strong, fades: (0.22 + 0.5 * strong) * (0.7 + like.hard) * within(long / USUAL, 0.6, 2) ** 0.5 });

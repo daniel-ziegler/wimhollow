@@ -8,7 +8,7 @@ import type { Thing } from '../things';
 import type { Player } from '../world';
 import { roomOf } from './bag';
 import { showSweep } from './buckle';
-import { enemiesNear, harm, heal, HURT, impsIn, isDown, KILLED, STRUCK, stun, type Foe } from './combat';
+import { enemiesNear, harm, heal, isDown, KILLED, STRUCK, stun, type Foe } from './combat';
 import { DROPS } from './drops';
 import type { Feature } from './feature';
 import { hasSpice, setRest } from './fed';
@@ -18,6 +18,7 @@ import { SMALL, type Imp } from './imps';
 import { isFrom } from './kinds/ranks';
 import { refill } from './spirit';
 import { storage } from './storage';
+import { dealsAs } from './sources';
 
 /** hits and beaten: how many so far, for what comes every so often. met: whom they hit already. still: where they stand, and since when. */
 interface Mine { hits: number; beaten: number; met: WeakSet<Imp | Foe>; still: { x: number; z: number; since: number } }
@@ -29,7 +30,7 @@ STRUCK.push((adventure, { player, who, damage }) => {
   const mine = mineOf(player, adventure.now), first = !mine.met.has(who);
   // Also without the spice, so that the first hit after eating isn't one on an enemy that they fought all along.
   mine.met.add(who); mine.hits++;
-  if (first && hasSpice(player, 'elderberry')) harm(adventure, player, who, round(damage * SPICE.tangy));
+  if (first && hasSpice(player, 'elderberry')) dealsAs('food', () => { harm(adventure, player, who, round(damage * SPICE.tangy)); });
   const { sparkly, peppery } = SPICE, ring = { by: player.id, x: who.x, z: who.z, dir: player.facing, arc: Math.PI, heals: false };
   if (hasSpice(player, 'glowcap') && mine.hits % sparkly.hits === 0) {
     showSweep(adventure, { ...ring, reach: sparkly.reach, element: 'radiance' });
@@ -37,7 +38,7 @@ STRUCK.push((adventure, { player, who, damage }) => {
   }
   if (hasSpice(player, 'heartbeet') && mine.hits % peppery.hits === 0) {
     showSweep(adventure, { ...ring, reach: peppery.reach, element: 'fire' });
-    for (const near of enemiesNear(adventure, who, peppery.reach)) harm(adventure, player, near, peppery.damage);
+    for (const near of enemiesNear(adventure, who, peppery.reach)) dealsAs('food', () => { harm(adventure, player, near, peppery.damage); });
   }
 });
 KILLED.push((adventure, player, imp) => {
@@ -50,10 +51,6 @@ KILLED.push((adventure, player, imp) => {
     adventure.give(player, { [item]: 1 });
     adventure.news('combat', { tuft: player.id, x: round(imp.x), z: round(imp.z), item });
   }
-});
-HURT.push((adventure, player, foe) => {
-  const imp = foe !== undefined && hasSpice(player, 'edelweiss') ? impsIn(adventure).get(foe) : undefined;
-  if (imp) imp.numb = adventure.now + SPICE.minty.lasts;
 });
 
 /** Whether nothing stands between someone and a spot, so that nothing comes over a hedge or through a wall. */

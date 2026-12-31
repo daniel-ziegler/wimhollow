@@ -1,0 +1,12 @@
+/* The way to the Patchwork glows like a lamp while you need it (client/patch-calls.ts): on the button for all menus, or on the satchel where the older bag is, and on its tab while another page is open. */
+/* It breathes for about 20 seconds and then stays on, fainter. Only the light changes, never the button. */
+#hud.patchwork-calls :is([data-menus], #satchel)::before, #bag.patchwork-calls [data-page=board]::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: .55;
+  box-shadow: 0 0 0 3px #fff3c0, 0 0 14px 7px #ffdf86, 0 0 38px 16px rgb(255 205 96 / .85);
+  animation: patchwork-calls 1.25s ease-in-out 16 alternate;
+}
+#hud.patchwork-calls #satchel::before { z-index: -1; inset: 14%; border-radius: 50%; }
+#hud.patchwork-calls #satchel { isolation: isolate; }
+#bag.patchwork-calls [data-page=board]:not([aria-selected=true]) { position: relative; }
+@keyframes patchwork-calls { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #hud.patchwork-calls ::before, #bag.patchwork-calls ::before { animation: none !important; opacity: .8; } }

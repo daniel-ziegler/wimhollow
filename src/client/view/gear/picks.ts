@@ -1,9 +1,9 @@
-// The three pickaxes, and the silver that people dig out with them. A better one is a little bigger.
+// The five pickaxes, and the silver and crystals that people dig out with them. A better one is a little bigger.
 import * as THREE from 'three';
 import { COLORS } from '../palette';
 import { bare, boulder, crystal, join, part, put } from '../shapes';
 import { faceted, soft } from '../soft';
-import { DAWN } from './dawnsilver';
+import { DAWN, NIGHT, ROSE } from './dawnsilver';
 
 const { woods, golds, teals } = COLORS;
 
@@ -38,6 +38,23 @@ export function dawnsilver() {
     ...([[-0.06, 0.3, 0.3, 0.052], [0.05, 0.38, -0.12, 0.06], [0.13, 0.25, -0.55, 0.045]] as const).map(([x, tall, lean, wide], i) => side(put(put(crystal(wide, tall), [0, 0, 0], [0, i, lean]), [x, 0.12, 0.02 * i]))),
   ]) };
 }
+/** A cluster of clear crystals on a bit of rock, as it comes out of the ground. */
+const cluster = (rock: number, { deep, main, pale }: { deep: number; main: number; pale: number }, fingers: readonly (readonly [x: number, tall: number, lean: number, wide: number])[]) => ({
+  solid: part(boulder(0.13, 5, 1).applyMatrix4(new THREE.Matrix4().makeScale(1.35, 0.6, 1)).translate(0, 0.07, 0), rock),
+  glow: join(fingers.map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide, tall), [0, 0, 0], [0, i, lean]), [x, 0.09, 0.03 * (i % 2)])), [deep, main, pale]))),
+});
+export const roseQuartz = () => cluster(0xc49dab, ROSE, [[0, 0.42, 0.04, 0.075], [-0.09, 0.29, 0.45, 0.06], [0.1, 0.31, -0.42, 0.062], [0.03, 0.2, -0.95, 0.045]]);
+export const nightglass = () => cluster(0x57517d, NIGHT, [[-0.02, 0.5, -0.08, 0.062], [0.08, 0.38, -0.36, 0.052], [-0.1, 0.33, 0.4, 0.05], [0.13, 0.2, -0.9, 0.04]]);
+/** A ring of golden wood with rose quartz bound to it, to put on a weapon. */
+export const roseBinding = () => ({
+  solid: join([
+    soft(put(new THREE.TorusGeometry(0.2, 0.042, 10, 28), [0, 0.26, 0]), [0xa8702a, 0xf2b63d, 0xfff3c0]),
+    ...[2.2, 4.08].map(a => part(put(new THREE.TorusGeometry(0.05, 0.02, 7, 12), [Math.cos(a) * 0.2, 0.26 + Math.sin(a) * 0.2, 0], [Math.PI / 2, a, 0]), teals[1])),
+  ]),
+  glow: join([[0, 0.3, 0, 0.07], [-0.09, 0.2, 0.5, 0.05], [0.09, 0.2, -0.5, 0.05]].map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide!, tall!), [0, 0, 0], [0, i, lean!]), [x!, 0.38, 0.03])), [ROSE.deep, ROSE.main, ROSE.pale]))),
+});
+export const rosePick = () => ({ solid: pick(ROSE.main, ROSE.deep, 0x8a5240, 1.24) });
+export const nightPick = () => ({ solid: pick(0x8d80f0, NIGHT.deep, 0x4a3f72, 1.32) });
 export const stonePick = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
 export const amberPick = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
 export const silverPick = () => ({ solid: pick(DAWN.light, DAWN.shade, 0x6d4f86, 1.18) });

@@ -8,14 +8,14 @@ import { hurtPlayer, spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/comb
 import { giveGlow, GLOW } from '../src/rules/features/glow';
 import { REMADE } from '../src/rules/features/kinds/remade';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
-import { isShield, type ItemId } from '../src/rules/items';
+import type { ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { RELEASES, SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
-const ALL = Object.keys(CLICKS) as ItemId[], RIGHT = ALL.filter(item => !isShield(item));
+const ALL = Object.keys(CLICKS) as ItemId[], RIGHT = ALL;
 let was = { on: false, remade: false }, swings: number[] = [];
 SWUNG.push((_, { move }) => { swings.push(move); });
 beforeAll(() => { was = { on: SPIRIT.on, remade: REMADE.on }; SPIRIT.on = true; REMADE.on = false; });
@@ -53,7 +53,15 @@ function meadow(sews: Board, foes = 1) {
   run(10_000);
   return { adventure, ada, run, press, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
 }
-const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => { const m = meadow(sews); before(m); return m.harm(() => { m.press('offhand'); m.run(4000); }); };
+const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
+  const m = meadow(sews); before(m);
+  return m.harm(() => {
+    m.press('offhand'); m.run(1000);
+    // The light of the Moonwood Lantern only bursts when it saves somebody.
+    if (sews.pieces[0]!.item === 'moonwood_lantern') m.run(STEP_MS, () => { hurtPlayer(m.adventure, m.ada, 1e4, 0); });
+    m.run(3000);
+  });
+};
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
   const plain = right(sewn(weapon, 'blue_pendant')!), surge = right(sewn(weapon, 'blue_pendant')!, m => { m.press('pendant'); m.run(200); });
@@ -76,14 +84,9 @@ it.each(ALL)('the ghost of a Hand Mirror repeats the left click of %s', weapon =
 it('a Rain Barrel works on a pendant and on nothing else, on either side', () => {
   for (const over of [false, true]) { expect(sewn('moonsliver', 'blue_pendant', 'rain_barrel', 'pendant', over)).not.toBeNull(); expect(sewn('moonsliver', 'blue_pendant', 'rain_barrel', 'weapon', over)).toBeNull(); }
 });
-it('a glow makes the jump of a Kettle Drum and a block stronger, like all other damage', () => {
+it('a glow makes the jump of a Kettle Drum stronger, like all other damage', () => {
   const drum = (glows: boolean) => { const m = meadow(sewn('moonsliver', 'blue_pendant', 'kettle_drum', 'pendant')!); if (glows) giveGlow(m.adventure, m.ada, GLOW.lasts); return m.harm(() => { m.press('pendant'); m.run(1500); }); };
   expect(drum(true) / drum(false)).toBeCloseTo(GLOW.stronger, 1);
-  const block = (glows: boolean) => {
-    const m = meadow(sewn('silver_shield', 'blue_pendant')!); if (glows) giveGlow(m.adventure, m.ada, GLOW.lasts);
-    return m.harm(() => { m.press('offhand'); m.run(100); m.run(STEP_MS, () => { hurtPlayer(m.adventure, m.ada, 10, Math.PI, 0, 1); }); m.run(500); });
-  };
-  expect(block(false)).toBeGreaterThan(0); expect(block(true) / block(false)).toBeCloseTo(GLOW.stronger, 1);
 });
 it('whoever loads the page again hears how long their right click and Shift still wait', () => {
   const m = meadow(sewn('ramhorn_bow', 'blue_pendant')!); m.press('pendant'); m.press('offhand'); m.run(1000); m.heard.length = 0;

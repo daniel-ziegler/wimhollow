@@ -1,5 +1,6 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { trial } from '../src/client/skills';
 // First, because it and elementals.ts need each other.
 import { isPatch, pieceOf, TAG_IDS, type Element } from '../src/rules/patchwork';
 import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
@@ -89,7 +90,7 @@ describe('a right click deals what its tooltip says', () => {
     if (!isWeapon(item) || isShield(item) || !rightEffects(item).length) continue;
     it(item, () => {
       // Tapped, and next to the enemy, so what is only for held ones and for others further away doesn't count.
-      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'back' ? [(WEAPONS[item] as Weapon).special!.damage * does.part] : []));
+      const own = rightEffects(item).filter(e => !e.with && (!e.when || e.when === 'tap') && e.to !== 'others'), says = own.flatMap(({ does, times = 1 }) => (does.k === 'blows' ? does.each : does.k === 'damage' ? Array.from({ length: times }, () => does.much!) : does.k === 'toss' ? [does.much] : does.k === 'back' ? Array.from({ length: times }, () => (WEAPONS[item] as Weapon).special!.damage * does.part) : []));
       const f = fight([item, 'blue_pendant']), took: number[] = [];
       f.run(30_000);
       let had = f.foe.hp;
@@ -111,6 +112,8 @@ it('every patch says what it does', () => {
 });
 
 describe('every item', () => {
+  // Also those of a trial.
+  beforeAll(() => { trial.on = true; }); afterAll(() => { trial.on = false; });
   it('has data for its tooltip', () => {
     // Woven Boots only dash, which their numbers say.
     expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);

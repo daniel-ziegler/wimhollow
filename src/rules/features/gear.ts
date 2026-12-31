@@ -1,14 +1,16 @@
 // What people wear: a weapon in the main hand, in worlds with gear something in the off-hand, boots and a pendant. What a worn item does is decided by whoever asks wornBy().
 // A slot only points at an item, like the bar does: it stays in the bag, and the slot is empty once it leaves there.
 import type { Adventure } from '../adventure';
-import { isBow, isItemId, isQuiver, itemInfo, wearOf, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
+import { changesWell, isBow, isItemId, isQuiver, itemInfo, wearOf, lacksQuiver, listItems, NOTHING_WORN, takesBoth, WEAR_SLOTS, type ItemId, type Items, type WearSlot, type Worn } from '../items';
 import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
+import { growsFor, slotsOf } from './bag';
+import { openTo } from '../slots';
 import type { Feature } from './feature';
-import { inFight, NOT_NOW } from './patchwork';
 
 /** What a browser hears about its own slots, with what was in each before, or that this item was just given to them. */
 export type GearNews = { worn: Worn; last: Worn } | { found: ItemId };
+export const NO_SLOT = 'Your inventory is full. Make room first, then take it off.';
 /** The quiver that people get for a bow from before bows needed one. */
 const QUIVER: ItemId = 'wooden_quiver';
 
@@ -105,15 +107,16 @@ export const gear: Feature = {
   step(adventure) {
     for (const player of adventure.players.values()) { firstBoots(adventure, player); wornBy(adventure, player); }
   },
-  /** wear: an item to put on, in place of what was there. off: a slot to empty. */
+  /** wear: an item to put on, in place of what was there. off: a slot to empty. Also in a fight, because Tobias asked for it. What must not start over by it takes care of that itself: cooldowns in abilities.ts, energy in spirit.ts, health and swings in combat.ts. */
   ask(adventure, player, { wear: item, off }) {
-    if (adventure.gear && inFight(adventure, player)) { adventure.say(player, NOT_NOW); return; }
     const worn = wornBy(adventure, player);
+    // What comes off needs a slot of the inventory. Something put on in its place leaves one.
+    const change = (next: Worn) => { if (changesWell(adventure.bag(player), openTo(slotsOf(adventure, player), null), worn, next, growsFor(adventure, player))) wear(adventure, player, next); else adventure.say(player, NO_SLOT); };
     if (isItemId(item)) {
       const slot = slotOf(item);
-      if (slot && adventure.bag(player)[item] && worn[slot] !== item) wear(adventure, player, { ...worn, ...(takesBoth(item) && { offhand: null }), ...(slot === 'offhand' && takesBoth(worn.weapon) && { weapon: null }), ...quiverFor(adventure, player, item, worn), [slot]: item });
+      if (slot && adventure.bag(player)[item] && worn[slot] !== item) change({ ...worn, ...(takesBoth(item) && { offhand: null }), ...(slot === 'offhand' && takesBoth(worn.weapon) && { weapon: null }), ...quiverFor(adventure, player, item, worn), [slot]: item });
     }
     const slot = WEAR_SLOTS.find(s => s === off);
-    if (slot && worn[slot]) wear(adventure, player, { ...worn, [slot]: null });
+    if (slot && worn[slot]) change({ ...worn, [slot]: null });
   },
 };

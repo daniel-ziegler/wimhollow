@@ -1,7 +1,8 @@
 // The one answer to what somebody's patchwork board does. Everything about fighting and healing asks buildOf() and never looks at the board itself.
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
-import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { ownGrudge } from './shield';
+import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Daisy, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -43,8 +44,12 @@ export interface SlotBuild {
   readonly opens?: true; readonly mirrors?: number; readonly giant?: number;
   /** What patches do with spirit energy, see `Change` in patchwork.ts and features/energy.ts. */
   readonly holds?: number; readonly drums?: number; readonly drinks?: number; readonly brims?: number; readonly bleeds?: true;
+  /** See `Change` and features/tough.ts. */
+  readonly plates?: number; readonly dares?: number;
   /** See Core.cools, and the Cuckoo Clock: 1 is as usual. */
   readonly cools?: number; readonly ticks?: number;
+  /** The Simmering Pot, see simmer.ts: so much more in total, but over 2 seconds. */
+  readonly simmers?: number;
   /** Fully melded with a Life Pendant: a blade that does little damage and heals the friends it touches, see ETHEREAL in healing.ts. Only a test tool gives it so far. */
   readonly ethereal?: true;
 }
@@ -54,12 +59,16 @@ export interface Build {
   readonly health: number;
   /** What part less damage this person and friends close by take, from their Bluebells. See SHELTER in combat.ts. */
   readonly guards: number;
+  /** So much armor for each enemy close by, from their Burdocks, see features/tough.ts. */
+  readonly clings: number;
   /** What part harder enemies hit this person, from the Bramble Thorns. */
   readonly pricks: number;
   /** The two slots that a Buckle joins. */
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */
   readonly moments: readonly Moment[];
+  /** Daisy Chains, see between.ts. */
+  readonly daisies: readonly Daisy[];
   /** Patches that set each other off, see chains.ts. It stays the same object until the board changes. */
   readonly chains: readonly Link[];
   /** What their patches and tags change about elements, see rulesFor in elementals.ts. */
@@ -67,10 +76,13 @@ export interface Build {
   /** How many of each tag are active, see tags.ts. */
   readonly tags: Readonly<Record<Tag, Tagged>>;
 }
-/** Called when someone's piece in this slot has done its thing: a combo has ended, a shield has stopped a whole blow, a dash is over, a spell is thrown. */
+/** Called when someone's piece in this slot has done its thing: a combo has ended, a dash is over, a spell is thrown. */
 export const USED: ((adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => void)[] = [];
 /** left: for a dash, where it began. */
 export const used = (adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => { for (const heard of USED) heard(adventure, player, slot, left); };
+/** Called when a patch has done something at one moment, for the Daisy Chain. by: its place on the board, or for a charm that is part of a piece of gear which charm it is (ACTS in patchwork.ts). */
+export const ACTED: ((adventure: Adventure, player: Player, by: number | ItemId) => void)[] = [];
+export const acted = (adventure: Adventure, player: Player, by: number | ItemId) => { for (const heard of ACTED) heard(adventure, player, by); };
 /** Changes what someone's board does for a moment. */
 export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
@@ -104,20 +116,20 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, pricks, guards, buckled, moments, chains, tags, bends } = work(board);
+  const { cores, health, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
     if (!item || isQuiver(item)) return null;
-    if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, elements: own ? [own] : [], element: own ?? null }; }
-    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks } = core;
-    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: core.grudge, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }) };
+    if (core?.item !== item) { const own = ELEMENTS[item]; return { ...PLAIN, item, grudge: ownGrudge(item), elements: own ? [own] : [], element: own ?? null }; }
+    const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, plates, dares, simmers } = core;
+    return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
-const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
+const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'nightglass_daggers', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
 const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {

@@ -1,5 +1,7 @@
 // Wim brings back whoever lost their last heart: everything goes dark, and they lie beside the waystone of that area or the waterfall, where Wim's light wakes them.
 // Being beaten itself is in combat.ts. This has only when each part comes and where they wake, which the server and the drawing share.
+import { onSite } from '../camps-land';
+import { lateSiteAt } from './late';
 import { hasOwnReached, isOnOwn } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { tileAt } from '../map';
@@ -35,13 +37,17 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
   }
   return near;
 }
-/** Where someone wakes up: at the waystone of the area where they fell, on land that has any, and otherwise beside the waterfall. */
+/** Where someone wakes up: at the waystone of the area where they fell, on land that has any, and otherwise beside the waterfall. In the two camps after the Tollstorm it is in front of the storm door, because the next waystone is minutes away and the bosses there take many tries. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
+  const site = lateSiteAt(adventure, player);
+  if (site) return besideStone(adventure, player, onSite(site, [0, LATE_WAKES]));
   const { land } = adventure, onTrail = isOnOwn(adventure, player), stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
   if (stone) return besideStone(adventure, player, stone);
   const near = onTheWay(adventure, player);
   return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);
 }
+/** So far up the screen from the middle of such a camp, which is a few steps outside its door. */
+const LATE_WAKES = -47;
 /** Down and to the right on the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 }, RIGHT = { x: 0.7431, z: -0.6691 };
 /** In front of a waystone, next to whoever is there already. */

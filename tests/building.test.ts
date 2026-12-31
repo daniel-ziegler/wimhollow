@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { doorwayClear, planFor } from '../src/rules/features/building-plan';
+import { isOn, offFlight, onFlight, sizeOf } from '../src/rules/flights';
 import { Land } from '../src/rules/land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ClientMessage, ServerMessage } from '../src/rules/protocol';
@@ -118,6 +119,70 @@ it('has room for as much as ever, however many flowers and stones lie about', ()
   expect(adventure.thingsOf('wall')).toHaveLength(1);
 });
 
+describe('raised floors, windows and styles', () => {
+  it('are reached by their stairs and from no other side', () => {
+    const land = field();
+    let id = 1;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) land.putThing({ id: id++, kind: 'floor', x: 20.5 + i, z: 20.5 + j, state: { up: true } });
+    land.putThing({ id: id++, kind: 'stairs', x: 21.5, z: 23.5, state: { turn: 0 } });
+    const goes = (x: number, z: number, dx: number, dz: number) => { const body = { x, z, facing: 0 }; for (let i = 0; i < 60; i++) land.walk(body, { dx, dz }); return body; };
+    expect(goes(21.5, 25.5, 0, -1).z).toBeLessThan(21);
+    for (const [x, z, dx, dz] of [[20.4, 25.5, 0, -1], [18, 21.5, 1, 0], [25, 21.5, -1, 0], [21.5, 18, 0, 1], [18, 23.2, 1, 0]] as const) { const at = goes(x, z, dx, dz); expect(at.x > 20 && at.x < 23 && at.z > 20 && at.z < 23, `from ${x}, ${z}`).toBe(false); }
+    // And down again only there.
+    expect(goes(21.5, 21.5, 0, 1).z).toBeGreaterThan(24.5);
+    expect(goes(21.5, 21.5, 1, 0).x).toBeLessThan(23.1);
+  });
+  it('give back exactly what they took, also in place of another piece', () => {
+    const ada = join('Ada', 5), [spot] = freeTiles(ada);
+    ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
+    expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // that pack isn't theirs
+    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
+    expect(ada.bag().branch).toBe(4);
+    ada.ask({ take: ada.built().at(-1)!.id });
+    expect(ada.bag().branch).toBe(5);
+  });
+});
+
+describe('an upper story', () => {
+  /** Stairs in every direction, straight and slanting, with a floor at their upper end. */
+  it.each([0, 1, 2, 3].flatMap(turn => [[turn, 0], [turn, 1]] as const))('is reached by its stairs, turn %i, form %i', (turn, form) => {
+    const land = field(), stairs: Thing = { id: 1, kind: 'stairs', x: 20.5, z: 20.5, state: { turn, form, tall: true } }, { long } = sizeOf(stairs), at = (u: number, v = 0) => offFlight(stairs, u, v), top = at(long + (form ? Math.SQRT1_2 : 0.5));
+    land.putThing(stairs);
+    const place = planFor(land.on(1), [], 'floor', top.x, top.z, form as 0 | 1)!;
+    expect(place).not.toBeNull();
+    land.putThing({ id: 2, kind: 'floor', x: place.x, z: place.z, state: { story: 1, form } });
+    // A wall stands on the floor's edge, and none in the air.
+    if (!form) { expect([0.5, -0.5].filter(d => planFor(land.on(1), [], 'wall', top.x + d, top.z, 0, 1)).length, 'walls').toBe(2); expect(planFor(land.on(1), [], 'wall', top.x + 3.5, top.z + 3, 0, 1)).toBeNull(); }
+    const goes = (from: { x: number; z: number }, to: { x: number; z: number }, story = 0) => { const body = { ...from, facing: 0, story }, dx = to.x - from.x, dz = to.z - from.z, far = Math.hypot(dx, dz); for (let i = 0; i < 60; i++) land.stride(body, { dx: dx / far, dz: dz / far }); return body; };
+    // Up, also a little beside their middle, and nobody walks off the floor.
+    for (const v of [-0.2, 0, 0.2]) { const up = goes(at(-1.5, v), at(long, v)); expect(up.story, `from ${v}`).toBe(1); expect(land.on(1).canWalk(up.x, up.z)).toBe(true); expect(Math.hypot(up.x - top.x, up.z - top.z)).toBeLessThan(1.1); }
+    // Down again.
+    expect(goes(top, at(0), 1).story).toBe(0); expect(onFlight(stairs, goes(top, at(0), 1)).u).toBeLessThan(0);
+    // From below, nobody gets in from the sides or the upper end.
+    for (const [from, to] of [[at(1.5, 2.5), at(1.5, 0)], [at(1.5, -2.5), at(1.5, 0)], [at(long + 2), at(long)]] as const) { const end = goes(from, to); expect(end.story).toBe(0); expect(isOn(stairs, end)).toBe(false); }
+    // An enemy has no story, and stays below.
+    const imp = { ...at(-1.5), facing: 0 }; for (let i = 0; i < 60; i++) land.walk(imp, { dx: at(1).x - at(0).x, dz: at(1).z - at(0).z }); expect('story' in imp).toBe(false);
+  });
+  it('is built by whoever stands on it, and stays while someone is up there', () => {
+    const ada = join('Ada', 12), adventure = room['adventure']!, player = [...adventure.players.values()][0]!;
+    for (let i = 0; i < 2; i++) ada.say({ t: 'ask', feature: 'testing', ask: { give: 'stone' } });
+    const land = adventure.land, spot = [...Array(200).keys()].map(i => ({ x: player.x + (i % 20) * 0.5 - 5, z: player.z + Math.floor(i / 20) - 5 })).find(s => Math.hypot(s.x - player.x, s.z - player.z) < 4 && [0, 1, 2, 3].some(turn => planFor(land, [player], 'stairs', s.x, s.z, 0, turn)))!, turn = [0, 1, 2, 3].find(t => planFor(land, [player], 'stairs', spot.x, spot.z, 0, t))!;
+    ada.ask({ build: 'stairs', ...spot, turn });
+    const stairs = adventure.thingsOf('stairs')[0]!, top = offFlight(stairs, 3.5, 0);
+    expect(stairs.state.tall).toBe(true);
+    ada.ask({ build: 'wall', ...top }); // on the ground
+    Object.assign(player, offFlight(stairs, 2.7, 0), { story: 1 });
+    ada.ask({ build: 'floor', ...top }); ada.ask({ take: stairs.id });
+    expect(adventure.thingsOf('floor').map(f => f.state.story)).toEqual([1]);
+    expect(adventure.thingsOf('stairs')).toHaveLength(1);
+    // A floor far from everything has nothing to lie on.
+    expect(planFor(land.on(1), [], 'floor', top.x + 3, top.z + 3)).toBeNull();
+    const floor = adventure.thingsOf('floor')[0]!; ada.ask({ take: floor.id }); Object.assign(player, { story: 0 }, offFlight(stairs, -0.5, 0)); ada.ask({ take: stairs.id });
+    expect([adventure.thingsOf('floor').length, adventure.thingsOf('stairs').length]).toEqual([0, 0]);
+    expect(ada.bag()).toMatchObject({ branch: 11, stone: 2 });
+  });
+});
+
 describe('doors', () => {
   it('let someone through who slides along the wall into them', () => {
     const land = field();
@@ -146,5 +211,43 @@ describe('doors', () => {
     ada.walk(-to.dx, -to.dz, 6); steps(1);
     expect(door().state.open).toBe(false);
     expect(doorwayClear(door(), [at()])).toBe(true);
+  });
+});
+
+describe('a wall in between', () => {
+  const wall = (id: number, x: number, z: number, state = {}, kind: ThingKind = 'wall') => ({ id, kind, x, z, state: { turn: 0, form: 0, ...state } }) as Thing;
+  it('keeps people from everything behind it, and from nothing beside it, whichever way it goes', () => {
+    const land = field([['workbench', 10.5, 10.9], ['storage_chest', 13.5, 10.6]]), [bench, chest] = [land.things.get(1)!, land.things.get(2)!];
+    const behind = { x: 10.5, z: 9.6 }, before = { x: 10.5, z: 12.2 };
+    expect(land.reaches(behind, bench)).toBe(true);
+    for (let i = 0; i < 6; i++) land.putThing(wall(20 + i, 8.5 + i, 10));
+    expect([land.reaches(behind, bench), land.reaches(before, bench), land.reaches({ x: 13.5, z: 9.5 }, chest), land.reaches({ x: 13.5, z: 11.5 }, chest)]).toEqual([false, true, false, true]);
+    land.putThing(wall(22, 10.5, 10, { open: false }, 'door'));
+    const door = land.things.get(22)!;
+    // The door itself works from both sides, also at a slant, but not around the corner of another wall.
+    expect([land.reaches(behind, door), land.reaches({ x: 11.8, z: 10.4 }, door), land.reaches(behind, bench)]).toEqual([true, true, false]);
+    land.putThing(wall(30, 11, 10.5, { turn: 1 }));
+    expect(land.reaches({ x: 11.8, z: 10.4 }, door)).toBe(false);
+    land.putThing({ ...door, state: { ...door.state, open: true } });
+    expect(land.reaches(behind, bench)).toBe(true);
+    for (const form of [1, 2]) {
+      const slant = field([['storage_chest', 11.2, 11.2]]), one = slant.things.get(1)!;
+      slant.putThing(wall(5, 10.5, 10.5, { form }));
+      expect([slant.reaches({ x: 9.8, z: 9.8 }, one), slant.reaches({ x: 12, z: 12 }, one)]).toEqual([false, true]);
+    }
+  });
+  it('is asked by the server too', () => {
+    const { x, z } = join('Ana').me, put = (thing: Thing) => new AdventureSave(db).thing(thing);
+    // A chest within reach of where she stands, and a wall right between them.
+    const line = { x: Math.floor(x) + 0.5, z: Math.floor(z) + 1 }, chest = { x: line.x, z: line.z + 0.55 };
+    for (const shut of [false, true]) {
+      sqlite = new DatabaseSync(':memory:'); start(); put({ id: 9001, kind: 'storage_chest', ...chest, state: { stone: 1 } });
+      if (shut) for (const dx of [-1, 0, 1]) put(wall(9010 + dx, line.x + dx, line.z));
+      start();
+      const bo = join('Bo', 0, false);
+      bo.say({ t: 'use', id: 9001 }); bo.say({ t: 'ask', feature: 'storage', ask: { chest: 9001, take: 'stone', count: 1 } });
+      expect(bo.bag().stone ?? 0).toBe(shut ? 0 : 1);
+      expect(bo.heard.some(m => m.t === 'news' && m.feature === 'storage')).toBe(!shut);
+    }
   });
 });

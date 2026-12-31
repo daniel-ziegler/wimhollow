@@ -1,10 +1,12 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { bossAggro } from './aggro-boss';
 import { elementsOf } from '../../elements';
 import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
 import { SKY } from '../../view/sky';
 import { fightOf } from '../../fight';
+import { allyBars } from '../../ally-bars';
 import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
@@ -18,7 +20,8 @@ import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
-import { LowHealth } from './low-health';
+import { armorSign } from './armor';
+import { LowHealth, pretend } from './low-health';
 import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
@@ -30,6 +33,8 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 /** Whoever still presses after so many milliseconds is holding, and not just clicking. */
 const HOLD = 250;
 
+/** What heals with its left click. */
+const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'moonwood_lantern', 'harvest_sickle']);
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
@@ -38,8 +43,14 @@ for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield
 export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
+  /** With something that heals in your hand every friend's health shows, and the one your healing goes to stands out. */
+  const aimBars = () => {
+    const { game } = app, { weapon, beam } = fight, onto = beam ? beam.to : app.pointedAt;
+    allyBars.heals = HEALERS.has(kinOf(weapon)) || HEALERS.has(weapon) || game.worn.pendant === 'life_pendant' || elementsOf(game).edges.get(game.you) === 'life';
+    allyBars.meant = allyBars.heals && onto !== null && onto !== game.you ? onto : null;
+  };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
@@ -70,7 +81,7 @@ export const combat: StartScreen = app => {
   };
   /** Until when a beam stays on although nothing is held: a tap on the land brings one cast. */
   let stays = 0;
-  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; fight.want(now); go(now, at); };
   /** Your beam ends at once, and there is nothing to wait for before the next one. */
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
@@ -80,7 +91,7 @@ export const combat: StartScreen = app => {
   const mends = () => !!HELPING.bare || elementsOf(app.game).edges.get(app.game.you) === 'life';
   fight.points = () => {
     fight.over = using === 'mouse' || (using === 'Period' && app.game.face !== null) ? app.foe?.id ?? null : null;
-    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim()) : null; if (onto) app.ask('healing', onto);
+    const onto = fight.channel ? fight.turnBeam(mends() && app.pointedAt !== app.game.you ? app.pointedAt : null, aim(), elementsOf(app.game).edges.get(app.game.you) === 'life') : null; if (onto) app.ask('healing', onto);
   };
   menu.ways.sound = sounds;
   hud.prepend(low.element, hurt); hud.append(hearts.element, punch); if (DEV) side().append(...pullSliders(fight));
@@ -122,6 +133,7 @@ export const combat: StartScreen = app => {
       return true;
     },
     frame(now) {
+      aimBars();
       const late = later.frame(now); if (late !== null) app.ask('combat', { late });
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
@@ -130,11 +142,12 @@ export const combat: StartScreen = app => {
       if (held.size && now - since > HOLD && free() && !fight.channels) fight.want(now, true);
       // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
       if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
-      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
+      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
-      if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();
+      fight.holds(now, held.size > 0);
       fight.points?.();
       const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
@@ -154,11 +167,12 @@ export const combat: StartScreen = app => {
       }
       if (chimes && revivedFor(fight, app.game.you, now) > REVIVE.rise) { chimes = false; sounds.play({ t: 'woke', who: app.game.you }, app.game); }
       sounds.rain(SKY.uRain.value); soundFiles.around(app.game, now);
-      damage.frame(now); stacks.frame(now);
+      damage.frame(now); stacks.frame(now); eyes();
       trying?.frame();
-      const health = healthShown(fight, app.game.you, now);
+      const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
-      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : fight.health, fight.most, now);
+      low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : played ?? fight.health, fight.most, now);
+      hearts.shake(low.stage); armor(app.game.gear ? fight.armor : 0);
       last = now;
     },
   };

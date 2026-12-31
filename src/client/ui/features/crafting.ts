@@ -9,6 +9,7 @@ import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-nee
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
 import { toolRow } from '../tool-row';
+import { lackingPicture } from '../lacking';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
@@ -90,7 +91,7 @@ export const crafting: StartScreen = app => {
     const focused = pockets.contains(document.activeElement), aims = toCraft(game);
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0, mark = fresh.includes(id);
-      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
+      return `<button type="button" class="pocket ${enough ? 'ready' : 'lacks'} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${enough ? picture(makes) : lackingPicture(makes, listItems(RECIPES[id].needs).filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted).map(([item]) => item))}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     put(pockets, search.value.trim() ? matching(all, search.value, pocket) : game.gear ? onShelves(known.filter(id => !fresh.includes(id)), pocket, { name: 'New', recipes: known.filter(id => fresh.includes(id)) }) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
@@ -102,7 +103,10 @@ export const crafting: StartScreen = app => {
     put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}${givesFor(shown) > 1 ? ` × ${givesFor(shown) * count}` : ''}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
     put(get('.way'), wayBack(trail.at(-1)));
     card.classList.toggle('with-about', game.gear);
-    card.parentElement!.style.setProperty('--rows', String(needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0))); // The card shrinks to fit them all.
+    const rows = needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0), whole = needs.filter(([item]) => recipeOf(item, game.recipes)).length;
+    // The card shrinks to fit them all. pairs: how many there are with two side by side, where only what has a button of its own takes a whole row.
+    for (const [name, value] of [['--rows', rows], ['--pairs', whole + Math.ceil((rows - whole) / 2)], ['--none', max ? 0 : 1]] as const) card.parentElement!.style.setProperty(name, String(value));
+    get('.amount').classList.toggle('none', !max);
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
     const about = get('.about');
     put(about, game.gear ? `<div class="tip-text">${underlined(tipBody(makes, false))}</div>` : '');
@@ -165,7 +169,9 @@ export const crafting: StartScreen = app => {
     at = id; dragging = null; waiting = 0; count = 1; tell(''); ready = null;
     bench.hidden = at === null;
     hud.classList.toggle('with-windows', at !== null && windowed());
-    if (at !== null) pane.place();
+    // Whoever walked here for one recipe finds it chosen.
+    const { wants } = handOver;
+    if (at !== null) { handOver.wants = null; if (wants && performance.now() < wants.until && game.recipes.has(wants.recipe)) shown = wants.recipe; pane.place(); }
     // Nothing behind the workbench can be reached with the Tab key.
     for (const other of hud.children) if (other !== bench && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
@@ -198,7 +204,8 @@ export const crafting: StartScreen = app => {
   });
   card.addEventListener('click', e => {
     const { jump, quick, times, whence } = (e.target as Element).closest('button')?.dataset ?? {};
-    if (isRecipeId(quick)) make(quick, Number(times));
+    // The same here, because the button stays for one more.
+    if (isRecipeId(quick)) { if (e.detail < 2 || asked < 2) make(quick, asked = Number(times)); }
     else if (isRecipeId(jump) && shown) { trail.push(shown); open(jump); }
     else if (whence !== undefined) open(trail.pop()!);
   });
@@ -245,7 +252,8 @@ export const crafting: StartScreen = app => {
     changed: draw,
     news(news) {
       const said = news as CraftingNews;
-      if ('open' in said) { show(said.open); return; }
+      if ('open' in said) { if (!handOver.atBench(said.open)) show(said.open); return; }
+      if (handOver.crafted(said.made, said.count)) return;
       waiting = 0;
       if (!said.made) { draw(); return; }
       soundFiles.play('craft');
@@ -262,7 +270,7 @@ export const crafting: StartScreen = app => {
       if (at === null) return;
       // Someone took the table away, or something carried you off.
       const table = game.land.things.get(at), { x, z } = game.position;
-      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK) show(null);
+      if (!table || farToUse(table, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(null);
     },
     still: () => at !== null,
   };

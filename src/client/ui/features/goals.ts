@@ -8,9 +8,12 @@
 import { TRY } from '../../address';
 import { NOTHING_TOLD, type GoalsNews } from '../../../rules/features/goals';
 import { companionOf } from '../../companion';
-import { goalsOf, hearGoals, type Goal } from '../../goals';
-import { isRecipeId, itemInfo, RECIPES } from '../../../rules/items';
+import { goalsOf, hearGoals, isStory, storyFirst, type Goal } from '../../goals';
+import { isDishId } from '../../../rules/dishes';
+import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
+import { cookbook } from '../cooking-page';
 import { handOver } from './bag';
+import { canSew } from '../../sewing';
 import { shardOf } from '../../shard';
 import { isCovered, isHiding } from './companion';
 import { moments } from '../moments';
@@ -42,14 +45,20 @@ export const goals: StartScreen = app => {
   /** Folded, only its heading is left, on this browser until someone opens it again. `seen` are the goals that were in it when it last was open: another one gets a mark on the heading. */
   let folded = kept.read<boolean>('goals-folded') === true, seen = kept.read<string[]>('goals-seen') ?? [];
   box.addEventListener('click', e => {
-    const pressed = (e.target as Element).closest<HTMLElement>('button'), recipe = pressed?.dataset.recipe;
+    const pressed = (e.target as Element).closest<HTMLElement>('button, a'), { recipe, dish, tip, board } = pressed?.dataset ?? {};
     if (!pressed) return;
     if (isRecipeId(recipe)) { pressed.blur(); handOver.showRecipe(recipe); return; }
+    if (isDishId(dish)) { pressed.blur(); handOver.showDish(dish); return; }
+    if (board !== undefined) { pressed.blur(); handOver.openBoard(); return; }
+    // A finger's tap shows the card by itself (ui/tip.ts), and a mouse shows it already by pointing. A click brings it back, because the press took it away.
+    if (tip) { if ((e as PointerEvent).pointerType !== 'touch') handOver.showCard(pressed); if (e.detail !== 0) pressed.blur(); return; }
     // A mouse or finger leaves the keys to the game. With the keyboard, you stay on the button.
     if (e.detail !== 0) button.blur();
     folded = !folded; kept.write('goals-folded', folded);
     draw(performance.now());
   });
+  // A link without an address does nothing with the keyboard by itself.
+  box.addEventListener('keydown', e => { const on = (e.target as Element).closest('a'); if (on && (e.code === 'Enter' || e.code === 'Space')) { e.preventDefault(); e.stopPropagation(); on.click(); } });
   box.innerHTML = `<h2><button type="button">${STONE}<span>Goals</span><em hidden></em><i class="tiny"></i></button></h2><ul></ul>`;
   const button = box.querySelector('button')!, mark = box.querySelector('em')!, list = box.querySelector('ul')!;
   let told: GoalsNews = NOTHING_TOLD;
@@ -79,15 +88,17 @@ export const goals: StartScreen = app => {
     li.animate(opens ? [none, all] : [all, none], { duration: opens ? 300 : GOES, easing: 'ease-in-out', fill: opens ? 'none' : 'forwards' });
   }
   const rowOf = (goal: Goal): Row => ({ name: nameOf(goal), goal, lit: null, done: null, going: null, li: document.createElement('li') });
-  /** Puts it where it belongs among those that show. */
+  /** Puts it where it belongs among those that show. The story also goes above one that has its tick and is no longer among all of them. */
   function put(row: Row, order: readonly string[]) {
-    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at);
+    const at = order.indexOf(row.name), before = rows.findIndex(other => order.indexOf(other.name) > at || (isStory(row.goal) && !isStory(other.goal)));
     rows.splice(before < 0 ? rows.length : before, 0, row);
   }
+  /** A goal that shows already, and that Wim has yet to say something about. */
+  let after: Goal | null = null;
   /** Goes on from the last picture: what comes, what is reached and what goes. */
   function follow(all: readonly Goal[], now: number) {
     const passed = Math.min(100, now - last), order = all.map(nameOf), by = new Map(all.map(goal => [nameOf(goal), goal])); last = now;
-    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || companionOf(game).settles || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
+    const { classList } = document.body, hidden = isHiding() || classList.contains('at-garden') || classList.contains('at-cairns') || classList.contains('picking'), busy = hidden || isCovered() || (companionOf(game).settles && !companionOf(game).letsLook) || shardOf(game) !== null || moments.inFight(game, now), free = busy ? 0 : passed;
     if (here < SETTLES) {
       here += passed;
       rows = all.filter(goal => !goal.done && !isAnnounced(goal)).map(goal => ({ ...(rows.find(row => row.name === nameOf(goal)) ?? rowOf(goal)), goal }));
@@ -99,6 +110,8 @@ export const goals: StartScreen = app => {
       if (goal && !goal.done) {
         // Undone again, such as when something was lost.
         if (row.done !== null) { row.done = row.going = null; row.lit = sinceNew = 0; for (const a of row.li.getAnimations()) a.cancel(); }
+        // Wim has just said where it is, so the goal says so too.
+        if (goal.id === 'mist' && goal.text !== row.goal.text) row.lit = sinceNew = 0;
         row.goal = goal;
       } else if (row.done === null) {
         if (!goal && row.goal.reached?.() === false) return false;
@@ -116,17 +129,45 @@ export const goals: StartScreen = app => {
     }
     const waiting = all.filter(goal => !goal.done && !rows.some(row => row.name === nameOf(goal))), next = waiting[0];
     for (const goal of waiting) held.add(nameOf(goal));
+    // The words of a goal that came before them.
+    if (after && (!after.leads || !rows.some(row => row.name === nameOf(after!) && row.done === null))) after = null;
+    if (after?.leads && !busy && !companionOf(game).settles && companionOf(game).leadsIn(after.leads)) after = null;
     if (!next) { coming = null; return; }
     const name = nameOf(next), mine = companionOf(game);
     if (coming?.name !== name) coming = { name, free: 0, spoke: null };
+    // Where Wim keeps quiet, what has nothing to do with the story there waits until you are back, with his words about it.
+    if (next.aside && next.leads && mine.keepsQuiet) return;
     coming.free += free;
-    if (next.leads && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
-    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads ? COMES.most : COMES.after);
-    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); coming = null; sinceNew = 0; }
+    // After the first tree Wim leaves people ten seconds, and without a goal in them they felt lost. The goal comes first there, and Wim's words after it.
+    const early = mine.letsLook;
+    if (next.leads && !early && coming.spoke === null && coming.free > COMES.after && !busy && mine.leadsIn(next.leads)) { coming.spoke = now; if (next.aside) kept.write(`led-${next.leads}`, true); }
+    const isTime = coming.spoke !== null ? now - coming.spoke > COMES.spoken : coming.free > (next.leads && !early ? COMES.most : COMES.after);
+    if (isTime && !busy) { held.delete(name); put({ ...rowOf(next), lit: 0 }, order); if (early) after = next; coming = null; sinceNew = 0; }
+  }
+  /** What a name in a goal opens: the recipe of what it asks people to craft, a dish in the recipe book, the patchwork, or the card of any other item. Null where there is nothing to open. */
+  function opens(what: ItemId | 'patchwork', { crafts = [] }: Goal): string | null {
+    if (what === 'patchwork') return canSew(game) ? 'data-board title="Open your patchwork"' : null;
+    const recipe = crafts.find(id => RECIPES[id].makes === what);
+    if (recipe) return `data-recipe="${recipe}" title="Open its recipe"`;
+    if (isDishId(what) && cookbook.has) return `data-dish="${what}" title="Open it in the recipe book"`;
+    return game.gear ? `data-tip="${what}" data-at="goal-${what}"` : null;
+  }
+  /** The text of a goal, with a link for each name in it that opens something. No button, because a browser never breaks one over two lines like the words around it, which made the box taller. Longer names come first, because the name of a dish may have a plant's in it. */
+  function linked(goal: Goal): string {
+    const { text, crafts = [], names = {} } = goal, low = text.toLowerCase(), found: { from: number; to: number; does: string }[] = [];
+    const all = [...Object.entries(names), ...crafts.map(id => [itemInfo(RECIPES[id].makes).name, RECIPES[id].makes] as const)].sort(([a], [b]) => b.length - a.length);
+    for (const [words, what] of all) {
+      const does = opens(what, goal), isTaken = (at: number) => found.some(({ from, to }) => at < to && at + words.length > from);
+      let from = low.indexOf(words.toLowerCase());
+      while (from >= 0 && isTaken(from)) from = low.indexOf(words.toLowerCase(), from + 1);
+      if (does && from >= 0) found.push({ from, to: from + words.length, does });
+    }
+    return found.sort((a, b) => b.from - a.from).reduce((all, { from, to, does }) => `${all.slice(0, from)}<a role="button" tabindex="0" ${does}>${all.slice(from, to)}</a>${all.slice(to)}`, text);
   }
   /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
-  function write({ li, goal: { text, count, crafts }, lit, done, going }: Row) {
-    const is = done !== null, words = is ? text : (crafts ?? []).reduce((all, id) => { const { name } = itemInfo(RECIPES[id].makes); return all.replace(name, `<button type="button" data-recipe="${id}" title="Open its recipe">${name}</button>`); }, text);
+  function write({ li, goal, lit, done, going }: Row) {
+    const { text, count } = goal;
+    const is = done !== null, words = is ? text : linked(goal);
     const html = `<i>${is ? TICK : ''}</i><span><u>${words}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
@@ -136,7 +177,7 @@ export const goals: StartScreen = app => {
     const reading = document.body.classList.contains('reading');
     if (reading) { readAt = now; if (AGAIN) fresh = true; }
     const show = heard && (told.read || game.gear) && !reading && !(fresh && now - readAt < WAITS);
-    if (show) follow(goalsOf(game, told), now); else last = now;
+    if (show) follow(storyFirst(goalsOf(game, told)), now); else last = now;
     // Without any goal left there is no box.
     box.hidden = !show || !rows.length;
     if (!show) { box.classList.remove('pop'); return; }
