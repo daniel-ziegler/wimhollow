@@ -7,6 +7,7 @@ import { finishFor, finishOf, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
 import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, planFor } from './building-plan';
+import { turnsWith } from '../roofs';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
 import type { Player } from '../world';
@@ -37,21 +38,24 @@ function swing(adventure: Adventure, _player: Player, door: Thing) {
 
 export const building: Feature = {
   /** `form` and `turn` say how a wall stands, see wall-forms.ts. { build, x, z } puts up a piece on that tile or its nearest edge, and { take } takes back the piece with that number. The browser shows what is allowed, so a no needs no words. */
-  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up }) {
+  ask(adventure, player, { build, x, z, take, form, turn, style, pane, up, gable }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
       const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       // A style comes with its pack of furniture.
       if (isPack(style) && !furnishedBy(adventure, player).packs.includes(style)) return;
-      const finish: Finish = finishFor(build, { style: isPack(style) ? style : '', pane: pane === true, up: up === true });
+      const finish: Finish = finishFor(build, { style: isPack(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true });
       const at = { x: Number(x), z: Number(z) };
       const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z, how, way, finish) : null;
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
       const was = plan.instead && isPiece(plan.instead.kind) ? costOf(plan.instead.kind, formOf(plan.instead.state), finishOf(plan.instead.state)) : {};
       const { takes, gives } = costOver(costOf(build, plan.form, finish), was);
       if ((!plan.instead && countPieces(adventure) >= MOST_PIECES) || !adventure.take(player, takes)) return;
-      if (plan.instead) adventure.remove(plan.instead);
-      adventure.add(build, plan.x, plan.z, { ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      // A roof turns as a whole.
+      const old = plan.instead;
+      if (old && build === 'roof') for (const tile of turnsWith(adventure.thingsOf('roof'), old)) if (tile !== old) adventure.change(tile, { turn: plan.turn ?? 0, gable: finish.gable === true });
+      if (old) adventure.remove(old);
+      adventure.add(build, plan.x, plan.z, { ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
       adventure.give(player, gives);
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
       if (!isStone(build)) hasBuilt(adventure, player);

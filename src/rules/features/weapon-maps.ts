@@ -1,5 +1,5 @@
 // The maps that lead to weapons (rules/weapon-maps.ts), each person's own: which areas they have been to, which maps they have bought, and which of those weapons they have made since.
-// Whoever draws the maps isn't in the game yet, because Becca decides who that is and where they stand. Until then the thing `mapmaker` is only on the test page (weapon-maps-try.ts). Put one into the world in `open`, and everything here works.
+// The old spirit on its stump sells them (stump-spirit.ts), once someone has brought it its soup. On the test page (weapon-maps-try.ts) a board does, the thing `mapmaker`.
 import type { Adventure } from '../adventure';
 import { RECIPES } from '../items';
 import { far } from '../numbers';
@@ -9,6 +9,7 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { levelOf } from './levels';
 import { middleOfSquare, seenBy } from './map';
+import { besideSpirit } from './stump-spirit-stage';
 
 /** To one person: all of theirs. */
 export interface WeaponMapNews { been: BiomeId[]; own: MapId[]; made: MapId[] }
@@ -47,7 +48,7 @@ function save(adventure: Adventure, player: Player) {
   tell(adventure, player);
 }
 /** Whether this person is close enough to whoever draws the maps. */
-const besideMapmaker = (adventure: Adventure, player: Player) => adventure.thingsOf('mapmaker').some(at => far(at, player) <= NEAR);
+const besideMapmaker = (adventure: Adventure, player: Player) => besideSpirit(adventure, player) || adventure.thingsOf('mapmaker').some(at => far(at, player) <= NEAR);
 function buy(adventure: Adventure, player: Player, id: MapId) {
   const { been, own } = mineOf(adventure, player), { biome, price, level } = WEAPON_MAPS[id];
   // Whoever knows the recipe has no use for the way to it.
@@ -67,7 +68,7 @@ export const weaponMaps: Feature = {
     if (adventure.now < world.next) return;
     world.next = adventure.now + LOOKS;
     // Nothing is written down for a world where nobody sells any.
-    if (!hasWeaponMaps(adventure.land.map) || !adventure.thingsOf('mapmaker').length) return;
+    if (!hasWeaponMaps(adventure.land.map) || !(adventure.thingsOf('mapmaker').length || adventure.thingsOf('stump_spirit').length)) return;
     for (const player of adventure.players.values()) {
       const { been, own, made } = mineOf(adventure, player), here = biomeAt(adventure.land, player.x, player.z), bag = adventure.bag(player);
       const fresh = MAP_IDS.filter(id => own.has(id) && !made.has(id) && bag[RECIPES[id].makes]);

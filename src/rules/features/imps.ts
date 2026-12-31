@@ -106,12 +106,12 @@ export interface Imp {
   pushes?: Push[];
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
+  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
+  climbs?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
   via: { x: number; z: number; until: number } | null;
-  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
-  climbs?: boolean;
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */

@@ -18,7 +18,8 @@ export type CookNews = { stage: CookStage | null; now?: true } | { wrong: true }
 
 /** From how far away people can talk to it, in tiles, with some room for a message that comes late. */
 const NEAR = 7;
-function stand(adventure: Adventure, kind: ThingKind, at: { x: number; z: number } | null) {
+/** Keeps one of a kind at its place, or none. */
+export function stand(adventure: Adventure, kind: ThingKind, at: { x: number; z: number } | null) {
   const there = adventure.thingsOf(kind);
   if (at && there.length === 1 && far(there[0]!, at) < 0.1) return;
   for (const old of there) adventure.remove(old);
