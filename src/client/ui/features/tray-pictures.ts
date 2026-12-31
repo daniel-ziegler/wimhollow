@@ -34,7 +34,9 @@ function hole(style: Style, cut: Cut): string {
   }
   return all.join('');
 }
-function wall(style: Style, window?: Cut): string {
+/** A window by itself, larger than in a wall. */
+const window = (style: Style, cut: Cut) => `<g transform="translate(24 24) scale(1.38) translate(-24 -22.700)">${hole(style, cut)}</g>`;
+function wall(style: Style): string {
   const { wall: kind, tones, trim, base } = LOOKS[style], [, main, pale] = tones[0]!, other = (tones[1] ?? tones[0]!)[1], all: string[] = [], on = upright;
   if (kind === 'bricks' || kind === 'field') for (let i = 0; i < 5; i++) for (const [k, cut] of (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1]).entries()) { const next = (i % 2 ? [0, 0.5, 1] : [0, 0.25, 0.75, 1])[k + 1]; if (next) all.push(box(on, cut, next, i / 5, (i + 1) / 5, (i + k) % 3 ? main : pale)); }
   else if (kind === 'slabs') all.push(box(on, 0, 0.5, 0, 0.5, pale), box(on, 0.5, 1, 0, 0.5, main), box(on, 0, 1, 0.5, 0.9, pale), box(on, 0, 1, 0.9, 1, base[1]));
@@ -43,7 +45,6 @@ function wall(style: Style, window?: Cut): string {
   else if (kind === 'timber') all.push(box(on, 0, 1, 0, 0.88, pale), box(on, 0, 1, 0.55, 0.62, trim[1]), box(on, 0.46, 0.54, 0, 0.88, trim[1]), box(on, 0, 1, 0.88, 1, base[1]));
   else if (kind === 'planks' || kind === 'logs') for (let i = 0; i < 5; i++) all.push(box(on, 0, 1, i / 5, (i + 1) / 5, i % 2 ? main : pale));
   else { for (let i = 0; i < 4; i++) all.push(box(on, i / 4, (i + 1) / 4, 0, 0.85, i % 2 ? other === main ? pale : other : main)); all.push(box(on, 0, 0.45, 0.85, 1, base[1]), box(on, 0.45, 1, 0.85, 1, base[2])); }
-  if (window !== undefined) all.push(hole(style, window));
   return [...all, box(on, -0.05, 1.05, -0.12, 0.03, trim[1])].join('');
 }
 function leaf(style: Style, cut: Cut): string[] {
@@ -125,5 +126,5 @@ function chimney(_style: Style, cut: Cut): string {
   for (const x of brick ? [19.5, 28.5] : [24]) all.push(shape([[x - 3.4, 11.5], [x - 2.8, 5], [x + 2.8, 5], [x + 3.4, 11.5]], 0xd9704e));
   return all.join('');
 }
-const DRAWN: { readonly [W in What]: (style: Style, cut: Cut) => string } = { wall: style => wall(style), window: wall, door, floor, stairs, roof: gable, hip: roof, dormer, chimney };
+const DRAWN: { readonly [W in What]: (style: Style, cut: Cut) => string } = { wall, window, door, floor, stairs, roof: gable, hip: roof, dormer, chimney };
 export const housePicture = (what: What, style: Style, cut: Cut = '') => `<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#1d1830" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">${DRAWN[what](style, cut)}</svg>`;
