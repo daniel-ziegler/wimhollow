@@ -158,7 +158,7 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
     } else if (at.on || hangs(piece) || grid === 'floor') continue;
     else if (grid === 'edge') {
       const door = thing.kind === 'door' || thing.kind === 'stone_gate', turned = Number(thing.state.turn) % 2 ? 2 : 0;
-      if (formOf(thing.state) ? pathOf(thing, 14).some(p => farFromBox(box, p) < WALL_THICK) : meet(box, { x: thing.x, z: thing.z, way: turned, wide: 0.5, deep: door && !rug ? DOOR_ROOM : WALL_THICK })) return door ? { why: 'That would block the door' } : { why: 'A wall is in the way' };
+      if (formOf(thing.state) ? pathOf(thing, 14).some(p => farFromBox(box, p) < (door && !rug ? DOOR_ROOM : WALL_THICK)) : meet(box, { x: thing.x, z: thing.z, way: turned, wide: 0.5, deep: door && !rug ? DOOR_ROOM : WALL_THICK })) return door ? { why: 'That would block the door' } : { why: 'A wall is in the way' };
     } else {
       const thick = thing.kind === 'pickup' || thing.kind === 'loot' ? thing.state.gone ? 0 : 0.12 : solidRadius(thing);
       if (thick > 0 && !(rug && thick < 0.2) && [at, ...[[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => outOf(at, { x: x! * own.x, z: z! * own.z }))].some(from => farFromBox(box, nearestOn(thing, from)) < thick)) return { why: `${name} is in the way` };
