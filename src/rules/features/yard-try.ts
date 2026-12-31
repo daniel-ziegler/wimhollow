@@ -89,9 +89,8 @@ export function layYard(adventure: Adventure) {
   const put = putOn(adventure);
   for (const [kind, right, up, state] of STATIONS) put(kind, onYard(right, up), state);
   // Two of each rock, the easy ones closest.
-  const gathers = isGathering(adventure);
-  (Object.keys(ORES) as Ore[]).filter(ore => gathers || !isItemId(ore) || !isOnTrial(ore)).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, (i < 3 ? 0.2 : 2.1) + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
-  if (gathers) RARE_WOODS.forEach((wood, i) => put('rare_tree', onYard(...RARE_AT[i]!), { wood }));
+  (Object.keys(ORES) as Ore[]).forEach((ore, i) => { for (const row of [0, 1]) put('ore_rock', onYard((i < 3 ? 4 : 7.8) + row * 1.7, (i < 3 ? 0.2 : 2.1) + i % 3 * 1.9), { ore, shape: (i + row) % 3 }); });
+  RARE_WOODS.forEach((wood, i) => put('rare_tree', onYard(...RARE_AT[i]!), { wood }));
   layWild(adventure, put);
   // Beside the pond: a plot to plant in, and a ripe one of every crop.
   const { x, z } = onYard(2.6, -3.4), bedX = Math.round(x), bedZ = Math.round(z);

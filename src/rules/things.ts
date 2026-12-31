@@ -71,8 +71,8 @@ export const THINGS = {
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
-  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. gone and until are only in older saves. */
-  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', gone: false, until: 0, fled: 0 } },
+  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. */
+  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', fled: 0 } },
   /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
   wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */

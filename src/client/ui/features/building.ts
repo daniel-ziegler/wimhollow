@@ -7,7 +7,7 @@ import { edgeAt, floorAt, isTurned, pieceAt, placeOf, sideIn, SOMEONE_HERE } fro
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, endsOf, formOf, LARGE_CURVE, pathOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
-import { wand, type Aim, type WandTool } from '../../building';
+import { TRAY, wand, type Aim, type WandTool } from '../../building';
 import { soundFiles } from '../../sound-files';
 import './building.css';
 import { floorPicture, formPicture, PICTURES, STONES, TURN, TWIGS } from './building-pictures';
@@ -63,7 +63,7 @@ export const building: StartScreen = app => {
     const o = app.ground(0, 0), a = app.ground(100, 0), b = app.ground(0, 100), ax = (a.x - o.x) / 100, az = (a.z - o.z) / 100, bx = (b.x - o.x) / 100, bz = (b.z - o.z) / 100, whole = ax * bz - az * bx || 1;
     const turn = form === wand.form ? wand.turn : 0, onScreen = ({ x, z }: Spot) => ({ x: (x * bz - z * bx) / whole, y: (z * ax - x * az) / whole });
     if (wand.tool === 'floor') return floorPicture((form ? [[0, -1], [1, 0], [0, 1], [-1, 0]] : [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]]).map(([x, z]) => onScreen({ x: x!, z: z! })));
-    return formPicture(pathOf({ x: 0, z: 0, state: { form, turn } }, form >= CURVE ? 8 : 1).map(onScreen), wand.kit === 'stone', form === CURVE ? 19 : 32);
+    return formPicture(pathOf({ x: 0, z: 0, state: { form, turn } }, form >= CURVE ? 8 : 1).map(onScreen), isStone(wand.tool), form === CURVE ? 19 : 32);
   };
   const drawn = new Map<Element, string>();
 
@@ -75,6 +75,8 @@ export const building: StartScreen = app => {
 
   const people = () => [...app.game.people.values()].map(p => (p.id === app.game.you ? app.game.position : p.shown));
   const show = () => {
+    wand.shown();
+    if (TRAY) { bar.hidden = true; document.body.classList.toggle('building', wand.out); return; }
     bar.hidden = !wand.out;
     document.body.classList.toggle('building', wand.out);
     bar.dataset.kit = wand.kit;
@@ -102,6 +104,7 @@ export const building: StartScreen = app => {
     if (out) app.dropTool(); else { wand.aim = null; drag = null; said = null; }
     show();
   };
+  Object.assign(wand, { turnOn, pictureOf, draw: () => { said = null; show(); } });
   const choose = (tool: WandTool) => { wand.tool = tool; said = null; show(); };
   /** What the last press that did nothing says, over the piece that it was for. */
   let said: { at: Spot; high: number; until: number } | null = null;

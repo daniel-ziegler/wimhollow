@@ -72,6 +72,7 @@ import { usual } from './pace';
 import { thinkHere } from './think';
 import { clock, moment } from './view/sky';
 import { hands } from './hands';
+import { TRAY } from './building';
 
 /** &lag=100: as over a connection where an answer takes so many milliseconds, to see what waits for the server's word. */
 const LAG = Math.min(1000, Math.max(0, Number(query.get('lag')) || 0));
@@ -246,7 +247,8 @@ export class Alone {
     if (this.adventure && TRY.includes('show=rising')) tryRising(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
-    if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
+    if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
+    if (this.adventure && TRAY) this.adventure.give(this.you, { stone_wall: 60 });
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));

@@ -9,10 +9,8 @@ import type { Thing } from '../things';
 import { FROM_PARTS } from '../teaches';
 import { isGathering, setGathering } from '../gathers';
 import { far } from '../numbers';
-import { layRareTrees } from './chopping';
 import { setOuting } from './found';
 import { layFlax } from './gathering';
-import { layDeepRocks } from './mining';
 import { keepPicked, learnedOf, pickedBy, setLearned, tellLearned } from './skills';
 
 /** In the order in which each big level offers them. */
@@ -32,7 +30,7 @@ export const isTrying = (adventure: Adventure) => trying.has(adventure);
 /** Before anyone is there: the world has all of it from now on, with what only grows and stands there then. */
 export function prepareGathering(adventure: Adventure) {
   if (isGathering(adventure)) return;
-  setGathering(adventure, true); layFlax(adventure); layRareTrees(adventure); layDeepRocks(adventure);
+  setGathering(adventure, true); layFlax(adventure);
 }
 /** What somebody needs to try it. Given before they see anything, so that the recipes it teaches bring no big card at the start. */
 export function kitForGathering(adventure: Adventure, player: Player) {

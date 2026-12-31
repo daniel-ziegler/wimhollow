@@ -927,6 +927,7 @@ export const bag: StartScreen = app => {
     return true;
   }
   furnishing.empties = () => take(null);
+  wand.start = () => { if (inSlot(hand) !== 'builders_wand') build(); };
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** Whether what comes off has a free slot. If not, the line below says so at once, because what the server says is behind the window. */
   function spares(next: Worn): boolean {

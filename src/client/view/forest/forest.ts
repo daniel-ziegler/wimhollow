@@ -121,7 +121,6 @@ function lowPart(g: THREE.BufferGeometry): Float32Array {
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
-/** until: when one that sleeps is back. */
 interface Rare { item: Scenery; wood: RareWood; up: boolean; /** It is gone from the land, and only shows until it has turned into light. */ left?: true }
 /** Each glows at night, so that people see it from far away. */
 const RARE_LIGHT = { golden: LAMPLIGHT.gold, moon: LAMPLIGHT.blue, ember: LAMPLIGHT.rose } as const;
