@@ -25,7 +25,7 @@ export const frozen: Camp = {
   build(s: Stage) {
     // Imps found them and would like to thaw them out.
     s.put('fire', 9.6, -13.4); s.put('crates', 13, -12.6, FRONT); s.put('logseat', 7, -11.4, FRONT + 0.3); s.put('banner', 14.6, -17.4);
-    s.squad([['imp', 'elite', 8.4, -14.8], ['imp', 'veteran', 11.4, -15], ['netter', 'veteran', 10.6, -11.6]], { near: 6.5 });
+    s.squad([['imp', 'veteran', 8.4, -14.8], ['imp', 'scrapper', 11.4, -15], ['netter', 'scrapper', 10.6, -11.6]], { near: 6.5 });
     s.says = 'Five fierce ones are frozen here. Break the ice of one, and it comes out.';
     let most = 0;
     const blocks = FROZEN.map(({ look, who, large }) => {
@@ -41,7 +41,9 @@ export const frozen: Camp = {
         off(); block.whole = false; s.change(thing, 'icebroken'); s.adventure.change(thing, { worn: 0 });
         s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
         for (const foe of s.foesHere) if (far(foe, thing) < ICE.near) stun(s.adventure, foe, ICE.blinds);
-        s.foe(squad, who); s.send(squad);
+        // Settled as it comes out, by how many people are there. Elites are as scary as anywhere in camps, except for somebody alone (`eases`), so two people get sturdy Veterans.
+        const [kind, tier] = who, [as, lasts] = s.here.length > 2 ? (large ? [tier, 1.5] as const : ['master', 1.7] as const) : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.75] as const : [large ? 'elite' : 'veteran', large ? 1 : 1.8] as const;
+        s.foe(squad, [kind, as, right, up, lasts]); s.send(squad);
         const out = blocks.reduce((sum, b) => sum + b.squad.left, 0);
         if (out > most) { most = out; if (most > 1) { s.extra = most > 2 ? BRAVE[3] : BRAVE[2]; s.says = most === 2 ? 'Two of them at once! The chest will give more.' : most === 3 ? 'Three at once! The chest gives the most now.' : `${most} at once! Hold on.`; return; } }
         s.says = 'It is out! Breaking another block blinds everyone around it.';
