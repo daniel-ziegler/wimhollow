@@ -33,7 +33,9 @@ const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'], GAP = 8;
 /** The part of the screen that windows may cover: the bar below them always shows. */
 export function room(): Box {
   const bar = document.getElementById('hotbar')?.getBoundingClientRect(), floor = bar?.height ? bar.top : innerHeight * 0.87;
-  return { x: GAP, y: GAP, w: innerWidth - GAP * 2, h: Math.max(300, floor - GAP * 2) };
+  // Only on /?test=screens, where the bar that asks about a window stands above it.
+  const asks = document.querySelector('.trying-screens #newer .bar')?.getBoundingClientRect(), top = asks?.height ? asks.bottom + GAP : GAP;
+  return { x: GAP, y: top, w: innerWidth - GAP * 2, h: Math.max(300, floor - top - GAP) };
 }
 const clamp = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));
 let highest = 4;

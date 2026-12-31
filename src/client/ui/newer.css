@@ -88,7 +88,7 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
 /* The open bag lies under all of this. */
-:is(.in-bag, body:has(:is(#bag, #wishes, #builds):not([hidden]))) #newer { display: none; }
+:is(.in-bag, body:has(:is(#bag, #wishes, #builds):not([hidden]))):not(.trying-screens) #newer { display: none; }
 /* A comment is written between the sides, under the bar. */
 @media (min-width: 961px) and (min-height: 501px) { .trying-feel #note:not(.aside) { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
 @media (max-width: 960px) { .trying-feel:has(#note:not([hidden], .aside)) :is(.feel-side, #newer .list) { visibility: hidden; } }
@@ -112,6 +112,18 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 .trying-rest #newer .bar { width: min(68rem, calc(100vw - 15.5rem)); }
 .trying-rest #newer p { flex: 1 1 11rem; min-width: 0; }
 @media (max-width: 740px) { .trying-rest #newer .bar { width: calc(100vw - 11.2rem); max-width: none; padding: .4rem .5rem .4rem .7rem; border-radius: 1rem; } }
+/* On /?test=screens the windows are what is asked about, so the bar stays while one is open, and they begin below it (`room` in pane.ts). A phone has no room above a window that fills it, so there it stands at the bottom, and small everywhere else. */
+.trying-screens #newer .bar p.says { display: none; }
+@media (max-width: 740px) {
+  .trying-screens #newer .bar :is(.hide, button[title^="Don’t ask"], button[disabled]:not([aria-pressed])) { display: none; }
+  .trying-screens:has(#bag:not([hidden], .with-chest)) #newer .bar { top: auto; bottom: max(.4rem, env(safe-area-inset-bottom)); left: .4rem; width: calc(100vw - .8rem); }
+  .trying-screens:has(#bag:not([hidden], .with-chest)) #newer .bar .buttons { flex: 1 0 100%; flex-wrap: nowrap; }
+  .trying-screens:has(#bag:not([hidden], .with-chest)) #newer .bar > .more { display: none; }
+  .trying-screens #bag:not(.with-chest) .pane:not(.windowed) { bottom: calc(var(--newer, 5rem) + .7rem) !important; height: auto !important; }
+  .trying-screens:has(#bag:not([hidden], .with-chest)) #newer .about { top: .4rem; }
+  .trying-screens:has(#bag:not([hidden])) #write-note { display: none; }
+}
+
 /* Comments from the lists go through N, so the players' own button would only ask for the same twice. */
 :is(.trying-feel, .trying-rest) #side #report-way { display: none; }
 
