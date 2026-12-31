@@ -42,12 +42,14 @@ interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now
 
 export class StackMarks {
   private readonly rows = new Map<number, Row>(); private last = 0;
+  /** Those of enemies that are gone, for the next ones. Whenever something comes to the page or leaves it, the browser looks at the styles of all buttons and bars again. */
+  private readonly spare: HTMLElement[] = [];
   private readonly fight; private readonly elements;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
 
   clear() { for (const id of this.rows.keys()) this.drop(id); }
-  private drop(id: number) { const row = this.rows.get(id); if (row) { this.app.pin(row.pin, null); row.pin.remove(); this.rows.delete(id); } }
+  private drop(id: number) { const row = this.rows.get(id); if (row) { this.app.pin(row.pin, null); row.pin.hidden = true; row.pin.replaceChildren(); this.spare.push(row.pin); this.rows.delete(id); } }
 
   /** Call it once the fight has moved on, and before the picture is drawn. */
   frame(now: number) {
@@ -79,10 +81,11 @@ export class StackMarks {
     return { x: imp.x, y: barHeight(imp), z: imp.z, room: roomOver(imp), frame: rankWays.tier === 'body' ? frameOver(imp.rank) * largerOf(imp) : frameOver(0) };
   }
   private row(id: number, { x, y, z, room }: { x: number; y: number; z: number; room: number }): Row {
-    const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
-    pin.className = 'stack-marks';
+    const had = this.spare.pop(), pin = had ?? document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
+    pin.hidden = false;
     // The first on the page, so that every button is in front of it.
-    overHeads().prepend(pin); this.app.pin(pin, row.at); this.rows.set(id, row);
+    if (!had) { pin.className = 'stack-marks'; overHeads().prepend(pin); }
+    this.app.pin(pin, row.at); this.rows.set(id, row);
     return row;
   }
   private mark(row: Row, element: Element): Mark {

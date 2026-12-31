@@ -18,8 +18,10 @@ const FADES: readonly (readonly [seconds: number, part: number])[] = [[2, 1], [3
 /** After so many milliseconds nothing is left of it. */
 export const FADED = FADES.at(-1)![0] * 1000;
 export function countsStill(ms: number): number {
-  const s = ms / 1000, next = FADES.findIndex(([at]) => at > s);
-  if (next <= 0) return next ? 0 : 1;
+  const s = ms / 1000; let next = 0;
+  while (next < FADES.length && FADES[next]![0] <= s) next++;
+  if (next === FADES.length) return 0;
+  if (!next) return 1;
   const [from, a] = FADES[next - 1]!, [to, b] = FADES[next]!;
   return a + (b - a) * (s - from) / (to - from);
 }
@@ -94,7 +96,13 @@ export class Grudges {
     this.rank(foe);
   }
   /** How big a grudge is right now. */
-  private size(held: Held | undefined): number { return held?.did.reduce((sum, { much, at }) => sum + much * countsStill(this.adventure.now - at), 0) ?? 0; }
+  private size(held: Held | undefined): number {
+    if (!held) return 0;
+    // Asked for everybody that every enemy has a grudge against, in each step, so it makes nothing new.
+    const { did } = held, { now } = this.adventure; let sum = 0;
+    for (let i = 0; i < did.length; i++) sum += did[i]!.much * countsStill(now - did[i]!.at);
+    return sum;
+  }
   /** Asked with everything new, and once a step, because grudges fade. */
   private rank(foe: number) {
     const grudge = this.held.get(foe), { now } = this.adventure;

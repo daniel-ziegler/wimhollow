@@ -186,7 +186,10 @@ export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(
 /** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
 export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!takesSpace(item)) return Infinity;
-  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count, bag) : 0), 0), size = stackOf(item, bag);
+  // Asked for each thing that lies near somebody, in each picture, so it makes no list.
+  let stacks = 0;
+  for (const id in bag) { const count = bag[id as ItemId]!; if (count > 0 && takesSpace(id as ItemId)) stacks += stacksOf(id as ItemId, count, bag); }
+  const has = bag[item] ?? 0, size = stackOf(item, bag);
   // Seeds and the like in the bar leave no room there.
   const slots = bar.filter(other => !other || !bag[other] || takesSpace(other)).length;
   return (has ? stacksOf(item, has, bag) * size - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * size;

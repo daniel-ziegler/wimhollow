@@ -19,6 +19,7 @@ For each person and device it says: the graphics chip, browser and screen, how m
 - **longest**: the parts of the game's code that took longest for it (`client/laps.ts`), such as `drawing`, `backdrop` or a feature's name, and messages that came in before the next one. `drawing` or `sending pictures` can also mean that the browser waited for the graphics chip.
 - **timer stood still**: the longest that the page's own timer didn't run after the code was done. If that is close to the whole picture and the page wasn't busy, the whole browser or computer stood still. If it is short, only the graphics did.
 - **another window in front**: the person was looking at something else, for which browsers and computers may slow a game down.
+- **running**, only for freezes of over a second: which functions ran and for how long, with the file and the place in it where each begins, and how long styles, layout and painting took (`client/freezes.ts`, from Chrome and Edge). “The page itself was free” means that something outside the page stood still. The last 8 freezes are also kept in the browser itself, in every world, and end the report of F2, with the memory in use before and after. The alpha doesn't send this.
 
 Reports from before these were added have none of them.
 
