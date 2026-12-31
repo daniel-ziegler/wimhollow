@@ -6,7 +6,7 @@ import { Lane } from '../src/client/view/features/combat';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { healthOf, spawnFoe } from '../src/rules/features/combat';
-import { cragsIn } from '../src/rules/features/crag-stones';
+import { cragsIn, type CragNews } from '../src/rules/features/crag-stones';
 import { grudgesOf } from '../src/rules/features/grudges';
 import type { ImpKind } from '../src/rules/features/kinds';
 import { useDread } from '../src/rules/features/kinds/dread';
@@ -31,7 +31,8 @@ function worst(kind: ImpKind, rank: number, tells: boolean) {
   const game = new Game('valley-1', () => true), fight = fightOf(game), lane = new Lane(kind);
   game.receive({ t: 'welcome', you: ada.id, tick: 0, players: people.map(({ id, name, look, x, z }) => ({ id, name, look, x, z, facing: 0 })), objects: [] } as unknown as ServerMessage, 0);
   const foe = spawnFoe(adventure, kind, MID + 4, MID, null, rank)!, full = foe.hp, struck = new Map<number, { dir: number; x: number; z: number }>();
-  const off = { body: 0, mark: 0, place: 0, stones: 0, strikes: 0, marks: 0 };
+  const off = { body: 0, mark: 0, place: 0, stones: 0, strikes: 0, marks: 0, /** Rows of stones at others: how many, how far a stone was beside or past their mark, and how much later than it. */ rows: 0, beside: 0, past: 0, late: 0 };
+  let coming: Extract<CragNews, { t: 'stone' }>[] = [];
   let heard = 0, was = 0;
   for (let t = 0; t < 40_000; t += STEP_MS) {
     now += STEP_MS;
@@ -44,6 +45,13 @@ function worst(kind: ImpKind, rank: number, tells: boolean) {
     world.step(STEP_MS); adventure.step();
     if (STRIKES.has(foe.state) && !struck.has(foe.since)) struck.set(foe.since, { dir: foe.dir, x: foe.x, z: foe.z });
     for (const { to, message: m } of told.slice(heard)) if (m.t === 'news' && m.feature === 'combat' && (!to || to === ada)) fight.receive(m.news as never, now);
+    for (const { message: m } of told.slice(heard)) if (m.t === 'news' && m.feature === 'crags') {
+      const news = m.news as CragNews;
+      if (news.t === 'stone') coming.push(news);
+      if (news.t !== 'crack') continue;
+      if (news.row) { const [way, long, , ends] = news.row; off.rows++; for (const s of coming) { const x = s.x - news.path[0]!, z = s.z - news.path[1]!; off.beside = Math.max(off.beside, Math.abs(x * Math.cos(way) - z * Math.sin(way))); off.past = Math.max(off.past, x * Math.sin(way) + z * Math.cos(way) - long); off.late = Math.max(off.late, s.in - ends); } }
+      coming = [];
+    }
     heard = told.length;
     for (let f = 0; f < STEP_MS; f += FRAME) {
       fight.frame(now + f, FRAME);
@@ -71,4 +79,9 @@ it('show the way in which they hurt, also when an enemy turns, is pushed or goes
     expect(off.place, what).toBeLessThan(0.4);
     if (kind === 'moletain') expect(off.stones, what).toBeLessThan(0.8);
   }
+}, 60_000);
+it('show every row of stones that an Elite Grumpeak sends at others', () => {
+  const off = worst('moletain', 3, true);
+  expect(off.rows).toBeGreaterThan(1);
+  expect(off.beside).toBeLessThan(0.3); expect(off.past).toBeLessThan(0.1); expect(off.late).toBeLessThan(1);
 }, 60_000);
