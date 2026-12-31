@@ -86,7 +86,7 @@ export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
-  | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
+  | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'shatter' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
   | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
   /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
