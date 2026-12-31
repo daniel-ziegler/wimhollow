@@ -274,6 +274,8 @@ export const KINDS: { readonly [I in ItemId]?: Kind } = {
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
 /** How many arrows can work on something that people wear. The largest weapons took as many as a main hand and an off-hand together. The newer gear has no off-hand, so there they take as many as the other big ones. */
 export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, 4) : links; };
+/** How many patches can work on it by itself, without what makes room for more on the board. */
+export const roomIn = (item: ItemId, rose: boolean): number => { const links = linksOf(item); return rose ? Math.max(links, Math.min(links + ROSE.rooms, ROSE.most)) : links; };
 /** A weapon of rose quartz: so many more patches work on it, and this many at most, also with what makes room for more. */
 export const ROSE = { rooms: 1, most: 5 };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
