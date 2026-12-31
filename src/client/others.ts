@@ -28,6 +28,12 @@ export function settle(fights: boolean, passed: number) {
 export const jolts = { all: false };
 /** Whether a blow by this person moves the body that it hits, on this screen. Where the enemy really is stays the same for everybody. */
 export const moves = (by: number | null | undefined): boolean => jolts.all || !isOther(by);
+/** How white a blow makes a boss. Several people hit it all the time, and it is so large that even a little white stays on it like a veil. So a blow of yours lights it up in full, and one of theirs by a quarter of what else shows of them. */
+export const whitens = (by: number | null | undefined): number => (isOther(by) ? 0.25 * others.strength : 1);
+/** What somebody else does that you should hear well: they are healed, hurt, fall or get up, and a shield of petals holds. */
+const TELLS: ReadonlySet<string> = new Set(['healed', 'pulse', 'bit', 'fell', 'woke', 'flop', 'block']);
+/** How loud it is, next to the same from you. */
+export const loudness = (happened: { readonly t: string }): number => { const part = shareOf(doerOf(happened)); return TELLS.has(happened.t) ? Math.sqrt(part) : part; };
 /** For so long after your last hit, what is on an enemy, such as a burn, shows in full: it is partly yours. Nobody keeps whose each stack is. */
 const YOURS = 3000;
 /** How much shows of what is on an enemy that you hit last at this moment. */
@@ -104,5 +110,9 @@ export function ownerOf(feature: string, news: unknown): number | null {
 }
 /** Whose doing something is that happened in a fight. An enemy's has neither. */
 export function doerOf(happened: object): number | null { const { by, who } = happened as { by?: unknown; who?: unknown }; return typeof by === 'number' ? by : typeof who === 'number' ? who : null; }
+/** Somebody else, when nobody says who. */
+const SOMEBODY = -2;
+/** For what happens while somebody acts (`actor`) and doesn't say whose it is. */
+export const owned = <H extends object>(happening: H): H => (quiet && doerOf(happening) === null ? { ...happening, by: SOMEBODY } : happening);
 /** A list of things to draw soon, each of which knows whose it is. */
 export function keeps<T>(own: (one: T) => T): T[] { const list: T[] = []; list.push = (...more) => Array.prototype.push.apply(list, more.map(own)); return list; }

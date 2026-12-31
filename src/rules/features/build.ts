@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import { isQuiver, type ItemId, type WearSlot, type Worn } from '../items';
 import { ownGrudge } from './shield';
-import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
+import { cellsOf, inField, keyOf, MOST_POCKETS, NEW_BOARD, pieceOf, PIECES, work, wornIn, type Board, type Cell, type Daisy, type Element, type Link, type Moment, type Placed, type Tag, type Tagged } from '../patchwork';
 import { tagBends, type Bend } from '../elementals';
 import type { Player } from '../world';
 import type { Feature } from './feature';
@@ -67,6 +67,8 @@ export interface Build {
   readonly buckled: readonly [WearSlot, WearSlot] | null;
   /** What one piece does for another when it is used, see between.ts. */
   readonly moments: readonly Moment[];
+  /** Daisy Chains, see between.ts. */
+  readonly daisies: readonly Daisy[];
   /** Patches that set each other off, see chains.ts. It stays the same object until the board changes. */
   readonly chains: readonly Link[];
   /** What their patches and tags change about elements, see rulesFor in elementals.ts. */
@@ -78,6 +80,9 @@ export interface Build {
 export const USED: ((adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => void)[] = [];
 /** left: for a dash, where it began. */
 export const used = (adventure: Adventure, player: Player, slot: WearSlot, left?: { x: number; z: number }) => { for (const heard of USED) heard(adventure, player, slot, left); };
+/** Called when a patch has done something at one moment, for the Daisy Chain. by: its place on the board, or for a charm that is part of a piece of gear which charm it is (ACTS in patchwork.ts). */
+export const ACTED: ((adventure: Adventure, player: Player, by: number | ItemId) => void)[] = [];
+export const acted = (adventure: Adventure, player: Player, by: number | ItemId) => { for (const heard of ACTED) heard(adventure, player, by); };
 /** Changes what someone's board does for a moment. */
 export const FOR_NOW: ((adventure: Adventure, player: Player, build: Build) => Build)[] = [];
 
@@ -111,7 +116,7 @@ export const laidBoard = (id: BoardId): Board => boardWith(LAID[id].pieces);
 const PLAIN = {  efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false } as const;
 /** What a board comes to with this on. */
 export function buildFrom(board: Board, worn: Worn): Build {
-  const { cores, health, pricks, guards, clings, buckled, moments, chains, tags, bends } = work(board);
+  const { cores, health, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends } = work(board);
   const slot = (id: WearSlot): SlotBuild | null => {
     const item = worn[id], core = cores[id];
     // A quiver does nothing by itself, so there is nothing to build up.
@@ -120,7 +125,7 @@ export function buildFrom(board: Board, worn: Worn): Build {
     const { efficacy, stronger, quicker, bigger, twice, mends, steals, crits, finishes, finales, grander, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, cools, ticks, plates, dares, simmers } = core;
     return { item, elements: core.elements, element: core.elements[0] ?? null, efficacy, stronger: Math.round(stronger * efficacy * 1000) / 1000, quicker, bigger, grudge: Math.round((core.grudge + ownGrudge(item) - 1) * 1000) / 1000, twice, mends, ...(steals && { steals }), ...(crits && { crits }), ...(finishes && { finishes }), ...(finales && { finales: Math.min(FINALE.most, finales), grander: grander / finales }), ...(opens && { opens }), ...(mirrors && { mirrors: Math.min(MIRROR.most, mirrors) }), ...(giant && { giant: Math.min(GIANT.most, giant) }), ...(holds && { holds }), ...(drums && { drums }), ...(drinks && { drinks }), ...(brims && { brims }), ...(plates && { plates }), ...(dares && { dares }), ...(bleeds && { bleeds }), ...(cools && { cools }), ...(ticks && { ticks }), ...(simmers && { simmers }) };
   };
-  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, clings, buckled, moments, chains, tags, bends: [...bends, ...tagBends(tags)] };
+  return { slots: { weapon: slot('weapon'), offhand: slot('offhand'), boots: slot('boots'), pendant: slot('pendant') }, health, pricks, guards, clings, buckled, moments, daisies, chains, tags, bends: [...bends, ...tagBends(tags)] };
 }
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();

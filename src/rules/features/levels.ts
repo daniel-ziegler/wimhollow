@@ -12,8 +12,14 @@ import { BIOMES, shrineSpots } from './shrine-spots';
 
 export const MOST_LEVEL = 10;
 /** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
- * With about 20 XP a minute that is 3 minutes for the first and nearly 2 hours for the last. Whoever changes this has to keep everyone's share of their next level, as `keepShare` does. */
-const TAKES = [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] as const;
+ * Tobias asked for 2.5 times as much in all as before, with the first two about the same. `npm run balance:xp` measures how much hunting gives.
+ * The last line counts, and the ones before are what the levels took once. To change the numbers, add a line with a new note and never edit one that is merged: each world goes through the lines it hasn't had yet, so everyone keeps their level and their share of the next one (`keepShare`). */
+export const NUMBERS: readonly { /** Saved with each world that has these. */ readonly note: string; readonly takes: readonly number[] }[] = [
+  { note: 'levels:longer', takes: [60, 120, 180, 240, 300, 360, 420, 480, 540] },
+  { note: 'levels:steeper', takes: [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] },
+  { note: 'levels:steepest', takes: [60, 140, 300, 600, 1100, 1900, 3050, 4700, 7200] },
+];
+const TAKES = NUMBERS.at(-1)!.takes;
 /** The XP that it takes to get from this level to the next. */
 export const xpFor = (level: number): number => TAKES[level - 1] ?? TAKES.at(-1)!;
 /** All the XP that it takes to get to a level from the start. */
@@ -24,7 +30,7 @@ export const XP = {
   /** For whatever grows back, and for the rare ones. */
   gather: 1, rare: 10, harvest: 3,
   enemy: 5, bellstilt: 10, boss: 100,
-  /** For everyone who had a hand in one of the easiest puzzles. Harder ones give more (puzzle-xp.ts), and everyone else who plays gets half. */
+  /** For everyone beside one of the easiest puzzles when it is solved. Harder ones give more (puzzle-xp.ts), and everyone else who plays gets half. */
   solved: 50,
   /** The first of each piece that someone makes. */
   first: 10,
@@ -47,11 +53,11 @@ export interface LevelNews { xp: number; /** The names of the shrines they have 
 export interface LevelUpNews { up: number; level: number; shrine: number }
 
 interface Mine { xp: number; used: string[]; /** The XP that is written down, and when that was. */ saved: number; savedAt: number }
-interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet, and who made a move in each. */ puzzles: Map<number, Set<string>>; lookedAt: number; later: boolean; /** The places of shrines are still being looked for. */ places: Generator<void, void> | null }
+interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet. */ puzzles: Set<number>; lookedAt: number; later: boolean; /** The places of shrines are still being looked for. */ places: Generator<void, void> | null }
 const worlds = new WeakMap<Adventure, All>();
 const allOf = (adventure: Adventure): All => {
   let all = worlds.get(adventure);
-  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Map(), lookedAt: 0, later: false, places: null });
+  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Set(), lookedAt: 0, later: false, places: null });
   return all;
 };
 function mineOf(adventure: Adventure, key: string): Mine {
@@ -64,23 +70,19 @@ function mineOf(adventure: Adventure, key: string): Mine {
   }
   return mine;
 }
-/** What TAKES was before: each level took 60 XP more than the one before. */
-const before = { takes: (level: number) => 60 * level, upTo: (level: number) => 30 * level * (level - 1) };
-/** As much XP now as this was then: as far on the way to the same level, also for levels that still wait for a shrine. */
-function sameShare(xp: number): number {
-  let level = 1;
-  while (level < MOST_LEVEL && xp >= before.upTo(level + 1)) level++;
-  const over = xp - before.upTo(level);
+/** As much XP by the numbers `now` as this was by those of `then`: as far on the way to the same level, also for levels that still wait for a shrine. What is on top of the highest level stays as it is. */
+export function sameShare(xp: number, then: readonly number[], now: readonly number[]): number {
+  let level = 0, over = xp, sum = 0;
+  while (level < then.length && over >= then[level]!) { over -= then[level]!; sum += now[level]!; level++; }
   // A tiny bit more, because a share such as 59/60 may come out just below a whole number.
-  return xpUpTo(level) + (level < MOST_LEVEL ? Math.floor(over / before.takes(level) * xpFor(level) + 1e-6) : over);
+  return sum + (level < then.length ? Math.floor(over / then[level]! * now[level]! + 1e-6) : over);
 }
-/** Each once for each world, in this order, whenever levels began to take more. So whoever was ready for the next level, or halfway there, still is. The first is from when a level took 50 XP more than the one before. */
-const LONGER: readonly { readonly note: string; readonly now: (xp: number) => number }[] = [{ note: 'levels:longer', now: xp => Math.ceil(xp * 6 / 5) }, { note: 'levels:steeper', now: sameShare }];
+/** Once for each world and line of NUMBERS, in their order. Before the first, each level took 50 XP more than the one before, and 60 since then. */
 function keepShare(adventure: Adventure) {
-  for (const { note, now } of LONGER) {
+  for (const [i, { note, takes }] of NUMBERS.entries()) {
     if (adventure.recall(note)) continue;
     adventure.remember(note, true);
-    for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, now(xp)); }
+    for (const key of adventure.noted('levels:xp:')) { const xp = Number(adventure.recall(`levels:xp:${key}`) ?? 0); if (xp > 0) adventure.remember(`levels:xp:${key}`, i ? sameShare(xp, NUMBERS[i - 1]!.takes, takes) : Math.ceil(xp * 6 / 5)); }
   }
 }
 function save(adventure: Adventure, key: string, mine: Mine) {
@@ -142,10 +144,6 @@ export function gainHarvestXp(adventure: Adventure, player: Player, plant: numbe
   harvested.set(plant, adventure.now);
   gainXp(adventure, player, XP.harvest, 'harvest');
 }
-/** Call this for each move someone makes in a puzzle. Once its thing says `solved`, the XP comes by itself: the most for whoever made a move, and half of it for the others. */
-export function madeMove(adventure: Adventure, player: Player, puzzle: Thing): void {
-  if (adventure.gear) allOf(adventure).puzzles.get(puzzle.id)?.add(adventure.key(player));
-}
 
 /** Solved by someone who went by themselves, who got their XP then. So nobody gets any for it now. */
 export function solvedBefore(adventure: Adventure, puzzle: Thing): void { allOf(adventure).puzzles.delete(puzzle.id); }
@@ -165,13 +163,10 @@ function watchPuzzles(adventure: Adventure) {
   const { puzzles } = allOf(adventure);
   for (const thing of adventure.things.values()) {
     const { solved } = thing.state;
-    if (solved === false && !puzzles.has(thing.id)) puzzles.set(thing.id, new Set());
-    if (solved !== true) continue;
-    const movers = puzzles.get(thing.id);
-    if (!movers) continue;
-    puzzles.delete(thing.id);
+    if (solved === false) puzzles.add(thing.id);
+    if (solved !== true || !puzzles.delete(thing.id)) continue;
     for (const player of adventure.players.values()) {
-      const helped = movers.size ? movers.has(adventure.key(player)) : Math.hypot(player.x - thing.x, player.z - thing.z) < AT_PUZZLE;
+      const helped = Math.hypot(player.x - thing.x, player.z - thing.z) < AT_PUZZLE;
       gainXp(adventure, player, puzzleXp(thing, XP.solved) * (helped ? 1 : WATCHED), 'puzzle');
     }
   }

@@ -9,20 +9,24 @@ export type Skill = (typeof SKILLS)[number];
 /** How many people a group has, with you. */
 export const SIZES = [2, 3, 4] as const;
 export type Size = (typeof SIZES)[number];
-/** first: only a weapon, a pendant and boots, as at the first bosses. later: the second weapons with a few patches. */
-export const GEARS = ['first', 'later'] as const;
+/** first: only a weapon, a pendant and boots, as at the first bosses. later: the second weapons with a few patches. best: whole boards of level 10. */
+export const GEARS = ['first', 'later', 'best'] as const;
 export type GearStep = (typeof GEARS)[number];
 /** mine: what you play yourself. */
 export interface Group { mine: Role; size: Size; skill: Skill; gear: GearStep }
 export const FIRST_GROUP: Readonly<Group> = { mine: 'damage', size: 4, skill: 'good', gear: 'later' };
+/** What you can wear as damage in that gear. */
+export const BEST_DAMAGE = [['Sword', 'best_sword'], ['Hammer', 'best_hammer'], ['Bow', 'best_archer']] as const satisfies readonly (readonly [string, SewnId])[];
+/** The only group that the bosses after the Tollstorm are tried and measured with: you choose your role, and nothing else. */
+export const FULL_GROUP: Readonly<Group> = { ...FIRST_GROUP, gear: 'best' };
 
 /** What someone in this place is called and wears. */
-export interface Place { role: Role; name: string; first: ItemId; later: SewnId }
+export interface Place { role: Role; name: string; first: ItemId; later: SewnId; best: SewnId }
 const PLACES = {
-  tank: { role: 'tank', name: 'Tank', first: 'acorn_shield', later: 'party_tank' }, healer: { role: 'healer', name: 'Healer', first: 'bloom_staff', later: 'party_healer' },
-  sword: { role: 'damage', name: 'Sword', first: 'thorn_sword', later: 'keen' }, archer: { role: 'damage', name: 'Archer', first: 'willow_bow', later: 'party_archer' },
+  tank: { role: 'tank', name: 'Tank', first: 'acorn_shield', later: 'party_tank', best: 'best_tank' }, healer: { role: 'healer', name: 'Healer', first: 'bloom_staff', later: 'party_healer', best: 'best_healer' },
+  sword: { role: 'damage', name: 'Sword', first: 'thorn_sword', later: 'keen', best: 'best_sword' }, archer: { role: 'damage', name: 'Archer', first: 'willow_bow', later: 'party_archer', best: 'best_archer' },
 } as const satisfies Record<string, Place>;
-export const wearsIn = (place: Place, gear: GearStep): Feel => (gear === 'later' ? sewnFeel(place.later) : feelOf({ weapon: place.first, offhand: null, pendant: place.role === 'healer' ? 'blue_pendant' : 'yellow_pendant', boots: 'leather_boots', joints: {} })!);
+export const wearsIn = (place: Place, gear: GearStep): Feel => (gear !== 'first' ? sewnFeel(place[gear]) : feelOf({ weapon: place.first, offhand: null, pendant: place.role === 'healer' ? 'blue_pendant' : 'yellow_pendant', boots: 'leather_boots', joints: {} })!);
 /** What you wear in a role. */
 export const feelAs = ({ mine, gear }: Group): Feel => wearsIn(mine === 'damage' ? PLACES.sword : PLACES[mine], gear);
 /** Everyone but you: whatever of tank, healer and damage you don't play, and in a group of four one more who deals damage. In a group of two that is only a healer, or a sword beside the healer. */
