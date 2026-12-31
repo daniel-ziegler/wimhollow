@@ -25,8 +25,8 @@ import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
 import { KNIVES } from '../../rules/features/offhands';
-import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
-import { HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
+import { ARC, BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
+import { cutsOf, HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
 import { isThrown, throwGrudge, THROWS } from '../../rules/features/shield';
 import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
@@ -80,7 +80,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
   const own = HELPING.bare ? {} : { with: life }, target: Effect = { does: { k: 'target', at: targetOf(name as ItemId, 'left', piece.elements.includes(life)) } };
   const more = ((): Effect[] => {
     switch (name) {
-      case 'moonsliver': return [{ when: finisher, does: { k: 'damage', part: FEATHER.part, of: 'hit' }, to: 'missed', within: FEATHER.far * bigger }];
+      case 'moonsliver': return [{ when: finisher, does: { k: 'damage', part: FEATHER.part, of: 'hit' }, to: 'missed', within: FEATHER.far * bigger + FEATHER.past }];
       case 'bellringer': return [{ when: finisher, does: { k: 'damage', part: TOLL.part, of: 'hit' }, to: 'missed', within: TOLL.far * bigger }, { when: finisher, does: { k: 'stun' }, to: 'all', within: TOLL.far * bigger, lasts: TOLL.stuns * efficacy }];
       case 'willow_bow': return [{ when: finisher, does: { k: 'arrows', many: BOW.fan.length } }, { when: finisher, does: { k: 'fewer', part: BOW.again } }];
       case 'ramhorn_bow': return [{ when: { hits: [2] }, does: { k: 'arrows', many: 2 } }];
@@ -145,10 +145,10 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   }
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
-    case 'moonsliver': return [{ does: hit, to: 'way', within: reach }];
+    case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
     case 'greatsword': return [{ does: hit, to: 'line', within: RIFT.far * bigger }, { does: { k: 'stun' }, to: 'hit', lasts: RIFT.stuns * efficacy }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
-    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger }, { does: { k: 'back', part: 1 } }];
+    case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: { k: 'damage', part: SLAM.part, of: 'hit' }, to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
     case 'willow_bow': return [{ when: 'tap', does: damage(special!.damage * HEAVY.damage[0] * power), to: 'way', within: HEAVY.reach[0] * bigger }, { when: { held: HEAVY.full }, does: damage(special!.damage * HEAVY.damage[1] * power), to: 'way', within: HEAVY.reach[1] * bigger }, { does: { k: 'push' }, to: 'hit' }];

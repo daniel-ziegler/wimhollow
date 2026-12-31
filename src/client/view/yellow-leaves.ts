@@ -9,6 +9,6 @@ export function yellowLeaf(shape: number): THREE.BufferGeometry {
   const [tones, long, turn, tips] = LEAVES[shape % LEAVES.length]!;
   const blade = soft(petal({ long, wide: long * 0.66, thick: 0.03, bend: -0.3, cup: 0.22, belly: 0.4, tip: 1.8, rows: 10, sides: 8 }), tones, veined);
   const stem = soft(tube([[0, 0.05, 0], [0.01, -0.09, 0.01], [0.05, -0.22, 0.03]], t => 0.022 - 0.006 * t, 6, 6), [0x9a6420, 0xd99a34, 0xf2c263]);
-  // It lies on the grass, one side a little higher.
+  // It lies on the grass, one side a little higher. The forest keeps blades away from it (`placed` in forest/forest.ts).
   return put(put(put(join([blade, stem]), [0, -long / 2, 0]), [0, 0.12, 0], [-Math.PI / 2 + 0.12, tips, 0]), [0, 0, 0], [0, turn, 0]);
 }
