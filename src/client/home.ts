@@ -19,7 +19,7 @@ export const HOME = {
   /** Lights up the button beside the bar, because it has just landed there. */
   shines: (): void => {},
   /** Opens or closes the big map. at: a place to point at, with its name and a line from you to it. Set by ui/features/map.ts. */
-  map: (_: boolean, _at?: Spot & { readonly name: string }): void => {},
+  map: (_: boolean): void => {},
   /** Ondalo's wares draw themselves again, and go on once you are done. Set by ui/features/trader.ts. */
   heard: (): void => {}, ended: (): void => {},
 };
