@@ -2,7 +2,7 @@
 import { codeIsSet, codeMatches, hasNotePass, hasPass, isAging, makeNotePass, makePassCookie, readsNotes, readsSpeeds, isKey } from './door';
 import { ALPHA } from '../rules/alpha';
 import { ATTEMPTS_PATH } from '../rules/attempts';
-import { FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
+import { TEAM_PRINT, FRIENDS_ASKS, FRIENDS_PATH, isWorldId, newWorldId, readCode as inviteCode, type FriendsAsk } from '../rules/friends';
 import { HOME, isSharedWorld } from '../rules/lands';
 import { KEY_PRINT, KNOCKS, TOGETHER } from '../rules/together';
 import { ANSWERS_PATH, copyFrom, isMine, MINE, MOST, NOTE_PASS_PATH, NOTES_PATH, takesNotes, TESTS_PATH } from '../rules/notes';
@@ -237,7 +237,7 @@ async function friends(request: Request, env: Env, url: URL): Promise<Response> 
   let id = asks.id;
   if (what === 'make') {
     // On the prototype and test copies only the team opens worlds. Whoever has their invite code can still come.
-    if (!ALPHA && !(codeIsSet(env.FAMILY_CODE) && await hasPass(env.FAMILY_CODE, request.headers.get('Cookie'), Date.now()))) return answer(401, { state: 'outside' });
+    if (!ALPHA && !(typeof asks.team === 'string' && await isKey(asks.team, TEAM_PRINT)) && !(codeIsSet(env.FAMILY_CODE) && await hasPass(env.FAMILY_CODE, request.headers.get('Cookie'), Date.now()))) return answer(401, { state: 'outside' });
     if (!(await env.GUESSES.limit({ key: `open ${from}` })).success || !(await codes.mayOpenWorld(from))) return answer(429, { state: 'wait' });
     id = newWorldId(randomBytes);
   } else if (what === 'join') {
