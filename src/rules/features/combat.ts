@@ -247,7 +247,7 @@ const SEE = 30, SHARE_EVERY = 2;
 const FIRST_BITES = 0.5;
 
 /** A wide swing on its way through whoever stands there. from and to: when it can touch anyone, in milliseconds from when it lands. was: how far it was a step ago. met: whom it hit, and how near they were. */
-interface Sweep { blade: BladeWay; from: number; to: number; was: number; quick: number; met: Map<Imp | Foe, { struck: Struck; gap: number }>; swing: Omit<Struck, 'who'> | null; /** Where they stood in the last step. */ stood: { x: number; z: number } | null }
+interface Sweep { blade: BladeWay; from: number; to: number; was: number; quick: number; met: Map<Imp | Foe, { struck: Struck; gap: number }>; /** What was in its way besides enemies, such as threads, each cut once. */ cut: Set<Foe>; swing: Omit<Struck, 'who'> | null; /** Where they stood in the last step. */ stood: { x: number; z: number } | null }
 /** Whoever turns past the blade between two steps is still hit, in milliseconds. */
 const SLIPS = 40;
 
@@ -402,7 +402,7 @@ class Fight {
 
   joined(player: Player) {
     const hero = this.hero(player);
-    hero.armor = -1; hero.alone = false; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
+    hero.armor = -1; hero.alone = false; hero.dashes = player.dashes; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player); tellCombat(this.adventure, player);
   }
@@ -449,7 +449,7 @@ class Fight {
       hero.blow = null; hero.flurry = [];
       if (now < hero.downUntil) return;
       const start = wakesAt(adventure, player);
-      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.bites = []; hero.waits = null;
+      hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.move = -1; hero.bites = []; hero.waits = null;
       endCombat(adventure, player);
       adventure.moveTo(player, start.x, start.z);
       adventure.news('combat', { woke: player.id, health: hero.health });
@@ -458,7 +458,7 @@ class Fight {
     if (player.dodge) hero.bites = [];
     const { waits } = hero;
     if (waits && player.dashes !== waits.dashes) { hero.waits = null; hero.safeUntil = Math.max(hero.safeUntil, now + LET_OFF); }
-    else if (waits && --waits.steps <= 0) { hero.waits = null; if (waits.then) waits.then(); else this.wound(player, hero, waits.damage, waits.dir, waits.push, waits.foe); }
+    else if (waits && --waits.steps <= 0) { hero.waits = null; waits.then?.(); if (!waits.then || waits.damage) this.wound(player, hero, waits.damage, waits.dir, waits.push, waits.foe); }
     if (player.dashes !== hero.dashes) { hero.dashes = player.dashes; if (!hero.ahead) this.breaksOff(player, hero, now); hero.ahead = false; }
     else if (hero.ahead && !adventure.dashComes(player)) hero.ahead = false;
     const { blow } = hero;
@@ -488,12 +488,13 @@ class Fight {
 
   /** Returns whether it hurt: not while knocked out, in a dash, or just after being hurt. foe: whose blow it is, if somebody struck it. waited: they already had their extra time to dodge. */
   hurt(player: Player, damage: number, dir: number, push: number, foe?: number, waited = false): boolean {
-    const { adventure } = this, { now } = adventure, hero = this.hero(player);
-    if (hero.downUntil || player.dodge || now < hero.safeUntil || hero.waits) return false;
+    const { adventure } = this, { now } = adventure, hero = this.hero(player), { waits } = hero;
+    // A touch that still waits (see below) keeps no blow away: both come then.
+    if (hero.downUntil || player.dodge || now < hero.safeUntil || (waits && !(waits.then && !waits.damage))) return false;
     threaten(adventure, player);
     if (adventure.gear && WARDS.some(ward => ward(adventure, player, foe))) { hero.safeUntil = now + HERO.safe; return false; }
     // Only for whoever could still dash.
-    if (hero.late && !waited && player.boots && !player.boots.runs && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push, foe };
+    if (hero.late && !waited && player.boots && !player.boots.runs && player.charge >= 1) hero.waits = { steps: hero.late, dashes: player.dashes, damage, dir, push, foe, ...(waits?.then && { then: waits.then }) };
     else this.wound(player, hero, damage, dir, push, foe);
     return true;
   }
@@ -620,7 +621,7 @@ class Fight {
       const fair = Math.hypot(...pull) <= move.pull * MOST_PULL + STRETCH, to = fair ? [player.pulled[0] + pull[0], player.pulled[1] + pull[1]] as const : player.pulled;
       if (move.charges) {
         const blade = bladeOf(name, next);
-        hero.blow = { at: now + (move.contact - into) / quick, dir, seen: seen + (move.contact - into) / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), swing: null, stood: null } }) };
+        hero.blow = { at: now + (move.contact - into) / quick, dir, seen: seen + (move.contact - into) / quick, weapon, move, to: [...to], ...(blade && { sweep: { blade, ...sweepTime(blade, move.arc ?? weapon.arc), was: -Infinity, quick, met: new Map(), cut: new Set(), swing: null, stood: null } }) };
       }
       else {
         // It is decided by where enemies are on their screen as the blade lands, not as they press: a Whirligill gets a whole tile further in between, so the browser showed hits that never counted.
@@ -737,7 +738,7 @@ class Fight {
       ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when); return reached(imp, at, kindOf(imp).target, tip => { dealsAs(as, () => { slowly(adventure, player, imp, harder(tip), damage => { this.hit(player, imp, dir, { ...blow, damage }, false, calm, { ...at, when }); }); }); landed(imp, harder(tip), tip); }); }),
       ...[...this.foes].filter(foe => !foe.aside).flatMap(foe => reached(foe, foe, foe.radius, tip => { dealsAs(as, () => { slowly(adventure, player, foe, harder(tip), damage => { foe.hit(player, damage, dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); }); }); landed(foe, harder(tip), tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most - (sweep?.met.size ?? 0)).forEach(o => o.hit());
-    for (const foe of [...this.foes]) if (foe.aside && reached(foe, foe, foe.radius, () => {}).length) foe.hit(player, blow.damage, dir, 0);
+    for (const foe of [...this.foes]) if (foe.aside && !sweep?.cut.has(foe) && reached(foe, foe, foe.radius, () => {}).length) { sweep?.cut.add(foe); foe.hit(player, blow.damage, dir, 0); }
     if (adventure.gear && !sweep) for (const heard of SWUNG) heard(adventure, swing);
   }
 

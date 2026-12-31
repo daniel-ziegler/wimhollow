@@ -23,7 +23,6 @@ const TO_GARDENS: Hedge = {
 export const hedgeOf = ({ places }: On): Hedge => places?.hedge ?? TO_GARDENS;
 type On = Pick<WorldMap, 'places'>;
 const WIDE = 1.75; // from the middle of the path to the brambles
-export const BRAMBLE_RADIUS = 0.5;
 const APART = 0.85; // nobody fits between two of these
 /** The flag hops along the path this long after a garden is solved, and the path opens in front of it. */
 export const FLAG = { wait: 1100, hop: 230, far: 1.1 };
