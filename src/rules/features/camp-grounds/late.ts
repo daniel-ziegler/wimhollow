@@ -92,9 +92,9 @@ export const larder: Camp = {
     for (const [r, u] of [[-5.6, -37.4], [5.6, -37.4], [-25, -18.6], [-12.6, -16], [25.4, -5], [13.4, 1.8]] as const) s.put(r > 0 ? 'bigcap' : 'smallcaps', r, u, FRONT);
     for (const [r, u] of [[7.4, -33.6], [-7, -24.4], [-26, -9.4], [26, 5.4], [-4.4, 7]] as const) s.put('deadwood', r, u, FRONT + r);
     const hollows: readonly { look: HoardLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
-      { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['thistlurk', 'veteran', -4, -27.4], ['thistlurk', 'veteran', 3.4, -31]], more: [[4, ['hive', 'veteran', 1, -25.4]]] },
-      { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['thistlurk', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
-      { look: 'hoardred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['thistlurk', 'elite', 17, 2.6]], [4, ['hive', 'elite', 23.6, -1.4]]] },
+      { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['bellstilt', 'veteran', -4, -27.4], ['whirl', 'veteran', 3.4, -31]], more: [[4, ['whirl', 'veteran', 1, -25.4]]] },
+      { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['bellstilt', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
+      { look: 'hoardred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
     ];
     const squads = hollows.map(({ look, at, who, more }) => {
       const heap = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });
