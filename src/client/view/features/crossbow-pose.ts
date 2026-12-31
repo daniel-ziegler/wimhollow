@@ -18,8 +18,8 @@ const AIMED = { stance: [-0.35, 0.12, 1.8, 1, 0, 0, 0, 0] as Stance, blade: held
 /** Braced for the huge one: low, with one foot far back, and the stock pulled in. */
 const BRACED = { stance: [-0.5, 0.3, 4.4, 1.7, 0, 0, 0, 0, 0.12] as Stance, blade: held(-0.02, 0.86) };
 const THROWN = { stance: [-0.15, -0.42, 2.6, -1.5, 0, 0, 0, 0, -0.25] as Stance, blade: held(0.85, 0.72, { hands: { yaw: 0.3, elev: -0.1 } }) };
-/** Bent over it, with its end on the ground, while the other hand turns the crank. */
-const WINDS = { stance: [-0.2, 0.3, 3.2, 0.7, 0, 0, 0, 0, 0.4] as Stance, blade: held(-0.75, 0.9, { hands: { yaw: 0.2, elev: -0.5 }, second: { at: 0.16, firm: 1 } }) };
+/** Bent over it, with its end just above the ground, while the other hand turns the crank. */
+const WINDS = { stance: [-0.2, 0.3, 3.2, 0.7, 0, 0, 0, 0, 0.4] as Stance, blade: held(-0.34, 0.9, { hands: { yaw: 0.2, elev: -0.5 }, second: { at: 0.16, firm: 1 } }) };
 
 /** What part of the winding is done, from 0 to 1, that many milliseconds into the huge shot. */
 export function woundBy(ms: number): number { const { time, contact } = moveIn('emberwood_crossbow', 5); return clamp((ms - contact - 330) / (time - contact - 330 - 130)); }
@@ -36,8 +36,8 @@ export function aiming(move: number, ms: number, from: Stance, fromBlade: Blade)
       const t = smooth(clamp(ms / (contact * 0.6))), blade = over(fromBlade, BRACED.blade, t);
       return { stance: each(from, BRACED.stance, t), blade: { ...blade, elev: blade.elev + Math.sin(ms / 13) * 0.012 * t }, hop: 0, more: null };
     }
-    // Thrown back within two pictures, down again, and then the crank.
-    const out = 1 - Math.exp(-since / 22), down = smooth(clamp((since - 110) / 230)), up = smooth(clamp((ms - (time - 170)) / 170)), k = out * FEEL.back;
+    // Thrown back within a few pictures, down again, and then the crank.
+    const out = 1 - Math.exp(-since / 34), down = smooth(clamp((since - 110) / 230)), up = smooth(clamp((ms - (time - 170)) / 170)), k = out * FEEL.back;
     const stance = each(each(each(BRACED.stance, THROWN.stance, k), WINDS.stance, down), CROSSBOW_READY.stance, up), blade = over(over(over(BRACED.blade, THROWN.blade, k), WINDS.blade, down), CROSSBOW_READY.blade, up);
     const winding = woundBy(ms), busy = down * (1 - up), a = winding * FEEL.winds * Math.PI * 2;
     stance[1] += 0.05 * Math.sin(a) * busy; stance[2] += 0.5 * Math.cos(a) * busy;
