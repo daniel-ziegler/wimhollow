@@ -1,0 +1,85 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Controls: WASD/arrows walk, click punch, E interact/take, I Inventory, P/C Crafting & K Professions, M map. Have 6/6 Branches, 4/3 Stones for Workbench! Goal: "Look inside the old cave" (cave icon on minimap is SE near pond/hill-door). Unpowered blue crystal shrine needs "Ondalo".
+
+WHAT YOU DID SO FAR (you have played for about 2 minutes 26 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 500
+Turn 8. You thought: I'm on the character look menu! The cat-ear hood and dark green cloak look cute, so let's pick a fun look and hit Continue to get into the game.
+   You did: click 755 355; wait 500; click 855 440; wait 500; click 788 598; wait 500; click 863 870; wait 6000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakFern" "RimCopper" "Look like friend to me!"
+Turn 9. You thought: Finally out in the world, and the art is super cozy! It says I can walk with WASD and click to punch, and there are little logs, rocks, and a sparkly fence thing nearby - plus a glowing circle on the minimap to the southeast, so let's try punching some sticks and rocks to see if we gather stuff.
+   You did: walk 588 508; click 588 508 x3; walk 642 522; click 642 522 x3; walk 687 408; click 687 408 x3; wait 1000
+   Words that came up and went away again meanwhile: "ETake"
+Turn 10. You thought: Oh, there's a cute little fluffy flower creature here that says "E Pet", and earlier I saw "E Take" pop up! Let's definitely pet this buddy, then walk over to the sticks and pebbles and press E to pick them up, and check out my inventory or that book icon on the bottom right.
+   You did: press e; wait 1500; walk 595 512; press e; walk 555 572; press e; walk 435 605; press e; press i; wait 1000
+   Words that came up and went away again meanwhile: "ETake"
+Turn 11. You thought: Picking up branches and stones with E works nicely! The inventory panel just looks like extra bag space above my hotbar, while the book icon on the bottom right (P) has a glowing heart on it, so let's close inventory, grab a couple more rocks and sticks on the way southeast toward that blue circle on the minimap, and open the book to see what's inside.
+   You did: press i; walk 455 480; press e; walk 728 525; press e; walk 882 448; press e; press p; wait 1000
+Turn 12. You thought: The book is a Crafting and Professions menu! I can build a Workbench once I get 3 more Branches, and there's a cool "Gather for this" button - plus my little spirit buddy noticed a puzzle down the path to the southeast. Let's peek at the Professions tab, click "Gather for this" to see if it tracks materials, close the menu, and follow the spirit down the path while grabbing branches along the way.
+   You did: press k; wait 1000; press c; wait 500; click 735 795; wait 500; press Escape; hold d+s 3500
+   Words that came up and went away again meanwhile: "Gathering" "Apprentice" "Farming" "Cooking" "Apprentice, level 1" "0 of 10 points" "Journeyman" "Adept" "Expert" "Artisan" "Master" "Level 4" "Hot streak" "Each perfect blow in a row: +5% chance of rare finds (up to 100%). Any other blow halves that"
+Turn 13. You thought: Oh, down at the bottom left there's a glowing purple altar or puzzle stone! Also, the Professions page mentioned getting points from punching trees and rocks with "good blows", so let's see if I can punch this big tree in the middle for branches, then walk down to check out that glowing purple puzzle spot!
+   You did: walk 435 535; click 435 450 x5; wait 1000; walk 305 850; wait 1500; press e; wait 2000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 14. You thought: Whoa, pressing E woke up a little board game right on the stone! It says "Reach the goal. Protect the seeds," and I see my little hooded figure, a mouse creature, a golden seed, a red flag at the top, and some glowing fences between nodes - I'm not sure if I click the nodes to move or drag the fences, so let's try clicking the adjacent nodes and see how my turn works!
+   You did: move 498 380; wait 500; click 498 380; wait 1500; click 548 455; wait 1500; click 510 290; wait 2000
+Turn 15. You thought: Aha! That big white hand isn't my cursor, it's a tutorial showing me to drag the fence post to another spot, and maybe drag my little figurine too! Let's try dragging the fence to block off the mouse or seed, and also try dragging my character along the track toward the red flag.
+   You did: drag 495 570 to 516 372; wait 1500; drag 495 690 to 580 475; wait 1500; drag 305 510 to 415 315; wait 1500; drag 305 510 to 530 230; wait 2000
+Turn 16. You thought: Okay, dragging the bottom post actually put a fence up between the bottom and center pegs! That glowing blue circle around the center post must mean I can drag or click that post to connect a second fence to one of the pegs next to it, like the top peg to block the mouse from reaching the seed, and then maybe move my little hooded figurine up toward the flag!
+   You did: drag 580 455 to 516 372; wait 1500; drag 580 400 to 516 372; wait 1500; click 516 372; wait 1500; click 305 510; wait 1000; click 530 245; wait 2000
+Turn 17. You thought: Awesome, connecting the fence all the way to the red flag worked and the seed bloomed into a sunflower! My Goals list on the right cleared out that puzzle objective too, so let's see if there's a reward to pick up from the sunflower or board, and then explore around to find 3 more branches for our Workbench!
+   You did: press e; wait 1500; click 568 485; wait 1000; hold w+a 2500; wait 1000; press m; wait 1500
+   Words that came up and went away again meanwhile: "Hmm, how is this solved?"
+Turn 18. You thought: Solving that puzzle unlocked a new goal to "Look inside the old cave," and I see a little cave or archway icon right by the pond to the northwest on my map! Let's close the map, walk northwest toward that pond and cave, and try punching a tree or grabbing branches on the way since I still need three more for my Workbench.
+   You did: press m; wait 500; hold w+a 4000; press e; hold w+a 3500; press e; wait 1000
+   Words that came up and went away again meanwhile: "Reed"
+Turn 19. You thought: Oh, I passed right by a cool hobbit-door looking hill on the way up here, and now I'm standing in this pretty waterfall pond with branches and a cute purple hedgehog right nearby! Let's grab those two branches on the shore, pet or check out the hedgehog, and head up northwest around the waterfall to find that cave entrance on the minimap.
+   You did: walk 582 472; press e; walk 625 588; press e; walk 685 245; press e; hold w+a 4000; press e
+Turn 20. You thought: Ooh, up ahead there's a cool stone archway with a floating blue crystal, plus one more branch right behind it that'll finally give me 6/6 for the Workbench! The cave icon on my minimap is actually just across the stream to the west-northwest, so let's check out this crystal shrine, grab that last branch, and head northwest to find the old cave entrance.
+   You did: walk 405 245; press e; wait 1000; walk 462 92; press e; walk 280 55; hold w+a 3000; press e
+   Words that came up and went away again meanwhile: "ETouch" "This isn’t fully powered yet. Ondalo may be able to help."
+Turn 21. You thought: Oh, that blue crystal shrine isn't powered yet and says Ondalo might help, and look, I have all 6 branches for my Workbench now! Looking at the minimap, that little cave icon is actually southeast of me right by the pond, maybe that round hill door I saw earlier was the old cave? Let's grab this stick in front of me, open the crafting menu to see how building the Workbench works, and walk back southeast toward that cave icon on the minimap!
+   You did: walk 378 608; press e; press p; wait 1500; press Escape; hold s+d 4500; press m; wait 1500
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Gathering" "Weapons" "Boots and pendants" "Tools" "Things to place" "Other things" "Not learned yet"
+
+It is your turn now.
