@@ -5,19 +5,21 @@ import type { Cell } from '../../rules/patchwork';
 import { picks } from './features/patchwork-cloth';
 import { SPIRIT } from '../../rules/spirit';
 import { RATE } from './rate';
-import { effectLines, priceLine, type Effect, type Price } from './effect';
+import { buttonPart, effectLines, priceLine, WHENS, type Effect, type Price } from './effect';
 import { patchEffects } from './effects';
-import { isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
+import { VERSION_NAMES, versionOf } from '../../rules/dishes';
+import { energyIn, isItemId, ITEMS, WEAR, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { mark } from './kinds';
 import { tagsShown } from '../tags-shown';
 import { TAG_NAMES } from './tags';
 import { drawOf, FIELD, isPatch, mostOf, PIECES, TAG_IDS, TAGS } from '../../rules/patchwork';
 import { classOf } from './item-class';
-import { itemEffects, rightEffects, rightPriceOf, shiftOf, withPiece } from './item-effects';
+import { besidesOf, itemEffects, rightEffects, rightPriceOf, shiftOf, withPiece } from './item-effects';
 import { plain } from './numbers';
+import type { SlotBuild } from '../../rules/features/build';
 import { rightKnown } from './right-known';
 import { picture } from './pictures';
-import { pieceNow, sews, statTable, stripOf, usesOf } from './stats';
+import { pieceNow, sews, statTable, stripOf, thanOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
 import { rareMark, rareWords } from './rare-look';
 import './tip.css';
@@ -28,16 +30,16 @@ const coarse = () => hands.touch;
 /** "Main hand · Left click", or "Charm · 1 pocket". */
 export function kindLine(item: ItemId): string {
   const wear = wearOf(item), button = wear && BUTTONS[wear], tags = sews() && tagsShown() && TAGS[item] ? ` · ${TAGS[item].length === TAG_IDS.length ? 'All Tags' : TAGS[item].map(tag => TAG_NAMES[tag]).join(' and ')}` : '';
-  return `${wear ? `${WEAR[wear]}${coarse() || !button ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
+  return `${wear ? `${WEAR[wear]}${coarse() || !button || wear === 'weapon' || wear === 'pendant' && energyIn(item) ? '' : ` · ${button}`}` : isPatch(item) && !sews() ? 'Patch' : classOf(item)}${tags}${onlyOne(item) && sews() ? ' · Unique' : ''}${sews() && PIECES[item]?.loner ? ' · Loner' : ''}`;
 }
 /** The same for a card: how rare it is stands on a label in its color (rare-look.ts). */
 export const kindHtml = (item: ItemId): string => { const word = rareWords(item); return word ? `<span class="rare-word"${rareMark(item)}>${mark(item)}${word}</span>` : kindLine(item); };
 /** Everything that a patch does, wherever it lies, and what it costs each time. */
-export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}${energy ? priceLine({ energy, each: 'trigger' }) : ''}`; };
+export const patchLines = (item: ItemId): string => { const energy = SPIRIT.on && drawOf(item); return `${energy ? priceLine({ energy, each: 'trigger' }) : ''}${effectLines(patchEffects(item, RATE.bends()), { arrows: true })}`; };
 /** A part of a tooltip with a heading of its own, such as the right click. */
-const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? `<h3 class="part">${name}</h3>${effectLines(effects)}${priceLine(price)}` : '');
+const part = (name: string, effects: readonly Effect[], price: Price) => (effects.length ? buttonPart(name, effects, price) : '');
 /** The right click of a main hand. elements: what each element would do to it too. */
-export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), withPiece(rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null), pieceNow(item), rightPriceOf(item).wait));
+export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part(WHENS.right, ownsOf(rightEffects(item, pieceNow(item) ?? undefined, elements), pieceNow(item)?.elements, elements), withPiece(rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null), pieceNow(item), rightPriceOf(item).wait));
 /** What Shift does with a pendant. */
 export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item, pieceNow(item) ?? undefined) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
 /** The parts below the main one: the right click and Shift. */
@@ -45,19 +47,32 @@ export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? 
 /** Everything that something does by itself, from the rules (item-effects.ts). */
 export function aboutItem(item: ItemId): string {
   const piece = pieceNow(item) ?? plain(item);
-  return `${stripOf(piece)}${statTable(item)}${effectLines(itemEffects(item, piece))}${partsOf(item)}`;
+  return wearOf(item) === 'weapon' ? weaponText(item, piece, statTable(item, 'always'), statTable(item, 'click')) : `${statTable(item)}${effectLines(itemEffects(item, piece))}${partsOf(item)}`;
 }
+/** What a weapon has already needs no "With Life" in front. */
+const ownsOf = (all: readonly Effect[], elements: readonly string[] = [], which = 'own'): Effect[] => all.map(e => { if (which !== 'own' || !e.with || !elements.includes(e.with)) return e; const { with: _, ...rest } = e; return rest; });
+/** A weapon, in the order of docs/guide/texts.md: what it always gives, then each click with all that is about it. always, click: the numbers of the two. more: what patches do to it. */
+export function weaponText(item: ItemId, piece: SlotBuild, always: string, click: string, more = ''): string {
+  const all = ownsOf(itemEffects(item, piece), piece.elements), gives = all.filter(isAlways), garden = besidesOf(item);
+  return `${always}${effectLines(gives)}${buttonPart(LEFT, all.filter(e => !isAlways(e)), {}, `${stripOf(piece)}${click}`)}${more}${partsOf(item)}${garden.length ? `<h3 class="part">${WHENS.harvest}</h3>${effectLines(garden.map(({ when: _, ...e }) => e))}` : ''}`;
+}
+const LEFT = 'Left Click', isAlways = ({ does }: Effect) => does.k === 'elements' || does.k === 'stat' && does.stat === 'imbued';
 /** Whether a second one is of no use, because only one fits on the patchwork. */
 export const onlyOne = (item: ItemId) => isPatch(item) && mostOf(item) === 1;
 /** Everything about an item below its name: what kind it is, what it is for, its numbers next to what you wear, and what people make from it. kind: false where that stands somewhere else already. */
 export function tipBody(item: ItemId, kind = true): string {
-  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${rareWords(item) ? kindHtml(item) : `${mark(item)}<b>${kindLine(item)}</b>`}</span></p>` : '', makes = uses ? `<p class="makes-of">${uses}</p>` : '';
+  const uses = usesOf(item), line = kind ? `<p class="kind"><span>${rareWords(item) ? kindHtml(item) : `${mark(item)}<b>${kindLine(item)}</b>`}</span>${thanOf(item)}</p>` : thanOf(item) && `<p class="kind">${thanOf(item)}</p>`, makes = uses ? `<p class="makes-of">${uses}</p>` : '';
   if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
   // A patch that someone finds before they have a needle only says that it needs one.
   return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
 }
+/** Its name, where how well a dish came out is the first thing to see. */
+export function titleOf(item: ItemId): string {
+  const version = versionOf(item), { name } = ITEMS[item], word = VERSION_NAMES[version];
+  return version !== 'plain' && name.startsWith(word) ? `<span class="quality ${version}">${word}</span> ${name.slice(word.length + 1)}` : name;
+}
 /** The text alone, for a panel that has more to say, such as what a recipe needs. */
-export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${ITEMS[item].name}</h2>${tipBody(item)}</div>`;
+export const tipText = (item: ItemId): string => `<div class="tip-text"><h2>${titleOf(item)}</h2>${tipBody(item)}</div>`;
 
 /** Tooltips for what isn't an item, by the word in its data-tip. */
 export const MORE_TIPS = new Map<string, () => string>();

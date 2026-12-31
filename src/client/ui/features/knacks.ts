@@ -1,11 +1,12 @@
 // The window of a profession: its level, and the knacks at each big jump, of which you pick one. At the last level you pick any one more. A click on a level at the top of the bag opens it. The rules are in rules/features/knacks.ts.
 import type { FlowNews, KnackNews, PaceNews, WaveNews } from '../../../rules/features/knacks';
 import type { SkillNews } from '../../../rules/features/skills';
-import { bigsOf, CRAFTS, freeOf, FROM, isCraft, isFreeAt, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, pickedAt, picksOf, SWAP, titleOf, rankOf, smallsText, type Craft, type KnackId } from '../../../rules/professions';
+import { bigsOf, CRAFTS, freeOf, FROM, isCraft, isFreeAt, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, pickedAt, picksOf, SWAP, titleOf, rankOf, type Craft, type KnackId } from '../../../rules/professions';
 import { choppingOf } from '../../chopping/chopping';
 import { learned, picked, setFlow, stacksGrow, waiting } from '../../skills';
 import { cookbook } from '../cooking-page';
 import { picture } from '../pictures';
+import { levelTable, pickText } from '../level-lines';
 import { hearSkill } from '../skill-up';
 import { goingSigns } from './going';
 import './knacks.css';
@@ -24,11 +25,11 @@ export const knacks: StartScreen = app => {
 
   function draw() {
     if (!craft) return;
-    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], small = smallsText(craft, level), pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
+    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
     // On a phone only this one shows at first: where a pick is still open, or else the last one reached.
     const bigs = picksOf(craft), now = waiting(craft)[0] ?? bigs.filter(at => level >= at).at(-1) ?? bigs[0], last = freeOf(craft, picked);
-    const one = (id: KnackId, at: number, mine: KnackId | undefined, free = false) => { const open = level >= at, on = open && id === mine, swap = open && mine !== undefined && !on, { name, text, item } = KNACKS[id];
-      return `<button type="button" data-pick="${id}" ${free ? 'data-free' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}" ${!open || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b>${text}</span><em>${on ? 'Yours' : swap ? `Swap for ${SWAP.glow_gem} Gem fruit` : open ? 'Pick' : `Level ${at}`}</em></button>`; };
+    const one = (id: KnackId, at: number, mine: KnackId | undefined, free = false) => { const open = level >= at, on = open && id === mine, swap = open && mine !== undefined && !on, { name, item } = KNACKS[id];
+      return `<button type="button" data-pick="${id}" ${free ? 'data-free' : ''} class="${on ? 'on' : ''}" aria-pressed="${on}" ${!open || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${pickText(id)}</small></span><em>${on ? 'Yours' : swap ? `Swap for ${SWAP.glow_gem} Gem fruit` : open ? 'Pick' : `Level ${at}`}</em></button>`; };
     const rows = bigs.map(at => {
       const free = isFreeAt(craft!, at), all = knacksAt(craft!, at), mine = pickedAt(craft!, at, picked), open = level >= at;
       // Whoever skipped a level takes that pick first, so only what is left of the levels where they have one can be the free one.
@@ -37,7 +38,7 @@ export const knacks: StartScreen = app => {
       return `<section class="${open ? '' : 'later'}${at === now ? ' now' : ''}${free ? ' free' : ''}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${free ? 3 : all.length}">${inside}</div></section>`;
     });
     const down = box.querySelector('.all')?.scrollTop ?? 0, focus = (document.activeElement as HTMLElement | null)?.dataset?.pick;
-    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${small ? `<p class="soft">${small}</p>` : ''}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
+    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${levelTable(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
     box.classList.toggle('whole', whole);
     box.querySelector('.all')!.scrollTop = down;
     if (focus) box.querySelector<HTMLElement>(`[data-pick="${focus}"]`)?.focus();

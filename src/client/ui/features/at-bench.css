@@ -17,6 +17,9 @@
 #hud#hud #bag .gear-top.opened .makes header h3 { padding-right: 2.1rem; }
 #hud #bag .takes li.made-too > b { margin-left: .5rem; }
 #hud#hud #bag .takes li:not(:has(.quick)) small { overflow: visible; white-space: nowrap; }
+/* Where to find something can take a line more. */
+#hud#hud #bag .takes li:not(:has(.quick)):has(small:not(.chested)) { height: auto; }
+#hud#hud #bag .takes li:not(:has(.quick)) small:not(.chested) { white-space: normal; }
 @container pane (min-width: 641px) {
   #hud#hud#hud.small-bag #bag .recipes.gear-top { grid-template-columns: minmax(0, 1fr) clamp(240px, 33.5cqw, 360px); }
   #hud#hud#hud.small-bag #bag .gear-top .makes header > :is(img, .no-picture) { width: 4.4rem; height: 4.4rem; }

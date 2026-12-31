@@ -24,6 +24,7 @@ import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rule
 import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
+import { setRose } from '../src/rules/features/rose';
 import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
 import { PATCH_STEPS } from '../src/rules/patch-order';
 import { teach, trickle } from '../src/rules/features/teaching';
@@ -81,6 +82,14 @@ it('is in combat only through an enemy that is after someone or a friend close b
 });
 
 describe('the board', () => {
+  it('takes one more patch on a weapon of rose quartz, and never on the word of a browser', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'needle', 'moonsliver'), says = boardOf(m.adventure, ada), lies = { ...says, pieces: says.pieces.map(p => ({ ...p, rose: true as const })) }, isRose = () => boardOf(m.adventure, ada).pieces.some(p => p.rose);
+    lay(m.adventure, ada, unpack(pack(lies))!);
+    expect(isRose()).toBe(false);
+    setRose(m.adventure, ada, 'moonsliver', true);
+    expect(isRose()).toBe(true);
+    expect(unpack(pack(boardOf(m.adventure, ada)))).toEqual(boardOf(m.adventure, ada));
+  });
   it('holds only what someone has, in as many pockets as their level gives', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'needle', 'thorn_sword', 'cloth_heart'), wanted = laidBoard('tank');
     m.ask(ada, 'patchwork', { board: pack(wanted) as unknown as Record<string, unknown> });
