@@ -29,7 +29,7 @@ const KINDS: Readonly<Record<Camp['kind'], string>> = { struggle: 'A struggle. A
 
 /** What the overview shows of the wider ones. */
 const SEEN: Partial<Record<IsleId, { at: At; wide: number; deep: number }>> = { supper: { at: [0, -4], wide: 38, deep: 40 }, pier: { at: [0, -5], wide: 36, deep: 38 }, ring: { at: [0, -4], wide: 36, deep: 38 }, lair: { at: [0, -5], wide: 40, deep: 46 }, town: { at: [2, -8], wide: 108, deep: 122 }, den: { at: [0, -2], wide: 62, deep: 64 }, watch: { at: [0, -6], wide: 76, deep: 80 }, lamps: { at: [-3, -2], wide: 66, deep: 62 }, harbour: { at: [-3, -2], wide: 60, deep: 60 }, court: { at: [-3, -0.5], wide: 62, deep: 63 },
-  shields: { at: [0, -5], wide: 50, deep: 52 }, well: { at: [-0.5, -2.5], wide: 58, deep: 54 }, brothers: { at: [0, -4], wide: 56, deep: 56 }, beds: { at: [0, -3], wide: 54, deep: 56 }, puffball: { at: [0, -2], wide: 52, deep: 78 } };
+  shields: { at: [0, -5], wide: 50, deep: 52 }, well: { at: [-0.5, -2.5], wide: 58, deep: 54 }, brothers: { at: [0, -4], wide: 56, deep: 56 }, beds: { at: [0, -3], wide: 54, deep: 56 }, drill: { at: [0, -4], wide: 48, deep: 72 }, tower: { at: [0, -4], wide: 48, deep: 70 }, puffball: { at: [0, -2], wide: 52, deep: 78 } };
 
 export const isles: StartScreen = app => {
   /** What rolls stops people here as on the server, in the world's camps too. */

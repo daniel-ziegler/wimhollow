@@ -6,10 +6,10 @@ import { hasBuilt } from './guide';
 import { pairsOf } from '../double-doors';
 import { storyOf } from '../flights';
 import { roofsFor, whyStay } from '../spots';
-import { finishFor, finishOf, isStyle, type Cut, type Finish } from '../house';
+import { finishFor, finishOf, isStyle, WINDOW_COST, type Cut, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
-import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, onRoofs, planFor } from './building-plan';
+import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, onOthers, planFor } from './building-plan';
 import { turnsWith } from '../roofs';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
@@ -54,7 +54,7 @@ export const building: Feature = {
       const at = { x: Number(x), z: Number(z) };
       // They build on the story that they are on.
       const story = player.story ?? 0, land = adventure.land.on(story);
-      const set = Math.hypot(at.x, at.z) < 1e5 ? onRoofs(land, build, at.x, at.z, how, way, asked) : null;
+      const set = Math.hypot(at.x, at.z) < 1e5 ? onOthers(land, build, at.x, at.z, how, way, asked) : null;
       if (!set || typeof set === 'function') return;
       const { finish } = set, plan = planFor(land, adventure.players.values(), build, set.x, set.z, set.form, set.turn, finish);
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
@@ -67,7 +67,7 @@ export const building: Feature = {
       if (old) adventure.remove(old);
       // A floor or stairs over a room take the place of its roof.
       if (build === 'floor' || build === 'stairs') for (const roof of roofsFor(land, { kind: build, x: plan.x, z: plan.z, state: { turn: plan.turn ?? 0, form: plan.form ?? STRAIGHT } })) { adventure.remove(roof); adventure.give(player, costOf('roof', formOf(roof.state), finishOf(roof.state))); }
-      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(finish.cut && { cut: finish.cut }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      const made = adventure.add(build, plan.x, plan.z, { ...(story && { story }), ...(build === 'stairs' && { tall: true }), ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true, ...(finish.frame !== undefined && finish.frame !== finish.style && { frame: finish.frame }) }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(finish.cut && { cut: finish.cut }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
       // The second half of a double door joins the first as that is.
       if (build === 'door') { const [, other] = bothOf(adventure, made); if (other?.state.open) adventure.change(made, { open: true }); }
       adventure.give(player, gives);
@@ -80,6 +80,8 @@ export const building: Feature = {
       const finish = finishOf(thing.state), was = costOf(thing.kind, formOf(thing.state), finish);
       // First what is on a roof, and then the roof.
       if (thing.kind === 'roof' && finish.cut) { adventure.change(thing, { cut: '' }); adventure.give(player, costOver(was, costOf('roof', formOf(thing.state), { ...finish, cut: '' })).takes); }
+      // And first the window of a wall.
+      else if (finish.pane) { adventure.change(thing, { pane: false, cut: '' }); adventure.give(player, WINDOW_COST); }
       else { adventure.remove(thing); adventure.give(player, was); }
       tell(adventure, { x: thing.x, z: thing.z, gone: true, ...(storyOf(thing) && { story: storyOf(thing) }) });
     }

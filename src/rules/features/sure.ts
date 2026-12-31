@@ -18,12 +18,12 @@ export function hadLuck(adventure: Adventure, player: Player, item: ItemId) {
   const id = CERTAIN_IDS.find(id => id === item), tries = triesOf(adventure, player);
   if (id && tries[id]) keep(adventure, player, { ...tries, [id]: 0 });
 }
-/** One more is gathered: what it has for certain, or null. room: false when something else came out of it already. Then it waits for the next one. */
-export function comesDue(adventure: Adventure, player: Player, of: Wood | Ore, room = true): CertainId | null {
+/** One more is gathered: what it has for certain, or null. room: false when something else came out of it already. Then it waits for the next one. counts: less than 1 for what hides less, such as small boulders. */
+export function comesDue(adventure: Adventure, player: Player, of: Wood | Ore, room = true, counts = 1): CertainId | null {
   const id = CERTAIN_IDS.find(id => (CERTAIN[id].of as readonly string[]).includes(of));
   // The trial of builds counts for itself (features/builds.ts).
   if (!id || BY_MATERIAL.has(adventure)) return null;
-  const tries = triesOf(adventure, player), now = (tries[id] ?? 0) + 1, due = room && now >= CERTAIN[id].after;
+  const tries = triesOf(adventure, player), now = (tries[id] ?? 0) + counts, due = room && now >= CERTAIN[id].after - 0.001;
   keep(adventure, player, { ...tries, [id]: due ? 0 : now });
   return due ? id : null;
 }

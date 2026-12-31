@@ -1,5 +1,5 @@
 // "node scripts/items/elements.mjs" draws the pictures of the element patches: the sign of the element itself, in clean flat shapes. No two have the same outline.
-// It also draws the two pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in SIGNS. It needs Playwright with Chromium, which cloud sessions have.
+// It also draws the three pendants with spirit energy, the patches that cast a spell, those for cooldowns, and those that make room for more patches. With names, such as fire_patch, it draws only those. A new element needs a line in SIGNS. It needs Playwright with Chromium, which cloud sessions have.
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -86,6 +86,7 @@ const pendant = (dark, sign) => `<svg xmlns="http://www.w3.org/2000/svg" width="
 const PENDANTS = {
   yellow_pendant: pendant('#6b4312', `<path d="M128 146c5 21 11 29 32 38c-21 9-27 17-32 38c-5-21-11-29-32-38c21-9 27-17 32-38Z" fill="#ffd23f" stroke="#fff3b8" stroke-width="4" stroke-linejoin="round"/><path d="M128 166c3 10 7 14 17 18c-10 4-14 8-17 18c-3-10-7-14-17-18c10-4 14-8 17-18Z" fill="#fff9dc"/>`),
   blue_pendant: pendant('#17346e', `<path d="M128 141c-12 18-31 29-31 48a31 31 0 0 0 62 0c0-19-19-30-31-48Z" fill="#3f9cf5" stroke="#bfe3ff" stroke-width="4" stroke-linejoin="round"/><path d="M99 190c10-8 19 7 29 0s19-7 29 0c0 18-13 28-29 28s-29-10-29-28Z" fill="#2272d6"/><path d="M111 184c1-8 6-13 11-20" fill="none" stroke="#eaf7ff" stroke-width="6" stroke-linecap="round"/>`),
+  white_pendant: pendant('#46558c', `<g stroke-linejoin="round" stroke-linecap="round"><path d="M101 220C97 196 104 166 134 148c8-5 14-8 19-9c5 12 5 24 1 35l-9 2l5 7c-4 9-10 16-17 21l-9-1l2 7c-6 4-13 5-20 5Z" fill="#f4f7ff" stroke="#c3cff0" stroke-width="4"/><path d="M96 226C108 200 122 176 145 153" fill="none" stroke="#8fa2d6" stroke-width="5"/></g>`),
 };
 
 /** Patches that cast a spell: a small scroll of violet cloth with a face, and what it casts above. */

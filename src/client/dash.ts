@@ -10,6 +10,9 @@ const EARLY = 180;
 export class Dash {
   /** 1 is one dash ready. It is as full as the boots allow at first. */
   charge = Infinity;
+  /** Dashes besides, from a Flit (rules/features/flit.ts), how many there were, and until when. They go first. flew: the last one was such a one. */
+  extra = 0; extras = 0; flew = false;
+  private flits = -1e9;
   private wish = -1e9;
   private next = 0;
   private way: Move = { dx: 0, dz: 1 };
@@ -32,17 +35,21 @@ export class Dash {
   get calls() { return this.known === false && this.boots !== null; }
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
-  comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.charge >= 1 - 1e-6; }
-  welcome() { this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; }
+  comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.can; }
+  private get can() { return this.extra > 0 || this.charge >= 1 - 1e-6; }
+  flit(now: number, many: number, ms: number) { this.extra = this.extras = many; this.flits = now + ms; }
+  endFlit() { this.extra = this.extras = 0; }
+  welcome() { this.endFlit(); this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
-  frame(elapsedMs: number) { const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
+  frame(elapsedMs: number, now = performance.now()) { if (this.extras && (now > this.flits || !this.extra && !this.active)) this.endFlit(); const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
   /** Starts the dash you asked for, if you can, or the run in its place. Without a move it goes where you face. */
   start(now: number, move: Move | null, facing: number): boolean {
     const { boots } = this;
-    if (!boots || this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
+    if (!boots || this.next || now - this.wish > EARLY || !this.can) return false;
     this.known = true;
-    this.wish = -1e9; this.charge = Math.min(boots.charges, this.charge) - 1; this.began = now;
+    this.wish = -1e9; this.began = now; this.flew = this.extra > 0;
+    if (this.flew) this.extra--; else this.charge = Math.min(boots.charges, this.charge) - 1;
     if (boots.runs) { this.runs = RUN.steps; this.fresh = true; this.ends = now + RUN.steps * STEP_MS; return true; }
     this.next = 1; this.ends = now + DASH.steps.length * STEP_MS;
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;

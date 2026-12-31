@@ -34,9 +34,13 @@ import { Cracks, RockKind, TINTS, TO_CAMERA, type Shell } from './rock';
 import { MiningSounds } from './sounds';
 import { aimAt, biting, falling, flung, raised, type Aim } from './swing';
 
-/** Two rocks of each ore, by the `shape` that is saved with them. */
-const SIZES: Record<Ore, readonly (readonly [number, number, number])[]> = { stone: [[0.86, 0.9, 0.78], [0.82, 0.92, 0.76]], amber: [[0.84, 0.86, 0.74], [0.78, 1, 0.74]], dawnsilver: [[0.92, 0.98, 0.8], [0.86, 1.02, 0.78]], rose_quartz: [[0.94, 1.02, 0.8], [0.88, 1.08, 0.8]], nightglass: [[0.94, 1.1, 0.8], [0.9, 1.16, 0.82]] };
-const SEEDS: Record<Ore, readonly number[]> = { stone: [728, 762], amber: [711, 796], dawnsilver: [745, 813], rose_quartz: [728, 813], nightglass: [796, 745] };
+/** The small boulders that lie everywhere, see rules/features/boulders.ts. */
+const LOOSE = [[0.7, 0.68, 0.64], [0.78, 0.76, 0.7], [0.88, 0.84, 0.78]] as const;
+/** Two rocks of each ore, by the `shape` that is saved with them. Of stone there are those three, and then the same three with the Hollow's blue moss (`HOLLOW` below). */
+const SIZES: Record<Ore, readonly (readonly [number, number, number])[]> = { stone: [[0.86, 0.9, 0.78], [0.82, 0.92, 0.76], [0.86, 0.9, 0.78], ...LOOSE, ...LOOSE], amber: [[0.84, 0.86, 0.74], [0.78, 1, 0.74]], dawnsilver: [[0.92, 0.98, 0.8], [0.86, 1.02, 0.78]], rose_quartz: [[0.94, 1.02, 0.8], [0.88, 1.08, 0.8]], nightglass: [[0.94, 1.1, 0.8], [0.9, 1.16, 0.82]] };
+const SEEDS: Record<Ore, readonly number[]> = { stone: [728, 762, 728, 711, 813, 745, 711, 813, 745], amber: [711, 796], dawnsilver: [745, 813], rose_quartz: [728, 813], nightglass: [796, 745] };
+
+const HOLLOW = 6;
 
 /** Every time in milliseconds. */
 const FEEL = {
@@ -79,7 +83,7 @@ interface Rock {
   /** Made once somebody is near. */ kind: RockKind | null; cracks: Cracks | null;
   /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number;
   /** How many cells fell off already. */ gone: number;
-  /** Whether it is there to be seen. */ stands: boolean; grown: number;
+  /** Whether it is there to be seen. */ stands: boolean; /** Whether it is close enough to be drawn. */ near: boolean; grown: number;
   /** The server's word that it is broken, and when it bursts. */ broken: BrokeNews | null; bursts: number | null; /** Since when your last blow waits for that word. */ waits: number | null; find: { who: number; rarity: Rarity } | null;
   tilt: { x: number; z: number; flat: number }; speed: { x: number; z: number; flat: number };
   /** The corner that glints, and since when. */ glint: { corner: number; at: number } | null;
@@ -218,7 +222,7 @@ export class Mining implements Scene {
   private make({ id, x, z, state }: Thing, ore: Ore, stands: boolean): Rock {
     const at = new THREE.Group(), y = heightAt(x, z);
     at.position.set(x, y, z); at.updateMatrixWorld(true); this.group.add(at);
-    return { id, ore, shape: Number(state.shape ?? 0) % SIZES[ore].length, x, z, y, at, kind: null, cracks: null, work: 0, truth: 0, gone: 0, stands, grown: -1e9, broken: null, bursts: null, waits: null, find: null, tilt: { x: 0, z: 0, flat: 0 }, speed: { x: 0, z: 0, flat: 0 }, glint: null, shine: 0 };
+    return { id, ore, shape: Number(state.shape ?? 0) % SIZES[ore].length, x, z, y, at, kind: null, cracks: null, work: 0, truth: 0, gone: 0, stands, near: false, grown: -1e9, broken: null, bursts: null, waits: null, find: null, tilt: { x: 0, z: 0, flat: 0 }, speed: { x: 0, z: 0, flat: 0 }, glint: null, shine: 0 };
   }
   private grow(rock: Rock) {
     Object.assign(rock, { stands: true, grown: this.now, work: 0, truth: 0, gone: 0, glint: null, shine: 0, find: null, bursts: null, waits: null });
@@ -238,7 +242,7 @@ export class Mining implements Scene {
     const key = `${rock.ore} ${rock.shape}`, kind = this.kinds.get(key);
     if (!kind) {
       if (this.making.has(key)) return;
-      const work = RockKind.slowly(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!), done = (made: RockKind) => { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); };
+      const work = RockKind.slowly(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!, rock.ore === 'stone' && rock.shape >= HOLLOW), done = (made: RockKind) => { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); };
       if (document.getElementById('loading')) { done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
       return;
     }
@@ -504,7 +508,12 @@ export class Mining implements Scene {
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
-    for (const rock of this.rocks.values()) { if (!rock.kind && (near?.(rock.x, rock.z, 6) ?? true)) this.build(rock); if (near?.(rock.x, rock.z, 1.5) ?? true) { any = true; if (rock.kind) this.tend(rock, seconds); } }
+    for (const rock of this.rocks.values()) {
+      if (!rock.kind && (near?.(rock.x, rock.z, 6) ?? true)) this.build(rock);
+      const is = near?.(rock.x, rock.z, 1.5) ?? true;
+      if (is !== rock.near) { rock.near = is; this.moved = true; }
+      if (is) { any = true; if (rock.kind) this.tend(rock, seconds); }
+    }
     this.group.visible = any;
     if (!any || !me) return;
     // Time runs slowly for a moment when a rock breaks, and then catches up.
@@ -591,7 +600,7 @@ export class Mining implements Scene {
     for (const { bodies } of this.kinds.values()) for (const { solid, glow } of bodies) for (const b of [solid, glow]) places.set(b, { at: [], ids: [] });
     for (const rock of this.rocks.values()) {
       if (rock.cracks) rock.cracks.group.visible = rock.stands;
-      if (!rock.stands || !rock.kind) continue;
+      if (!rock.stands || !rock.kind || !rock.near) continue;
       const { at, tilt } = rock, up = clamp((now - rock.grown) / 420), rise = up < 1 ? 1 - (1 - up) ** 3 + 0.12 * Math.sin(up * Math.PI) : 1, squash = 1 - clamp(tilt.flat * 0.9), wide = 1 / Math.sqrt(squash);
       at.quaternion.setFromAxisAngle(tip.crossVectors(UP, tip.set(tilt.x, 0, tilt.z)).normalize(), Math.hypot(tilt.x, tilt.z)); if (!Number.isFinite(at.quaternion.x)) at.quaternion.identity();
       // Just before it breaks it swells, as if something inside pushed.

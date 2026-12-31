@@ -24,7 +24,7 @@ const HELLO = ['Ooh, a nose! And someone behind it.', 'My soup isn’t done. I h
 const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old boots.', 'Bleh! Look, that line up there. You forgot it.', 'My spoon is crying. Read that line again.'], HELPS_FROM = 3;
 /** So long Wim has to be there in peace before it speaks of the soup, in milliseconds. */
 const SNIFFS_MS = 1500;
-const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
+const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.', 'Dewberries grow right beside my pot. Three of them make a fine first dish.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
 /** What it asks of whoever knows how to cook now, by itself once they are close. Becca's idea: the two are old friends. */
 const FAVOR = ['Oh, one more thing! I have an old friend, Burlwick. He sleeps all day.', 'Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
