@@ -250,11 +250,11 @@ export function bothOf(piece: SlotBuild): 'both' | 'damage' | 'healing' {
 export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'boots' ? 'dash' : wearOf(item) === 'weapon' ? 'finisher' : energyIn(item) ? 'shift' : 'use');
 /** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
 export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
-/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. */
+/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. The only pendant that takes one hits with the dashes of its Flit. */
 export function elementOn({ item, stronger, embers, might = 1 }: Pick<SlotBuild, 'item' | 'stronger' | 'embers' | 'might'>, element: Element): Effect[] {
   const puts: Does = { k: 'stack', state: element, many: round((ELEMENTALS[element].hold.marks?.each ?? 1) * might) };
   if (wearOf(item) === 'boots') return [{ when: 'dash_end', does: { k: 'damage', much: RING.damage * stronger }, to: 'all', within: ringOf(item) }, { when: 'dash_end', does: puts, to: 'hit' }];
-  return [{ when: embers?.includes(element) ? 'finisher' : 'hit', does: puts }];
+  return [{ when: embers?.includes(element) ? 'finisher' : energyIn(item) ? 'dash_hit' : 'hit', does: puts }];
 }
 /** The small move that a Buckle adds to a piece. */
 function lentEffects(other: SlotBuild, to: SlotBuild): Effect[] {

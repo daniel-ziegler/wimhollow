@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { DASH, STEP_MS } from '../src/rules/config';
+import { boardWith, buildOf } from '../src/rules/features/build';
 import { spawnFoe } from '../src/rules/features/combat';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import { LANDS } from '../src/rules/lands';
@@ -26,7 +27,7 @@ function meadow() {
   const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) step(); };
   const dash = () => { ada.x = X; ada.z = Z; step(); lost = 0; for (let i = 1; i <= DASH.steps.length; i++) { world.receive(ada, ++seq, [{ dx: 0, dz: 1, dash: i }], 0); step(); } run(300); return { lost, went: ada.z - Z }; };
   run(12_000);
-  return { ada, run, dash, shift: () => { adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: 'pendant', dir: 0, x: X, z: Z } } as never); } };
+  return { ada, adventure, run, dash, shift: () => { adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: 'pendant', dir: 0, x: X, z: Z } } as never); } };
 }
 
 it('gives its dashes besides those of the boots, and each cuts once', () => {
@@ -41,4 +42,11 @@ it('gives its dashes besides those of the boots, and each cuts once', () => {
 it('is over after its time, and nothing of it stays', () => {
   const m = meadow(); m.shift(); m.run(RELEASES.white.lasts + 1000); expect(m.ada.extra).toBe(0);
   expect(m.dash()).toMatchObject({ lost: 0 });
+});
+it('takes an element from a patch beside it, and a greater one counts twice', () => {
+  for (const [patch, level] of [['fire_patch', 1], ['greater_fire', 2]] as const) {
+    const { ada, adventure } = meadow(); adventure.give(ada, { [patch]: 1 });
+    lay(adventure, ada, boardWith([['white_pendant', 1, 3, 0], [patch, 1, 4, 0]]));
+    expect(buildOf(adventure, ada).slots.pendant).toMatchObject({ elements: ['fire'], level });
+  }
 });
