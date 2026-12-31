@@ -41,7 +41,7 @@ Tobias has said this many times, and it holds for everything that leaves a hand,
 
 Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
 
-What a patch throws answers a moment after the blow, when the blade is long past. So the server says at the blow what will come (`soon`, from `announce` in `rules/features/chains.ts`), and `view/off-blade.ts` lets it come off the blade right then and drift along the swing until it is thrown. A new spell of a patch that flies needs a line in `FLIES` there and `offBlade` in its drawing.
+What a patch throws answers a moment after the blow, when the blade is long past. So the server says at the blow what will come (`soon`, from `announce` in `rules/features/chains.ts`), and `view/off-blade.ts` lets it come off the blade right then. From there it goes in one straight line to the enemy, slowly until it is thrown and then fast. Never bend it: Tobias sent back a version that followed the swing first. A new spell of a patch that flies needs a line in `FLIES` there and `offBlade` in its drawing.
 
 ## The element itself, not a shape in its color
 
