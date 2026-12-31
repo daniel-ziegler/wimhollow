@@ -410,6 +410,8 @@ export interface Cut {
   rings?: true;
   /** How much more its trail, the shake and what it throws up are than usual. */
   oomph?: number;
+  /** Goes deep into whoever it hits: a larger mark, a harder kick of the picture, and dust off their feet, away from the blade. */
+  digs?: true;
 }
 /** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
 const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
@@ -583,7 +585,7 @@ const STRUMMED: Cut['blade'] = [flat(0, 1.2, 1), flat(0.3, 1.2, 1.2), flat(0.3, 
 /** Those of the Nightglass Daggers. */
 const DAGGER_CUTS: readonly Cut[] = DANCE.cuts.map(([from, to], i): Cut => {
   const { rests, holds, oomph, trails } = DANCE, side = i % 2 ? 1 : -1;
-  return { flows: true, body: ACTED, blade: trails[i] ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
+  return { flows: true, body: ACTED, blade: trails[i] ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }), ...(DANCE.digs.includes(i) && { digs: true as const }) };
 });
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
@@ -1576,9 +1578,10 @@ class CombatScene implements Scene {
     switch (h.t) {
       case 'shield-caught': this.gives(h.by, h.item === 'silver_shield' ? 1.5 : 1); bits.throw('dust', h.item === 'silver_shield' ? 6 : 3, h.x, h.z, h.dir, 0.8, 1.6, DUST); break;
       case 'hit': {
-        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move, this.fight.swings.get(h.by)?.turned), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(1.7, cutAt(h.weapon, move)?.oomph ?? 1)) * strong * (h.last ? 1.2 : 1);
+        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, digs = !h.far && h.by === this.game.you && cutAt(h.weapon, move)?.digs === true, across = h.far ? 0 : acrossOf(h.weapon, move, this.fight.swings.get(h.by)?.turned), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(digs ? 2.2 : 1.7, cutAt(h.weapon, move)?.oomph ?? 1)) * strong * (h.last ? 1.2 : 1);
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
+        if (digs) { const { x, z } = this.game.position; bits.throw('dust', 5, h.x, h.z, Math.atan2(h.x - x, h.z - z), 0.55, 3.4, DUST); }
         throwOff(bits, { ...h, turned: this.fight.swings.get(h.by)?.turned }, move, calm && !h.far && hitLook.now === 'star', h.far && kinOf(h.weapon) !== 'willow_bow' ? null : elementsOf(this.game).nth(h.by, move + 1));
         if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.

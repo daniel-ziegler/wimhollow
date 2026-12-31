@@ -30,7 +30,7 @@ import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
-import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
+import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkDream, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
@@ -564,6 +564,8 @@ export class PeopleView {
     const key = `${item} ${to} ${usual.uuid}`; let own = this.others.get(key); if (!own) this.others.set(key, own = remade(usual, from === 'silver', MATERIALS[to].colors, kinOf(item) === 'willow_bow')); return own;
   }
   private readonly glow = inkGlow(marks(PERSON | SOLID));
+  /** The Moonwood Harp, which light flows through. */
+  private readonly dream = inkDream(SIZE, marks(PERSON | SOLID));
   private readonly carried = new Map<string, { shape: THREE.BufferGeometry; bright: boolean }[]>();
   private cover: THREE.BufferGeometry | null = null;
   private readonly thread = new THREE.CylinderGeometry(1, 1, 1, 6);
@@ -594,7 +596,7 @@ export class PeopleView {
     if (!studio) this.group.add(this.feet);
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
-    if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
+    if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow, this.dream]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
   figureOf(who: number): THREE.Object3D | null { return this.figures.get(who)?.group ?? null; }
@@ -631,7 +633,7 @@ export class PeopleView {
     const bends = kinOf(item) === 'willow_bow' && item !== 'emberwood_crossbow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0, tied: TIED(item) } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
-    if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape);
+    if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape, false, item === 'moonwood_lantern' && !of ? this.dream : this.fill);
     // Only the sword has a sheath. Anything else hangs on the back as it is.
     if (kinOf(item) === 'thorn_sword') this.paint(back, this.cover);
     for (const paint of paints) { const mesh = new THREE.Mesh(shape, paint); mesh.renderOrder = 3; shine.add(mesh); }

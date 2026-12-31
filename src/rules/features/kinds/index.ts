@@ -82,3 +82,10 @@ function ranked(id: ImpKind, rank: number): Kind {
 }
 /** How hard one is to beat, for whoever picks enemies up to a limit. A plain imp is 1. */
 export const threatOf = (imp: { readonly kind: ImpKind; readonly rank?: number }, gear: boolean): number => threat(kindOf(imp), THREAT[imp.kind], gear);
+
+/** Whoever is large stays on the ground: nothing throws it through the air, it only staggers for a moment, and what drags others along hardly moves it. target and radius: from this size on, in tiles. pushed: or whatever a blow moves so little. comes: the most of a pull that moves it. staggers: for how long, in milliseconds. */
+export const LARGE = { target: 0.85, radius: 0.8, pushed: 0.3, comes: 0.35, staggers: 500 };
+type Sized = Parameters<typeof kindOf>[0];
+export const isLarge = (imp: Sized): boolean => { const { target, radius, power } = kindOf(imp); return target >= LARGE.target || radius >= LARGE.radius || (power?.pushed ?? 1) < LARGE.pushed; };
+/** How much of a pull moves it. The browser asks too. */
+export const comesAlong = (imp: Sized): number => Math.min(kindOf(imp).power?.pushed ?? 1, isLarge(imp) ? LARGE.comes : Infinity);
