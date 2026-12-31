@@ -9,7 +9,9 @@ import { BODIES, MATERIALS, type Foe, type PieceSort, type Way } from './matter'
 /** Short sounds, which are only ever played as they are: a stretched blow turns to mush. */
 export const STRIKES = ['thump', 'deep', 'chop', 'punch', 'poof', 'tick', 'leaf', 'cloth', 'drop', 'ring', 'slice', 'blade', 'swish', 'silver', 'plate', 'chink', 'nick', 'clang', 'plank', 'knock', 'clack', 'whump', 'rustle', 'crash', 'crackle', 'rumble', 'string', 'glimmer', 'taut', 'warmth',
   // Creatures, and what they do.
-  'growl', 'croak', 'burble', 'snuffle', 'yap', 'chatter', 'bleat', 'squish', 'clatter', 'boing', 'twang', 'buzz', 'gust', 'twig', 'scrape', 'glug', 'toot', 'snarl', 'moan', 'tweet', 'fizz', 'plop', 'pound', 'chime', 'gasp', 'flame', 'whoof', 'roar', 'pant', 'flap', 'creak', 'snip'] as const;
+  'growl', 'croak', 'burble', 'snuffle', 'yap', 'chatter', 'bleat', 'squish', 'clatter', 'boing', 'twang', 'buzz', 'gust', 'twig', 'scrape', 'glug', 'toot', 'snarl', 'moan', 'tweet', 'fizz', 'plop', 'pound', 'chime', 'gasp', 'flame', 'whoof', 'roar', 'pant', 'flap', 'creak', 'snip',
+  // Whole sounds for one thing only, see own-sounds.ts: a sword's blow and its heavy one, being hurt, an imp, and how each enemy falls.
+  'sever', 'hew', 'ouch', 'impwarn', 'impbite', 'imppeek', 'impyelp', 'fallimp', 'fallcub', 'fallnetter', 'fallmender', 'falldrizzlepot', 'fallthistlurk', 'fallhuffball', 'fallbarkguard', 'fallprismhorn', 'fallhive', 'falltotter', 'fallwhirl', 'fallbellstilt', 'fallfleecer', 'falloompaw', 'fallmoletain'] as const;
 export type Strike = (typeof STRIKES)[number];
 /** Steady recordings, of which a part is cut out that is as long as it has to be. */
 export type Texture = 'air' | Element;

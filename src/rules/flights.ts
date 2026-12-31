@@ -11,8 +11,10 @@ export const STORY = 1.8;
 export const TOP_STORY = 3;
 /** How thick the sides of the stairs are, which nobody walks through. */
 export const RAIL = 0.08;
+/** How long the landing at their upper end is. It is as high as the floor up there, and people leave it at its end and on both sides, so stairs can end at a wall. */
+export const LANDING = 0.8;
 /** Over this far from the upper end someone is upstairs, and this far down they are downstairs again. */
-const UP = 0.55, DOWN = 0.65;
+const UP = LANDING, DOWN = LANDING + 0.1;
 export const storyOf = ({ state }: Pick<Thing, 'state'>): number => Number(state.story) || 0;
 /** The large stairs. Older ones are one tile long and lead up to a raised floor (house.ts). */
 export const isFlight = ({ kind, state }: Pick<Thing, 'kind' | 'state'>): boolean => kind === 'stairs' && state.tall === true;
@@ -35,10 +37,15 @@ export function isOn(stairs: Flight, at: Spot, spare = 0): boolean {
   return u > -spare && u < long + spare && Math.abs(v) < wide / 2 + spare;
 }
 /** How far up a spot on them is, from 0 to 1. */
-export const riseAt = (stairs: Flight, at: Spot) => Math.max(0, Math.min(1, onFlight(stairs, at).u / sizeOf(stairs).long));
-/** The nearest point of what stops people: both sides, and the upper end for whoever is below. `open` in the state leaves that out. */
+export const riseAt = (stairs: Flight, at: Spot) => Math.max(0, Math.min(1, onFlight(stairs, at).u / (sizeOf(stairs).long - LANDING)));
+/** The spots just beside their landing, where a floor can begin: at its end, and on both sides. far: how far from its edge. */
+export function exitsOf(stairs: Flight, far: number): Spot[] {
+  const { long, wide } = sizeOf(stairs);
+  return [offFlight(stairs, long + far, 0), ...[-1, 1].map(s => offFlight(stairs, long - LANDING / 2, s * (wide / 2 + far)))];
+}
+/** The nearest point of what stops people: both sides, and the upper end for whoever is below. With `open` in the state, for whoever is upstairs, the landing has neither. */
 export function nearestOnFlight(stairs: Flight, to: Spot): Spot {
-  const { u, v } = onFlight(stairs, to), { long, wide } = sizeOf(stairs), half = wide / 2, on = Math.max(0, Math.min(long, u)), side = v < 0 ? -half : half, across = Math.max(-half, Math.min(half, v));
+  const { u, v } = onFlight(stairs, to), { long, wide } = sizeOf(stairs), half = wide / 2, on = Math.max(0, Math.min(stairs.state.open === true ? long - LANDING : long, u)), side = v < 0 ? -half : half, across = Math.max(-half, Math.min(half, v));
   return stairs.state.open !== true && Math.hypot(u - long, v - across) < Math.hypot(u - on, v - side) ? offFlight(stairs, long, across) : offFlight(stairs, on, side);
 }
 /** The story of someone here who was on `story`. */

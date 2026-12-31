@@ -1,7 +1,7 @@
 // The shapes of what homes are built of, in plain wood and in the styles of the five furniture packs: walls with and without a window, posts, doors, floors, raised floors, stairs and roofs.
 // The looks of the packs are those of the rooms that their furniture was drawn in.
 import * as THREE from 'three';
-import { STORY } from '../../rules/flights';
+import { LANDING, STORY } from '../../rules/flights';
 import { fallsTo } from '../../rules/roofs';
 import { DECK, isArched, WINDOWS, type Cut, type Style } from '../../rules/house';
 import { outlineOf, partNamed, WHOLE } from '../../rules/floor-parts';
@@ -329,23 +329,30 @@ export function deckShape(skin: string, slanted: boolean): THREE.BufferGeometry 
   return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
 }
 /** A floor of an upper story: the same boards, and what holds them, which is the ceiling of the room below. */
-export function slabShape(skin: string, slanted: boolean): THREE.BufferGeometry {
-  const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1;
-  return join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
+export function slabShape(skin: string, slanted: boolean, ends = '0000'): THREE.BufferGeometry {
+  const { trim } = lookOf(skin), long = slanted ? Math.SQRT2 : 1, turn = slanted ? QUARTER / 2 : 0;
+  const all = join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(skin, WHOLE) : straightFloor(skin))]);
+  if (ends === '0000') return all;
+  // Where it ends at a wall, it stops at the side of that and leaves its top free.
+  const [right, left, front, back] = [...ends].map(n => (n === '1' ? 0.125 : 0)) as [number, number, number, number];
+  return all.rotateY(-turn).scale((long - left - right) / long, 1, (long - front - back) / long).translate((left - right) / 2, 0, (back - front) / 2).rotateY(turn);
 }
 /** The large stairs, up toward -z from the ground to the next story, with a rail on each side that stands on the steps. They are narrow enough to stand between walls. */
 export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {
-  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, wide = (slanted ? Math.SQRT2 : 1) - 0.3, parts: THREE.BufferGeometry[] = [], steps = 9, each = long / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
+  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, full = slanted ? Math.SQRT2 : 1, wide = full - 0.3, parts: THREE.BufferGeometry[] = [], steps = 8, run = long - LANDING, each = run / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
   for (let i = 0; i < steps; i++) {
     const front = long / 2 - i * each, high = (i + 1) * STORY / steps;
     parts.push(box(wide - 0.06, high - 0.05, each + 0.004, body, [0, (high - 0.05) / 2, front - each / 2], 0, 0.9 + (i % 3) * 0.06), box(wide, 0.06, each + 0.04, tread, [0, high - 0.025, front - each / 2 + 0.02]));
   }
-  // The rails follow the steps, on posts.
-  const lean = Math.atan2(STORY, long), rail = 0.5, length = Math.hypot(STORY, long);
+  // The landing is as wide as the floor beside it, and stands on two walls of the same wood.
+  const end = -long / 2;
+  parts.push(box(full - 0.02, 0.1, LANDING, tread, [0, STORY - 0.005, end + LANDING / 2]), box(wide - 0.06, STORY - 0.06, LANDING - 0.12, body, [0, (STORY - 0.06) / 2, end + LANDING / 2 + 0.03], 0, 0.86));
+  // The rails follow the steps, on posts, and end at the landing.
+  const lean = Math.atan2(STORY, run), rail = 0.5, length = Math.hypot(STORY, run);
   for (const s of [-1, 1]) {
     const x = s * (wide / 2 - 0.045);
-    parts.push(put(box(0.08, 0.075, length, trim, [0, 0, 0]), [x, STORY / 2 + rail + 0.05, 0], [lean, 0, 0]));
-    for (let i = 0; i <= 4; i++) { const z = long / 2 - 0.06 - (long - 0.12) * i / 4, foot = Math.max(0, (long / 2 - z) / long * STORY - 0.06), top = (long / 2 - z) / long * STORY + rail + (i % 4 ? 0.04 : 0.16); parts.push(box(i % 4 ? 0.06 : 0.1, top - foot, i % 4 ? 0.06 : 0.1, trim, [x, (foot + top) / 2, z])); }
+    parts.push(put(box(0.08, 0.075, length, trim, [0, 0, 0]), [x, STORY / 2 + rail + 0.05, LANDING / 2], [lean, 0, 0]));
+    for (let i = 0; i <= 4; i++) { const z = long / 2 - 0.06 - (run - 0.12) * i / 4, foot = Math.max(0, (long / 2 - z) / run * STORY - 0.06), top = (long / 2 - z) / run * STORY + rail + (i % 4 ? 0.04 : 0.16); parts.push(box(i % 4 ? 0.06 : 0.1, top - foot, i % 4 ? 0.06 : 0.1, trim, [x, (foot + top) / 2, z])); }
   }
   return put(join(parts), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]);
 }
@@ -375,9 +382,42 @@ export function plate(line: readonly P[], top: (x: number, z: number) => number,
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
   return part(g, color);
 }
-/** One tile of a roof, from the word that rules/roofs.ts gives it. */
-export function roofShape(skin: string, word: string): THREE.BufferGeometry {
-  const look = lookOf(skin), { roof, trim, tones, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
+/** How high a roof of this style is over the floor, this many tiles from its edge. */
+export const roofHigh = (style: Style, away: number) => FOOT + (style === 'thatch' ? STEEP : SLOPE) * away;
+/**
+ * A wall that goes on up to a roof, drawn like the walls of its style (wallShape). It stands along x around z = 0 from -half to half, and its top goes through the heights at both ends and in the middle.
+ */
+function risenWall(style: Style, half: number, tops: readonly [number, number, number]): THREE.BufferGeometry[] {
+  const { wall, tones, trim } = LOOKS[style], long = half * 2, foot = TALL - 0.02, high = Math.max(...tops), dark = shade(tones[0]![0], 0.8), all: THREE.BufferGeometry[] = [];
+  /** Under both slopes of the roof. */
+  const under = (line: readonly P[]) => { const [a, m, b] = tops, up = (m - a) / half, down = (b - m) / half; return within(within(line, up, -1, -m), down, -1, -m); };
+  const piece = (x0: number, x1: number, y0: number, y1: number, deep: number, of: Tones, by = 1, flat = false) => {
+    const line = under([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]);
+    if (line.length < 3 || areaOf(line) < 5e-4) return;
+    // Its outline lies flat first, and then it is stood up.
+    const g = soft(plate(line.map(([x, y]): P => [x, -y]), () => deep / 2, () => -deep / 2, of[1]), of.map(c => shade(c, by)) as unknown as Tones).rotateX(QUARTER);
+    all.push(flat ? bare(g) : g);
+  };
+  const rows = (each: number, long0: number, off: (i: number) => number, deep: number, vary = 0.14) => { for (let i = 0; foot + i * each < high; i++) for (const q of course(long, long0, off(i), 0, 1, deep, tones, i + 3, vary)) piece(q.a - half + (q.open[0] ? 0.006 : 0), q.b - half - (q.open[1] ? 0.006 : 0), foot + i * each, foot + (i + 1) * each - 0.01, deep, q.tones, q.by); };
+  const top = TALL - BEAM;
+  if (wall === 'plaster' || wall === 'stucco' || wall === 'timber') {
+    piece(-half, half, foot, high, wall === 'stucco' ? 0.14 : 0.12, tones[0]!, 1, true);
+    if (wall === 'timber') { piece(-0.05, 0.05, foot, high, 0.165, trim); piece(-half, half, foot + 0.62, foot + 0.71, 0.17, trim); }
+    return all;
+  }
+  piece(-half, half, foot, high, 0.09, [dark, dark, dark], 1, true);
+  if (wall === 'bricks') rows(top / 7, 0.5, i => (i % 2 ? 0.5 : 0), 0.17);
+  else if (wall === 'slabs') rows(0.74, 1, i => (i % 2 ? 0.5 : 0), 0.16, 0.04);
+  else if (wall === 'planks') rows((top - 0.2) / 8, 1, i => roll(i, 4) * 0.8 + 0.1, 0.15, 0.07);
+  else if (wall === 'logs') rows(top / 7, 1, i => (i % 3 ? 0 : 0.5), 0.18, 0.12);
+  else if (wall === 'field') rows(0.28, 0.42, i => [0, 0.45, 0.6, 0.2, 0.75, 0.4][i % 6]!, 0.17, 0.18);
+  else for (const q of course(long, style ? 0.33 : 0.25, 0, 0, 1, 0.13, tones, 6, style ? 0.16 : 0.05)) piece(q.a - half + 0.006, q.b - half - 0.006, foot, high, 0.13, q.tones, q.by);
+  return all;
+}
+/** One tile of a roof, from the word that rules/roofs.ts gives it. Behind a colon it has the styles of the walls under its four sides (wallsUnder). */
+export function roofShape(skin: string, all: string): THREE.BufferGeometry {
+  const [word, under = ''] = all.split(':') as [string, string?], walls = under.split(',').map(s => (s === '-' || !under ? null : s as Style));
+  const look = lookOf(skin), { roof, trim, style, cut } = look, straw = style === 'thatch', slope = straw ? STEEP : SLOPE, long = word.endsWith('t') ? Math.SQRT2 : 1, half = long / 2, away = [...word.slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), parts: THREE.BufferGeometry[] = [], gable = word[13] === 'g', ROW = long / (long > 1 ? 6 : 4);
   // On the sides without a neighbor it reaches out: down along a slope, and level past a gable.
   const [left, right, back, front] = [...word.slice(9, 13)].map(Number) as [number, number, number, number], out = { left: left === 1, right: right === 1, back: back === 1, front: front === 1 };
   const point = (i: number): [number, number, number] => {
@@ -417,15 +457,14 @@ export function roofShape(skin: string, word: string): THREE.BufferGeometry {
       parts.push(bare(plate(tile, lies, (x, z) => high(x, z) - 0.03, shade(roof[Math.floor(roll(((u % 4) + 4) % 4 + (gx ? 5 : 0), ((v % 4) + 4) % 4) * roof.length)]!, 0.96 + 0.08 * roll(u, v)))));
     }
   }
-  // The wall under a gable goes up to the roof.
-  if (gable) for (const [is, side] of [[left, -1], [right, 1]] as const) if (is) for (const [k, { line, high }] of slopes.entries()) {
-    const at = side * (half - 0.001), a = Math.min(...line.map(p => p[1])), b = Math.max(...line.map(p => p[1])), boards = straw ? 1 : 2;
-    if (line.filter(p => Math.sign(p[0]) === side && Math.abs(p[0]) > half - 0.01).length < 2) continue;
-    for (let i = 0; i < boards; i++) {
-      const from = Math.max(-half, a + (b - a) * i / boards), to = Math.min(half, a + (b - a) * (i + 1) / boards), seam = straw ? 0 : 0.004, of = tones[(i + k) % tones.length]!;
-      if (to - from > 0.02) { const wall = plate([[at - 0.07, from + seam], [at + 0.07, from + seam], [at + 0.07, to - seam], [at - 0.07, to - seam]], (_x, z) => high(at, z) - 0.05, () => TALL - 0.01, shade(of[1], 0.95 + 0.08 * roll(i, k))); parts.push(straw ? bare(soft(wall, of)) : wall); }
+  // The wall under a gable goes up to the roof, in its own style. So does one under an edge that is higher than it, while a row of the roof is laid.
+  if (gable) {
+    const top = (i: number) => FOOT + slope * away[i]! - 0.05, beam = (at: number) => plate([[-half, at - 0.115], [half, at - 0.115], [half, at + 0.115], [-half, at + 0.115]], () => TALL + 0.03, () => TALL - 0.03, trim[1]);
+    for (const [n, [is, side]] of ([[left, -1], [right, 1]] as const).entries()) if (is === 1 || is === 3) {
+      const at = side * (half - 0.001), of = walls[n] ?? style, col = side < 0 ? 0 : 2, wall = join([...risenWall(of, half, [top(col + 6), top(col + 3), top(col)]), ...(is === 1 && walls[n] === null ? [beam(0)] : [])]);
+      parts.push(put(wall, [at, 0, 0], [0, QUARTER, 0]));
     }
-    parts.push(plate([[at - 0.1, -half], [at + 0.1, -half], [at + 0.1, half], [at - 0.1, half]], () => TALL + 0.05, () => TALL - 0.03, trim[1]));
+    for (const [n, [is, side]] of ([[back, -1], [front, 1]] as const).entries()) { const mid = side < 0 ? 1 : 7; if (is === 1 && away[mid]! > 0.01) parts.push(put(join(risenWall(walls[n + 2] ?? style, half, [top(mid), top(mid), top(mid)])), [0, 0, side * (half - 0.001)])); }
   }
   if (cut) { const down = fallsTo(away); parts.push(...onRoof(cut, look, FOOT + slope * middle[1], slope, down)); }
   return long > 1 ? put(join(parts), [0, 0, 0], [0, QUARTER / 2, 0]) : join(parts);

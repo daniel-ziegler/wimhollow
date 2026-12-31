@@ -12,7 +12,7 @@ import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketI
 import { cropFrom, cropInfo, lovesShade, OLD_CROPS, CROP_IDS, PAILS, RAIN_CHAIN, type PailId, SICKLES, type SickleId, WATER, WILD_KINDS, WILD_CROPS, type WildKind } from '../../rules/crops';
 import { FARM_ONLY } from '../../rules/plenty';
 import { POT } from '../../rules/dishes';
-import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
+import { BUFFS, CALM_HEALS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs, type FoodId } from '../../rules/food';
 import { DASH } from '../../rules/config';
 import { SALT } from '../../rules/cooks';
 import { FIXED, isSeason, seasonParts, type Season } from '../../rules/spices';
@@ -45,7 +45,7 @@ import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
 import { DEEPER, energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
-import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
+import { ELEMENTS, isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { HOMEWARD } from '../../rules/features/homeward';
 import { effectLines, linesOf, plainLines, plainOf, upper, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
@@ -111,7 +111,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
     return [];
   })();
   // More elements than anything else takes, and stronger ones.
-  const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
+  const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes && takes > ELEMENTS.each ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
   return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...(weapon.moves[0]!.back ? [{ does: { k: 'behind', by: weapon.moves[0]!.back - 1 } } satisfies Effect] : []), ...more];
 }
 
@@ -329,7 +329,8 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
 export const SERVED: { on: ((item: FoodId) => Season | undefined) | null } = { on: null };
 const foodEffects = (item: FoodId, season?: Season, secret: (buff: string) => boolean = () => false): Effect[] => {
   const { heals, does = {}, lasts } = foodWith(item, season);
-  return [...(heals ? [{ does: { k: 'heal', much: heals.much * heals.times }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).filter(([id]) => !secret(id)).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+  const all = heals && heals.much * heals.times, over = heals && heals.each * heals.times;
+  return [...(all && over ? [{ does: { k: 'heal', much: all * CALM_HEALS }, over } satisfies Effect, { when: 'fight', does: { k: 'heal', much: all }, over } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).filter(([id]) => !secret(id)).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
 /** What a trinket does, without where it goes. */

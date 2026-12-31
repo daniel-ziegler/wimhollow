@@ -14,7 +14,7 @@ import type { GhostNews } from '../../../rules/features/ghost-cook';
 import { ghost, ghostArm, hat } from '../slicing/shapes';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
-import { underPot, WorldFires, type WorldFire } from '../world-fires';
+import { underPan, underPot, WorldFires, type WorldFire } from '../world-fires';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
 import { board, hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
@@ -165,10 +165,10 @@ function live(game: Game): Scene {
       const t = (s * (0.32 + hot * 0.25) + i * 0.29) % 1, a = i * 2.1;
       add(k.steam, at(x + Math.sin(a) * 0.1 + 0.07 * Math.sin(t * 5 + i), y + BAR + SOUP + 0.12 + t * (0.62 + hot * 0.25), z + Math.cos(a) * 0.1, (0.04 + 0.024 * hot) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4)));
     }
-    burning.push(...underPot(x, y + 0.2, z, 0.5 * (1 + 0.14 * hot), 0.3, 1.4, 0.7));
+    burning.push(...underPot(x, y + 0.1, z, 0.35 * (1 + 0.14 * hot), BAR - 0.77, 0.29));
     if (step >= 2) {
       const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
-      if (step === 2) burning.push(...underPot(to.x, y + 0.14, to.z, 0.3, 0.26, 0.9, 0.6));
+      if (step === 2) burning.push(...underPan(to.x, y + 0.14, to.z, 0.3, 0.26, 0.8));
       else { const mouth = beside(fire, PAN.x, PAN.z + 0.4); burning.push({ x: mouth.x, y: y + 0.05, z: mouth.z, size: 0.21 * (1 + 0.15 * fries), tall: 1.15 }); }
       if (step >= 4) { const mouth = beside(fire, OVEN.x, OVEN.mouth); burning.push({ x: mouth.x, y: y + OVEN.y + 0.06, z: mouth.z, size: 0.25 * (1 + (inOven ? 0.2 * busy : 0)), tall: 1.35 }); }
       // It sizzles.

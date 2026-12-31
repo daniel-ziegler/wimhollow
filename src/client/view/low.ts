@@ -35,7 +35,8 @@ export function hiding(walls: readonly Thing[], room: Room, from: THREE.Vector3)
   for (const wall of walls) {
     const path = pathOf(wall, wall.state.form ? 7 : 4).slice(1, -1);
     let hides = 0;
-    for (const { x, z } of path) for (let far = 0.3; far < reach; far += 0.45) if (room.has(key(Math.floor(x - dx * far), Math.floor(z - dz * far)))) { hides++; break; }
+    // A slanting or curved wall is in a tile of the room itself, so it looks beyond that.
+    for (const { x, z } of path) for (let far = wall.state.form ? 0.75 : 0.3; far < reach; far += 0.45) if (room.has(key(Math.floor(x - dx * far), Math.floor(z - dz * far)))) { hides++; break; }
     if (hides * 2 >= path.length && hides) found.add(wall.id);
   }
   return found;

@@ -19,8 +19,8 @@ import { dealsAs } from './sources';
 interface Light { by: Player; x: number; z: number; dir: number; ms: number; was: number; far: number; big: number; nth: number; heals: number; damage: number; /** How old the enemies are that whoever sent it sees. */ behind: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
 const lights = new WeakMap<Adventure, Light[]>();
 const lightsIn = (adventure: Adventure) => lights.get(adventure) ?? lights.set(adventure, []).get(adventure)!;
-/** Its hits come clearly before its front is drawn at an enemy, because an exact touch already feels late. In milliseconds. EARLY: so much sooner it sets off here than on the screen. AHEAD: so far its hitting front then runs ahead of the drawn one. That one ends where the drawn one does, so it reaches no further. */
-const EARLY = 70, AHEAD = 45;
+/** Its hits come clearly before its front is drawn at an enemy, because an exact touch already feels late. Set by feel in the lab: 70 was a touch too early, and films of it slowed down misled us to 22. In milliseconds. EARLY: so much sooner it sets off here than on the screen. AHEAD: so far its hitting front then runs ahead of the drawn one. That one ends where the drawn one does, so it reaches no further. The rules go in steps, so a change of 10 shows as a whole step for one hit in five, and as 10 on average. */
+const EARLY = 60, AHEAD = 45;
 /** What hasn't left the staff yet. */
 const waiting = new WeakMap<Adventure, { by: Player; at: number; run: (since: number) => void }[]>();
 const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.set(adventure, []).get(adventure)!;

@@ -129,7 +129,7 @@ export const brothers: Camp = {
 const REGROWS = 11_000, GROWN = 0.6;
 export const beds: Camp = {
   idea: 'Everything grows back until the one with the water is gone. Get to it first.',
-  name: 'The Watered Garden', people: 'Two to four', size: 'medium', group: 4, level: 7, kind: 'hard',
+  name: 'The Watered Garden', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Somebody planted a garden that fights back. Whatever falls in a bed grows again, as long as the Drizzlepot behind it still waters the bed. So don’t stay with the flowers in front: get through to the one with the water first, and only then clear the bed. There are three beds, each one step higher than the last.',
   gives: { blue_silk: 1, golden_acorn: 1, gem_seed: 3, moon_moss: 2 },
   build(s: OnStage) {
