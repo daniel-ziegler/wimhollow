@@ -1,0 +1,48 @@
+You have just played a game that you had never seen before, for a while. This is what you thought while you played, in order:
+- I start a new game with the settings as they are.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I watch and listen to what the little blue spirit says.
+- I can choose how my character looks. I change one color and go on.
+- Now I'm in the world.
+- Oh, I'm still choosing my look! Those little bear ears are adorable. I'll try them with a green cloak and a yellow scarf, then get going.
+- That little white critter by the flowers looks friendly. I'll go say hello, then see if I can pick up that fallen branch.
+- Aha, E picks things up! I'll gather some stones and branches along the path, then see if I can make anything with them.
+- The little spirit spotted something down the path! I'll grab that branch and those stones on the way to check it out.
+- The spirit's hovering over a glowing purple spiral. I bet that's where I start the puzzle, and the inscription on those ruins might be a clue.
+- Reach the flag, protect the seed. I think I can drag that little blue-tipped post along the paths, but what's the mouse going to do?
+- Oh, the seed grew into a sunflower! That looks like a win, so I'll see what the little spirit has to say.
+- Whoa, the whole cave grew out of the ground! The doors are open, so I'm heading inside to see what's down there.
+- A stone axe! I'm just one branch short, so I'll head outside and find one, then figure out how to put down my new workbench.
+- I'm still in the cave because I missed the exit! I'll head down the middle of those steps and try placing the workbench outside.
+- Okay, the ruins need their personal space! That grassy patch by the fork in the path looks like a nice spot for my workbench.
+- There's my last branch, right down the path to the left! I'll grab it and head back to make that axe.
+- Finally, enough materials for my axe! I'm curious how that perfect blow timing works, so I'll try it on the tree to the right.
+- I think I was swinging at thin air. I'll get right up against that big green tree and give it a proper chop.
+- Got a "Good" hit! I'll keep chopping, trying to catch the light a little later for a perfect hit.
+- This timing is trickier than it looks! I'll try a slightly slower rhythm and see if I can finally bring this tree down.
+- That tree's got a pretty deep notch now. I'm getting impatient with all these early swings, so I'll give the light a little longer to reach the middle.
+- Timber! All that chopping for two logs seems a bit stingy, but I've got enough branches to try making another tool. Let's see what's at the workbench.
+- Just another axe or a workbench? That's disappointing. There's a new goal about a tablet in the ruins, so I'll head back and read that inscription.
+- I ended up behind the ruins somehow. I'll go around to the front and stand right on those glowing stones to read the tablet.
+- I did press E, little buddy! Maybe I need to stand directly in front of the inscription or click that Read bubble.
+- Finally, the tablet unlocked the pickaxe recipe! I'll head back to my workbench and see if one stone and three branches are enough.
+- Three more stones! The recipe says to look by the water, and there's a shoreline southwest of me on the minimap.
+- Oops, I started chopping again. Those little grey pebbles below me look much more promising than the big rocks I can't mine yet.
+- Three stones now, just one more! I'll follow the shoreline east and keep an eye out for those little grey pebbles.
+- Four stones at last! The little house marker is almost directly north of me, so I'll head that way and look for my workbench.
+- Whoops, I went right past my workbench! I can just see the corner of it at the bottom of the screen. Time to make that pickaxe.
+- Pickaxe made! There's a big gray rock just southeast of the bench, so I'll try mining it and see if the timing feels like chopping.
+- Oh, mining is different! I need to hold the mouse down and release at the right moment. I'll try a few different lengths.
+- Too late every time, even at one second! I'll try much shorter holds and see if I can find that sweet spot.
+- Gathering level 2 already! I'm curious where that path north leads, especially now that I've finished the mining goal.
+- Only 0.9% explored? This place is enormous! There's another glowing spiral just east of me, so let's wake it up and see how tricky the next puzzle is.
+- Three mice and two seeds this time! I'll zigzag up the middle so the seeds end up on opposite sides of the fence from the mice.
+- Oh, the mice can move! I need to wrap the fence around them instead of just heading straight for the flag.
+- I've fenced in the left mouse, but the upper seed is still exposed. I'll run the fence underneath it and around the right edge to the flag.
+
+Your last notes: WASD walk, E interact, I inventory, M map. Workbench southeast of ruins near house marker. Have axe and pickaxe. Chopping 1750ms between Good hits. Mining hold 600–850ms. Second spiral: drag blue post along paths, separate mice from seeds.
+
+You stop playing here. Answer in your own voice as that player, in at most 130 words, honestly: What were you drawn to in this game, and what not? Would you have kept playing, and if not, when would you have stopped?
