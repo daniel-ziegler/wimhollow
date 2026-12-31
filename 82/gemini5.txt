@@ -1,0 +1,57 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has just beaten the first boss. You saw nothing of what came before.
+
+YOUR NOTES
+Keys: P Patchwork, C Crafting, K Professions, M Map, I Inventory, B Building (Q closes). Goal: Craft Cloth Heart at workbench (1 Pale silk from Grunts/Veterans, 2 Gem fruit from Planters, 4 Thistle tuft from Thistle imps - have 3/4). House NW, Wartlock boss nearby.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 6 seconds)
+Turn 0. You thought: -
+   You did: wait 500
+Turn 1. You thought: I look around.
+   You did: wait 500
+Turn 2. You thought: I look around.
+   You did: wait 300
+Turn 3. You thought: Oh, this flower field looks super cozy! There's a little glowing drop right next to me saying "E Talk", and my goal says to sew a patch on under Patchwork in my bag, maybe that's the P button at the bottom right, let's talk to the little spirit first and then open Patchwork.
+   You did: press E; wait 1500; press E; wait 1500; press E; wait 1000; press P; wait 1500
+   Words that came up and went away again meanwhile: "That patch wants a pocket." "Look under Patchwork, in your bag."
+Turn 4. You thought: Oh cute, the sword and boots have little eyes on them! It wants me to drag the Ladybird patch into one of the white pockets, let's put it right next to the sword since it has little yellow arrows pointing left and right, then peek at Crafting and Professions before talking to the little glowing friend again.
+   You did: move 67 215; wait 1000; drag 67 215 to 560 330; wait 1500; click 160 50; wait 2000; click 250 50; wait 2000; press Escape; wait 1000
+   Words that came up and went away again meanwhile: "Bug · 1 pocket" "Gear: +15% damage and healing" "Fire Patch: +15% Burn damage" "1 of 1 free." "Point at an underlined word to see what it means, or hold Ctrl for all of them." "Put it on a square with a plus." "Only in the white pockets." "Wooden Sword: +15% damage" "1/3 patches" "Combo (left click)" "6.9, 6.9, 18.4 damage +15%" "Your first patch is on!" "6.9, 6.9, 18.4 damage" "Point at an underlined word to see what it means."
+Turn 5. You thought: Oh, sewing that patch unlocked a super cute Cloth Heart recipe, though I realized I missed the Professions tab completely by clicking too low last time. Let's clear this banner, chat with the glowing little guy again to see what my next goal is, and actually check out that notification on Professions.
+   You did: wait 2000; click 500 500; wait 1000; press E; wait 2500; press E; wait 2500; press K; wait 2000
+   Words that came up and went away again meanwhile: "ETalk" "One patch looks lonely." "Thistle imps carry the stuffing."
+Turn 6. You thought: Okay, Professions is neat with its gathering perks, and the little spirit just hinted that Thistle imps carry the stuffing for my Cloth Heart! Let's close this window, check the map and my full inventory or tool pouch real quick, and then start heading out to explore, maybe towards that house icon to the northwest or wherever the monsters hang out.
+   You did: press Escape; wait 800; press M; wait 2500; press Escape; wait 800; press I; wait 2000; press B; wait 2000
+   Words that came up and went away again meanwhile: "Explored 0.1%" "The Wartlock" "Something snores in that shell."
+Turn 7. You thought: Oh cool, B opens a building menu and the map shows a huge island with my house just north-northwest of here! Let's close these menus with Q and I, then walk up towards the house icon to see if there's a workbench or storage there before we go hunt imps.
+   You did: press Q; wait 500; press I; wait 500; hold w 4000; hold a 1500; hold w 3000; wait 1000
+   Words that came up and went away again meanwhile: "Walk with WASD or the arrow keys. Click to punch."
+Turn 8. You thought: Oh neat, there's a cool glowing crystal shrine right over to the left and a little red house icon further north on the minimap! Let's check out what that crystal monument does first, then keep walking up through the woods toward my house to see what my friend built there.
+   You did: walk 230 580; wait 1000; press E; wait 1500; hold w 5000; hold a 1500; hold w 4000; wait 1000
+   Words that came up and went away again meanwhile: "One patch looks lonely." "Thistle imps carry the stuffing." "They won’t mind. Well. They will."
+
+It is your turn now.
