@@ -4,6 +4,7 @@ import { COLORS } from '../palette';
 import { bare, boulder, crystal, join, part, put } from '../shapes';
 import { faceted, soft, tube, type Tones } from '../soft';
 import { DAWN, NIGHT, ROSE } from './dawnsilver';
+import { NIGHTGLASS } from '../../makings/nightglass';
 
 const { woods, golds, teals } = COLORS;
 
@@ -44,7 +45,7 @@ const cluster = (rock: number, { deep, main, pale }: { deep: number; main: numbe
   glow: join(fingers.map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide, tall), [0, 0, 0], [0, i, lean]), [x, 0.09, 0.03 * (i % 2)])), [deep, main, pale]))),
 });
 export const roseQuartz = () => cluster(0xc49dab, ROSE, [[0, 0.42, 0.04, 0.075], [-0.09, 0.29, 0.45, 0.06], [0.1, 0.31, -0.42, 0.062], [0.03, 0.2, -0.95, 0.045]]);
-export const nightglass = () => cluster(0x57517d, NIGHT, [[-0.02, 0.5, -0.08, 0.062], [0.08, 0.38, -0.36, 0.052], [-0.1, 0.33, 0.4, 0.05], [0.13, 0.2, -0.9, 0.04]]);
+export const nightglass = () => cluster(0x4d5064, NIGHT, [[-0.02, 0.5, -0.08, 0.062], [0.08, 0.38, -0.36, 0.052], [-0.1, 0.33, 0.4, 0.05], [0.13, 0.2, -0.9, 0.04]]);
 /** A wooden spool, wound full of golden thread, whose end shines and curls away. */
 export const goldenThread = () => {
   const tones: Tones = [0xb87018, 0xfcc038, 0xffe88c], plate = (y: number) => soft(put(new THREE.CylinderGeometry(0.155, 0.155, 0.05, 24), [0, y, 0]), [woods[0], woods[1], woods[2]]);
@@ -63,7 +64,7 @@ export const roseBinding = () => ({
   glow: join([[0, 0.3, 0, 0.07], [-0.09, 0.2, 0.5, 0.05], [0.09, 0.2, -0.5, 0.05]].map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide!, tall!), [0, 0, 0], [0, i, lean!]), [x!, 0.38, 0.03])), [ROSE.deep, ROSE.main, ROSE.pale]))),
 });
 export const rosePick = () => ({ solid: pick(ROSE.main, ROSE.deep, 0x8a5240, 1.24) });
-export const nightPick = () => ({ solid: pick(0x8d80f0, NIGHT.deep, 0x4a3f72, 1.32) });
+export const nightPick = () => ({ solid: pick(NIGHT.main, NIGHT.deep, NIGHTGLASS.GRIP, 1.32) });
 export const stonePick = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
 export const amberPick = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
 export const silverPick = () => ({ solid: pick(DAWN.light, DAWN.shade, 0x6d4f86, 1.18) });

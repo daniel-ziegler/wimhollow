@@ -57,10 +57,12 @@ const jumpy = (element: Any | null) => mixOf('storm_staff', element, null).item.
 /** What its glints shine in. */
 const glintIn = (element: Any | null) => (element ? LOOK[element].bright : DAWN.edge);
 const rayOf = (element: Any) => ({ ...BOLT, colors: [LOOK[element].deep, LOOK[element].bright, LOOK[element].core] as const });
-const streakOf = (item: 'moonsliver' | 'edelweiss_spear') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.8, lasts: 190, strong: 0.95 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip at most, tiles', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
+const streakOf = (item: 'moonsliver' | 'edelweiss_spear' | 'nightglass_halberd') => tuned(item, 'Streak of a stab', { wide: 1, shoots: 0.8, lasts: 190, strong: 0.95 }, { wide: ['Width', 0, 4], shoots: ['Shoots on past the tip at most, tiles', 0, 1.5], lasts: ['How long you see it, ms', 50, 700], strong: ['Strength', 0, 1] });
 /** How long before it lands a stab's line shoots out, in milliseconds. */
 const SHOOTS = 45;
-const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear') };
+const STREAKS = { moonsliver: streakOf('moonsliver'), edelweiss_spear: streakOf('edelweiss_spear'), nightglass_halberd: streakOf('nightglass_halberd') };
+/** The halberd's two stabs and how it is ripped out, and how thick the line of each is. */
+const JABS: { readonly [move: number]: number } = { 0: 1.1, 3: 2, 4: 1.4 };
 const GLINT = tuned('edelweiss_spear', 'Light on the tip, charging', { size: 1, spin: 1 }, { size: ['Size', 0, 4], spin: ['Spin', 0, 5] });
 
 const LAST = WEAPONS.moonsliver.moves.length - 1;
@@ -314,7 +316,7 @@ function live(game: Game): Scene {
       // The white line of a stab lies along the weapon as it is drawn right now, and its front stays as far out as the stab reaches while the weapon goes back.
       for (const [who, s] of fight.swings) {
         actor(who);
-        if (s.weapon !== 'edelweiss_spear' && s.weapon !== 'moonsliver') continue;
+        if (s.weapon !== 'edelweiss_spear' && s.weapon !== 'moonsliver' && !(s.weapon === 'nightglass_halberd' && JABS[s.move])) continue;
         const own: Weapon = WEAPONS[s.weapon], look = STREAKS[s.weapon], move = moveIn(s.weapon, s.move), person = game.people.get(who);
         // Cuts have a trail of their own instead.
         if (!person?.pose || !move || !(move.line ?? own.line)) continue;
@@ -322,7 +324,7 @@ function live(game: Game): Scene {
         if (q <= 0 || q >= 1) continue;
         const { shown, pose } = person, end = tipOf(s.weapon), far = Math.hypot(onBlade(shown, pose, end, spot).x - shown.x, spot.z - shown.z), out = 1 - (1 - clamp(q * look.lasts / SHOOTS)) ** 2, leaves = clamp((q - 0.4) / 0.6);
         const to = end + Math.min(look.shoots, Math.max(0.12, (move.reach ?? own.reach) - far)) * out, back = 0.35 + (to - 0.35) * 0.75 * leaves ** 1.5;
-        const big = s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 1.5 : s.move === own.moves.length - 2 ? 1.2 : 1;
+        const big = s.weapon === 'nightglass_halberd' ? JABS[s.move]! : s.move === own.moves.length - 1 || s.move === own.moves.length + (own.then?.length ?? 0) ? 1.5 : s.move === own.moves.length - 2 ? 1.2 : 1;
         thrust(airOf(game), { at: shown, pose, from: back, to, wide: 0.17 * look.wide * big, strong: look.strong, over: leaves, seed: s.move * 0.37 + 0.2, tint: tintOf(s.weapon, null) });
       }
     },
