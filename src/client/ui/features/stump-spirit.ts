@@ -90,7 +90,7 @@ export const stumpSpirit: StartScreen = app => {
       if (!at) return;
       // The stage of the purchase begins with it.
       if (STAGE === 'spirit-mount' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (!ownsSteed(game) && away() <= REACH) { beats = [...PRIZE]; begin(); } }
-      if (STAGE === 'riddles' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open('riddles'); } }
+      if ((STAGE === 'riddles' || STAGE === 'last-maps') && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open(STAGE === 'riddles' ? 'riddles' : 'things'); } }
       const { mood } = moodOf(game);
       if ((mood !== 'asleep' || beats.length) && (away() > LEAVES || fight.isDown || steed.rides)) { leave(); return; }
       if (mapShop.isOpen) sold = true;

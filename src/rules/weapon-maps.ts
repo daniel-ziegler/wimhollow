@@ -10,7 +10,7 @@ import type { Thing } from './things';
 
 /** Areas as the maps count them, from the start outward. */
 export const BIOMES = {
-  woods: 'The Near Woods', brook: 'The Boulder Brook', giants: 'The Giant Trees', birches: 'The Birch Grove', caps: 'The Mushroom Forest', shelves: 'The Shelf Stumps', puffs: 'The Puffball Field', glow: 'The Glowing Deeps',
+  woods: 'The Near Woods', brook: 'The Boulder Brook', giants: 'The Giant Trees', birches: 'The Birch Grove', caps: 'The Mushroom Forest', shelves: 'The Shelf Stumps', puffs: 'The Puffball Field', flowers: 'The Giant Flowers', glow: 'The Glowing Deeps',
   foot: 'Foot of the Mountain', larch: 'The Golden Larches', firs: 'The Snowy Firs', lake: 'The Frozen Lake', peaks: 'The High Peaks', crystal: 'The Crystal Ravine',
 } as const satisfies { readonly [B in AreaId | ClimbId | 'woods']?: string };
 export type BiomeId = keyof typeof BIOMES;
@@ -26,7 +26,7 @@ const PAPER = { reed: 3 } as const satisfies Items;
 interface WeaponMap { readonly biome: BiomeId; /** Its name in puzzle-places.ts. What people learned there is saved under it. */ readonly puzzle: PuzzlePlace; readonly price: Items; /** From which character level on it is sold. Before that the way there is too dangerous for them. */ readonly level: number }
 const at = (level: number, biome: BiomeId, puzzle: PuzzlePlace, find: Items): WeaponMap => ({ biome, puzzle, price: { ...PAPER, ...find }, level });
 /**
- * One for each area. Not all are weapons: the Clover Boots, the Ember Clogs, and the Rose Quartz Binding, which makes one better. Each recipe makes the item of the same name. The first number is the character level.
+ * One for each area. Not all are weapons: the Clover Boots, the Ember Clogs, the Queen Bee, which is a patch, and the Rose Quartz Binding, which makes one better. Each recipe makes the item of the same name. The first number is the character level.
  * Some maps are only for whoever is strong enough for the place. The first three have no limit, and from the second tier on it is the level of the area (`LEVELS` in hard-places.ts, `CLIMB_AREAS` in climb.ts).
  * The puzzle itself teaches anyone who finds it, at any level.
  */
@@ -44,6 +44,8 @@ export const WEAPON_MAPS = {
   cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),
   edelweiss_spear: at(6, 'lake', 'garden14', { cloud_wool: 2 }),
   bellringer: at(7, 'peaks', 'garden12', { cloud_wool: 2 }),
+  // A patch, so that whoever has begun to save Golden silk can go straight for one.
+  queen_bee: at(8, 'flowers', 'cairns2:3', { bellsquash: 2 }),
   // What ember wood is for, besides the last pickaxe. Its level is that of the wood and not of the area: nobody has an axe for it much earlier.
   ember_clogs: at(8, 'glow', 'cairns3:3', { bell_petal: 2 }),
   // What rose quartz and golden wood are for. Its level is higher than that of the area, because it comes before the late bosses.

@@ -28,6 +28,8 @@ import { hasCook } from '../cook';
 import { thank } from './cook';
 import { setSpiritStage } from './stump-spirit-stage';
 import { SPIRIT_AT } from '../stump-spirit';
+import type { BiomeId } from '../weapon-maps';
+import { hasBeen } from './weapon-maps';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
 import { wearAll } from './gear';
@@ -68,6 +70,10 @@ export interface Stage {
   readonly rides?: true;
   /** They have walked all over these areas, only here. */
   readonly been?: readonly RiddlePlace[];
+  /** They have been to these areas, as the weapon maps count them, only here. */
+  readonly maps?: readonly BiomeId[];
+  /** One more shrine, because the land's own only come after a while. */
+  readonly shrine?: () => Spot;
   /** Loose things in the bag, only here. */
   readonly bag?: Items;
   /** What people have from here on: gear, tools, patches, keys. */
@@ -203,10 +209,12 @@ export const STAGES: readonly Stage[] = [
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
   { id: 'later', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
+  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the Queen Bee, the Ember Clogs and the Rose Quartz Binding', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal'], bag: { reed: 9, bellsquash: 2, bell_petal: 2, edelweiss: 3, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
+  { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge', 'last-maps'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -302,6 +310,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   }
   if (won('bellwether')) clearMist(adventure);
   if (stage.rides) giveSteed(adventure, player);
+  if (stage.maps) hasBeen(adventure, player, stage.maps);
   if (stage.been) hasWalked(adventure, player, (x, z) => stage.been!.includes(riddlePlaceAt(land, x, z)));
   if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
@@ -335,6 +344,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   fillBar(adventure, player, all.own);
   hasLookedAt(adventure, player, adventure.recipesOf(player));
   const spot = asked ? besideSign(asked) : stage.at?.(adventure);
+  if (stage.shrine) { const { x, z } = land.nearestFree(stage.shrine().x, stage.shrine().z); adventure.clearGround(x, z); adventure.add('shrine', x, z, { name: `stage:${id}` }); }
   if (spot) { const free = land.nearestFree(spot.x, spot.z); adventure.clearGround(free.x, free.z); adventure.moveTo(player, free.x, free.z); if (land.map.mountain && mountainOf(land.map).isBeyond(free.x, free.z)) clearMist(adventure); }
   wait(500);
   if (stage.falls && stage.beats === 'wartlock') nearlyBeaten(adventure, player);
