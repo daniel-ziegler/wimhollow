@@ -34,6 +34,7 @@ import { flat, Marks } from './boss-marks';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
 import { actor, moves, whitens } from '../../others';
+import { bossShake } from '../../shaking';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -208,7 +209,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
   const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body, own()), ...more }, performance.now());
-  const shake = (strong: number) => { thump = 0; hard = strong; };
+  const shake = (strong: number) => { const much = bossShake(strong, thump > 0.5 ? 0 : hard * Math.exp(-thump * 9)); if (much !== null) { thump = 0; hard = much; } };
 
   // ---- The ring of the bell: a band that grows, but not past a boulder ----
   const bandOf = (mesh: THREE.Mesh, r: Ring, from: number, to: number) => {
