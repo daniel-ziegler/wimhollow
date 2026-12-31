@@ -65,7 +65,7 @@ export const abilities: StartScreen = app => {
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
     if (slot === 'offhand' && !may()) return false;
-    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
+    const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'moonwood_lantern' && to ? null : item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     const behind = slot === 'offhand' && item === 'nightglass_daggers' ? fight.comesOut(aim) : null;
@@ -76,7 +76,7 @@ export const abilities: StartScreen = app => {
     else if (behind) app.ask('daggers', { far: behind.far });
     else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
-    const who = item === 'life_pendant' ? app.pointedAt : null;
+    const who = item === 'life_pendant' || item === 'moonwood_lantern' ? app.pointedAt : null;
     app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
     return true;
   };

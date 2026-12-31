@@ -304,7 +304,7 @@ export abstract class Boss {
     const words = this.words.get(p);
     if (words) { this.words.delete(p); this.adventure.say(p, words); }
   }
-  private get here() { return [...this.adventure.players.values()].filter(p => !this.passes(p)); }
+  protected get here() { return [...this.adventure.players.values()].filter(p => !this.passes(p)); }
   private near(within: number) { return crowdAt(this.here, this, within); }
   /** Someone joined the fight or left it: it keeps the share of health and of its bar that it had. */
   private fit() {

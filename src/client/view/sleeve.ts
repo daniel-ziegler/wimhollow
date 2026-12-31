@@ -44,23 +44,42 @@ export class Sleeve {
     }
     // The hand points exactly the way the forearm goes.
     const end = this.turns[STEPS]!; end.premultiply(step.setFromUnitVectors(was, last));
-    const from = this.arm.attributes as Record<string, THREE.BufferAttribute>, to = this.shape.attributes as Record<string, THREE.BufferAttribute>, spot = now, turned = one;
-    for (let i = 0; i < this.on.length; i++) {
-      const s = this.on[i]!; v.fromBufferAttribute(from.position!, i).addScaledVector(ALONG, -s * LONG);
-      if (s >= CUFF) { turned.copy(end); spot.copy(v3).addScaledVector(last, (s - CUFF) * LONG); } else if (s <= 0) { turned.copy(this.turns[0]!); spot.copy(v0).addScaledVector(was.copy(ALONG).applyQuaternion(turned), s * LONG); } else {
-        const k = s / CUFF * STEPS, j = Math.min(STEPS - 1, Math.floor(k));
-        turned.slerpQuaternions(this.turns[j]!, this.turns[j + 1]!, k - j); spot.lerpVectors(this.spots[j]!, this.spots[j + 1]!, k - j);
+    const from = this.arm.attributes as Record<string, THREE.BufferAttribute>, to = this.shape.attributes as Record<string, THREE.BufferAttribute>;
+    // Plain numbers from here on: this runs for each corner of both arms of everybody who fights, in every picture.
+    const fromAt = from.position!.array, fromNormal = from.normal!.array, fromOut = from.aOut!.array, toAt = to.position!.array, toNormal = to.normal!.array, toOut = to.aOut!.array, { on, line } = this;
+    const { x: ax, y: ay, z: az } = ALONG, first = was.copy(ALONG).applyQuaternion(this.turns[0]!);
+    for (let i = 0, o = 0; i < on.length; i++, o += 3) {
+      const s = on[i]!; let qx: number, qy: number, qz: number, qw: number, sx: number, sy: number, sz: number;
+      if (s >= CUFF) {
+        const k = (s - CUFF) * LONG; qx = end.x; qy = end.y; qz = end.z; qw = end.w; sx = v3.x + last.x * k; sy = v3.y + last.y * k; sz = v3.z + last.z * k;
+      } else if (s <= 0) {
+        const q = this.turns[0]!, k = s * LONG; qx = q.x; qy = q.y; qz = q.z; qw = q.w; sx = v0.x + first.x * k; sy = v0.y + first.y * k; sz = v0.z + first.z * k;
+      } else {
+        const k = s / CUFF * STEPS, j = Math.min(STEPS - 1, Math.floor(k)), t = k - j, p = this.turns[j]!, q = this.turns[j + 1]!, m = this.spots[j]!, n = this.spots[j + 1]!;
+        // Two neighbors mostly hardly differ, and then the straight way between them is as good as the round one.
+        const dot = p.x * q.x + p.y * q.y + p.z * q.z + p.w * q.w; let u = t, r = 1 - t;
+        if (Math.abs(dot) < 0.995) { const wide = Math.acos(Math.min(1, Math.abs(dot))), sin = Math.sin(wide); r = Math.sin(r * wide) / sin; u = Math.sin(t * wide) / sin; }
+        if (dot < 0) u = -u;
+        qx = p.x * r + q.x * u; qy = p.y * r + q.y * u; qz = p.z * r + q.z * u; qw = p.w * r + q.w * u;
+        const l = 1 / Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw); qx *= l; qy *= l; qz *= l; qw *= l;
+        sx = m.x + (n.x - m.x) * t; sy = m.y + (n.y - m.y) * t; sz = m.z + (n.z - m.z) * t;
       }
+      const xx = 2 * qx * qx, yy = 2 * qy * qy, zz = 2 * qz * qz, xy = 2 * qx * qy, xz = 2 * qx * qz, yz = 2 * qy * qz, wx = 2 * qw * qx, wy = 2 * qw * qy, wz = 2 * qw * qz;
+      const a = 1 - yy - zz, b = xy - wz, c = xz + wy, d = xy + wz, e = 1 - xx - zz, f = yz - wx, g = xz - wy, h = yz + wx, w = 1 - xx - yy;
+      const px = fromAt[o]! - ax * s * LONG, py = fromAt[o + 1]! - ay * s * LONG, pz = fromAt[o + 2]! - az * s * LONG;
+      const lx = a * px + b * py + c * pz, ly = d * px + e * py + f * pz, lz = g * px + h * py + w * pz;
+      toAt[o] = lx + sx; toAt[o + 1] = ly + sy; toAt[o + 2] = lz + sz;
+      const nx = fromNormal[o]!, ny = fromNormal[o + 1]!, nz = fromNormal[o + 2]!, ox = fromOut[o]!, oy = fromOut[o + 1]!, oz = fromOut[o + 2]!;
+      const hx = a * nx + b * ny + c * nz, hy = d * nx + e * ny + f * nz, hz = g * nx + h * ny + w * nz, ix = a * ox + b * oy + c * oz, iy = d * ox + e * oy + f * oz, iz = g * ox + h * oy + w * oz;
       // The sleeve gets its light and its line anew, from how it lies now: those of the hanging arm belong to where it hung.
-      const round = 1 - Math.min(1, Math.max(0, (s - CUFF + 0.12) / 0.12)); light.copy(v.applyQuaternion(turned)).normalize();
-      v.add(spot); to.position!.setXYZ(i, v.x, v.y, v.z);
-      if (round > 0) {
-        const line = melts(v, light) * this.line; edge.copy(light).multiplyScalar(line);
-        light.lerp(v.fromBufferAttribute(from.normal!, i).applyQuaternion(turned), 1 - round).normalize(); edge.lerp(v.fromBufferAttribute(from.aOut!, i).applyQuaternion(turned), 1 - round);
-        to.normal!.setXYZ(i, light.x, light.y, light.z); to.aOut!.setXYZ(i, edge.x, edge.y, edge.z);
-      } else for (const name of ['normal', 'aOut'] as const) { v.fromBufferAttribute(from[name]!, i).applyQuaternion(turned); to[name]!.setXYZ(i, v.x, v.y, v.z); }
+      const old = Math.min(1, Math.max(0, (s - CUFF + 0.12) / 0.12));
+      if (old >= 1) { toNormal[o] = hx; toNormal[o + 1] = hy; toNormal[o + 2] = hz; toOut[o] = ix; toOut[o + 1] = iy; toOut[o + 2] = iz; continue; }
+      const l = 1 / (Math.sqrt(lx * lx + ly * ly + lz * lz) || 1); v.set(lx + sx, ly + sy, lz + sz); light.set(lx * l, ly * l, lz * l);
+      const thick = melts(v, light) * line, r = 1 - old, x = light.x * r + hx * old, y = light.y * r + hy * old, z = light.z * r + hz * old, m = 1 / (Math.sqrt(x * x + y * y + z * z) || 1);
+      toNormal[o] = x * m; toNormal[o + 1] = y * m; toNormal[o + 2] = z * m;
+      toOut[o] = light.x * thick * r + ix * old; toOut[o + 1] = light.y * thick * r + iy * old; toOut[o + 2] = light.z * thick * r + iz * old;
     }
     for (const name of ['position', 'normal', 'aOut'] as const) to[name]!.needsUpdate = true;
   }
 }
-const v = new THREE.Vector3(), way = new THREE.Vector3(), was = new THREE.Vector3(), now = new THREE.Vector3(), one = new THREE.Quaternion(), step = new THREE.Quaternion(), light = new THREE.Vector3(), edge = new THREE.Vector3();
+const v = new THREE.Vector3(), way = new THREE.Vector3(), was = new THREE.Vector3(), now = new THREE.Vector3(), one = new THREE.Quaternion(), step = new THREE.Quaternion(), light = new THREE.Vector3();

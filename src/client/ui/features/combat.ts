@@ -34,7 +34,7 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 const HOLD = 250;
 
 /** What heals with its left click. */
-const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'harvest_sickle']);
+const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'moonwood_lantern', 'harvest_sickle']);
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });

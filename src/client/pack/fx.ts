@@ -11,7 +11,7 @@ import { MoonBeam, type Shine } from './moon';
 import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
-import { Ribbon } from './vine';
+import { Ribbon, TAIL } from './vine';
 import { clamp } from '../../rules/numbers';
 import { carry, fewer, small } from '../others';
 
@@ -617,7 +617,7 @@ export class Effects {
     }
     const n = Math.max(3, Math.round(g.flow * long * l.grain * (0.6 + 0.4 * size) * many));
     for (let i = 0; i < n; i++) {
-      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
+      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)) : null;
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); if (line) this.group.add(line.mesh);
       this.add(life, (_, age) => {
         const { path, head, tail, big: swell } = at(age), time = age / 1000, off = stray * strays(), t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
@@ -686,7 +686,7 @@ export class Effects {
   wisps(e: Element, who: () => Spot, r: number, count: number, life: number, { big = 1, curl = 1, out = false }: { big?: number; curl?: number; out?: boolean } = {}) {
     const g = growth(e), l = LOOK[e], from = Math.random() * 6.283;
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright])), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
+      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); this.group.add(line.mesh);
       const place = (t: number) => {
         const k = clamp(t), near = out ? 1 - (1 - k) ** 2.2 : 1 - k * k * (3 - 2 * k), here = who(), held = out ? 0 : k * k, R = 0.22 + (far - 0.22) * near + 0.1 * Math.sin(k * 9 + beat) * Math.sin(k * Math.PI), a = a0 + way * (out ? 0.6 * k : 1.7 * k * k);

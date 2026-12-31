@@ -1,6 +1,7 @@
 // How many stacks each enemy has, over its head: a small symbol for each element that fills up (../stack-symbols.ts), side by side above its health bar. They make room for the "!", and for stars where those are shown.
 // /?test=feel can switch them off, under Elements.
 import './stack-marks.css';
+import { overHeads } from '../over-heads';
 import { largerOf, kindOf } from '../../../rules/features/kinds';
 import { tierOf } from '../../../rules/features/kinds/ranks';
 import { frameOver } from '../../view/features/health-bar';
@@ -41,7 +42,7 @@ interface Row { pin: HTMLElement; at: Pin; /** How much room they make right now
 
 export class StackMarks {
   private readonly rows = new Map<number, Row>(); private last = 0;
-  private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
+  private readonly fight; private readonly elements;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
 
@@ -81,7 +82,7 @@ export class StackMarks {
     const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };
     pin.className = 'stack-marks';
     // The first on the page, so that every button is in front of it.
-    this.hud.prepend(pin); this.app.pin(pin, row.at); this.rows.set(id, row);
+    overHeads().prepend(pin); this.app.pin(pin, row.at); this.rows.set(id, row);
     return row;
   }
   private mark(row: Row, element: Element): Mark {
