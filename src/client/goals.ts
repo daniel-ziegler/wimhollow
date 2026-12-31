@@ -66,6 +66,8 @@ export interface Goal {
   text: string; done: boolean; count?: string; /** What it asks people to craft. Those names in its text open the recipe book there, and the book marks them (`toCraft`). */ crafts?: readonly RecipeId[]; /** What else its text names, by the words it uses: each opens its card there, or its page. Also the words for something in `crafts` that has another name there. */ names?: Names; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
+  /** Where it is for the maps alone, for whoever follows it by a click. Without this it is `places`. */
+  onMap?(): Place[];
   /** What Wim says there. */
   line?: WimLineId;
   /** What Wim says as this goal comes, where the story goes on. Only there, because Becca found that Wim said too much. */
@@ -262,7 +264,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
   const late = [...lateGoals(game, told), ...rareGoal(game, told), ...laterGoal(game, !!told.late)];
-  return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [...old, ...late];
+  return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [], onMap: () => puzzles.filter(t => t.state.solved !== true && !t.state.waits).map(({ x, z }) => ({ x, z, wide: 2.4, ...STARS })) }] : [...old, ...late];
 }
 /** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
 function lateGoals(game: Game, told: GoalsNews): Goal[] {
@@ -432,13 +434,33 @@ export function toCraft(game: Game): ReadonlySet<RecipeId> {
   const told = TOLD.get(game);
   return new Set(told ? goalsOf(game, told).filter(goal => !goal.done).flatMap(goal => goal.crafts ?? []) : []);
 }
-/** On the longer first trail and after it: where to go now, for the map, or null while that is wherever you like. */
+/** What tells a goal apart from the others, also once its words have changed. */
+export const nameOf = (goal: Goal): string => goal.step ?? goal.id ?? goal.text;
+/** The goal that you clicked to follow, by its name. The list keeps it on this browser (ui/features/goals.ts). */
+let clicked: string | null = null;
+export const picked = (): string | null => clicked;
+export const pick = (name: string | null): void => { clicked = name; };
+/** Which goal each game followed last without anybody having clicked one. */
+const LAST = new WeakMap<Game, string>();
+/** The goal that both maps show and that is lit in the list: the one you clicked, and otherwise the first that sends you somewhere. While a boss is awake its goal has no place, and is still the one. */
+function followed(game: Game, told: GoalsNews): Goal | null {
+  const all = storyFirst(goalsOf(game, told)).filter(goal => !goal.done), mine = picked(), own = all.find(goal => nameOf(goal) === mine);
+  if (own) return own;
+  if (!game.intro) return null;
+  // What you asked for yourself comes first (builds.ts), and what is only beside the way comes last.
+  const order = [...all.filter(goal => goal.chosen), ...all.filter(goal => !goal.chosen && !goal.aside), ...all.filter(goal => !goal.chosen && goal.aside)];
+  const goal = order.find(goal => nameOf(goal) === LAST.get(game) || goal.places().length || goal.hover?.(null)) ?? order[0] ?? null;
+  if (goal) LAST.set(game, nameOf(goal));
+  return goal;
+}
+/** The name of the goal that you follow, for the list. */
+export const followedName = (game: Game, told: GoalsNews): string | null => { const goal = followed(game, told); return goal && nameOf(goal); };
+/** Where to go now, for the maps: the closest place of the goal that you follow, or null while that is wherever you like. */
 export function whereNext(game: Game): Place | null {
-  const told = TOLD.get(game);
-  if (!game.intro || !told) return null;
-  const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  const open = goalsOf(game, told).filter(goal => !goal.done && !goal.aside), chosen = open.filter(goal => goal.chosen);
-  return (chosen.length ? chosen : open).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+  const told = TOLD.get(game), goal = told ? followed(game, told) : null;
+  if (!goal) return null;
+  const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z), near = (nameOf(goal) === picked() && goal.onMap ? goal.onMap() : goal.places()).sort((a, b) => far(a) - far(b))[0], at = near ? null : goal.hover?.(null);
+  return near ?? (at ? { x: at.x, z: at.z, wide: 1.6, ...STARS } : null);
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -497,6 +519,8 @@ export function isOnOwn(game: Game): boolean {
 export const isStory = (goal: Goal): boolean => goal.quest ?? (goal.step ? goal.step !== 'sew' : goal.story === true);
 /** The list as people see it: the story at the top, because Becca asked for that, and otherwise in the order they had. */
 export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(isStory), ...goals.filter(goal => !isStory(goal))];
+/** The same, with the goal that you clicked above all of them. */
+export const asListed = (goals: readonly Goal[]): Goal[] => { const all = storyFirst(goals), own = all.find(goal => nameOf(goal) === picked()); return own ? [own, ...all.filter(goal => goal !== own)] : all; };
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
