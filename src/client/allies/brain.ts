@@ -10,7 +10,7 @@ import { healthOf, impsIn, isDown, WEAPONS, weaponOf, type Weapon } from '../../
 import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
-import { fullHealth, isWinding, kindOf, threatOf } from '../../rules/features/kinds';
+import { fullHealth, kindOf, threatOf } from '../../rules/features/kinds';
 import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
@@ -383,5 +383,3 @@ function outside({ mark: m }: Threat, p: Spot): number {
     default: return far(m, p) - m.radius;
   }
 }
-/** For the lab: whether anything is winding up now. */
-export const anyComes = (adventure: Adventure) => [...impsIn(adventure).values()].some(i => isWinding(i.state));
