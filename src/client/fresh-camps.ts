@@ -12,7 +12,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
 });
 /** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what is new today. */
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
-  { id: 'knightshift', round: 4 }, { id: 'busy-fight', round: 7 }, { id: 'halberd', round: 2 }, { id: 'daggers', round: 3 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'mantis-last', round: 3 }, { id: 'ember-clogs', round: 2 }, { id: 'damage-sources', round: 8 },
+  { id: 'knightshift', round: 5 }, { id: 'busy-fight', round: 7 }, { id: 'halberd', round: 2 }, { id: 'daggers', round: 3 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'mantis-last', round: 3 }, { id: 'ember-clogs', round: 2 }, { id: 'damage-sources', round: 8 },
 ];
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   // It has no copy in the lab, so it opens where it stands in the world.
