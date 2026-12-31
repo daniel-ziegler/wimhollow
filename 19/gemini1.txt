@@ -1,0 +1,84 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Controls: WASD walk, E interact/take, Click punch/talk, I Inventory, M Map, P Crafting/Professions (can craft Workbench). Thistlehog likes petting & unicorn carrots. Woke purple spiral pedestal down south path; stone tablet with "Read" appeared below it. Glowing blue stone arch up north too.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 21 seconds)
+Turn 1. You thought: The title screen for "Wimhollow" looks really cozy with the dark forest and fireflies. There's a loading bar at the bottom almost finished, so I'll wait a moment and click "New game" to jump in.
+   You did: wait 1000; click 500 405
+Turn 2. You thought: The setup menu popped up with "My hollow" already typed in and Normal selected, which sounds fine to me. I'll skip the recording consent checkbox and just click Start to see what this world is about.
+   You did: click 538 690; wait 2000
+Turn 3. You thought: A little glowing blue flame or spirit by a waterfall is asking "Oh! You wake?". I don't want to hit Skip because I want to see the story, so I'll click on the screen or press Space to advance the dialogue.
+   You did: click 500 500; wait 2000; click 500 500; wait 2000
+   Words that came up and went away again meanwhile: "It’s been so so quiet."
+Turn 4. You thought: Aw, this little water spirit is really cute, saying it couldn't count all the days it waited. Clicking and waiting a beat seems to advance the lines nicely, so I'll keep clicking through the intro dialogue.
+   You did: click 500 500; wait 1800; click 500 500; wait 1800; click 500 500
+   Words that came up and went away again meanwhile: "I used to know lots of things. They floated off."
+Turn 5. You thought: The little spirit says "But now you awake!" and seems excited. Clicking too fast while text is fading didn't advance it once, so I'll space out my clicks to finish the intro.
+   You did: wait 1500; click 500 500; wait 2200; click 500 500; wait 2200
+   Words that came up and went away again meanwhile: "You a friend?" "Let me have closer look."
+Turn 6. You thought: The spirit asked "You a friend?" and said "Let me have closer look", and now the screen faded completely to black! I'll wait a few seconds to let the scene transition or character creator load.
+   You did: wait 2500; click 500 500; wait 2000
+Turn 7. You thought: Oh, the character creator is adorable! I definitely want to try the cat ears, maybe a nice forest green or deep purple cloak, and see how that looks before continuing.
+   You did: click 756 355; wait 500; click 858 446; wait 500; click 788 745; wait 500
+Turn 8. You thought: The fern green cat-ear cloak with the cream scarf looks super cute and woodsy! I'll click Continue to finally start playing and see what the little spirit says next.
+   You did: click 863 875; wait 2500
+Turn 9. You thought: Yay, we're finally in the game world! There's a purple hedgehog-looking critter over by the white flowers, plus sparkling rocks and sticks on the ground. I'll walk off this rock with D and S to pick up those sparkly stones and twigs, and see what else the spirit says.
+   You did: hold d 1200; hold s 500; click 586 502; hold d 800; click 640 525
+Turn 10. You thought: Oh, clicking while the spirit says "Look like friend to me!" just advances or triggers dialogue instead of picking things up - I saw an "E Take" prompt pop up in the snapshots! Let me finish clicking through what the spirit wants to tell me first, and then I'll walk over to those twigs and stones and press E to grab them.
+   You did: click 500 500; wait 1800; click 500 500; hold w+a 800; press e
+Turn 11. You thought: Nice, pressing E grabbed a stone! The tooltip at the top says the spirit is named Wim and I can click to talk to them, plus there's a stick right next to me. Let me grab the stick, click on Wim to see if they have advice, and check out that purple critter and the golden thing near the white flowers.
+   You did: press e; wait 400; click 518 492; wait 1800; hold w+a 900; press e; move 483 312; wait 1500
+   Words that came up and went away again meanwhile: "Branch"
+Turn 12. You thought: (going on)
+   You did: (the rest of it)
+Turn 13. You thought: Wim keeps hovering right over me so I missed clicking on them, and I really noticed a glowing blue crystal portal thing up north! First I want to actually click on Wim to chat, inspect that cute purple hedgehog and the wheat-looking reeds right beside me, and check what the red heart book (P) or Inventory (I) shows.
+   You did: click 485 470; wait 1500; move 558 430; wait 800; press e; press p; wait 1500; press i
+Turn 14. You thought: (going on)
+   You did: (the rest of it)
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Weapons" "Boots and pendants" "Tools" "Things to place" "Other things" "Not learned yet"
+Turn 15. You thought: Aha, the purple critter is a Thistlehog that likes to be petted! Also, Wim just gave me a goal to "Solve the puzzle down the path" and the crafting menu mentioned a puzzle teaches a weapon recipe. Let me close my inventory, pet the Thistlehog right above me, and then walk southeast down the dirt path picking up sticks and rocks along the way.
+   You did: press i; hold w 500; press e; click 508 360; wait 800; hold d+s 3000; press e; hold d+s 2500
+Turn 16. You thought: (going on)
+   You did: (the rest of it)
+Turn 17. You thought: I walked a bit too far right behind this tree, and I can see a glowing purple spiral pedestal with a blue teardrop floating right down at the bottom! That has to be the puzzle down the path, so I'll walk southwest into that grassy clearing and interact with it to see how it works.
+   You did: hold a+s 2000; hold s 2000; press e; wait 1000; click 450 550; wait 1500
+   Words that came up and went away again meanwhile: "EWake" "A game, how fun."
+Turn 18. You thought: (going on)
+   You did: (the rest of it)
+Turn 19. You thought: Oh cool, pressing E woke up the purple pedestal and made a stone ruin appear below with a "Read" prompt! Right now I'm standing behind the ruin's back wall, so I'll walk around to the front of the stone tablet and read it to see what this game or puzzle is.
+   You did: hold a+s 1000; hold d+s 1000; hold d 800; press e; wait 1000; click 565 505; wait 1500
+   Words that came up and went away again meanwhile: "ERead"
+Turn 20. You thought: (going on)
+   You did: (the rest of it)
+Turn 21. You thought: Whoops, I got stuck behind the stone wall on the right side of the ruins, though I saw the "E Read" prompt flash briefly on my way around. I'll walk south past the white flowers, loop around to stand right on the paving stones in front of the tablet, and press E to read the puzzle clue.
+   You did: hold s 1200; hold a 1400; hold w 300; press e; wait 3000
+Turn 22. You thought: I'm almost right in front of the stone tablet now, just a couple steps too far down and right for E to work! I'll try clicking the "Read" bubble directly first, and if that doesn't open it, I'll step slightly up-left onto the flat stone slab right below the tablet and press E.
+   You did: click 450 222; wait 1000; hold w+a 500; press e; wait 1500; click 450 325; wait 2000
+   Words that came up and went away again meanwhile: "Back"
+Turn 23. You thought: (going on)
+   You did: (the rest of it)
+
+It is your turn now.
