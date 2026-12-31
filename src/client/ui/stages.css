@@ -1,6 +1,9 @@
 /* The menu of stages and the one of subbiomes, under the small map. */
 .jumps { width: min(15.5rem, calc(100vw - 1.6rem)); display: grid; gap: .35rem; }
 .jumps .top { display: flex; flex-wrap: wrap; gap: .4rem; }
+/* The room beside its buttons lies over the goals on a phone. */
+#hud #side :is(.jumps, .jumps .top) { pointer-events: none; }
+#hud #side .jumps .top > *, #hud #side .jumps > :not(.top) { pointer-events: auto; }
 #side .jumps .fold { display: flex; align-items: center; gap: .6rem; }
 #side .jumps .top button { min-height: 2.4rem; padding: .3rem .9rem; border: 3px solid #1d1830; background: #ead3ab; color: #1d1830; }
 .jumps .fold i { width: .5rem; height: .5rem; border: solid; border-width: 0 2.5px 2.5px 0; transform: translateY(-.12rem) rotate(45deg); }

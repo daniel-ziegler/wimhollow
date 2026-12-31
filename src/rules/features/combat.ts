@@ -165,11 +165,11 @@ export const WEAPONS = {
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
-  /** See lantern.ts. Two throws of a light that hops from one to the next, and a third that hops twice as often. What each hop does is LANTERN in healing.ts. */
+  /** See harp.ts. Two swings that each send out a note which bounces from one to the next, and a third whose note bounces twice as often. What each bounce does is HARP in healing.ts. */
   moonwood_lantern: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, walks: 0.7, loose: true, moves: [
-    { time: 600, contact: 230, damage: 5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 600, contact: 230, damage: 5, stagger: 5, push: 0, pull: 0, charges: true },
-    { time: 900, contact: 420, damage: 5, stagger: 12, push: 0, pull: 0, charges: true },
+    { time: 600, contact: 230, damage: 3.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 600, contact: 230, damage: 3.5, stagger: 5, push: 0, pull: 0, charges: true },
+    { time: 900, contact: 420, damage: 3.5, stagger: 12, push: 0, pull: 0, charges: true },
   ], special: { time: 560, contact: 170, damage: 20, stagger: 30, push: 6, pull: 0, reach: 3.4, charges: true } },
   /** It takes both hands. Two quick stabs, a longer one, and a bigger one. You walk almost as fast as ever. The special is up to three stabs in a dash, and spear.ts says how many. */
   edelweiss_spear: { reach: 2.95, arc: 1.7, most: 8, hearts: 0, from: 6.8, line: 0.5, tip: { from: 0.6, harder: 1.5 }, walks: 0.88, moves: [

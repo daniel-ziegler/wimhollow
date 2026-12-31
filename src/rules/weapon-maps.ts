@@ -76,6 +76,8 @@ const MAPS = {
   rose_binding: at(9, 'crystal', 'cairns4:0', { edelweiss: 3 }),
   // The late bosses teach these. Two from the same boss come with one map.
   nightglass_halberd: beats('knightshift', ['westdoor'], { acorn_squash: 4 }),
+  // The Moonwood Harp.
+  moonwood_lantern: beats('snufferer', ['southdoor'], { heartbeet: 3 }),
   // She wakes once both bosses behind the doors are beaten.
   nightglass_daggers: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),
   nightglass_shield: beats('midnight', ['westdoor', 'southdoor'], { pale_silk: 2 }),

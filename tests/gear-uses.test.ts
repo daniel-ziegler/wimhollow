@@ -4,9 +4,10 @@ import { cellsOf, inField, wornIn, work, type Board, type Placed } from '../src/
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CLICKS } from '../src/rules/clicks';
 import { STEP_MS } from '../src/rules/config';
-import { hurtPlayer, spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/combat';
+import { spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/combat';
 import { giveGlow, GLOW } from '../src/rules/features/glow';
 import { REMADE } from '../src/rules/features/kinds/remade';
+import { songNow } from '../src/rules/features/harp';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
@@ -15,7 +16,7 @@ import { RELEASES, SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
-const ALL = Object.keys(CLICKS) as ItemId[], RIGHT = ALL;
+const ALL = Object.keys(CLICKS) as ItemId[], /** The Moonwood Harp's right click harms nobody. */ RIGHT = ALL.filter(id => id !== 'moonwood_lantern');
 let was = { on: false, remade: false }, swings: number[] = [];
 SWUNG.push((_, { move }) => { swings.push(move); });
 beforeAll(() => { was = { on: SPIRIT.on, remade: REMADE.on }; SPIRIT.on = true; REMADE.on = false; });
@@ -55,12 +56,7 @@ function meadow(sews: Board, foes = 1) {
 }
 const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
   const m = meadow(sews); before(m);
-  return m.harm(() => {
-    m.press('offhand'); m.run(1000);
-    // The light of the Moonwood Lantern only bursts when it saves somebody.
-    if (sews.pieces[0]!.item === 'moonwood_lantern') m.run(STEP_MS, () => { hurtPlayer(m.adventure, m.ada, 1e4, 0); });
-    m.run(3000);
-  });
+  return m.harm(() => { m.press('offhand'); m.run(4000); });
 };
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
@@ -76,6 +72,13 @@ it.each(RIGHT)('the right click of %s counts as one Finisher, also when it meets
   swings = []; m.press('offhand'); m.run(4000);
   // The bolts of the Silver Staff are a move of their own.
   expect(swings.filter(move => move >= last)).toHaveLength(1);
+});
+it('the right click of the Moonwood Harp only goes on to the next song, and counts as a Finisher once after Shift', () => {
+  const m = meadow(sewn('moonwood_lantern', 'blue_pendant')!, 0), last = WEAPONS.moonwood_lantern.moves.length - 1, finishers = () => swings.filter(move => move >= last).length;
+  swings = []; m.press('offhand'); m.run(2000);
+  expect(songNow(m.adventure, m.ada)).toEqual({ song: 1, ready: false }); expect(finishers()).toBe(0);
+  m.press('pendant'); m.run(500); m.press('offhand'); m.run(2000);
+  expect(songNow(m.adventure, m.ada)).toEqual({ song: 1, ready: false }); expect(finishers()).toBe(1);
 });
 it.each(ALL)('the ghost of a Hand Mirror repeats the left click of %s', weapon => {
   const left = (sews: Board) => { const m = meadow(sews); return m.harm(() => { m.run(5000, m.punch); m.run(1500); }); };
