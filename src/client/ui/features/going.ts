@@ -12,9 +12,9 @@ import type { ItemId } from '../../../rules/items';
 
 interface Going { name: string; item: ItemId; text: string; of: readonly KnackId[]; /** How full the ring is, from 0 to 1. */ full(flow: Flow): number }
 const GOING: { readonly [K in keyof Flow]: Going } = {
-  chain: { name: 'Perfect blows in a row', item: 'axe_silver', text: 'A good blow keeps them, and a miss ends them. The next has to come within two minutes', of: ['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'], full: f => f.chain / KNACK.chain.most },
+  chain: { name: 'Perfect blows in a row', item: 'axe_silver', text: `Lasts until a miss, or ${KNACK.chain.waits / 60_000} minutes without gathering`, of: ['hot_streak', 'in_flow', 'unbroken', 'fifth_beat', 'full_chain'], full: f => f.chain / KNACK.chain.most },
   run: { name: 'Your run', item: 'clover_boots', text: RUN_TEXT, of: ['tailwind', 'flying_start', 'on_the_go', 'lucky_run', 'wind_walker'], full: f => f.run / KNACK.run.full },
-  kinds: { name: 'Different kinds in a row', item: 'golden_acorn', text: `${KNACK.kinds} of them bring a sure rare find. The same kind again starts over`, of: ['collector'], full: f => f.kinds / KNACK.kinds },
+  kinds: { name: 'Different kinds in a row', item: 'golden_acorn', text: `The same kind again starts over`, of: ['collector'], full: f => f.kinds / KNACK.kinds },
   out: { name: 'Your outing', item: 'deeper_backpack', text: OUT_TEXT, of: ['trail_snack', 'new_ground', 'grand_tour'], full: f => f.out / KNACK.out.from },
 };
 
@@ -25,7 +25,7 @@ export function goingSigns(app: App) {
   signs.id = 'going'; signs.hidden = true; signs.setAttribute('role', 'list'); signs.setAttribute('aria-label', 'What you are in the middle of');
   for (const key of Object.keys(GOING) as (keyof Flow)[]) {
     const { name, item, text } = GOING[key], el = document.createElement('span');
-    MORE_TIPS.set(`going-${key}`, () => `<div class="tip-text"><h2>${name}: ${flow[key]}</h2><p>${text}.</p></div>`);
+    MORE_TIPS.set(`going-${key}`, () => `<div class="tip-text"><h2>${name}: ${flow[key]}</h2><p>${text[0]!.toUpperCase()}${text.slice(1)}.</p></div>`);
     el.dataset.tip = `going-${key}`; el.tabIndex = 0; el.setAttribute('role', 'listitem'); el.hidden = true;
     el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="full" cx="24" cy="24" r="21" pathLength="100"/></svg>${picture(item, false, true)}<b></b>`;
     all.set(key, el); signs.append(el);

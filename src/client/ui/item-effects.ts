@@ -43,7 +43,7 @@ import { PICK_IDS, BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PI
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { HOMEWARD } from '../../rules/features/homeward';
-import { linesOf, plainLines, plainOf, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
+import { effectLines, linesOf, plainLines, plainOf, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { numbersOf, plain, powerOf } from './numbers';
 
@@ -150,7 +150,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
-    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees } }, { does: hit, to: 'line' }];
+    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees, behind: true } }, { does: hit, to: 'line' }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
@@ -218,7 +218,8 @@ export function sourcesOf(item: ItemId): Source[] {
   for (const id of CROP_IDS) if (cropInfo(id).fruit === item) all.push(...WILD_KINDS.filter(kind => WILD_CROPS[kind] === id).map((kind): Source => ({ from: WILD_IN[kind] })), { from: 'planters' });
   for (const kind of IMP_KIND_IDS) if (!LAB_ONLY.has(kind)) { const from = { name: kindNow(kind).many }; if (DROPS[kind] === item || INGREDIENTS_OF[kind] === item || (item === 'thistle_tuft' && kind === 'imp')) all.push({ from }); if (RARE_DROPS[kind] === item) all.push({ from, rarity: 'rare' }); }
   for (const boss of Object.keys(TROPHIES) as Boss[]) if (TROPHIES[boss] === item || FIRST[item] === boss) all.push({ from: { name: bossName(boss) } });
-  return all;
+  // Two wild plants with the same fruit can stand in the same place.
+  return all.filter((source, i) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i);
 }
 
 // ---- everything else ----
@@ -310,13 +311,15 @@ export function buffEffects(id: BuffId, power: number, lasts?: number): Effect[]
 }
 /** The spices on the dish of this kind that you eat next. ui/features/food.ts fills it in, so that a tooltip's numbers have them too. */
 export const SERVED: { on: ((item: FoodId) => Season | undefined) | null } = { on: null };
-const foodEffects = (item: FoodId, season?: Season): Effect[] => {
+const foodEffects = (item: FoodId, season?: Season, secret: (buff: string) => boolean = () => false): Effect[] => {
   const { heals, does = {}, lasts } = foodWith(item, season);
-  return [...(heals ? [{ does: { k: 'heal', much: heals.much * heals.times }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => buffEffects(id, power, lasts))];
+  return [...(heals ? [{ does: { k: 'heal', much: heals.much * heals.times }, over: heals.each * heals.times } satisfies Effect] : []), ...(Object.entries(does) as [BuffId, number][]).filter(([id]) => !secret(id)).flatMap(([id, power]) => buffEffects(id, power, lasts))];
 };
 /** All that a food or some of its buffs do, a line each, in plain words. */
 /** What a trinket does, without where it goes. */
 export const linesOfTrinket = (item: TrinketId): string[] => linesOf(HANGS[item]).map(line => plainOf(line.html));
+/** The same lines as in its tooltip, for every card about a dish. secret: buffs that it doesn't tell yet. */
+export const foodLines = (item: FoodId, season?: Season, secret?: (buff: string) => boolean): string => `<div class="tip-text food-lines">${effectLines(foodEffects(item, season, secret))}</div>`;
 /** season: with these spices, but for their tricks, which spiceText says. */
 export const linesOfFood = (item: FoodId, season?: Season): string[] => plainLines(foodEffects(item, season));
 export const linesOfBuffs = (does: Buffs): string[] => (Object.entries(does) as [BuffId, number][]).flatMap(([id, power]) => linesOf(buffEffects(id, power)).map(line => plainOf(line.html)));
@@ -351,4 +354,4 @@ export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: s
 /** The first line of all that, in plain words, for a small card or a list. */
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };
 /** One short line on where to find a material, with the first two places of the many that some have, or how else people get it. Empty for what is neither. */
-export const hintOf = (item: ItemId): string => { const from = sourcesOf(item).filter((source, i, all) => all.findIndex(o => JSON.stringify(o) === JSON.stringify(source)) === i).slice(0, 2); return from.length ? linesOf(from.map(source => ({ does: { k: 'source', ...source } }))).map(line => plainOf(line.html)).join('. ') : RECIPE_IDS.some(id => RECIPES[id].makes === item) ? 'Craft it at a workbench' : ''; };
+export const hintOf = (item: ItemId): string => { const from = sourcesOf(item).slice(0, 2); return from.length ? linesOf(from.map(source => ({ does: { k: 'source', ...source } }))).map(line => plainOf(line.html)).join('. ') : RECIPE_IDS.some(id => RECIPES[id].makes === item) ? 'Craft it at a workbench' : ''; };

@@ -13,7 +13,7 @@ import { OLD_CROPS } from '../../rules/crops';
 import { FIXED, type SpiceId } from '../../rules/spices';
 import { LASTS, MADE, spicesAt, STATION } from '../../rules/station';
 import './dish-sorts.css';
-import { hintOf, linesOfBuffs, linesOfFood } from './item-effects';
+import { foodLines, hintOf } from './item-effects';
 import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
@@ -32,7 +32,7 @@ export function whereToFind(id: DishId): string {
 }
 
 /** What a dish does that nobody has made yet. Its surprise stays a secret until then. */
-export const secretText = (id: DishId): string => { const { heals, does = {} } = FOODS[id], { special = {} } = DISHES[id]; return [...(heals ? linesOfFood(id).slice(0, 1) : []), ...linesOfBuffs(Object.fromEntries(Object.entries(does).filter(([buff]) => !Object.hasOwn(special, buff)))), ...(Object.keys(special).length ? ['<b>And a surprise!</b> Make it to find out.'] : [])].join('<br>'); };
+export const secretText = (id: DishId): string => { const { special = {} } = DISHES[id]; return `${foodLines(id, undefined, buff => Object.hasOwn(special, buff))}${Object.keys(special).length ? '<p><b>And a surprise!</b> Make it to find out.</p>' : ''}`; };
 /** That there is a pie with this dish in it, which nobody has made yet, or nothing. */
 export const pieHint = (id: DishId): string => { const pie = FILLINGS.get(id); return pie && !knowsDish(pie) ? 'This would also make a good filling for a pie.' : ''; };
 
@@ -131,11 +131,11 @@ export function howToCook(): string {
 /** deed: a button under it, only on the page of cooking-top.ts. There what goes in always shows, below what scrolls. */
 export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tick: string, deed: string | null = null): string {
   const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${hintOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
-  // How long it helps, whether it is a filling too, and how many you have.
-  const more = deed === null || !knows ? '' : [FOODS[id].does ? `Works for ${minutes(FOODS[id].lasts)} minutes` : '', pieHint(id), bag[id] ? `You have ${bag[id]} in your bag` : ''].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
+  // Whether it is a filling too.
+  const more = deed === null || !knows ? '' : [pieHint(id)].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>
-    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}` : 'Not in your book yet'}</p></div></header>
-    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? linesOfFood(id).map(line => `<p>${line}</p>`).join('') : `<p>${secretText(id)}</p>`}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
+    <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}${bag[id] ? `<br>You have ${bag[id]}` : ''}` : 'Not in your book yet'}</p></div></header>
+    ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? foodLines(id) : secretText(id)}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
     ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
     <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
 }

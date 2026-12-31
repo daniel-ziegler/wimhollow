@@ -2,9 +2,10 @@
 import type { MarkNews } from '../../../rules/features/hunt';
 import type { FlowNews, KnackNews, PaceNews } from '../../../rules/features/knacks';
 import type { SkillNews } from '../../../rules/features/skills';
-import { bigsOf, CRAFTS, FROM, isCraft, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, OUT_TEXT, RUN_TEXT, SWAP, titleOf, rankOf, type Craft, type KnackId } from '../../../rules/professions';
-import { lacks, soFar, hunt, learned, picked, setFlow, trial } from '../../skills';
+import { bigsOf, CRAFTS, FROM, isCraft, isKnack, KNACKS, knacksAt, levelAt, NO_FLOW, SWAP, titleOf, rankOf, type Craft, type KnackId } from '../../../rules/professions';
+import { lacks, hunt, learned, picked, setFlow, trial } from '../../skills';
 import { cookbook } from '../cooking-page';
+import { levelTable, pickText, wordsOf } from '../level-lines';
 import { picture } from '../pictures';
 import { hearSkill } from '../skill-up';
 import { goingSigns } from './going';
@@ -24,17 +25,17 @@ export const knacks: StartScreen = app => {
 
   function draw() {
     if (!craft) return;
-    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], small = soFar(craft, level), pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
+    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
     // On a phone only this one shows at first: where a pick is still open, or else the last one reached.
     const bigs = bigsOf(craft), now = bigs.find(at => level >= at && !knacksAt(craft!, at).some(id => picked.has(id))) ?? bigs.filter(at => level >= at).at(-1) ?? bigs[0];
     const rows = bigs.map(at => {
       const all = knacksAt(craft!, at), open = level >= at, mine = all.find(id => picked.has(id));
-      const one = (id: KnackId) => { const on = open && id === mine, swap = open && mine !== undefined && !on, { name, text, item } = KNACKS[id], lack = lacks(id);
-        return `<button type="button" data-pick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!open || lack || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b>${text}${lack ? ` <strong>${lack}</strong>` : ''}</span><em>${lack && open ? 'Not yet' : on ? 'Yours' : swap ? `Swap for ${SWAP.glow_gem} Gem fruit` : open ? 'Pick' : `Level ${at}`}</em></button>`; };
+      const one = (id: KnackId) => { const on = open && id === mine, swap = open && mine !== undefined && !on, { name, item } = KNACKS[id], lack = lacks(id);
+        return `<button type="button" data-pick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" ${!open || lack || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${pickText(id)}</small>${lack ? ` <strong>${lack}</strong>` : ''}</span><em>${lack && open ? 'Not yet' : on ? 'Yours' : swap ? `Swap for ${SWAP.glow_gem} Gem fruit` : open ? 'Pick' : `Level ${at}`}</em></button>`; };
       return `<section class="${open ? '' : 'later'}${at === now ? ' now' : ''}"><h3>${rankOf(craft!, at)}<small>Level ${at}</small></h3><div style="--many:${all.length}">${all.map(one).join('')}</div></section>`;
     });
     const down = box.querySelector('.all')?.scrollTop ?? 0, focus = (document.activeElement as HTMLElement | null)?.dataset?.pick;
-    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${small ? `<p class="soft">${small}</p>` : ''}${craft === 'gathering' ? `<p class="soft">${RUN_TEXT}. ${OUT_TEXT}.</p>` : ''}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
+    box.innerHTML = `<div class="card"><div class="all"><h2>${titleOf(craft, level)}</h2><p class="so-far"><b>${CRAFTS[craft].name} level ${level}</b><i aria-hidden="true"><u style="width:${next ? Math.round((points - begins) / (next - begins) * 100) : 100}%"></u></i><span>${next ? `${points} of ${next} points` : 'The highest level'}</span></p>${levelTable(craft)}${wordsOf(craft)}${rows.join('')}<button type="button" class="more" aria-expanded="${whole}">${whole ? 'Only this level' : 'Show all levels'}</button></div><button type="button" class="shut" aria-label="Close">${CROSS}</button></div>`;
     box.classList.toggle('whole', whole);
     box.querySelector('.all')!.scrollTop = down;
     if (focus) box.querySelector<HTMLElement>(`[data-pick="${focus}"]`)?.focus();

@@ -1,6 +1,6 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
 import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
-import { linesOfFood } from '../item-effects';
+import { foodLines } from '../item-effects';
 import { TRY } from '../../address';
 import { LADLE, mostAt, SALT } from '../../../rules/cooks';
 import { cookOf, KNACK } from '../../../rules/professions';
@@ -42,7 +42,7 @@ const PARTS: Readonly<Record<How, { name: string; at: readonly [across: number, 
 const HOWS = Object.keys(PARTS) as How[];
 const name = (id: Part | SpiceId) => ITEMS[id].name;
 /** What a dish does. */
-const dishText = (id: DishId) => (isFood(id) ? linesOfFood(id).join('<br>') : '');
+const dishText = (id: DishId) => (isFood(id) ? foodLines(id) : '');
 /** Where the view goes: how far down the screen the pot stands above the middle, so that the panel fits below. */
 const DOWN = Math.SQRT1_2, TOAST_MS = 6000;
 
@@ -184,7 +184,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const tried = book.tried.length ? `<details><summary>Mixes that didn’t work (${book.tried.length})</summary><div class="tried">${book.tried.map(key => `<span>${key.split(',').filter(isPlain).map(one => picture(one, false, true)).join('')}</span>`).join('')}</div></details>` : '';
     put(right, `<div class="hero ${knows ? '' : 'unknown'}"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 78)}" fill="${knows ? '#ffdf86' : '#ead9b0'}"/></svg>${picture(shown, false, true)}</div>
       <h3>${knows ? ITEMS[shown].name : '? ? ?'}</h3>
-      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div><p>${made ? dishText(shown) : secretText(shown)}</p><p class="soft">Made ${MADE[DISHES[shown].how]}.${DISHES[shown].how === 'board' ? ' Keep an even beat, and it’s more likely to come out tasty or delicious.' : ''}</p>${made && pie ? `<p class="soft">${pie}</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
+      ${knows ? `<div class="mix">${DISHES[shown].mix.map(one => `<span>${picture(one, false, true)}${name(one)}</span>`).join('')}</div>${made ? dishText(shown) : secretText(shown)}<p class="soft">Made ${MADE[DISHES[shown].how]}.${DISHES[shown].how === 'board' ? ' Keep an even beat, and it’s more likely to come out tasty or delicious.' : ''}</p>${made && pie ? `<p class="soft">${pie}</p>` : ''}${made ? '' : '<p class="soft">You found this page, but nobody has made it yet.</p>'}` : `<p>${where}</p>`}
       ${knows && at !== null ? `<button type="button" class="use" ${enough(shown) && !locked(shown) ? '' : 'disabled'}>${locked(shown) ? `Needs the ${bringer(shown)}` : !enough(shown) ? 'You need more ingredients' : DISHES[shown].how === 'board' ? 'Chop these' : 'Take these'}</button>` : ''}${tried}`);
   }
   function view() {
@@ -249,7 +249,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     won.classList.toggle('fine', boosted); won.classList.toggle('delicious', best === 'delicious' || best === 'exquisite'); won.classList.toggle('exquisite', best === 'exquisite');
     if (best === 'delicious' || best === 'exquisite') [523, 659, 784, 1047, 1319].forEach((pitch, i) => note(pitch, 0.6, 0.07, i * 0.09));
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? `${VERSION_NAMES[best]}!` : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${some ? of[best] : many} × ` : ''}${ITEMS[item].name}</h2>
-      <p>${isFood(item) ? linesOfFood(item, spice ?? undefined).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
+      ${isFood(item) ? foodLines(item, spice ?? undefined) : ''}${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
     won.hidden = false; wonFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }

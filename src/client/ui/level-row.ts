@@ -1,8 +1,9 @@
 // Your levels in one row at the top of the bag, so that nobody has to search for them: your own, and one for each profession. A click on a profession opens its knacks (features/knacks.ts), and it glows while one waits to be picked.
-import { bigsOf, CRAFT_IDS, CRAFTS, FROM, KNACK_IDS, KNACKS, levelAt, titleOf, type Craft } from '../../rules/professions';
+import { CRAFT_IDS, CRAFTS, FROM, levelAt, titleOf, type Craft } from '../../rules/professions';
 import type { Game } from '../game';
 import { standingOf } from '../levels';
-import { brings, soFar, craftsHere, hasKnack, learned, waiting } from '../skills';
+import { craftsHere, learned, waiting } from '../skills';
+import { levelTable, nextLine, pickedLines } from './level-lines';
 import { MORE_TIPS } from './tip';
 
 const bar = (part: number) => `<i aria-hidden="true"><u style="width:${Math.round(Math.min(1, part) * 100)}%"></u></i>`;
@@ -19,8 +20,6 @@ const HOW: Readonly<Record<Craft, string>> = {
   gathering: 'Trees, rocks, wild plants and hiding places teach you, and the first of each kind the most',
 };
 for (const craft of CRAFT_IDS) MORE_TIPS.set(`${craft}-level`, () => {
-  const level = levelAt(craft, learned[craft]), next = FROM[craft][level], big = bigsOf(craft).find(b => b > level + 1);
-  const small = soFar(craft, level), waits = waiting(craft).length;
-  const lines = [...(waits ? ['Click to pick a knack'] : []), ...(small ? [small] : []), ...KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => KNACKS[id].text), ...(next ? [`Level ${level + 1}: ${brings(craft, level + 1)}`] : []), ...(big ? [`Level ${big}: ${brings(craft, big)}`] : []), ...(next ? [HOW[craft]] : [])];
-  return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}${next ? ` · ${learned[craft]} of ${next} points` : ' · The highest'}</span></p>${lines.map(line => `<p class="fx">${line}</p>`).join('')}</div>`;
+  const level = levelAt(craft, learned[craft]), line = (text: string) => `<p class="fx"><i class="dot"></i><span>${text}</span></p>`;
+  return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}</span></p>${waiting(craft).length ? line('Click to pick a knack') : ''}${pickedLines(craft)}<h3 class="part">${nextLine(craft)}</h3>${levelTable(craft)}${FROM[craft][level] ? line(HOW[craft]) : ''}</div>`;
 });

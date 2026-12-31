@@ -138,3 +138,6 @@
 #hud #tip.in-bag .tip-text > h2 > :is(img, .no-picture) { flex: none; width: 2.3rem; height: 2.3rem; object-fit: contain; }
 /* On the patchwork, the same light is around it, around what it is about, and in the thread between them. */
 #hud #tip.docked:not(.pinned) { box-shadow: 0 .3rem 0 rgb(29 24 48 / .38), 0 0 0 4px #b99cff; }
+/* What a dish does, on a card where everything else stands in the middle. */
+#hud .food-lines { width: fit-content; max-width: 100%; margin-inline: auto; text-align: left; }
+#bag .food-lines { margin-inline: 0; }

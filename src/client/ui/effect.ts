@@ -57,7 +57,7 @@ const USES = {
   woven: () => 'trinkets hang from it', honeyed: (n: string) => `spice: the dish lasts ${n} longer`, bold: (n: string) => `spice: the dish is ${n} stronger`, salts: (n: string) => `add up to ${n} to a dish: it’s more likely to come out tasty or delicious`, salty: () => 'made from spirits you beat. They’re still salty about it', hangs: () => 'hang it on a planter or garden plot with a frame', butterfly: () => 'each harvest also brings fruit from another kind of plant beside it', scares: () => 'raiders leave the plants there alone', golden: () => 'plant it beside a growing plant, which then stays forever', only: (_: string, what: string) => `grows only in a planter with a ${what}`, catches: () => 'place it over a garden plot, then rain fills it', mornings: (n: string) => `waters the plot on each of the next ${n} mornings`, sunless: () => 'nothing else grows under it', dark: (_: string, what: string) => `grows only at night without a ${what}`, waters: (n: string) => `waters ${n} times per fill`, fills: () => 'fills at any water', shines: () => 'place it for light at night', wards: () => 'enemies do not spawn where its light falls', sharpens: (_: string, what: string) => `sharpens ${what}`,
   cooks: (n: string) => `place it, then cook ${n} crops into a dish`, breaks: (_: string, what: string, less?: string) => `breaks ${allOf(what, less)}`, cuts: (_: string, what: string, less?: string) => `cuts ${allOf(what, less)}`, breaks_in: (n: string, what: string) => `breaks ${what} in about ${n} seconds`, cuts_in: (n: string, what: string) => `cuts ${what} in about ${n} seconds`, grows: () => `grows in a planter or garden plot`, nothing: () => 'no effect', arrows: () => 'needed to shoot a bow', all_tags: () => 'counts as every Tag',
 } satisfies Record<string, (n: string, what: string) => string>;
-const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook, right behind Ondalo’s beach', planters: 'planters', trader: 'Ondalo', cook: 'the mushroom cook', foes: 'Grunts, now and then', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'any boss', bench: 'workbench', silks: 'other silk, in your bag' } as const;
+const SOURCES = { forest: 'forest', hollow: 'Mushroom Hollow', mountain: 'mountain', water: 'water’s edge in the forest', brook: 'Boulder Brook (behind Ondalo’s beach)', planters: 'planters', trader: 'Ondalo', cook: 'the mushroom cook', foes: 'Grunts (now and then)', veterans: 'Veterans', elites: 'Elites and stronger', bosses: 'any boss', bench: 'workbench', silks: 'other silk (in your bag)' } as const;
 
 /** One thing that happens. */
 export type Does =
@@ -68,7 +68,7 @@ export type Does =
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
   /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
-  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number }
+  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number; /** Out behind the enemy that you aim at, and nothing can hurt you on the way. */ readonly behind?: true }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'simmers' | 'runs'; /** How much more it comes to. */ readonly part: number; readonly ms: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
@@ -147,7 +147,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'stat': return `${signed(does.by, does.flat)} ${STATS[does.stat]}${per}${who && ` for ${who}`}`;
     case 'damage': return told ? `hits ${who}` : `deals ${amountOf(does)}${per}${to}`;
     case 'reaches': return `${does.moves ? 'moves you ahead and ' : ''}hits ${who}`;
-    case 'level': return [does.far !== undefined && `${tiles(round(does.far))} ahead`, `${does.each.length > 1 ? `${n(does.each.length)} hits for ` : ''}${does.each.map(much => n(round(much))).join(' · ')} damage`, does.within !== undefined && `${tiles(round(does.within))} far`].filter(Boolean).join(', ');
+    case 'level': return [does.far !== undefined && `${tiles(round(does.far))} ahead`, `${does.each.length > 1 ? `${n(does.each.length)} hits for ` : ''}${does.each.map(much => n(round(much))).join('\u00a0· ')} damage`, does.within !== undefined && `${tiles(round(does.within))} far`].filter(Boolean).join(', ');
     case 'helps': return 'helps the gear it points at';
     case 'stack': return `applies ${n(does.many)} ${ELEMENTALS[does.state].stack}${to}`;
     case 'most': return `${signed(does.by)} maximum stacks of ${does.state === 'each' ? 'each element' : does.state === 'its' ? 'its element' : ELEMENTALS[does.state].stack}`;
@@ -160,7 +160,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'toss': return `throws ${who} over your head, and the fall behind you deals ${n(round(does.much))} damage to them`;
     case 'fetches': return `pulls ${who} back to you`;
     case 'pull': return `pulls ${who} together in front of you`;
-    case 'move': return `moves you up to ${tiles(round(does.far))} ahead`;
+    case 'move': return does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
     case 'uses': return 'triggers every patch that this gear triggers';
     case 'again': return `works twice, the second time with ${pct(does.part)} strength`;
@@ -210,7 +210,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'splash': return `${n(round(does.much))} damage to ${does.more ? `${n(does.more)} more enemies` : 'others'} within ${tiles(round(does.within))}${does.state ? `, ${n(1)} ${ELEMENTALS[does.state].stack} to all` : ''}`;
     case 'no_special': return 'does not trigger patches';
     case 'area': return `hits ${SHAPES[does.shape]}${does.far === undefined ? '' : `, up to ${tiles(round(does.far))}`}`;
-    case 'blows': return told ? `${does.heals ? 'heals' : 'hits'} ${who || 'you'}` : `${does.heals ? `heals ${who || 'you'} for` : 'deals'} ${does.each.map(much => n(round(much))).join(' · ')} ${does.heals ? 'health' : `damage${to}`}`;
+    case 'blows': return told ? `${does.heals ? 'heals' : 'hits'} ${who || 'you'}` : `${does.heals ? `heals ${who || 'you'} for` : 'deals'} ${does.each.map(much => n(round(much))).join('\u00a0· ')} ${does.heals ? 'health' : `damage${to}`}`;
     case 'arrows': return `shoots ${n(does.many)} arrows`;
     case 'fewer': return `more arrows of one shot deal ${pct(does.part)} damage to the same enemy`;
     case 'back': return `hits again on its way back${does.part === 1 ? '' : ` for ${pct(does.part)} of its damage`}`;

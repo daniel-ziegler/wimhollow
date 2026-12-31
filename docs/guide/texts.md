@@ -32,6 +32,12 @@ Tobias asked for this: the most useful thing first, and every fact once, where i
 - **A number that stands above isn't repeated.** Give the effect `told: true`, and its line only says what happens.
 - **A tool names what it newly can do** and the tool before it, not the whole list (`newly`).
 
+**Cards that are no tooltips follow the same order**, and take their lines from the same place:
+- What a pick of a profession does stands in `KNACKS` (`rules/professions.ts`) as "what it needs: what happens then", with every number from `KNACK`. What the levels bring is a list of names and values there (`gainedAt`), which `client/ui/level-lines.ts` shows as now and next.
+- Every card about a dish uses `foodLines` (`client/ui/item-effects.ts`), so that no card forgets how long it lasts.
+- What a recipe makes comes before what it needs, and both scroll together. Nothing asks how many while there isn't enough for one.
+- The card about an enemy that people point at stays without numbers: how it fights is for them to find out.
+
 ## How a line is built
 
 **Trigger: effect, amount, target, duration, limit.** Always in this order, one effect in each line.

@@ -102,7 +102,10 @@ export const crafting: StartScreen = app => {
     put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}${givesFor(shown) > 1 ? ` × ${givesFor(shown) * count}` : ''}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
     put(get('.way'), wayBack(trail.at(-1)));
     card.classList.toggle('with-about', game.gear);
-    card.parentElement!.style.setProperty('--rows', String(needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0))); // The card shrinks to fit them all.
+    const rows = needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0), whole = needs.filter(([item]) => recipeOf(item, game.recipes)).length;
+    // The card shrinks to fit them all. pairs: how many there are with two side by side, where only what has a button of its own takes a whole row.
+    for (const [name, value] of [['--rows', rows], ['--pairs', whole + Math.ceil((rows - whole) / 2)], ['--none', max ? 0 : 1]] as const) card.parentElement!.style.setProperty(name, String(value));
+    get('.amount').classList.toggle('none', !max);
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
     const about = get('.about');
     put(about, game.gear ? `<div class="tip-text">${underlined(tipBody(makes, false))}</div>` : '');
