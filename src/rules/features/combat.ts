@@ -5,6 +5,7 @@ import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
+import { DAGGER_ROUNDS } from './dagger-rounds';
 import { Dens } from './dens';
 import { buildOf, type SlotBuild } from './build';
 import { prizeOf, STRONGHOLD } from './hunts';
@@ -151,16 +152,8 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.5, line: 0.9, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4.2, line: 1.05, behind: 0.6, steps: true, charges: true },
   ] },
-  /** Two short blades, one in each hand, only in the lab so far. Right, left, right, left, a whole turn that cuts with one and then the other, and a stab with both. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. The special is the stab from behind, see daggers.ts. How it moves is in client/view/moves/dagger-dance.ts, with these times in it. */
-  nightglass_daggers: { reach: 1.2, arc: 1.5, most: 3, hearts: 0, from: 3.6, walks: 0.85, moves: [
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 200, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 220, contact: 95, damage: 5, stagger: 3, push: 0.4, pull: 0.12 },
-    { time: 190, contact: 125, damage: 5, stagger: 3, push: 0.2, pull: 0.15, arc: Math.PI, leads: true },
-    { time: 210, contact: 100, damage: 5, stagger: 3, push: 0.2, pull: 0.15, arc: Math.PI },
-    { time: 560, contact: 190, damage: 14.5, stagger: 16, push: 2.6, pull: 0.45, reach: 1.6, line: 0.5 },
-  ], special: { time: 460, contact: 215, damage: 17.5, stagger: 14, push: 1.2, pull: 0, reach: 1.7, line: 0.55, charges: true } },
+  /** Two short blades, one in each hand, only in the lab so far. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
+  nightglass_daggers: { ...DAGGER_ROUNDS[2] },
   /** With the newer kind of gear a shield is a weapon, safe and heavy: two slashes with its rim, and a bash with all of it. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
