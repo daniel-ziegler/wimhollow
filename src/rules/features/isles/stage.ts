@@ -23,8 +23,8 @@ const DANGER = 0.4;
 /** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
     before, no group ever lost anyone in most of them. `scary` counts with the Elites of kinds/dread.ts, who are so strong by themselves that a camp with more of them can't be won. */
 const HIGHER: { readonly [K in 'plain' | 'scary']: { readonly [I in IsleId]: number } } = {
-  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0 },
-  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0 },
+  plain: { watch: 2, lamps: 1, quiet: 2, harbour: 2, terraces: 1, den: 2, court: 1, supper: 2, pier: 2, ring: 1, lair: 1, town: 1, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0, tower: 0, drill: 0 },
+  scary: { watch: 0, lamps: 0, quiet: 0, harbour: 0, terraces: 0, den: 0, court: 0, supper: 0, pier: 0, ring: 0, lair: 0, town: 0, shields: 0, well: 0, brothers: 0, beds: 0, puffball: 0, tower: 0, drill: 0 },
 };
 /** The same on top, for whoever tries them in the lab. */
 export const TRIED = { ranks: 0 };
