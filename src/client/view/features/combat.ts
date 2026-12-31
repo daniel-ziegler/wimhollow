@@ -10,7 +10,6 @@ import { isSheathed, SHEATHING } from '../moves/sheath';
 import { blastOf } from './wand-waves';
 import { windOf, wrap } from '../../../rules/features/imps';
 import { isWinding, fullHealth, kindOf, largerOf } from '../../../rules/features/kinds';
-import { BASH } from '../../acorn-before';
 import { HERO, kinOf, moveIn, WEAPONS, type Kin, type Weapon, type WeaponName } from '../../../rules/features/combat';
 import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
@@ -532,8 +531,13 @@ const WHIRLED: readonly [Cut, Cut, Cut] = [{ ...TWIRL, body: [TWIRL.body[0], TWI
   { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], [0.9, 0.24, 3.4, 1.3, 0, 0, 0.5, -0.4]], blade: [TWIRL.blade[1], { ...TWIRL.blade[1], yaw: 0.35 }, { yaw: 0.7, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.35 }], pace: [1, 0.45], from: 0, for: 215, rest: 560, holds: 50, oomph: 1.5 }];
 /** All of the shield's face at once. */
 const BASHES: Cut = { thrust: true, body: [[-1.45, -0.26, 2.4, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.05], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 222, for: 60, stays: 90, rest: 560, holds: 60, oomph: 1.7 };
-// The bash as it was, at the end of the combo.
-const BASHED: Cut = { ...BASHES, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], BASHES.body[1], BASHES.body[2]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), BASHES.blade[1], BASHES.blade[2]], from: 282, for: 60, rest: 740, oomph: 1.6 };
+/** A heavy shove from the right, and one from just as far on the left. The hips and the knees push, and the back stays quiet, so the head does too. */
+const SHOVES: readonly [Cut, Cut] = [
+  { ...BASHES, body: [[-1.45, -0.14, 3.6, -1.6, 0, 0, 1, 0.35], [0.95, 0.34, 4, 2.4, 0, 0, 0.1, -1.1], [-0.4, 0.06, 2.6, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, 0.05], 1.05, -0.1), facing(0, [0.05, 0.08], 1.75, 0.12), facing(-0.3, [-0.95, -0.2], 0.95, 0.05)], from: 226, for: 54, rest: 560, oomph: 1.9 },
+  { ...BASHES, body: [[1.45, -0.12, 3.8, 1.6, 0, 0, 0.5, 0.2], [-0.85, 0.34, 4, -2.4, 0, 0, 0.9, 0.5], [-0.3, 0.06, 2.6, -0.2, 0, 0, 0.7, 0.1]], blade: [facing(0.95, [1.6, 0.05], 0.9, -0.1), facing(0, [-0.05, 0.08], 1.75, 0.12), facing(-0.2, [-0.6, -0.2], 0.95, 0.05)], from: 216, for: 54, rest: 580, oomph: 1.9 },
+];
+/** The same with a run-up: they sink behind the shield, and the whole body goes with it. */
+const CHARGED: Cut = { ...BASHES, body: [[-1.6, -0.2, 5, -2.2, 0, 0, 1, 0.35, 0.15], [1, 0.52, 4.8, 3, 0, 0, 0.1, -1.1], [-0.4, 0.05, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.85, [-2.15, 0], 1.1, -0.15), facing(0, [0.05, 0.02], 1.85, 0.14), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 325, for: 60, stays: 130, rest: 780, holds: 80, oomph: 2.4 };
 /** The Nightglass Shield comes down flat on its face, with the whole body behind it. */
 const DROPPED: Omit<Cut, 'from' | 'for' | 'rest'> = { thrust: true, body: [[-0.35, -0.3, 0.4, -0.6, 0, 0, 0.9, 0.4, -0.45], [0.3, 0.4, 6.4, 1.3, 0, 0, 0.3, -0.9, 0.85], [0.1, 0.2, 4, 0.7, 0, 0, 0.5, -0.4, 0.35]], blade: [facing(0, [-0.3, 1.1], 1.1, -0.5), facing(0, [0.05, 0.14], 1.5, 1.45), facing(-0.2, [-0.4, 0.05], 1.15, 0.5)], holds: 170, oomph: 2.3 };
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
@@ -605,9 +609,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[-0.5, 0.42, 5, 1.7, 0, 0, 0, 0, 0.35], [-0.15, -0.16, 3.4, 0.7, 0, 0, 0, 0, -0.25], [0.35, 0.3, 4.6, 1.2, 0, 0, 0, 0, 0.35]], blade: [two(hookWay(0), -0.02, [-0.35, -0.3], 1.55), two(0, 0, [0, -0.2], 1.5), two(0.5, -0.2, [0.4, -0.5], 1.25)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: WEAPONS.nightglass_halberd.special.contact, for: HOOK_IN.swings, rest: 1150, holds: 130, oomph: 1.8 },
   ],
   // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
-  // The shield turns upright far behind the shoulder, the whole body goes after it, and all of its face lands at once. After a breath come two quick slashes with the rim.
+  // All of its face, from the right and from the left. For the last one they sink behind it and charge.
   acorn_shield: [
-    ...(BASH.before ? [...RIMS, BASHED] : [BASHES, ...PAIR]),
+    ...SHOVES, CHARGED,
     // The right click: a short throw from the hip.
     { ...HURL, body: [[-1.35, 0, 3.2, -1.1, 0, 0, 0.9, 0.3], HURL.body[1], HURL.body[2]], from: 160, for: 92, rest: 520, holds: 40, oomph: 1.15 },
   ],
@@ -688,7 +692,7 @@ const BEST: readonly Cut[] = [CUTS[0]!, CUTS[1]!, { ...CUTS[2]!, hangs: true, lo
 /** How much quicker each blow goes from fully drawn to where it ends, as a part of the time that its cut has above. It lands at the same moment: it is drawn back for longer instead, and has longer until the next one, so a combo takes as long as before. The further and the lighter a weapon swings, the more. Stabs, whole turns and what already falls within 60 ms stay as they are. Whoever changes these measures BLADE_WAYS again (rules/features/blade-way.ts). */
 const SNAPS: { readonly [W in WeaponName]?: readonly number[] } = {
   thorn_sword: [0.2, 0.2], moonsliver: [0, 0.25, 0.25, 0.25], greatsword: [0.2, 0.2], frostfang: [0.3, 0.3, 0.27], harvest_sickle: [0.2, 0.25, 0.25], bellringer: [0.2, 0.2, 0.15],
-  cloud_staff: [0.2, 0.15], acorn_shield: BASH.before ? [0.12, 0.12] : [], silver_shield: [0, 0, 0, 0, 0, 0, 0, 0.15],
+  cloud_staff: [0.2, 0.15], silver_shield: [0, 0, 0, 0, 0, 0, 0, 0.15],
 };
 /** For how much longer each blow is drawn back, and rests before the next one, in milliseconds. The cuts above are without it, and `contact` and `time` in WEAPONS with it, so change both together. */
 const CALMER: { readonly [W in WeaponName]?: readonly (readonly [winds: number, waits: number])[] } = {
