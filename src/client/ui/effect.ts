@@ -256,6 +256,12 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'negates': return `negates the next hit on ${who}`;
   }
 }
+/** The few words for one thing in the short version of a tooltip (brief.ts), where whom and how far are left out. Null: it isn't said there. What has none is said as always. */
+export const SHORT: { readonly [K in Does['k']]?: null | ((e: Effect) => string) } = {
+  target: null, area: null, no_special: null, grudge: null, back: null, away: null, fewer: null, refresh: null, max: null, use: null, elements: null, seeks: null, carries: null,
+  move: ({ does }) => (does.k === 'move' && does.behind ? 'moves you behind the enemy' : 'moves you ahead'), stun: () => 'Stuns', push: () => 'pushes them away', pull: () => 'pulls enemies together', fetches: () => 'pulls them back to you', toss: () => 'throws them behind you',
+  spins: () => 'spins', heal: ({ does, to }) => `heals ${to === undefined ? 'you' : WHOS[to as keyof typeof WHOS] ?? ''}${does.k === 'heal' && does.much !== undefined ? ` for ${n(round(does.much))}` : ''}`, negates: () => 'blocks the next hit', gain: ({ does, when }) => (does.k === 'gain' ? `${n(round(does.much))} Energy${when === 'hit' ? ' per hit' : ''}` : ''),
+};
 /** "Hit 2 to 4", or "Hit 1, Finisher", as the strip above calls them. */
 function hitsOf({ hits, last }: { readonly hits: readonly number[]; readonly last?: true }): string {
   const own = last ? hits.slice(0, -1) : hits, all = own.length > 2 && own.every((h, i) => !i || h === own[i - 1]! + 1) ? `${own[0]} to ${own.at(-1)}` : own.join(', ');

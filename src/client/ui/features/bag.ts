@@ -72,6 +72,7 @@ import { statsFor } from '../stats';
 import { cardOf, changeButton, changePage, gearTop, type CardDeed } from '../gear-top';
 import { rareMark, rareSwitch } from '../rare-look';
 import { kindLine, Tip, tipBody } from '../tip';
+import { onWhole } from '../brief';
 import { onExplain, withWords } from '../words';
 import { showing } from '../showing';
 import { isVictory } from '../victory';
@@ -399,6 +400,7 @@ export const bag: StartScreen = app => {
     : slot && hotbar.childElementCount ? { text: Number(slot) === FRESH ? 'Put in your bag' : 'Remove from hotbar', key: 'Z', run: () => remove(Number(slot)) } : null);
   if (tip) tip.quiet = on => on.closest('.gear-top .pockets') !== null;
   onExplain(() => { if (open && (shown || onTop())) draw(); });
+  onWhole(() => { if (open && onTop()) draw(); });
   /** Shows for a moment what you just took in hand, only the very first time you do, also after the page was loaded again. */
   const peeked = new Set<ItemId>(kept.read<ItemId[]>('peeked') ?? []);
   const peek = () => { const item = inSlot(hand); if (!item || turning || peeked.has(item)) return; if (!open && hand !== null && !busy()) { peeked.add(item); kept.write('peeked', [...peeked]); tip?.peek(hotbar.querySelector(`[data-slot="${hand}"]`), inFight() ? TIP_IN_FIGHT_MS : TIP_MS); } };

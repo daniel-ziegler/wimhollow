@@ -16,7 +16,7 @@ import './moments.css';
 export interface Moment {
   title: string;
   /** Each with its picture as HTML. */
-  rows?: readonly { picture: string; name: string; text?: string }[];
+  rows?: readonly { picture: string; name?: string; text?: string; /** What gets better, and what it is then: a line for each. */ gains?: readonly { name: string; value: string }[] }[];
   /** Below the rows. */
   after?: string;
   /** Less than a card: one line without a heading, with only the pictures of its rows. */
@@ -48,7 +48,8 @@ function draw({ title, rows = [], after, quiet }: Moment): HTMLElement {
     const list = document.createElement('ul');
     for (const row of rows) {
       const li = document.createElement('li'), words = document.createElement('span');
-      li.innerHTML = row.picture; words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      li.innerHTML = row.picture; if (row.name) words.append(line('b', row.name)); if (row.text) words.append(line('small', row.text));
+      for (const { name, value } of row.gains ?? []) { const gain = line('small', `${name} `); gain.className = 'gain'; gain.append(line('b', value)); words.append(gain); }
       li.append(words); list.append(li);
     }
     card.append(list);

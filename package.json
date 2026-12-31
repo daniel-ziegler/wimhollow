@@ -44,6 +44,7 @@
     "balance:wartlock": "node scripts/balance/run.mjs --wartlock",
     "balance:strongholds": "node scripts/balance/run.mjs --strongholds",
     "balance:isles": "node scripts/balance/run.mjs --isles",
+    "balance:places": "node scripts/balance/run.mjs --places",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
     "balance:stuns": "node scripts/balance/run.mjs --stuns",

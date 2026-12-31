@@ -3,7 +3,7 @@ import { ITEMS, type ItemId } from '../../rules/items';
 import { changePage, gearTop } from './gear-top-on';
 import { picture } from './pictures';
 import { rareMark } from './rare-look';
-import { kindHtml, nowText, tipBody } from './tip';
+import { bodyNow, kindHtml, nowText } from './tip';
 import { withWords } from './words';
 import { menus } from './menus-on';
 import './gear-top.css';
@@ -13,6 +13,6 @@ export const changeButton = () => (gearTop.offered && !(menus.joined && gearTop.
 
 /** What the card's button does. key: the key that does it too. then: what else comes of it. */
 export interface CardDeed { text: string; key?: string; then?: string; /** It can't be done now, and `then` says why. */ off?: true; run(): void }
-export const cardOf = (item: ItemId, deed: CardDeed | null) => `<header><i${rareMark(item)}>${picture(item)}</i><div><h2>${ITEMS[item].name}</h2><p>${kindHtml(item)}</p></div></header>
-  <div class="says tip-text">${withWords(`${tipBody(item, false)}${nowText(item)}`)}</div>
-  ${deed ? `<footer><button type="button" class="do" data-at="deed" data-deed ${deed.off ? 'disabled' : ''}>${deed.key ? `<kbd>${deed.key}</kbd>` : ''}${deed.text}</button>${deed.then ? `<p>${deed.then}</p>` : ''}</footer>` : ''}`;
+export const cardOf = (item: ItemId, deed: CardDeed | null) => { const { html, short, line } = bodyNow(item, false, nowText(item)), said = withWords(html); return `<header><i${rareMark(item)}>${picture(item)}</i><div><h2>${ITEMS[item].name}</h2><p>${kindHtml(item)}</p></div></header>
+  <div class="says tip-text">${short ? said.replace(/<p class="words">[\s\S]*?<\/p>$/, '') : said}${line}</div>
+  ${deed ? `<footer><button type="button" class="do" data-at="deed" data-deed ${deed.off ? 'disabled' : ''}>${deed.key ? `<kbd>${deed.key}</kbd>` : ''}${deed.text}</button>${deed.then ? `<p>${deed.then}</p>` : ''}</footer>` : ''}`; };
