@@ -60,6 +60,8 @@ export interface Grand {
   readonly room: number; readonly tall: number;
   /** How often it comes compared with the others of its layer, and which layer that is. */
   readonly often: number; readonly layer: 0 | 1 | 2;
+  /** The sheet it is painted on, where that isn't its area's. */
+  readonly sheet?: 'blooms';
 }
 const all = (area: AreaId, layer: Grand['layer'], list: readonly (readonly [key: string, foot: number, room: number, tall: number, often?: number])[]): Grand[] => list.map(([key, foot, room, tall, often = 1]) => ({ key, area, foot, room, tall, often, layer }));
 export const GRANDS: readonly Grand[] = [
@@ -80,8 +82,9 @@ export const GRANDS: readonly Grand[] = [
   ...[1, 2, 3, 4].map((n): Grand => ({ key: `step${n}`, area: 'brook', foot: 0, room: 0.6, tall: 0.2, often: 1, layer: 0 })),
   // The high ones, which a canoe fits under.
   ...[3, 4, 5, 6].map((n): Grand => ({ key: `brook-bridge${n}`, area: 'brook', foot: 0, room: 6.8, tall: 3, often: 1, layer: 0 })),
+  // The wide flowers and their small groups, which blooms.ts puts in place of the tall ones. Layer 0, so that no older land gets any.
+  ...all('flowers', 0, [['bloom-pink1', 1.95, 2.3, 3.1], ['bloom-white1', 1.7, 2, 2.8], ['bloom-gold1', 1.6, 1.9, 2.7], ['bloom-pink2', 0.4, 1.3, 2.4], ['bloom-pink3', 0.36, 0.85, 1.8], ['bloom-white2', 0.4, 1.3, 2.4], ['bloom-gold2', 0.4, 1.25, 2.3], ['bloom-gold3', 0.36, 0.7, 1.8], ['bloom-blue2', 0.4, 1.15, 2.2]]).map((g): Grand => ({ ...g, sheet: 'blooms' })),
 ];
-for (const [area, keys] of Object.entries({ mounds: 'pink1 pink2 blue1 blue2 white1 white2 coral1 coral2', hanging: 'heart1 heart2 blue1 blue2 bell1 bell2 lamp1 lamp2', spires: 'rose1 rose2 blue1 blue2 cream1 cream2 plum1 white2', queens: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens2: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens3: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens4: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens5: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens6: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens7: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens8: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens9: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2', queens10: 'pink1 pink2 pink3 white1 white2 gold1 gold2 gold3 blue2' })) for (const key of keys.split(' ')) (GRANDS as Grand[]).push({ key, area: area as AreaId, foot: 0, room: 2, tall: 4, often: 1, layer: 0 });
 /** People walk on these, over the water. */
 export const isDeck = (key: string) => key.startsWith('brook-bridge') || key.startsWith('step');
 /** For each area, how far apart the things of layer 1 and 2 are, at the least, and how much of the ground they leave open, from 0 to 1. */
