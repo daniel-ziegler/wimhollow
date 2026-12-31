@@ -1,0 +1,65 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+E interacts, WASD walks, click punches, I inventory, M map, P crafting. Have 4 branches and 3 stones. Need a workbench for crafting. Current goal: solve the puzzle down the path.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 26 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: I can choose how my character looks.
+   You did: wait 300
+Turn 8. You thought: Oh, the little hood with ears is adorable. I'll try that with a green cloak and a yellow scarf, then head out.
+   You did: click 1184 285; click 1098 358; click 967 593; click 759 437; wait 1000; click 1100 695; wait 4000
+   Words that came up and went away again meanwhile: "HoodLittle ears" "CloakFern" "ScarfSunflower"
+Turn 9. You thought: Is that a purple hedgehog? I'm going to say hello and see if I can pick up some sticks along the way.
+   You did: walk 805 425; wait 1000; press e; walk 910 337; wait 2000; press e; wait 2000; walk 1010 345; press e; wait 1500
+   Words that came up and went away again meanwhile: "ETake" "Branch" "EPet"
+Turn 10. You thought: I can pet the hedgehog! Now I wonder if those sticks and stones are for crafting tools.
+   You did: walk 700 363; press e; walk 790 450; press e; walk 990 406; press e; walk 1127 503; press e; press i; wait 1500
+   Words that came up and went away again meanwhile: "ETake" "Branch"
+Turn 11. You thought: Three sticks and three stones, but no obvious crafting button. What's that little red book, and what's the glowing spot south of me on the map?
+   You did: press i; press p; wait 2000; press p; walk 175 557; press e; walk 485 665; hold s 3000; press m; wait 1500
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tool" "You have 0" "Place it, then craft your recipes there" "What you need" "Branch" "Forest, workbench"
+Turn 12. You thought: That glowing purple slab beside the path must be the puzzle. I'll go see what the little spirit is pointing at.
+   You did: press m; walk 896 420; press e; wait 3000; press e; wait 2500
+Turn 13. You thought: That stone tablet in the ruins looks like it has instructions on it. I'll read it before messing with the glowing spiral.
+   You did: walk 692 556; press e; wait 4000; walk 623 253; press e; wait 4000
+   Words that came up and went away again meanwhile: "ERead" "Read"
+
+It is your turn now.
