@@ -1,7 +1,7 @@
 // The Knightshift: a ghost who still keeps watch over a city that is gone, tall and calm, with one straight sword. A duel in three stages, with two false deaths in it.
 // 1: one sword and a lantern. 2: his hat comes off, and he has two swords. 3: midnight, with a clock of twelve blades behind him.
 // Between two stages he kneels, and two watchmen guard him while his health comes back: the sooner they fall, the less he gets.
-// Only in the combat lab (/?test=feel): no land has a place for him, and he drops nothing yet.
+// He waits behind the storm doors at the end of the Night Watch (features/late.ts), and in the combat lab (/?test=knightshift).
 import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';

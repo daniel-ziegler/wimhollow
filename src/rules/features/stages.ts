@@ -172,8 +172,6 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
   { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
-  { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift. For four, after the Tollstorm', camp: 'barracks', at: atCampOf('barracks') },
-  { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Snufferer. For four, after the Tollstorm', camp: 'larder', at: atCampOf('larder') },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
 
   {
@@ -208,7 +206,9 @@ export const STAGES: readonly Stage[] = [
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
   // After the story. At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
-  { id: 'knightshift', part: 'After the story', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), level: 10, late: 'open' },
+  { id: 'camp-barracks', part: 'After the story', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, late: 'open' },
+  { id: 'knightshift', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
+  { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Snufferer, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
   { id: 'snufferer', name: 'The Snufferer', about: 'It hides where the lamps went, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
   { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
 ];
@@ -260,7 +260,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
   // The very beginning is the game as it is.
   if (!stage || stage === STAGES[0]) return;
   // Before the last blow they have what they came with.
-  const all = upTo(stage.falls ? STAGES[STAGES.indexOf(stage) - 1]!.id : id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1'];
+  const all = upTo(stage.falls ? STAGES[STAGES.indexOf(stage) - 1]!.id : id), { land } = adventure, key = adventure.key(player), won = (boss: Win) => all.beaten.includes(boss), shrines = ['forest1', 'forest2', 'hollow1', 'forest3', 'hollow2', 'mountain3', 'hollow3', 'mountain1', 'mountain2'];
   adventure.remember(`levels:xp:${key}`, xpUpTo(all.level) + all.xp);
   adventure.remember(`levels:shrines:${key}`, shrines.slice(0, all.level - 1));
   noFirstBench(adventure, player);

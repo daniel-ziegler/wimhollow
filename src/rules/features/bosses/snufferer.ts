@@ -2,7 +2,7 @@
 // 1: hunched under its folded wings, which look like a cloak. 2: the wings open. 3: its five lanterns burst, and it burns. Its ribs and its five lanterns are the same all along.
 // Small moths carry lamps to it. A beaten one leaves its lamp on the ground, and when the Snufferer puts out all light, only whoever stands at such a lamp is safe.
 // Between two stages it lies there and small moths feed it their light: the sooner they fall, the less health it gets back.
-// Only in the combat lab (/?test=feel): no land has a place for it, and it drops nothing yet.
+// It waits behind the storm doors at the end of the lamp camp (features/late.ts), and in the combat lab (/?test=snufferer).
 import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
