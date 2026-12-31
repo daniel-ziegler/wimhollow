@@ -169,7 +169,7 @@ export const LANDS = {
   'divided-9': () => withWiderField(dividedWhole()),
   /** The Giant Flowers are wide ones that lie low, with small groups between them. See blooms.ts. */
   'divided-10': () => withBlooms(withWiderField(dividedWhole())),
-  /** The Mushroom Hollow without the spots of Meadow in the middle of it. See whole-hollow.ts. */
+  /** The Mushroom Hollow without the spots of Meadow in the middle of it, and without a stub of an older path. See whole-hollow.ts. */
   'divided-11': () => withWholeHollow(withBlooms(withWiderField(dividedWhole()))),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,
