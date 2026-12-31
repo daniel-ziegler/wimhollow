@@ -1,3 +1,4 @@
+import { pairsOf } from './double-doors';
 import { solidsOf } from './big-trunks';
 import { bridgeSides, isOnBridge, nearestOnRail, type Rail } from './brook';
 import { rockBesideStairs } from './divided-land';
@@ -468,7 +469,8 @@ export class Land {
     }
     // An open door leads you through its middle, because the keys walk at a slant to the walls.
     const door = this.doorwayAt(x, z);
-    if (door) {
+    // Both halves of a double door are one wide way, so nobody is led to the middle of one.
+    if (door && !(door.kind === 'door' && pairsOf(this.ofKind('door')).get(door.id)?.door.state.open)) {
       const alongZ = Number(door.state.turn) % 2 === 1, pull = (at: number, middle: number) => at + Math.max(-GUIDE, Math.min(GUIDE, middle - at));
       if (Math.abs(alongZ ? move.dx : move.dz) > length * 0.3) { if (alongZ) z = pull(z, door.z); else x = pull(x, door.x); }
     }

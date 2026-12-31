@@ -3,6 +3,7 @@ import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
 import { hasBuilt } from './guide';
+import { pairsOf } from '../double-doors';
 import { finishFor, finishOf, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
@@ -28,11 +29,14 @@ export const STONE_SHAPES = 4;
 
 const tell = (adventure: Adventure, news: BuildingNews) => adventure.news('building', { ...news });
 
+/** A door with the other half of a double door. */
+const bothOf = (adventure: Adventure, door: Thing) => { const pair = door.kind === 'door' ? pairsOf(adventure.thingsOf('door')).get(door.id) : undefined; return pair ? [door, pair.door] : [door]; };
+
 function swing(adventure: Adventure, _player: Player, door: Thing) {
   const waiting = closing.get(adventure) ?? new Map<number, number>();
   closing.set(adventure, waiting);
-  if (!door.state.open) adventure.change(door, { open: true });
-  else if (doorwayClear(door, adventure.players.values())) adventure.change(door, { open: false });
+  const both = bothOf(adventure, door), open = !door.state.open;
+  if (open || both.every(d => doorwayClear(d, adventure.players.values()))) { for (const d of both) if (d.state.open !== open) adventure.change(d, { open }); }
   else waiting.set(door.id, adventure.now + PATIENCE_MS); // shuts behind them
 }
 
@@ -55,7 +59,9 @@ export const building: Feature = {
       const old = plan.instead;
       if (old && build === 'roof') for (const tile of turnsWith(adventure.thingsOf('roof'), old)) if (tile !== old) adventure.change(tile, { turn: plan.turn ?? 0, gable: finish.gable === true });
       if (old) adventure.remove(old);
-      adventure.add(build, plan.x, plan.z, { ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      const made = adventure.add(build, plan.x, plan.z, { ...(finish.style && { style: finish.style }), ...(finish.pane && { pane: true }), ...(finish.up && { up: true }), ...(finish.gable && { gable: true }), ...(plan.turn === undefined ? {} : { turn: plan.turn, ...(plan.form && { form: plan.form }), ...(build === 'stone_wall' && { shape: Math.floor(adventure.random() * STONE_SHAPES) }) }) });
+      // The second half of a double door joins the first as that is.
+      if (build === 'door') { const [, other] = bothOf(adventure, made); if (other?.state.open) adventure.change(made, { open: true }); }
       adventure.give(player, gives);
       hasPlaced(adventure, player, isStone(build) ? 'stone_wall' : 'builders_wand');
       if (!isStone(build)) hasBuilt(adventure, player);
@@ -74,8 +80,9 @@ export const building: Feature = {
     if (!waiting?.size) return;
     for (const [id, until] of waiting) {
       const door = adventure.things.get(id);
-      if (door?.state.open && adventure.now < until && !doorwayClear(door, adventure.players.values())) continue;
-      if (door?.state.open && adventure.now < until) adventure.change(door, { open: false });
+      const both = door?.state.open && adventure.now < until ? bothOf(adventure, door) : [];
+      if (!both.every(d => doorwayClear(d, adventure.players.values()))) continue;
+      for (const d of both) if (d.state.open) adventure.change(d, { open: false });
       waiting.delete(id);
     }
   },

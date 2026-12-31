@@ -14,6 +14,7 @@ import { ThroughWalls } from './through-walls';
 import { groundAt, heightAt } from './mountain/ground';
 import { baseOf } from './decks';
 import { styleOf } from '../../rules/house';
+import { pairsOf } from '../../rules/double-doors';
 import { Roofs, roofWord, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
 import type { Rattle } from './rattle';
@@ -142,6 +143,7 @@ export class ThingsView {
     const { roofs } = this, away = new Set(roofsAway.map(t => t.id));
     const corners = new Map<string, WallEnd[]>();
     for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = spot(at.x, at.z), end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
+    const pairs = pairsOf(all.filter(t => t.kind === 'door'));
     // Floors end at slanting and curved walls, and go on up to them.
     const parted = new Set<string>(), curved = new Set<string>();
     for (const piece of floorParts(all)) {
@@ -162,10 +164,10 @@ export class ThingsView {
         if (!list) lists.set(key, list = { places: [], ids: [] });
         list.places.push(place); list.ids.push(id);
       };
-      const isLow = low.ids.has(id);
-      add(isLow ? `low${word}` : word);
+      const isLow = low.ids.has(id), pair = pairs.get(id), halved = (shape: string) => (pair ? shape.replace('~', `${pair.end ? 'R' : 'L'}~`) : shape);
+      add(halved(isLow ? `low${word}` : word));
       // A post stays whole where a whole wall ends at it, and the beam over a door goes with the rest of it.
-      for (const { look: shape } of also?.(thing, beside) ?? []) if (!isLow) add(shape); else if (shape.startsWith('post')) add(beside(Number(shape[5]) as 0 | 1).some(w => !low.ids.has(w.id)) ? shape : `low${shape}`);
+      for (const { look: shape } of also?.(thing, beside) ?? []) if (!isLow) add(halved(shape)); else if (shape.startsWith('post')) add(beside(Number(shape[5]) as 0 | 1).some(w => !low.ids.has(w.id)) ? shape : `low${shape}`);
     }
     for (const key of this.lists.keys()) if (!lists.has(key) && !this.waits.delete(key)) this.place(key);
     this.changed = new Set([...lists].filter(([key, list]) => { const was = this.lists.get(key); return !was || !isSame(was, list); }).map(([key]) => key));
