@@ -210,7 +210,7 @@ function pilesAt(game: Game, placeId: CairnPlace): Scene {
       group.visible = thing !== undefined && (!made || !near || near(thing.x, thing.z, WIDE));
       if (rise) {
         const me = game.me?.shown;
-        rise.frame(now, thing?.state ?? null, thing !== undefined && !!me && Math.hypot(me.x - thing.x, me.z - thing.z) < GO);
+        rise.frame(now, thing?.state ?? null, thing !== undefined && !!me && Math.hypot(me.x - thing.x, me.z - thing.z) < GO, me);
         // What is under the ground would still throw a shadow on it.
         group.visible &&= rise.body.visible && rise.high > -0.42;
         rise.all.visible = near?.(old!.x, old!.z, WIDE) ?? true;

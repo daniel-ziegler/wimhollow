@@ -27,7 +27,7 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
   sign.add(solid.group, tells.group, mark.group, light.group);
   all.add(body, sign, ...earth.map(e => e.group));
   /** Whether it was out of the ground when you last looked, and since when it moves, if you saw that. */
-  let stood: boolean | null = null, movesAt: number | null = null, hid = false, showsAt = -1e9, told = 0, toldAt = 0;
+  let stood: boolean | null = null, movesAt: number | null = null, hid = false, showsAt = -1e9, told = 0, toldAt = 0, floats = 0;
   return {
     all, body,
     /** How high its top is over the ground around it, below 0 while it is in there. */
@@ -36,8 +36,8 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
     moves: (now: number) => movesAt !== null && now - movesAt < RISES.waits + RISES.takes + 900,
     welcome() { stood = movesAt = null; hid = false; showsAt = -1e9; },
     gone() { DISCS.delete(top); },
-    /** Call it for every picture, also while nobody is near, so that nothing is played late. state: of its thing, or null while there is none. close: the view is at it. */
-    frame(now: number, state: ThingState | null, close: boolean) {
+    /** Call it for every picture, also while nobody is near, so that nothing is played late. state: of its thing, or null while there is none. close: the view is at it. me: where you stand. */
+    frame(now: number, state: ThingState | null, close: boolean, me?: { x: number; z: number }) {
       const there = state !== null, up = there && isUp(state), gone = state?.gone === true, waits = state?.waits === true;
       if (stood !== null && stood !== up) movesAt = now;
       stood = up;
@@ -60,7 +60,12 @@ export function rises({ x, z, wide, deep }: Pick<Old, 'x' | 'z' | 'wide' | 'deep
         const leaves = up && ms < 900 ? ms / 900 : 0, comes = up ? 1 : clamp((ms - 1800) / 700);
         mark.group.visible = sleeps;
         // The words come out of the stone while the view is close, and go back into it.
-        told = clamp(told + (close && up ? 1 : -1) * Math.min(100, now - toldAt) / 450); toldAt = now;
+        const passed = Math.min(100, now - toldAt); toldAt = now;
+        told = clamp(told + (close && up ? 1 : -1) * passed / 450);
+        // Whoever touched the sign still stands right in front of it, over its words. It floats up until they step aside.
+        const inFront = me ? (me.x - at.x) * Math.sin(FACING_YOU) + (me.z - at.z) * Math.cos(FACING_YOU) : 0, beside = me ? Math.abs((me.x - at.x) * Math.cos(FACING_YOU) - (me.z - at.z) * Math.sin(FACING_YOU)) : 0;
+        floats = clamp(floats + (told > 0 && close && up && ms > moves.waits + moves.takes && inFront > -0.2 && inFront < 2.2 && beside < 1.4 ? 1 : -1) * passed / 700);
+        if (floats) sign.position.y += (1.15 + Math.sin(now / 620) * 0.05) * floats * floats * (3 - 2 * floats);
         tells.group.visible = told > 0; tells.group.position.set(0, 0.05, 0.05).applyAxisAngle(UP, FACING_YOU).multiplyScalar(told - 1);
         light.place(sleeps || leaves ? [spot(at.x, 1.3 + Math.sin(now / 620) * 0.06 + leaves * leaves * 2.2, at.z, now / 1400 + leaves * 9, (0.94 + 0.08 * Math.sin(now / 310)) * (1 - leaves) * comes + 0.001)] : []);
       }

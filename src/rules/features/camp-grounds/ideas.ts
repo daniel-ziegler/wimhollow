@@ -49,6 +49,7 @@ export const well: Camp = {
   idea: 'Hold the ring, and keep every enemy out of it.',
   name: 'The Sunken Chest', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'struggle',
   line: 'Imps have found something heavy at the bottom of the lake, and nearly have it up. Send them away and wind it up yourselves: it rises as long as one of you stands in the ring and no enemy does. More of them come over the three bridges, from another side each time. Decide who holds the ring and who meets them on the planks.',
+  xp: 450,
   gives: { golden_acorn: 5, blue_silk: 4, pale_silk: 3 }, rare: true,
   build(s: OnStage) {
     s.put('hoist', -1.9, 0.5, FRONT); s.put('windring', 0, 0, FRONT);

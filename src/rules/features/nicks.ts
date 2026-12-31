@@ -7,8 +7,9 @@ import { canBeHurt, foughtAt, impsIn, nickPlayer } from './combat';
 import type { Feature } from './feature';
 import type { Imp, ImpState } from './imps';
 import { kindOf } from './kinds';
-import { breathes, isFinal, NICKS, nickOf } from './kinds/dread';
+import { breathes, isFinal, isLower, NICKS, nickOf } from './kinds/dread';
 import { harderBy } from './kinds/harder';
+import { isFrom } from './kinds/ranks';
 import { tempoOf } from './kinds/tells';
 
 /** in: it reaches them after so many milliseconds. shot: it flies there, after `draws`. */
@@ -35,7 +36,7 @@ export const nicks: Feature = {
     const { now, players, land } = adventure, tell = (news: NickNews) => adventure.news('nicks', news);
     for (const imp of impsIn(adventure).values()) {
       const nick = nickOf(imp.kind, imp.rank);
-      if (!nick || imp.target === null || imp.state === 'dead' || imp.rests) continue;
+      if (!nick || imp.mild || imp.target === null || imp.state === 'dead' || imp.rests || (!isFrom('elite', imp.rank) && !isLower(land.map, imp))) continue;
       let mind = minds.get(imp);
       if (!mind) minds.set(imp, mind = { next: now + nick.every * (0.5 + adventure.random()), lands: 0, who: 0, shot: false, last: 0 });
       if (mind.lands) {
