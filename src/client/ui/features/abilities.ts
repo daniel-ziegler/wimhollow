@@ -194,7 +194,7 @@ export const abilities: StartScreen = app => {
   const has = (slot: PressSlot) => slots[slot].item !== null;
 
   return {
-    welcome() { waits.clear(); shift = surges = 0; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
+    welcome() { waits.clear(); shift = surges = 0; had = null; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
         // With the newer kind of gear a main hand is a second button only once it has a right click.
