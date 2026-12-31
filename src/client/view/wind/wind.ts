@@ -2,7 +2,7 @@
 // A trail isn't laid over the swing as a finished shape. It remembers where the blade really was and when, and leaves the air there: it stays in its place when whoever swung walks on, drifts a little further and breaks up by itself.
 import * as THREE from 'three';
 import type { Game } from '../../game';
-import { clamp, mix } from '../../../rules/numbers';
+import { braked, clamp, mix } from '../../../rules/numbers';
 import type { Bits } from '../features/bits';
 import { aboveYou } from '../mountain/ground';
 import { hush, isQuiet, share } from '../../others';
@@ -66,14 +66,16 @@ export interface Blade {
   /** The blade lets go of all of its wind, which flies on by itself from then on. */ flies?: Flight | null;
 }
 /** The slash that leaves the blade and flies on (the right click of the Silver Sword). at: when it lets go, on the clock of `now`. dir: which way it flies, far: how many tiles, and speed: in tiles a second. thick: how much wider than another trail. */
-export interface Flight { at: number; dir: number; far: number; speed: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
+export interface Flight { at: number; dir: number; far: number; speed: number; /** The air slows it down on its way, as hard as this (`braked`). `speed` is then its average. */ brakes?: number; thick: number; /** Its air is made of light, and as bright at night as by day. */ shines?: boolean; /** How much its element leaves on its way, 1 for as much as the slash of the Silver Sword. */ loses?: number; /** What it is made of, if not only of air, and what else it carries. */ element?: Element | null; also?: readonly Element[];
   /** It opens into a front on its way, instead of keeping the form of the swing. */ opens?: Opens }
 /** How a swing goes over into a front that widens. Whatever the blade drew from one side to the other lies on the front in the same order, so its streaks run the way of the swing. x, z: from where. wide: how far it reaches to each side after so many tiles. hangs: how far its sides hang back, for each tile of that. deep: how thick its middle is, and high: how high its back stands. flows: how fast its streaks go on along the swing. All in tiles. */
 export interface Opens { x: number; z: number; wide(on: number): number; hangs: number; deep: number; high: number; flows: number }
 /** A part of that slash: its front edge, how far in its body reaches, and how far along it is, in tiles. */
 export interface FlyingRow { edge: THREE.Vector3; inner: THREE.Vector3; gone: number }
 /** From which part of its way on a slash that flies fades, and how long it still moves after its way is over, slower and slower, in milliseconds. */
-const FADES = 0.5, DRIFTS = 170, OPEN_FADES = 0.8;
+const FADES = 0.5, DRIFTS = 170, OPEN_FADES = 0.8, BRAKED_FADES = 0.4;
+/** How soon the parts that leave last are up with the others, in milliseconds. */
+const CATCHES = 70;
 /** Which part of a swing goes into a front that opens, to each side of its way, in radians, and after how many tiles it is one. */
 const TAKES = 1.45, OPENS = 1.1;
 /** How much of its height it loses where it would be seen from its edge, and how high its lowest part is, in tiles. */
@@ -81,7 +83,14 @@ const LIES = 0.8, LOW = 0.1;
 /** From anywhere to the camera, along the ground. */
 const TO_CAMERA = { x: Math.sin(0.733), z: Math.cos(0.733) };
 /** How far it has come so long after it left, in tiles. */
-function flown({ far, speed }: Flight, ms: number) { const goes = far / speed * 1000, late = clamp((ms - goes) / DRIFTS); return Math.min(goes, Math.max(0, ms)) / 1000 * speed + DRIFTS / 1000 * speed * 0.4 * late * (2 - late); }
+function flown({ far, speed, brakes = 0 }: Flight, ms: number) {
+  const goes = far / speed * 1000, late = clamp((ms - goes) / DRIFTS), ends = brakes ? speed * brakes / (Math.exp(brakes) - 1) : speed;
+  return far * braked(clamp(ms / goes), brakes) + DRIFTS / 1000 * ends * 0.4 * late * (2 - late);
+}
+/** How far a part of it has come that left the blade so many milliseconds after the first. A slash that is braked is so fast at first that its last parts would stay far behind, so they catch up. */
+function come(flight: Flight, ms: number, after: number) { const behind = flown(flight, after); return flown(flight, ms) - (flight.brakes ? behind * Math.exp(-Math.max(0, ms - after) / CATCHES) : behind); }
+/** How fast a slash still is that the air brakes, from 1 as it leaves to nearly 0. */
+export const rush = ({ far, speed, brakes = 0 }: Flight, ms: number) => Math.exp(-brakes * clamp(ms / (far / speed * 1000)));
 export interface SweepOf { x: number; z: number; /** Above the ground. */ y: number; dir: number; arc: number; far: number; deep?: number; ms?: number; back?: boolean; tint: Tint; hard?: number }
 /** A ring from here, which is `far` tiles wide at the moment `ends`. early: how much faster it is at first. */
 export interface RingOf { x: number; z: number; far: number; at: number; ends: number; early?: number; from?: number; tint: Tint; strong?: number }
@@ -221,7 +230,7 @@ export class Wind {
     const look = t.look as 'brush' | 'shimmer' | 'gust', l = WIND_LOOKS[look], { spots, tint } = t, name = look === 'gust' ? 'ground' : look, strip = this.strips[name], stays = l.stays;
     const rows: { edge: THREE.Vector3; ridge: THREE.Vector3; inner: THREE.Vector3; out: THREE.Vector3; looks: number; gone: number; age: number; strong: number; body: number; joins: boolean }[] = [];
     // Each part of a slash that flies leaves the blade as soon as it is there, so it stays one with the blade until the swing is over. It goes all at once, and not from its first end on.
-    const { flies } = t, fades = flies?.opens ? OPEN_FADES : FADES, since = flies ? now - flies.at : 0, goes = flies ? flies.far / flies.speed * 1000 : 0, over = flies ? clamp((since - goes * fades) / (goes * (1 - fades) + DRIFTS)) : 0;
+    const { flies } = t, fades = flies?.brakes ? BRAKED_FADES : flies?.opens ? OPEN_FADES : FADES, since = flies ? now - flies.at : 0, goes = flies ? flies.far / flies.speed * 1000 : 0, over = flies ? clamp((since - goes * fades) / (goes * (1 - fades) + DRIFTS)) : 0;
     if (flies && over >= 1) return;
     // Flying to the left or down in the picture, it would be seen from its edge, as a thin line. So it lies down there as it leaves.
     const lies = flies ? LIES * clamp(1.4 * (Math.cos(flies.dir) * TO_CAMERA.x - Math.sin(flies.dir) * TO_CAMERA.z)) : 0;
@@ -240,13 +249,13 @@ export class Wind {
       // Pointed where it begins, and thin right behind the blade once that has stopped.
       const starts = smooth(clamp((gone - begin.gone) / 0.7)), wide = l.wide * (flies?.thick ?? 1) * (0.25 + 0.75 * starts) * (look === 'gust' ? 1 : 0.4 + 0.6 * smooth(clamp(age * 5))) * (0.2 + 0.8 * smooth(spot.fast ?? 1)), drift = l.drift * age * 0.3, body = clamp(starts * 1.4) * (t.over ? 0.55 + 0.45 * clamp((end.gone - gone) / 0.5) : 1);
       a.copy(tip); b.copy(inner);
-      if (flies) { const on = flown(flies, since) - flown(flies, at - flies.at), x = Math.sin(flies.dir) * on, z = Math.cos(flies.dir) * on, up = aboveYou(a.x + x, a.z + z) - aboveYou(a.x, a.z), flat = 1 - lies * smooth(clamp((now - at) / 50)); for (const p of [a, b]) p.y = LOW + (p.y - LOW) * flat; a.x += x; a.z += z; a.y += up; b.x += x; b.z += z; b.y += up; }
+      if (flies) { const on = come(flies, since, at - flies.at), x = Math.sin(flies.dir) * on, z = Math.cos(flies.dir) * on, up = aboveYou(a.x + x, a.z + z) - aboveYou(a.x, a.z), flat = 1 - lies * smooth(clamp((now - at) / 50)); for (const p of [a, b]) p.y = LOW + (p.y - LOW) * flat; a.x += x; a.z += z; a.y += up; b.x += x; b.z += z; b.y += up; }
       let part = 1;
       if (opens) {
         // What the blade drew behind whoever swings stays there and goes.
-        const on = flown(flies!, since) - flown(flies!, at - flies!.at), angle = spot.yaw! - middle, t1 = smooth(clamp(on / OPENS)), u = Math.max(-1, Math.min(1, mix(angle / TAKES, mix(-1, 1, (angle - from) / Math.max(0.5, to - from)), t1)));
+        const on = come(flies!, since, at - flies!.at), angle = spot.yaw! - middle, t1 = smooth(clamp(on / OPENS)), u = Math.max(-1, Math.min(1, mix(angle / TAKES, mix(-1, 1, (angle - from) / Math.max(0.5, to - from)), t1)));
         part = 1 - smooth(clamp(on / 0.5)) * smooth(clamp((Math.abs(angle) - TAKES) / 0.25)); if (part < 0.02) { open = false; continue; }
-        const half = opens.wide(on), full = Math.max(0, 1 - u * u) ** 0.6, far = Math.hypot(spot.tip.x - opens.x, spot.tip.z - opens.z), ahead = Math.min(far, 1.3) + on - opens.hangs * half * u * u, across = u * half, sin = Math.sin(flies!.dir), cos = Math.cos(flies!.dir), x = opens.x + sin * ahead + cos * across, z = opens.z + cos * ahead - sin * across, bends = 2 * opens.hangs * u, deep = opens.deep * (0.12 + 0.88 * full) / Math.hypot(1, bends), x2 = x - (sin + cos * bends) * deep, z2 = z - (cos - sin * bends) * deep, low = (1 - 0.5 * lies);
+        const half = opens.wide(on), full = Math.max(0, 1 - u * u) ** 0.6, far = Math.hypot(spot.tip.x - opens.x, spot.tip.z - opens.z), ahead = Math.min(far, 1.3) + on - opens.hangs * half * u * u, across = u * half, sin = Math.sin(flies!.dir), cos = Math.cos(flies!.dir), x = opens.x + sin * ahead + cos * across, z = opens.z + cos * ahead - sin * across, bends = 2 * opens.hangs * u, deep = opens.deep * (flies!.brakes ? 0.75 + 0.75 * rush(flies!, since) : 1) * (0.12 + 0.88 * full) / Math.hypot(1, bends), x2 = x - (sin + cos * bends) * deep, z2 = z - (cos - sin * bends) * deep, low = (1 - 0.5 * lies);
         a.lerp(c.set(x, aboveYou(x, z) + 0.12 + 0.3 * opens.high * full * low, z), t1); b.lerp(c.set(x2, aboveYou(x2, z2) + 0.12 + opens.high * full * low, z2), t1);
       }
       c.subVectors(a, b); c.y = 0; if (c.lengthSq() > 1e-6) c.normalize();
