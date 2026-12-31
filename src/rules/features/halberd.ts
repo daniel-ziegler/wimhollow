@@ -40,7 +40,7 @@ const hook: Ability = {
   get wait() { return HOOK_IN.wait; },
   use(adventure, player, { dir, power }, piece) {
     return special(adventure, player, dir, () => {
-      const { x, z } = player, { now, land } = adventure, { damage: usual, stagger } = WEAPONS.nightglass_halberd.special, damage = round(usual * power * might(adventure, player, piece));
+      const { x, z } = player, { now, land } = adventure, { damage: usual, stagger } = WEAPONS.nightglass_halberd.special, damage = round(usual * might(adventure, player, piece)); // The piece is already as strong as a Surge makes it. What cleave hits with is not.
       const spot = endOf(land, player, dir, HOOK_IN.ahead), body = (who: Imp | Foe) => ('kind' in who ? kindOf(who).target : who.radius);
       const placed = enemiesNear(adventure, player, HOOK_IN.reach * piece.bigger + 1).map(who => ({ who, gap: Math.hypot(who.x - x, who.z - z), off: wrap(Math.atan2(who.x - x, who.z - z) - dir) }));
       // Whoever is most in front of them, and of two as far aside the closer one. Nobody is hooked through a wall.
