@@ -33,6 +33,7 @@ import { CoastView } from '../coast/coast';
 import { seaMap } from '../coast/line';
 import { bankMap } from '../coast/bank';
 import { Drops, endingAtRims } from '../coast/drops';
+import { campLight, inItsArea } from './camp-ground';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
@@ -278,7 +279,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = wholeHollow(ontoBridges(endingAtRims(land.map.wild!)));
+    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(land.map.wild!))));
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
@@ -308,7 +309,7 @@ export class ForestView implements LandView {
     if (this.hollow) this.group.add(this.hollow.group);
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
-    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
+    this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles, campLight(land.map)), bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
     this.clippings = new Clippings(this.paint.clippings);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
@@ -492,7 +493,7 @@ export class ForestView implements LandView {
     const { map } = this.land;
     if (!map.mountain || open === this.pathed) return;
     this.pathed = open;
-    this.wild = wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!)));
+    this.wild = inItsArea(wholeHollow(ontoBridges(endingAtRims(open ? withMountainPath(map, map.wild!) : map.wild!))));
     const { data, width } = this.place.image as { data: Uint8Array; width: number }, start = this.margin * CHUNK, chunks = new Set<Chunk>();
     for (const [x, z] of mountainPath(map)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) {
       const tx = Math.floor(x) + a, tz = Math.floor(z) + b, chunk = this.chunks.get(this.key(Math.floor(tx / CHUNK), Math.floor(tz / CHUNK)));
