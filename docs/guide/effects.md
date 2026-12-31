@@ -55,7 +55,7 @@ The most common mistake, and people have said so many times: a crescent, a ball 
 - **The world answers.** Grass bends, the ground lights up, leaves fly.
 - **It is never the same picture twice**, neither from one moment to the next nor from one shot to the next.
 
-The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
+The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). The moon of the Harvest Moon Crêpes is the example for a buff (`view/harvest-moon.ts`): it was a yellow crescent beside the head, and is now a moon that rises behind the person, shines on the ground and wanes as the buff is used up, so the picture itself says how much is left. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
 
 ## How it is drawn
 
