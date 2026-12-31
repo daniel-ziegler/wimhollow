@@ -78,8 +78,8 @@ export const THINGS = {
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
   /** The old spirit on its stump, which sells the Spirit Mount and weapon maps, see features/stump-spirit.ts. */
   stump_spirit: { name: 'Burlwick', radius: 1.62, state: {} },
-  /** Yellow leaves on the ground that lead from the mushroom cook to the old spirit (rules/stump-spirit.ts). shape only changes their looks. */
-  leaf_patch: { name: 'Yellow leaves', radius: 0, state: { shape: 0, turn: 0 } },
+  /** A yellow leaf on the ground, one of those that lead from the mushroom cook to the old spirit (rules/stump-spirit.ts). shape only changes its looks. */
+  leaf_patch: { name: 'Yellow leaf', radius: 0, state: { shape: 0, turn: 0 } },
   /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */
   mapmaker: { name: 'Map board', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
