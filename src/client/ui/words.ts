@@ -123,7 +123,8 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found, told)).join('');
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
+  if (open) learned();
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = hands.touch;
-  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + (menus.small ? 'Ctrl' : 'C') + '</kbd> for all of them' : ''}.`}</p>`;
+  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + (menus.small ? 'Ctrl' : 'C') + '</kbd> for all of them' : ''}.`}</p>`;
 }

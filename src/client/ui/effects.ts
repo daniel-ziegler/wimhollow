@@ -224,8 +224,10 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
   }
   if (bends) all.push(...(binds ? [{ at, what: 'element', does: { k: 'most', state: 'its', by: bends.most ?? 0 } } satisfies Effect] : bendEffects(bends)));
   if (item === 'rainbow_ribbon') all.push({ does: { k: 'tags' } });
-  return all.map(bySpecial);
+  // What it costs you comes after everything that it does.
+  return [...all.filter(e => !isPrick(e)), ...all.filter(isPrick)].map(bySpecial);
 }
+const isPrick = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits';
 const hasSome = (change: Change) => Object.values(change).some(n => !!n);
 /** What a patch that strengthens an element does to it. Only fire can be so far, whose word is its burn. */
 /** What a Bramble Thorn costs you, whatever it points at. */
