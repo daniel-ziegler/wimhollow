@@ -7,7 +7,10 @@ import { FROM, levelAt } from '../src/rules/professions';
 import { COOK_MS, DISH_IDS, FLIP } from '../src/rules/dishes';
 import '../src/rules/features';
 import { hasRoom, setSkill, skillOf, writeBook } from '../src/rules/features/cooking';
-import { pickedBy, setLearned } from '../src/rules/features/skills';
+import { keepPicked, pickedBy, setLearned } from '../src/rules/features/skills';
+import { chestsBeside, ghostPace } from '../src/rules/features/ghost-cook';
+import { contents, putIn } from '../src/rules/features/storage';
+import { seasonsIn, spiceOn } from '../src/rules/features/seasoned';
 import { givenBack } from '../src/rules/features/given-back';
 import type { Items } from '../src/rules/items';
 import { Land } from '../src/rules/land';
@@ -129,4 +132,23 @@ it('lets people pick one knack at a big level, only once they are there, and tak
   setLearned(s.adventure, s.ada, 'gathering', FROM.gathering[3]!);
   expect([pick('tailwind'), pick('full_chain'), pick('tailwind'), s.bag()]).toEqual([['tailwind'], ['tailwind'], ['tailwind'], { glow_gem: 1 }]);
   expect([pick('hot_streak'), s.bag(), pick('marked')]).toEqual([['hot_streak'], {}, ['hot_streak']]);
+});
+
+it('lets a cook’s ghost make the last dish again out of the chest, never without everything it needs, and never loses or doubles any of it', () => {
+  const s = at(4, { heartbeet: 3, grumble_honey: 1, spirit_salt: 2 }), { adventure, ada, fire, time } = s;
+  setSkill(adventure, ada, { learned: FROM.cooking[9]!, made: [] }); keepPicked(adventure, ada, ['ghost_cook']);
+  const chest = [2.2, 2.6, 3, -2.2, -2.6, -3].flatMap(a => [0.3, 1, 1.6].map(b => adventure.spotFor('storage_chest', beside(fire(), a, b).x, beside(fire(), a, b).z))).flatMap(spot => (spot ? [adventure.add('storage_chest', spot.x, spot.z)] : [])).find(c => chestsBeside(adventure, fire()).includes(c))!;
+  for (const other of [...adventure.thingsOf('storage_chest')]) if (other !== chest) adventure.remove(other);
+  putIn(adventure, chest, 'heartbeet', 7); putIn(adventure, chest, 'grumble_honey', 1); putIn(adventure, chest, 'spirit_salt', 9);
+  const waits = (ms: number) => { for (let t = 0; t < ms; t += 1000) { time.now += 1000; adventure.step(1); } };
+  s.send('cooking', { fire: fire().id, mix: ['heartbeet', 'heartbeet', 'heartbeet'], season: ['grumble_honey'], salt: 2 }); s.done();
+  waits(3000); expect(fire().state).toMatchObject({ ghost: 'heartbeet_soup', ghostWaits: '' });
+  waits(ghostPace.every * 3);
+  // One more, and then it waits for honey instead of making a worse one.
+  expect([contents(chest), fire().state.ghostWaits]).toEqual([{ heartbeet: 4, spirit_salt: 7, heartbeet_soup: 1 }, 'grumble_honey']);
+  // What was on the dish comes out of the chest with it.
+  expect(seasonsIn(chest).heartbeet_soup).toHaveLength(1);
+  adventure.moveTo(ada, chest.x + 0.8, chest.z + 0.8); adventure.receive(ada, { t: 'ask', feature: 'storage', ask: { chest: chest.id, take: 'heartbeet_soup', count: 1 } as never });
+  expect([s.bag().heartbeet_soup, contents(chest).heartbeet_soup ?? 0, seasonsIn(chest).heartbeet_soup ?? []]).toEqual([2, 0, []]);
+  expect(spiceOn(adventure, ada, 'heartbeet_soup')).toContain('grumble_honey');
 });
