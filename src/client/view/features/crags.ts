@@ -71,6 +71,7 @@ function stoneShape(seed: number) {
 }
 const starShape = () => { const s = new THREE.Shape(Array.from({ length: 10 }, (_, i) => { const a = i / 10 * TAU, r = i % 2 ? 0.055 : 0.13; return new THREE.Vector2(Math.sin(a) * r, Math.cos(a) * r); })); return part(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false }), 0xffd85e); };
 
+interface Row { mesh: StripMesh; long: number; wide: number; /** Milliseconds. */ ends: number; began: number }
 interface Stone { /** Whether it comes out of a crack. Others break the ground by themselves. */ cracked: boolean; seats: Seats; x: number; z: number; rises: number; ends: number; hit: number; told: boolean; seed: number }
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; life: number; size: number }
 /** The most rings of a blast at once. */
@@ -93,6 +94,9 @@ function live(game: Game): Scene {
   interface Crack { line: Point[]; /** How near each point is to a place where a stone comes up, 0 to 1, and when that is. */ gapes: { much: number; at: number }[]; seats: { left: Seats; right: Seats }; /** How far along the whole crack it begins, 0 to 1, and how wide it gets. */ after: number; wide: number; from: number; lands: number; ends: number }
   let cracks: Crack[] = [], scars: { x: number; z: number; seats: Seats; at: number }[] = [];
   const HEALS = 1400;
+  /** The marks of rows of stones that a Grumpeak sends at others than the one it goes for. */
+  let rows: Row[] = [];
+  const drop = ({ mesh }: Row) => { group.remove(mesh); mesh.material.dispose(); mesh.geometry.dispose(); };
   function crack({ path, in: wait }: Extract<CragNews, { t: 'crack' }>, now: number) {
     const line = split(path), long = line.length - 1, add = (points: Point[], after: number, wide: number) => cracks.push({ line: points, gapes: points.map(([x, z]) => { let much = 0, at = 0; for (const s of after ? [] : own) { const q = 1 - smooth(clamp((Math.hypot(s.x - x, s.z - z) - 0.08) / 0.42)); if (q > much) { much = q; at = s.rises; } } return { much, at }; }), seats: { left: [], right: [] }, after, wide, from: now, lands: now + wait, ends: now + wait + (after ? 5200 : 9800) }), own = [...stones.values()].filter(s => s.rises > now && line.some(([x, z]) => Math.hypot(s.x - x, s.z - z) < 0.3));
     for (const s of own) s.cracked = true;
@@ -305,7 +309,7 @@ function live(game: Game): Scene {
 
   return {
     group, first: () => [stripMesh()],
-    welcome() { stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); jumping.clear(); numb.clear(); },
+    welcome() { rows.forEach(drop); rows = []; stones.clear(); later.length = 0; rings = []; effects?.clear(); coats.clear(); bits = []; crumbs = []; heals = []; cracks = []; scars = []; tunnels.clear(); puffing.clear(); jumping.clear(); numb.clear(); },
     news(message) {
       const m = message as CragNews, now = performance.now();
       switch (m.t) {
@@ -318,7 +322,7 @@ function live(game: Game): Scene {
           if (m.t === 'crumble') { stones.delete(m.id); if (!s.cracked) scars.push({ x: s.x, z: s.z, seats: s.seats, at: now }); sound('crumble', s); }
           break;
         }
-        case 'crack': crack(m, now); break;
+        case 'crack': crack(m, now); if (m.row) { const [way, long, wide, ends] = m.row, mesh = stripMesh(); mesh.position.set(m.path[0]!, 0, m.path[1]!); mesh.rotation.y = way; mesh.visible = true; group.add(mesh); rows.push({ mesh, long, wide, ends, began: now }); } break;
         case 'numb': if (m.left > 0) numb.set(m.who, { ends: now + m.left, next: 0, side: 1 }); else numb.delete(m.who); break;
         case 'aim': case 'blast': {
           const way: Way = Array.from({ length: m.way.length / 2 }, (_, i) => ({ x: m.way[i * 2]!, z: m.way[i * 2 + 1]! }));
@@ -329,6 +333,8 @@ function live(game: Game): Scene {
       }
     },
     frame(now, elapsedMs) {
+      // It fills as the stones come up, like the first row (grumpeakStrip).
+      rows = rows.filter(r => { const t = now - r.began; if (t > r.ends + 200) { drop(r); return false; } stretch(r.mesh, r.long, r.wide, clamp(t / r.ends), Math.min(clamp(t / 110), 1 - clamp((t - r.ends) / 200)), { look: 'crack', age: t / 1000 }); return true; });
       const seconds = Math.min(100, elapsedMs) / 1000;
       const places: THREE.Matrix4[][] = spikes.map(() => []), chunks: THREE.Matrix4[] = [], around: THREE.Matrix4[] = [], lying: THREE.Matrix4[] = [], loose: THREE.Matrix4[] = [];
       turf.begin();
