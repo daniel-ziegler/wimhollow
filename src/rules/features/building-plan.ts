@@ -11,6 +11,7 @@ import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { covers, flightAt, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
+import { fallOf, Roofs } from '../roofs';
 import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
@@ -59,6 +60,15 @@ export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x -
 export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | null {
   const plan = planOrWhy(land, people, piece, x, z, form, turn, finish);
   return typeof plan === 'function' ? null : plan;
+}
+/** What a window or a chimney goes on: the tile of roof at a spot, with how that stands and looks. Without one it has no place. A tile in another style keeps what is on it. */
+export function onRoofs(land: Land, piece: Stands, x: number, z: number, form: Form, turn: number, finish: Finish): { x: number; z: number; form: Form; turn: number; finish: Finish } | WhyNot {
+  if (piece !== 'roof') return { x, z, form, turn, finish };
+  if (!finish.cut) { const there = pieceAt(land, 'roof', placeFor(piece, x, z, form, turn)); return { x, z, form, turn, finish: there ? { ...finish, cut: finishOf(there.state).cut } : finish }; }
+  const roofs = new Roofs([...land.ofKind('roof')].filter(t => (Number(t.state.story) || 0) === land.level)), there = roofs.over(x, z, land.level);
+  if (!there) return () => 'This goes on a roof';
+  if (finish.cut === 'dormer' && fallOf(roofs, there) === null) return () => 'A window needs a slope, not the ridge or a corner';
+  return { x: there.x, z: there.z, form: formOf(there.state), turn: Number(there.state.turn) || 0, finish: { ...finishOf(there.state), cut: finish.cut } };
 }
 /** The same piece in another style, or one that may take its place: a window or door in a wall, or a raised floor for a flat one. */
 function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan | null {
