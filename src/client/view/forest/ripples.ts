@@ -9,20 +9,23 @@ export const RIPPLE_SECONDS = 1.7;
 export const IN_WATER = 0.25;
 const EVERY = 0.9; // tiles walked for each ring
 const RESTING = 1.3; // seconds between rings around someone who stands in the water
+const SAME = 0.75; // tiles between two blows on the same spot
 const RIDING = 7; // tiles a second from which nobody walks any more: they sit in a canoe, which has a wake of its own
 
 interface Walker extends Spot { walked: number; rested: number }
 
 export class Ripples {
-  private readonly rings: { x: number; z: number; age: number }[] = [];
+  private readonly rings: { x: number; z: number; age: number; struck?: boolean }[] = [];
   private walkers: Walker[] = [];
 
   constructor(private readonly inWater: (x: number, z: number) => boolean) {}
 
-  /** Something strikes the water here. */
+  /** Something strikes the water here. One blow after the other on about the same spot shares one middle, so that their rings run out inside each other instead of crossing. */
   strike(x: number, z: number) {
+    const last = this.rings.findLast(r => r.struck && Math.hypot(r.x - x, r.z - z) < SAME);
+    if (last) ({ x, z } = last);
     if (this.rings.length === MOST_RIPPLES) this.rings.shift();
-    this.rings.push({ x, z, age: 0 });
+    this.rings.push({ x, z, age: 0, struck: true });
   }
 
   /** Fills `out` with the place and age of each ring. An age below 0 is no ring. */
