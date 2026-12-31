@@ -9,12 +9,16 @@ import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
 import { held } from './held';
 import { Batch } from './ink';
+import { hiding, isIn, low, roomAt, type Room } from './low';
 import { ThroughWalls } from './through-walls';
 import { groundAt, heightAt } from './mountain/ground';
 import { baseOf } from './decks';
-import { styleOf } from '../../rules/house';
-import { hasRoof, roofOver, roofsOf, roofWord, type Roofs } from '../../rules/roofs';
-import { wand } from '../building';
+import { STORY, storyOf } from '../../rules/flights';
+import { floorAt } from '../../rules/spots';
+import { skinOf, styleOf } from '../../rules/house';
+import { pairsOf } from '../../rules/double-doors';
+import { Roofs, roofWord, whole } from '../../rules/roofs';
+import type { Land } from '../../rules/land';
 import type { Rattle } from './rattle';
 import { FADE, LAMPLIGHT, type Lamp } from './sky';
 import { LAMPLIGHT_REACH } from '../../rules/spirit-lamp';
@@ -60,6 +64,11 @@ const BUILDS: ReadonlySet<ThingKind> = new Set(['wall', 'door', 'stone_wall', 's
 /** Stone walls are too low to hide anyone. */
 const isTall = ({ kind }: Thing) => kind !== 'stone_wall' && kind !== 'stone_gate';
 
+/** The tiles of roof that are away, for the wand to show them faintly while it lays more. */
+export let roofsAway: readonly Thing[] = [];
+/** All that is away because it is over the story of a home that you are in, by number. */
+export let storiesAway: ReadonlySet<number> = new Set();
+
 /** Draws everything in rules/things.ts, using the shapes in features/. */
 export class ThingsView {
   readonly group = new THREE.Group();
@@ -77,27 +86,35 @@ export class ThingsView {
   private walls: readonly Thing[] = [];
   private tall: readonly Thing[] = [];
   private readonly through = new ThroughWalls();
-  /** Every tile of roof, and those that don't show because you are under them. */
-  private roofs: Roofs = new Set();
-  private open: Roofs | null = null;
-  private shows: Roofs = new Set();
-  private under: Spot | null = null;
+  /** Every tile of roof, and those that show. The others are over the room that you are in. */
+  private roofs = new Roofs();
+  private shows = new Roofs();
+  /** The room that you are in, and the tile that this was found from. */
+  private room: Room | null = null;
+  private stood = '';
 
   /** Those whose shape is still to be made, and how long ago the last one was. */
   private readonly waits = new Set<string>();
   private rested = 0;
 
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
-  frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
+  frame(land: Land, rattle: Rattle, me: (Spot & { story?: number }) | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
-    // A roof is away while you are in the house, but not while you lay one.
-    const inside = me !== null && !(wand.out && wand.tool === 'roof') && hasRoof(this.roofs, me.x, me.z);
-    if (inside ? !this.open || !hasRoof(this.open, me.x, me.z) : this.open) this.stale = true;
-    this.under = inside ? me : null;
-    const fresh = this.stale || held.changed;
-    if (fresh) this.arrange(things);
-    const ground = me ? heightAt(me.x, me.z) : 0;
-    this.through.frame(this.tall, this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
+    const story = me?.story ?? 0, on = land.on(story), stands = me ? `${spot(Math.floor(me.x), Math.floor(me.z))},${story}` : '';
+    let fresh = this.stale || held.changed;
+    if (fresh) this.look(land.things.values());
+    if (fresh || stands !== this.stood) {
+      this.stood = stands;
+      // In a room its roof is away, and the walls that would hide it are low.
+      this.room = me && (this.tall.length || this.roofs.size) ? roomAt(on, this.roofs, me) ?? (this.roofs.over(me.x, me.z, story) || floorAt(land.on(story + 1), me) ? new Set() : null) : null;
+      const open = this.room && me ? whole(this.roofs, [...this.roofs.at.values()].filter(t => storyOf(t) === story && (t === this.roofs.over(me.x, me.z, story) || isIn(this.room!, t)))) : new Set<Thing>();
+      const above = this.room && me ? this.above(land, me, story, this.room) : new Set<number>();
+      for (const t of this.roofs.at.values()) if (above.has(t.id)) open.add(t);
+      if (low.set(this.room ? hiding(this.tall.filter(t => storyOf(t) === story), this.room, from) : new Set()) || above.size !== storiesAway.size || [...above].some(id => !storiesAway.has(id)) || open.size !== roofsAway.length || roofsAway.some(t => !open.has(t))) fresh = true;
+      if (fresh) { roofsAway = [...open]; storiesAway = above; this.shows = new Roofs([...this.roofs.at.values()].filter(t => !open.has(t))); this.arrange(land.things.values()); }
+    }
+    const ground = me ? heightAt(me.x, me.z, story) : 0;
+    this.through.frame(this.tall.filter(t => storyOf(t) === story && !low.ids.has(t.id)), this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
@@ -111,6 +128,19 @@ export class ThingsView {
     }
   }
 
+  /** All that is on a higher story of the home that you are in. It goes on from tile to tile, as far as anything is up there. */
+  private above(land: Land, me: Spot, story: number, room: Room): Set<number> {
+    const over = [...land.things.values()].filter(t => storyOf(t) > story), found = new Set<number>();
+    if (!over.length) return found;
+    const tile = (t: Spot) => spot(Math.floor(t.x), Math.floor(t.z)), columns = new Map<string, Thing[]>(), seen = new Set<string>(), todo: (readonly [number, number])[] = [];
+    for (const t of over) { const key = tile(t), there = columns.get(key); if (there) there.push(t); else columns.set(key, [t]); }
+    const add = (x: number, z: number) => { const key = spot(x, z); if (seen.has(key) || !columns.has(key)) return; seen.add(key); for (const t of columns.get(key)!) found.add(t.id); todo.push([x, z]); };
+    const around = (x: number, z: number) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) add(x + dx, z + dz); };
+    around(Math.floor(me.x), Math.floor(me.z));
+    for (const t of over) if (isIn(room, t)) add(Math.floor(t.x), Math.floor(t.z));
+    for (let at = todo.pop(); at; at = todo.pop()) around(...at);
+    return found;
+  }
   /** Whether to make a shape for these now. me: null for all of them. */
   private makes({ places }: Places, me: Spot | null): boolean {
     if (!me || places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < FAR)) return true;
@@ -119,38 +149,46 @@ export class ThingsView {
     return true;
   }
 
+  private look(things: Iterable<Thing>) {
+    const all = [...things];
+    this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
+    this.tall = this.walls.filter(isTall);
+    this.roofs = new Roofs(all.filter(t => t.kind === 'roof'));
+  }
   private arrange(things: Iterable<Thing>) {
     this.stale = held.changed = false;
     const lists = new Map<string, Places>(), all = [...things];
     this.lamps = all.flatMap(lampOf);
-    this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
-    this.tall = this.walls.filter(isTall);
-    const roofs = this.roofs = roofsOf(all.filter(t => t.kind === 'roof')), open = this.open = this.under && roofOver(roofs, this.under.x, this.under.z);
-    this.shows = open ? new Set([...roofs].filter(at => !open.has(at))) : roofs;
+    const { roofs } = this, away = new Set(roofsAway.map(t => t.id));
     const corners = new Map<string, WallEnd[]>();
-    for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = spot(at.x, at.z), end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
+    for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = `${spot(at.x, at.z)},${storyOf(wall)}`, end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
+    const pairs = pairsOf(all.filter(t => t.kind === 'door'));
     // Floors end at slanting and curved walls, and go on up to them.
     const parted = new Set<string>(), curved = new Set<string>();
     for (const piece of floorParts(all)) {
-      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? styleOf(piece.from.state) : ''}`;
+      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? skinOf(piece.from) : ''}`;
       let list = lists.get(key);
       if (!list) lists.set(key, list = { places: [], ids: [] });
-      list.places.push(new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)); list.ids.push(piece.wall.id);
-      parted.add(spot(x, z));
-      if (formOf(piece.wall.state) >= CURVE) curved.add(spot(piece.x, piece.z));
+      const up = storyOf(piece.wall);
+      if (storiesAway.has(piece.wall.id)) continue;
+      list.places.push(new THREE.Matrix4().makeTranslation(x, up ? groundAt(x, z) + up * STORY : heightAt(x, z, 0), z)); list.ids.push(piece.wall.id);
+      parted.add(`${spot(x, z)},${up}`);
+      if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (open && hasRoof(open, x, z) ? null : `${roofWord(roofs, x, z)}~${styleOf(state)}`) : flat && formOf(state) ? `turned${wholeCorners(thing, (x, z) => curved.has(spot(x, z)))}~${styleOf(state)}` : look ? look(state, thing) : '';
-      if (word === null || held.ids.has(id) || (flat && parted.has(spot(x, z)))) continue;
-      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z), z);
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${styleOf(state)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
+      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {
         const key = `${kind}/${shape}`;
         let list = lists.get(key);
         if (!list) lists.set(key, list = { places: [], ids: [] });
         list.places.push(place); list.ids.push(id);
       };
-      add(word);
-      for (const { look: shape } of also?.(thing, beside) ?? []) add(shape);
+      const isLow = low.ids.has(id), pair = pairs.get(id), halved = (shape: string) => (pair ? shape.replace('~', `${pair.end ? 'R' : 'L'}~`) : shape);
+      add(halved(isLow ? `low${word}` : word));
+      // A post stays whole where a whole wall ends at it, and the beam over a door goes with the rest of it.
+      for (const { look: shape } of also?.(thing, beside) ?? []) if (!isLow) add(halved(shape)); else if (shape.startsWith('post')) add(beside(Number(shape[5]) as 0 | 1).some(w => !low.ids.has(w.id)) ? shape : `low${shape}`);
     }
     for (const key of this.lists.keys()) if (!lists.has(key) && !this.waits.delete(key)) this.place(key);
     this.changed = new Set([...lists].filter(([key, list]) => { const was = this.lists.get(key); return !was || !isSame(was, list); }).map(([key]) => key));

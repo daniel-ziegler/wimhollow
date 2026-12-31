@@ -72,9 +72,11 @@ export const strongIn = (season: unknown) => numberIn(season, 'x');
 /** What is on a dish, or nothing. strong only matters with honey or edelweiss, so that other dishes stay alike. */
 export const seasonOf = (all: readonly SpiceId[], lasts = 0, strong = 0): Season | undefined => [...[...all].sort(), ...(lasts ? [`l${Math.round(lasts)}`] : []), ...(strong && all.some(id => !isTrick(id)) ? [`x${Math.round(strong)}`] : [])].join('+') || undefined;
 export const isSeason = (value: unknown): value is Season => spicesIn(value).length > 0 || lastsIn(value) > 0;
-const doesOn = (id: SpiceId, season: Season) => { const more = 1 + strongIn(season) / 100; return isTrick(id) || more === 1 ? SPICES[id].does : `The dish ${id === 'grumble_honey' ? `lasts ${Math.round(FIXED.longer * more * 100)}% longer` : `is ${Math.round(FIXED.stronger * more * 100)}% stronger`}.`; };
-/** What each spice did to a dish, and what its cook did. */
-export const seasonParts = (season: Season): { name: string; does: string }[] => [...spicesIn(season).map(id => ({ name: SPICES[id].name, does: doesOn(id, season) })), ...(lastsIn(season) ? [{ name: 'Good cook', does: `Lasts ${lastsIn(season)}% longer.` }] : [])];
-export const seasonText = (season: Season) => seasonParts(season).map(({ name, does }) => `${name}: ${does}`).join(' ');
+const doesOn = (id: SpiceId, season: Season) => { const more = 1 + strongIn(season) / 100; return isTrick(id) || more === 1 ? spiceText(id) : `${SPICES[id].name}: The dish ${id === 'grumble_honey' ? `lasts ${Math.round(FIXED.longer * more * 100)}% longer` : `is ${Math.round(FIXED.stronger * more * 100)}% stronger`}.`; };
+/** What each spice does on this dish, and what its cook adds. */
+export const spiceLines = (season: Season): readonly { id: SpiceId; name: string; does: string }[] => spicesIn(season).map(id => ({ id, name: SPICES[id].name, does: doesOn(id, season).slice(SPICES[id].name.length + 2) }));
+/** The same, and what its cook did, for a tooltip. */
+export const seasonParts = (season: Season): readonly { name: string; does: string }[] => [...spiceLines(season), ...(lastsIn(season) ? [{ name: 'Good cook', does: `Lasts ${lastsIn(season)}% longer.` }] : [])];
+export const seasonText = (season: Season) => [...spicesIn(season).map(id => doesOn(id, season)), ...(lastsIn(season) ? [`Lasts ${lastsIn(season)}% longer, because a good cook made it.`] : [])].join(' ');
 /** What went on the seasoned dishes in a bag, by dish, the one that is eaten next first. */
 export type Seasoned = { readonly [F in FoodId]?: readonly Season[] };

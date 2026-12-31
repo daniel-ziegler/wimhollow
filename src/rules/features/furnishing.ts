@@ -2,10 +2,11 @@
 // Everyone has their own packs. A piece is made of stones, branches and plants right as it is set down. Put away, it is kept for that person, who sets it down again for nothing.
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
-import { costOf, hangs, into, isHeld, isLittle, isPack, isPieceId, outOf, packOf, PACKS, PACK_IDS, refusalOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../furniture';
+import { canHave, costOf, hangs, into, isHeld, isLittle, isPack, isPieceId, outOf, PACKS, PACK_IDS, refusalOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../furniture';
 import { holds } from '../items';
 import type { Land } from '../land';
 import type { Spot } from '../spots';
+import { storyOf } from '../flights';
 import type { Thing } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
@@ -63,8 +64,8 @@ function placeIn(piece: PieceId, { x, z, way, on }: Readonly<Record<string, unkn
   if (typeof x !== 'number' || typeof z !== 'number' || !(Math.hypot(x, z) < 1e5) || typeof way !== 'number' || !Number.isInteger(way) || way < 0 || way > 7) return null;
   return { piece, x, z, way, on: isLittle(piece) && typeof on === 'number' && Number.isSafeInteger(on) && on > 0 ? on : 0 };
 }
-const fits = (adventure: Adventure, at: Stands, but?: ReadonlySet<number>) => refusalOf(adventure.land, adventure.players.values(), closedOn(adventure.land), at, but) === null;
-const stateOf = ({ piece, way, on }: Stands) => ({ piece, way, on });
+const fits = (adventure: Adventure, at: Stands, story: number, but?: ReadonlySet<number>) => refusalOf(adventure.land.on(story), adventure.players.values(), closedOn(adventure.land), at, but) === null;
+const stateOf = ({ piece, way, on }: Stands, story: number) => ({ piece, way, on, ...(story && { story }) });
 
 function buy(adventure: Adventure, player: Player, pack: Pack) {
   const has = furnishedBy(adventure, player);
@@ -72,25 +73,26 @@ function buy(adventure: Adventure, player: Player, pack: Pack) {
   write(adventure, player, { ...has, packs: [...has.packs, pack] });
 }
 function put(adventure: Adventure, player: Player, at: Stands) {
-  const { packs, kept } = furnishedBy(adventure, player), { piece } = at, has = (kept[piece] ?? 0) > 0;
-  if (!has && (!packs.includes(packOf(piece)) || !holds(adventure.bag(player), costOf(piece)))) return;
-  if (adventure.thingsOf('furniture').length >= MOST_PIECES || !fits(adventure, at)) return;
+  const { packs, kept } = furnishedBy(adventure, player), { piece } = at, { story = 0 } = player, has = (kept[piece] ?? 0) > 0;
+  if (!has && (!canHave(packs, piece) || !holds(adventure.bag(player), costOf(piece)))) return;
+  if (adventure.thingsOf('furniture').length >= MOST_PIECES || !fits(adventure, at, story)) return;
   if (has) keep(adventure, player, piece, -1); else if (!adventure.take(player, costOf(piece))) return;
-  adventure.clearGround(at.x, at.z);
-  adventure.add('furniture', at.x, at.z, stateOf(at));
+  if (!story) adventure.clearGround(at.x, at.z);
+  adventure.add('furniture', at.x, at.z, stateOf(at, story));
   adventure.news('furnishing', { x: at.x, z: at.z, gone: false });
 }
-function move(adventure: Adventure, thing: Thing, was: Stands, to: Stands) {
+/** story: where the person who moves it is. They can carry it up or down the stairs. */
+function move(adventure: Adventure, thing: Thing, was: Stands, to: Stands, story: number) {
   const kids = onTop(adventure, thing);
-  if (to.on === thing.id || !fits(adventure, to, new Set([thing.id, ...kids.map(t => t.id)]))) return;
-  adventure.clearGround(to.x, to.z);
+  if (to.on === thing.id || !fits(adventure, to, story, new Set([thing.id, ...kids.map(t => t.id)]))) return;
+  if (!story) adventure.clearGround(to.x, to.z);
   // Things can't move, so it is set down anew, with a new number that whatever stands on it goes by.
   adventure.remove(thing);
-  const { id } = adventure.add('furniture', to.x, to.z, stateOf(to));
+  const { id } = adventure.add('furniture', to.x, to.z, stateOf(to, story));
   for (const kid of kids) {
     const at = standsOf(kid)!, spot = outOf(to, into(was, at));
     adventure.remove(kid);
-    adventure.add('furniture', spot.x, spot.z, { piece: at.piece, way: (at.way + to.way - was.way + 8) % 8, on: id });
+    adventure.add('furniture', spot.x, spot.z, { piece: at.piece, way: (at.way + to.way - was.way + 8) % 8, on: id, ...(story && { story }) });
   }
   adventure.news('furnishing', { x: to.x, z: to.z, gone: false });
 }
@@ -109,10 +111,10 @@ export const furnishing: Feature = {
     if (isPack(ask.buy)) { buy(adventure, player, ask.buy); return; }
     if (isPieceId(ask.put)) { const at = placeIn(ask.put, ask); if (at && near(player, at)) put(adventure, player, at); return; }
     const id = ask.move ?? ask.away, thing = typeof id === 'number' ? adventure.things.get(id) : undefined, was = thing?.kind === 'furniture' ? standsOf(thing) : null;
-    if (!thing || !was || !near(player, thing)) return;
-    if (ask.away !== undefined) { away(adventure, player, thing); return; }
+    if (!thing || !was) return;
+    if (ask.away !== undefined) { if (near(player, thing) && storyOf(thing) === (player.story ?? 0)) away(adventure, player, thing); return; }
     const to = placeIn(was.piece, ask);
-    if (to && near(player, to)) move(adventure, thing, was, to);
+    if (to && near(player, to)) move(adventure, thing, was, to, player.story ?? 0);
   },
   step(adventure) {
     if (Math.abs(adventure.now - (looked.get(adventure) ?? -Infinity)) < LOOKS) return;
@@ -120,7 +122,7 @@ export const furnishing: Feature = {
     // What hung on a wall that is gone goes to whoever is nearest, and it is most likely they who took it down.
     for (const thing of adventure.thingsOf('furniture')) {
       const at = standsOf(thing);
-      if (!at || !hangs(at.piece) || isHeld(adventure.land, at)) continue;
+      if (!at || !hangs(at.piece) || isHeld(adventure.land.on(storyOf(thing)), at)) continue;
       const by = [...adventure.players.values()].sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))[0];
       if (by) away(adventure, by, thing);
     }

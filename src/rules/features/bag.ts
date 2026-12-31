@@ -1,16 +1,13 @@
 // The five slots of each person's hotbar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { carriedOf, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, nextOf, slotItem, takesBoth, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId, type Worn } from '../items';
+import { carriedOf, growsIn, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, nextOf, slotItem, takesBoth, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId, type Worn } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, emptyFor, inSlotOf, keep, NO_SLOTS, openTo, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
-import { isGathering } from '../gathers';
-import { stacksFrom } from '../professions';
 import { INTRO_KEEPS, KNOWN } from '../teaches';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { hasKnack, learnedOf } from './skills';
 import { canPutDown, putDown } from './storage';
 
 export const NO_ROOM = 'Your inventory is full, so this stays in your hotbar.';
@@ -44,7 +41,7 @@ const knownFromStart = (adventure: Adventure): readonly RecipeId[] => (!adventur
 const NOTHING_YET = (adventure: Adventure): Packed => ({ bar: EMPTY_BAR, part: [], chosen: [], old: knownFromStart(adventure), placed: [], taken: false, fresh: null, until: null, crafted: false });
 const noteOf = (adventure: Adventure, player: Player) => `bag:${adventure.key(player)}`;
 /** How many times as many gathered things fit in one of their stacks. More with each level of gathering, and it can get smaller when they swap a knack. */
-export const growsFor = (adventure: Adventure, player: Player) => (isGathering(adventure) ? stacksFrom(learnedOf(adventure, player, 'gathering'), id => hasKnack(adventure, player, id)) : 1);
+export const growsFor = (adventure: Adventure, player: Player) => growsIn(adventure.bag(player));
 const lying = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; grows: number; is: Readonly<Items> }>();
 /** What someone has in their inventory, without what they wear. The same object for as long as nothing changes. */
 export function carried(adventure: Adventure, player: Player): Readonly<Items> {

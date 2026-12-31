@@ -1,7 +1,6 @@
 // What every item that isn't a patch does, as data for effect.ts: weapons with their combo and right click, boots, pendants, food, tools, and where materials come from.
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
 import { VANISH } from '../../rules/features/daggers';
-import { aboutSeconds, manages } from '../../rules/hardness';
 import { AXE_IDS, AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
 import { AT_HOME, HOME_IDS, HOMES, STARLIT, TRINKETS, type HomeId, type TrinketId } from '../../rules/planters';
@@ -37,7 +36,6 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
-import { trial } from '../skills';
 import { DEEPER, energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { PICK_IDS, BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
@@ -188,7 +186,7 @@ const WILD_IN: Record<WildKind, 'forest' | 'hollow' | 'mountain'> = {
 /** What lies on the ground, as in LYING in rules/features/gathering.ts, and what only comes once. */
 const LIES: { readonly [I in ItemId]?: Source } = {
   gem_seed: { from: 'forest' }, branch: { from: 'forest' }, stone: { from: 'water' }, glowcap: { from: 'hollow' }, golden_acorn: { from: 'forest', rarity: 'rare' }, reed: { from: 'water' }, brook_flax: { from: 'brook' }, moon_moss: { from: 'hollow' }, edelweiss: { from: 'mountain' }, cloud_wool: { from: 'mountain' },
-  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
+  starlit_fruit: { from: 'planters', rarity: 'rare' }, heirloom_seed: { from: 'planters', rarity: 'epic' }, recipe_book: { from: 'cook' }, homeward_button: { from: 'trader' }, spirit_whistle: { from: 'stump' }, deeper_backpack: { from: 'trader' }, flax_backpack: { from: 'trader' }, amber_backpack: { from: 'trader', rarity: 'rare' }, golden_backpack: { from: 'trader', rarity: 'epic' }, moon_piece: { from: 'trader' },
 };
 type Boss = GiantId;
 const bossName = (boss: Boss) => GIANT_NAMES[boss].replace(/^The /, 'the ');
@@ -224,25 +222,21 @@ export function sourcesOf(item: ItemId): Source[] {
 
 // ---- everything else ----
 
-/** How long a tool takes for each tier that it manages, where gathering is on trial. */
-const takes = (use: 'cuts_in' | 'breaks_in', level: number, namesOf: (tier: number) => string[]): Effect[] => [1, 2, 3, 4].filter(tier => manages(level, tier)).map(tier => ({ does: { k: 'use', use, many: aboutSeconds(level, tier), names: namesOf(tier) } }));
 /** What this tool is the first that can do, and the tool before it, which could do all the rest. */
 function newly<T extends ItemId>(use: 'breaks' | 'cuts', all: readonly T[], id: T, between: (level: number, last: number) => string[], levelOf: (item: T) => number): Effect {
   const before = all[all.indexOf(id) - 1];
   return { does: { k: 'use', use, names: between(levelOf(id), before ? levelOf(before) : 0), ...(before && { item: before }) } };
 }
 const pick = (id: PickId): Effect[] => [
-  ...(trial.on ? takes('breaks_in', PICKS[id].level, tier => (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].tier === tier).map(ore => rock(ore).name)) : []),
-  ...(id === 'pick_stone' ? [] : [...(trial.on ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }]), { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
-  ...(trial.on ? [] : [newly('breaks', PICK_IDS, id, (level, last) => (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].level <= level && ORES[ore].level > last).map(ore => rock(ore).name), it => PICKS[it].level)]),
+  ...(id === 'pick_stone' ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }, { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
+  newly('breaks', PICK_IDS, id, (level, last) => (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].level <= level && ORES[ore].level > last).map(ore => rock(ore).name), it => PICKS[it].level),
   { when: 'perfect', does: { k: 'use', use: 'ring' } }, ...(id === 'pick_stone' ? [] : [{ when: 'perfect', does: stat('window', PICKS[id].steady - 1) } satisfies Effect]),
 ];
 const axe = (id: AxeId): Effect[] => [
-  ...(trial.on ? takes('cuts_in', AXES[id].level, tier => WOOD_IDS.filter(wood => WOODS[wood].level === tier).map(wood => bare(WOODS[wood].many))) : []),
-  ...(id === 'axe_stone' ? [] : [...(trial.on ? [] : [{ does: stat('bite', AXES[id].bite - 1) }]), { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
-  ...(trial.on ? [] : [newly('cuts', AXE_IDS, id, (level, last) => WOOD_IDS.filter(wood => WOODS[wood].level <= level && WOODS[wood].level > last).map(wood => bare(WOODS[wood].many)), it => AXES[it].level)]),
+  ...(id === 'axe_stone' ? [] : [{ does: stat('bite', AXES[id].bite - 1) }, { does: stat('rare', WOOD_FINDS.rare.axe[id] - 1) }] satisfies Effect[]),
+  newly('cuts', AXE_IDS, id, (level, last) => WOOD_IDS.filter(wood => WOODS[wood].level <= level && WOODS[wood].level > last).map(wood => bare(WOODS[wood].many)), it => AXES[it].level),
   { when: 'perfect', does: { k: 'use', use: 'light' } }, ...(id === 'axe_stone' ? [] : [{ when: 'perfect', does: stat('window', AXES[id].steady - 1) } satisfies Effect]),
-  ...(AXES[id].twice && !trial.on ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
+  ...(AXES[id].twice ? [{ when: 'perfect', does: stat('bite', AXES[id].twice) } satisfies Effect] : []),
 ];
 /** What a sickle or a whetstone brings in the garden. Whetstones don't add up: the best one counts. */
 const reaps = (id: SickleId): Effect[] => [{ when: 'harvest', does: stat('stays', SICKLES[id].stays) }, { when: 'harvest', does: stat('seed', SICKLES[id].seed) }, { when: 'harvest', does: stat('crops', SICKLES[id].more, true) }];
@@ -272,7 +266,7 @@ const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],
   grumble_honey: () => [use('honeyed', { percent: FIXED.longer })], edelweiss: () => [use('bold', { percent: FIXED.stronger })],
   spirit_salt: () => [use('salts', { many: SALT.most }), use('salty')],
-  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], flax_backpack: () => [use('spaces', { many: DEEPER })], amber_backpack: () => [use('spaces', { many: DEEPER * 2 })], golden_backpack: () => [use('spaces', { many: DEEPER * 3 })], deeper_backpack: () => [use('spaces', { many: DEEPER })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
+  recipe_book: () => [use('reads')], homeward_button: () => [use('home', { many: HOMEWARD.goes / 1000 }), use('kept')], spirit_whistle: () => [use('calls'), use('kept')], flax_backpack: () => [use('spaces', { many: DEEPER })], amber_backpack: () => [use('spaces', { many: DEEPER * 2 })], golden_backpack: () => [use('spaces', { many: DEEPER * 3 })], deeper_backpack: () => [use('spaces', { many: DEEPER })], canoe: () => [use('river')], moon_piece: () => [use('fits')], wooden_quiver: () => [use('arrows')],
   pail: () => waters('pail'), pail_lily: () => waters('pail_lily'),
 };
 

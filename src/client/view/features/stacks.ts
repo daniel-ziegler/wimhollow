@@ -15,12 +15,10 @@ import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
-import { carry, hush, isOther, share } from '../../others';
+import { carry, hush, onEnemy, share } from '../../others';
 
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
-/** So long after your last hit an enemy's flames still look like your own, in milliseconds. */
-export const YOURS = 3000;
 /** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
 const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gust: 640 };
 /** Light that runs out over the ground from everyone who bursts: a ring with small stars on it, and behind it a net of uneven cells in the floor that lights up and is gone at once. It heads for as far as it hits, but fades to nothing before it is there, or a crowd would be nothing but light. The last blow of a combo makes a big one. All of one blow share a net that lies still in the land, and the next blow has another. runs: how long one is on its way. ends: which part of the way it can be seen for. mess: 0 is a tidy grid. rests: the time until the same enemy may send out the next, unless it has more stacks by then. The ring has one star for each stack and reaches just as far with any number, because the light does. With one it is a thin line, the net fills up with every stack, and all that there can be bring rays. least: how much of the light one stack has. core: at the moment of the damage, the cells of the net right around the enemy fill with light for a moment, so that people see that they set it off, while everything further out stays faint. */
@@ -210,6 +208,8 @@ class StackScene implements Scene {
     }
   }
 
+  /** How much shows of what is on this enemy, or on the boss, which is 0: all of it while you hit it too. */
+  private muchOn(id: number, now: number) { return onEnemy(id ? this.fight.imps.get(id)?.yoursAt : this.fight.yoursOnBoss, now); }
   /** Whoever burns has flames on them: more and bigger ones for each stack, and with wind they roar. */
   private burn(one: On, now: number, imp?: SeenImp) {
     const fire = one.has.find(h => h.element === 'fire'), wind = one.has.find(h => h.element === 'wind');
@@ -217,7 +217,7 @@ class StackScene implements Scene {
     const stoked = wind ? mixed(fire.many, wind.many) : 0, { at, front } = one.body, part = Math.min(1, (fire.many - 1) / 4), size = (FLAMES.one + (FLAMES.five - FLAMES.one) * part) * (1 + (FLAMES.stoked / FLAMES.five - 1) * Math.min(1.4, stoked)), big = bigOf(one.mark[0], imp), many = 1 + Math.round(part * (1 + 2 * big) + 2 * Math.min(1.5, stoked)), aside = 0.1 + front * (0.22 + 0.2 * big);
     one.flames = now + FLAMES.every;
     // Everyone's stacks burn together, so they are yours for a while after your own hit.
-    hush(isOther(imp?.hitBy) && now - (imp?.yoursAt ?? -1e9) > YOURS);
+    hush(this.muchOn(one.mark[0], now) < 1);
     this.draw('fire', 700, fx => { for (let i = 0; i < many; i++) { const a = i / many * 6.283 + now / 500, x = many > 1 ? Math.sin(a) * aside : 0, z = many > 1 ? Math.cos(a) * aside : 0; fx.mark('fire', x, 0.25 + 0.45 * big, z, size * (1 + 0.35 * big), FLAMES.lasts, i * 40, () => at()); } if (stoked > 0.5) { const p = at(); fx.spark('fire', p); fx.gleam({ ...p, y: 0.6 }, stoked); } });
     if (stoked && now > one.gust) { one.gust = now + FLAMES.gust; const { x, z } = at(); airOf(this.game).burst({ element: 'wind', x, z, from: 0.5 + 0.8 * Math.min(1, stoked), far: 0.2, at: now, ends: now + 300, inward: true, air: 0.35 + 0.6 * Math.min(1, stoked), things: 0.25 }); }
     hush(false);
@@ -240,6 +240,7 @@ class StackScene implements Scene {
     for (const id of buildsNow.dark) { const imp = this.fight.imps.get(id); if (imp && !wears.has(id)) wears.set(id, { has: ELEMENT_IDS.map(() => 0), stoked: 0, x: 0, y: 0, z: 0, big: 0, tall: Math.min(1.7, Math.max(0.75, BODY.tall * (kindOf(imp).power?.size ?? 1))) }); }
     for (const [id, own] of wears) {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
+      own.much = (own.much ?? 0) + (this.muchOn(id, now) - (own.much ?? 0)) * ease;
       own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
       ELEMENT_IDS.forEach((e, i) => {
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
@@ -255,8 +256,11 @@ class StackScene implements Scene {
     const wind = one.has.find(h => ELEMENTALS[h.element].hold.slows), { boss } = this.fight;
     if (!wind || now < one.gust || now > wind.until || (imp ? !isWinding(imp.state) || imp.held > 0.97 : !boss || boss.resting)) return;
     const by = imp ?? boss!, wide = imp ? kindOf(imp).target / 0.45 : HOLDS.boss, strong = Math.min(1, wind.many / wind.most);
+    // An enemy that is held back is good to know about, but not from everyone at full strength.
+    hush(this.muchOn(one.mark[0], now) < 1);
     one.gust = now + (imp ? HOLDS.every : HOLDS.seldom);
     airOf(this.game).burst({ element: 'wind', x: by.x, z: by.z, by, from: HOLDS.from * wide, far: HOLDS.far * wide, at: now, ends: now + HOLDS.lasts, inward: true, high: 0.55 * wide, air: HOLDS.air * (0.4 + 0.6 * strong), things: HOLDS.things * strong });
+    hush(false);
   }
   private pool(now: number, elapsedMs: number) {
     const { mesh, own, uniforms } = this.pools, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / POOL.comes); let n = 0;

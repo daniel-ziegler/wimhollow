@@ -7,11 +7,13 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { isByCook } from '../cook';
 import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
+import { pushLeft, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
@@ -101,14 +103,16 @@ export interface Imp {
   held?: number | undefined;
   /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
   thrown?: Thrown;
+  /** Who pushed it lately, and how far, see kinds/shared-push.ts. */
+  pushes?: Push[];
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
+  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
+  climbs?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
   via: { x: number; z: number; until: number } | null;
-  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
-  climbs?: boolean;
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
@@ -188,8 +192,10 @@ const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
 /** For a blow that drags an enemy somewhere (`drag`): what it is pushed to go one tile, before its slide is over, and how long one that is thrown instead is on its way, in milliseconds. */
 export const DRAG = { tile: 8, ms: 380 };
+/** What an enemy is pushed to go one tile until its slide is over. */
+const TILE_PUSH = 6.5;
 /** How much of its speed an enemy that was hit keeps after a step. long: how long it slides, 1 as in the game. */
-const slides = (long: number) => Math.exp(-6.5 * STEP / Math.max(0.05, long));
+const slides = (long: number) => Math.exp(-TILE_PUSH * STEP / Math.max(0.05, long));
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 /** The imps of one running world. */
@@ -212,9 +218,9 @@ export class Imps {
     private readonly strikes: (p: Player, seen: number) => boolean,
   ) {}
 
-  /** Nobody goes after people in a safe home, except for those who were sent there, as in a raid. */
+  /** Nobody goes after people in a safe home or beside the mushroom cook, except for those who were sent there, as in a raid. */
   private canFight(imp: Imp, p: Player) { return this.mayGoFor(imp, p) && !this.unseen(imp, p); }
-  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || !isHome(this.homes, p)); }
+  private mayGoFor(imp: Imp, p: Player) { return this.mayFight(p, imp) && !this.atGarden(p) && (imp.orders !== null || (!isHome(this.homes, p) && !isByCook(this.adventure.land, p))); }
   /** Whether what they ate hides them from it: until they attack it, bump into it, or a friend of its own calls it. */
   unseen(imp: Imp, p: Player): boolean {
     // Whoever wakes up at a waystone, or rests there, is left alone until they hit something, also by whoever they fought before.
@@ -234,7 +240,7 @@ export class Imps {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
-    if (!land.isFree(x, z) || land.inMarket(x, z) || (!breaks && inLamplight(land, { x, z })) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
+    if (!land.isFree(x, z) || land.inMarket(x, z) || (!breaks && inLamplight(land, { x, z })) || (!orders && isByCook(land, { x, z })) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
       home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
@@ -327,19 +333,22 @@ export class Imps {
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
-      const { now, land } = this.adventure, goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      // What is left of a heavy blow by then may only be a light one.
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const { x, z, short } = endOf(land, from, angle, goes.tiles);
-        imp.thrown = { ...goes, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+        const tiles = goes.tiles * left, { x, z, short } = endOf(land, from, angle, tiles);
+        if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
+        imp.thrown = { ...goes, tiles, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
-      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, drag ? { ...blow, push: 0 } : blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
+      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, { ...blow, push: drag ? 0 : blow.push * left }, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
       return took;
     }
     if (hit.light && !dead) { this.brush(imp, angle, { ...blow, far: false }, hit.light, maddened); return took; }
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
+    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, shared = dead || drag ? 1 : pushLeft(imp.pushes, saw.by, this.adventure.now), goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed * shared);
+    if (goes > 0 && !dead && !drag) imp.pushes = pushedBy(imp.pushes, saw.by, goes / TILE_PUSH, this.adventure.now);
     // A nimble one goes off to one side.
     const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;

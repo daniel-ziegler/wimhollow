@@ -2,7 +2,7 @@
 import { writeFileSync } from 'node:fs';
 import { Route } from '../src/client/route';
 import { readWays } from '../src/client/ways-ahead';
-import { LANDS, WORLDS } from '../src/rules/lands';
+import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { goalPlaces, landWithDoorsOpen, marketStops } from '../tests/goal-places';
 
 interface Spot { x: number; z: number }
@@ -11,7 +11,11 @@ const text = (s: Spot) => `${Math.round(s.x * 100)} ${Math.round(s.z * 100)}`, t
 const cornersOf = (steps: readonly Spot[]) => steps.filter((s, i) => { const a = steps[i - 1], b = steps[i + 1]; return !a || !b || Math.abs((s.x - a.x) * (b.z - s.z) - (s.z - a.z) * (b.x - s.x)) > 1e-6; });
 
 export function writeWays() {
-  const name = WORLDS.divided, land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(land.map), search = (from: Spot, to: Spot) => {
+  const all = [STAYED, WORLDS.divided].map(name => `  '${name}': [\n${waysOn(name).map(t => `    '${t}',`).join('\n')}\n  ],\n`);
+  writeFileSync('src/client/ways-data.ts', `// Made by "npm run ways" (scripts/ways.ts). Don't change it by hand.\nimport type { WaysText } from './ways-ahead';\n\nexport const WAYS: WaysText = {\n${all.join('')}};\n`);
+}
+function waysOn(name: LandName): string[] {
+  const land = landWithDoorsOpen(LANDS[name]()), { door, arrives, gate } = marketStops(land.map), search = (from: Spot, to: Spot) => {
     const route = new Route(land, from, to);
     while (!route.found) route.search(1000);
     if (!route.arrives) throw new Error(`No way from ${text(from)} to ${text(to)}`);
@@ -29,5 +33,5 @@ export function writeWays() {
     else if (meets > 0) add([...steps.slice(0, meets), lines[at[0]]![at[1]]!], at.join(' '));
     console.log(from, texts.length, 'ways');
   }
-  writeFileSync('src/client/ways-data.ts', `// Made by "npm run ways" (scripts/ways.ts). Don't change it by hand.\nimport type { WaysText } from './ways-ahead';\n\nexport const WAYS: WaysText = {\n  '${name}': [\n${texts.map(t => `    '${t}',`).join('\n')}\n  ],\n};\n`);
+  return texts;
 }

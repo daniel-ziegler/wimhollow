@@ -13,7 +13,7 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { far as gap } from '../numbers';
+import { braked, far as gap } from '../numbers';
 import { gently } from './simmer';
 import { dealsAs } from './sources';
 
@@ -39,8 +39,11 @@ export const WAVES_OF_LIGHT = [
   { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
   { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
 ] as const;
-/** How fast they go, in tiles each second, and how far ahead of the staff they begin. */
-export const LIGHT_GOES = { speed: 15, from: 0.4 };
+/** They are air, so they shoot out fast and slow down. speed: how fast they leave, in tiles each second. brakes: how hard the air holds them, see `braked`. from: how far ahead of the staff they begin. */
+export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 0.4 };
+/** How long one takes for all of its way, in milliseconds, and how far it is after so many of them. The browser draws it by the same two. */
+export const lightTakes = (far: number): number => { const { speed, brakes } = LIGHT_GOES; return far / speed * 1000 * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1); };
+export const lightAt = (far: number, ms: number): number => far * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes);
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */

@@ -5,6 +5,7 @@ import { LOOK } from '../../pack/look';
 import { whole } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
+import type { Game } from '../../game';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
 import { CREAM, GOLD, OVER, TALL, TINTS } from './damage-colors';
@@ -33,6 +34,8 @@ export const LOOKS = {
 const MUCH = 15, BIGGER = 1.62;
 /** What comes on top of a blow, such as a burn, is smaller. */
 const SMALLER = 0.85;
+/** What comes out of a Simmering Pot, in the color of its bubbles (view/features/simmer.ts). */
+const SIMMERS = '#ff7f97';
 /** In milliseconds: hits this close together are one, and burns on the same enemy belong together for this long. */
 const TOGETHER = 90, BURNS = 700;
 /** How long every number stays, in milliseconds. */
@@ -42,7 +45,11 @@ const MOST = 18;
 /** Free places over a head to try in turn: numbers to the side, and lines up. */
 const PLACES = [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, 2], [-1, 2], [1, 2]] as const;
 
-interface Live { who: Harm['who']; extra: boolean; much: number; strong: boolean; look: NumberLook; pin: HTMLElement; word: HTMLElement; at: Pin; /** It follows its enemy until that is beaten. */ follows: boolean; began: number; px: number; dx: number; dy: number }
+interface Live { who: Harm['who']; extra: boolean; /** From a Simmering Pot. */ simmers: boolean; much: number; strong: boolean; look: NumberLook; pin: HTMLElement; word: HTMLElement; at: Pin; /** It follows its enemy until that is beaten. */ follows: boolean; began: number; px: number; dx: number; dy: number }
+
+/** The beats of a Simmering Pot that came with the harm of this picture: how much each was, by enemy (simmer.ts). */
+const beats = new WeakMap<Game, Map<Harm['who'], number>>();
+export const beatsOf = (game: Game) => beats.get(game) ?? beats.set(game, new Map()).get(game)!;
 
 export class DamageNumbers {
   /** Which look a number over this enemy has. The page for trying them changes it. */
@@ -50,13 +57,14 @@ export class DamageNumbers {
   /** What burned each enemy in the last moments, of which only whole parts have shown. */
   private readonly burns = new Map<Harm['who'], { sum: number; at: number }>();
   private readonly all: Live[] = [];
+  private readonly beats;
   private readonly fight; private readonly hud = document.getElementById('hud')!;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   /** What shows where each number comes from. What is below is how it was before that, for comparing. */
   private readonly sources: SourceNumbers;
 
-  constructor(private readonly app: App) { this.fight = fightOf(app.game); this.sources = new SourceNumbers(app); }
+  constructor(private readonly app: App) { this.fight = fightOf(app.game); this.beats = beatsOf(app.game); this.sources = new SourceNumbers(app); }
   clear() { this.sources.clear(); for (const n of this.all.splice(0)) this.drop(n); this.burns.clear(); }
   private drop(n: Live) { this.app.pin(n.pin, null); n.pin.remove(); }
 
@@ -85,17 +93,20 @@ export class DamageNumbers {
 
   private add(h: Harm, now: number) {
     let { much } = h;
+    // A beat is one number of its own, and no part of a burn.
+    const beat = this.beats.get(h.who), simmers = h.extra && beat !== undefined && Math.abs(beat - much) < 0.11;
+    if (simmers) this.beats.delete(h.who);
     // Burns come in bites such as 0.5. Each shows only what makes the next whole number full, so together they show what they took, rounded up once.
-    if (h.extra) {
+    if (h.extra && !simmers) {
       const sum = this.burns.get(h.who)?.sum ?? 0;
       this.burns.set(h.who, { sum: sum + much, at: now });
       much = whole(sum + much) - whole(sum);
       if (much <= 0) return;
     }
-    const look = this.lookFor(h.who), last = look.strong === 'last' && h.last, had = this.all.find(n => n.who === h.who && n.look === look && n.extra === h.extra && now - n.began < TOGETHER);
+    const look = this.lookFor(h.who), last = look.strong === 'last' && h.last, had = this.all.find(n => n.who === h.who && n.look === look && n.extra === h.extra && n.simmers === simmers && now - n.began < TOGETHER);
     if (had) { had.much += much; had.strong ||= last; this.write(had); return; }
     const pin = document.createElement('div'), word = document.createElement('b'), at: Pin = { x: h.x, y: this.top(h.who), z: h.z, free: true };
-    const n: Live = { who: h.who, extra: h.extra, much, strong: last, look, pin, word, at, follows: true, began: now, px: 0, dx: 0, dy: 0 };
+    const n: Live = { who: h.who, extra: h.extra, simmers, much, strong: last, look, pin, word, at, follows: true, began: now, px: 0, dx: 0, dy: 0 };
     pin.className = 'damage'; pin.append(word);
     this.follow(n); this.write(n); this.settle(n, now); this.move(n);
     // The first on the page, so that every button is in front of it.
@@ -109,7 +120,7 @@ export class DamageNumbers {
     const element = look.colors === 'element' ? elementsOf(this.app.game).edges.get(this.app.game.you) : undefined, [usual, strong] = element ? TINTS[element] ?? [LOOK[element].numbers, LOOK[element].middle] : [CREAM, GOLD];
     n.px = 16.8 * look.size * (n.extra ? SMALLER : n.strong ? BIGGER : 1);
     word.className = n.strong ? `${look.letters} strong` : look.letters;
-    word.textContent = String(whole(n.much)); word.style.fontSize = `${n.px / 16}rem`; word.style.color = n.strong ? strong : usual;
+    word.textContent = String(whole(n.much)); word.style.fontSize = `${n.px / 16}rem`; word.style.color = n.simmers ? SIMMERS : n.strong ? strong : usual;
   }
 
   /** In points of the screen. */

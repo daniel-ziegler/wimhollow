@@ -21,13 +21,13 @@ def trimmed(color, near, frame):
     return color.crop((l, t, r, b)), near.crop((l // 2, t // 2, r // 2, b // 2)), [frame[0] + l * k, frame[3] - b * k, frame[0] + r * k, frame[3] - t * k]
 
 painted, sheets, feet = Path(sys.argv[1]), {}, {}
-for area in ['giants', 'birches', 'flowers', 'brook', 'caps', 'glow', 'shelves', 'puffs']:
+for area in ['giants', 'birches', 'flowers', 'brook', 'caps', 'glow', 'shelves', 'puffs', 'blooms']:
     info = json.loads((painted / f'{area}.json').read_text())
     sheet, nears = Image.open(painted / f'{area}-sheet.png').convert('RGBA'), Image.open(painted / f'{area}-near.png').convert('L')
     cards = []
     for key, s in info['sprites'].items():
         if key in LEFT_OUT: continue
-        x, y, w, h = s['at']; frame = s['frame']; name = f'{area}-{key}' if key.startswith('ruin') else key
+        x, y, w, h = s['at']; frame = s['frame']; name = f'{area}-{key}' if key.startswith('ruin') else f'bloom-{key}' if area == 'blooms' else key
         if 'feet' in s: feet[name] = s['feet']
         color, near = sheet.crop((x, y, x + w, y + h)), nears.crop((x // 2, y // 2, (x + w) // 2, (y + h) // 2))
         if (area, key) in CUT:

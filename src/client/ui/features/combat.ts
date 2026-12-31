@@ -1,4 +1,5 @@
 // Hearts, the Punch button and the sounds of a fight.
+import { bossAggro } from './aggro-boss';
 import { elementsOf } from '../../elements';
 import { WEAPONS } from '../../../rules/features/combat';
 import { kinOf } from '../../../rules/features/combat';
@@ -16,7 +17,6 @@ import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
-import { bossAggro } from './aggro-boss';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth, pretend } from './low-health';

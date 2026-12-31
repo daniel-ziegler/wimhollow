@@ -5,12 +5,12 @@ import { RARE_LYING } from '../../rules/features/gathering';
 import { FINDS as ROCK_FINDS, isOre, ORES } from '../../rules/mining';
 import { findOf, WOOD_IDS, WOODS } from '../../rules/chopping';
 import { ITEMS, listItems, RECIPES, recipesOf, type ItemId, type Items, type RecipeId } from '../../rules/items';
-import { CRAFT_IDS, CRAFTS, FROM, isBigJump, KNACKS, knacksAt, levelAt, picksOf, rankOf, SWAP, topOf, type Big, type Craft, type KnackId } from '../../rules/professions';
-import { lacks, learned, picked, waiting } from '../skills';
+import { bigsOf, CRAFT_IDS, CRAFTS, freeOf, FROM, isBigJump, isFreeAt, KNACKS, knacksAt, levelAt, pickedAt, picksOf, rankOf, SWAP, topOf, type Big, type Craft, type KnackId } from '../../rules/professions';
+import { learned, picked, waiting } from '../skills';
 import { knowsDish } from './cooking-page';
 import { bullet, effectLines } from './effect';
 import { itemEffects } from './item-effects';
-import { levelTable, nextLine, pickText, wordsOf } from './level-lines';
+import { levelTable, nextLine, pickText } from './level-lines';
 import { picture } from './pictures';
 import { rareMark } from './rare-look';
 import { kindHtml } from './tip';
@@ -21,7 +21,7 @@ const PICTURE: Readonly<Record<Craft, ItemId>> = { cooking: 'star_stew', farming
 /** What teaches, and what does it best. */
 const TEACHES: Readonly<Record<Craft, readonly string[]>> = {
   cooking: ['Every dish you cook', 'The most for a dish you never cooked before'],
-  farming: ['Every crop you pick, more for slower ones', 'Extra for wet soil, and for the first of each kind'],
+  farming: ['Every plant you harvest at home, more for slower ones, but none for gem plants', 'Extra for the first of each kind'],
   gathering: ['Every tree, rock, wild plant and hiding place, more for rarer ones', 'Extra for good blows, and for the first of each kind'],
 };
 interface Source { name: string; always: readonly ItemId[]; rare: readonly ItemId[] }
@@ -33,7 +33,7 @@ function sourcesOf(craft: Craft): Source[] {
   if (craft === 'farming') return [{ name: 'Crops', always: CROP_IDS.map(id => CROPS[id].fruit), rare: [] }];
   if (craft === 'gathering') return [
     { name: 'Wild plants', always: only(Object.values(WILD_CROPS).map(id => CROPS[id].fruit)), rare: [] },
-    { name: 'Rare things', always: RARE_LYING, rare: [] },
+    { name: 'Rare things', always: [...RARE_LYING], rare: [] },
     ...trees(), ...rocks(),
   ];
   return [];
@@ -53,12 +53,15 @@ function track(craft: Craft): string {
 }
 
 function picks(craft: Craft, at: Big, bag: Readonly<Items>): string {
-  const level = levelAt(craft, learned[craft]), open = level >= at, pair = knacksAt(craft, at), mine = pair.find(id => picked.has(id)), waits = open && !mine, pays = (bag.glow_gem ?? 0) >= SWAP.glow_gem;
+  const level = levelAt(craft, learned[craft]), open = level >= at, free = isFreeAt(craft, at), mine = free ? freeOf(craft, picked) : pickedAt(craft, at, picked), waits = open && !mine, pays = (bag.glow_gem ?? 0) >= SWAP.glow_gem;
   const one = (id: KnackId) => {
-    const on = open && id === mine, swap = open && mine !== undefined && !on, { name, item } = KNACKS[id], lack = lacks(id);
-    return `<button type="button" class="pick ${on ? 'on' : ''}" data-at="knack-${id}" data-knack="${id}" aria-pressed="${on}" ${!open || on || lack || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${pickText(id)}</small>${lack ? `<small class="lack">${lack}</small>` : ''}</span>${lack ? '' : on ? '<em>Yours</em>' : swap ? `<em>Swap for ${SWAP.glow_gem} ${ITEMS.glow_gem.name}</em>` : waits ? '<em>Pick this</em>' : ''}</button>`;
+    const on = open && id === mine, swap = open && mine !== undefined && !on, { name, item } = KNACKS[id];
+    return `<button type="button" class="pick ${on ? 'on' : ''}" data-at="knack-${id}${free ? '-free' : ''}" data-knack="${id}" ${free ? 'data-free' : ''} aria-pressed="${on}" ${!open || on || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${pickText(id)}</small></span>${on ? '<em>Yours</em>' : swap ? `<em>Swap for ${SWAP.glow_gem} ${ITEMS.glow_gem.name}</em>` : waits ? '<em>Pick this</em>' : ''}</button>`;
   };
-  return `<section class="picks ${waits ? 'waits' : open ? 'got' : 'later'}"><h3>Level ${at}${waits ? ': pick one' : ''}</h3><div>${pair.map(one).join('<i>or</i>')}</div></section>`;
+  // At the last level people pick any one more, out of what is left at the levels where they have one.
+  const left = bigsOf(craft).filter(b => b < at).flatMap(b => { const own = pickedAt(craft, b, picked); return own ? knacksAt(craft, b).filter(id => id !== own) : []; });
+  const inside = !free ? knacksAt(craft, at).map(one).join('<i>or</i>') : !open ? '' : left.map(one).join('<i>or</i>');
+  return `<section class="picks ${waits ? 'waits' : open ? 'got' : 'later'}"><h3>Level ${at}${free ? ': pick any one more that you haven’t taken yet' : waits ? ': pick one' : ''}</h3>${inside ? `<div>${inside}</div>` : ''}</section>`;
 }
 
 const pocket = (item: ItemId, bag: Readonly<Items>, chosen: ItemId | null, data: 'find' | 'todish') => { const n = bag[item] ?? 0; return `<button type="button" class="pocket ${chosen === item ? 'picked' : ''}" data-at="find-${item}" data-${data}="${item}"${rareMark(item)} aria-pressed="${chosen === item}">${picture(item)}${n ? `<b class="count">${n}</b>` : ''}<span>${ITEMS[item].name}</span></button>`; };
@@ -78,7 +81,7 @@ export function professionsPage(craft: Craft, chosen: ItemId | null, bag: Readon
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], sources = sourcesOf(craft), known = craft === 'cooking' ? DISH_IDS.filter(knowsDish) : [];
   const found = craft === 'cooking' ? `<h3 class="part-of">Dishes you know <b>${known.length}/${DISH_IDS.length}</b><button type="button" data-at="to-dishes" data-page="cooking">All dishes</button></h3><div class="tiles">${known.map(id => pocket(id, bag, chosen, 'todish')).join('')}</div>`
     : sources.map(({ name, always, rare }) => `<h3 class="part-of">${name}</h3><div class="tiles">${[...always, ...rare].map(item => pocket(item, bag, chosen, 'find')).join('')}</div>`).join('');
-  const about = `<h2>${nextLine(craft)}</h2><div class="says tip-text">${levelTable(craft)}<h3>What gives you points</h3>${TEACHES[craft].map(bullet).join('')}${wordsOf(craft) && `<h3>What the picks mean</h3>${wordsOf(craft)}`}</div>`;
+  const about = `<h2>${nextLine(craft)}</h2><div class="says tip-text">${levelTable(craft)}<h3>What gives you points</h3>${TEACHES[craft].map(bullet).join('')}</div>`;
   return `<section class="professions gear-top ${chosen ? 'opened' : ''}">${list(craft)}
     <div class="craft"><header>${picture(PICTURE[craft])}<div><h2>${CRAFTS[craft].name}</h2><p>${rankOf(craft, level)}, level ${level}</p></div><span>${next ? `${learned[craft]} of ${next} points` : 'Highest level'}</span></header>${track(craft)}${picksOf(craft).map(at => picks(craft, at, bag)).join('')}${found}</div>
     <aside class="telling">${chosen ? `<button type="button" class="back" data-at="back" data-unfind aria-label="Back to the points">${back}</button>${findCard(chosen, bag, recipes, gear)}` : about}</aside></section>`;

@@ -5,13 +5,14 @@ import { homesIn, isHome } from '../src/rules/homes';
 import { Land } from '../src/rules/land';
 import { covers, floorAt } from '../src/rules/spots';
 import type { ThingKind } from '../src/rules/things';
-import { CURVE, DIAGONAL, LARGE_CURVE, tilesThrough, type Form } from '../src/rules/wall-forms';
+import { CURVE, DIAGONAL, LARGE_CURVE, LARGE_CURVE_45, tilesThrough, type Form } from '../src/rules/wall-forms';
 
 type Part = readonly [x: number, z: number, form: Form, turn: number];
 /** Around the corner at 20, 20: a small and a large circle, a diamond, and a house with a different piece at each corner. `inside` says whether a spot is in there, from the middle. */
 const RINGS: Record<string, { parts: readonly Part[]; inside(dx: number, dz: number): boolean }> = {
   'small circle': { parts: [[20.5, 20.5, CURVE, 0], [20.5, 19.5, CURVE, 1], [19.5, 19.5, CURVE, 2], [19.5, 20.5, CURVE, 3]], inside: (x, z) => Math.hypot(x, z) < 1 },
   'large circle': { parts: [[21, 21, LARGE_CURVE, 0], [21, 19, LARGE_CURVE, 1], [19, 19, LARGE_CURVE, 2], [19, 21, LARGE_CURVE, 3]], inside: (x, z) => Math.hypot(x, z) < 2 },
+  'large circle, turned': { parts: [[20, 21, LARGE_CURVE_45, 0], [21, 20, LARGE_CURVE_45, 1], [20, 19, LARGE_CURVE_45, 2], [19, 20, LARGE_CURVE_45, 3]], inside: (x, z) => Math.hypot(x, z) < Math.SQRT2 },
   diamond: { parts: [[21.5, 20.5, DIAGONAL, 0], [20.5, 21.5, DIAGONAL, 0], [21.5, 19.5, DIAGONAL, 1], [20.5, 18.5, DIAGONAL, 1], [18.5, 19.5, DIAGONAL, 0], [19.5, 18.5, DIAGONAL, 0], [18.5, 20.5, DIAGONAL, 1], [19.5, 21.5, DIAGONAL, 1]], inside: (x, z) => Math.abs(x) + Math.abs(z) < 2 },
   // 4 by 4 tiles. Its corners are a large curve, a diagonal, a small curve and a plain one.
   house: { parts: [[21, 21, LARGE_CURVE, 0], [21.5, 18.5, DIAGONAL, 1], [18.5, 18.5, CURVE, 2], [20.5, 18, 0, 0], [19.5, 18, 0, 0], [22, 19.5, 0, 1], [18, 19.5, 0, 1], [18, 20.5, 0, 1], [18, 21.5, 0, 1], [18.5, 22, 0, 0], [19.5, 22, 0, 0]], inside: (x, z) => Math.max(Math.abs(x), Math.abs(z)) < 2 && (x < 0 || z < 0 || Math.hypot(x, z) < 2) && x - z < 3 && (x > -1 || z > -1 || Math.hypot(x + 1, z + 1) < 1) },

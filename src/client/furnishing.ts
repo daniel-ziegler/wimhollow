@@ -17,6 +17,8 @@ class Furnishing {
   why: string | null = null;
   /** The piece under the pointer while your hands are empty. */
   over: Stands | null = null;
+  /** The next press takes that piece back, so its mark is red. */
+  taking = false;
   /** These don't show, because you hold them, or because they are on their way to where you set them down. */
   readonly away = new Set<number>();
   /** Puts away whatever is in hand. The bag sets it. */

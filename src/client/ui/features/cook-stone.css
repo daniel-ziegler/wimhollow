@@ -1,0 +1,31 @@
+/* The window of the cooking station: a slab of its own stone in an iron band, because Tobias found that leather and linen make no sense at a fire. Its recipe book keeps its look.
+   Only values and surfaces, so that cooking.css stays the one place for where things are. */
+html[data-look] #hud#hud#hud #cook#cook {
+  --stone: url("../looks/station-stone.webp") 0 0 / 520px; --iron: #514d63; --iron-dark: #35313f; --iron-lit: #86819b;
+  --l-window: var(--stone); --l-window-line: var(--iron-dark); --l-window-text: #2d2835; --l-stitch: transparent; --l-line: var(--iron-dark); --l-ring: #a7a1aa;
+  --l-hole: #5b566b; --l-hole-line: #7d788f; --l-slot-line: #8b8592;
+  border: 3px solid var(--iron-dark);
+  box-shadow: inset 0 0 0 calc(8 * var(--p)) var(--iron), inset 0 0 0 calc(8 * var(--p) + 2px) var(--iron-dark), inset 0 calc(8 * var(--p) + 5px) 0 rgb(255 255 255 / .4), 0 12px 24px rgb(25 20 32 / .38);
+}
+/* A rivet in each corner but the one with the cross, and light along its upper edge. */
+html[data-look] #hud#hud#hud #cook#cook::before {
+  --rivet: radial-gradient(circle closest-side at 50% 50%, #d9d5e2 0 26%, #a09bb2 32% 66%, var(--iron-dark) 72% 94%, transparent);
+  inset: calc(-1 * var(--p)); border: 0; border-radius: calc(38 * var(--p)); opacity: 1; box-shadow: inset 0 2px 0 var(--iron-lit);
+  background: var(--rivet) calc(24 * var(--p)) calc(24 * var(--p)), var(--rivet) calc(24 * var(--p)) calc(100% - 24 * var(--p)), var(--rivet) calc(100% - 24 * var(--p)) calc(100% - 24 * var(--p));
+  background-size: max(18 * var(--p), 11px) max(18 * var(--p), 11px); background-repeat: no-repeat;
+}
+html[data-look] #hud#hud#hud#hud #cook#cook {
+  /* What goes in lies in dips of iron, like the pan. */
+  .slots .slot:not(.full) { border-color: var(--iron-dark) !important; background: radial-gradient(circle at 50% 42%, #57526a 55%, #4b475b); box-shadow: inset 0 3px 5px rgb(20 15 30 / .5), 0 1.5px 0 rgb(255 255 255 / .45); }
+  .slots .slot::after { border-style: solid; border-width: 1.5px; opacity: .55; }
+  .slots i { translate: 0 -.12em; }
+  .shelf .slot { box-shadow: 0 2px 3px rgb(35 28 45 / .35); }
+  .pinch em, .shelf.spices em { background: var(--iron-dark); color: #f6f1e6; }
+  .makes-here button:not(.ready, .rest) { background: #d3cdd1; border-color: #8b8592; }
+  .makes-here .rest { border: 2px solid var(--iron); background: rgb(255 255 255 / .22); color: var(--l-window-text); }
+  .go:disabled { background: #cbc5c8 !important; border-color: #8b8592 !important; color: #6b6573 !important; }
+  .times button:disabled { background: #cbc5c8; border-color: #8b8592; color: #6b6573; }
+  .outcome { color: var(--l-window-text); }
+  .cook-level { border-color: var(--iron-dark); background: var(--iron); color: #f6f1e6; .skill { color: #f6f1e6; } }
+}
+@media (max-width: 560px) { html[data-look] #hud#hud#hud#hud #cook#cook .cook-level { background: none; color: var(--l-window-text); .skill { color: var(--l-window-text); } } }
