@@ -194,7 +194,7 @@ export const bag: StartScreen = app => {
   const besideChest = document.createElement('aside');
   besideChest.className = 'telling stands'; besideChest.innerHTML = '<p class="nothing">Point at something to see what it does.</p>'; besideChest.hidden = true;
   pack.append(behind, besideChest, crate, main, beside);
-  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const sews = page === 'board', wide = Math.min(w, sews ? 2100 : little() ? 1180 : page === 'items' ? 990 : 780), tall = Math.min(h, sews ? 1150 : 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
+  const itemsPane = new Pane(main, { name: 'items', least: { w: 400, h: 320 }, home: ({ x, y, w, h }) => { const sews = page === 'board', wide = Math.min(w, sews ? 2100 : little() ? 1180 : page === 'items' || (gearTop.on && game.gear) ? 990 : 780), tall = Math.min(h, sews ? 1150 : 780); return { x: x + (w - wide) / 2, y: y + (h - tall) / 2, w: wide, h: tall }; } });
   const boardPane = new Pane(beside, { name: 'board', least: { w: 430, h: 400 }, home: ({ x, y, w, h }) => { const wide = Math.min(w * 0.58, 860); return { x: x + w - wide, y, w: wide, h: Math.min(h, 760) }; } });
 
   const chestPane = new Pane(crate, { name: 'chest', least: { w: 300, h: 320 }, home: ({ x, y, h }) => ({ x, y, w: 420, h: Math.min(h, 640) }) });
