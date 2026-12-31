@@ -13,7 +13,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   thorn_sword: { left: 'enemies', right: { at: 'enemies', wait: 3000, costs: 14 } },
   moonsliver: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 13 } },
   greatsword: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
-  nightglass_shield: { left: 'both', right: { at: 'enemies', wait: 6000, costs: 24 } },
+  nightglass_shield: { left: 'both', right: { at: 'enemies', wait: 5000, costs: 22 } },
   frostfang: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
   harvest_sickle: { left: 'both', right: { at: 'enemies', wait: 2500, costs: 12 } },
   acorn_maul: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 24 } },
