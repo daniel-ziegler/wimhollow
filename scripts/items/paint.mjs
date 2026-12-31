@@ -11,7 +11,7 @@ let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const { GEAR_ITEMS, GEAR_RECIPES } = await import(`${root}src/rules/gear-items.ts`);
 
-const made = await build({ root, configFile: false, logLevel: 'warn', define: { __TRY__: '""', __BUILD__: '""', __LINK__: '""' }, build: { write: false, target: 'es2022', lib: { entry: `${root}scripts/items/page.ts`, formats: ['iife'], name: 'items' } }, plugins: [{ name: 'no-pictures', enforce: 'pre', resolveId: id => (/\.(webp|png)$/.test(id) ? '\0none' : null), load: id => (id === '\0none' ? 'export default ""' : null) }] });
+const made = await build({ root, configFile: false, logLevel: 'warn', define: { __TRY__: '""', __BUILD__: '""' }, build: { write: false, target: 'es2022', lib: { entry: `${root}scripts/items/page.ts`, formats: ['iife'], name: 'items' } }, plugins: [{ name: 'no-pictures', enforce: 'pre', resolveId: id => (/\.(webp|png)$/.test(id) ? '\0none' : null), load: id => (id === '\0none' ? 'export default ""' : null) }] });
 const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), page = await browser.newPage();
 page.on('pageerror', e => { throw e; }); page.on('console', m => { if (m.type() === 'error') console.log(m.text()); });
 await page.addScriptTag({ content: [made].flat()[0].output[0].code });

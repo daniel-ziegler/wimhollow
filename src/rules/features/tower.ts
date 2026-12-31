@@ -4,6 +4,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { towerSpot } from '../market';
+import { westBy } from '../moved';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { isDown } from './combat';
@@ -41,7 +42,7 @@ export const tower: Feature = {
   open(adventure) {
     if (!hasTower(adventure)) { for (const old of [...adventure.thingsOf('lantern_tower')]) adventure.remove(old); return; }
     if (adventure.thingsOf('lantern_tower').length) return;
-    const { x, z } = towerSpot();
+    const { x, z } = towerSpot(westBy(adventure.land.map));
     adventure.add('lantern_tower', x, z);
   },
   joined(adventure, player) { adventure.news('tower', { stage: hasTower(adventure) ? towerStage(adventure, player) : null } satisfies TowerNews, player); },

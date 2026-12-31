@@ -5,7 +5,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -17,7 +17,6 @@ import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
 import { MOST_FRIENDS } from '../rules/friends';
 import { difficultyNote, type Difficulty } from '../rules/features/difficulty';
 import { Front } from './ui/front';
-import { askWho, mine, roomKey, TOGETHER } from './together';
 import { Connection, status, type Ending } from './connection';
 import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
@@ -31,7 +30,7 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
-import { music, songAt } from './music';
+import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -41,7 +40,6 @@ import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
 import { madeAhead } from './land-ahead';
-import { isWaiting, standStill, whileWaiting } from './waiting';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -133,8 +131,6 @@ const failed = () => { if (!prepared) loading.say('Something went wrong while lo
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
-/** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
-const comes = TOGETHER ? askWho() : null;
 /** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
 const chosen = FRONT ? new Promise<string | Friend>(go => {
   void new Front({
@@ -181,7 +177,7 @@ keepStates();
 if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
-menu.ways.pauses = (alone || solo) && !TOGETHER;
+menu.ways.pauses = alone || solo;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
 let saveAndGo: () => Promise<string | null> = () => Promise.resolve(null), giveUp = () => {};
 if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () => saveAndGo(), go: saved => { if (!saved) giveUp(); location.assign(AS_ALPHA ? START : MAIN_MENU); } };
@@ -216,11 +212,11 @@ const recorder = new Recorder({
 });
 const usingNow = () => { const target = adventuring?.using; if (!target) return null; const { word, name } = 'word' in target ? target : useOf(target); return `${word}: ${name}`; };
 // In every world of the prototype, but not on the live game or a page for trying one thing.
-if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === null ? null : game.land.map);
-if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
+if (STAGE !== null || (!TRY && OURS)) stagesMenu(STAGE === null ? null : game.land.map);
+if (adventuring && OURS && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
-  if (!TOGETHER) notes.offer();
+  notes.offer();
 }
 /** In the alpha, and only for whoever ticked the box for it. */
 const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
@@ -237,8 +233,7 @@ if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
 document.body.classList.toggle('testing-one', APART);
-if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
-else if (alone) {
+if (alone) {
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
   type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
@@ -310,7 +305,7 @@ function connect(name: string, friend?: Friend) {
   // Also the first time: a world that is just starting takes as long.
   const complainSoon = () => { complaint ||= window.setTimeout(() => void complain(performance.now()), PATIENCE_MS); };
   complainSoon();
-  // The server's worlds are for several people. In one's own, its Room says which fights the bosses have.
+  // The server's worlds are for several people. In one's own, its Room says which fight the Tollstorm has.
   bossesFor(false);
   const line = new Connection(world, name, {
     message: receive,
@@ -326,19 +321,6 @@ function connect(name: string, friend?: Friend) {
   }, () => (game.me ? game.position : null), friend && { id: friend.id, secret: friends.secret() });
   connection = heard(line);
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
-}
-
-/** The room for fighting the camps together. The server is the only one that keeps it. */
-function connectTogether(name: string) {
-  bossesFor(false);
-  connection = heard(new Connection(world, name, {
-    message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
-    waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
-    ended: why => {
-      online = false; connection = null;
-      void askWho(why === 'elsewhere' ? 'Somebody else came in with this name. Choose another one.' : why === 'idle' ? 'You were away for a while. Come back in.' : 'The room is full or closed. Try again.').then(who => connectTogether(who.name));
-    },
-  }, () => null, null, roomKey()));
 }
 
 function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
@@ -445,7 +427,7 @@ const LONGEST = { pictures: 12_000, smooth: APART ? 0 : 1500 };
 /** Call after each picture that is drawn behind the loading screen. It goes when the ground around you is there and the game runs smoothly. */
 function settle(elapsed: number) {
   // The screen for your look needs two pictures, which show it up close, before anyone may see it.
-  if (after >= 0) { if (++after === 2) { if (isWaiting()) standStill(reveal); else reveal(); } return; }
+  if (after >= 0) { if (++after === 2) reveal(); return; }
   const done = hurry(30);
   const growing = done < 1 || !!view.forest?.missing;
   view.blind = growing;
@@ -463,7 +445,7 @@ function reveal() {
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
   // A page made for trying is one file, without the songs.
-  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? songAt(game.land, game.position.x, game.position.z, now) : now ?? 'calm-theme'); music.begin(); }
+  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'start'); music.begin(); }
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
@@ -550,7 +532,6 @@ view.renderer.setAnimationLoop(() => {
     throw error;
   }
 });
-void whileWaiting(picture);
 function picture() {
   const now = performance.now(), elapsed = now - last;
   last = now; nextPicture();

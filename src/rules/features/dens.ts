@@ -1,7 +1,6 @@
 // Where wild enemies live. Homes are spread evenly over the whole land, a little by chance, and each kind has its own habits
 // (`forest` and `hollow` in kinds/). Nothing here is saved: after a restart the homes are somewhere else.
 // Only homes near people are lived in. The others wait, so a big land costs no more than a small one.
-import { campAt } from '../camps-land';
 import { hasReached, isIntro, isOnOwn, needsImps } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { climbAt, CLIMB_SHRINES } from '../climb';
@@ -16,18 +15,17 @@ import { rankOf } from './kinds/ranks';
 import type { Habit } from './kinds/kind';
 import { roomAt } from './kinds/roomy';
 import { manyIn } from './difficulty';
-import { LASTING, lastsAt } from './kinds/lasting';
 import { CAMPS, campSize, crewFor, evenOut } from './camps';
 import { BIG_ROOM, bigOf, homesUp, HUNT_BACK, HUNTS, strongholdAt, type Big, type Hunt } from './hunts';
 import { mistAt } from './mist';
 import { LIVES, peakAt, PEAKS, placeOf } from './area-mix';
+import { LASTING, lastsAt } from './kinds/lasting';
 import { dangerOf, ranksFor } from './tier-spread';
 import { nextNight } from '../daytime';
 import { far } from '../numbers';
 import { inLamplight } from '../spirit-lamp';
 import { wayAround } from './way';
 import { isEnding, NIGHT, nightNow } from './night';
-import { spotOf, villageOf } from './villages';
 
 interface Spot { x: number; z: number }
 /** Distances are in tiles, times in milliseconds. */
@@ -44,6 +42,8 @@ export const DENS = {
   built: 9,
   /** Nor this close to a waystone. Becca wants nobody to wake up in danger: this is the farthest that any kind sees (9) and strolls (5), and how far from the stone people wake (4), with a little over. */
   waystone: 20,
+  /** Nor this close to the mushroom cook, because people were attacked while they talked to it. */
+  cook: 24,
   /** Treetops hide what is this close to a spot a little south of them. */
   trees: 3.6,
   /** How near the water is for a kind that lives by it, and how far a kind stays from one that it shuns. */
@@ -60,8 +60,6 @@ export const DENS = {
   soon: 12_000, again: 3000, from: 11, to: 20,
   /** How far those who live together are from the middle. */
   beside: 1.4,
-  /** From the ground of a camp (camps-world.ts). */
-  camps: 12,
 } as const;
 /** On the mountain, in its own tiles (`u` and `v` in rules/mountain.ts). Few live there, so that there is quiet ground between them. */
 const MOUNTAIN = {
@@ -79,9 +77,9 @@ const MOUNTAIN = {
 const CLIMB_RAM = 18, CLIMB_QUIET = 8;
 /** How far the areas around it reach from their middles. */
 const PEAK = { wide: 26, deep: 20 } as const;
-export const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook'];
+const BUILT: readonly ThingKind[] = ['workbench', 'wall', 'door', 'floor', 'stairs', 'roof', 'storage_chest', 'gem_plant', 'planter', 'shrine', 'waystone', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp', 'furniture', 'mushroom_cook', 'stump_spirit'];
 /** Those of them that also stand there by themselves, and could keep the first imps away for good. */
-const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook'];
+const WILD: readonly ThingKind[] = ['gem_plant', 'shrine', 'waystone', 'mushroom_cook', 'stump_spirit'];
 /** THICK: darts for each home that would fit in the Hollow side by side. */
 const TRIES = 9000, THICK = 235, MEADOW = 0.35, AT_ONCE = 3000;
 /** On land with areas of their own (rules/wide-map.ts) most enemies live in those, and the ground between them is quieter. */
@@ -123,8 +121,6 @@ export interface Den extends Spot {
   crew?: readonly ImpKind[] | null;
   /** Whether it was lived in before. The first time it is exactly at its spot. */
   used: boolean;
-  /** In a village (villages.ts), where each group has its own place. */
-  readonly stays?: true;
 }
 
 
@@ -180,7 +176,6 @@ export class Dens {
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;
-    if (map.camps && campAt(map, at.x, at.z, DENS.camps)) return false;
     if (keyChest && far(at, keyChest) < DENS.chest) return false;
     // In a clearing. The camera looks from the south, so trees there would hide the fight.
     const cx = at.x >> 3, cz = at.z >> 3;
@@ -190,7 +185,7 @@ export class Dens {
   /** Whether nothing made by people, and no puzzle or ruin, is too close. The first imps of the longer first trail don't mind a workbench or a wall, because the trail can't go on without them. */
   private isLonely(at: Spot, onTrail = false, { hedged, gardens, near } = this.made()): boolean {
     if (!onTrail && hedged && toGrove(this.adventure.land.map, at) < DENS.grove) return false;
-    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : DENS.built)));
+    return gardenAt(gardens, at) === null && !near.some(t => (t.kind === 'ruin' && far(t, at) < DENS.ruin) || (BUILT.includes(t.kind) && !(onTrail && (this.adventure.intro || WILD.includes(t.kind))) && far(t, at) < (t.kind === 'waystone' ? DENS.waystone : t.kind === 'mushroom_cook' ? DENS.cook : DENS.built)));
   }
   /** What `isLonely` looks at. Collected once for all the darts, because a world has thousands of things. */
   private made() {
@@ -256,16 +251,14 @@ export class Dens {
     for (const [x, z] of land.map.places?.startImps ?? []) this.all.push({ x, z, kind: 'imp', inHollow: false, start: true, ...rest });
     for (const region of regions) {
       const inHollow = (land.map.wild?.hollow?.(region.x, region.z) ?? 0) >= 1, room = kindOf(region).room ?? 0, here: Spot[] = [], hunt = adventure.gear ? HUNTS[region.id] : undefined;
-      const village = villageOf(adventure, region.id);
-      if (village) here.push(...village.homes.map(at => spotOf(region, at)).filter(at => land.isFree(at.x, at.z, 0.6) && !inLamplight(land, at) && this.isLonely(at, false, made)));
-      for (let i = 0; i < (village ? 0 : WIDE.tries); i++) {
+      for (let i = 0; i < WIDE.tries; i++) {
         // Even over the whole of it, and a little closer together toward its middle.
         const way = adventure.random() * Math.PI * 2, r = adventure.random() ** 0.6 * region.radius, at = { x: region.x + Math.sin(way) * r, z: region.z + Math.cos(way) * r };
         if (here.some(o => far(o, at) < region.apart) || !this.isGood(at, inHollow) || !this.isLonely(at, false, made) || (room && roomAt(land, at.x, at.z) < room)) continue;
         here.push(at);
       }
       const big = bigOf(here, region, hunt?.big?.homes ?? 0);
-      for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, ...(village && { stays: true as const }), group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
+      for (const at of here) if (big.has(at) || ![...big].some(o => far(o, at) < BIG_ROOM)) this.all.push({ ...at, kind: region.kind, inHollow, region, group: hunt?.group ?? region.group, ...(hunt && { hunt }), ...(big.has(at) && { big: hunt!.big! }), ...rest });
     }
   }
   /** The large areas have a mix of their own (LIVES in area-mix.ts): each home goes to the kind that is furthest behind its share. Returns the homes that are settled, or that have no room for anyone who lives there. */
@@ -324,9 +317,9 @@ export class Dens {
     return choices.find(c => (roll -= c.share) < 0)?.kind ?? choices.at(-1)?.kind ?? null;
   }
 
-  /** Someone of this home comes, who lasts as long as they do there. The very first imps and those near the start never last longer. */
+  /** Someone of this home comes, who lasts as long as they do there. Only those near the start, where one plain imp comes for each person or so, never last longer: Becca wants them easy. */
   private lives(den: Den, at: Spot, kind: ImpKind, rank = 0): Imp | null {
-    if (!LASTING.on || !this.adventure.gear || den === this.first || den.start || isIntro(this.adventure)) return this.imps.spawn(at.x, at.z, null, kind, rank);
+    if (!LASTING.on || !this.adventure.gear || den.start) return this.imps.spawn(at.x, at.z, null, kind, rank);
     return this.imps.spawn(at.x, at.z, null, kind, rank, lastsAt(kind, dangerOf(this.adventure, den, this.fromStart(den)), rank, this.strong(den) !== null));
   }
   /** How many live together there this time. Only near the start does it matter how many people play. Elsewhere the difficulty changes it, and never for the first imps. */
@@ -428,7 +421,7 @@ export class Dens {
   /** fresh: whether all of them come, and not only those who were left. */
   private settle(den: Den, fresh: boolean): boolean {
     const { adventure } = this, { random } = { random: () => adventure.random() };
-    let at: Spot | null = den.used && !den.stays ? null : den;
+    let at: Spot | null = den.used ? null : den;
     for (let i = 0; i < 12; i++) {
       if (at && (den.onMountain ? this.isGoodUp(at) : this.isGood(at, den.inHollow)) && this.isLonely(at, den === this.first)) break;
       const angle = random() * Math.PI * 2, r = random() * (den.start ? START.strays : DENS.strays);

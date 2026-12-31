@@ -9,14 +9,12 @@ import { BLARE, BLARES } from '../../../rules/features/kinds/blarebell';
 import { GLUE, GLUES } from '../../../rules/features/kinds/gluehive';
 import { IMPS, STACK, STILTS, TOPS } from '../../../rules/features/kinds/lighter';
 import { SNARE } from '../../../rules/features/kinds/netter';
-import { SAP } from '../../../rules/features/kinds/new-mender';
 import { NET, ROCK } from '../../../rules/features/nets';
 import { PEAK, PEAKS } from '../../../rules/features/kinds/grumpeak';
 import { RARE_ODDS } from '../../../rules/features/drops';
 import { LAND } from '../../view/features/land-marks';
 import { REMADE, remadeAnew, useRemade } from '../../../rules/features/kinds/remade';
 import { CHASE } from '../../../rules/features/kinds/thistle-cub';
-import { CLOSERS, type Closer, type CloserKind } from '../../../rules/features/kinds/closers';
 import { TURNING } from '../../../rules/features/kinds/turning';
 import { LURK } from '../../../rules/features/kinds/thistlurk';
 import { WOOL, WOOLS } from '../../../rules/features/kinds/woolgather';
@@ -34,7 +32,7 @@ const { bite, leap } = WOOL, wool = <T extends object>(of: T, at: Numbers<T> & (
 /** The same for the others: which kind, what its part of the list is called, and an id of its own where two numbers share a name. */
 const of = (kind: ImpKind, part: string) => <T extends object>(from: T, at: Numbers<T> & (string | number), id: string, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, from, at, name, min, max, step, parts, id);
 const peak = of('moletain', 'Grumpeak'), blare = of('oompaw', 'Blarebell'), glue = of('hive', 'Grumblehive'), imp = of('imp', 'Thistle imp'), stack = of('totter', 'Totterstack'), top = of('whirl', 'Whirligill'), stilts = of('bellstilt', 'Bellstilt');
-const snare = of('netter', 'Snare imp'), sap = of('mender', 'Healer imp');
+const snare = of('netter', 'Snare imp');
 const storm = (at: keyof typeof STORM, name: string, min: number, max: number, step: number) => slider('bellwether', 'Tollstorm', STORM, at, name, min, max, step);
 /** What each step has more of than a Grunt. */
 const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, most: number])[] = [
@@ -43,17 +41,8 @@ const CLIMB: readonly (readonly [MoreId, ImpKind, part: string, name: string, mo
   ['blasts', 'oompaw', 'Blarebell', 'more blasts in a row', 3], ['moletain', 'moletain', 'Grumpeak', 'more charges in a row, if it misses', 4], ['rocks', 'netter', 'Snare imp', 'more rocks in a row', 4],
 ];
 const climbs = CLIMB.flatMap(([id, kind, part, name, most]) => TIER_IDS.slice(1).map(tier => slider(kind, part, MORE[id], tier, `${tier[0]!.toUpperCase()}${tier.slice(1)}: ${name}`, 0, most, 1, 1, `more-${id}-${tier}`)));
-const closer = (at: 'on' | 'waits' | 'again', name: string, min: number, max: number, step: number, parts = 1) => slider('all', 'All new versions', CLOSERS, at, name, min, max, step, parts, `closers-${at}`);
-/** For each of the four: when it comes for someone who shoots, how fast, and how wide it hits. */
-const closing = (kind: CloserKind, part: string) => {
-  const one = (at: keyof Closer, name: string, min: number, max: number, step: number, parts = 1) => slider(kind, part, CLOSERS[kind], at, name, min, max, step, parts, `closer-${at}`);
-  return [one('far', kind === 'oompaw' ? 'Zaps whoever shoots from up to this far, in tiles (0: never)' : 'Comes for whoever shoots from up to this far, in tiles (0: never)', 0, 12, 0.5), one('wind', 'Its warning before that, in seconds', 0.2, 1.6, 0.05, S), one('lock', 'Stops turning this long before, in seconds', 0, 0.6, 0.02, S), ...(kind === 'oompaw' ? [] : [one('speed', 'How fast it comes, in tiles per second', 4, 26, 0.5)]), one('wide', 'How wide it hits then', 0.3, 2, 0.05)];
-};
 const turning = (at: keyof typeof TURNING, name: string, min: number, max: number, step: number) => slider('all', 'All new versions', TURNING, at, name, min, max, step, 1, `turning-${at}`);
 const KNOBS: readonly Slider[] = [
-  closer('on', 'They come for whoever shoots, from Elite on (1: yes, 0: as before)', 0, 1, 1), closer('waits', 'Only after so long out of their reach, in seconds', 0, 4, 0.1, S), closer('again', 'From one time to the next, in seconds', 1, 12, 0.5, S),
-  ...closing('imp', 'Thistle imp'), ...closing('thistlurk', 'Thistlurk'), ...closing('totter', 'Totterstack'), ...closing('oompaw', 'Blarebell'),
-  slider('oompaw', 'Blarebell', CLOSERS.zap, 'lasts', 'Its zap: how long you are slow, in seconds', 0, 6, 0.25, S, 'zap-lasts'), slider('oompaw', 'Blarebell', CLOSERS.zap, 'pace', 'Its zap: how much of your speed you keep', 0, 1, 0.05, 1, 'zap-pace'),
   turning('on', 'They turn slowly (1: yes, 0: as before)', 0, 1, 1), turning('attack', 'How fast they turn during an attack (3: half a turn in a second)', 0, 20, 0.5), turning('tower', 'The same for the Totterstack', 0, 30, 1), turning('free', 'How fast they turn otherwise', 1, 20, 0.5),
   slider('all', 'All new versions', REMADE, 'most', 'How many attack one person at once', 1, 8, 1), slider('all', 'All new versions', REMADE, 'mean', 'How hard they hit (1: as built)', 0.5, 2, 0.05), slider('all', 'All new versions', RARE_ODDS, 'elite', 'How often an Elite drops its rare thing (1: always)', 0, 1, 0.01),
   cub('hp', 'Health', 5, 100, 1), cub('damage', 'Damage', 0, 60, 1), cub('runs', 'Speed (a walk is 4.4)', 2, 9, 0.1), cub('chases', 'Speed with its paw raised', 0, 9, 0.1), cub('near', 'Sees you from, in tiles', 3, 14, 0.5),
@@ -98,11 +87,6 @@ const KNOBS: readonly Slider[] = [
   snare(ROCK, 'fast', 'rock-fast', 'Rock: how fast it flies, in tiles a second', 5, 40, 1), snare(ROCK, 'far', 'rock-far', 'Rock: how far it throws, in tiles', 4, 12, 0.5), snare(ROCK, 'wide', 'rock-wide', 'Rock: how wide it hits, in tiles to each side', 0.3, 2, 0.05), snare(ROCK, 'damage', 'rock-damage', 'Rock: damage', 0, 40, 1),
   snare(NET, 'lies', 'lies', 'A net that misses stays on the ground for, in seconds', 0, 12, 0.5, S), snare(NET, 'drags', 'drags', 'Speed while you walk over it (1: as usual)', 0.1, 1, 0.05),
   snare(NET, 'tangles', 'tangles', 'A net that misses holds its friends for, in seconds', 0, 5, 0.1, S),
-  sap(SAP, 'hp', 'hp', 'Health', 5, 100, 1), sap(SAP, 'speed', 'speed', 'How fast it runs away', 0, 6, 0.1), sap(SAP, 'gives', 'gives', 'Beam: heals this share of a friend’s health, twice a second', 0, 1, 0.01), sap(SAP, 'lasts', 'lasts', 'Beam: goes on for, in seconds', 1, 20, 0.5, S),
-  sap(SAP, 'rests', 'rests', 'Rests between two beams, in seconds', 0.1, 5, 0.1, S), sap(SAP, 'stopped', 'stopped', 'A hit stops it for, in seconds', 0, 6, 0.1, S), sap(SAP, 'most', 'most', 'What one friend gets in a fight at most (1: its whole health)', 0, 10, 0.1),
-  sap(SAP, 'many', 'many', 'Large heal: when this many friends are hurt', 1, 5, 1), sap(SAP, 'all', 'all', 'Large heal: heals this share of everyone’s health', 0, 1, 0.01), sap(SAP, 'wide', 'wide', 'Large heal: how far it reaches, in tiles', 1, 12, 0.1), sap(SAP, 'warns', 'warns', 'Large heal: twirls its staff for, in seconds', 0.3, 3, 0.05, S),
-  sap(SAP, 'races', 'races', 'Large heal: how fast the wave runs, in tiles a second', 2, 25, 0.5),
-  sap(SAP, 'again', 'again', 'Large heal: from one to the next, in seconds', 1, 20, 0.5, S), sap(SAP, 'own', 'own', 'Large heal: heals this share of its own health', 0, 1, 0.01),
   storm('hp', 'Health for one person', 100, 3000, 50), storm('heavy', 'Damage of its branches and its landing', 0, 90, 1), storm('light', 'Damage of lightning and rings', 0, 60, 1), storm('charge', 'Damage of its charge', 0, 120, 1),
   storm('hits', 'Hits until its bell falls silent', 1, 15, 1), storm('more', 'More hits for each further person', 0, 10, 1), storm('shakes', 'How much of its stagger bar that fills (1: all)', 0, 1, 0.05),
   slider('wartlock', 'Wartlock', CIRCLE, 'follows', 'How fast the circles follow (1: as fast as you walk)', 0, 4, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'on', 'Each fireball at a different person (1: yes, 0: all at one)', 0, 1, 1), slider('wartlock', 'Wartlock', SPLIT, 'anew', 'The next one after a throw begins this far into its charge, in seconds', 0, 0.8, 0.05), slider('wartlock', 'Wartlock', SPLIT, 'warns', 'The circles of the others stop this long before the ball lands, in seconds', 0.2, 1, 0.05),
@@ -110,7 +94,7 @@ const KNOBS: readonly Slider[] = [
 ];
 
 /** Those that have a new version. */
-export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter', 'mender'];
+export const REMADE_KINDS: readonly ImpKind[] = ['cub', 'thistlurk', 'fleecer', 'moletain', 'oompaw', 'hive', 'imp', 'totter', 'whirl', 'bellstilt', 'netter'];
 export const remadeMoved = () => KNOBS.filter(isMoved);
 export const remadeWords = () => (REMADE.on ? inWords('', KNOBS) : ['The old versions of the enemies are on']);
 /** "on,drawn,cub.creep.5", for the address. drawn: warnings are drawn as what lands there, and not plain red. */

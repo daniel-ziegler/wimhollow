@@ -32,6 +32,11 @@
   #knacks section > div { grid-template-columns: 1fr; gap: .4rem; }
   #knacks [data-pick] { min-height: 3.6rem; padding: .4rem .6rem; }
 }
+/* At the last level people pick any one more, so all that are left show there, smaller and by their level. */
+#knacks .free > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#knacks .free h4 { grid-column: 1 / -1; margin: .1rem 0 -.2rem; font: 800 .85rem/1 Nunito, sans-serif; color: #7a5130; }
+#knacks .free p { grid-column: 1 / -1; }
+@media (max-width: 600px) { #knacks .free > div { grid-template-columns: 1fr; } }
 /* Small screens show one level at a time, and all of them after a tap. */
 @media (max-width: 600px), (max-height: 500px) {
   #knacks .more { display: block; }

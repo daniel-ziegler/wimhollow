@@ -14,7 +14,7 @@ export const AIM = '<i class="goal" role="img" aria-label="One of your goals" ti
 /** The headings, in their order. */
 export const SHELVES = { weapon: 'Weapons', worn: 'Boots and pendants', tool: 'Tools', place: 'Things to place', charm: 'Patches: charms', connector: 'Patches: connectors', heart: 'Patches: hearts', rest: 'Other things' } as const;
 export type Shelf = keyof typeof SHELVES;
-export function shelfOf(id: RecipeId): Shelf {
+function shelfOf(id: RecipeId): Shelf {
   const item = RECIPES[id].makes, { group, use } = itemInfo(item), wear = wearOf(item);
   if (wear) return wear === 'weapon' ? 'weapon' : 'worn';
   if (isPatch(item)) { const piece = pieceOf(item)!; return piece.charm ? 'charm' : piece.health ? 'heart' : 'connector'; }
@@ -23,7 +23,7 @@ export function shelfOf(id: RecipeId): Shelf {
 
 /** How far into the game people first get a material: 0 is the forest at the start, 1 the first tools and the Hollow, 2 an Amber Axe and the first bosses, 3 the mountain. */
 const LATER: { [I in ItemId]?: number } = {
-  glowcap: 1, brook_flax: 1, moon_moss: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
+  glowcap: 1, moon_moss: 1, wobble_stone: 1, whirl_feather: 1, bell_petal: 1, dewberry: 1, bellsquash: 1, moonmorel: 1,
   living_thread: 2, ember: 2, starlit_fruit: 2, grumble_honey: 1, pilfered_sausage: 1, starberry: 1, acorn_squash: 1, elderberry: 1, buckwheat: 1, glow_gem: 1,
   cloudberry: 3, edelweiss: 3, cloud_wool: 3, horn_chip: 3, iron_nugget: 3, storm_pearl: 3,
   whirl_eye: 1, mountain_heart: 3,

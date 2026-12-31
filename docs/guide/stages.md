@@ -17,10 +17,9 @@ Every other world of the prototype has the same menu, folded up. Picking a stage
 - What people get **in** your mission belongs in `gets` of the **next** stage.
 - `at` is where it begins: in sight of what there is to do, but not so close that a boss wakes (6 tiles). `below(spot, 5)` is 5 tiles down the screen from somewhere.
 - `falls` begins with the last blow to the Wartlock, and the game itself plays the rest: the fall, the prizes, the outfits and the light. For the Tollstorm (`tollstorm-falls`) it lies there dazed until the player hits it once. Such a stage starts with what the one before it has.
-- `camp` begins on the way to an enemy camp with land of its own. It only shows where the land has that camp, and the button **Go to a subbiome** lists it by itself, also for friends in a shared world.
 - `market` is how far someone is on the way to the ruined market. Such a stage only shows where the land has one.
 - Recipes that come with a material, a step or a boss come by themselves. Only what puzzles teach needs `learns`.
 - Anything else that has to be remembered for your mission goes into `beginStage`, before its last `wait`. It runs before the player is told anything, so nothing is announced.
-- The bag has 12 spaces for loose things, and 9 more with each Deeper Backpack. What doesn't fit falls on the ground, and `npx vitest run tests/stages.test.ts` finds that for some of the stages.
+- The bag has 12 spaces for loose things, and 9 more with the Deeper Backpack. What doesn't fit falls on the ground, and `npx vitest run tests/stages.test.ts` finds that for some of the stages.
 
 Then open `/?stage=your-id` once, and do the first thing there is to do.

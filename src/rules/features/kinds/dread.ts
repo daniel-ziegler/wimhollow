@@ -1,4 +1,4 @@
-// What makes Elites scary, and everyone above them: more health, and one attack of each kind that is very hard to get away from, so that a group wants somebody who blocks and somebody who heals.
+// What makes Elites scary, and everyone above them: more health, and one attack of each kind that is very hard to get away from, so that a group wants somebody who holds them and somebody who heals.
 // Every one of these still shows before it comes, and whoever runs away gets away. Off in the game until it was tried: only the combat lab turns it on (ui/features/dread-knobs.ts), and off, everything is as before.
 import type { ImpKind } from './index';
 import { FORGET, isFrom, tierOf, type TierId } from './ranks';
@@ -26,13 +26,13 @@ export const dreadAnew = () => { for (const forget of FORGET) forget(); };
 export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dreadAnew(); } }
 
 /** The Bellstilt. wide: how far its clouds spread, next to now. mends: what part of its whole health everyone else gets back every second in a cloud that is open, and `most` in one fight. It never mends itself or another Bellstilt.
- * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. A raised shield keeps the poison off. */
+ * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. */
 export const BLOOM = {
   plain: { wide: 1.2, mends: 0.03, most: 1 },
   elite: { wide: 1.45, mends: 0.09, most: 1.5,
     /** From one cloud to the next. A cloud opens after a second and stays for seven, so this leaves about a fifth of the time without one. She shoots nothing then either: that is the moment to go for her. */
     again: 8800, /** Instead of STURDY: she keeps away from people and mends the others, so her fight is the longest already. */ sturdy: 2.4 },
-  petal: { speed: 10, big: 1.8, blow: 0, harm: 1.3, locks: 150 },
+  petal: { speed: 10, big: 1.35, blow: 0, harm: 1.3, locks: 150 },
 };
 /** Whether a Bellstilt has neither a cloud nor another one ready, and catches her breath. */
 export const breathes = ({ memory }: { readonly memory: Record<string, number> }, now: number): boolean => now >= (memory.quiet ?? Infinity) && now < (memory.next ?? 0);
@@ -45,8 +45,6 @@ export const SIGNS = {
   cub: { far: 1.9, arc: 0.4, shows: 420, lunge: 13, hits: 1.9, lock: 240, quick: 0.5, longer: 130, creeps: 0.35 },
   /** The Thistlurk whirls this much further, and straight back the same way. */
   thistlurk: { longer: 1.25 },
-  /** The Grumblehive throws at so many people at once. */
-  hive: { at: 4 },
   /** The third slam of the Totterstack is a sweep all around it, so far next to a slam, after this long. */
   totter: { far: 1, wind: 800 },
   /** Each time the Whirligill hits somebody it gets faster and wider by this part, `most` times, spins on for `longer`, and goes for the next one. */
@@ -61,7 +59,7 @@ export const SIGNS = {
   netter: { at: 3, again: 0.65, wide: 1.35, hits: 2.2 },
 };
 
-/** The small, quick hits between their big attacks, from Veterans on: hardly anybody gets out of the way of one, only a dash does. They take little each, and together so much that somebody has to heal. A raised shield takes half of it, and armor counts.
+/** The small, quick hits between their big attacks, from Veterans on: hardly anybody gets out of the way of one, only a dash does. They take little each, and together so much that somebody has to heal. Armor counts.
  * harm: what one takes. every: how long from one to the next, in milliseconds. */
 export interface Nick { harm: number; every: number }
 export const NICKS = {
@@ -70,9 +68,9 @@ export const NICKS = {
   by: { veteran: { harm: 5, every: 1500 }, elite: { harm: 12, every: 900 }, master: { harm: 14, every: 820 }, champion: { harm: 16, every: 740 } } as { [K in TierId]?: Nick },
   /** It draws back for so long, and then hits whoever was within `near` of its edge and has not got further than `slack` past that. */
   draws: 210, near: 1.35, slack: 0.8,
-  /** Kinds that take only this part of it, because they are at people without a pause already. */
-  less: { cub: 0.5 } as { [K in ImpKind]?: number },
+  /** Kinds that take only this part of it, because they are at people without a pause already. The Grumblehive has none: its honey is all that comes from it, and people can get out of the way of that. */
+  less: { cub: 0.5, hive: 0 } as { [K in ImpKind]?: number },
   /** These shoot instead, at anyone it can see within `far` and not only at whom it goes for, and what they shoot finds them at so many tiles a second. */
-  shoots: new Set<ImpKind>(['bellstilt', 'hive', 'netter', 'oompaw']) as ReadonlySet<ImpKind>, far: 8, speed: 15,
+  shoots: new Set<ImpKind>(['bellstilt', 'netter', 'oompaw']) as ReadonlySet<ImpKind>, far: 8, speed: 15,
 };
-export const nickOf = (kind: ImpKind, rank: number): Nick | null => (DREAD.on && NICKS.much > 0 && FEARED.has(kind) && NICKS.by[tierOf(rank)]) || null;
+export const nickOf = (kind: ImpKind, rank: number): Nick | null => (DREAD.on && NICKS.much > 0 && NICKS.less[kind] !== 0 && FEARED.has(kind) && NICKS.by[tierOf(rank)]) || null;

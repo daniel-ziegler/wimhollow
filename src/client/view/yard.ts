@@ -1,6 +1,6 @@
 // What a yard is made of: low walls of rough stones with a little moss, the pillars where they meet, a gate, and a lantern of stones and wood.
 import * as THREE from 'three';
-import { CURVE, roundOf, type Form } from '../../rules/wall-forms';
+import { CURVE, fromCircle, isAslant, roundOf, type Form } from '../../rules/wall-forms';
 import { bare, join, put } from './shapes';
 import { board, calm, petal, rings, soft, times, TONES, toward, tube, turned, veined, type Three, type Tones } from './soft';
 
@@ -32,7 +32,7 @@ function stone([x, y, z]: Three, [wide, tall, deep]: Three, seed: number, moss =
 export function runOf(form: Form): { long: number; at(along: number): Three; bend: number } {
   if (form < CURVE) { const long = form ? Math.SQRT2 : 1, share = form ? Math.SQRT1_2 : 1; return { long, at: s => [(s - long / 2) * share, form ? (long / 2 - s) * share : 0, form ? Math.PI / 4 : 0], bend: 0 }; }
   const bend = roundOf(form);
-  return { long: bend * Math.PI / 2, at: s => [bend * Math.sin(s / bend) - bend / 2, bend * Math.cos(s / bend) - bend / 2, s / bend], bend };
+  return { long: bend * Math.PI / 2, at: s => [...fromCircle(form, bend * Math.sin(s / bend), bend * Math.cos(s / bend)), s / bend - (isAslant(form) ? Math.PI / 4 : 0)], bend };
 }
 
 /** One piece of wall: a tile along x, or slanting or curved. Each `shape` lies differently. */

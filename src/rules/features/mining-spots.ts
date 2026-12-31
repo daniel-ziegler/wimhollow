@@ -1,7 +1,8 @@
 // Where rocks to mine stand: plain ones all over the forest, amber a bit further out, silver only up on the mountain, rose quartz all over the Mushroom Hollow, and nightglass only in its Glowing Deeps.
+import { onRoots } from '../big-trunks';
 import { chance } from '../forest';
 import type { Land } from '../land';
-import type { Ore } from '../mining';
+import { ROCK_WIDE, type Ore } from '../mining';
 import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
@@ -27,6 +28,20 @@ const SILVER: readonly (readonly [u: number, v: number])[] = [
 /** Room to stand all around it. */
 const AROUND = 1.35, APART = 9;
 export const roomAround = (land: Land, { x, z }: Spot) => land.isFree(x, z, 0.75) && Array.from({ length: 8 }, (_, i) => i * Math.PI / 4).every(a => land.isFree(x + Math.sin(a) * AROUND, z + Math.cos(a) * AROUND));
+
+/** Between a rock and the roots of a giant trunk or stump, so that it doesn't stick in one. */
+const OFF_ROOTS = ROCK_WIDE + 0.35;
+export const inRoots = (land: Land, spot: Spot) => onRoots(land.map, spot, OFF_ROOTS);
+/** The closest place beside the roots for a rock that stands in them, or null if there is none. Take the rock away first, because it would be in its own way. */
+export function besideRoots(land: Land, closed: Parameters<typeof open>[1], hides: Hides, { x, z }: Spot): Spot | null {
+  const free = open(land, closed, hides), { wild } = land.map;
+  for (let away = 0.5; away <= 8; away += 0.5) for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, spot = { x: x + Math.cos(a) * away, z: z + Math.sin(a) * away };
+    if (wild && (wild.shore(spot.x, spot.z) < 1.6 || wild.path(spot.x, spot.z) < 2.2)) continue;
+    if (roomAround(land, spot) && !inRoots(land, spot) && free(spot)) return spot;
+  }
+  return null;
+}
 
 export function rockSpots(land: Land, closed: Parameters<typeof open>[1], hides: Hides): Record<Ore, Spot[]> {
   const { wild, size, mantis } = land.map, spots: Spot[] = [], dusky: Spot[] = [], start = arrivalOn(land.map);

@@ -6,6 +6,7 @@ import { closesIn, leapsOn } from './closers';
 import { IMP } from './imp';
 import { inFan, isHeavy, QUICK, type Kind } from './kind';
 import { moreOf } from './more';
+import { LONGER, longer } from './tells';
 import { TOTTER } from './totter';
 import { spinner, WHIRL, WHIRLIGILL } from './whirl';
 
@@ -18,6 +19,9 @@ export const feelsAll: Kind['takes'] = (_imp, _angle, { damage }) => damage;
 export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, lock: 160, near: 1.2, runs: 3.8, cut: 185, lands: 55, steps: 0.35, far: 1.7, arc: 0.65, rest: 1000 };
 /** `form` while it goes for its second slash, from the left, and for a third one, from the right again. A fourth is as the second. */
 export const SECOND = 1, THIRD = 2;
+/** For how long before a slash it stands still, and how long it shows every one after the first. */
+export const stillOf = () => IMPS.lock + longer(LONGER.imp.lock);
+export const againOf = () => IMPS.again + longer(LONGER.imp.again);
 /** How many it does in a row. */
 const SLASHES = 2;
 export const NEW_IMP: Kind = Object.defineProperties({
@@ -42,8 +46,8 @@ export const NEW_IMP: Kind = Object.defineProperties({
       return true;
     }
     if (!who) { set('chase'); return true; }
-    const first = imp.state === 'wind', left = (first ? IMPS.wind * (imp.mad ? QUICK : 1) : IMPS.again) - t;
-    if (left > IMPS.lock) {
+    const first = imp.state === 'wind', left = (first ? IMPS.wind * (imp.mad ? QUICK : 1) : againOf()) - t;
+    if (left > stillOf()) {
       imp.dir = to(who);
       if (far(who) > IMPS.near * step.size) step.go(IMPS.runs, imp.dir); else slow(14);
     } else slow(16);
@@ -57,7 +61,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
   },
 } satisfies Kind, {
   hp: { get: () => IMPS.hp, enumerable: true }, damage: { get: () => IMPS.damage, enumerable: true }, speed: { get: () => IMPS.speed, enumerable: true },
-  wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest, enumerable: true },
+  wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest - longer(LONGER.imp.again), enumerable: true },
 });
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });

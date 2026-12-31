@@ -68,12 +68,12 @@ export const ATTACKS = {
     row: { name: 'Slap and a row of stones', holds: imp => { imp.memory.fence = NEVER; } },
     fence: { name: 'Fence of stones around you', holds: (imp, now, full) => { imp.hp = Math.min(imp.hp, full * 0.6); soon(imp, 'fence', now); } },
   },
-  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' }, lob: { name: 'Fire for everyone' }, great: { name: 'Great fire', tip: 'Hit it until the fire goes out, or run out of the circle.' }, hunt: { name: 'Rush at whoever heals', tip: 'Stand a few steps away from it.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' } } satisfies Partial<Record<ToadAct, Attack>>,
+  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' } } satisfies Partial<Record<ToadAct, Attack>>,
   seamantis: {
-    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, weave: { name: 'Bands woven over the ground' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
+    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' },
   },
   bellwether: {
-    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
+    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' },
   },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */

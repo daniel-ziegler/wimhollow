@@ -6,7 +6,6 @@ import type { Player } from '../world';
 import { enemiesNear, foesIn, harm, impsIn, isDown } from './combat';
 import type { Feature } from './feature';
 import { fedOf } from './fed';
-import { dealsAs } from './sources';
 
 /** back: how long until a star is there again. first: so long after eating the first one can shoot, and gap: the next ones each so much later, so that a pie in the middle of a fight is no burst. flies: how long a star is on its way. Distances in tiles, times in milliseconds. */
 export const STARS = { damage: 15, reach: 5, back: 10_000, first: 2000, gap: 600, flies: 260 } as const;
@@ -29,7 +28,7 @@ export const stars: Feature = {
     if (state.due.length) {
       const lands = state.due.filter(d => d.at <= now);
       state.due = state.due.filter(d => d.at > now);
-      for (const { player, who } of lands) if (alive(adventure, who)) dealsAs('food', () => { harm(adventure, player, who, STARS.damage); });
+      for (const { player, who } of lands) if (alive(adventure, who)) harm(adventure, player, who, STARS.damage);
     }
     for (const player of adventure.players.values()) {
       const many = fedOf(player).stars ?? 0;

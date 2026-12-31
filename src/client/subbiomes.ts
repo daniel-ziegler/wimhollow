@@ -1,13 +1,11 @@
 // The middle of every subbiome of a land, for the buttons that jump there (ui/go-to.ts). Everything is worked out from the land itself, so a changed or new land needs nothing here.
 // A new area shows by itself once it is in AREAS (rules/areas-map.ts), in REGIONS (rules/wide-map.ts), or an island of the mountain in areas.json, which also needs its name in ISLANDS. Those of the larger mountain are in CLIMB.
 import { AREAS } from '../rules/areas-map';
-import { entranceOf } from '../rules/camps-land';
-import { CAMPS } from '../rules/features/camp-grounds';
 import { mistAt } from '../rules/features/mist';
 import { traderSpot } from '../rules/features/trader';
 import type { Land } from '../rules/land';
 import type { WorldMap } from '../rules/map';
-import { fromMarket } from '../rules/market';
+import { fromMarket } from './market-place';
 import { CLIMB_AREAS, type ClimbId } from '../rules/climb';
 import { fromMountain, mountainOf } from '../rules/mountain';
 import islands from './view/mountain/areas.json';
@@ -99,6 +97,5 @@ export function subbiomesOn(land: Land, gear: boolean): Subbiome[] {
     all.forEach(({ name }, n) => { const cell = middleOf(cells[n]!); add('Mountain', name, cell && fromMountain(cell[0] * 2, cell[1] * 2)); });
   }
   if (gear) for (const { name, x, z } of map.places?.regions ?? []) add('Small areas', name, { x, z });
-  if (gear) for (const site of map.camps ?? []) add('Enemy camps', CAMPS[site.id].name, entranceOf(site));
   return found;
 }

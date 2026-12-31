@@ -1,0 +1,76 @@
+/* The maps that lead to weapons, in the look of Ondalo's wares: a list on the left and one weapon on the right. On a phone one lies over the other. */
+#weapon-maps { --ink: #1d1830; position: fixed; z-index: 3; right: max(2vw, 1rem); top: 46%; translate: 0 -50%; box-sizing: border-box; width: min(50rem, 62vw); height: min(42rem, 100dvh - 9rem); display: flex; padding: 1rem; border: 3px solid var(--ink); border-radius: 2.4rem; background: #d9ae78; box-shadow: 0 .45rem 0 rgb(29 24 48 / .35); color: var(--ink); font: 700 .95rem/1.3 Nunito, sans-serif; pointer-events: auto; animation: over-in .16s; }
+#weapon-maps[hidden] { display: none; }
+#weapon-maps::before { content: ''; position: absolute; inset: .35rem; border: 2.5px dashed #a87748; border-radius: 2rem; pointer-events: none; }
+#weapon-maps .in { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; box-sizing: border-box; padding: .9rem 1rem 1rem; border: 3px solid var(--ink); border-radius: 1.6rem; background: #1f5768; }
+#weapon-maps h2 { margin: 0; text-align: center; font: 600 1.6rem/1.1 Fredoka, sans-serif; color: #fbf3dc; }
+#weapon-maps .sub { margin: .15rem 0 .7rem; text-align: center; color: #8fd8c4; }
+#weapon-maps .two { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: .8rem; }
+#weapon-maps :is(.list, .tells) { min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #59b3a4 transparent; }
+#weapon-maps .tells { scrollbar-color: #dcc9a0 transparent; }
+#weapon-maps .list { display: grid; align-content: start; gap: .45rem; padding-right: .3rem; }
+#weapon-maps .list button { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 4.1rem; padding: .35rem .6rem; border: 3px solid var(--ink); border-radius: 1.1rem; background: #f5e9d2; color: var(--ink); text-align: left; cursor: pointer; }
+#weapon-maps .list button[aria-pressed=true] { background: #fffaf0; box-shadow: 0 0 0 3px #8fd8c4; }
+/* So that the ring around the chosen one isn't cut off. */
+#weapon-maps .list { padding: 3px .4rem 3px 3px; }
+#weapon-maps .list .art { position: relative; flex: none; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; }
+#weapon-maps .list img { width: 3rem; height: 3rem; object-fit: contain; }
+#weapon-maps .list .art b { position: absolute; right: -.35rem; bottom: -.2rem; display: grid; place-items: center; width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: 50%; background: #59b36a; color: #fff; }
+#weapon-maps .list .art svg { width: .8rem; height: .8rem; }
+#weapon-maps .list span { min-width: 0; display: grid; }
+#weapon-maps .list small { font: 700 .78rem/1.2 Nunito, sans-serif; color: #7a5130; }
+#weapon-maps .list strong { font: 600 1.1rem/1.15 Fredoka, sans-serif; }
+#weapon-maps .list em { font: 700 .8rem/1.2 Nunito, sans-serif; color: #7a5130; }
+#weapon-maps .list :is(.own, .known, .made, .sold) em { color: #2f6b3c; }
+/* Only its shape shows of what people haven't found yet. */
+#weapon-maps .list .far { border-color: #17414e; border-style: dashed; background: #2a6877; color: #cfe9e2; opacity: 1; cursor: default; }
+#weapon-maps .list .far :is(small, em) { color: #a9d8cc; }
+#weapon-maps .list .far img { filter: brightness(0) opacity(.45); }
+#weapon-maps .one { min-height: 0; overflow: hidden; box-sizing: border-box; border: 3px solid var(--ink); border-radius: 1.4rem; background: #fbf3dc; }
+#weapon-maps .one article { position: relative; display: flex; flex-direction: column; height: 100%; }
+#weapon-maps .tells { flex: 1; padding: .8rem 1rem; }
+#weapon-maps .foot { flex: none; padding: .6rem 1rem 1rem; border-top: 2px dashed #dcc9a0; }
+#weapon-maps .foot p { margin: 0; }
+#weapon-maps .foot h4 { margin: 0; padding: 0; border: 0; }
+#weapon-maps .none { margin: 0; padding: 1rem; }
+#weapon-maps header { display: flex; align-items: center; gap: .8rem; margin-bottom: .4rem; }
+#weapon-maps header img { flex: none; width: 5rem; height: 5rem; object-fit: contain; }
+#weapon-maps h3 { margin: 0; font: 600 1.35rem/1.1 Fredoka, sans-serif; }
+#weapon-maps header p { margin: .2rem 0 0; font-size: .85rem; color: #7a5130; }
+#weapon-maps img.deer { display: block; width: 100%; height: clamp(6rem, 24vh, 10.5rem); margin-bottom: .5rem; object-position: 50% 45%; border: 3px solid var(--ink); border-radius: 1.1rem; object-fit: cover; box-sizing: border-box; }
+#weapon-maps .list .deer { background: #dfeaf6; }
+#weapon-maps .list .deer[aria-pressed=true] { background: #f1f7ff; }
+#weapon-maps .list .deer img { border-radius: .7rem; object-fit: cover; }
+#weapon-maps .tells .tip-text p { margin: .35rem 0 0; }
+#weapon-maps h4 { margin: .8rem 0 0; padding-top: .55rem; border-top: 2px dashed #dcc9a0; font: 600 1.1rem/1.2 Fredoka, sans-serif; }
+#weapon-maps ul { margin: .25rem 0 0; padding: 0; list-style: none; }
+#weapon-maps li { display: flex; align-items: center; gap: .6rem; min-height: 2.3rem; padding: .12rem 0; }
+#weapon-maps li img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
+#weapon-maps li span { flex: 1; min-width: 0; }
+#weapon-maps li small { display: block; font: 700 .8rem/1.25 Nunito, sans-serif; color: #7a5130; }
+#weapon-maps li b { font: 600 1.05rem/1 Fredoka, sans-serif; color: #2f6b3c; }
+#weapon-maps li.short b { color: #b8392f; }
+#weapon-maps .foot .danger { margin: .5rem 0 0; padding: .5rem .8rem; border-radius: .9rem; background: #f3dcc8; color: #8a2f1f; }
+#weapon-maps .buy { width: 100%; min-height: 2.85rem; margin-top: .7rem; border: 3px solid var(--ink); border-radius: 1rem 1rem 1.4rem 1.4rem; background: var(--button); box-shadow: inset 0 .35rem 0 var(--button-top), 0 .22rem 0 var(--ink); color: var(--ink); font: 600 1.15rem/1 Fredoka, sans-serif; cursor: pointer; }
+#weapon-maps .buy:not(:disabled):hover { background: var(--button-lit); }
+#weapon-maps .buy:disabled { border-color: #a39a9c; background: #ece4d3; box-shadow: none; color: #7c7185; cursor: default; }
+#weapon-maps :is(.shut, .back) { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; min-height: 0; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: #f5e9d2; color: var(--ink); cursor: pointer; }
+#weapon-maps .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; }
+#weapon-maps :is(.shut, .back) svg { width: 1.2rem; height: 1.2rem; }
+#weapon-maps .back { display: none; }
+@media (max-width: 899px), (max-height: 559px) {
+  #weapon-maps { right: 50%; translate: 50% -50%; width: min(46rem, calc(100vw - 1.6rem)); padding: .7rem; }
+  #weapon-maps .in { padding: .7rem .6rem; }
+}
+@media (max-height: 559px) { #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
+/* A low screen has no room for a part that stays. */
+@media (max-height: 559px) { #weapon-maps .one { overflow: hidden auto; } #weapon-maps .one article { height: auto; } #weapon-maps .tells { flex: none; overflow: visible; } }
+@media (max-width: 639px) {
+  #weapon-maps { height: min(42rem, 100dvh - 11rem); }
+  #weapon-maps .two { grid-template-columns: minmax(0, 1fr); }
+  #weapon-maps .one { display: none; }
+  #weapon-maps.picked .one { display: block; }
+  #weapon-maps.picked .list { display: none; }
+  #weapon-maps .back { display: grid; position: absolute; right: .6rem; top: .6rem; }
+  #weapon-maps header { padding-right: 3rem; }
+}

@@ -48,7 +48,7 @@ export const RAM = {
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
 export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
-/** The Tollstorm's harder fight, which only the lab has for now (/?test=tollstorm-fierce): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
+/** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
 export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5 };
 /** How long it is stunned. */

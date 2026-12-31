@@ -45,7 +45,7 @@ it('has room for more with the Deeper Backpack', () => {
   const { adventure, ada, ask } = beside(WARES.deeper_backpack[0]), before = roomOf(adventure, ada, 'stone');
   ask({ trade: 'deeper_backpack' });
   // One from before there were three of them still counts as nine.
-  expect(spacesIn({ deeper_backpack: 1 })).toBe(27); expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
+  expect(spacesIn({ deeper_backpack: 1 })).toBe(21); expect(roomOf(adventure, ada, 'stone')).toBeGreaterThanOrEqual(before + 9 * stackOf('stone'));
   adventure.give(ada, { stone: 3000 }); FEATURES.bag.step!(adventure);
   expect(spacesUsed(adventure.bag(ada), [])).toBeGreaterThan(SPACES); expect(roomOf(adventure, ada, 'stone')).toBe(0);
 });
@@ -57,7 +57,7 @@ it('trades three backpacks and no more, and one message never pays for two', () 
     expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: has + 1 });
   });
   for (const has of [3, 2, 0, -1, 'x']) ask({ trade: 'deeper_backpack', has });
-  expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: 3 }); expect(spacesIn(adventure.bag(ada))).toBe(45); expect(spacesIn({ deeper_backpack: 9 })).toBe(45);
+  expect(adventure.bag(ada)).toEqual({ ...left, deeper_backpack: 3 }); expect(spacesIn(adventure.bag(ada))).toBe(39); expect(spacesIn({ deeper_backpack: 9 })).toBe(39);
 });
 it('gives for what it asks for once, and asks for the next thing in the morning', () => {
   let now = 1e12;
@@ -66,11 +66,11 @@ it('gives for what it asks for once, and asks for the next thing in the morning'
   const { x, z } = ada, first = WISHES.carrots, dish = WISHES.bowl;
   adventure.give(ada, { unicorn_carrot: first.many * 2, shining_dewberry_compote: 1 });
   for (const bring of ['toString', 'special', 3, null]) ask({ bring });
-  adventure.moveTo(ada, map.spawn.x, map.spawn.z); ask({ bring: 'garden' }); expect(adventure.bag(ada).elderberry_seed).toBeUndefined();
+  adventure.moveTo(ada, map.spawn.x, map.spawn.z); ask({ bring: 'garden' }); expect(adventure.bag(ada).heartbeet_seed).toBeUndefined();
   adventure.moveTo(ada, x, z); ask({ bring: 'garden' }); ask({ bring: 'garden' }); ask({ hear: true }); ask({ bring: 'garden' });
-  expect(adventure.bag(ada)).toMatchObject({ unicorn_carrot: first.many, elderberry_seed: first.gives.elderberry_seed });
-  // A boosted dish brings twice as much.
-  ask({ bring: 'simple' }); expect(adventure.bag(ada)).toMatchObject({ moonmorel_seed: dish.gives.moonmorel_seed! * 2 }); expect(adventure.bag(ada).shining_dewberry_compote).toBeUndefined();
+  expect(adventure.bag(ada)).toMatchObject({ unicorn_carrot: first.many, heartbeet_seed: first.gives.heartbeet_seed });
+  // A tasty dish brings twice as much.
+  ask({ bring: 'simple' }); expect(adventure.bag(ada)).toMatchObject({ glowcap_seed: dish.gives.glowcap_seed! * 2 }); expect(adventure.bag(ada).shining_dewberry_compote).toBeUndefined();
   // The third one of all brings a page on top.
   now += ROUND_MS; adventure.give(ada, { glowcap: 5 }); ask({ bring: 'garden' });
   expect(adventure.bag(ada).glowcap).toBeUndefined(); expect(bookOf(adventure).pages.some(id => !DISHES[id].page && new Set(DISHES[id].mix).size > 1)).toBe(true);

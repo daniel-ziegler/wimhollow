@@ -1,7 +1,0 @@
-/* The three signs of a blow: a gold star, a teal dot, a coral cross. */
-.mark { width: 1em; height: 1em; flex: none; overflow: visible; fill: currentColor; stroke: #1d1830; stroke-width: .36; stroke-linejoin: round; paint-order: stroke fill; -webkit-text-stroke: 0; }
-.marked { display: inline-flex; align-items: center; gap: .28em; }
-.marked.perfect { color: #ffd45f; }
-.marked.good { color: #8fd8c4; }
-.marked.bad { color: #ff9c86; }
-.mark-key { display: flex; justify-content: center; gap: 16px; margin-top: 4px; }

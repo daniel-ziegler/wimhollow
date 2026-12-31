@@ -5,12 +5,13 @@ import type { Spots } from './rank-looks';
 import { IMP, windOf } from '../../../rules/features/imps';
 import { tube } from '../model';
 import { REMADE } from '../../../rules/features/kinds/remade';
-import { cutOf, IMPS, SECOND, THIRD } from '../../../rules/features/kinds/lighter';
+import { againOf, stillOf, cutOf, IMPS, SECOND, THIRD } from '../../../rules/features/kinds/lighter';
+import { TELLS, tempoOf } from '../../../rules/features/kinds/tells';
 import { kindOf } from '../../../rules/features/kinds';
 import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
-import { ROCK } from '../../../rules/features/nets';
+import { heaves } from '../../../rules/features/kinds/netter';
 import { hump } from './beast';
 import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -74,6 +75,8 @@ const crescent = () => {
 /** Where its blade is, by how far a slash is along: turned back and up on its right, and across to its left. The second goes the other way. */
 const HELD = { swing: 0.75, raise: -0.35, turn: 0 }, RIGHT = { swing: -0.75, raise: -0.85, turn: -0.65 }, LEFT = { swing: 2.35, raise: -0.3, turn: 0.75 }, OUT = { swing: 0.1, raise: -0.1, turn: -0.7 }, OVER = { swing: -0.3, raise: -0.5, turn: -0.25 }, CHOPPED = { swing: 1.25, raise: 0.35, turn: 0.35 };
 type Hold = typeof HELD;
+/** Drawn back much further, far out to its right, clear of its hair, and across itself on its left, for slashes that nothing on the ground shows (tells.ts). */
+const WOUND: Hold = { swing: -0.35, raise: -0.62, turn: -0.35 }, CROSSED: Hold = { swing: 2.9, raise: -0.62, turn: 0.45 };
 /** How far out the crescent is, in the model's units. */
 const STREAK = 1.55 / UNIT;
 const between = (a: Hold, b: Hold, q: number): Hold => ({ swing: mix(a.swing, b.swing, q), raise: mix(a.raise, b.raise, q), turn: mix(a.turn, b.turn, q) });
@@ -126,6 +129,8 @@ let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry; rock: THRE
 // Marked like people, so that nobody's see-through version shows on top of an imp.
 
 /** How a Snare imp throws a rock: how long the arm takes to come over, where it lets go, as an angle that is 0 straight up and grows to the front, and how big the rock is. */
+/** How it holds the rock up before a throw that has no mark. */
+const HEAVES = { hurl: -0.3, aside: 0.12, reach: 0.55, rock: 1.2 };
 const HURLS = 150, LETS_GO = 0.75, ROCK_SIZE = 1;
 const OUT_RIGHT = new THREE.Vector3(-1, 0, 0), AIMS = new THREE.Vector3();
 
@@ -197,13 +202,13 @@ export class ImpFigure {
     const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = Math.min(1, imp.speed / IMP.speed);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && imp.state !== 'slash' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
-    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, lifts = 0, held: Hold = HELD;
-    this.stride += imp.speed * seconds * 3.6;
+    let tall = 1, y = 0, pitch = 0, roll = 0, turn = 0, flare = 0, hurl: number | null = null, aside = 0.42, reach = 1, arms = 0, armX = 0, hot = 0, spin = 0, walk = 0, lifts = 0, held: Hold = HELD, /** How far its blade has grown for a slash that no mark on the ground shows. */ grown = 0;
+    const tempo = tempoOf(imp.kind); this.stride += imp.speed * seconds * 3.6 * tempo.strides;
     switch (state) {
       case 'idle': case 'chase': {
         const run = state === 'chase' ? 1 : 0.6, up = Math.abs(Math.sin(this.stride));
         walk = sp;
-        y = up * 4.5 * sp * run; tall = 1 + (up - 0.5) * 0.12 * sp + (1 - sp) * Math.sin(time * 2.4) * 0.025;
+        y = up * 4.5 * sp * run * (state === 'chase' ? tempo.bounds : 1); tall = 1 + (up - 0.5) * 0.12 * sp + (1 - sp) * Math.sin(time * 2.4) * 0.025;
         pitch = 0.16 * sp * run; roll = Math.sin(this.stride) * 0.1 * sp; turn = (1 - sp) * Math.sin(time * 0.9) * 0.3; arms = 0.35 * run; armX = Math.sin(this.stride) * 0.5 * sp;
         break;
       }
@@ -213,7 +218,7 @@ export class ImpFigure {
         if (this.snare) { tall = 1 + 0.08 * e; pitch = -0.12 * e; roll = Math.sin(t * 15) * 0.1 * e; flare = 0.35 * e; arms = 1.9 * e; hot = last ? 0.45 : 0.12 * e * (0.5 + 0.5 * Math.sin(t * 24)); { const back = smooth(clamp((q - 0.62) / 0.2)), on = clamp((q - 0.86) / 0.14) ** 1.5; pitch += -0.16 * back + 0.55 * on; armX = -0.9 * on; this.whirls(q, t); this.net!.position.z = -9 * back + 25 * on; this.net!.position.y -= 7 * on; } break; }
         // It runs up with its blade drawn back, and stands still just before the slash.
         if (this.streak && !imp.mad) walk = sp;
-        if (this.streak) { held = between(HELD, RIGHT, e); y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; pitch = 0.12 * sp - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5 * e; hot = last ? 0.5 : 0.2 * e * (0.5 + 0.5 * Math.sin(t * 24)); break; }
+        if (this.streak) { held = between(HELD, RIGHT, e); y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; pitch = 0.12 * sp - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5 * e; hot = last ? 0.5 : 0.2 * e * (0.5 + 0.5 * Math.sin(t * 24)); if (TELLS.on) { grown = e; held = between(HELD, WOUND, e); pitch -= 0.22 * e; tall = 1 + 0.14 * e; y += 3 * e; } break; }
         tall = 1 - 0.3 * e; pitch = -0.3 * e; roll = Math.sin(time * 48) * 0.035 * q; flare = e * 1.1 + (last ? 0.4 : 0); arms = e;
         hot = last ? 0.5 : (imp.mad ? 0.36 : 0.2) * e * (0.5 + 0.5 * Math.sin(t * 24));
         break;
@@ -222,11 +227,13 @@ export class ImpFigure {
       case 'swell': { const e = out3(clamp(imp.t / 260)); lifts = e; tall = 1 + 0.13 * e + 0.03 * Math.sin(t * 14); y = 2.5 * e; pitch = -0.1 * e; roll = Math.sin(t * 22) * 0.04 * clamp(t); flare = 0.5 * e; arms = 1.4 * e; break; }
       // One arm: it reaches far behind itself with the rock, turns its whole body after it, and hurls it forward over its shoulder. It leaves the hand at the very end.
       case 'snarl': {
-        const left = ROCK.wind - imp.t, back = out3(clamp(imp.t / (ROCK.wind * 0.55))), dips = hump(clamp(imp.t / (ROCK.wind * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
+        const long = heaves(), left = long - imp.t, back = out3(clamp(imp.t / (long * 0.55))), dips = hump(clamp(imp.t / (long * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
         hurl = mix(mix(-2.6, -0.95, back), LETS_GO, on); aside = mix(0.5 + 0.55 * back, 0.42, on); reach = 1 + 0.25 * back + 0.25 * on;
         tall = 1 - 0.16 * dips - 0.08 * back + 0.2 * on; pitch = 0.22 * dips - 0.34 * back + 0.62 * on; turn = -1.05 * back + 1.35 * on; roll = 0.16 * back - 0.2 * on + Math.sin(t * 40) * 0.02 * back * (1 - on);
         arms = 0.7 * back; flare = 0.4 * back - 0.6 * on; hot = left < 200 ? 0.45 : 0.14 * back;
-        this.rock!.scale.setScalar(Math.max(0.001, clamp(imp.t / 110) * ROCK_SIZE / UNIT));
+        this.rock!.scale.setScalar(Math.max(0.001, clamp(imp.t / 110) * ROCK_SIZE * (TELLS.on ? HEAVES.rock : 1) / UNIT));
+        // Without a mark where it lands, it heaves a bigger rock up high above its hair, where it shows from every side.
+        if (TELLS.on) { hurl = mix(mix(-2.6, HEAVES.hurl, back), LETS_GO, on); aside = mix(HEAVES.aside * back, 0.3, on); reach = 1 + HEAVES.reach * back; tall = 1 - 0.2 * dips + 0.14 * back; pitch = 0.25 * dips - 0.3 * back + 0.62 * on; turn = -0.25 * back + 0.5 * on; roll = Math.sin(t * 40) * 0.03 * back * (1 - on); arms = 1.2 * back; hot = left < 200 ? 0.2 : 0; }
         break;
       }
       case 'snap': case 'pounce': if (this.snare && state === 'snap') {
@@ -245,8 +252,8 @@ export class ImpFigure {
         held = between(OVER, CHOPPED, chop); y = Math.sin(Math.min(1, q * 1.02) * Math.PI) * 34 + 3; tall = 1.34 - 0.12 * off - 0.2 * chop; pitch = mix(0.4, -0.05, q) + 0.75 * chop; arms = 1.5 - 0.6 * chop; armX = 0.7 - 1.7 * chop; flare = -0.45; hot = 0.35; break;
       }
       // The second slash comes out of the first: it draws back a little further on the other side.
-      case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > IMPS.again - IMPS.lock; held = imp.form === THIRD ? between(OUT, RIGHT, e) : between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; break; }
-      case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
+      case 'peek': { const e = out3(clamp(imp.t / 220)), last = imp.t > againOf() - stillOf(); held = imp.form === THIRD ? between(OUT, RIGHT, e) : between(LEFT, { ...LEFT, swing: LEFT.swing + 0.35, raise: -0.8, turn: LEFT.turn + 0.2 }, e); walk = sp; y = Math.abs(Math.sin(this.stride)) * 3 * sp; tall = 1 - 0.1 * e; flare = e * 0.7 + (last ? 0.4 : 0); arms = 0.5; hot = last ? 0.5 : 0.2 * e; if (TELLS.on) { grown = 1; held = imp.form === THIRD ? between(OUT, WOUND, e) : between(LEFT, CROSSED, e); pitch = -0.22 * e; tall = 1 + 0.14 * e; y += 3 * e; } break; }
+      case 'slash': { const second = imp.form === SECOND, q = out3(clamp(imp.t / 140)), hop = clamp(imp.t / IMPS.cut); if (TELLS.on) grown = 1; held = second ? between(LEFT, OUT, q) : between(RIGHT, LEFT, q); y = Math.sin(hop * Math.PI) * 4; tall = 1 + 0.08 * (1 - hop); pitch = 0.3 * q; flare = -0.25; arms = 0.9; hot = 0.15 * (1 - hop); break; }
       case 'tired': { const q = clamp(imp.t / kindOf(imp).tired); held = between(OUT, HELD, smooth(clamp((q - 0.6) / 0.4))); tall = 1 - 0.26 * Math.exp(-t * 7) + Math.sin(time * 11) * 0.03; roll = Math.sin(t * 9) * 0.12 * (1 - q); turn = Math.sin(t * 7) * 0.25 * (1 - q); flare = -0.3 * (1 - q); arms = -0.3; break; }
       case 'hurt': { const q = clamp(Math.min(imp.state === 'hurt' ? imp.t / IMP.hurt : 0, sinceHit / 0.5) || sinceHit / 0.5), e = reacts.bend * (1 - smooth(q)); y = Math.sin(Math.min(1, q * 1.5) * Math.PI) * 5 * reacts.bend; pitch = -0.5 * e; arms = 1.2 * e; flare = 0.5 * e; break; }
       case 'dead': { const q = clamp(imp.t / 220); y = Math.sin(q * 1.6) * 14 * reacts.fling; pitch = -0.9 * q; spin = q * 5 * reacts.fling; tall = 1 + q * 0.15; arms = 1.4; flare = 0.8; break; }
@@ -284,7 +291,7 @@ export class ImpFigure {
       this.streak.visible = q > 0 && q < 1; this.streak.material.opacity = 0.9 * (1 - q ** 3);
       this.streak.position.y = 13 + (state === 'spring' ? y * 0.75 : 0);
       // It leaps with its blade far out.
-      this.arms[1]!.scale.setScalar(state === 'spring' || state === 'crouch' ? 1.35 : 1);
+      const long = state === 'spring' || state === 'crouch' ? 1.35 : 1 + 0.85 * grown; this.arms[1]!.scale.set(long, long + 0.35 * grown, long + 0.35 * grown);
       this.streak.rotation.set(0, way * mix(-0.7, 0.2, out3(q)), way * 0.12); this.streak.scale.set(way * STREAK, STREAK, STREAK);
     }
     const w = Math.sin(this.stride) * walk, air = y > 1 ? y * 0.8 : 0, under = state === 'sprout' ? y : 0;
@@ -308,7 +315,8 @@ export class ImpFigure {
 }
 /** Where its next slash hits. In a raid it jumps, which lands about there too. */
 export function slashStrip(imp: SeenImp): Strip | null {
+  if (TELLS.on) return null;
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = cutOf(size * reach), strip = { long: far, wide: 0, arc, look: 'cut' as const }, { state, t } = imp;
-  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : IMPS.again), show: clamp(t / 110), aims: true, side: state === 'wind' || imp.form === THIRD ? 1 : -1 };
+  if (state === 'wind' || state === 'peek') return { ...strip, fill: t / (state === 'wind' ? windOf(imp) : againOf()), show: clamp(t / 110), aims: true, side: state === 'wind' || imp.form === THIRD ? 1 : -1 };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / IMPS.cut), aims: false } : null;
 }
