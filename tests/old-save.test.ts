@@ -5,7 +5,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Items } from '../src/rules/items';
 import { unpack } from '../src/rules/patchwork';
 import { wornBy } from '../src/rules/features/gear';
-import { canLevelUp, levelOf, xpUpTo } from '../src/rules/features/levels';
+import { canLevelUp, levelOf, NUMBERS, sameShare, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { buildOf } from '../src/rules/features/build';
 import { contents } from '../src/rules/features/storage';
@@ -169,5 +169,20 @@ it('keeps everyone as close to their next level as they were when a level took l
     expect([levelOf(adventure, ada!), levelOf(adventure, ben!), levelOf(adventure, cleo!)]).toEqual([4, 4, 4]);
     expect([canLevelUp(adventure, ada!), canLevelUp(adventure, ben!), canLevelUp(adventure, cleo!)]).toEqual([true, false, false]);
     expect(adventure.recall('levels:xp:ben')).toBe((xpUpTo(4) + xpUpTo(5)) / 2);
+  }
+});
+
+it('keeps levels and shares however often the numbers change, also when levels take less again', () => {
+  const upTo = (takes: readonly number[], level: number) => takes.slice(0, level).reduce((a, b) => a + b, 0);
+  const next = NUMBERS.at(-1)!.takes.map(xp => Math.round(xp * 0.57 / 10) * 10), all = [...NUMBERS.map(n => n.takes), next];
+  for (let level = 0; level <= 9; level++) for (const share of [0, 0.5]) {
+    if (level === 9 && share) continue;
+    let xp = upTo(all[0]!, level) + share * (all[0]![level] ?? 0);
+    for (let i = 1; i < all.length; i++) {
+      xp = sameShare(xp, all[i - 1]!, all[i]!);
+      const over = xp - upTo(all[i]!, level);
+      expect(over).toBeGreaterThanOrEqual(0);
+      if (level < 9) expect(Math.abs(over / all[i]![level]! - share)).toBeLessThan(0.02);
+    }
   }
 });
