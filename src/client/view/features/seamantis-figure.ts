@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { BOSS } from '../../../rules/features/bosses';
-import { BURST, HEM, LARGE, MANTIS, mantisLies, WEAVE, THROW } from '../../../rules/features/bosses/seamantis';
+import { BURST, DART, HEM, LARGE, MANTIS, mantisLies, WEAVE, THROW } from '../../../rules/features/bosses/seamantis';
 import { even, eye, MARK, spot } from '../face';
 import { COLORS } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -207,6 +207,12 @@ export class SeamantisFigure extends BossFigure {
       // She curls up small, and whirls around once as the needles fly out from under her petals.
       const { lands: first, next, ends } = BURST, n = Math.min(Number(more.landed ?? 0), Math.max(0, Math.ceil((age - first - 0.3) / next))), lands = first + n * next, curl = over(age, n ? lands - next + 0.3 : 0.1, lands - 0.12) * (1 - over(age, lands - 0.12, lands + 0.03)), hit = over(age, lands - 0.12, lands + 0.03) * (1 - over(age, lands + 0.12, lands + Math.min(0.5, ends)));
       part = String(n); quick = 22; low = curl * 0.55; lean = curl * 0.4 - hit * 0.15; headX += curl * 0.35 - hit * 0.3; spin = over(age, lands - 0.22, lands + 0.2) * Math.PI * 2; y += hit * 0.5; tall = -curl * 0.1 + hit * 0.08; tuck = hit * 0.4; spread += hit * 0.75 - curl * 0.25; py += hit * 0.7 - curl * 0.55; pz -= curl * 0.25; rx = 0.32 - hit * 1; open = 0.08 + hit * 0.7; shake = curl * 0.4; fast = 26;
+    } else if (act === 'dart') {
+      // Back on her hind legs with the blades wide open, then low and stretched out along the ground, and they snap shut. Each snip jolts through her.
+      const { first, every, runs } = DART, n = Math.min(Number(more.landed ?? 0), Math.max(0, Math.ceil((age - first - 0.12) / every))), at = first + n * every, begin = n ? at - every + 0.14 : 0.05, back = over(age, begin, at - runs - 0.08), run = over(age, at - runs - 0.02, at - runs + 0.07), shut = over(age, at - 0.05, at + 0.02), after = age > at ? Math.exp(-(age - at) * 9) : 0, rest = over(age, at + 0.16, at + (n ? 0.45 : 0.4)), out = run * (1 - rest), coil = back * (1 - run);
+      part = String(n); quick = age > at - runs - 0.02 ? 52 : 18; fast = age > at - runs - 0.02 ? 60 : 20; open = shut ? 0.02 + (1 - shut) * 1.15 : 0.34 + back * 0.81;
+      lean = -coil * 0.3 + out * 0.62 + after * 0.12; low = coil * 0.42 + out * 0.38; bodyZ = -coil * 0.6 + out * 0.45 + after * 0.25; tall = -coil * 0.06 + out * 0.08 - after * 0.1; headX += out * -0.3 - coil * 0.1 + after * 0.25; spread += coil * 0.18 - out * (1 - shut) * 0.38 + after * 0.5; y += after * 0.12;
+      py = 1.85 + coil * 0.2 - out * 0.7; pz = 1.35 - coil * 0.4 + out * 0.75; rx = 0.32 - coil * 0.3 + out * 0.02; shake = coil * over(age, at - runs - 0.25, at - runs) * 0.4; this.arming = out;
     } else if (act === 'hem' || act === 'weave') {
       // The closed blades go up high, and down into the ground, where the silk pulls tight.
       const { lands: first, ends } = act === 'hem' ? HEM : WEAVE, { next } = WEAVE, n = act === 'hem' ? 0 : Math.min(Number(more.landed ?? 0), Math.max(0, Math.ceil((age - first - 0.25) / next))), lands = first + n * next, up = over(age, n ? lands - next + 0.25 : 0.1, lands - 0.3), hit = over(age, lands - 0.14, lands), rest = over(age, lands + 0.3, lands + ends), big = act === 'hem' ? 1 : 0.7;

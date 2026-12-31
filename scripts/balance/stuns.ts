@@ -59,7 +59,7 @@ function enemy(kind: ImpKind, rank: number) {
 
 type Any = { act: string; stagger: number; health: number; full: number; x: number; z: number; tick?: () => void };
 function boss(name: 'seamantis' | 'bellwether' | 'wartlock', hard: boolean) {
-  LARGE.on = LARGE.chases = CROWD.on = hard; useFierce(hard);
+  LARGE.on = LARGE.chases = LARGE.darts = CROWD.on = hard; useFierce(hard);
   const f = place(5), seen: Seen[] = [], soon: Seen[] = [], next = new Map<string, number>(); let stuns = 0, at = 0, state = '', inside = false, down = false, over = -1e9, wait = false;
   const own = name === 'wartlock' ? null : new ({ seamantis: Seamantis, bellwether: Bellwether }[name])(f.adventure, { x: spawn.x, z: spawn.z });
   if (own) { own.arrive(); own.rouse(); } else wakeToad(f.adventure, spawn, true);
@@ -84,6 +84,6 @@ function boss(name: 'seamantis' | 'bellwether' | 'wartlock', hard: boolean) {
 
 const asked = process.argv.slice(2);
 for (const name of ['seamantis', 'bellwether', 'wartlock'] as const) if (!asked.length || asked.includes(name)) for (const hard of [false, true]) boss(name, hard);
-LARGE.on = LARGE.chases = CROWD.on = false; useFierce(false);
+LARGE.on = LARGE.chases = LARGE.darts = CROWD.on = false; useFierce(false);
 for (const kind of IMP_KIND_IDS) if (!asked.length || asked.includes(kind)) for (const rank of [0, 3, 5]) { DREAD.on = rank > 2; enemy(kind, rank); }
 process.exit(0);
