@@ -1,3 +1,4 @@
+import { remix } from '../areas/remix';
 // Draws wild land a chunk at a time, as you come near it.
 import { formOf, pathOf } from '../../../rules/wall-forms';
 import * as THREE from 'three';
@@ -256,7 +257,7 @@ export class ForestView implements LandView {
   private readonly market: Market | null = null;
 
   constructor(private land: Land) {
-    this.wild = wholeHollow(ontoBridges(endingAtRims(land.map.wild!)));
+    remix.CHUNK = CHUNK; remix(land); this.wild = wholeHollow(ontoBridges(endingAtRims(land.map.wild!)));
     this.away = this.lookFrom.clone().negate();
     this.right = new THREE.Vector3().crossVectors(this.away, new THREE.Vector3(0, 1, 0)).normalize();
     this.up = new THREE.Vector3().crossVectors(this.right, this.away);
