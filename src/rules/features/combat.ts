@@ -30,7 +30,7 @@ import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, HEART_KINDS, nextHealth } from './health';
 import { pullOf, type Pull } from './gather';
 import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, SEEN_LATE, wrap, type Imp, type ImpOrders } from './imps';
-import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
+import { blowOf, comesAlong, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
 import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { slowly } from './simmer';
@@ -805,7 +805,7 @@ class Fight {
       return gap <= long + SLACK && (Math.abs(wrap(Math.atan2(dx, dz) - dir)) <= arc + wide || gap < 0.14) ? [{ gap, hit: () => hit(false) }] : [];
     };
     [
-      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when), pulls = move.gathers && !piece?.ethereal ? pullOf(from, dir, move.gathers * grown, at, kindOf(imp).power?.pushed) : null; return reached(imp, at, kindOf(imp).target, tip => { const back = behind(imp), much = harder(tip, imp); dealsAs(as, () => { slowly(adventure, player, imp, much, damage => { this.hit(player, imp, dir, { ...blow, damage, ...(pulls && { pulls }), ...(back && { fromBack: true }) }, false, calm && !pulls, { ...at, when }); }); }); landed(imp, much, tip); }); }),
+      ...[...this.imps.all.values()].filter(imp => imp.state !== 'dead' && imp.state !== 'sprout').flatMap(imp => { const at = Imps.seenBy(imp, player.id, when), pulls = move.gathers && !piece?.ethereal ? pullOf(from, dir, move.gathers * grown, at, comesAlong(imp)) : null; return reached(imp, at, kindOf(imp).target, tip => { const back = behind(imp), much = harder(tip, imp); dealsAs(as, () => { slowly(adventure, player, imp, much, damage => { this.hit(player, imp, dir, { ...blow, damage, ...(pulls && { pulls }), ...(back && { fromBack: true }) }, false, calm && !pulls, { ...at, when }); }); }); landed(imp, much, tip); }); }),
       ...[...this.foes].filter(foe => !foe.aside).flatMap(foe => reached(foe, foe, foe.radius, tip => { const much = harder(tip, foe); dealsAs(as, () => { slowly(adventure, player, foe, much, damage => { foe.hit(player, damage, dir, buildOf(adventure, player).slots.weapon?.ethereal ? 0 : move.stagger); }); }); landed(foe, much, tip); }, breadth(player, foe))),
     ].sort((a, b) => a.gap - b.gap).slice(0, weapon.most - (sweep?.met.size ?? 0)).forEach(o => o.hit());
     for (const foe of [...this.foes]) if (foe.aside && !sweep?.cut.has(foe) && reached(foe, foe, foe.radius, () => {}).length) { sweep?.cut.add(foe); foe.hit(player, blow.damage, dir, 0); }

@@ -161,6 +161,8 @@ export class FightSounds {
     if (h.t !== 'swing' && !alone) this.struck.set(who, t);
     if (!alone && h.t !== 'swing') near *= this.amid(h, game, t);
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
+    // The last blow was heard a moment ago, and now only the fall is.
+    if (newSounds.on && h.t === 'beaten' && again) return false;
     // Each further element adds only its own layer.
     // The recorded blow of a sword stands for everything but what the element adds.
     const recorded = !SOUND_LAB && !newSounds.on && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
