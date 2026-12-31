@@ -70,7 +70,7 @@ export const ring: Camp = {
 
 export const lair: Camp = {
   idea: 'She calls her cubs when she is hurt. Keep some strength for them.',
-  name: 'The Old Mother’s Rock', people: 'Three or four', size: 'small', group: 3, level: 7, kind: 'hard',
+  name: 'The Old Mother’s Rock', people: 'Two or more, and hard', size: 'small', group: 3, level: 7, kind: 'hard',
   line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. Hurt her, and her grown cubs come out from behind the rock. A small camp, but no easy one.',
   gives: { blue_silk: 2, golden_acorn: 1, moon_moss: 2 }, rare: true,
   build(s: OnStage) {
