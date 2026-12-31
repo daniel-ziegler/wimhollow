@@ -277,10 +277,10 @@ export function feelPage(app: App) {
   const around = (f: Fresh | null, arrives = false) => {
     const when = f?.when ?? (arrives && query.get('when') === 'rain' ? 'rain' : undefined);
     if (when === 'night') keepTime(middleOf('night')); else if (when === 'rain') jumpTo(nextDay(moment(), true, middleOf('day'))); else if (set.when) startTime(middleOf('day'));
-    if (f?.props || set.props) app.ask('testing', { props: f?.props === true });
+    if (f?.props || set.props) app.ask('testing', { props: f?.props ?? false });
     // The page itself begins there. “Next” takes you along.
     if (!arrives && (f?.at || set.at)) { const [x, z] = (f?.at ?? '32,32').split(',').map(Number); app.ask('testing', { go: { x: x!, z: z! } }); }
-    set.at = f?.at !== undefined; set.when = when !== undefined; set.props = f?.props === true;
+    set.at = f?.at !== undefined; set.when = when !== undefined; set.props = !!f?.props;
   }, set = { at: false, when: false, props: false };
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
