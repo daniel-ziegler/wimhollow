@@ -1,0 +1,49 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: one to five actions, separated by semicolons.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Normal combat. Woke up to a friendly little blue spirit by a waterfall.
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 29 seconds)
+Turn 1. You thought: The title screen for "Wimhollow" looks really cozy with the dark forest and fireflies. There's a loading bar at the bottom almost finished, so I'll wait a moment and click "New game" to jump in.
+   You did: wait 1000; click 500 405
+Turn 2. You thought: The setup menu popped up with "My hollow" already typed in and Normal selected, which sounds fine to me. I'll skip the recording consent checkbox and just click Start to see what this world is about.
+   You did: click 538 690; wait 2000
+Turn 3. You thought: A little glowing blue flame or spirit by a waterfall is asking "Oh! You wake?". I don't want to hit Skip because I want to see the story, so I'll click on the screen or press Space to advance the dialogue.
+   You did: click 500 500; wait 2000; click 500 500; wait 2000
+   Words that came up and went away again meanwhile: "It’s been so so quiet."
+Turn 4. You thought: Aw, this little water spirit is really cute, saying it couldn't count all the days it waited. Clicking and waiting a beat seems to advance the lines nicely, so I'll keep clicking through the intro dialogue.
+   You did: click 500 500; wait 1800; click 500 500; wait 1800; click 500 500
+   Words that came up and went away again meanwhile: "I used to know lots of things. They floated off."
+Turn 5. You thought: The little spirit says "But now you awake!" and seems excited. Clicking too fast while text is fading didn't advance it once, so I'll space out my clicks to finish the intro.
+   You did: wait 1500; click 500 500; wait 2200; click 500 500; wait 2200
+   Words that came up and went away again meanwhile: "You a friend?" "Let me have closer look."
+Turn 6. You thought: The spirit asked "You a friend?" and said "Let me have closer look", and now the screen faded completely to black! I'll wait a few seconds to let the scene transition or character creator load.
+   You did: wait 2500; click 500 500; wait 2000
+Turn 7. You thought: Oh, the character creator is adorable! I definitely want to try the cat ears, maybe a nice forest green or deep purple cloak, and see how that looks before continuing.
+   You did: click 756 355; wait 500; click 858 446; wait 500; click 788 745; wait 500
+Turn 8. You thought: The fern green cat-ear cloak with the cream scarf looks super cute and woodsy! I'll click Continue to finally start playing and see what the little spirit says next.
+   You did: click 863 875; wait 2500
+
+It is your turn now.
