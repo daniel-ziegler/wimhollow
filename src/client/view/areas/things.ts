@@ -336,7 +336,7 @@ const SHADES = GRANDS.map(({ key, area, foot }, look): readonly Circle[] => {
 });
 /** Where no plants grow around one of them, at size 1. The floors of the larger ruins stay clear too. */
 export function groundOf(look: number): readonly (readonly [x: number, z: number, r: number])[] {
-  const { key, foot, tall, area } = GRANDS[look]!, small = !key.endsWith('1'); { const r = ({ mounds: small ? 0.8 : 1.5, hanging: 0.4, spires: small ? 0.5 : 0.8, queens: small ? 0.5 : 2.5, queens2: small ? 0.5 : 2.5, queens3: small ? 0.5 : 2.5, queens4: small ? 0.5 : 2.5, queens5: small ? 0.5 : 2.5 } as Record<string, number>)[area]; if (r) return [[0, 0, r]]; } const own = FEET[key]!, heap = heapCovers(key);
+  const { key, foot, tall, area } = GRANDS[look]!, small = !key.endsWith('1'); { const r = ({ mounds: small ? 0.8 : 1.5, hanging: 0.4, spires: small ? 0.5 : 0.8, queens: small ? 0.5 : 2.5, queens2: small ? 0.5 : 2.5, queens3: small ? 0.5 : 2.5, queens4: small ? 0.5 : 2.5, queens5: small ? 0.5 : 2.5, queens6: small ? 0.5 : 2.5 } as Record<string, number>)[area]; if (r) return [[0, 0, r]]; } const own = FEET[key]!, heap = heapCovers(key);
   if (heap) return [...own.map(([x, z, r]) => [x, z, r + 0.1] as const), ...heap];
   if (key.startsWith('step')) return [[0, 0, 0.6]];
   if (isDeck(key)) return floorOf(turnOf(key)).map(([x, z]) => [x, z, 1.35]);

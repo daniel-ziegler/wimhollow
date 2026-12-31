@@ -97,9 +97,9 @@ function layered(color, inner, size, seed, rings, open = 1, rows = 14, sides = 1
   return [...out, ...heart(size * .15, 0xf2b63d, 26).map(g => g.translate(0, size * .33, 0))];
 }
 /** A leaf that stands out from the grass: dark at its foot and along its fold, lighter on its sunny half, with a thin darker rim. Two shapes, the rim lies right behind the leaf. */
-const LEAVES = [0x8fd68c, 0xa8df92, 0x7fcb92], RIM = 0x286850;
+const LEAVES = [0x4f9f62, 0x5ba963, 0x479666], RIM = 0x286850;
 const veined = (long, wide, i, m, o = {}, line = .04) => { const shape = { long, wide, thick: .035, cup: .1, bend: .7, tip: 1.2, belly: .42, rows: 24, sides: 24, ...o }, tone = C(LEAVES[i % 3]), deep = C(0x23705a), pale = C(0xcdeca6), side = i % 2 ? 1 : -1;
-  const top = round(petal({ ...shape, rows: 150, sides: 160 }), green(LEAVES[i % 3]), c => { const y = c.l.y, x = c.l.x; toward(c, tone, .6); toward(c, deep, .8 * (1 - smooth(y, .25, .8))); toward(c, deep, .3 * smooth(x * side, -.02, .06)); toward(c, pale, .35 * smooth(-x * side, .1, .6) * smooth(y, .4, .9)); const f = ((y * 9 - Math.abs(x) * .9) % 1 + 1) % 1, off = Math.abs(f - .5) * 2; toward(c, pale, .5 * (1 - smooth(off, .08, .2)) * (1 - smooth(Math.abs(x), .6, .95)) * (1 - smooth(y, .85, .97))); toward(c, pale, .7 * (1 - smooth(Math.abs(x), .04, .1)) * (1 - smooth(y, .88, .99))); });
+  const top = round(petal({ ...shape, rows: 30, sides: 30 }), green(LEAVES[i % 3]), c => { const y = c.l.y, x = c.l.x; toward(c, tone, .6); toward(c, deep, .75 * (1 - smooth(y, .3, .95))); toward(c, deep, .3 * smooth(x * side, -.5, .9)); toward(c, pale, .12 * smooth(-x * side, 0, .9) * smooth(y, .5, .95)); });
   const back = bare(round(petal({ ...shape, long: long + line * 1.8, wide: wide + line * 3, thick: .012 }), green(RIM), c => toward(c, C(RIM), 1)).translate(0, -line * .7, .016));
   return [top, back].map(g => g.applyMatrix4(m)); };
 function queen2(color, inner, size, seed, high = .46) {
@@ -126,7 +126,7 @@ export const OPTIONS = {
   queens: { pink1: () => queen(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen(0xf08a5a, 0xffdf9a, 2.1, 5),
     pink2: () => court(0xe66a98, 0xffd3dc, [[0, 0, 1.5, .85, .9], [.95, .35, 1, .65, .35], [-.75, .5, .8, .6, .1]], 6), pink3: () => court(0xe66a98, 0xffd3dc, [[0, 0, 1.1, .7, .55], [-.6, .3, .7, .5, .1]], 7), white2: () => court(0xf6cfd2, 0xfffaf0, [[0, 0, 1.6, .8, .85], [-.9, .3, 1.1, .65, .4], [.7, .5, .8, .55, .1]], 8), gold2: () => court(0xf08a5a, 0xffdf9a, [[0, 0, 1.5, .8, .85], [.85, .1, 1.1, .6, .4], [-.55, .6, .75, .5, .1]], 9), gold3: () => court(0xf08a5a, 0xffdf9a, [[0, 0, 1.15, .7, .6]], 10),
     blue2: () => court(0x7d74dc, 0xd9d4ff, [[0, 0, 1.5, .75, .7], [.8, .3, 1, .6, .3], [-.7, .4, .85, .55, .1]], 11) },
-  queens5: { pink1: () => queen2(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen2(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen2(0xf08a5a, 0xffdf9a, 2.1, 5),
+  queens6: { pink1: () => queen2(0xe66a98, 0xffd3dc, 2.5, 3), white1: () => queen2(0xf6cfd2, 0xfffaf0, 2.2, 4), gold1: () => queen2(0xf08a5a, 0xffdf9a, 2.1, 5),
     pink2: () => court2(0xe66a98, 0xffd3dc, [[0, 0, 1.5, .85, .9], [.95, .35, 1, .65, .35], [-.75, .5, .8, .6, .1]], 6), pink3: () => court2(0xe66a98, 0xffd3dc, [[0, 0, 1.1, .7, .55], [-.6, .3, .7, .5, .1]], 7), white2: () => court2(0xf6cfd2, 0xfffaf0, [[0, 0, 1.6, .8, .85], [-.9, .3, 1.1, .65, .4], [.7, .5, .8, .55, .1]], 8), gold2: () => court2(0xf08a5a, 0xffdf9a, [[0, 0, 1.5, .8, .85], [.85, .1, 1.1, .6, .4], [-.55, .6, .75, .5, .1]], 9), gold3: () => court2(0xf08a5a, 0xffdf9a, [[0, 0, 1.15, .7, .6]], 10),
     blue2: () => court2(0x7d74dc, 0xd9d4ff, [[0, 0, 1.5, .75, .7], [.8, .3, 1, .6, .3], [-.7, .4, .85, .55, .1]], 11) },
 };
