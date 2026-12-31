@@ -21,13 +21,14 @@ import { raid } from '../../raid';
 import { groundReady } from '../../view/mountain/ground';
 import { COLORS } from '../../view/palette';
 import { onPictureBack } from '../lost';
+import { paintedBeside } from './map-maker';
 import { MapPicture } from './map-picture';
 import { drawIcon } from './map-icons';
 import { drawItemSign, ITEM_SIGN } from './map-item-sign';
 import { placesOn, type MapPlace } from './map-places';
 import { isWaystoneId } from '../../../rules/waystones';
 import { TRAVEL } from '../../waystones';
-import { hintsOf, squaresOf, WHOLE } from './map-whole';
+import { foundSquares, hintsOf, squaresOf, WHOLE } from './map-whole';
 import './map.css';
 import { sizeOf } from '../size';
 import { MORE_TIPS, Tip } from '../tip';
@@ -133,7 +134,18 @@ export const map: StartScreen = app => {
     const over = () => game.land.map !== land || done(), show = (made: MapPicture) => { picture = made; made.reveal(shownOf()); if (!WHOLE) made.reveal(hintsOf(land)); drawnAt = 0; };
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
     // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
-    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) gently(MapPicture.slowly(land, pathed, shownOf), show, () => over() || pathed !== asked); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
+    const late = () => over() || pathed !== asked, beside = async () => {
+      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had);
+      if (late()) return;
+      if (painted) {
+        foundSquares(land, painted.all, painted.hints);
+        // Only what people have seen since then is new.
+        const made = new MapPicture(land, asked, painted.whole, painted.shown), known = new Set(had);
+        if (had) made.reveal(shownOf().filter(square => !known.has(square)));
+        picture = made; drawnAt = 0;
+      } else gently(MapPicture.slowly(land, asked, shownOf), show, late);
+    };
+    const paint = () => { if (QUICK || exploredOf(game).size <= FEW || !document.getElementById('loading')) void beside(); else ahead(() => { if (!over()) { const made = new MapPicture(land, pathed); made.reveal(shownOf()); show(made); } }); }, asked = pathed;
     if (land.mountain) void groundReady(land).then(paint); else paint();
   }
   function grow(to: boolean) {

@@ -20,7 +20,9 @@ export function cloudOf(coast: Coast, x: number, z: number): number {
   return coast.misty(x + by, z + by);
 }
 
+/** What squaresOf found: the worker that paints the map finds them too, which takes too long for the middle of a game. */
 const all = new WeakMap<WorldMap, readonly number[]>();
+export function foundSquares(map: WorldMap, squares: readonly number[] | null, hints: readonly number[]) { if (squares) all.set(map, squares); above.set(map, hints); }
 /** Every square with land in it, the sea close to it, and all the clouds between the start and the larger mountain. */
 export function squaresOf(map: WorldMap): readonly number[] {
   let squares = all.get(map);
