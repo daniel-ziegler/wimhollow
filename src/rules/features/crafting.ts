@@ -17,7 +17,7 @@ import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { gardensOn, hidden, keepOut } from './gathering';
-import { chestsBy, stockOf, takeOut } from './storage';
+import { chestsBy, stockOf, takeWith } from './storage';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
@@ -117,10 +117,7 @@ const atWorkbench = (adventure: Adventure, player: Player) => benchesOf(adventur
 function pay(adventure: Adventure, player: Player, recipe: RecipeId, count: number, chests: readonly Thing[]): boolean {
   const bag = adventure.bag(player), needs = needsFor(recipe, count);
   if (count > enoughFor(stockOf(bag, chests), recipe)) return false;
-  const own = Object.fromEntries(listItems(needs).map(([item, wanted]) => [item, Math.min(wanted, bag[item] ?? 0)]).filter(([, n]) => Number(n) > 0)) as Items;
-  if (listItems(own).length && !adventure.take(player, own)) return false;
-  for (const [item, wanted] of listItems(needs)) { let left = wanted - (own[item] ?? 0); for (const chest of chests) if (left > 0) left -= takeOut(adventure, chest, item, left); }
-  return true;
+  return takeWith(adventure, player, needs, chests);
 }
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {

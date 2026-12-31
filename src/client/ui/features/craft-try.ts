@@ -64,7 +64,7 @@ export function craftPage(app: App) {
 
   // ---- a level-up at a shrine ----
   const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); if (f.ready) asks({ ready: f.ready }); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); if (f.ready) asks({ ready: f.ready }); if (f.book) asks({ book: true }); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
