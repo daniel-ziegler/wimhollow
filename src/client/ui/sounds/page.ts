@@ -33,13 +33,15 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   const middles = new Map<string, number>();
   /** What was said about how it is now, and not about how it was before Claude changed it. */
   const fresh = (e: Entry) => { const s = saidOf(e); return s && s.round >= roundOf(e.key) ? s : null; };
+  /** What was approved last of how it is now. */
+  const approvedOf = (e: Entry): Tune | null => { const s = fresh(e); return s?.approved ?? (s?.status === 'ok' ? s.tune : null); };
   /** What was said last in an earlier round. */
   const older = (e: Entry) => { const s = saidOf(e); return s && s.round < roundOf(e.key) ? s : s?.past?.at(-1) ?? null; };
   const mine = (e: Entry): Tune => { const t = { ...shippedOf(e.key), ...(ROUNDS[e.key]?.take && { take: ROUNDS[e.key]!.take! }), ...fresh(e)?.tune }, middle = middles.get(`${e.key} ${t.take}`) ?? t.middle; return middle ? { ...t, middle } : t; };
   /** What everything sounds like right now: as somebody left it here, and as in the game while they compare. */
   const load = () => { trying.clear(); for (const e of ENTRIES) if (saidOf(e) || ROUNDS[e.key]) trying.set(e.key, before && e === entry ? shippedOf(e.key) : mine(e)); };
-  const keep = (change: Partial<Said>, soon = false) => { const s = fresh(entry), was = saidOf(entry), past = was && !s ? [...was.past ?? [], { status: was.status, comment: was.comment, tune: was.tune, round: was.round }] : s?.past;
-    store.put({ key: entry.key, status: 'open', comment: s?.comment ?? '', tune: mine(entry), round: roundOf(entry.key), ...(past && { past }), ...change }, soon);
+  const keep = (change: Partial<Said>, soon = false) => { const s = fresh(entry), was = saidOf(entry), past = was && !s ? [...was.past ?? [], { status: was.status, comment: was.comment, tune: was.tune, round: was.round }] : s?.past, approved = approvedOf(entry);
+    store.put({ key: entry.key, status: 'open', comment: s?.comment ?? '', tune: mine(entry), round: roundOf(entry.key), ...(past && { past }), ...(approved && { approved }), ...change }, soon);
   };
   const tune = (change: Partial<Tune>) => { before = false; keep({ tune: { ...mine(entry), ...change } }); };
 
@@ -106,9 +108,30 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   comment.addEventListener('input', () => { leave.disabled = !comment.value.trim(); store.draft(entry.key, comment.value); });
   // Nothing in the game hears what is typed here.
   comment.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (comment.value.trim()) { comment.blur(); finish('comment'); } } else if (e.key === 'Escape') comment.blur(); });
+  // ---- in words, right above the button: what it saves ----
+  /** Which version it is, and every slider that isn't where it began. */
+  const inWords = (e: Entry, t: Tune) => {
+    const version = takesOf(e.key).find(one => one.id === t.take)?.name ?? 'As in the game', some = (name: string, words: string, is: boolean) => (is ? [`${name} ${words}`] : []);
+    const moved = [
+      ...some('loudness', signed(db(t.loud), 'dB', 1), Math.abs(db(t.loud)) > 0.05), ...some('pitch', signed(semis(t.pitch), 'semitones', 1), Math.abs(semis(t.pitch)) > 0.05), ...some('length', percent(t.long), t.long !== 1),
+      ...some('bass', signed(t.bass, 'dB'), t.bass !== 0), ...some('brightness', signed(t.bright, 'dB'), t.bright !== 0), ...some('different each time', percent(t.vary), t.vary !== 1), ...some('comes', signed(t.late, 'ms'), t.late !== 0),
+      ...Object.entries(t.parts).flatMap(([p, v]) => some(PIECES[p as Piece].toLowerCase(), percent(v), v !== 1)),
+    ];
+    return `${version}, ${moved.length ? moved.join(', ') : 'no sliders moved'}`;
+  };
+  let last: Entry | null = null;
+  const choice = make('div', '', 'choice'), saves = make('p'), lately = make('p', '', 'lately'), goBack = press('Go back to it', () => { if (last) go(last, true); }, 'plain');
+  const restore = press('Back to what I approved', () => { const t = approvedOf(entry); if (!t) return; before = false; keep({ status: 'ok', tune: t }, true); hear(); }, 'plain');
+  choice.append(saves, restore, row('late', lately, goBack));
+  marks.push(() => {
+    const t = mine(entry), had = approvedOf(entry), is = stands(entry), changed = !!had && is !== 'ok' && !same(had, t), words = inWords(entry, t);
+    saves.replaceChildren(make('span', before ? 'You’re hearing the original. Yours is: ' : is === 'ok' ? 'You approved: ' : changed ? 'Changed since you approved it. Approve now saves: ' : 'Approve saves: '), make('b', words));
+    restore.hidden = !changed; approve.firstChild!.textContent = before ? 'Back to mine' : 'Approve, next';
+    const was = last && approvedOf(last); goBack.parentElement!.hidden = !was || last === entry; if (last && was) lately.textContent = `Just approved: ${last.group}, ${last.name} (${inWords(last, was)})`;
+  });
   function finish(status: 'ok' | 'comment') {
-    if (before) { before = false; if (status === 'ok') { load(); draw(); note('That was the original. Press B to go between the two, then approve the one you hear.'); return; } }
-    const todo = ENTRIES.filter(e => e === entry || stands(e) === 'todo'), i = todo.indexOf(entry); keep({ status, comment: comment.value.trim() }, true); store.draft(entry.key, '');
+    if (before) { before = false; if (status === 'ok') { load(); draw(); hear(); note('Back to your version. Approve saves it as it is written above the button.'); return; } }
+    const todo = ENTRIES.filter(e => e === entry || stands(e) === 'todo'), i = todo.indexOf(entry); if (status === 'ok') last = entry; keep({ status, comment: comment.value.trim(), ...(status === 'ok' && { approved: mine(entry) }) }, true); store.draft(entry.key, '');
     go(todo[i + 1] ?? todo.find(e => e !== entry) ?? entry, stands(todo[i + 1] ?? todo[0]!) === 'todo');
   }
   /** Back is always the one before it, also if it is done. On is the next one that the list shows. */
@@ -121,7 +144,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   const nav = row('nav', press('Previous', () => step(-1), 'plain', undefined, '↑'), chosen, press('Next', () => step(1), 'plain', undefined, '↓'));
   card.append(nav, title, says0, news, row('plays', inFight, byItself, press('Repeat', () => { again = !again; if (again) hear(); else clearTimeout(timer); draw(); }, 'small', () => again, 'R'), press('With all other sounds', () => { others = !others; draw(); hear(); }, 'small', () => others)), says, wave, figures,
     make('h3', 'Versions'), takes, make('h3', 'Change it'), sliders, more, row('two', toggle, reset), comment);
-  const ends = row('ends', leave, approve), bottom = row('bottom', crowd, row('done', tell, sent));
+  const ends = row('ends', choice, leave, approve), bottom = row('bottom', crowd, row('done', tell, sent));
   const main = make('div', '', 'main'); main.append(card, ends); root.append(row('side', top, list, bottom), main);
   for (const type of ['pointerdown', 'wheel', 'contextmenu'] as const) root.addEventListener(type, e => e.stopPropagation());
 

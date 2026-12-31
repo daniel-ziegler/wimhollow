@@ -1,7 +1,7 @@
 // What somebody said about each sound: approved, a comment, and where the sliders stand. On the artifact it lies in its database, where Claude reads it, and everywhere else in this browser.
 import type { Tune } from '../../makings/tunes';
 
-export interface Said { key: string; status: 'ok' | 'comment' | 'open'; comment: string; tune: Tune; /** Which round of this sound it is about (ROUNDS in list.ts). */ round: number; at: number; /** What was said about it in earlier rounds. */ past?: readonly Pick<Said, 'status' | 'comment' | 'tune' | 'round'>[] }
+export interface Said { key: string; status: 'ok' | 'comment' | 'open'; comment: string; tune: Tune; /** Which round of this sound it is about (ROUNDS in list.ts). */ round: number; at: number; /** What was approved last, also if somebody changed it since. */ approved?: Tune; /** What was said about it in earlier rounds. */ past?: readonly Pick<Said, 'status' | 'comment' | 'tune' | 'round'>[] }
 interface Snap { id: string; exists: boolean; data(): Record<string, unknown> | undefined }
 interface Db { doc(path: string): { set(data: object): Promise<void> }; collection(path: string): { onSnapshot(next: (s: { docs: Snap[] }) => void, error?: (e: unknown) => void): () => void } }
 interface Comments { canSendToClaude(): Promise<string>; anchorFor(e: Element): Promise<object>; sendToClaude(to: { anchor: object; text: string }): Promise<unknown> }

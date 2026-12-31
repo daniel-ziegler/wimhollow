@@ -45,3 +45,5 @@
   .sound-lab #view { translate: 0 -29dvh; }
   #sounds { font-size: 1rem; } #sounds .main { width: 100%; height: 64dvh; align-self: flex-end; } #sounds .side { right: 0; bottom: 64dvh; } #sounds kbd { display: none; } #sounds .main > * { padding: .5rem .8rem; }
 }
+
+#sounds .choice { grid-column: 1 / -1; font-size: .9rem; } #sounds .choice p { margin: 0; } #sounds .choice b { color: var(--mint); } #sounds .choice .plain { font-size: .85rem; padding-inline: 0; } #sounds .late { display: flex; gap: .6rem; align-items: baseline; justify-content: space-between; opacity: .8; font-size: .85rem; } #sounds .late button { flex: none; } #sounds .choice [hidden] { display: none; }
