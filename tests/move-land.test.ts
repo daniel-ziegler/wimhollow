@@ -189,6 +189,8 @@ it('brings a base ashore in one piece where the land ends in the sea now, and le
 it('a world from before the camps got land of their own stays as it is, with what people built where they are in new ones', () => {
   expect(NAMES.filter(n => n.startsWith('divided-')).map(n => goesOn(n, WORLDS.divided))).toEqual(NAMES.filter(n => n.startsWith('divided-')).map(() => STAYED));
   expect(goesOn(WORLDS.divided, WORLDS.divided)).toBe(WORLDS.divided);
+  // The four newest camps lie where people may have built too.
+  expect([goesOn('camped-2', WORLDS.divided), goesOn('camped-3', WORLDS.divided)]).toEqual(['camped-3', 'camped-3']);
   const site = CAMP_SITES[0]!, first = start(STAYED);
   first.adventure.thing({ id: 90_001, kind: 'workbench', x: site.x, z: site.z, state: {} });
   const land = db.run('SELECT * FROM wild_land'), things = db.run('SELECT * FROM adventure_things ORDER BY 1');

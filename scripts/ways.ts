@@ -11,7 +11,7 @@ const text = (s: Spot) => `${Math.round(s.x * 100)} ${Math.round(s.z * 100)}`, t
 const cornersOf = (steps: readonly Spot[]) => steps.filter((s, i) => { const a = steps[i - 1], b = steps[i + 1]; return !a || !b || Math.abs((s.x - a.x) * (b.z - s.z) - (s.z - a.z) * (b.x - s.x)) > 1e-6; });
 
 export function writeWays() {
-  const all = [STAYED, WORLDS.divided].map(name => `  '${name}': [\n${waysOn(name).map(t => `    '${t}',`).join('\n')}\n  ],\n`);
+  const all = [STAYED, 'camped-3' as const, WORLDS.divided].map(name => `  '${name}': [\n${waysOn(name).map(t => `    '${t}',`).join('\n')}\n  ],\n`);
   writeFileSync('src/client/ways-data.ts', `// Made by "npm run ways" (scripts/ways.ts). Don't change it by hand.\nimport type { WaysText } from './ways-ahead';\n\nexport const WAYS: WaysText = {\n${all.join('')}};\n`);
 }
 function waysOn(name: LandName): string[] {

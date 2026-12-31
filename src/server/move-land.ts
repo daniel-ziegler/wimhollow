@@ -29,7 +29,9 @@ export function mayFollow(from: LandName, to: LandName) {
 /** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
 const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
 /** The land that a save on this one stands on from now on, if new worlds begin on `newest`. */
-export const goesOn = (from: LandName, newest: LandName): LandName => STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest;
+/** The four newest camps lie where people may have built. */
+const BEFORE_FIFTEEN: readonly LandName[] = ['camped-2', 'camped-3'];
+export const goesOn = (from: LandName, newest: LandName): LandName => (newest === 'camped-4' && BEFORE_FIFTEEN.includes(from) ? 'camped-3' : undefined) ?? STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest;
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
