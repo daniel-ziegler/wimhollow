@@ -15,7 +15,7 @@ import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeIm
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
-import { ease } from '../kinds/dread';
+import { ease, FULL } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
@@ -279,10 +279,10 @@ export class Stage {
     }
     return null;
   }
-  /** For how many people its Elites are made easier now, 4 for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for fewer than four, so that a friend never makes it harder. Whoever comes alone to one for two gets what two would. */
+  /** For how many people its Elites are made easier now, FULL for not at all (`ease`). In a camp that is meant for one or two people, also if more can come, that goes for up to four, so that a friend never makes it harder. Whoever comes alone to one for two gets what two would. */
   private get few(): number {
-    const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : 4;
-    return eases ? this.alone ? 1 : 4 : Math.max(fewest, this.around);
+    const { eases, people } = this.camp, says = people.toLowerCase(), fewest = says.startsWith('one') ? 1 : says.startsWith('two') ? 2 : FULL;
+    return eases ? this.alone ? 1 : FULL : Math.max(fewest, Math.min(4, this.around));
   }
   /** That is settled before the first blow and stays so, also when a friend comes later. */
   private suit(imp: Imp) { if (ease(imp, this.few)) imp.hp = fullHealth(kindOf(imp), imp, true); }
