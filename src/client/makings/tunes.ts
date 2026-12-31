@@ -9,6 +9,7 @@ export interface Tune {
   /** 1 is as it is by itself. */ loud: number; pitch: number; long: number;
   /** How different it is from one time to the next. 1 is the usual, 0 always the same. */ vary: number;
   /** More or less of the low and of the high ones, in decibels. */ bass: number; bright: number;
+  /** Where the middle of the sound is, in hertz, so that these two have something to work on. */ middle?: number;
   /** So many milliseconds later. */ late: number;
   /** How loud each thing in it is, if not 1. */ parts: Partial<Record<Piece, number>>;
   /** Which version (sound-takes.ts). '' is the first. */ take: string;
@@ -17,6 +18,8 @@ export const PLAIN: Tune = { loud: 1, pitch: 1, long: 1, vary: 1, bass: 0, brigh
 
 /** Approved in the sound lab. */
 export const TUNES: Readonly<Record<string, Partial<Tune>>> = {};
+/** Sounds that the game didn't have before, and that only the sound lab plays until they are approved. Take a key out once it is. */
+export const NEW: ReadonlySet<string> = new Set(['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`));
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });
@@ -29,7 +32,7 @@ export function keyOf(h: Happening): string {
     case 'hit': return `hit.${h.weapon}`;
     case 'thud': return `thud.${h.weapon}.${h.heavy ? 'heavy' : 'light'}`;
     case 'bow': return `bow.${h.does}`;
-    case 'boss': case 'crag': return `${h.t}.${h.sound}`;
+    case 'boss': case 'crag': case 'wartlock': return `${h.t}.${h.sound}`;
     case 'release': return `release.${h.kind}${h.again ? '.again' : ''}`;
     case 'drop': return h.weight === 1 ? 'drop' : 'drop.leg';
     case 'wave': case 'bolt': return `${h.t}.${h.n > (h.t === 'bolt' ? 1 : 0) ? 'large' : 'small'}`;
@@ -40,5 +43,5 @@ export function keyOf(h: Happening): string {
     default: return 'kind' in h ? `${h.t}.${h.kind}` : h.t;
   }
 }
-/** The same parts with what was changed about them. `pitch` and `vary` are for whoever plays them. */
-export const tuned = (parts: readonly Sounding[], { loud, long, parts: each }: Tune): Sounding[] => parts.map(p => ({ ...p, at: p.at * long, loud: p.loud * loud * (each[p.source] ?? 1), ...('long' in p ? { long: p.long * long } : p.fades ? { fades: p.fades * long } : long < 1 ? { fades: 0.5 * long } : {}) }));
+/** The same parts with what was changed about them. `pitch`, `vary` and the length of short recordings are for whoever plays them. A longer sound doesn't begin sooner, because there may be no time before it. */
+export const tuned = (parts: readonly Sounding[], { loud, long, parts: each }: Tune): Sounding[] => parts.map(p => ({ ...p, at: p.at < 0 && long > 1 ? p.at : p.at * long, loud: p.loud * loud * (each[p.source] ?? 1), ...('long' in p && { long: p.long * long }) }));

@@ -7,7 +7,7 @@ interface Db { doc(path: string): { set(data: object): Promise<void> }; collecti
 interface Comments { canSendToClaude(): Promise<string>; anchorFor(e: Element): Promise<object>; sendToClaude(to: { anchor: object; text: string }): Promise<unknown> }
 type Claude = { use(name: string): Promise<unknown> };
 
-const KEPT = 'wimhollow-sound-lab', claude = () => (window as unknown as { claude?: Claude }).claude;
+const KEPT = 'wimhollow-sound-lab', DRAFTS = 'wimhollow-sound-drafts', claude = () => (window as unknown as { claude?: Claude }).claude;
 /** `saved`: Claude can read it. `here`: only this browser has it. */
 export type State = 'waits' | 'saved' | 'saving' | 'here' | 'failed';
 
@@ -48,6 +48,14 @@ export class Store {
       this.state = 'saved';
     } catch { this.state = 'failed'; this.timer = window.setTimeout(() => void this.send(), 5000); }
     this.busy = false; this.changed();
+  }
+  /** Words that nobody has sent off yet, so that closing the page doesn't lose them. */
+  draft(key: string, text?: string): string {
+    try {
+      const all = JSON.parse(localStorage.getItem(DRAFTS) ?? '{}') as Record<string, string>;
+      if (text !== undefined) { if (text.trim()) all[key] = text; else delete all[key]; localStorage.setItem(DRAFTS, JSON.stringify(all)); }
+      return all[key] ?? '';
+    } catch { return ''; }
   }
   /** Tells Claude that there is something to do. false: it can't be reached from here. */
   async tell(text: string, from: Element): Promise<boolean> {

@@ -9,10 +9,12 @@ import { music } from '../../music';
 import { soundFiles } from '../../sound-files';
 import { soundVolume } from '../../volume';
 import { BOSS_SOUNDS } from './boss-sounds';
+import { WARTLOCK_SOUNDS } from './wartlock-sounds';
+import { SOUND_LAB } from '../../address';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
-import { keyOf, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
+import { keyOf, NEW, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
 import { takesOf } from '../../makings/sound-takes';
 import type { Element } from '../../pack/look';
 import type { Beat } from './low-health';
@@ -80,9 +82,9 @@ export class FightSounds {
     return { wave: await a.startRendering(), pieces };
   }
   /** Where a sound goes that was given more or less bass or brightness. */
-  private through({ bass, bright }: Tune): AudioNode {
+  private through({ bass, bright, pitch, middle = 1000 }: Tune): AudioNode {
     const a = this.audio!; let last: AudioNode = this.out;
-    for (const [type, hertz, db] of [['lowshelf', 220, bass], ['highshelf', 2800, bright]] as const) if (db) { const f = a.createBiquadFilter(); f.type = type; f.frequency.value = hertz; f.gain.value = db; f.connect(last); last = f; }
+    for (const [type, hertz, db] of [['lowshelf', Math.max(90, middle * pitch * 0.8), bass], ['highshelf', Math.min(9000, middle * pitch * 1.25), bright]] as const) if (db) { const f = a.createBiquadFilter(); f.type = type; f.frequency.value = hertz; f.gain.value = db; f.connect(last); last = f; }
     return last;
   }
   /** Plays parts as the sound with this key, with all that was changed about it. */
@@ -91,7 +93,7 @@ export class FightSounds {
     this.heard?.(key, parts.map(p => p.source));
     if (this.only && !this.only.has(key)) return;
     const tune = this.tunes(key), take = tune.take ? takesOf(key).find(one => one.id === tune.take)?.parts : undefined;
-    this.woven!.play(tuned(take ? take(parts) : parts, tune), at + tune.late / 1000 / pace, near, pace, { out: this.through(tune), pitch: tune.pitch, vary: tune.vary });
+    this.woven!.play(tuned(take ? take(parts) : parts, tune), at + tune.late / 1000 / pace, near, pace, { out: this.through(tune), pitch: tune.pitch, long: tune.long, vary: tune.vary });
   }
   /** Whether all of this is heard from parts. A blow on a boss, and falling down, still have today's sound too. */
   private weave(h: Happening, game: Game, t: number, near: number, alone?: Alone): boolean {
@@ -104,7 +106,7 @@ export class FightSounds {
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
     // Each further element adds only its own layer.
     // The recorded blow of a sword stands for everything but what the element adds.
-    const recorded = h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
+    const recorded = !SOUND_LAB && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
     const all = parts(of), rest = recorded ? [] : all.filter(p => p.layer !== 'element');
     this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${nth}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${nth}`, rest.filter(p => !p.foe), at, near, pace);
     if (h.t !== 'swing') this.weaveAs(`body.${h.kind}`, rest.filter(p => p.foe), at, near, pace);
@@ -157,12 +159,15 @@ export class FightSounds {
     if (close <= 0) return;
     const t = a.currentTime + 0.001;
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
-    const key = keyOf(h), tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * tune.vary;
+    const key = keyOf(h), tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
+    // More than the usual difference is for all of it, also for what always sounds the same by itself.
+    const more = Math.max(0, tune.vary - 1), other = 1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
+    if (!SOUND_LAB && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
     if (this.only && !this.only.has(key)) return;
-    const loud = close * tune.loud, out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
+    const loud = close * tune.loud * louder, out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
-    const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch));
+    const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
     const hiss = (at: number, lasts: number, from: number, to: number, much: number, rises = 0.01) => {
       const when = then(at), length = lasts * tune.long, volume = much * noises, attack = rises * tune.long; if (volume * loud < 0.0002) return;
       const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
@@ -397,6 +402,7 @@ export class FightSounds {
         break;
       // What a camp's prize sounds like is the chest's own (client/chest-sounds.ts).
       case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
+      case 'wartlock': WARTLOCK_SOUNDS[h.sound]({ t, p, tone, hiss }); break;
       case 'sprout': break;
     }
   }

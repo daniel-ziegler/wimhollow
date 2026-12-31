@@ -16,7 +16,7 @@ type Way = 'fight' | 'alone';
 type Shows = 'todo' | 'comment' | 'ok' | 'all';
 const PIECES: Record<Piece, string> = { air: 'Air', ring: 'Ring of the metal', thump: 'Thump', deep: 'Deep boom', chop: 'Cut', punch: 'Punch', poof: 'Puff', tick: 'Knock', leaf: 'Leaves', cloth: 'Cloth', drop: 'Drops', fire: 'Fire', lightning: 'Lightning', frost: 'Frost', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance', life: 'Life', tone: 'Tones', noise: 'Noise' };
 const CROWDS = [['A few', 'imp*3'], ['Many', 'imp*4,cub*2,hive,totter'], ['Hard ones', 'fleecer,oompaw,moletain']] as const;
-const same = (a: Tune, b: Tune) => JSON.stringify({ ...a, parts: Object.entries(a.parts).filter(([, v]) => v !== 1).sort() }) === JSON.stringify({ ...b, parts: Object.entries(b.parts).filter(([, v]) => v !== 1).sort() });
+const same = (a: Tune, b: Tune) => JSON.stringify({ ...a, middle: 0, parts: Object.entries(a.parts).filter(([, v]) => v !== 1).sort() }) === JSON.stringify({ ...b, middle: 0, parts: Object.entries(b.parts).filter(([, v]) => v !== 1).sort() });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', kind = '') => { const e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; return e; };
 const signed = (v: number, unit: string, digits = 0) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(digits)} ${unit}`;
 
@@ -29,7 +29,9 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
 
   const saidOf = (e: Entry): Said | null => store.said.get(e.key) ?? null;
   const stands = (e: Entry): 'todo' | 'comment' | 'ok' => { const s = saidOf(e); return !s || s.round < roundOf(e.key) || s.status === 'open' ? 'todo' : s.status; };
-  const mine = (e: Entry): Tune => ({ ...shippedOf(e.key), ...saidOf(e)?.tune });
+  /** Where the middle of each sound is by itself, for bass and brightness. */
+  const middles = new Map<string, number>();
+  const mine = (e: Entry): Tune => { const t = { ...shippedOf(e.key), ...saidOf(e)?.tune }, middle = t.middle ?? middles.get(e.key); return middle ? { ...t, middle } : t; };
   /** What everything sounds like right now: as somebody left it here, and as in the game while they compare. */
   const load = () => { trying.clear(); for (const e of ENTRIES) if (saidOf(e)) trying.set(e.key, before && e === entry ? shippedOf(e.key) : mine(e)); };
   const keep = (change: Partial<Said>, soon = false) => { const s = saidOf(entry); store.put({ key: entry.key, status: 'open', comment: s?.comment ?? '', tune: mine(entry), round: roundOf(entry.key), ...change }, soon); };
@@ -49,6 +51,8 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     note('');
     const about = entry; stage.play(entry.scene, entry.key, heard => { if (!heard && about === entry) { alone(); note('It didn’t come up in the fight this time, so you heard it alone.'); } next(); });
   }
+  /** One after the other, alone, to hear how different they are. */
+  const several = (times: number) => { alone(); clearTimeout(timer); if (times > 1) timer = window.setTimeout(() => several(times - 1), 750); else next(); };
   const start = (how: Way) => { way = how; draw(); hear(); };
   const compare = () => { before = !before; load(); draw(); hear(); };
 
@@ -71,41 +75,40 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   const inFight = press('In the fight', () => start('fight'), 'play', () => way === 'fight', '1'), byItself = press('Alone', () => start('alone'), 'play', () => way === 'alone', '2');
   const toggle = press('', compare, 'compare', () => before, 'B'); marks.push(() => { toggle.firstChild!.textContent = before ? 'Hearing: before' : 'Hearing: now'; toggle.disabled = same(mine(entry), shippedOf(entry.key)); });
   const takes = make('div', '', 'takes'), sliders = make('div', '', 'sliders'), more = make('details'), parts = make('div', '', 'sliders'); more.append(make('summary', 'What it is made of'), parts);
-  const slide = (name: string, least: number, most: number, step: number, words: (v: number) => string, get: () => number, set: (v: number) => void) => {
+  const slide = (name: string, least: number, most: number, step: number, words: (v: number) => string, get: () => number, set: (v: number) => void, times = 1) => {
     const label = make('label', '', 'slide'), much = make('b'), input = make('input'); input.type = 'range'; input.min = `${least}`; input.max = `${most}`; input.step = `${step}`; input.setAttribute('aria-label', name);
     const usually = get;
-    input.addEventListener('input', () => { set(Number(input.value)); draw(); }); input.addEventListener('change', () => { input.blur(); hear(); });
+    input.addEventListener('input', () => { set(Number(input.value)); draw(); }); input.addEventListener('change', () => { input.blur(); if (times > 1) several(times); else hear(); });
     label.append(make('span', name), much, input);
     return { label, mark: () => { const v = usually(); much.textContent = words(v); input.value = `${v}`; input.setAttribute('aria-valuetext', words(v)); } };
   };
   const semis = (v: number) => 12 * Math.log2(v), db = (v: number) => 20 * Math.log10(v), percent = (v: number) => `${Math.round(v * 100)}%`, now = () => mine(entry);
-  const later = () => (entry.key.startsWith('swing.') ? -120 : 0);
-  const late = slide('When it comes', -120, 150, 5, v => (v ? signed(v, 'ms') : 'On the hit'), () => now().late, v => tune({ late: Math.max(later(), v) }));
+  const late = slide('When it comes', 0, 300, 5, v => (v ? signed(v, 'ms') : 'On the hit'), () => now().late, v => tune({ late: v }));
   const all = [
-    slide('Loudness', -18, 12, 0.5, v => signed(v, 'dB', 1), () => db(now().loud), v => tune({ loud: 10 ** (v / 20) })),
-    slide('Pitch', -12, 12, 0.5, v => signed(v, 'semitones', 1), () => semis(now().pitch), v => tune({ pitch: 2 ** (v / 12) })),
-    slide('Length', 0.3, 2.5, 0.05, percent, () => now().long, v => tune({ long: v })),
-    slide('Bass', -18, 15, 1, v => signed(v, 'dB'), () => now().bass, v => tune({ bass: v })),
-    slide('Brightness', -18, 15, 1, v => signed(v, 'dB'), () => now().bright, v => tune({ bright: v })),
-    slide('Different each time', 0, 4, 0.1, percent, () => now().vary, v => tune({ vary: v })), late,
+    slide('Loudness', -24, 12, 0.5, v => signed(v, 'dB', 1), () => db(now().loud), v => tune({ loud: 10 ** (v / 20) })),
+    slide('Pitch', -18, 18, 0.5, v => signed(v, 'semitones', 1), () => semis(now().pitch), v => tune({ pitch: 2 ** (v / 12) })),
+    slide('Length', 0.25, 4, 0.05, percent, () => now().long, v => tune({ long: v })),
+    slide('Bass', -24, 18, 1, v => signed(v, 'dB'), () => now().bass, v => tune({ bass: v })),
+    slide('Brightness', -24, 18, 1, v => signed(v, 'dB'), () => now().bright, v => tune({ bright: v })),
+    slide('Different each time', 0, 8, 0.1, percent, () => now().vary, v => tune({ vary: v }), 3), late,
   ];
-  sliders.append(...all.map(s => s.label)); marks.push(() => { for (const s of all) s.mark(); });
+  sliders.append(...all.map(s => s.label)); marks.push(() => { for (const s of all) s.mark(); late.label.hidden = way === 'alone' || !entry.scene; });
   const reset = press('Back to the original', () => { before = false; keep({ tune: shippedOf(entry.key) }); hear(); }, 'plain'); marks.push(() => { reset.disabled = same(mine(entry), shippedOf(entry.key)); });
 
   const comment = make('textarea'); comment.rows = 2; comment.placeholder = 'What should change? For example: too harsh, more like a bell'; comment.setAttribute('aria-label', 'Comment'); comment.maxLength = 1500;
   const leave = press('Save comment, next', () => finish('comment'), 'comment'), approve = press('Approve, next', () => finish('ok'), 'approve', undefined, 'Enter');
-  comment.addEventListener('input', () => { leave.disabled = !comment.value.trim(); });
+  comment.addEventListener('input', () => { leave.disabled = !comment.value.trim(); store.draft(entry.key, comment.value); });
   // Nothing in the game hears what is typed here.
   comment.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (comment.value.trim()) { comment.blur(); finish('comment'); } } else if (e.key === 'Escape') comment.blur(); });
   function finish(status: 'ok' | 'comment') {
     if (before) { before = false; if (status === 'ok') { load(); draw(); note('That was the original. Press B to go between the two, then approve the one you hear.'); return; } }
-    const todo = ENTRIES.filter(e => e === entry || stands(e) === 'todo'), i = todo.indexOf(entry); keep({ status, comment: comment.value.trim() }, true);
+    const todo = ENTRIES.filter(e => e === entry || stands(e) === 'todo'), i = todo.indexOf(entry); keep({ status, comment: comment.value.trim() }, true); store.draft(entry.key, '');
     go(todo[i + 1] ?? todo.find(e => e !== entry) ?? entry, stands(todo[i + 1] ?? todo[0]!) === 'todo');
   }
   /** Back is always the one before it, also if it is done. On is the next one that the list shows. */
   const step = (by: number) => { const i = ENTRIES.indexOf(entry), seen = listed(); go((by < 0 ? ENTRIES[i - 1] : ENTRIES.find((e, n) => n > i && seen.includes(e)) ?? seen[0]) ?? entry, true); };
   function go(to: Entry, plays: boolean) {
-    stage.stop(); clearTimeout(timer); before = false; entry = to; comment.value = stands(to) === 'comment' ? saidOf(to)?.comment ?? '' : ''; leave.disabled = !comment.value; pieces = new Set(); card.scrollTop = 0;
+    stage.stop(); clearTimeout(timer); before = false; entry = to; comment.value = store.draft(to.key) || (stands(to) === 'comment' ? saidOf(to)?.comment ?? '' : ''); leave.disabled = !comment.value; pieces = new Set(); card.scrollTop = 0;
     load(); draw(); if (plays) hear(); else note(ENTRIES.every(e => stands(e) !== 'todo') ? 'That was the last one. Send your comments to Claude, and the changed sounds come back here.' : '');
   }
   const crowd = row('crowd', make('span', 'Play yourself, with every sound'), ...CROWDS.map(([name, meet]) => press(name, () => { free = true; stage.stop(); again = false; clearTimeout(timer); app.ask('testing', { feel: entry.scene?.feel ?? ENTRIES[0]!.scene!.feel, bare: [] }); app.ask('testing', { meet: crowdOf(meet) ? meet : 'imp*3' }); sounds()?.wake(); draw(); })), press('Back to single sounds', () => { free = false; hear(); draw(); }, 'plain', undefined));
@@ -153,10 +156,12 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     const e = entry, t = { ...mine(e) }, key = e.key + JSON.stringify(t); if (key === looked || !sounds()) return; looked = key;
     usual ??= (await shape(ENTRIES[1]!, shippedOf(ENTRIES[1]!.key)))?.m.loud ?? null;
     const was = await shape(e, shippedOf(e.key)), is = same(t, shippedOf(e.key)) ? was : await shape(e, t); if (looked !== key || !was || !is) return;
+    if (!middles.has(e.key) && was.m.middle) { middles.set(e.key, was.m.middle); if (t.bass || t.bright) { load(); void look(); return; } }
     if (is.pieces.size && [...is.pieces].join() !== [...pieces].join()) {
       pieces = is.pieces;
       parts.replaceChildren(...[...pieces].map(p => { const s = slide(PIECES[p], 0, 3, 0.05, percent, () => now().parts[p] ?? 1, v => tune({ parts: { ...now().parts, [p]: v } })); s.mark(); s.label.addEventListener('input', () => s.mark()); return s.label; }));
     }
+    more.hidden = pieces.size < 2;
     paint(was.m, is.m);
     const than = usual === null ? 0 : is.m.loud - usual, change = is.m.loud - was.m.loud, words = Math.abs(than) < 0.75 ? 'As loud as' : `${Math.abs(than).toFixed(0)} dB ${than > 0 ? 'louder' : 'softer'} than`;
     figures.textContent = Number.isFinite(is.m.loud) ? `${words} hit 1 of the Silver Sword, and ${is.m.long.toFixed(2)} seconds long.${is === was ? '' : ` Next to the original: ${signed(change, 'dB', 1)} and ${signed(is.m.long - was.m.long, 's', 2)}.`}` : 'Nothing is heard of it.';
@@ -180,10 +185,10 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     welcome() {
       if (built) return; built = true; document.getElementById('hud')!.append(root); load();
       const s = sounds(); if (s) s.heard = key => stage.heard(key);
-      const first = ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; draw(); note('Press Space or “In the fight” to hear it.');
+      const first = ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note('Press Space or “In the fight” to hear it.');
       setTimeout(() => { app.ask('testing', { feel: first.scene!.feel, bare: [] }); app.ask('testing', { meet: first.scene!.meet }); }, 300);
       // For checks from outside.
-      Object.assign(window, { soundLab: { entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, hear, stage, store, plain: PLAIN } });
+      Object.assign(window, { soundLab: { entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
     },
     frame(at) {
       stage.frame(at); const s = sounds(); if (!s) return;

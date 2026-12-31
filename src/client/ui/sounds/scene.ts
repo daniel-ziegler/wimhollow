@@ -5,7 +5,7 @@ import type { Scene } from './list';
 
 const KEY = { combo: 'Period', right: 'Comma', shift: 'ShiftLeft', dash: 'Space' } as const;
 /** An enemy has to be this close before a scene begins, in tiles. */
-const CLOSE = 2.6, GIVES_UP = 14_000, AFTER = 900, TRIES = 1600;
+const CLOSE = 2.6, GIVES_UP = 14_000, BOSS_GIVES_UP = 26_000, AFTER = 900, TRIES = 1600;
 /** Set on keys that the lab presses itself, so that it doesn't take them for a person's. */
 export const pressedByLab = new WeakSet<Event>();
 
@@ -24,7 +24,10 @@ export class Stage {
     // Shift and the right click are ready again with every change of gear.
     if (feel !== this.feel || scene.does === 'shift' || scene.does === 'right') { this.feel = feel; app.ask('testing', { feel: scene.feel, bare: [] }); wait = 450; }
     const far = scene.meet !== 'none' && ![...fight.imps.values()].some(i => Math.hypot(i.x - me.x, i.z - me.z) < CLOSE);
-    if (scene.meet !== this.set || (far && scene.meet.endsWith('still')) || !scene.meet.endsWith('still')) { this.set = scene.meet; app.ask('testing', { meet: scene.meet }); wait = scene.meet === 'none' ? 100 : 1300; }
+    // Whoever only waits for an attack waits for its next one: a boss takes seconds to come.
+    const stays = scene.meet.endsWith('still') || (scene.does === 'wait' && !scene.fresh && (fight.boss !== null || [...fight.imps.values()].some(i => fight.standing(i))));
+    if (stays && scene.walks && fight.boss) scene = { ...scene, walks: 0 };
+    if (scene.meet !== this.set || (far && scene.meet.endsWith('still')) || !stays) { this.set = scene.meet; app.ask('testing', { meet: scene.meet }); wait = scene.meet === 'none' ? 100 : 1300; }
     const now = performance.now();
     this.now = { scene, key, from: now + wait + (scene.walks ?? 0), pressed: false, at: 0, heardAt: null, since: now, ends };
   }
@@ -45,6 +48,6 @@ export class Stage {
     if (!n.pressed || (n.scene.does !== 'combo' && n.heardAt === null && now - n.at > TRIES)) { n.pressed = true; n.at = now; this.key(n.scene, true); if (n.scene.does !== 'combo') this.key(n.scene, false); }
     // Let go as soon as the hit it is about has begun, so that nothing follows it.
     if (n.scene.does === 'combo' && n.scene.move !== undefined && this.there) this.key(n.scene, false);
-    if (n.heardAt !== null && now - n.heardAt > AFTER || now - n.since > GIVES_UP) { const { ends, heardAt } = n; this.stop(); ends(heardAt !== null); }
+    if (n.heardAt !== null && now - n.heardAt > AFTER || now - n.since > (n.scene.boss ? BOSS_GIVES_UP : GIVES_UP)) { const { ends, heardAt } = n; this.stop(); ends(heardAt !== null); }
   }
 }

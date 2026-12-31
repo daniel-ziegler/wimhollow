@@ -3,11 +3,12 @@
 import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Strike, type Struck, type Texture } from '../../makings/sounds';
 
 import { slow } from '../../pace';
+import { stretched } from './stretch';
 
 export type Sources = Partial<Record<Source, AudioBuffer[]>>;
 interface Known { buffer: AudioBuffer; /** Where its good part begins and ends, in seconds. */ from: number; to: number; /** What brings it to the usual loudness. */ gain: number }
-/** out: where it goes instead. pitch, vary: see Tune in makings/tunes.ts. */
-export interface Through { out?: AudioNode; pitch?: number; vary?: number }
+/** out: where it goes instead. pitch, long, vary: see Tune in makings/tunes.ts. The steady ones have their length already. */
+export interface Through { out?: AudioNode; pitch?: number; long?: number; vary?: number }
 /** How loud each layer is. */
 export const LOUD: Record<Layer, number> = { swing: 1, hit: 1, element: 1, tail: 1 };
 /** Two pieces of the same recording lie over each other for so long, in seconds, when one isn't long enough. */
@@ -58,8 +59,8 @@ export class Woven {
   hush() { for (const s of this.playing) s.stop(); this.playing.clear(); }
 
   /** at: when the blow lands, on the clock of the audio. pace: below 1 in slow motion, where everything comes later. */
-  play(parts: readonly Sounding[], at: number, loud = 1, pace = 1, { out = this.out, pitch = 1, vary = 1 }: Through = {}) {
-    this.to = out; this.pitch = pitch; this.vary = vary;
+  play(parts: readonly Sounding[], at: number, loud = 1, pace = 1, { out = this.out, pitch = 1, long = 1, vary = 1 }: Through = {}) {
+    this.to = out; this.pitch = pitch; this.long = long; this.vary = vary;
     for (const part of parts) { const much = part.loud * loud * LOUD[part.layer]; if (much > 0.003) if (isFlowing(part)) this.flow(part, at + part.at / pace, much, pace); else this.strike(part, at + part.at / pace, much); }
   }
 
@@ -69,18 +70,30 @@ export class Woven {
     const had = this.before.get(source) ?? -1, n = all.length < 2 ? 0 : had < 0 ? Math.floor(Math.random() * all.length) : (had + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
     this.before.set(source, n); return all[n]!;
   }
-  private near(much: number) { return 1 + (Math.random() * 2 - 1) * much * this.vary; }
+  private near(much: number) { return 1 + (Math.random() * 2 - 1) * Math.min(0.6, much * this.vary); }
   /** What the parts that begin right now go through. */
-  private to!: AudioNode; private pitch = 1; private vary = 1;
+  private to!: AudioNode; private pitch = 1; private long = 1; private vary = 1;
+  /** Short sounds that were made longer or shorter, by how much. */
+  private readonly drawn = new WeakMap<AudioBuffer, Map<number, AudioBuffer>>();
+  private lengthened(buffer: AudioBuffer, by: number): AudioBuffer {
+    const much = Math.round(by * 50) / 50; if (much === 1) return buffer;
+    let all = this.drawn.get(buffer); if (!all) this.drawn.set(buffer, all = new Map());
+    let made = all.get(much); if (made) return made;
+    if (all.size > 8) all.clear();
+    const data = stretched(buffer.getChannelData(0), buffer.sampleRate, much); made = new AudioBuffer({ length: data.length, sampleRate: buffer.sampleRate, numberOfChannels: 1 }); made.copyToChannel(data, 0); all.set(much, made); return made;
+  }
   private begin(s: AudioBufferSourceNode, when: number, from: number, long: number) { this.playing.add(s); s.onended = () => { this.playing.delete(s); s.disconnect(); }; s.start(when, from, long); }
 
   private strike({ source, rate, fades, below, above }: Struck, at: number, loud: number) {
     const known = this.next(source); if (!known) return;
-    const a = this.audio, s = a.createBufferSource(), g = a.createGain(), speed = Math.min(RATES[1], Math.max(RATES[0], rate * this.near(0.045))) * this.pitch, when = Math.max(at, a.currentTime), long = Math.min(known.to - known.from, (fades ?? 9) * speed);
-    s.buffer = known.buffer; s.playbackRate.value = speed; const much = loud * known.gain * this.near(0.12);
+    // Higher is not shorter: what the pitch takes away from its length is given back.
+    const a = this.audio, s = a.createBufferSource(), g = a.createGain(), by = Math.round(this.long * this.pitch * 50) / 50, speed = Math.min(RATES[1], Math.max(RATES[0], rate * this.near(0.045))) * this.pitch, when = Math.max(at, a.currentTime), from = known.from * by, long = Math.min(known.to * by - from, (fades ? fades * this.long : 9) * speed);
+    s.buffer = this.lengthened(known.buffer, by); s.playbackRate.value = speed; const much = loud * known.gain * this.near(0.12);
     g.gain.setValueAtTime(much, when); if (fades) g.gain.exponentialRampToValueAtTime(much * 0.004, when + long / speed);
-    let last: AudioNode = s; for (const [type, hertz] of [['lowpass', below], ['highpass', above]] as const) if (hertz) { const f = a.createBiquadFilter(); f.type = type; f.frequency.value = hertz; last = last.connect(f); }
-    last.connect(g).connect(this.to); this.begin(s, when, known.from, long);
+    let last: AudioNode = s; for (const [type, hertz] of [['lowpass', below], ['highpass', above]] as const) if (hertz) { const f = a.createBiquadFilter(); f.type = type; f.frequency.value = Math.min(a.sampleRate * 0.45, hertz * this.pitch); last = last.connect(f); }
+    // Made longer, it wobbles a little below its own lowest tones. Those have moved up with the pitch, so nothing is lost here.
+    if (this.pitch > 1.05) for (const q of [0.54, 1.31]) { const f = a.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 55 * this.pitch; f.Q.value = q; last = last.connect(f); }
+    last.connect(g).connect(this.to); this.begin(s, when, from, long);
   }
 
   private flow({ source, long: asked, peak, rate, bright, dull }: Flowing, at: number, loud: number, pace: number) {
@@ -89,7 +102,7 @@ export class Woven {
     const swell = a.createGain(), tone = a.createBiquadFilter(), shape = new Float32Array(48), opens = new Float32Array(48), top = Math.min(0.97, Math.max(0.01, peak)), ceiling = a.sampleRate * 0.45;
     for (let i = 0; i < 48; i++) {
       const x = i / 47, up = x < top ? Math.sin(x / top * Math.PI / 2) ** 2 : 0, y = x < top ? up : ((1 - x) / (1 - top)) ** 2;
-      shape[i] = y * loud; opens[i] = Math.min(ceiling, dull * (bright / dull) ** Math.sqrt(y));
+      shape[i] = y * loud; opens[i] = Math.min(ceiling, this.pitch * dull * (bright / dull) ** Math.sqrt(y));
     }
     const starts = at + late; tone.type = 'lowpass'; tone.Q.value = 0.5;
     swell.gain.setValueAtTime(0, 0); swell.gain.setValueCurveAtTime(shape, starts, long - late); tone.frequency.setValueCurveAtTime(opens, starts, long - late); tone.connect(swell).connect(this.to);
