@@ -12,7 +12,7 @@
 #tray .tabs :is(svg, img) { width: 1.55rem; height: 1.55rem; object-fit: contain; }
 #tray .tabs :is([data-tab=all], [data-tab=recent]) { padding: 0 .3rem; }
 #tray .tabs :is([data-tab=all], [data-tab=recent]) :is(svg) { width: 1.35rem; height: 1.35rem; }
-#tray .tabs :is([data-tab=all], [data-tab=recent]):not([aria-selected=true]) span { display: none; }
+#tray .tabs :not([data-tab=walls], [data-tab=floors], [data-tab=roofs]):not([aria-selected=true]) > span { display: none; }
 #tray .tabs button:hover { background: rgb(253 244 223 / .4); }
 #tray .tabs [aria-selected=true] { border-color: var(--edge); background: #fdf4df; }
 
@@ -25,13 +25,13 @@
 #tray input::placeholder { color: #8a6a4c; opacity: 1; }
 #tray .round { display: none; }
 
-#tray .cards { grid-area: cards; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 6.1rem; justify-content: start; gap: .5rem; padding: .6rem .55rem .5rem; border: 2.5px solid #7d5231; border-radius: 1rem; background: url(../tray/linen.webp) 0 0 / 520px; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: #b98f63 transparent; min-height: 7.3rem; box-sizing: border-box; }
+#tray .cards { grid-area: cards; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 6.1rem; justify-content: start; gap: .5rem; padding: .6rem .55rem .5rem; border: 2.5px solid #7d5231; border-radius: 1rem; background: url(../tray/linen.webp) 0 0 / 520px; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: #b98f63 transparent; min-height: 7.8rem; box-sizing: border-box; }
 #tray.tall .cards { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(6.1rem, 1fr)); justify-content: stretch; max-height: min(20.5rem, 48dvh); overflow: hidden auto; }
-#tray .cards button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; height: 6rem; padding: .3rem .15rem .35rem; border: 2px solid #d9bf90; border-radius: .9rem; background: #fdf6e6; box-shadow: 0 2px 2px rgb(105 70 30 / .28); }
+#tray .cards button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; height: 6.5rem; padding: .3rem .15rem .35rem; border: 2px solid #d9bf90; border-radius: .9rem; background: #fdf6e6; box-shadow: 0 2px 2px rgb(105 70 30 / .28); }
 #tray .cards button:hover { background: #fffdf5; border-color: #b98f63; }
 #tray .cards button[aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; box-shadow: 0 0 0 2px #fdf6e6, 0 4px 7px rgb(60 35 10 / .4); }
 #tray .cards button > :is(svg, img) { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
-#tray .cards b { max-width: 100%; margin-top: .15rem; font: 600 .82rem/1.05 Fredoka, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tray .cards b { max-width: 100%; margin-top: .15rem; font: 600 .82rem/1.05 Fredoka, sans-serif; text-align: center; overflow: hidden; }
 #tray .cards small { display: flex; gap: .2rem; margin-top: .15rem; font: 600 .76rem/1rem Fredoka, sans-serif; color: #7b573a; }
 #tray .cards small span { display: flex; align-items: center; }
 #tray .cards small img { width: 1rem; height: 1rem; object-fit: contain; }

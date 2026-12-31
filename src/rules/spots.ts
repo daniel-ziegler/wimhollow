@@ -21,7 +21,8 @@ export function edgeAt(x: number, z: number): Spot & { turn: number } {
 export const placeOf = (kind: ThingKind, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => {
   const { grid } = thingInfo(kind);
   if (grid === 'edge' && form) return { ...(form === LARGE_CURVE ? { x: Math.round(x), z: Math.round(z) } : { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }), turn: turn % TURNS[form], form };
-  if (grid === 'floor' && form) return { x: Math.round(x), z: Math.round(z), turn: 0, form: DIAGONAL };
+  if (grid === 'floor' && form) return { x: Math.round(x), z: Math.round(z), turn: kind === 'stairs' ? turn % 4 : 0, form: DIAGONAL };
+  if (kind === 'stairs') return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, turn: turn % 4 };
   return grid === 'edge' ? edgeAt(x, z) : grid ? { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 } : { x, z };
 };
 
@@ -32,7 +33,7 @@ export function touches(people: Iterable<Spot>, thing: Thing, radius: number): b
 }
 
 /** The floor on this tile, or the wall or door on this edge. */
-export const pieceAt = (land: Land, grid: 'floor' | 'edge', { x, z }: Spot): Thing | undefined =>
+export const pieceAt = (land: Land, grid: 'floor' | 'edge' | 'roof', { x, z }: Spot): Thing | undefined =>
   land.thingsOn(Math.floor(x), Math.floor(z)).find(t => thingInfo(t.kind).grid === grid && t.x === x && t.z === z);
 
 /** Whether a floor is turned by 45 degrees. */
@@ -104,7 +105,7 @@ export function spotOrWhy(land: Land, people: Iterable<Spot>, kind: ThingKind, x
   if (grid === 'floor' && place.form) return turnedWhy(land, place) ?? place;
   if (grid === 'floor' && turnedOver(land, Math.floor(x), Math.floor(z)).length === 2) return () => NO_SECOND;
   // A floor may go under people and walls, but not under trees.
-  if (grid === 'floor') return land.standing(Math.floor(x), Math.floor(z)).length ? () => TREE_IN_THE_WAY : land.steep(place.x, place.z) ? () => STEEP : place;
+  if (grid === 'floor' || grid === 'roof') return land.standing(Math.floor(x), Math.floor(z)).length ? () => TREE_IN_THE_WAY : land.steep(place.x, place.z) ? () => STEEP : place;
   const solid = typeof radius === 'number' ? radius : radius(state), thing: Thing = { id: 0, kind, x: place.x, z: place.z, state: { turn: place.turn ?? 0, form } };
   if (grid === 'edge') {
     // It may meet other walls, so only the rest counts, all along it.

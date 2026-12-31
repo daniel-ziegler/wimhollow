@@ -3,21 +3,24 @@
 import { TRY } from './address';
 import type { Piece, Plan } from '../rules/features/building-plan';
 import type { Thing } from '../rules/things';
+import { PLAIN, type Finish } from '../rules/house';
 import { STRAIGHT, type Form } from '../rules/wall-forms';
 
 /** The new building screen (ui/features/tray.ts), on trial at ?test=tray. Without it the older two show. */
 export const TRAY = TRY.includes('show=tray');
 export type WandTool = Piece | 'take';
 /** What a press would do at the pointer. */
-export type Aim = { build: Piece; plan: Plan; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean } | { take: Thing };
+export type Aim = { build: Piece; plan: Plan; finish: Finish; allowed: boolean; /** Why it can't stand here, in words, and what the bag lacks for it. */ why: string | null; lacks: string | null; /** The same piece is there already. */ done: boolean } | { take: Thing };
 
 class Building {
   /** Whether the wand is out, so that the ground is for building. */
   out = false;
   tool: WandTool = 'wall';
-  /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). A straight wall turns by itself. */
+  /** How a wall, floor or door is to stand (rules/wall-forms.ts, formFor in building-plan.ts). Without the tray a straight wall turns by itself. */
   form: Form = STRAIGHT;
   turn = 0;
+  /** Its style, whether a wall has a window and whether a floor is raised. Only the tray changes it. */
+  finish: Finish = PLAIN;
   /** What is in hand: the wand, or a stone wall. */
   kit: 'wand' | 'stone' = 'wand';
   /** null when the pointer is elsewhere or too far away. */

@@ -3,6 +3,7 @@
 // Nothing about this is saved: it follows from the floors and walls that stand.
 import { Cuts } from './enclosed';
 import { thingInfo, type Thing } from './things';
+import { lifts } from './house';
 import { isTurned } from './spots';
 import { CURVE, DIAGONAL, formOf, isAcross, pathOf, tilesThrough, type Form } from './wall-forms';
 
@@ -21,6 +22,8 @@ export function floorParts(things: Iterable<Thing>): FloorPart[] {
   const floors = new Set<string>(), edges = new Set<string>(), bent: Thing[] = [], turned: Thing[] = [];
   for (const t of things) {
     const { grid } = thingInfo(t.kind);
+    // Raised floors and stairs stay whole.
+    if (grid === 'floor' && lifts(t)) continue;
     if (grid === 'floor') { if (isTurned(t)) turned.push(t); else floors.add(name(Math.floor(t.x), Math.floor(t.z))); }
     else if (grid === 'edge') { if (formOf(t.state)) bent.push(t); else edges.add(name(t.x, t.z)); }
   }

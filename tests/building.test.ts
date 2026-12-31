@@ -118,6 +118,30 @@ it('has room for as much as ever, however many flowers and stones lie about', ()
   expect(adventure.thingsOf('wall')).toHaveLength(1);
 });
 
+describe('raised floors, windows and styles', () => {
+  it('are reached by their stairs and from no other side', () => {
+    const land = field();
+    let id = 1;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) land.putThing({ id: id++, kind: 'floor', x: 20.5 + i, z: 20.5 + j, state: { up: true } });
+    land.putThing({ id: id++, kind: 'stairs', x: 21.5, z: 23.5, state: { turn: 0 } });
+    const goes = (x: number, z: number, dx: number, dz: number) => { const body = { x, z, facing: 0 }; for (let i = 0; i < 60; i++) land.walk(body, { dx, dz }); return body; };
+    expect(goes(21.5, 25.5, 0, -1).z).toBeLessThan(21);
+    for (const [x, z, dx, dz] of [[20.4, 25.5, 0, -1], [18, 21.5, 1, 0], [25, 21.5, -1, 0], [21.5, 18, 0, 1], [18, 23.2, 1, 0]] as const) { const at = goes(x, z, dx, dz); expect(at.x > 20 && at.x < 23 && at.z > 20 && at.z < 23, `from ${x}, ${z}`).toBe(false); }
+    // And down again only there.
+    expect(goes(21.5, 21.5, 0, 1).z).toBeGreaterThan(24.5);
+    expect(goes(21.5, 21.5, 1, 0).x).toBeLessThan(23.1);
+  });
+  it('give back exactly what they took, also in place of another piece', () => {
+    const ada = join('Ada', 5), [spot] = freeTiles(ada);
+    ada.ask({ build: 'wall', ...spot!.edge, style: 'leaf' });
+    expect(ada.built().filter(t => t.kind === 'wall')).toHaveLength(0); // that pack isn't theirs
+    ada.ask({ build: 'wall', ...spot!.edge }); ada.ask({ build: 'wall', ...spot!.edge, pane: true }); ada.ask({ build: 'door', ...spot!.edge });
+    expect(ada.bag().branch).toBe(4);
+    ada.ask({ take: ada.built().at(-1)!.id });
+    expect(ada.bag().branch).toBe(5);
+  });
+});
+
 describe('doors', () => {
   it('let someone through who slides along the wall into them', () => {
     const land = field();
