@@ -20,7 +20,7 @@ export const isPlain = (value: unknown): value is Plain => typeof value === 'str
 export type Style = '' | Plain | Pack;
 export const isStyle = (value: unknown): value is Style => value === '' || isPlain(value) || isPack(value);
 /** The designs of doors, windows and floors, which each come in every style. '' is the first one, and for a floor the one of its style. Saved, so never rename one. */
-export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
+export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch', 'flower', 'moon', 'stained', 'irongate', 'curtain', 'leaves', 'slab', 'woven'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
 /** What can be on a tile of roof: a window that comes out of it, or a chimney. Saved, so never rename one. */
 export const TOPS = ['', 'dormer', 'chimney', 'brick', 'pipe'] as const;
 /** Doors with a round top in a frame of stones. */
