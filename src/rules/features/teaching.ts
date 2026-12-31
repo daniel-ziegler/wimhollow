@@ -8,6 +8,7 @@ import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
 import { stepOf } from '../station';
+import { isGem } from '../mining';
 import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -115,9 +116,9 @@ function bring(adventure: Adventure, player: Player, recipe: RecipeId) {
 }
 /** What explains a step comes before the others of it. */
 const explains = (left: readonly RecipeId[]) => PATCH_STEPS.flatMap((s: PatchStep): readonly ItemId[] => [...s.first, ...(s.next ?? [])]).map(item => left.find(id => RECIPES[id].makes === item)).find(id => id);
-/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can, except for silk, whose recipes come with enough of the kind before. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
+/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can, except for silk, whose recipes come with enough of the kind before, and gems, which rocks hold too. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
 function pick(adventure: Adventure, left: readonly RecipeId[], all: boolean, knows: (id: RecipeId) => boolean): RecipeId | undefined {
-  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || isSilk(item) || knows(item)));
+  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || isSilk(item) || isGem(item) || knows(item)));
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }

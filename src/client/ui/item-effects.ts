@@ -219,7 +219,7 @@ export function sourcesOf(item: ItemId): Source[] {
 // ---- everything else ----
 
 const pick = (id: PickId): Effect[] => [
-  { does: { k: 'use', use: 'breaks', names: Object.keys(ORES).map(ore => rock(ore as Ore).name) } },
+  { does: { k: 'use', use: 'breaks', names: (Object.keys(ORES) as Ore[]).filter(ore => ORES[ore].level <= PICKS[id].level).map(ore => rock(ore).name) } },
   { when: 'perfect', does: { k: 'use', use: 'ring' } },
   ...(id === 'pick_stone' ? [] : [{ does: stat('blows', PICKS[id].blows / PICKS.pick_stone.blows - 1) }, { does: stat('window', PICKS[id].steady - 1) }, { does: stat('rare', ROCK_FINDS.rare.pick[id] - 1) }] satisfies Effect[]),
 ];
@@ -251,7 +251,7 @@ const waters = (id: PailId): Effect[] => [use('fills'), use('waters', { many: PA
 /** What can be done with an item that is no gear, no patch, no food and no seed. */
 const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
-  pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'),
+  pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'), pick_rose: () => pick('pick_rose'), pick_night: () => pick('pick_night'), axe_rose: () => axe('axe_rose'), axe_night: () => axe('axe_night'),
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],
   ...PARTS, reed_cloth: () => [use('woven')], heirloom_seed: () => [use('golden'), { does: stat('starlit', STARLIT.golden / STARLIT.chance - 1) }],

@@ -8,7 +8,7 @@ import { fromMiddle } from './cairns';
 const ROOM = 2;
 const NOTE = 'small-ruins:room';
 /** What goes. Whatever people put there themselves stays where it is. */
-const isWild = (kind: string) => kind === 'pickup' || kind === 'ore_rock' || kind === 'hideaway' || kind.startsWith('wild_');
+const isWild = (kind: string) => kind === 'pickup' || kind === 'ore_rock' || kind === 'rare_tree' || kind === 'hideaway' || kind.startsWith('wild_');
 
 export const smallRuins: Feature = {
   open(adventure) {
