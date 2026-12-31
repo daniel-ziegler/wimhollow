@@ -18,7 +18,7 @@ import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
-import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
+import { buttonSigns, hasRight, type SlotState, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
 import { pieceNow } from '../stats';
 import { effectLines } from '../effect';
@@ -256,7 +256,10 @@ export const abilities: StartScreen = app => {
       const second = { surge, ...(ghostOut() ? { left: 0, every: 0, on: true } : waitOf('offhand', now)), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
-      signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
+      const dashes: SlotState = boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };
+      signs.show('boots', dashes);
+      const button = document.getElementById('dash');
+      if (button) signs.show(button, dashes);
       const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf('pendant', now), short: energy() !== null && !surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
       signs.show('pendant', third);
       if (SPIRIT.on && has('pendant')) signs.show(slots.pendant.button, third);
