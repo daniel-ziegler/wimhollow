@@ -6,7 +6,7 @@ import type { BetweenNews } from './between';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
+import { enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
 import { strike, type Through } from './echoes';
 import { addAll } from './elements';
 import type { Feature } from './feature';
@@ -137,6 +137,5 @@ export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at:
 
 SWUNG.push((adventure, { player, dir, move }) => { if (move === WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1) borrow(adventure, player, 'weapon', player, dir); });
 CAST.push((adventure, player, dir) => { borrow(adventure, player, 'weapon', player, dir); });
-BLOCKED.push((adventure, player, _foe, dir) => { borrow(adventure, player, 'offhand', player, dir + Math.PI); });
 
 export const buckle: Feature = { gear: true };

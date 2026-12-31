@@ -47,7 +47,7 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as HoneyNews;
       if (m.t === 'fling') {
-        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, HONEY.flies / 1000), size: m.size, mark: markAt(...m.to, HONEY.splash * m.size) });
+        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, m.flies / 1000), size: m.size, mark: markAt(...m.to, HONEY.splash * m.size) });
       } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, mark: markAt(m.x, m.z, HONEY.deep.radius * m.size) });
       else if (m.t === 'puddle') {
         land(m.id); lift(m.id);

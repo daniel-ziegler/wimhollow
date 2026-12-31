@@ -11,6 +11,7 @@ import { aboveYou } from '../mountain/ground';
 import { LEAF, tinted } from './burst';
 import type { Tint } from './looks';
 import type { Wind } from './wind';
+import { shareOf } from '../../others';
 
 /** pull: how strongly the air around the blade holds them, at rest and in a swing. slows: how much it slows them. lets: how far behind they let go, in tiles. fastest: in tiles a second, once they have.
  * around: how far from the blade they circle, and turns: how fast, in radians a second. climbs: how much of the blade they rise along in a second. each: how many for each tile of blade, besides `least`. */
@@ -96,11 +97,11 @@ export class Carried {
       const left = o.free < 0 ? 1 : Math.min(1, (1 - o.free / o.lasts) * 2.5), t = this.clock / 1000 * o.spin * (o.free < 0 ? 0.6 : 1);
       // Fast ones point the way they fly.
       spot.position.copy(o.p); spot.rotation.set(t * 0.8 + o.part * 6, Math.atan2(o.v.x, o.v.z) + 0.5 * Math.sin(t), t * 0.5);
-      size.set(o.sort.shape[0], 1, o.sort.shape[1]).multiplyScalar(o.sort.size * (0.8 + 0.4 * o.part) * Math.max(1e-4, o.grown * clamp(left))); spot.scale.copy(size); spot.updateMatrix(); this.mesh.setMatrixAt(i, spot.matrix);
+      size.set(o.sort.shape[0], 1, o.sort.shape[1]).multiplyScalar(o.sort.size * (0.8 + 0.4 * o.part) * Math.sqrt(shareOf(this.who)) * Math.max(1e-4, o.grown * clamp(left))); spot.scale.copy(size); spot.updateMatrix(); this.mesh.setMatrixAt(i, spot.matrix);
       if (worn.glows) { spot.quaternion.copy(FACING); spot.scale.setScalar(size.y < 2e-4 ? 1e-4 : Math.max(HALO.least, o.sort.size * HALO.wide) * o.grown * clamp(left)); spot.updateMatrix(); this.halos.setMatrixAt(i, spot.matrix); }
     }
     this.mesh.count = many; this.mesh.instanceMatrix.needsUpdate = true; this.halos.count = worn.glows ? many : 0;
-    if (worn.glows) { this.halos.instanceMatrix.needsUpdate = true; const { uColor, uStrong } = this.halos.material.uniforms; (uColor!.value as THREE.Color).set(worn.glows.color).convertLinearToSRGB(); uStrong!.value = worn.glows.bits; }
+    if (worn.glows) { this.halos.instanceMatrix.needsUpdate = true; const { uColor, uStrong } = this.halos.material.uniforms; (uColor!.value as THREE.Color).set(worn.glows.color).convertLinearToSRGB(); uStrong!.value = worn.glows.bits * shareOf(this.who); }
     this.stream(parts, joint, seconds);
   }
   /** The wisps: each point of them stays in the air where the blade left it, and goes along with the air. */
@@ -120,7 +121,7 @@ export class Carried {
       const lively = 0.5 + 0.5 * Math.sin(clock / 900 + i * 2.4);
       for (const o of w.points) { const old = (clock - o.at) / of.lasts; o.p.addScaledVector(goes, seconds * (0.7 + 0.6 * old)); o.p.y += Math.sin(old * 7 + clock / 260 + i * 2) * 0.35 * sways * old * seconds; o.p.z += Math.cos(old * 6 + clock / 330 + i) * 0.4 * sways * old * seconds; }
       // They come and go.
-      const strong = of.strong * (0.25 + 0.75 * lively);
+      const strong = shareOf(this.who) * of.strong * (0.25 + 0.75 * lively);
       if (w.points.length > 2) this.wind.ribbon(w.points.map(({ p, at, gone }) => { const old = (clock - at) / of.lasts; return { p, gone, age: 0.1 + 0.75 * old, wide: of.wide * Math.sin(Math.PI * Math.min(1, 0.12 + 0.88 * old)) ** 0.7 * (0.7 + 0.3 * lively) }; }), strong, w.seed, tint);
     });
   }

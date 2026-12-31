@@ -16,7 +16,7 @@ import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
-import { bossEye } from './aggro-boss';
+import { bossAggro } from './aggro-boss';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth, pretend } from './low-health';
@@ -40,7 +40,7 @@ export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossEye(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
@@ -71,7 +71,7 @@ export const combat: StartScreen = app => {
   };
   /** Until when a beam stays on although nothing is held: a tap on the land brings one cast. */
   let stays = 0;
-  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; if (!fight.isUp(app.game.you)) { fight.want(now); go(now, at); } };
+  const begin = (now: number, at: { x: number; z: number } | null) => { fight.channel = true; fight.want(now); go(now, at); };
   /** Your beam ends at once, and there is nothing to wait for before the next one. */
   const stop = () => { fight.channel = false; fight.letGo(app.game.you); app.ask('healing', { stop: true }); };
   /** What you punched with last, which says where the next punch aims. */
@@ -131,9 +131,9 @@ export const combat: StartScreen = app => {
       if (held.size && now - since > HOLD && free() && !fight.channels) fight.want(now, true);
       // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
       if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
-      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash or a raised shield only breaks it off for a moment.
+      // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash only breaks it off for a moment.
       if (fight.channel && ((!held.size && now > stays) || !fight.channels || fight.isDown || clickless())) stop();
-      if (fight.channel && free() && !fight.isUp(app.game.you)) fight.want(now, true);
+      if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();
       fight.points?.();

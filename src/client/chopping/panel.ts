@@ -28,7 +28,7 @@ export class Panel {
   }
   /** It goes at once, for whoever begins to work. */
   untell() { if (this.told) { this.found.classList.remove('shows'); this.told = 0; } }
-  /** The world steps back for something very rare. */
+  /** The world steps back for something epic or legendary. */
   dims(at: Spot | null) { this.dim.classList.toggle('shows', !!at); if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } }
   /** How to do it, for whoever hasn't yet. */
   explain(text: string | null) { this.how.hidden = !text; if (text && this.how.dataset.says !== text) { this.how.dataset.says = text; this.how.replaceChildren(text, markKey()); } }

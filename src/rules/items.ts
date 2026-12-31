@@ -49,7 +49,7 @@ export interface ItemInfo {
   bow?: true;
   /** For an off-hand that a bow takes its arrows from. It has no ability of its own. */
   arrows?: true;
-  /** For a shield, whose right click holds it up. */
+  /** For a shield, whose right click throws it. */
   shield?: true;
   /** For a pendant: the kind of spirit energy it holds. */
   energy?: Energy;

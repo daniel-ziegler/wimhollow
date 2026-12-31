@@ -1,6 +1,6 @@
 // What the off-hands for doing damage look like when they are used. See rules/features/offhands.ts.
 import * as THREE from 'three';
-import { KNIVES, type OffhandNews } from '../../../rules/features/offhands';
+import { FAN, KNIVES, type OffhandNews } from '../../../rules/features/offhands';
 import { clamp } from '../../../rules/numbers';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
@@ -9,6 +9,7 @@ import { Ribbon } from '../../pack/vine';
 import { knifeShape } from '../gear/offhands';
 import { Batch } from '../ink';
 import { freeFist } from '../people';
+import { givesUp, grownIn, looseAt, offBlade, stillSwings, type Loose } from '../off-blade';
 import { join } from '../shapes';
 import { bossCore, coresOf, Stuck } from './cores';
 import { tuned } from '../../tune';
@@ -40,6 +41,9 @@ interface Trail { ribbon: Ribbon; of: Thrown }
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), knives = new Batch(join(knifeShape([0, -0.28, 0])));
   group.add(knives.group);
+  /** Those that have come off a blade and aren't thrown yet, a few beside each other. left: which of them still wait. */
+  let soon: { by: number; until: number }[] = [], loose: { one: Loose; left: number[] }[] = [];
+  const leanOf = (i: number) => (i - (FAN.many - 1) / 2) * FAN.apart * 1.4;
   let thrown: Thrown[] = [], trails: Trail[] = [];
   const rests = new Map<number, Rests>();
   const hand = (id: number) => { const p = game.people.get(id), at = p && freeFist(p.shown, p.pose); return at ? new THREE.Vector3(at.x, at.y, at.z) : null; };
@@ -49,10 +53,11 @@ function live(game: Game): Scene {
 
   return {
     group, early: true,
-    welcome() { trails.forEach(drop); trails = []; thrown = []; rests.clear(); },
+    welcome() { trails.forEach(drop); trails = []; thrown = []; loose = []; soon = []; rests.clear(); },
     news(news) {
       const m = news as OffhandNews, now = performance.now();
       if (m.t === 'knives') { left = m.left; return; }
+      if (m.t === 'soon') { soon.push({ by: m.by, until: now + m.ms }); return; }
       if (m.t === 'stuck') { rests.set(m.id, { who: m.who, x: m.x, z: m.z, dir: m.dir, in: stuckIn(m.id, m.dir), at: now, free: !!m.free }); return; }
       if (m.t === 'lies') { rests.set(m.id, { who: null, x: m.x, z: m.z, dir: m.dir, in: stuckIn(m.id, m.dir), at: now, free: false }); return; }
       if (m.t === 'gone') { for (const id of m.ids) { const rest = rests.get(id); if (rest) rest.goes = now; } return; }
@@ -62,7 +67,10 @@ function live(game: Game): Scene {
       if (m.t === 'knife') {
         if (!m.free) fireballsOf(game).cast(m.by, m.dir, now);
         const to = new THREE.Vector3(from.x + Math.sin(m.dir) * m.far, 0.6, from.z + Math.cos(m.dir) * m.far);
-        if (m.free) { const on = Math.min(AHEAD, m.far * 0.6); from.set(from.x + Math.sin(m.dir) * on, 0.6, from.z + Math.cos(m.dir) * on); }
+        if (!m.free) soon = soon.filter(s => s.by !== m.by);
+        const some = m.free ? undefined : loose.find(l => l.one.who === m.by), i = some?.left.shift(), one = some?.one ?? offBlade(game, m.by, m.dir, 1, now), at = one && looseAt(game, one, now, i === undefined ? 0 : leanOf(i)); if (some && !some.left.length) loose = loose.filter(l => l !== some);
+        if (at) from.set(at.x, at.y, at.z);
+        else if (m.free) { const on = Math.min(AHEAD, m.far * 0.6); from.set(from.x + Math.sin(m.dir) * on, 0.6, from.z + Math.cos(m.dir) * on); }
         send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false, free: !!m.free });
         // The arm is busy with the end of the combo.
         if (!m.free) fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
@@ -82,7 +90,16 @@ function live(game: Game): Scene {
         const out = wide + SHOWS - KNIFE_END;
         return [new THREE.Matrix4().compose(at.addScaledVector(way, -out), new THREE.Quaternion().setFromUnitVectors(UP, way.setY(way.y + shakes).normalize()), size)];
       });
-      knives.place([...still, ...thrown.filter(f => now >= f.at).map(f => {
+      soon = soon.filter(s => {
+        if (stillSwings(game, s.by, now) && now < s.until) return true;
+        const one = offBlade(game, s.by, null, s.until - now, now); if (one) loose.push({ one, left: Array.from({ length: FAN.many }, (_, i) => i) }); return false;
+      });
+      loose = loose.filter(l => !givesUp(l.one, now));
+      const waits = loose.flatMap(({ one, left }) => left.flatMap(i => {
+        const at = looseAt(game, one, now, leanOf(i)), way = one.dir + leanOf(i); if (!at) return [];
+        return [new THREE.Matrix4().compose(new THREE.Vector3(at.x, at.y, at.z), new THREE.Quaternion().setFromUnitVectors(UP, new THREE.Vector3(Math.sin(way), 0, Math.cos(way))), new THREE.Vector3(1, 1, 1).multiplyScalar(KNIFE.size * grownIn(one, now)))];
+      }));
+      knives.place([...still, ...waits, ...thrown.filter(f => now >= f.at).map(f => {
         const q = clamp((now - f.at) / f.ms), way = new THREE.Vector3().subVectors(f.to(), f.from), turn = new THREE.Quaternion().setFromUnitVectors(UP, way.lengthSq() ? way.normalize() : UP);
         if (f.back) turn.premultiply(new THREE.Quaternion().setFromAxisAngle(EYE, now * 0.03 * KNIFE.spin));
         return new THREE.Matrix4().compose(where(f, q), turn, new THREE.Vector3(1, 1, 1).multiplyScalar(KNIFE.size * (f.free ? BIGGER : 1)));
