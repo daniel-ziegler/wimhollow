@@ -37,6 +37,8 @@ interface Guest {
   allowanceAt: number;
   sentAck: number;
   unsaved: boolean;
+  /** Where they were when last saved. Waking up at a waystone and other moves that nobody walks aren't steps of theirs, and were lost if they left before the next one. */
+  savedAt?: string;
 }
 
 const HELLO_WITHIN = 10_000;
@@ -49,6 +51,7 @@ const BELIEVED_FOR = 30_000, BELIEVED_WITHIN = 1.3 * WALK_SPEED * SAVE_PLACES_EV
 const MESSAGES_PER_SECOND = 30, MESSAGE_BURST = 60;
 const LOOKS = 12;
 
+const spotOf = (p: Player) => `${p.x} ${p.z}`;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, facing: round(p.facing), ...(p.story && { story: p.story }) });
 
@@ -267,9 +270,10 @@ export class Room {
   savePlaces() { for (const guest of this.guests) this.savePlace(guest); }
 
   private savePlace(guest: Guest) {
-    if (!guest.player || !guest.unsaved) return;
+    if (!guest.player || (!guest.unsaved && guest.savedAt === spotOf(guest.player))) return;
     this.save.putPlayer(nameKey(guest.player.name), guest.player, this.now());
     guest.unsaved = false;
+    guest.savedAt = spotOf(guest.player);
   }
 
   private drop(guest: Guest, code?: number, reason = '') {

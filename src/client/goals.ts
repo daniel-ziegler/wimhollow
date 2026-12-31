@@ -154,8 +154,8 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = soupGoal(game, told);
-  // With the coal in their bag, people meet the cook first and then wake the Wartlock.
-  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
+  // With the coal in their bag, people meet the cook first and then wake the Wartlock. The way to the cook's friend is long, so the Wartlock shows beside it.
+  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
 /** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
 const LEAVES_LEAD = 24;

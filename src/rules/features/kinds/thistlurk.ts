@@ -25,7 +25,7 @@ export const LURK = {
   hits: 3, hides: 1300, again: 5000, shell: 0.3, first: 1,
 };
 /** The same with swings that announce themselves (tells.ts). */
-export const opensFor = () => LURK.wind + longer(LONGER.thistlurk.wind), stillFor = () => LURK.lock + longer(LONGER.thistlurk.lock), restsFor = () => LURK.rest - longer(LONGER.thistlurk.wind);
+export const opensFor = () => LURK.wind + longer('thistlurk', LONGER.thistlurk.wind), stillFor = () => LURK.lock + longer('thistlurk', LONGER.thistlurk.lock), restsFor = () => LURK.rest - longer('thistlurk', LONGER.thistlurk.wind);
 /** What `form` says. */
 export const SHUT = 1, /** An Elite is on its way back along the way that it came (dread.ts). */ BACK = 2;
 /** How far it whirls. */
