@@ -26,9 +26,9 @@ export function groupOf(item: ItemId): Group | null {
   const piece = pieceOf(item);
   if (!piece) return null;
   if (wearOf(item)) return 'gear';
-  const { turns, runs, bends, braids, chain, conducts, health, grows, guards, clings, cools, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
+  const { turns, bends, chain, conducts, health, grows, guards, clings, cools, passes, copies, joins, rooms } = piece, is = changeOf(item), moment = momentOf(item);
   if (chain) return 'chain';
-  if (turns || runs || bends || braids || item === 'rainbow_ribbon') return 'element';
+  if (turns || bends) return 'element';
   if (health || grows || guards || clings || is.plates || is.dares || is.grudge || is.steals || is.mends || moment === 'mends') return 'health';
   if (conducts || is.holds || is.drums || is.drinks || is.brims || is.bleeds) return 'energy';
   if (passes || copies || joins || rooms || is.efficacy) return 'helps';

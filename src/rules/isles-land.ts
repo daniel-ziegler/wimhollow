@@ -9,7 +9,7 @@ import { meadow } from './meadow';
 import { greatSolids } from './solid-rocks';
 import { along } from './trail';
 
-/** Each island has a square of its own in the sea, so many tiles wide, four in a row. */
+/** Each island has a square of its own in the sea, so many tiles wide, five in a row. */
 export const CELL = 128;
 /** How high the first step of a camp on a hill is, in tiles. Each further one is a little higher. */
 const STEP_HIGH = 1.9;
@@ -18,7 +18,7 @@ const edged = (line: readonly At[], apart = 1.5): (readonly [right: number, up: 
   const [a, b] = line[i]!, parts = Math.max(1, Math.round(Math.sqrt((r - a) * (r - a) + (u - b) * (u - b)) / apart));
   return Array.from({ length: parts }, (_, n) => [a + (r - a) * n / parts, b + (u - b) * n / parts, (i + n) % 2 ? 'bush' : 'rock', [1.25, 1, 0.95, 1][(i + n) % 4]!] as const);
 });
-const ROW = 4, SIZE = CELL * ROW;
+const ROW = 5, SIZE = CELL * ROW;
 /** So many tiles to the right on the screen, and so many up. */
 export type At = readonly [right: number, up: number];
 /** A strip of ground from one spot to another, this wide to each side. A round place has the same spot twice. */
@@ -56,7 +56,7 @@ interface Ground {
   /** What grows or lies there. The camp puts up the mushrooms, because only the Mushroom Hollow itself has them as scenery. */
   readonly stands: readonly (readonly [right: number, up: number, kind: SceneryKind, size?: number])[];
 }
-export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
+export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds', 'puffball'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
 export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen';
@@ -226,6 +226,15 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     dust: [[4, -11, 6.6, -9.4, 2.6], [-6.4, 5.4, -4.4, 7.4, 2.8], [-1.6, 17, 1.8, 18, 3]],
     stands: [[-4.4, -21.6, 'bush'], [8.6, -14.8, 'bush'], [-10.4, -11, 'bush'], [11, -5.6, 'rock', 1], [10.4, 3.4, 'bush'], [-11.4, 2, 'rock', 1.1], [9.4, 17, 'bush'], [-9, 17.4, 'bush']],
   },
+  puffball: {
+    home: 'puffs',
+    // One road in three bends, wide enough to fight on, and a neck of land with the gate at its end. The puffball comes along the road (ROAD in features/camp-grounds/puffball.ts).
+    begins: [0, -34],
+    ground: [[0, -35, 0, -27, 5.4], [0, -21, 0, -19, 8], [-6, -14, -8, -10, 7], [-5, -5, 6, -1, 6.4], [8, 2, 8, 5, 7], [3, 9, 0, 11, 6.8], [0, 14, 0, 20, 3.8], [0, 26, 0, 28, 9.4]],
+    paths: [[[0, -39], [0, -20], [-7, -13], [-6, -7], [5, -1.4], [8, 3.4], [2, 9.6], [0, 13], [0, 26]]],
+    dust: [[-1, -20.6, 1, -20, 2.6], [0, 26, 0, 27, 3]], bare: [[0, 14, 0, 20, 5], [0, -24, 0, -17, 5]],
+    stands: [[-6.6, -23, 'mushroom', 1.1], [7, -20.4, 'mushroom', 1.2], [-13, -9.6, 'mushroom', 1.1], [0.6, -10.8, 'mushroom', 0.8], [-10.4, -3, 'mushroom', 0.8], [9.6, -5.4, 'mushroom', 0.8], [13.8, 4.6, 'mushroom', 1.1], [-5.2, 11, 'mushroom', 1], [-7.6, 30, 'mushroom', 1.2], [7.6, 30.4, 'mushroom', 1.1], [-4.4, -29.6, 'bush'], [4.6, -31, 'rock', 0.9]],
+  },
   // ---- the way to the two hard bosses, each at the end of its camp: a door, the camp, a gate, and the boss's own ground. See features/late.ts ----
   barracks: {
     // A yard with a post on each side of it, then where they sleep, and behind that a round square.
@@ -248,7 +257,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
-const SQUARES: readonly IsleId[] = ['terraces', 'lamps', 'quiet', 'supper', 'court', 'watch', 'den', 'pier', 'harbour', 'town', 'lair', 'ring', 'shields', 'well', 'brothers', 'beds'];
+const SQUARES: readonly (IsleId | null)[] = ['terraces', 'lamps', 'quiet', 'supper', 'puffball', 'court', 'watch', 'den', 'pier', null, 'harbour', 'town', 'lair', 'ring', null, 'shields', 'well', 'brothers', 'beds'];
 export const middleOf = (id: IsleId) => { const i = SQUARES.indexOf(id); return { x: (i % ROW + 0.5) * CELL, z: (Math.floor(i / ROW) + 0.5) * CELL }; };
 /** A spot of an island by how it looks on the screen. */
 export const onIsle = (id: IsleId, [right, up]: At) => { const { x, z } = middleOf(id); return { x: x + 0.743 * right - 0.669 * up, z: z - 0.669 * right - 0.743 * up }; };
