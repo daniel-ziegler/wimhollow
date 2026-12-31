@@ -12,6 +12,7 @@ import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
+import { pushLeft, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
@@ -101,6 +102,8 @@ export interface Imp {
   held?: number | undefined;
   /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
   thrown?: Thrown;
+  /** Who pushed it lately, and how far, see kinds/shared-push.ts. */
+  pushes?: Push[];
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -188,8 +191,10 @@ const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
 /** For a blow that drags an enemy somewhere (`drag`): what it is pushed to go one tile, before its slide is over, and how long one that is thrown instead is on its way, in milliseconds. */
 export const DRAG = { tile: 8, ms: 380 };
+/** What an enemy is pushed to go one tile until its slide is over. */
+const TILE_PUSH = 6.5;
 /** How much of its speed an enemy that was hit keeps after a step. long: how long it slides, 1 as in the game. */
-const slides = (long: number) => Math.exp(-6.5 * STEP / Math.max(0.05, long));
+const slides = (long: number) => Math.exp(-TILE_PUSH * STEP / Math.max(0.05, long));
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 /** The imps of one running world. */
@@ -327,19 +332,22 @@ export class Imps {
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
-      const { now, land } = this.adventure, goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      // What is left of a heavy blow by then may only be a light one.
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const { x, z, short } = endOf(land, from, angle, goes.tiles);
-        imp.thrown = { ...goes, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+        const tiles = goes.tiles * left, { x, z, short } = endOf(land, from, angle, tiles);
+        if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
+        imp.thrown = { ...goes, tiles, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
-      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, drag ? { ...blow, push: 0 } : blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
+      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, { ...blow, push: drag ? 0 : blow.push * left }, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
       return took;
     }
     if (hit.light && !dead) { this.brush(imp, angle, { ...blow, far: false }, hit.light, maddened); return took; }
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
+    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, shared = dead || drag ? 1 : pushLeft(imp.pushes, saw.by, this.adventure.now), goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed * shared);
+    if (goes > 0 && !dead && !drag) imp.pushes = pushedBy(imp.pushes, saw.by, goes / TILE_PUSH, this.adventure.now);
     // A nimble one goes off to one side.
     const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;

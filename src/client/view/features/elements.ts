@@ -36,7 +36,7 @@ import { FACING } from './combat';
 import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
-import { actor, carry, doerOf } from '../../others';
+import { actor, carry, doerOf, isQuiet, jolts } from '../../others';
 
 interface Spot { x: number; z: number }
 interface End extends Spot { y: number }
@@ -130,7 +130,7 @@ class ElementScene implements Scene {
   private zap(mark: Mark, size = 1, { at, front } = this.body(mark)) {
     this.use('lightning', 200).zap('lightning', at, size, front);
     if (this.fight.imps.get(mark[0])?.state === 'stunned') return;
-    if (mark[0]) this.elements.ail(mark[0]).twitch = this.now;
+    if (mark[0]) Object.assign(this.elements.ail(mark[0]), { twitch: this.now, still: isQuiet() && !jolts.all });
     this.use('lightning', 200).crackle('lightning', at, 70, 0.8);
   }
   /** Lightning goes from the first to each of the others in turn. */

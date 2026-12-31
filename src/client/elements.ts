@@ -10,7 +10,7 @@ import type { Stance } from './view/features/combat';
 import { carry, keeps } from './others';
 
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
-export interface Ail { /** A small shock, which stops nothing. */ twitch: number; burn: number; burnt: number }
+export interface Ail { /** A small shock, which stops nothing. */ twitch: number; /** It came from somebody else, so the body stays still under it. */ still?: boolean; burn: number; burnt: number }
 
 const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Element; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
 
