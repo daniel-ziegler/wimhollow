@@ -1,5 +1,6 @@
 // What every item that isn't a patch does, as data for effect.ts: weapons with their combo and right click, boots, pendants, food, tools, and where materials come from.
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
+import { VANISH } from '../../rules/features/daggers';
 import { aboutSeconds, manages } from '../../rules/hardness';
 import { AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
@@ -148,6 +149,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
+    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees } }, { does: hit, to: 'line' }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];

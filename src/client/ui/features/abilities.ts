@@ -68,10 +68,12 @@ export const abilities: StartScreen = app => {
     const { position: me } = game, charged = chargeOf(performance.now() - (since ?? Infinity)), foe = item === 'storm_staff' && to ? fight.meantBy(to, HELP, STORM.reach, 0.2 + 0.3 * charged) : to ? fight.nearest(to.x, to.z, HELP) : fight.nearest(me.x, me.z, REACH), at = foe ?? to;
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
-    const dash = stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : null, dir = dash?.dir ?? aim;
+    const behind = slot === 'offhand' && item === 'nightglass_daggers' ? fight.comesOut(aim) : null;
+    const dash = behind ?? (stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : null), way = dash?.dir ?? aim, dir = behind?.back ? Math.atan2(-Math.sin(way), -Math.cos(way)) : way;
     if (slot === 'offhand') fight.charged = isHeld(item) && since !== undefined ? heldFor(item, performance.now() - since) : 0;
-    if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far)) return false; }
+    if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf(item, now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far, way)) return false; }
     if (stabs) app.ask('spear', { stabs, far: dash!.far });
+    else if (behind) app.ask('daggers', { far: behind.far });
     else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;

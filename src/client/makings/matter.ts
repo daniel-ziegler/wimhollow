@@ -44,6 +44,8 @@ const stuff = (name: string, colors: Four, rough: boolean, sorts: readonly Sort[
 export const MATERIALS = {
   /** Cold and clean: fine bright splinters with a facet that catches the light as they turn. The colors are those of gear/dawnsilver.ts, a little deeper in the shade so that they show on grass. */
   silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }, [0xfbfdff, 0xaecbe6]),
+  /** Dark glass: a few long splinters, black violet with one bright edge. */
+  nightglass: stuff('Nightglass', [0x2a2563, 0x5a4fc4, 0x9d92f5, 0xe4e0ff], false, [{ shape: 'needle', part: 0.8, long: 0.17, wide: 0.04, fast: 8, falls: 7, drag: 3.6, life: 0.36 }], { hard: 0.9, shines: 0.7, glows: 0.6, leads: 0.4 }, [0xc9c0ff, 0x4a3f9e]),
   /** Green spines that shoot out straight, and purple down that hangs in the air after them. */
   thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }, PLAIN),
   /** Bark outside and pale where it is carved, as in view/thorn-sword.ts: flat chips that tumble, and long splinters. It tears along its grain, so it isn't rough. */
@@ -137,5 +139,5 @@ export interface Making { way: Way; material: Material; /** Something else on it
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
   thorn_sword: { way: 'cut', material: 'wood' }, greatsword: { way: 'cut', material: 'wood' }, harvest_sickle: { way: 'cut', material: 'wood' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood' }, bloom_staff: { way: 'magic', material: 'wood' },
-  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' }, acorn_shield: { way: 'cut', material: 'wood' }, silver_shield: { way: 'cut', material: 'silver' },
+  nightglass_daggers: { way: 'cut', material: 'nightglass' }, moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' }, acorn_shield: { way: 'cut', material: 'wood' }, silver_shield: { way: 'cut', material: 'silver' },
 };
