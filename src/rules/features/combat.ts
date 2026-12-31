@@ -547,6 +547,8 @@ class Fight {
     const { now } = this.adventure, hero = this.hero(player);
     hero.downUntil = 0; hero.health = hero.most; hero.healAt = 0; hero.safeUntil = now + HERO.safe; hero.free = now; hero.move = -1; hero.blow = null; hero.flurry = []; hero.bites = []; hero.waits = null; endCombat(this.adventure, player);
     this.tell(player);
+    // For the others too, or they would go on seeing them lie there while they walk.
+    this.adventure.news('combat', { stood: player.id });
   }
   /** They can't hit anyone until they are up again, and nothing can hurt them until `calm` later. */
   layDown(player: Player, sleep: number, calm: number) {
