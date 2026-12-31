@@ -34,16 +34,16 @@ export function snapsTo<T>(foes: readonly (Spot & { readonly who: T; readonly ra
 /** Whether a staff without Life goes to this friend although they have full health and it heals nothing. foes: every enemy that it reaches. A friend who is hurt always comes first, which whoever asks has to see to. */
 export const meansFull = (friend: Spot, mouse: Spot | null, foes: readonly (Spot & { readonly radius: number })[]): boolean =>
   !foes.length || (!!mouse && gap(friend, mouse) <= STAFF.onto && foes.every(f => gap(f, mouse) - f.radius > HELPING.clear));
-/** The Silver Wand's two waves of light, see cloud-staff.ts. In tiles. wide: to each side, when it leaves and at the end. back: what its holder gets for a wave that hits an enemy. */
+/** The Silver Wand's two waves of light, see cloud-staff.ts. In tiles. wide: to each side, when it leaves and at the end. hangs: how far its sides hang back, for each tile of that. back: what its holder gets for a wave that hits an enemy. */
 export const WAVES_OF_LIGHT = [
-  { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
-  { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
+  { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6], hangs: 0.62 },
+  { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9], hangs: 0.46 },
 ] as const;
-/** They are air, so they shoot out fast and slow down. speed: how fast they leave, in tiles each second. brakes: how hard the air holds them, see `braked`. from: how far ahead of the staff they begin. */
-export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 0.4 };
-/** How long one takes for all of its way, in milliseconds, and how far it is after so many of them. The browser draws it by the same two. */
+/** They are air, so they shoot out fast and slow down. speed: how fast they leave, in tiles each second. brakes: how hard the air holds them, see `braked`. from: how far from whoever swings the tip lets go of them. */
+export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 1.2 };
+/** How long one takes for all of its way, in milliseconds, and how far its front is after so many of them. The browser draws it by the same two, so what you see is what hits. */
 export const lightTakes = (far: number): number => { const { speed, brakes } = LIGHT_GOES; return far / speed * 1000 * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1); };
-export const lightAt = (far: number, ms: number): number => far * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes);
+export const lightAt = (far: number, ms: number): number => { const from = Math.min(LIGHT_GOES.from, far); return from + (far - from) * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes); };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */
