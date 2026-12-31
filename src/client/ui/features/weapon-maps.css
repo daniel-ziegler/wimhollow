@@ -37,6 +37,11 @@
 #weapon-maps header img { flex: none; width: 5rem; height: 5rem; object-fit: contain; }
 #weapon-maps h3 { margin: 0; font: 600 1.35rem/1.1 Fredoka, sans-serif; }
 #weapon-maps header p { margin: .2rem 0 0; font-size: .85rem; color: #7a5130; }
+#weapon-maps img.deer { display: block; width: 100%; height: clamp(6rem, 24vh, 10.5rem); margin-bottom: .5rem; object-position: 50% 45%; border: 3px solid var(--ink); border-radius: 1.1rem; object-fit: cover; box-sizing: border-box; }
+#weapon-maps .list .deer { background: #dfeaf6; }
+#weapon-maps .list .deer[aria-pressed=true] { background: #f1f7ff; }
+#weapon-maps .list .deer img { border-radius: .7rem; object-fit: cover; }
+#weapon-maps .tells .tip-text p { margin: .35rem 0 0; }
 #weapon-maps h4 { margin: .8rem 0 0; padding-top: .55rem; border-top: 2px dashed #dcc9a0; font: 600 1.1rem/1.2 Fredoka, sans-serif; }
 #weapon-maps ul { margin: .25rem 0 0; padding: 0; list-style: none; }
 #weapon-maps li { display: flex; align-items: center; gap: .6rem; min-height: 2.3rem; padding: .12rem 0; }
