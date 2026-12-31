@@ -29,6 +29,8 @@ const chatOf = (adventure: Adventure, player: Player): Chat | null => {
 export const isChatting = (adventure: Adventure, player: Player): boolean => chatOf(adventure, player) !== null;
 /** Whether an enemy lets someone be because they chat. isAfter: it goes for them already. fought: when they last hit or swung at something. */
 export function isSpared(adventure: Adventure, player: Player, isAfter: boolean, fought: number): boolean {
+  // Nothing climbs stairs, so whoever is on an upper story of a home is out of reach.
+  if (player.story) return true;
   const chat = chatOf(adventure, player), { now } = adventure;
   return chat !== null && now - fought >= CHAT.calms && (!isAfter || now - chat.since >= CHAT.calms);
 }

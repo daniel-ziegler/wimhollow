@@ -6,6 +6,7 @@
 import { PLAYER_RADIUS, STEP_MS } from '../../config';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
+import { isScary, SIGNS } from './dread';
 import type { Kind, KindStep } from './kind';
 import { moreOf } from './more';
 
@@ -88,6 +89,16 @@ export function hopBack({ memory }: Imp, way: number, { speed, time }: { speed: 
   memory.wall = wall ? 1 : 0;
 }
 
+/** How near it hits people. `form` says how many it has hit in this run, for an Elite (dread.ts). */
+export const touchOf = (form: number) => WHIRL.touch * (1 + SIGNS.whirl.wider * form);
+/** An Elite that hit somebody is faster and wider from there, and goes for the next one. */
+function goOn(imp: Imp, { adventure, may, sees, far }: KindStep, from: Player, way: number) {
+  imp.form = Math.min(SIGNS.whirl.most, imp.form + 1); imp.memory.hit = adventure.now + SIGNS.whirl.hop;
+  hopBack(imp, way, { ...WHIRL_WITH_GEAR.met, time: SIGNS.whirl.hop });
+  const next = [...adventure.players.values()].filter(p => p !== from && may(p) && sees(p) && far(p) < 9).sort((a, b) => far(a) - far(b))[0];
+  if (next) imp.target = next.id;
+}
+
 /** Turns it off whatever stands in its way. Returns whether it bounced. */
 function bounce(imp: Imp, { adventure: { land } }: KindStep, speed: number): boolean {
   const ahead = speed * STEP_MS / 1000 + 0.05, free = (a: number, far: number) => land.isFree(imp.x + Math.sin(a) * far, imp.z + Math.cos(a) * far, PLAYER_RADIUS);
@@ -133,13 +144,13 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       if (memory.shoved) { memory.shoved = 0; if (!memory.waited && t > WHIRLIGILL.wind - 300) { memory.waited = 1; imp.since += 300; } }
       if (who && t < WHIRLIGILL.wind - WHIRLIGILL.lock) imp.dir += clamp(wrap(step.to(who) - imp.dir), 0.35);
       imp.facing = imp.dir;
-      if (t >= WHIRLIGILL.wind) { memory.waited = 0; memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
+      if (t >= WHIRLIGILL.wind) { if (!memory.again) imp.form = 0; memory.waited = 0; memory.runs = memory.again ? memory.runs! + 1 : 0; memory.again = 0; memory.bounces = 0; memory.hit = 0; memory.sore = 0; memory.way = imp.dir; memory.even = 0; memory.gap = Infinity; memory.clock = now; memory.back = 0; memory.struck = 0; const { least, most } = (gear ? WHIRL_WITH_GEAR : WHIRL).sway; memory.sway = (adventure.random() < 0.5 ? -1 : 1) * (least + adventure.random() * (most - least)); step.set('rush'); }
       return true;
     case 'rush': {
       /** Goes on this way, and begins to sway anew from there. */
       if (flung) { imp.facing = imp.dir = Math.atan2(thrown.to.x - thrown.from.x, thrown.to.z - thrown.from.z); memory.clock = now; memory.back = now; memory.wall = 0; if (who) memory.way = step.to(who); memory.even = t; return true; }
       const off = (way: number) => { imp.dir = memory.way = way; memory.even = t; };
-      const { speed, spin, turn, aim } = gear ? WHIRL_WITH_GEAR : WHIRL, hops = now < (memory.back ?? 0);
+      const { speed: usual, spin, turn, aim } = gear ? WHIRL_WITH_GEAR : WHIRL, speed = usual * (1 + SIGNS.whirl.faster * imp.form), hops = now < (memory.back ?? 0);
       if (hops) {
         imp.dir = memory.backWay!;
         if (bounce(imp, step, memory.backSpeed!)) memory.backWay = imp.dir;
@@ -154,8 +165,8 @@ export const spinner = (own: Top) => function think(imp: Imp, step: KindStep): b
       const seen = trail(imp, now - WHIRL.late);
       memory.clock = now; memory.gap = Math.min(...[...adventure.players.values()].filter(p => step.may(p)).map(p => Math.hypot(p.x - seen.x, p.z - seen.z)));
       // While it hops back it hurts nobody, although people still see it come for a moment.
-      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < WHIRL.touch * step.reach && !step.strikes(p) && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
-      if (memory.bounces! > WHIRL.bounces || t > spin) {
+      if (!hops && now >= memory.hit!) for (const p of adventure.players.values()) if (Math.hypot(p.x - seen.x, p.z - seen.z) < touchOf(imp.form) * step.reach && !step.strikes(p) && step.may(p) && step.sees(p) && step.hurt(p, own.damage)) { memory.hit = now + WHIRL.again; if (isScary(imp)) { goOn(imp, step, p, away(p, seen)); break; } if (gear) hopBack(imp, away(p, seen), WHIRL_WITH_GEAR.met); else off(away(p, seen)); }
+      if (memory.bounces! > WHIRL.bounces || t > spin + SIGNS.whirl.longer * imp.form) {
         // A higher one takes another run-up at once.
         if (who && memory.runs! < moreOf('whirl', imp.rank)) { memory.again = 1; imp.dir = step.to(who); step.set('wind'); return true; }
         memory.ready = now + WHIRLIGILL.tired + WHIRL.every; step.set('tired'); return true; }

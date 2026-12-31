@@ -29,3 +29,8 @@ export function soonAt({ memory, x, z }: Imp, who: Player, ms: number): { dir: n
   const straight = Math.atan2(side, out), round = side / gap;
   return { dir: Math.atan2(dx, dz) + Math.max(-2, Math.min(2, (straight + round) / 2)), far: (Math.hypot(side, out) + out) / 2 };
 }
+/** The same if they go straight on as they do right now, for something that is there at once. */
+export function headsTo({ memory, x, z }: Imp, who: Player, ms: number): { dir: number; far: number } {
+  const dx = who.x - x, dz = who.z - z, side = (memory.aroundNow ?? 0) * ms / 1000, out = Math.max(0.3, Math.hypot(dx, dz) + (memory.awayNow ?? 0) * ms / 1000);
+  return { dir: Math.atan2(dx, dz) + Math.atan2(side, out), far: Math.hypot(side, out) };
+}

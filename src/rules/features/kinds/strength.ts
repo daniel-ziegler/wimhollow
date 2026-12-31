@@ -14,7 +14,7 @@ export const MOST_BLOW = 75;
 const place = (kind: Kind, gear: boolean) => (gear && kind.hollow ? HOLLOW_WITH_GEAR : PLAIN);
 /** How much of what a tier adds counts for a kind with this much health, from 0 to 1. */
 export const shareOf = (health: number) => Math.min(1, Math.sqrt(BIG / health));
-const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? kind.power.health ** (shareOf(kind.hp * health) ** EASES) * (1 + ABOVE.health * kind.power.above) : 1); };
+const tougher = (kind: Kind, gear: boolean) => { const { health } = place(kind, gear); return health * (kind.power ? kind.power.health ** (shareOf(kind.hp * health) ** EASES) * (1 + ABOVE.health * kind.power.above) * (kind.sturdy ?? 1) : 1); };
 /** Its health when nothing has hurt it. lasts: so many times as much, see lasting.ts. */
 export const fullHealth = (kind: Kind, imp: { readonly form: number; readonly lasts?: number }, gear: boolean): number => Math.round((kind.full?.(imp) ?? kind.hp) * tougher(kind, gear) * (imp.lasts ?? 1) * 10) / 10;
 /** What a blow takes that does this much by the numbers of its kind. gear: whether the world has gear. */
@@ -23,7 +23,8 @@ export function blowOf(kind: Kind, damage: number, gear: boolean): number {
   if (!kind.power) return plain;
   // Those that hit hard already get less on top, as with health.
   const more = (kind.power.damage - 1) * (0.5 + 0.5 * shareOf(kind.hp * place(kind, gear).health));
-  return Math.max(plain, Math.round(Math.min(MOST_BLOW, plain * (1 + more)) * (1 + ABOVE.damage * kind.power.above)));
+  const all = Math.min(MOST_BLOW, plain * (1 + more));
+  return Math.max(plain, Math.round(Math.max(all, Math.min(kind.heavy ?? MOST_BLOW, all * (kind.fierce ?? 1))) * (1 + ABOVE.damage * kind.power.above)));
 }
 /** How hard a mix is, for whoever picks enemies up to a limit: a plain imp is 1. It counts how long it lasts, how hard it hits and what else it can do. */
 export function threatOf(kind: Kind, plain: number, gear: boolean): number {

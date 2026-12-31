@@ -4,6 +4,7 @@
 import { Cuts } from './enclosed';
 import { thingInfo, type Thing } from './things';
 import { lifts } from './house';
+import { storyOf } from './flights';
 import { isTurned } from './spots';
 import { CURVE, DIAGONAL, formOf, isAcross, isAslant, isLarge, pathOf, tilesThrough, type Form } from './wall-forms';
 
@@ -23,6 +24,11 @@ export const wholeCorners = (floor: Thing, curved: (x: number, z: number) => boo
 
 /** The parts of tiles with floor in them, for every tile that a slanting or curved wall goes through. */
 export function floorParts(things: Iterable<Thing>): FloorPart[] {
+  const stories: Thing[][] = [[]];
+  for (const t of things) (stories[storyOf(t)] ??= []).push(t);
+  return stories.flatMap(partsOn);
+}
+function partsOn(things: readonly Thing[]): FloorPart[] {
   const floors = new Map<string, Thing>(), edges = new Set<string>(), bent: Thing[] = [], turned: Thing[] = [];
   for (const t of things) {
     const { grid } = thingInfo(t.kind);

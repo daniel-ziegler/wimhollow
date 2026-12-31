@@ -2,22 +2,23 @@
 // There are two kinds. A gable roof has two slopes and a ridge, and R turns the ridge in steps of 45 degrees. A hip roof has four slopes. Both can lie turned by 45 degrees, as floors do (spots.ts).
 import type { Thing } from './things';
 import { covers, isTurned } from './spots';
+import { storyOf } from './flights';
 
 type Tile = Pick<Thing, 'x' | 'z' | 'state'>;
 /** How far it looks for the edge, in tiles. Larger roofs are flat in their middle. */
 const FAR = 8;
-const key = (x: number, z: number) => `${x},${z}`;
+const key = (x: number, z: number, story: number) => `${x},${z},${story}`;
 /** All tiles of roof, by their middle. */
 export class Roofs {
   readonly at = new Map<string, Thing>();
-  constructor(roofs: Iterable<Thing> = []) { for (const roof of roofs) this.at.set(key(roof.x, roof.z), roof); }
+  constructor(roofs: Iterable<Thing> = []) { for (const roof of roofs) this.at.set(key(roof.x, roof.z, storyOf(roof)), roof); }
   get size() { return this.at.size; }
-  /** The one over a spot. */
-  over(x: number, z: number): Thing | undefined {
+  /** The one over a spot of a story. */
+  over(x: number, z: number, story = 0): Thing | undefined {
     if (!this.at.size) return undefined;
     const tx = Math.floor(x), tz = Math.floor(z);
-    for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const turned = this.at.get(key(tx + dx, tz + dz)); if (turned && covers(turned, { x, z })) return turned; }
-    return this.at.get(key(tx + 0.5, tz + 0.5));
+    for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) { const turned = this.at.get(key(tx + dx, tz + dz, story)); if (turned && covers(turned, { x, z })) return turned; }
+    return this.at.get(key(tx + 0.5, tz + 0.5, story));
   }
 }
 export const hasRoof = (roofs: Roofs, x: number, z: number) => roofs.over(x, z) !== undefined;
@@ -29,7 +30,7 @@ const alike = (a: Tile, b: Tile) => isTurned(a) === isTurned(b) && isGable(a) ==
 /** The tile that lies this many steps along the ridge and across it. */
 function next(roofs: Roofs, { x, z, state }: Tile, along: number, across: number): Thing | undefined {
   const way = wayOf({ x, z, state }), long = isTurned({ state }) ? Math.SQRT2 : 1, c = Math.cos(way) * long, s = Math.sin(way) * long, half = (n: number) => Math.round(n * 2) / 2;
-  const there = roofs.at.get(key(half(x + along * c + across * s), half(z - along * s + across * c)));
+  const there = roofs.at.get(key(half(x + along * c + across * s), half(z - along * s + across * c), storyOf({ state })));
   return there && isTurned(there) === isTurned({ state }) ? there : undefined;
 }
 /** The nine points of a tile where its height is known: rows across the ridge, each along it. */
@@ -57,6 +58,7 @@ export function whole(roofs: Roofs, from: Iterable<Thing>, same: (a: Thing, b: T
   const found = new Set(from), todo = [...found], left = new Set(roofs.at.values());
   for (const t of found) left.delete(t);
   for (let at = todo.pop(); at; at = todo.pop()) for (const t of left) {
+    if (storyOf(t) !== storyOf(at)) continue;
     const dx = Math.abs(t.x - at.x), dz = Math.abs(t.z - at.z);
     if ((isTurned(t) && isTurned(at) ? dx === 1 && dz === 1 : isTurned(t) || isTurned(at) ? dx + dz < 2 : dx + dz === 1) && same(at, t)) { found.add(t); left.delete(t); todo.push(t); }
   }

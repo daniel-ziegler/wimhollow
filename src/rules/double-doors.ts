@@ -9,7 +9,7 @@ export interface Pair { door: Thing; end: 0 | 1 }
 /** The other half of every door that has one, by the number of the door. */
 export function pairsOf(doors: Iterable<Thing>): Map<number, Pair> {
   const all = [...doors].filter(d => d.kind === 'door').sort((a, b) => a.id - b.id), pairs = new Map<number, Pair>(), ends = new Map<string, Thing>();
-  const word = (door: Thing, end: 0 | 1) => { const at = endsOf(door)[end], form = formOf(door.state); return `${at.x},${at.z},${form},${(Number(door.state.turn) || 0) % TURNS[form]},${styleOf(door.state)},${end}`; };
+  const word = (door: Thing, end: 0 | 1) => { const at = endsOf(door)[end], form = formOf(door.state); return `${at.x},${at.z},${form},${(Number(door.state.turn) || 0) % TURNS[form]},${styleOf(door.state)},${Number(door.state.story) || 0},${end}`; };
   for (const door of all) for (const end of [0, 1] as const) ends.set(word(door, end), door);
   for (const door of all) {
     if (pairs.has(door.id)) continue;
