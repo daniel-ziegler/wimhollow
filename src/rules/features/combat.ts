@@ -266,7 +266,7 @@ const SLIPS = 40;
 const SAVED = 1500;
 
 interface Hero {
-  health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
+  health: number; most: number; /** What part of `most` comes from what they wear. */ worn: number; safeUntil: number; downUntil: number; /** Whether their browser knows where they will wake up. */ knows?: boolean; healAt: number; mendAt: number; /** When they last swung at or hit something. */ fought: number;
   /** The combo: which move was last, when the next may start and when the last one started. */
   move: number; free: number;
   /** How many attacks they have begun, for whatever counts once in each, see `attackOf`. */
@@ -462,7 +462,10 @@ class Fight {
     if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
     if (hero.downUntil) {
       hero.blow = null; hero.flurry = [];
+      // So that the land there has grown by then.
+      if (!hero.knows) { hero.knows = true; const { x, z } = wakesAt(adventure, player); adventure.news('combat', { wakes: { x: round(x), z: round(z) } }, player); }
       if (now < hero.downUntil) return;
+      hero.knows = false;
       const start = wakesAt(adventure, player);
       hero.downUntil = 0; hero.health = hero.most; hero.safeUntil = now + HERO.safeAwake; hero.free = now + REVIVE.land * 1000; hero.move = -1; hero.bites = []; hero.waits = null;
       endCombat(adventure, player);

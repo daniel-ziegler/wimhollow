@@ -89,6 +89,11 @@ export const PLAYS = {
   tollstorm: ['test=bellwether&own', page => fight(page, 30_000)],
   wartlock: ['stage=wartlock', async page => { await walk(page, ['up'], 2500); await fight(page, 27_000); }],
   camp: ['test=camps&isle=court&own', async page => { await walk(page, ['up', 'up', 'right'], 2000); await fight(page, 25_000); }],
+  // With three allies whom the computer plays, in the best gear.
+  group: ['test=camps&isle=court&own&party=damage.4.good.best', async page => { await walk(page, ['up', 'up', 'right'], 2000); await fight(page, 35_000); }],
+  knightshift: ['test=knightshift&own', page => fight(page, 40_000)],
+  snufferer: ['test=snufferer&own', page => fight(page, 40_000)],
+  midnight: ['test=mantis-last&own', page => fight(page, 40_000)],
 };
 
 /** What took the time between two moments, from the profile: [name, milliseconds], by the function itself and by everything it called. */

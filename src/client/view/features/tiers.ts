@@ -115,7 +115,7 @@ function live(game: Game): Scene {
   /** Glints that flash and are gone. */
   let flashes: { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial; at: number; size: number; follow: () => { x: number; y: number; z: number } }[] = [];
   const flashAt = (follow: () => { x: number; y: number; z: number }, size: number, element: Any | null, at: number) => {
-    const paint = fades(new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })), mesh = new THREE.Mesh(glint, paint);
+    const paint = fades(new THREE.MeshBasicMaterial({ color: glintIn(element), transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })), mesh = new THREE.Mesh(glint, paint);
     mesh.renderOrder = 6; mesh.visible = false; group.add(mesh); flashes.push({ mesh, paint, at, size, follow });
   };
   /** The light that gathers on the crystal of someone's Silver Staff, or at the point of its back end. much: from 0 to 1. */
@@ -131,19 +131,19 @@ function live(game: Game): Scene {
   const glint = glintShape(), glints = new Map<number, { mesh: THREE.Mesh; paint: THREE.MeshBasicMaterial }>();
   const glintOf = (who: number) => {
     let own = glints.get(who);
-    if (!own) { const paint = fades(new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide })); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
+    if (!own) { const paint = fades(new THREE.MeshBasicMaterial({ color: DAWN.edge, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })); own = { paint, mesh: new THREE.Mesh(glint, paint) }; own.mesh.renderOrder = 5; group.add(own.mesh); glints.set(who, own); }
     return own;
   };
   /** The sparkles of the Silver Wand, all in one mesh: small stars that twinkle, drift and are gone. */
   interface Sparkle { x: number; y: number; z: number; vx: number; vy: number; vz: number; at: number; lasts: number; size: number; turn: number }
-  const MOST = 160, sparkles: (Sparkle | null)[] = Array.from({ length: MOST }, () => null), stars = new THREE.InstancedMesh(glint, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), MOST), white = new THREE.Color(), puppet = new THREE.Object3D();
+  const MOST = 160, sparkles: (Sparkle | null)[] = Array.from({ length: MOST }, () => null), stars = new THREE.InstancedMesh(glint, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), MOST), white = new THREE.Color(), puppet = new THREE.Object3D();
   for (let i = 0; i < MOST; i++) stars.setColorAt(i, white);
   stars.renderOrder = 6; stars.frustumCulled = false; stars.visible = false; group.add(stars);
   let nextStar = 0;
   const twinkle = (one: Omit<Sparkle, 'turn'>, colors: readonly number[]) => { if (!fewer(1)) return; const i = nextStar++ % MOST; sparkles[i] = { ...one, turn: Math.random() * 1.6 }; stars.setColorAt(i, white.set(colors[Math.floor(Math.random() * colors.length)]!)); stars.instanceColor!.needsUpdate = true; };
   /** Soft lights, as many as are asked for in a picture. */
   const round = haloShape(), halos: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = []; let shown = 0;
-  const glowing = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const glowing = () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true });
   const halo = (color: number, strong: number) => {
     let mesh = halos[shown++]; if (!mesh) { mesh = new THREE.Mesh(round, glowing()); mesh.renderOrder = 3; group.add(mesh); halos.push(mesh); }
     mesh.visible = strong > 0.01; mesh.material.color.set(color); mesh.material.opacity = Math.min(1, strong * share()); return mesh;

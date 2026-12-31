@@ -43,7 +43,7 @@ import { footingAt } from '../forest/soil';
 import { CARRY, DEEP, onBlade, tipOf } from '../people';
 import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { DAGGERS_READY, daggerMoves, danceNow } from '../moves/dagger-dance';
-import { fuse } from '../fused';
+import { fuseSlowly } from '../fused';
 import { calmer, heldOf, PARTS, type Body, type PartOf } from '../moves/body';
 import { springAt } from '../moves/springs';
 import { charging, settled, shooting } from '../moves/storm-charge';
@@ -66,7 +66,8 @@ import { frameOver, HealthBar, wideFor } from './health-bar';
 import { barHeight } from './bar-height';
 import { orderOf } from './bar-room';
 import { badgeOf, besideBar } from './rank-badges';
-import { coatFor } from './coats';
+import { finished } from '../ahead';
+import { coatSlowly } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
@@ -185,6 +186,14 @@ const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
 const softOf = (imp: SeenImp) => softFor(imp.kind, (FIGURES[imp.kind].tallNow?.(imp) ?? FIGURES[imp.kind].tall) * (kindOf(imp).power?.size ?? 1));
 /** When several enemies come at once, those further away than this many tiles wait for the next picture once so many milliseconds are spent. */
 const CLOSE = 6, NEW_MS = 4;
+/** An enemy's figure in the looks of its rank, made in small parts: all at once held the picture up for 100 ms on a slow computer when the first of its rank came. */
+function* figureFor({ kind, rank }: SeenImp): Generator<void, Figure> {
+  const figure = FIGURES[kind].make(); yield;
+  if (rankWays.trait !== 'details') yield* coatSlowly(kind, rank, figure);
+  dressFor(kind, rank, figure.spots); yield;
+  yield* fuseSlowly(figure.group);
+  return figure;
+}
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null; private readonly worn: Worn | null;
@@ -203,8 +212,9 @@ class Foe {
   /** How high it flies just now. */
   private aloft = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
-  constructor({ kind, rank }: SeenImp, private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+  constructor(imp: SeenImp, private readonly game: Game, figure = finished(figureFor(imp))) {
+    const { kind, rank } = imp;
+    this.figure = figure; this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
@@ -1116,6 +1126,8 @@ class CombatScene implements Scene {
   readonly group = new THREE.Group();
   private readonly fight;
   private readonly foes = new Map<number, Foe>();
+  /** Those that aren't finished yet. */
+  private readonly making = new Map<number, Generator<void, Figure>>();
   figureOf(id: number): THREE.Object3D | null { return this.foes.get(id)?.body ?? null; }
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
@@ -1159,11 +1171,21 @@ class CombatScene implements Scene {
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const h of fight.happened) if (h.t === 'hit' && moves(h.by)) { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
-    const until = performance.now() + NEW_MS, { you } = game, at = game.people.get(you)?.shown;
-    let made = 0;
+    // A slow computer has few pictures, so it does more in each.
+    const until = performance.now() + (document.getElementById('loading') ? 100 : Math.max(NEW_MS, Math.min(12, elapsedMs / 5))), { you } = game, at = game.people.get(you)?.shown;
     // The nearest first, and the others in the next pictures. They come into sight a little later at most.
     const far = (imp: SeenImp) => (at ? Math.hypot(imp.x - at.x, imp.z - at.z) : 0), waits = [...fight.imps.values()].filter(imp => !this.foes.has(imp.id)).sort((a, b) => far(a) - far(b));
-    for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
+    if (!waits.length) this.making.clear(); else for (const id of this.making.keys()) if (!fight.imps.has(id)) this.making.delete(id);
+    for (const imp of waits) {
+      let work = this.making.get(imp.id);
+      if (!work) this.making.set(imp.id, work = figureFor(imp));
+      let part = work.next();
+      while (!part.done && (far(imp) <= CLOSE || performance.now() < until)) part = work.next();
+      if (!part.done) break;
+      this.making.delete(imp.id);
+      const foe = new Foe(imp, game, part.value); this.foes.set(imp.id, foe); this.group.add(foe.group);
+      if (performance.now() > until && far(imp) > CLOSE) break;
+    }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
       // The combat page changes how the steps show while they stand there.
