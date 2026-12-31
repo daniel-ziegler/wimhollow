@@ -13,7 +13,7 @@ import type { BetweenNews } from '../../../rules/features/between';
 import { FROM_DASH, WEAPONS } from '../../../rules/features/combat';
 import { GROUPS } from '../../../rules/features/group-try';
 import { attacksOf, GIANT_IDS, GIANT_NAMES, isGiant, type FoeId } from '../../../rules/features/one-attack';
-import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnNow, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
+import { AREA_BOARDS, boardOfFeel, comerText, crowdOf, crowdText, feelOf, HEARD, JOINT_IDS, JOINTS, MOST_FOES, MOST_FRIENDS, patchesNow, jointsNow, sewnBoard, sewnFor, sewnNow, isThrows, sewnFeel, sewnName, SUNS, ELEMENT_BOARDS, PANEL_BOARDS, TAG_BOARDS, TURNS, unsewn, WAYS_TO, type Way, type Crowd, type Feel, type JointId } from '../../../rules/features/feel-try';
 import { IMP_KIND_IDS, plainOf } from '../../../rules/features/kinds';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { MOST_RANK, rankName, rankOf, TIER_IDS, tierOf, TIERS } from '../../../rules/features/kinds/ranks';
@@ -25,6 +25,8 @@ import { LARGE } from '../../../rules/features/bosses/seamantis';
 import { CROWD } from '../../../rules/features/toad';
 import { HARDER } from '../../../rules/features/kinds/harder';
 import { setHarder } from '../../../rules/features/kinds/ranks';
+import { PACE, TELLS, useTells } from '../../../rules/features/kinds/tells';
+import { readTells, SPEEDS, tellsFor, tellsText, tellsWords } from './tells-knobs';
 import { harderFor, harderKnob, harderMoved, harderText, harderWords, readHarder } from './harder-knobs';
 import { FIERCE, useFierce } from '../../../rules/features/bosses/bellwether';
 import { FIERCE_STARTS, guardKnobs, fierceFor, fierceKnobs, fierceMoved, fierceText, fierceWords, readFierce } from './fierce-knobs';
@@ -60,7 +62,6 @@ import { slow as pace } from '../../pace';
 import { menu } from '../menu';
 import { patchTry } from './patchwork-sum-try';
 import { chosen as byItself, waiting } from '../to-try';
-import { aggroLook } from '../../aggro';
 import { alliesTry, groupOf, groupText } from './allies-try';
 import { feelAs, FIRST_GROUP, type Group } from '../../allies/roles';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
@@ -74,7 +75,9 @@ import { nextDay } from '../../../rules/rain';
 import { jumpTo, keepTime, moment, startTime } from '../../view/sky';
 import { ELEMENTALS } from '../../../rules/elementals';
 import { sourceText, sourceTry } from './source-try';
-import { aggroText, aggroTry } from './aggro-try';
+import { aggroTry } from './aggro-try';
+import { others } from '../../others';
+import { othersText, othersTry } from './others-try';
 import { SHOWN } from './stack-marks';
 import { readStacks, stackKnobs, stackMoved, stackText, stackWords } from './stack-knobs';
 import { reactKnobs, reactMoved, reactText, reactWords, readReacts } from './react-knobs';
@@ -160,9 +163,9 @@ export function feelPage(app: App) {
     return text.replace(/(, |: |then )?PRESS/g, (_, before = '') => before + (before ? press.replace(/^./, c => c.toLowerCase()) : press)).replace(/old left click/g, touch ? 'old Swing' : 'old left click').replace(/ress Shift/g, touch ? 'ress the round button with your pendant' : 'ress Shift');
   };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
-  const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'fierce', 'versions', 'new', 'slow', 'stacks']);
-  largeFor(about); groupFor(about); dreadFor(about); harderFor(about); fierceFor(about);
-  if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readSigns(query.get('signs')); readHarder(query.get('harder')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
+  const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
+  largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
+  if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readSigns(query.get('signs')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
   const from = query.get('from') ?? about?.from; FROM.part = isPart(from) ? from : 'early';
   readRemade(froze ? null : (query.get('versions') ?? query.get('new')), true);
   if (query.has('slow') && !froze) slowdown.now = Math.min(2, Math.max(0, Number(query.get('slow')) || 0));
@@ -190,12 +193,12 @@ export function feelPage(app: App) {
   const shelved = { offhand: null as Feel['offhand'] };
   /** Puts on as much of a wish as fits. keep: the place whose patch goes last. */
   const wear = (next: Feel, keep: JointId | null = null) => {
-    next = unsewn(withQuiver(next, wish, shelved));
+    next = unsewn(sewnFor(withQuiver(next, wish, shelved)));
     if (next.board) {
       feel = wish = next; bare.clear();
       const theirs = about && readFeel(about.feel)?.board, few = (id: string | null | undefined) => (PANEL_BOARDS as readonly unknown[]).includes(id);
-      // The buttons for few and many patches stay with their entry.
-      if (about && about.id !== 'patch-tips' && theirs !== feel.board && !(few(theirs) && few(feel.board))) about = null;
+      // The buttons for few and many patches stay with their entry, and so does another weapon with the same patches.
+      if (about && about.id !== 'patch-tips' && theirs !== feel.board && !(few(theirs) && few(feel.board)) && !(isThrows(theirs) && isThrows(feel.board))) about = null;
       app.ask('testing', { feel, bare: [] }); mark(); lay();
       return;
     }
@@ -233,7 +236,7 @@ export function feelPage(app: App) {
     if (waves.on) mark(); else meet(crowd);
     // The first two bosses are met with the first weapons.
   }, () => (crowd.boss === 'wartlock' || crowd.boss === 'seamantis' ? 'first' : 'later')), gather = (party: Group | null) => app.ask('testing', { party: party && groupText(party) });
-  const aggro = aggroTry(app, { marks, mark, pressed }, () => remember(), { role: () => group.now?.mine ?? null, plays: mine => {
+  const aggro = aggroTry(app, { mark, pressed }, { role: () => group.now?.mine ?? null, plays: mine => {
     const party = { ...FIRST_GROUP, gear: 'first' as const, ...group.now, mine }, was = about; friends = 0; group.show(party); wear(feelAs(party)); about = was; gather(party); mark(); remember();
   }, stands: on => {
     // A giant stays as it is.
@@ -271,7 +274,7 @@ export function feelPage(app: App) {
     if (f.mix || mixed) { readMix(f.mix ?? null); mixes.again(); }
     const party = partyFor(f);
     if (party) { friends = 0; group.show(party); gather(party); } else if (group.now || friends !== friendsFor(f)) befriend(friendsFor(f));
-    useRemade(true); largeFor(f); groupFor(f); dreadFor(f); harderFor(f); harder.draw(); fierceFor(f); FROM.part = f.from ?? 'early';
+    useRemade(true); largeFor(f); groupFor(f); dreadFor(f); harderFor(f); harder.draw(); tellsFor(f); fierceFor(f); FROM.part = f.from ?? 'early';
     // The bag from before would lie over the fight. Whoever sews on goes on in it.
     if (!f.sews) app.ask('testing', { sees: false });
     meet(crowdFor(f)); tell(f); clearView(); unfoldNamed(f.line); unfoldNew(f); if (f.waves) waves.start(); if (f.food) foods.pack();
@@ -427,9 +430,9 @@ export function feelPage(app: App) {
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.01, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const itself = REST ? `test=rest&item=${REST}` : 'test=feel';
-  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${aggroText() ? `&aggro=${aggroText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${signText() ? `&signs=${signText()}` : ''}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${tellsText() ? `&tells=${tellsText()}` : ''}${othersText() ? `&others=${othersText()}` : ''}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${signText() ? `&signs=${signText()}` : ''}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
-  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', aggro: aggroLook.way, counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tollstorm: fierceText(), signs: `${SIGNS.look}, ${SIGNS.tries}`, shows: waysText(), mix: mixText() || 'as in the game' }));
+  describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', others: others.strength, counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tells: `${TELLS.on ? 'swing' : 'marked'}.${PACE.now}`, tollstorm: fierceText(), signs: `${SIGNS.look}, ${SIGNS.tries}`, shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
   // How many stacks an enemy has, over its head, as in the game. Whoever opens the page always finds them on.
   const countRow = row('Stacks over their heads', ...[true, false].map(on => pressed(button(on ? 'Symbols that fill up' : 'None', () => { SHOWN.on = on; mark(); remember(); }), () => SHOWN.on === on))).part;
@@ -448,6 +451,8 @@ export function feelPage(app: App) {
   fights.append(crowdKnobs(remember, howCrowd()));
   // The slider moves while its section stands open, and new enemies come once it is let go, because their health is set when they come.
   const harder = harderKnob(() => { mark(); remember(); }), howHard = row('How hard all ordinary enemies are', ...([['Harder', 1], ['As in the game now', 0]] as const).map(([says, much]) => pressed(button(says, () => { setHarder(much); harder.draw(); mark(); remember(); meet({ ...crowd }); }), () => HARDER.much === much))).part;
+  const howTold = row('How ordinary attacks show', ...([['Only by the swing', true], ['Marked red: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useTells(on); mark(); remember(); meet({ ...crowd }); }), () => TELLS.on === on))).part;
+  const howFast = row('How fast they fight', ...SPEEDS.map(([says, pace]) => pressed(button(says, () => { PACE.now = pace; mark(); remember(); meet({ ...crowd }); }), () => PACE.now === pace))).part;
   harder.element.addEventListener('change', () => meet({ ...crowd }));
   const howLarge = () => row('How she fights', ...([['With large attacks', true, false], ['And she chases you', true, true], ['As in the game now', false, false]] as const).map(([says, on, chases]) => pressed(button(says, () => { LARGE.on = on; LARGE.chases = chases; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && LARGE.chases === chases && crowd.boss === 'seamantis'))).part;
   const largeStarts = row('Start one now', ...LARGE_STARTS.map(([says, act]) => button(says, () => { if (!LARGE.on || crowd.boss !== 'seamantis') { LARGE.on = true; meet({ ...crowdOf('seamantis')! }); } if (act === 'chase') LARGE.chases = true; LARGE.next = act; mark(); }))).part;
@@ -492,9 +497,9 @@ export function feelPage(app: App) {
   const sends = handOver({
     linkOf, changed: () => remember(),
     moved: () => [...[slow, ...rhythm, whip, lag, hangs, leap, head, ...hitKnobs(), ...windKnobs(), pricks].filter(isMoved), ...movedKnobs(), ...reactMoved(), ...stackMoved(), ...rankKnobsMoved(), ...spreadMoved(), ...threadMoved(), ...largeMoved(), ...crowdMoved(), ...dreadMoved(), ...harderMoved(), ...fierceMoved(), ...remadeMoved(), ...mixMoved()],
-    words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...boardWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
+    words: () => [...(weaving.on ? [] : ['Fight sounds: as before']), ...boardWords(), ...inWords('', [slow, ...rhythm, whip, lag, hangs, leap, head, pricks]), ...movedWords(), ...reactWords(), ...stackWords(), ...rankMoved(), ...spreadWords(), ...threadWords(), ...largeWords(), ...crowdWords(), ...dreadWords(), ...harderWords(), ...tellsWords(), ...fierceWords(), ...remadeWords(), ...inWords('', hitKnobs()), ...inWords('', windKnobs()), ...mixWords()],
   });
-  patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
+  patched.append(more('Ready-made patchworks', boards('Chains and more', sewnNow().filter(id => !elsewhere.includes(id) && !isThrows(id))), boards('Areas of different shapes', AREA_BOARDS), boards('Tags: 2, 4 and 8 of one', TAG_BOARDS), boards('Few and many patches', PANEL_BOARDS)));
   // Another way needs the page to begin again, because boards, tooltips and pictures were made for the first one.
   const priced = document.createElement('div'); priced.className = 'feel-knobs'; priced.append(sliderLine(pricks, remember));
   const order = button('Patch order, step by step', () => { location.href = '/?test=patches'; });
@@ -514,8 +519,10 @@ export function feelPage(app: App) {
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
   section({ id: 'signs', name: 'Stronger and weaker', side: 'left', after: 'todo', element: signs }); marks.push(() => hideSection('signs', about?.id !== 'signs'));
+  section({ id: 'tells', name: 'Swings and speed', side: 'left', after: 'todo', element: inside(howFast, howTold) }); marks.push(() => hideSection('tells', !about?.tells));
   section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', about?.id !== 'damage-sources' && !sourceText()));
-  section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro' && !aggroText()));
+  section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', about?.id !== 'busy-fight' && !othersText()));
+  section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro'));
   section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: group.element });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;

@@ -5,6 +5,7 @@ import type { Game } from '../../game';
 import { clamp, mix } from '../../../rules/numbers';
 import type { Bits } from '../features/bits';
 import { aboveYou } from '../mountain/ground';
+import { hush, isQuiet, share } from '../../others';
 import { Bursts, type BurstOf } from './burst';
 import type { FlyingSlashes } from '../../pack/flying-slash';
 import type { Element } from '../../pack/look';
@@ -54,7 +55,7 @@ interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: num
 /** One line of a strand, with the moment the wind got to each point of it. */
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
-interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number; turn: number }; flies?: Flight | null }
+interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number; turn: number }; flies?: Flight | null; /** Of somebody else (client/others.ts). */ quiet: boolean }
 /** What a swing tells about itself in one picture. */
 export interface Blade {
   /** The swing it belongs to: a new one begins a new trail. */ key: object;
@@ -121,12 +122,13 @@ export class Wind {
   clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.bursts.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
-  blade(who: number, { key, from, to, ms, x, z, turn, at, tint, hard, strong, flies }: Blade, now: number) {
+  blade(who: number, { key, from, to, ms, x, z, turn, at, tint, hard, strong: most, flies }: Blade, now: number) {
+    const strong = most * share();
     if (wind.trail === 'today') return;
     let t = this.latest.get(who);
     // A swing whose trail begins before itself goes on with that of the last one, if the blade never stopped.
     if (t && t.key !== key && from < 0 && ms > 0 && ms <= to && t.spots.length && now - t.spots.at(-1)!.at < 60) Object.assign(t, { key, ms: ms - (now - t.spots.at(-1)!.at), over: false, tint, strong, hard });
-    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn } }; this.latest.set(who, t); this.trails.push(t); }
+    if (t?.key !== key) { if (ms <= from || ms > to + 60) return; t = { look: wind.trail, key, spots: [], ms: from, step: 2, share: 0, over: false, tint, strong, hard, quiet: isQuiet(), seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn } }; this.latest.set(who, t); this.trails.push(t); }
     if (flies) t.flies ??= flies;
     const last = Math.min(ms, to), first = t.ms, back = t.hand, turned = Math.atan2(Math.sin(back.turn - turn), Math.cos(back.turn - turn));
     // As long as the blade draws it, all of it goes along with whoever swings, as one piece. Otherwise steps and dashes would bend the arc.
@@ -160,7 +162,7 @@ export class Wind {
     if (long < 0.05) return;
     side.set(to.z - from.z, 0, from.x - to.x).normalize().multiplyScalar(wide);
     for (let i = 0; i <= n; i++) { const p = V().lerpVectors(from, to, i / n), w = Math.sin(Math.PI * (0.15 + 0.8 * i / n)); spots.push({ tip: p.clone().addScaledVector(side, w), inner: p.addScaledVector(side, -w), at: now + 45 * i / n, gone: long * i / n }); }
-    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard: 1, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x: from.x, z: from.z, turn: 0 } });
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: share(), hard: 1, quiet: isQuiet(), seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x: from.x, z: from.z, turn: 0 } });
     if (wind.trail === 'gust') this.bits?.throw('leaf', Math.round(4 * WIND_LOOKS.gust.amount), to.x, to.z, Math.atan2(to.x - from.x, to.z - from.z), 0.3, 5 * WIND_LOOKS.gust.drift, LEAVES, to.y, 0.12);
   }
   /** A claw, a horn or anything else without a blade sweeps past, `arc` to each side of `dir`, as far as `far` and as deep as `deep` of that. It takes `ms`, and goes the other way with `back`. */
@@ -169,16 +171,16 @@ export class Wind {
     const n = Math.max(10, Math.ceil(arc * far * 5)), spots: Spot[] = [];
     // Outermost in the middle of its way, as a claw is.
     for (let i = 0; i <= n; i++) { const q = i / n, w = dir + arc * (2 * q - 1) * (back ? -1 : 1), r = far * (0.86 + 0.14 * Math.sin(Math.PI * q)), near = r * (1 - deep), high = aboveYou(x, z) + y + 0.25 * (0.5 - q); spots.push({ tip: V().set(x + Math.sin(w) * r, high, z + Math.cos(w) * r), inner: V().set(x + Math.sin(w) * near, high, z + Math.cos(w) * near), at: now + ms * q, gone: 2 * arc * far * q }); }
-    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: 1, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn: 0 } });
+    this.trails.push({ look: wind.trail, key: {}, spots, ms: 0, step: EACH, share: 0, over: true, tint, strong: share(), hard, quiet: isQuiet(), seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x, z, turn: 0 } });
   }
   /** A heavy blow came down. */
-  ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
+  ring(ring: RingOf) { if (wind.ring !== 'today') this.rings.push({ ...ring, strong: (ring.strong ?? 1) * share(), look: wind.ring, seed: Math.random(), shed: 0, spin: Math.random() < 0.5 ? 1 : -1 }); }
 
   /** Air that is blown out or breathed in without a weapon, with whatever its element carries (burst.ts). */
   burst(of: BurstOf) { this.bursts.add(of); }
 
   /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. shines: it is made of light, and as bright at night as by day. */
-  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint, shines = false) { this.ribbons.push({ points, strong, seed: shines ? -1 - seed : seed, tint }); }
+  ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint, shines = false) { this.ribbons.push({ points, strong: strong * share(), seed: shines ? -1 - seed : seed, tint }); }
 
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
     if (this.bursts.busy) this.bursts.frame(now, seconds);
@@ -265,7 +267,7 @@ export class Wind {
       if (open) strip.join(); open = true; drawn = gone;
     }
     if (flies?.element && this.slashes) for (const row of rows) row.strong *= this.slashes.airOf(flies.element);
-    if (flies?.element && this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses)) return;
+    hush(t.quiet); const shown = !!flies?.element && !!this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses); hush(false); if (shown) return;
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
       const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);

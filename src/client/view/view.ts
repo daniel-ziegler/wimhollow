@@ -11,7 +11,6 @@ import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
-import { timedNow } from '../keep-clear';
 import type { Game } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
@@ -368,7 +367,7 @@ export class View {
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
     if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land.things.values(), rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
-    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
+    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();

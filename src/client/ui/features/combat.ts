@@ -16,7 +16,7 @@ import { FightSounds } from './combat-sounds';
 import { menu } from '../menu';
 import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
-import { bossEye } from './aggro-boss';
+import { bossAggro } from './aggro-boss';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
 import { LowHealth, pretend } from './low-health';
@@ -40,7 +40,7 @@ export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossEye(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });

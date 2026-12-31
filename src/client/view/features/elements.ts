@@ -36,6 +36,7 @@ import { FACING } from './combat';
 import { middleOf } from './cores';
 import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
+import { actor, carry, doerOf } from '../../others';
 
 interface Spot { x: number; z: number }
 interface End extends Spot { y: number }
@@ -116,7 +117,7 @@ class ElementScene implements Scene {
     if (!f) { const effects = new Effects(); effects.element = e; effects.land = this.ripples; this.fx.set(e, f = { effects, until: 0 }); this.group.add(effects.group); }
     f.until = Math.max(f.until, this.now + ms + LINGER); f.effects.facing.copy(FACING); return f.effects;
   }
-  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run }); }
+  private in(ms: number, run: () => void) { if (ms <= 0) run(); else this.later.push({ at: this.now + ms, run: carry(run) }); }
   /** Where an enemy is in each picture. One that is gone, and a boss, stays where it was. */
   private seen([id, x, z]: Mark) { let last: Spot = { x, z }; return () => { const imp = id ? this.fight.imps.get(id) : undefined; if (imp) last = { x: imp.x, z: imp.z }; return last; }; }
   private chest(mark: Mark) { const at = this.seen(mark), y = mark[0] ? CHEST : 0.8; return (): End => ({ ...at(), y }); }
@@ -223,14 +224,17 @@ class ElementScene implements Scene {
     for (const id of elements.ails.keys()) if (!fight.imps.has(id)) { elements.ails.delete(id); }
     // The same in a boss, on the side where the blow came from. Its shock is among what the rules tell.
     for (const h of fight.harmed) if (h.who === 'boss' && !h.extra && fight.boss) {
+      actor(h.by);
       const by = this.game.people.get(h.by)?.shown, { name, x, z, radius } = fight.boss; if (!by) continue;
       const way = Math.atan2(by.x - x, by.z - z); for (const e of elements.made.get(h.by) ?? []) if (POWERS[e].after?.how !== 'zap') this.after(e, [0, x + Math.sin(way) * radius, z + Math.cos(way) * radius], name, way + Math.PI);
     }
     for (const [id, until] of this.held) if (until < now) this.held.delete(id);
     for (const h of fight.happened) {
+      actor(doerOf(h));
       if (h.t === 'hit' && !h.far) for (const e of elements.made.get(h.by) ?? []) this.after(e, [h.imp, h.x, h.z], h.kind, h.dir);
       else if (h.t === 'stunned') { const imp = [...fight.imps.values()].find(o => o.state === 'stunned' && Math.hypot(o.x - h.x, o.z - h.z) < 0.01); if (imp && elements.shocks(imp)) this.use('lightning', LIGHTNING.stun).crackle('lightning', this.seen([imp.id, imp.x, imp.z]), LIGHTNING.stun); }
     }
+    actor(null);
     for (const draw of elements.life.splice(0)) draw(this.use('life', 0));
     for (const { element, ms, draw } of elements.drawn.splice(0)) draw(this.use(element, ms));
     this.dizzy(now); this.people(now, ms);
@@ -259,12 +263,13 @@ class ElementScene implements Scene {
     for (const id of this.blades.keys()) if (!game.people.has(id)) this.drop(id);
     // What is on a thrown sickle burns on while it flies.
     for (const [id, { caughtAt }] of this.fight.awaited) { const blade = this.blades.get(id); if (blade && caughtAt === null) blade.roused = 1; }
-    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) if (!sends({ weapon, move })) for (const e of elements.made.get(who) ?? []) if (!looseOnly(e)) { this.partOf(who, e).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); }
-    elements.cuts = [];
+    for (const { who, weapon, move, from, fromBlade, moves } of elements.cuts) if (!sends({ weapon, move })) { actor(who); for (const e of elements.made.get(who) ?? []) if (!looseOnly(e)) { this.partOf(who, e).trails.begin(e, weapon, move, from, fromBlade, moves); this.use(e, 900); } }
+    elements.cuts = []; actor(null);
     for (const [id, blade] of this.blades) for (const [e, part] of blade.parts) if (!elements.made.get(id)?.includes(e)) { part.coat.frame(null, now, id, { x: 0, z: 0 }, 0, 0); part.air?.end(); }
     for (const [id, { stone }] of this.blades) if (stone && !elements.made.has(id)) stone.hide();
     for (const [id, all] of elements.made) {
       const person = game.people.get(id); if (!person) continue;
+      actor(id);
       const blade = this.bladeOf(id), busy = this.fight.busy(id, now); blade.roused += (Number(busy) - blade.roused) * (1 - Math.exp(-seconds * (busy ? 32 : 5)));
       const core = person.holds && !(person.pose?.gone) ? coreOf(person.holds) : undefined;
       if (core) this.stone(person, core, all, blade.roused, now, ms); else blade.stone?.hide();
@@ -272,6 +277,7 @@ class ElementScene implements Scene {
       if (core && person.pose?.blade?.glow) person.pose.blade = { ...person.pose.blade, glow: person.pose.blade.glow * 0.2 };
       for (const e of all) this.edge(person, e, blade.roused, now, ms, !!person.holds && !!coreOf(person.holds));
     }
+    actor(null);
     const lit = !!burningArrows.get(game)?.length; if (lit !== this.fire.burning.has(this.tips)) { if (lit) { this.fire.burning.add(this.tips); this.fire.scene.add(this.arrows.mesh); } else { this.fire.burning.delete(this.tips); this.fire.scene.remove(this.arrows.mesh); } }
     if (lit) this.arrows.frame(now);
     this.slashes.frame(now, ms / 1000); this.fire.frame(now);

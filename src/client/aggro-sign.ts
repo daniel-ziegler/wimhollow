@@ -1,0 +1,2 @@
+// The small symbol that says "this one is after you": the mark of anger from comics, four bent strokes. Drawn once for the health bars of enemies (view/features/aggro-marks.ts) and for those of bosses (ui/features/aggro-boss.ts). In a field of 32 by 32.
+export const AGGRO_SIGN = { lines: ['M20.5 1.5Q19.5 12.5 30.5 11.5', 'M30.5 20.5Q19.5 19.5 20.5 30.5', 'M11.5 30.5Q12.5 19.5 1.5 20.5', 'M1.5 11.5Q12.5 12.5 11.5 1.5'], wide: 4.4, color: '#ff4433', ink: { color: '#1d1830', wide: 3.6 } } as const;

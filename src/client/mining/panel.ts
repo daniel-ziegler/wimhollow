@@ -36,7 +36,7 @@ export class Panel {
   }
   /** It goes at once, for whoever begins to work. */
   untell() { if (this.told) { this.found.classList.remove('shows'); this.told = 0; } }
-  /** The world steps back for something extremely rare. */
+  /** The world steps back for something legendary. */
   dims(at: Spot | null) { this.dim.classList.toggle('shows', !!at); if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } }
   /** at: at the player's head on the screen, or null while nobody needs to know. side: 1 to show it to the right of them, away from the rock. */
   stamina(share: number, winded: boolean, at: Spot | null, side: 1 | -1) {

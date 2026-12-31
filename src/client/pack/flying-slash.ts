@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, mix, smooth } from '../../rules/numbers';
 import { tuned } from '../tune';
 import type { FlameBox } from '../view/flame-box';
+import { fades, fewer, share } from '../others';
 import { aboveYou } from '../view/mountain/ground';
 import type { FlyingRow } from '../view/wind/wind';
 import type { Element } from './look';
@@ -156,6 +157,7 @@ export class FlyingSlashes {
 
   /** Shows the slash in this picture. dir: which way it flies, or null for a ring, which goes out to all sides. rows: from its first end to its last. came: how far it has flown, in tiles. over: from 0 to 1 as it goes. also: other elements that it carries, which only leave their own things behind. loses: how much it leaves, 1 for as much as usual. Returns whether it is all there is to see of it, without any air. */
   show(key: object, e: Element, rows: readonly FlyingRow[], came: number, over: number, dir: number | null, now: number, also: readonly Element[] = [], loses = 1): boolean {
+    loses *= share();
     if (rows.length < 2) return e === 'fire';
     let s = this.all.get(key);
     if (!s) { const mesh = new THREE.Mesh(strip(), this.paint(e)); mesh.frustumCulled = false; mesh.renderOrder = 8; this.all.set(key, s = { e, mesh, shown: true, came: 0, sparked: 0 }); (e === 'fire' ? this.fire.scene : this.group).add(mesh); }
@@ -181,12 +183,12 @@ export class FlyingSlashes {
       const { edge, inner } = rows[Math.floor((0.1 + 0.8 * Math.random()) * (rows.length - 1))]!; at.lerpVectors(edge, inner, Math.random()); const out = dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z); if (dir !== null) at.addScaledVector(back, came - s.came - each);
       this.loses(e, at, out); for (const other of also) if (Math.random() < EACH[e] / EACH[other]) this.loses(other, at, out);
     }
-    if (burns && FLOWN.sparks > 0.01) for (const each1 = SPARKS / FLOWN.sparks; s.sparked + each1 < came; s.sparked += each1) { const { edge, inner } = rows[Math.floor(Math.random() * rows.length)]!; this.sparks(edge, dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z)); }
+    if (burns && FLOWN.sparks > 0.01) for (const each1 = SPARKS / FLOWN.sparks; s.sparked + each1 < came; s.sparked += each1) if (fewer(1)) { const { edge, inner } = rows[Math.floor(Math.random() * rows.length)]!; this.sparks(edge, dir ?? Math.atan2(edge.x - inner.x, edge.z - inner.z)); }
     return burns;
   }
   /** Remembers where the front is. */
   private passes(key: object, rows: readonly FlyingRow[], came: number, now: number) {
-    let wake = this.wakes.get(key); if (!wake) { const mesh = new THREE.Mesh(sheet(), this.burnt.clone()); mesh.frustumCulled = false; mesh.renderOrder = 8; this.fire.scene.add(mesh); this.wakes.set(key, wake = { mesh, moments: [] }); }
+    let wake = this.wakes.get(key); if (!wake) { const mesh = new THREE.Mesh(sheet(), fades(this.burnt.clone(), 'whole')); mesh.frustumCulled = false; mesh.renderOrder = 8; this.fire.scene.add(mesh); this.wakes.set(key, wake = { mesh, moments: [] }); }
     const last = wake.moments.at(-1); if (last && now <= last.ms) return;
     const from = rows[0]!.gone, to = rows.at(-1)!.gone, m: Moment = { ms: now, came, from, to, at: new Float32Array(COLS * 3) }; let k = 0;
     for (let i = 0; i < COLS; i++) {

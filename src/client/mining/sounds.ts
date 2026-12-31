@@ -66,7 +66,7 @@ export class MiningSounds {
   pick(step: number, gem: boolean) { const t = this.time; if (t === null) return; const f = NOTES[Math.min(step, 7)]!; if (gem) this.bell(t, f * 2, 0.12, 0.5); else { this.tone(t, 0.09, f * 0.75, f * 1.02, 0.16, 'triangle'); this.hiss(t, 0.02, 2600, 1800, 0.12, 0.001); } }
   /** Something rare comes out: a quick run up, and its last two notes held. */
   star() { const t = this.time; if (t === null) return; [0, 2, 4, 5, 7].forEach((n, i) => this.bell(t + i * 0.07, NOTES[n]! * 2, 0.12, i > 2 ? 1.8 : 0.9)); this.bell(t + 0.3, NOTES[0]!, 0.14, 2); this.hiss(t + 0.05, 0.9, 5200, 9500, 0.06, 0.1, 2); }
-  /** Something extremely rare: a deep hit, a slow wide chord that opens upwards, and glitter over it for a while. */
+  /** Something legendary: a deep hit, a slow wide chord that opens upwards, and glitter over it for a while. */
   epic() {
     const t = this.time; if (t === null) return;
     this.tone(t, 0.9, 98, 36, 1.1); this.hiss(t, 1.1, 2600, 7800, 0.22, 0.01, 0.7);

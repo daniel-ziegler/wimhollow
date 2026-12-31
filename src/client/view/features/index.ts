@@ -83,11 +83,12 @@ import { waystones } from './waystones';
 import { tending } from './tending';
 import { tendrils } from './tendrils';
 import { waves } from './waves';
+import { mapmaker } from './weapon-maps';
 import { wim } from './companion';
 
 /** In this order. Combat sets how people stand, so whatever else holds them comes after it. Mining and the canoe come last, because whoever mines holds a pickaxe and not their weapon. */
 export const FEATURE_VIEWS: FeatureViews = { puzzle, cairns, crow, chest, gathering, plants, placing, furnishing, combat, nicks, rightClicks, moreRightClicks, farming, cooking, slicing, between, revive, release, energy, dash, crafting: { ...crafting, live: spiritLamp.live }, building, storage, waves, honey, nets, healer, tending, tendrils, hogs, hollow, regions, isles, finds, ruin, smallRuins, cave, mist, bag, toad, bosses, fireball, stacks, elements, bellstilt, crags, ending, goals, wim, folk, food, guard, rain, healing, levels, testing, buckle, echoes, bow, greatsword, spear, tiers, offhands, stars, bee, larder, shell, tough, magpie, shieldThrow, trader, cook, homeward, waystones, beachGate, market, tower, mending, glowTrail, mining, chopping, canoe };
 /** TypeScript complains here if a kind in rules/things.ts has no shape. */
 export const THING_SHAPES: Record<ThingKind, ThingShape> = {
-  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...glowTrail.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...furnishing.shapes, ...cook.shapes, ...spiritLamp.shapes, ...waystones.shapes, ...market.shapes, ...mending.shapes, ...beachGate.shapes, ...tower.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...cave.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
+  ...puzzle.shapes, ...cairns.shapes, ...chest.shapes, ...gathering.shapes, ...glowTrail.shapes, ...plants.shapes, ...farming.shapes, ...cooking.shapes, ...slicing.shapes, ...canoe.shapes, ...trader.shapes, ...mapmaker.shapes, ...furnishing.shapes, ...cook.shapes, ...spiritLamp.shapes, ...waystones.shapes, ...market.shapes, ...mending.shapes, ...beachGate.shapes, ...tower.shapes, ...crafting.shapes, ...building.shapes, ...storage.shapes, ...ruin.shapes, ...cave.shapes, ...regions.shapes, ...finds.shapes, ...testing.shapes, ...levels.shapes, ...mining.shapes, ...chopping.shapes,
 };

@@ -9,6 +9,7 @@ import type { Imp, ImpState } from './imps';
 import { kindOf } from './kinds';
 import { breathes, DREAD, NICKS, nickOf } from './kinds/dread';
 import { harderBy } from './kinds/harder';
+import { tempoOf } from './kinds/tells';
 
 /** in: it reaches them after so many milliseconds. shot: it flies there, after `draws`. */
 export type NickNews = { t: 'nick'; by: number; who: number; in: number; shot?: true } | { t: 'hit'; by: number; who: number };
@@ -43,7 +44,7 @@ export const nicks: Feature = {
         if (imp.state === 'stunned' && !mind.shot) { mind.lands = 0; continue; }
         if (now < mind.lands) continue;
         const who = players.get(mind.who); mind.lands = 0;
-        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * (NICKS.less[imp.kind] ?? 1) * NICKS.much * harderBy('damage', Math.min(5, imp.rank)))) tell({ t: 'hit', by: imp.id, who: who.id });
+        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * tempoOf(imp.kind).rests * (NICKS.less[imp.kind] ?? 1) * NICKS.much * harderBy('damage', Math.min(5, imp.rank)))) tell({ t: 'hit', by: imp.id, who: who.id });
         continue;
       }
       if (now < mind.next || !FREE.has(imp.state) || imp.returning) continue;
@@ -51,7 +52,7 @@ export const nicks: Feature = {
       // Soon again, once somebody is close.
       if (!who) { mind.next = now + 150; continue; }
       const lasts = Math.ceil((NICKS.draws + (shot ? far(who, imp) / NICKS.speed * 1000 : 0)) / STEP_MS) * STEP_MS;
-      Object.assign(mind, { lands: now + lasts, who: who.id, last: who.id, shot, next: now + nick.every * (0.85 + adventure.random() * 0.3) });
+      Object.assign(mind, { lands: now + lasts, who: who.id, last: who.id, shot, next: now + nick.every * tempoOf(imp.kind).rests * (0.85 + adventure.random() * 0.3) });
       tell({ t: 'nick', by: imp.id, who: who.id, in: lasts, ...(shot && { shot }) });
     }
   },

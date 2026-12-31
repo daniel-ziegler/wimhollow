@@ -26,6 +26,7 @@ import { Game } from './game';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
+import { askedOf } from './others';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
@@ -86,6 +87,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh' | 'gone' | 'removed'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
+askedOf(query);
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
 let solo = KEEPS && FRIENDS === null;

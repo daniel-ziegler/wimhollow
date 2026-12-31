@@ -26,6 +26,7 @@ import { FORGET, grownBy, levelOfChampion, powerOf, THREAT } from './ranks';
 import { shareOf, threatOf as threat } from './strength';
 import { THISTLE_CUB } from './thistle-cub';
 import { THISTLURK } from './thistlurk';
+import { tempoOf } from './tells';
 import { TOTTER } from './totter';
 import { WHIRLIGILL } from './whirl';
 import { WOOLGATHER } from './woolgather';
@@ -62,8 +63,8 @@ const WINDS: ReadonlySet<ImpState> = new Set(['wind', 'peek', 'bounce', 'crouch'
 export const isWinding = (state: ImpState) => WINDS.has(state);
 /** How fast time runs for one in its state: a higher tier winds up faster and rests for less long, and wind on it (`held`) slows both down. Both sides count with it, so that what people see fits what happens. */
 export function paceOf(imp: { readonly kind: ImpKind; readonly rank?: number; readonly state: ImpState; readonly held?: number | undefined }): number {
-  const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1;
-  return (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
+  const { power, opens } = kindOf(imp), winds = WINDS.has(imp.state), held = winds || imp.state === 'tired' ? imp.held ?? 1 : 1, tempo = tempoOf(imp.kind);
+  return (winds ? 1 / tempo.winds : imp.state === 'tired' ? 1 / tempo.rests : 1) * (!power ? 1 : winds ? power.haste : imp.state === 'tired' && !opens ? 1 / power.rest : 1) * held;
 }
 /** So many times as large as a Champion 1 of its kind, for its levels above that (`GROWS` in ranks.ts). Kinds that are big already grow less. */
 export const largerOf = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }): number => grownBy(levelOfChampion(rank) - 1, shareOf(plainOf(kind).hp));
