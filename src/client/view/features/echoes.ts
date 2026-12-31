@@ -94,8 +94,11 @@ class Double {
   private shapes: { from: readonly THREE.BufferGeometry[]; all: THREE.BufferGeometry }[] = [];
   shape(owner: Person, weapon: string | null, pose: Pose, shield: boolean): { pieces: Piece[]; all: THREE.BufferGeometry } {
     const armed = weapon !== null && weapon !== 'fists';
-    const pieces = this.view.posed({ ...owner, id: -1000 - owner.id, shown: { x: 0, z: 0, facing: 0 }, walking: false, lunge: null, hand: null, shows: null, off: null, empty: false, flash: 0, ethereal: false, holds: armed ? weapon as Person['holds'] : owner.holds, drawn: armed && pose.blade ? 1 : 0, shield: shield ? { up: 1, hit: 0 } : null, pose });
-    let own = this.shapes.find(s => s.from.length === pieces.length && s.from.every((g, i) => g === pieces[i]!.shape));
+    const as: Person = { ...owner, id: -1000 - owner.id, shown: { x: 0, z: 0, facing: 0 }, walking: false, lunge: null, hand: null, shows: null, off: null, empty: false, flash: 0, ethereal: false, holds: armed ? weapon as Person['holds'] : owner.holds, drawn: armed && pose.blade ? 1 : 0, shield: shield ? { up: 1, hit: 0 } : null, pose };
+    const known = () => this.shapes.find(s => s.from.length === pieces.length && s.from.every((g, i) => g === pieces[i]!.shape));
+    // The shape is made once for each outfit and weapon. After that only the places of its parts change.
+    let pieces = this.view.posed(as, this.shapes.length > 0), own = known();
+    if (!own && this.shapes.length) { pieces = this.view.posed(as); own = known(); }
     if (!own) { this.shapes.push(own = { from: pieces.map(p => p.shape), all: joined(pieces) }); if (this.shapes.length > 6) this.shapes.shift()!.all.dispose(); }
     return { pieces, all: own.all };
   }

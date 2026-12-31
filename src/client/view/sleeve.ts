@@ -6,6 +6,8 @@ const LONG = Math.hypot(...FIST);
 /** From here on it is the cuff and the hand, which stay as they are. */
 const CUFF = 0.62;
 const STEPS = 14;
+/** Whether corners of cloth and sleeves follow a pose. Off while only the places of someone's parts are wanted (`PeopleView.posed`), because they are most of the work. */
+export const CORNERS = { follow: true };
 
 export class Sleeve {
   readonly shape = new THREE.BufferGeometry();
@@ -33,6 +35,7 @@ export class Sleeve {
   /** All three places are seen from the body. The arm bends round at the elbow and doesn't quite get to it. */
   curve(shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3) {
     this.places.hand.copy(hand); this.places.elbow.copy(elbow);
+    if (!CORNERS.follow) return;
     const { v0, v1, v2, v3 } = this.bow, ALONG = this.along;
     const last = way.copy(hand).sub(elbow).normalize(), stiff = LONG * (1 - CUFF);
     v0.copy(shoulder); v3.copy(hand).addScaledVector(last, -stiff);

@@ -29,6 +29,9 @@ export const BEND_UNIT = 90;
 
 const SQUARES = TILES / CHUNK, square = (cx: number, cz: number) => ((cz % SQUARES) + SQUARES) % SQUARES * SQUARES + ((cx % SQUARES) + SQUARES) % SQUARES;
 const wrap = (i: number) => ((i % SIDE) + SIDE) % SIDE;
+/** For each point along the map, the rows of squares a tile before and a tile after it. A wide plant feels what is up to a tile beside it. */
+const BEFORE = Uint8Array.from({ length: SIDE }, (_, i) => square(Math.floor((i / DOTS - 1) / CHUNK), 0)), AFTER = Uint8Array.from({ length: SIDE }, (_, i) => square(Math.floor((i / DOTS + 1) / CHUNK), 0));
+const toByte = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * BEND_UNIT)));
 
 interface Dot { toX: number; toZ: number; toFlat: number; x: number; z: number; speedX: number; speedZ: number; flat: number; clear: number; /** How low a gust presses it just now, from 0 to 1. */ press: number; /** For how many more seconds something heavy keeps it down, and which way it lies. */ held: number; heldX: number; heldZ: number }
 
@@ -50,7 +53,7 @@ export class Tread {
   private before: readonly Walker[] = [];
   private focus = { x: 0, z: 0 };
   /** The squares of 8 tiles with plants that aren't at rest, numbered as in `moves`. */
-  private readonly moving = new Set<number>();
+  private readonly moving = new Uint8Array(SQUARES * SQUARES);
 
   constructor() {
     for (let i = 0; i < this.data.length; i += 4) this.data[i] = this.data[i + 1] = 128;
@@ -79,9 +82,12 @@ export class Tread {
     for (const dot of this.dots.values()) { dot.toX = dot.heldX; dot.toZ = dot.heldZ; dot.toFlat = dot.held > 0 ? 1 : 0; dot.clear = 0; if (dot.held > 0 && (dot.held -= elapsed) <= 0) dot.heldX = dot.heldZ = 0; }
     for (const w of walkers) if (Math.abs(w.x - focus.x) < FAR && Math.abs(w.z - focus.z) < FAR) this.step(w, elapsed);
     this.before = walkers.map(w => ({ ...w }));
-    this.moving.clear();
+    this.moving.fill(0);
     if (!this.dots.size) return;
-    const seconds = Math.min(elapsed, 0.1), { min, max } = this.changed;
+    const seconds = Math.min(elapsed, 0.1), { min, max } = this.changed, { data, moving } = this;
+    // The same for all of them, of which there are thousands in a fight.
+    const down = 1 - Math.exp(-seconds * PRESSED), rise = 1 - Math.exp(-seconds * UNPRESSED), lets = Math.exp(-seconds / HOLDS);
+    let first = min.x, top = min.y, right = max.x, low = max.y;
     for (const [at, dot] of this.dots) {
       const touched = dot.toX !== 0 || dot.toZ !== 0, { stiff, slows } = touched ? GIVE : RISE;
       // In short steps, so that a slow picture can't make them swing wildly.
@@ -91,18 +97,17 @@ export class Tread {
         dot.x += dot.speedX * t; dot.z += dot.speedZ * t;
       }
       const toFlat = Math.max(dot.toFlat, dot.press);
-      dot.flat += (toFlat - dot.flat) * (1 - Math.exp(-seconds * (toFlat > dot.flat ? PRESSED : UNPRESSED)));
-      dot.press *= Math.exp(-seconds / HOLDS);
+      dot.flat += (toFlat - dot.flat) * (toFlat > dot.flat ? down : rise);
+      dot.press *= lets;
       const still = !touched && !dot.clear && dot.flat < 0.01 && Math.abs(dot.x) + Math.abs(dot.z) < 0.01 && Math.abs(dot.speedX) + Math.abs(dot.speedZ) < 0.05, i = at * 4;
       if (still) { this.dots.delete(at); dot.x = dot.z = dot.flat = dot.press = 0; }
-      const bend = (v: number) => Math.max(0, Math.min(255, Math.round(128 + v * BEND_UNIT)));
-      this.data[i] = bend(dot.x); this.data[i + 1] = bend(dot.z); this.data[i + 2] = dot.flat * 255; this.data[i + 3] = dot.clear * 255;
+      data[i] = toByte(dot.x); data[i + 1] = toByte(dot.z); data[i + 2] = dot.flat * 255; data[i + 3] = dot.clear * 255;
       const column = at % SIDE, row = Math.floor(at / SIDE);
-      min.x = Math.min(min.x, column); min.y = Math.min(min.y, row); max.x = Math.max(max.x, column + 1); max.y = Math.max(max.y, row + 1);
-      // A wide plant feels what is up to a tile beside it.
-      const tx = (at % SIDE) / DOTS, tz = Math.floor(at / SIDE) / DOTS;
-      for (const z of [tz - 1, tz + 1]) for (const x of [tx - 1, tx + 1]) this.moving.add(square(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+      if (column < first) first = column; if (column >= right) right = column + 1; if (row < top) top = row; if (row >= low) low = row + 1;
+      const x0 = BEFORE[column]!, x1 = AFTER[column]!, z0 = BEFORE[row]! * SQUARES, z1 = AFTER[row]! * SQUARES;
+      moving[z0 + x0] = moving[z0 + x1] = moving[z1 + x0] = moving[z1 + x1] = 1;
     }
+    min.set(first, top); max.set(right, low);
   }
 
   /** A gust, such as the wind of a blade, gives the plants around a place a push, which flattens them for a moment, and they swing back by themselves.
@@ -138,7 +143,7 @@ export class Tread {
   }
 
   /** Whether any plant in this chunk is bent. */
-  moves(cx: number, cz: number) { return this.moving.has(square(cx, cz)); }
+  moves(cx: number, cz: number) { return this.moving[square(cx, cz)] === 1; }
 
   /** Which way a body goes, as long as 1 when it is fast. */
   private wayOf({ x, z, r }: Walker, elapsed: number) {

@@ -88,8 +88,18 @@ const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === '
 /** How fast it is as a strike sets off, for the whole way there. The longer that takes, the more it gathers first. */
 const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
 
+/** The same poses, with the last two kept: every part of a body asks for the same moment, one after the other. Nobody may change what it gives. */
+function asked(at: (ms: number) => Body): (ms: number) => Body {
+  let ms1 = NaN, ms2 = NaN, one: Body | null = null, two: Body | null = null;
+  return ms => {
+    if (ms === ms1) return one!;
+    if (ms === ms2) return two!;
+    ms2 = ms1; two = one; ms1 = ms; return one = at(ms);
+  };
+}
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
-export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries, carried }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+export function whipped({ cut, at: poseAt, rests, next: after1, sweeps, own, lofts, carries, carried }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+  const at = asked(poseAt), next = after1 && { ...after1, at: asked(after1.at) };
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;

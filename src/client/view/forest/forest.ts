@@ -200,6 +200,8 @@ export class ForestView implements LandView {
   hurried = false;
   /** Where you are about to be moved, for whom the land there grows ahead. */
   ahead: { x: number; z: number } | null = null;
+  /** The last of those, and for how many more seconds its land stays. It is told a few pictures before the view gets there, and without this all of it was dropped in between and grown once more at once. */
+  private lately: { at: { x: number; z: number }; left: number } | null = null;
 
   private wild;
   private pathed = false;
@@ -721,7 +723,8 @@ export class ForestView implements LandView {
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     this.regrow();
-    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.ahead ? this.missingIn({ ...look, focus: this.ahead }, needed) : [];
+    if (this.ahead) this.lately = { at: this.ahead, left: 2 }; else if (this.lately && (this.lately.left -= look.elapsed) <= 0) this.lately = null;
+    const needed = new Set<number>(), missing = this.missingIn(look, needed), soon = this.lately ? this.missingIn({ ...look, focus: this.lately.at }, needed) : [];
     this.mountain?.frame(look, this.hurried);
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
@@ -1036,7 +1039,7 @@ export class ForestView implements LandView {
   /** Everything of the land itself that shines at night. */
   lamps(): Lamp[] { return [...this.chunks.values()].flatMap(c => c.lamp ?? []).concat(this.hollow?.lamps ?? [], this.areas?.lamps ?? [], this.rareLamps, this.mountain?.lamps ?? []); }
   /** Where the moon shows in the water around a place. */
-  moonsNear(x: number, z: number) { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z); return this.moons.filter(m => far(m) < 40).sort((a, b) => far(a) - far(b)); }
+  moonsNear(x: number, z: number) { const far = (m: { x: number; z: number }) => Math.hypot(m.x - x, m.z - z); return this.moons.filter(m => Math.abs(m.x - x) < 40 && Math.abs(m.z - z) < 40 && far(m) < 40).sort((a, b) => far(a) - far(b)); }
 
   /** Lights up what a tap would fell. */
   point(item: Scenery | null) { this.paint.values.uPick.value.set(item?.x ?? 1e6, item?.z ?? 1e6); }

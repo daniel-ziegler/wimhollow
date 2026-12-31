@@ -11,7 +11,8 @@ import { MoonBeam, type Shine } from './moon';
 import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
-import { Ribbon, TAIL } from './vine';
+import { Many } from './many';
+import { Ribbon } from './vine';
 import { clamp } from '../../rules/numbers';
 import { carry, fewer, small } from '../others';
 
@@ -78,7 +79,7 @@ class Slivers {
 
 export class Effects {
   readonly group = new THREE.Group();
-  private readonly field = new Field(); private readonly slivers = new Slivers(); private readonly grass = new Grass();
+  private readonly field = new Field(); private readonly slivers = new Slivers(); private readonly grass = new Grass(); private readonly many = new Many(aside);
   /** Whether grass grows here. */
   grows: (x: number, z: number) => boolean = () => true;
   /** The land around, which answers to all of this. */
@@ -90,19 +91,23 @@ export class Effects {
   readonly facing = new THREE.Quaternion();
   /** Other colors for all of its bolts, from the edge in. */
   tints: readonly [string, string, string] | null = null;
-  constructor() { this.group.add(this.field.mesh, this.slivers.mesh, this.grass.group); }
+  constructor() { this.group.add(this.field.mesh, this.slivers.mesh, this.grass.group, this.many.group); }
   /** What the living fire is made of now. */
   get element() { return this.field.element; } set element(e: Stuff) { this.field.element = e; }
   /** Everything that `e` is drawn with, to make it ready before it is first seen. */
   static all(e: Stuff) {
-    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam', 'bit'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0), new Skin('band', null, 0, 0)]);
+    const kind = LOOK[e].kind, group = new THREE.Group(), skins = aside(() => [...(['band', 'ball', 'mark', 'pool', 'beam'] as const).map(s => new Skin(s, e, 0, 0)), ...(is(e as Element, ...LIFE) ? [new Skin('mark', e, 0, 0, { kind: flower(e as Element) })] : []), new Skin('pool', null, 0, 0), new Skin('band', null, 0, 0)]);
     const moon = kind === 47 ? aside(() => new MoonBeam()) : null;
-    group.add(...skins.map(s => s.mesh)); if (moon) group.add(moon.group); return { group, end: () => { for (const s of skins) s.dispose(); moon?.dispose(); } };
+    const many = new Many(aside), nowhere = new THREE.Vector3(); many.bit(e, undefined, '', 0, 0, 0).lay(nowhere, nowhere, nowhere); group.add(many.group);
+    group.add(...skins.map(s => s.mesh)); if (moon) group.add(moon.group); return { group, end: () => { for (const s of skins) s.dispose(); many.tidy(0); moon?.dispose(); } };
   }
   get busy() { return this.live.length; }
 
   private add(life: number, step: Live['step'], end: () => void = () => {}) { this.live.push({ age: 0, life, step: carry(step), end, ends: this.ends }); step(0, 0, 0); }
   private skin(shape: ConstructorParameters<typeof Skin>[0], e: Element | null, order: number, more: ConstructorParameters<typeof Skin>[4] = {}, own = Math.random()) { const s = aside(() => new Skin(shape, e, own, order, more)); this.group.add(s.mesh); return s; }
+  /** One of many small things, such as a leaf or a light, and the line behind one. Lay them again in each picture in which they show. */
+  private bit(e: Element, order: number, near: number, colors?: readonly string[]) { const l = LOOK[e]; return this.many.bit(e, colors, `${l.kind} ${l.deep} ${l.middle} ${l.bright} ${l.core} ${l.rough} ${l.grain} ${l.coreSize} ${l.flat} ${l.opacity}`, order, near, Math.random()); }
+  private tail(e: Element) { const l = LOOK[e]; return this.many.tail([l.deep, l.middle, l.bright], 9); }
   /** The land answers to something that flies by. `at` says where it is, from 0 to 1. */
   private passes(e: Stuff | null, at: (q: number) => Spot, life: number, wide: number, power = 1) { if (!this.land) return; let was = at(0); this.add(life, q => { const now = at(q); this.land?.pass(e, was, now, wide, power); was = now; }); }
   /** The same for something that opens around a place, fast at first. */
@@ -201,12 +206,11 @@ export class Effects {
     count = few(e, count);
     const kinds = [undefined, undefined, ['#c94f86', '#f58fbd', '#ffc4dc', '#fff0f6'], ['#d9812e', '#f5b942', '#ffe08a', '#fff7d0']], green = ['#4d9a52', '#8fc95a', '#cfe88a', '#f6fbd0'], rest = 520;
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 21, { colors: growth(e) ? undefined : kinds[i % kinds.length] ?? (is(e, 22) ? green : undefined) }), beat = Math.random() * 6.283, high = 0.3 + Math.random() * 0.6, own = size * (0.8 + 0.45 * Math.random()) * LOOK[e].size, last = life + rest * (0.6 + 0.4 * Math.random()), spin = growth(e)?.level ? 0 : (i % 2 ? 1 : -1) * (6 + Math.random() * 3);
-      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
+      const s = this.bit(e, 21, 0.6, growth(e) ? undefined : kinds[i % kinds.length] ?? (is(e, 22) ? green : undefined)), beat = Math.random() * 6.283, high = 0.3 + Math.random() * 0.6, own = size * (0.8 + 0.45 * Math.random()) * LOOK[e].size, last = life + rest * (0.6 + 0.4 * Math.random()), spin = growth(e)?.level ? 0 : (i % 2 ? 1 : -1) * (6 + Math.random() * 3);
       this.add(last, (_, age) => {
         const p = at(i, Math.min(age, life)), on = clamp((age - life) / (last - life)), sail = 0.45 * (1 - (1 - on) ** 2), turn = spin ? beat + age / 1000 * spin * (1 - 0.5 * on) : 0, flip = spin ? 0.55 + 0.45 * Math.abs(Math.cos(age / 160 + beat)) : 1, big = own * Math.min(1, age / 70) * (on > 0.6 ? (1 - on) / 0.4 : 1), c = Math.cos(turn) * big, n = Math.sin(turn) * big, { right, up } = this;
-        s.lay({ x: p.x + Math.sin(p.dir) * sail, y: Math.max(0.1, high * (1 - 0.8 * on * on) + Math.sin(age / 130 + beat) * 0.07), z: p.z + Math.cos(p.dir) * sail }, right.clone().multiplyScalar(c).addScaledVector(up, n), right.clone().multiplyScalar(-n * flip).addScaledVector(up, c * flip)); s.set({ uTime: this.time(e, age) });
-      }, this.drop(s));
+        s.lay({ x: p.x + Math.sin(p.dir) * sail, y: Math.max(0.1, high * (1 - 0.8 * on * on) + Math.sin(age / 130 + beat) * 0.07), z: p.z + Math.cos(p.dir) * sail }, right.clone().multiplyScalar(c).addScaledVector(up, n), right.clone().multiplyScalar(-n * flip).addScaledVector(up, c * flip));
+      });
     }
   }
   /** Cold white powder that puffs up and is gone. */
@@ -384,13 +388,12 @@ export class Effects {
     count = few(e, count);
     const kinds = is(e, 13, 22) ? [is(e, 22) ? ['#4d9a52', '#8fc95a', '#cfe88a', '#f6fbd0'] : undefined, ['#c94f86', '#f58fbd', '#ffc4dc', '#fff0f6'], ['#d9812e', '#f5b942', '#ffe08a', '#fff7d0']] : [undefined];
     for (let i = 0; i < count; i++) {
-      const colors = kinds[i % kinds.length], s = this.skin('bit', e, 21, colors ? { colors } : {}), off = (Math.random() * 2 - 1) * spread, fan = (Math.random() * 2 - 1) * spread * 0.5, go = far * (0.65 + 0.45 * Math.random()), beat = Math.random() * 6.283, own = size * (0.75 + 0.5 * Math.random()) * LOOK[e].size, late = wait + i / count * life * 0.35, high = 0.35 + Math.random() * 0.7, turn = is(e, 20) ? 1.6 : 7;
-      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
+      const colors = kinds[i % kinds.length], s = this.bit(e, 21, 0.6, colors), off = (Math.random() * 2 - 1) * spread, fan = (Math.random() * 2 - 1) * spread * 0.5, go = far * (0.65 + 0.45 * Math.random()), beat = Math.random() * 6.283, own = size * (0.75 + 0.5 * Math.random()) * LOOK[e].size, late = wait + i / count * life * 0.35, high = 0.35 + Math.random() * 0.7, turn = is(e, 20) ? 1.6 : 7;
       this.add(late + life, (_, age) => {
-        const t = (age - late) / life; s.mesh.visible = t >= 0; if (t < 0) return;
+        const t = (age - late) / life; if (t < 0) return;
         const a = go * (1 - (1 - t) ** 1.7), side = off + fan * a + Math.sin(t * 7 + beat) * 0.18, big = own * Math.min(1, t * 9) * (t > 0.75 ? (1 - t) / 0.25 : 1), spin = beat + Math.sin(t * 5 + beat) * 0.7 + t * turn * (i % 2 ? 1 : -1), flip = 0.62 + 0.38 * Math.abs(Math.cos(t * turn + beat)), { right, up } = this, c = Math.cos(spin), n = Math.sin(spin);
-        s.lay({ x: x + Math.sin(dir) * a + Math.cos(dir) * side, y: Math.max(0.12, high + Math.sin(t * 6 + beat) * 0.15 - (is(e, 20) ? t * high * 0.9 : 0)), z: z + Math.cos(dir) * a - Math.sin(dir) * side }, right.clone().multiplyScalar(c * big).addScaledVector(up, n * big), right.clone().multiplyScalar(-n * big * flip).addScaledVector(up, c * big * flip)); s.set({ uTime: this.time(e, age) });
-      }, this.drop(s));
+        s.lay({ x: x + Math.sin(dir) * a + Math.cos(dir) * side, y: Math.max(0.12, high + Math.sin(t * 6 + beat) * 0.15 - (is(e, 20) ? t * high * 0.9 : 0)), z: z + Math.cos(dir) * a - Math.sin(dir) * side }, right.clone().multiplyScalar(c * big).addScaledVector(up, n * big), right.clone().multiplyScalar(-n * big * flip).addScaledVector(up, c * big * flip));
+      });
     }
   }
   /** What lies on the ground and shrinks away at the end. */
@@ -617,17 +620,16 @@ export class Effects {
     }
     const n = Math.max(3, Math.round(g.flow * long * l.grain * (0.6 + 0.4 * size) * many));
     for (let i = 0; i < n; i++) {
-      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)) : null;
-      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); if (line) this.group.add(line.mesh);
+      const s = this.bit(e, kindOf(e) === 47 ? 11.5 : 21, 0.35), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? this.tail(e) : null;
       this.add(life, (_, age) => {
         const { path, head, tail, big: swell } = at(age), time = age / 1000, off = stray * strays(), t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
         const place = (v: number, when: number) => path(v).addScaledVector(right, Math.sin(when * 5 + beat) * off).addScaledVector(up, Math.cos(when * 4.1 + beat * 2) * off - (is(e, 42) ? 0.12 * Math.sin(v * 9 + beat) ** 2 : 0));
-        s.mesh.visible = t < head && t > tail; if (line) line.mesh.visible = s.mesh.visible; if (!s.mesh.visible) return;
+        if (t >= head || t <= tail) return;
         const big = own * since * (g.held ? 1 + 0.25 * Math.sin(since * Math.PI) : Math.min(1, (head - t) * 9, (1 - t) * 9 + 0.3)) * (swell?.(t) ?? 1), p = place(t, time), spin = g.level ? 0.18 * Math.sin(time * 6 + beat) : g.held ? (i % 2 ? 0.75 : -0.75) + 0.14 * Math.sin(time * 5 + beat) : beat + time * 7 * (i % 2 ? 1 : -1), flip = g.level || g.held ? 1 : 0.5 + 0.5 * Math.abs(Math.cos(time * 6 + beat));
         if (g.held) { const q = path(Math.min(1, t + 0.02)).sub(path(Math.max(0, t - 0.02))), a = Math.atan2(q.dot(up), q.dot(right)) + spin; p.addScaledVector(right, Math.cos(a) * big).addScaledVector(up, Math.sin(a) * big); const c = Math.cos(a) * big, m = Math.sin(a) * big; s.lay(p, right.clone().multiplyScalar(c).addScaledVector(up, m), right.clone().multiplyScalar(-m).addScaledVector(up, c)); return; }
         const c = Math.cos(spin) * big, m = Math.sin(spin) * big; s.lay(p, right.clone().multiplyScalar(c).addScaledVector(up, m), right.clone().multiplyScalar(-m * flip).addScaledVector(up, c * flip));
-        if (line) { line.show(v => place(t - fast * 0.16 * (1 - v), time - 0.16 * (1 - v)), 0, 1, v => own * 0.42 * v, this.eye); this.field.glow(p, 0.22); }
-      }, () => { this.drop(s)(); if (line) { this.group.remove(line.mesh); line.dispose(); } });
+        if (line) { line.show(v => place(t - fast * 0.16 * (1 - v), time - 0.16 * (1 - v)), v => own * 0.42 * v, this.eye); this.field.glow(p, 0.22); }
+      });
     }
   }
   /** Small pieces that fly out to all sides, slow down in the air and sink. */
@@ -635,8 +637,8 @@ export class Effects {
     count = few(e, count);
     const g = growth(e)!, l = LOOK[e];
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 23), a = (i + 0.8 * Math.random()) / count * 6.283, far = r * (0.55 + 0.6 * Math.random()), high = 0.25 + 0.6 * Math.random(), own = g.big * l.size * (0.8 + 0.5 * Math.random()), beat = Math.random() * 6.283, last = life * (0.75 + 0.25 * Math.random()); s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
-      this.add(last, (t, age) => { const go = 1 - (1 - t) ** 3, big = own * Math.min(1, age / 60) * (t > 0.7 ? (1 - t) / 0.3 : 1), spin = g.level ? 0 : beat + 9 * go * (i % 2 ? 1 : -1), c = Math.cos(spin) * big, m = Math.sin(spin) * big, { right, up } = this; s.lay({ x: at.x + Math.sin(a) * far * go, y: Math.max(0.1, at.y + high * go - (high + at.y - 0.1) * t * t * (is(e, 43, 46) ? 0 : 1)), z: at.z + Math.cos(a) * far * go }, right.clone().multiplyScalar(c).addScaledVector(up, m), right.clone().multiplyScalar(-m).addScaledVector(up, c)); }, this.drop(s));
+      const s = this.bit(e, 23, 0.6), a = (i + 0.8 * Math.random()) / count * 6.283, far = r * (0.55 + 0.6 * Math.random()), high = 0.25 + 0.6 * Math.random(), own = g.big * l.size * (0.8 + 0.5 * Math.random()), beat = Math.random() * 6.283, last = life * (0.75 + 0.25 * Math.random());
+      this.add(last, (t, age) => { const go = 1 - (1 - t) ** 3, big = own * Math.min(1, age / 60) * (t > 0.7 ? (1 - t) / 0.3 : 1), spin = g.level ? 0 : beat + 9 * go * (i % 2 ? 1 : -1), c = Math.cos(spin) * big, m = Math.sin(spin) * big, { right, up } = this; s.lay({ x: at.x + Math.sin(a) * far * go, y: Math.max(0.1, at.y + high * go - (high + at.y - 0.1) * t * t * (is(e, 43, 46) ? 0 : 1)), z: at.z + Math.cos(a) * far * go }, right.clone().multiplyScalar(c).addScaledVector(up, m), right.clone().multiplyScalar(-m).addScaledVector(up, c)); });
     }
   }
   /** A smooth beam that grows from one to the other, stays while light flows along it, and lets go where it began. A thinner one twines around it. */
@@ -686,19 +688,18 @@ export class Effects {
   wisps(e: Element, who: () => Spot, r: number, count: number, life: number, { big = 1, curl = 1, out = false }: { big?: number; curl?: number; out?: boolean } = {}) {
     const g = growth(e), l = LOOK[e], from = Math.random() * 6.283;
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
-      s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); this.group.add(line.mesh);
+      const s = this.bit(e, 11.5, 0.35), line = this.tail(e), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
       const place = (t: number) => {
         const k = clamp(t), near = out ? 1 - (1 - k) ** 2.2 : 1 - k * k * (3 - 2 * k), here = who(), held = out ? 0 : k * k, R = 0.22 + (far - 0.22) * near + 0.1 * Math.sin(k * 9 + beat) * Math.sin(k * Math.PI), a = a0 + way * (out ? 0.6 * k : 1.7 * k * k);
         // It comes up where the ground was, and the nearer it gets the more it goes along with whoever it is for.
         return new THREE.Vector3(start.x + (here.x - start.x) * held + Math.sin(a) * R, out ? 0.7 + high * Math.sin(k * 2.6) - 0.6 * k * k : 0.1 + 0.65 * k + high * 0.6 * Math.sin(k * Math.PI) + 0.06 * Math.sin(k * 13 + beat), start.z + (here.z - start.z) * held + Math.cos(a) * R);
       };
       this.add(late + lasts, (_, age) => {
-        const t = (age - late) / lasts, { right, up } = this; s.mesh.visible = line.mesh.visible = t >= 0; if (t < 0) return;
+        const t = (age - late) / lasts, { right, up } = this; if (t < 0) return;
         const size = own * Math.min(1, t * 6, (1 - t) * 5) * (1 + 0.15 * Math.sin(age / 90 + beat)), p = place(t), w = 0.18 * Math.sin(age / 160 + beat), c = Math.cos(w) * size, n = Math.sin(w) * size;
         s.lay(p, right.clone().multiplyScalar(c).addScaledVector(up, n), right.clone().multiplyScalar(-n).addScaledVector(up, c));
-        line.show(v => place(t - 0.17 * (1 - v)), 0, 1, v => size * 0.42 * v, this.eye); this.field.glow(p, 0.3 * big);
-      }, () => { this.drop(s)(); this.group.remove(line.mesh); line.dispose(); });
+        line.show(v => place(t - 0.17 * (1 - v)), v => size * 0.42 * v, this.eye); this.field.glow(p, 0.3 * big);
+      });
     }
   }
   /** A beam that winds around somebody from the ground up. A loose one opens out at the top. */
@@ -735,8 +736,8 @@ export class Effects {
   lift(e: Element, who: () => Spot, count: number, life: number) {
     count = few(e, count);
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 21), a0 = i / count * 6.283 + Math.random(), late = i * 70, own = 0.15 * LOOK[e].size * (0.85 + 0.4 * Math.random()); s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.6 });
-      this.add(late + life, (_, age) => { const t = (age - late) / life; s.mesh.visible = t >= 0; if (t < 0) return; const { x, z } = who(), a = a0 + t * 2.4, R = 0.5 + 0.12 * Math.sin(t * 6), big = own * Math.min(1, t * 7) * (t > 0.7 ? (1 - t) / 0.3 : 1), w = growth(e)?.level ? 0.2 * Math.sin(t * 7) : a0 + Math.sin(t * 7 + a0) * 0.7, c = Math.cos(w) * big, n = Math.sin(w) * big; s.lay({ x: x + Math.sin(a) * R, y: 0.25 + 1.35 * t, z: z + Math.cos(a) * R }, this.right.multiplyScalar(c).addScaledVector(this.up, n), this.right.multiplyScalar(-n * 0.8).addScaledVector(this.up, c * 0.8)); }, this.drop(s));
+      const s = this.bit(e, 21, 0.6), a0 = i / count * 6.283 + Math.random(), late = i * 70, own = 0.15 * LOOK[e].size * (0.85 + 0.4 * Math.random());
+      this.add(late + life, (_, age) => { const t = (age - late) / life; if (t < 0) return; const { x, z } = who(), a = a0 + t * 2.4, R = 0.5 + 0.12 * Math.sin(t * 6), big = own * Math.min(1, t * 7) * (t > 0.7 ? (1 - t) / 0.3 : 1), w = growth(e)?.level ? 0.2 * Math.sin(t * 7) : a0 + Math.sin(t * 7 + a0) * 0.7, c = Math.cos(w) * big, n = Math.sin(w) * big; s.lay({ x: x + Math.sin(a) * R, y: 0.25 + 1.35 * t, z: z + Math.cos(a) * R }, this.right.multiplyScalar(c).addScaledVector(this.up, n), this.right.multiplyScalar(-n * 0.8).addScaledVector(this.up, c * 0.8)); });
     }
   }
   /** The shield is raised, takes a blow after `blow` milliseconds, and bursts outward from where it was struck. */
@@ -758,7 +759,7 @@ export class Effects {
     this.add(life, (q, age) => { const on = q * q * (3 - 2 * q), big = 0.16 * (0.5 + 0.5 * Math.min(1, q * 4)); s.show(path(on), this.right.multiplyScalar(big), this.up.multiplyScalar(big), { turn: age / 60 }); t0.show(path, Math.max(0, on - 0.4), on, t => 0.07 * clamp((t - on + 0.4) / 0.4), this.eye); }, () => { this.group.remove(s.mesh, t0.mesh); s.dispose(); t0.dispose(); });
   }
   /** Takes everything away and starts all over. */
-  clear() { for (const l of this.live) l.end(); this.live = []; this.field.clear(); this.slivers.clear(); this.grass.clear(); }
+  clear() { for (const l of this.live) l.end(); this.live = []; this.field.clear(); this.slivers.clear(); this.grass.clear(); this.many.begin(); }
   /** Without handing anything to the graphics card until `settle`, to get to a moment quickly. */
   hurry() { this.quick = true; }
   settle() { this.quick = false; }
@@ -766,7 +767,7 @@ export class Effects {
   redraw() { this.field.settle(); this.slivers.settle(this.element); this.grass.settle(this.right); }
   frame(ms: number) {
     const seconds = ms / 1000;
-    this.grass.clear();
+    this.grass.clear(); this.many.begin(); if (!this.live.length) this.many.tidy();
     for (const l of [...this.live]) {
       l.age += ms;
       if (l.age >= l.life || l.ends?.()) { l.end(); this.live.splice(this.live.indexOf(l), 1); continue; }
