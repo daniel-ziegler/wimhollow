@@ -14,15 +14,16 @@ export interface OreInfo {
   /** How wide the time for a good or perfect blow is. */ eases: number;
   /** How likely it is to hold something rare, next to a plain rock. */ hides: Record<Rarity, number>;
   /** How long it takes until it is back, in milliseconds. */ back: number;
+  /** A Treasure map shows it. */ prized?: true;
 }
 /** The harder the rock, the more blows it takes, the closer they have to be timed, and the less often something rare is in it. */
 export const ORES: Readonly<Record<Ore, OreInfo>> = {
   stone: { name: 'Rock', gives: { stone: 5 }, chipped: { stone: 3 }, level: 1, tough: 0.8, eases: 1.2, hides: { rare: 1, epic: 1 }, back: GROWS_BACK_MS },
-  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, level: 1, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS },
-  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, level: 1, tough: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000 },
+  amber: { name: 'Amber rock', gives: { amber: 2, stone: 3 }, chipped: { amber: 1, stone: 2 }, level: 1, tough: 1.25, eases: 0.95, hides: { rare: 0.75, epic: 0.6 }, back: GROWS_BACK_MS, prized: true },
+  dawnsilver: { name: 'Silver rock', gives: { dawnsilver: 2, stone: 3 }, chipped: { dawnsilver: 1, stone: 2 }, level: 1, tough: 2, eases: 0.7, hides: { rare: 0.6, epic: 0.35 }, back: 10 * 60_000, prized: true },
   // What these two give goes into pickaxes, axes, and the gems that strong patches take.
-  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, level: 3, tough: 2.2, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000 },
-  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, level: 4, tough: 2.6, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000 },
+  rose_quartz: { name: 'Rose quartz', gives: { rose_quartz: 2, stone: 3 }, chipped: { rose_quartz: 1, stone: 2 }, level: 3, tough: 2.2, eases: 0.7, hides: { rare: 0.6, epic: 0.5 }, back: 10 * 60_000, prized: true },
+  nightglass: { name: 'Nightglass', gives: { nightglass: 2, stone: 3 }, chipped: { nightglass: 1, stone: 2 }, level: 4, tough: 2.6, eases: 0.65, hides: { rare: 0.6, epic: 0.6 }, back: 12 * 60_000, prized: true },
 };
 export const isOre = (value: unknown): value is Ore => typeof value === 'string' && Object.hasOwn(ORES, value);
 
@@ -61,13 +62,12 @@ export type Quality = 'perfect' | 'good' | 'early' | 'late';
 export const isGood = (quality: Quality) => quality === 'perfect' || quality === 'good';
 /** streak: how many good blows came right before. */
 export const sweetFor = (streak: number) => Math.max(BLOW.least, BLOW.sweet * BLOW.quicker ** Math.min(streak, POWER.length));
-/** How far off a blow may be, in milliseconds. */
-export function timeFor(ore: Ore, pick: PickId) { const wide = ORES[ore].eases * PICKS[pick].steady; return { right: BLOW.right * wide, perfect: BLOW.perfect * wide }; }
+/** How far off a blow may be, in milliseconds. wider: how many times as wide the perfect part is for whoever strikes. */
+export function timeFor(ore: Ore, pick: PickId, wider = 1) { const wide = ORES[ore].eases * PICKS[pick].steady, right = BLOW.right * wide; return { right, perfect: Math.min(right, BLOW.perfect * wide * wider) }; }
 /** off: how many milliseconds after the best moment people let go, or less than 0 before it. */
-export function judge(off: number, ore: Ore, pick: PickId): Quality { const { right, perfect } = timeFor(ore, pick), far = Math.abs(off); return far <= perfect ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
-/** The share of a whole rock that a blow does. */
-export function workOf(off: number, streak: number, ore: Ore, pick: PickId): number {
-  const quality = judge(off, ore, pick);
+export function judge(off: number, ore: Ore, pick: PickId, wider = 1): Quality { const { right, perfect } = timeFor(ore, pick, wider), far = Math.abs(off); return far <= perfect ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
+/** The share of a whole rock that a blow does. quality: what it counts as, where that isn't only its timing. */
+export function workOf(off: number, streak: number, ore: Ore, pick: PickId, quality = judge(off, ore, pick)): number {
   const power = isGood(quality) ? GOOD * POWER[Math.min(streak, POWER.length - 1)]! * (quality === 'perfect' ? PERFECT : 1) : 1 + 0.5 * (off < 0 ? clamp(1 + off / sweetFor(streak)) : 1);
   return power / (PICKS[pick].blows * ORES[ore].tough) + 0.001;
 }

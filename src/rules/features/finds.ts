@@ -4,17 +4,19 @@ import type { Adventure } from '../adventure';
 import { HIDEAWAY, type HideawayLook } from '../hideaways';
 import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
-import type { ItemId } from '../items';
+import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
+import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
 import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
 import { findPage } from './cooking';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
+import { found, haulOf, luckOf, manyOfFind } from './found';
 import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
 import { inHollow, open, spread, type Spot } from './gathering-spots';
@@ -118,10 +120,13 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
 function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
-  for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * luckOf(adventure, player) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = {};
+  // Seeds are for the farm, so nobody's level changes how many there are.
+  for (const [item, count] of listItems(gives)) all[item] = isGathered(item) ? haulOf(adventure, player, { [item]: count }, 'plant', 'hideaway')[item] ?? 0 : count;
+  for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: manyOfFind(adventure, player) }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
+  found(adventure, player, 'hideaway', FIND_TEACHES.hideaway);
   gainXp(adventure, player, XP.gather, 'gather');
   adventure.news('bag', { got: lucky ?? (Object.keys(gives)[0] as ItemId) }, player);
 }

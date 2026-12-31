@@ -24,6 +24,7 @@
     "places": "node scripts/places.mjs",
     "ways": "node scripts/ways.mjs",
     "balance": "node scripts/balance/run.mjs",
+    "balance:professions": "node scripts/balance/run.mjs --professions",
     "balance:camps": "node scripts/balance/run.mjs --camps",
     "balance:farm": "node scripts/balance/run.mjs --farm",
     "balance:groups": "node scripts/balance/run.mjs --groups",
