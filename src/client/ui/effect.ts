@@ -15,7 +15,7 @@ import { ITEMS, WEAR, type ItemId, type WearSlot } from '../../rules/items';
 export type When = keyof typeof WHENS | { readonly nth: number; readonly of?: 'trigger' } | { readonly healed: number } | { readonly stacks: number } /** Which hits of a combo, from 1. */ | { readonly hits: readonly number[]; /** The last of them is the Finisher. */ readonly last?: true } /** The button was held for so many milliseconds. */ | { readonly held: number } /** No friend is within so many tiles. */ | { readonly alone: number; /** For so many milliseconds. */ readonly ms: number };
 export const WHENS = {
   hit: 'On Hit', finisher: 'Finisher', trigger: 'On Trigger', dash: 'On Dash', shift: 'On Shift', right: 'Right Click', kill: 'On Kill', hurt: 'When Hurt', heal: 'On Heal', fight: 'In Combat', right_next: 'Next Right Click', rush: 'On Kill during Rush', surge: 'On Surge', burning_kill: 'On Kill of a Burning enemy', dash_hit: 'Dash through an enemy', dash_end: 'End of the dash', use: 'On Use', harvest: 'On Harvest',
-  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', saved: 'When it saves someone', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night',
+  no_red: 'Without gear', over: 'Turned over', tap: 'Tapped', was_hit: 'When hit', nobody: 'No friend aimed at', stopped: 'When it stops a hit', saved: 'When it saves someone', perfect: 'Perfect blow', combo: 'During a Combo', shift_hit: 'On Hit during Rush', passes: 'When an arrow passes a friend', low: 'Below half health', night: 'At night', again: 'Pressed again', marked: 'Next hit on a marked enemy',
 } as const;
 /** Which piece a patch does something to: what its yellow arrows point at, or what lies at its red or green arrow. No line says so in words, because the arrow in front of it has that color. */
 export type At = 'front' | 'either' | 'back' | 'starts';
@@ -70,7 +70,7 @@ export type Does =
   | { readonly k: 'heal'; readonly much?: number; readonly part?: number; /** Of what the line before says. */ readonly of?: 'that' }
   /** Whom a click is for. */ | { readonly k: 'target'; readonly at: Target }
   | { readonly k: 'stun' } | { readonly k: 'taunt' } | { readonly k: 'slow'; readonly part: number }
-  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number; /** Out behind the enemy that you aim at, and nothing can hurt you on the way. */ readonly behind?: true; /** Away from where you aim. */ readonly back?: true }
+  | { readonly k: 'push' | 'pull' } | /** much: what the fall does to them. */ { readonly k: 'toss'; readonly much: number } | { readonly k: 'move'; readonly far: number; /** Out behind the enemy that you aim at, and nothing can hurt you on the way. */ readonly behind?: true; /** Away from where you aim. */ readonly back?: true; /** To what you sent out. */ readonly after?: true } | /** The next hit on it does more, see `marked` in WHENS. */ { readonly k: 'mark' }
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'simmers' | 'runs'; /** How much more it comes to. */ readonly part: number; readonly ms: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
@@ -163,7 +163,8 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'hooks': return `hooks ${who} and swings it once around you`;
     case 'fetches': return `pulls ${who} back to you`;
     case 'pull': return `pulls ${who} together in front of you`;
-    case 'move': return does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
+    case 'mark': return `marks ${who}`;
+    case 'move': return does.after ? 'dashes to it, also while it still flies' : does.back ? `moves you ${tiles(round(does.far))} back` : does.behind ? `moves you behind the enemy you aim at, up to ${tiles(round(does.far))} away. Nothing can hurt you on the way` : `moves you up to ${tiles(round(does.far))} ahead`;
     case 'triggers': return `triggers ${does.at === 'each' ? 'each' : 'the'} patch it points at`;
     case 'uses': return 'triggers every patch that this gear triggers';
     case 'again': return `works twice, the second time with ${pct(does.part)} strength`;
@@ -267,7 +268,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
 /** The few words for one thing in the short version of a tooltip (brief.ts), where whom and how far are left out. Null: it isn't said there. What has none is said as always. */
 export const SHORT: { readonly [K in Does['k']]?: null | ((e: Effect) => string) } = {
   target: null, area: null, no_special: null, grudge: null, back: null, away: null, fewer: null, refresh: null, max: null, use: null, elements: null, seeks: null, carries: null,
-  move: ({ does }) => (does.k === 'move' && does.behind ? 'moves you behind the enemy' : does.k === 'move' && does.back ? 'moves you back' : 'moves you ahead'), stun: () => 'Stuns', push: () => 'pushes them away', pull: () => 'pulls enemies together', harder: ({ does }) => (does.k === 'harder' ? `${signed(does.by)} damage per enemy it has gone through` : ''), lines_up: () => 'pulls enemies into one line', fetches: () => 'pulls them back to you', toss: () => 'throws them behind you',
+  move: ({ does }) => (does.k === 'move' && does.after ? 'dashes to it' : does.k === 'move' && does.behind ? 'moves you behind the enemy' : does.k === 'move' && does.back ? 'moves you back' : 'moves you ahead'), stun: () => 'Stuns', push: () => 'pushes them away', pull: () => 'pulls enemies together', harder: ({ does }) => (does.k === 'harder' ? `${signed(does.by)} damage per enemy it has gone through` : ''), lines_up: () => 'pulls enemies into one line', fetches: () => 'pulls them back to you', toss: () => 'throws them behind you',
   spins: () => 'spins', heal: ({ does, to }) => `heals ${to === undefined ? 'you' : WHOS[to as keyof typeof WHOS] ?? ''}${does.k === 'heal' && does.much !== undefined ? ` for ${n(round(does.much))}` : ''}`, negates: () => 'blocks the next hit', gain: ({ does, when }) => (does.k === 'gain' ? `${n(round(does.much))} Energy${when === 'hit' ? ' per hit' : ''}` : ''),
 };
 /** "Hit 2 to 4", or "Hit 1, Finisher", as the strip above calls them. */

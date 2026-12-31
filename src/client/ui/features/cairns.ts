@@ -76,7 +76,7 @@ export const cairns: StartScreen = app => {
     if (!finger) {
       if (e.pointerType !== 'mouse' || !stacking.ready || stacking.demo) return;
       stacking.hover = !stacking.held && e.target === canvas ? under(on(e)) : null;
-      canvas.style.cursor = stacking.hover || stacking.held ? 'grab' : '';
+      canvas.style.cursor = stacking.hover || stacking.held ? 'var(--cursor-grab, grab)' : '';
       return;
     }
     if (e.pointerId !== finger.id) return;
@@ -92,7 +92,7 @@ export const cairns: StartScreen = app => {
     if (!stacking.held) return;
     const at = on(e);
     stacking.drag = { across: at.across - finger.from.across, up: at.up - finger.from.up };
-    canvas.style.cursor = 'grabbing';
+    canvas.style.cursor = 'var(--cursor-grabbing, grabbing)';
   }, true);
   const drop = (e: PointerEvent) => {
     if (!finger || e.pointerId !== finger.id) return;

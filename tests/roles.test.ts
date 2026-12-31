@@ -24,6 +24,7 @@ import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rule
 import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
+import { isMarked } from '../src/rules/features/nightglass-shield';
 import { setRose } from '../src/rules/features/rose';
 import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
 import { PATCH_STEPS } from '../src/rules/patch-order';
@@ -886,5 +887,27 @@ describe('changing gear in a fight', () => {
     expect(swings().length).toBe(1);
     run(WEAPONS.greatsword.moves[0].time); m.punch(ada, 0);
     expect(swings().at(-1)).toMatchObject({ weapon: 'thorn_sword', move: 0 });
+  });
+});
+
+describe('the ghost of the Nightglass Shield', () => {
+  const thrown = (map = OPEN) => { const m = meadow(map), ada = m.join('Ada', X, Z, 'nightglass_shield'); m.run(200); const press = (x: number, z: number, again?: true) => { m.ask(ada, 'abilities', { press: 'offhand', dir: Math.atan2(x - ada.x, z - ada.z), x, z, ...(again && { again }) }); }; return { m, ada, press }; };
+  const dashed = (m: ReturnType<typeof meadow>) => m.news('nightglassShield').filter(n => n.t === 'dashes').length;
+  it('lets nobody dash without one, twice to the same one, or to a place where it is not', () => {
+    const { m, ada, press } = thrown();
+    press(X, Z + 6, true); expect(dashed(m)).toBe(0);
+    press(X, Z + 6); m.run(700);
+    press(X + 7, Z - 5, true); expect(dashed(m)).toBe(0);
+    press(X, Z + 6, true); press(X, Z + 6, true); m.run(300); expect(dashed(m)).toBe(1);
+    press(X, Z + 6, true); m.run(300); expect(dashed(m)).toBe(1);
+    expect(ada.z).toBeLessThan(Z + 7);
+  });
+  it('marks whoever it goes through, and the next hit uses the mark up', () => {
+    const { m, ada, press } = thrown(), foe = m.imp(X, Z + 3);
+    press(X, Z + 6); m.run(700); const after = foe.hp;
+    expect(after).toBeLessThan(1000);
+    expect(isMarked(m.adventure, ada, foe)).toBe(true);
+    ada.z = Z + 2; m.punch(ada, 0); m.run(500);
+    expect(foe.hp).toBeLessThan(after); expect(isMarked(m.adventure, ada, foe)).toBe(false);
   });
 });
