@@ -116,9 +116,11 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
-const HIGHER = 0.2, LOWER = 0.23;
+const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
+/** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
+const lowerOn = (item: string | null) => (item === 'nightglass_halberd' ? WIDER : LOWER);
 /** The Silver Staff is held around its middle. */
 const MIDDLE = 0.45, APART = 0.36;
 /** The Silver Spear slides through the hand in front, which holds it somewhere between these two places up the shaft from the other hand, in tiles. It stays near `front`: ahead of the belly, in the figure's own units, whichever way the body has turned, and up to `across` further over when the shaft points to the other side. */
@@ -335,7 +337,7 @@ const LIES: Partial<Record<ItemId, Lies>> = {
   nightglass_daggers: slung([-10.5, 9.5, -8.6], [0.93, 0.36, 0]),
   acorn_maul: slung([-14, 27, -11.4], SWORD), bellringer: slung([-14, 27, -12.6], SWORD), bloom_staff: slung([-14, 27, -7.7], SWORD), cloud_staff: slung([-14, 27, -8.2], SWORD),
   // Longer ones lie flatter, so that their point stays off the ground.
-  greatsword: slung([-20, 27, -10.7], BIG, -0.25), frostfang: slung([-20, 27, -9.3], BIG, -0.25),
+  greatsword: slung([-20, 27, -10.7], BIG, -0.25), frostfang: slung([-20, 27, -9.3], BIG, -0.25), nightglass_halberd: slung([-20, 27, -9.3], BIG, -0.25),
   // Held at the middle. The Silver Staff and Ram's bow are longer than people are high.
   edelweiss_spear: slanted([3, 17, -9.1], 0, 0, -0.65), storm_staff: slanted([10, 24, -8.8], 0, 0, -1.1),
   // Bows are flat against the back, their upper end over the shoulder of the hand that takes them, and the string toward the neck.
@@ -1085,7 +1087,7 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && holds > 0) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : lowerOn(thing.item)) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && holds > 0) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).setX(SLIDES.front.x + SLIDES.across * smooth(yaw / 0.8)).applyQuaternion(fold.copy(up.quaternion).invert());

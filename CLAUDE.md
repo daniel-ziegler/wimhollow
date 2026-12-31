@@ -219,6 +219,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The right click of both shields, which throws them, and the Silver Shield's pull (`/?test=shield-fetch`), only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |
 | Newer weapons, only in the world `gear`: the bow, the Wooden Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `storm-staff.ts`, `spear.ts`, `twirl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
+| The Nightglass Halberd, an endgame weapon that gathers enemies, only in worlds with gear (`/?test=halberd`) | `halberd.ts`, `gather.ts` | `halberd.ts`, its shape in `client/view/gear/halberd.ts` | |
 | The Silver Throwing Knives, an off-hand for doing damage, only in the world `gear` | `offhands.ts` | `offhands.ts`, shape in `client/view/gear/offhands.ts` | the count on the slot in `abilities.ts` |
 | Fire, lightning and life on weapons and pendants, only in the world `gear` | `elements.ts` | `elements.ts`, the effects in `client/pack/` | |
 | The first trail, only in the world `wide`. Until the Seamantis everyone has their own recipes, puzzles and goals | `guide.ts`, `guide-steps.ts`, `own-puzzles.ts` | | `goals.ts` |

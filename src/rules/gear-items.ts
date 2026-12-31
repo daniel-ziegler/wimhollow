@@ -74,6 +74,7 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
+  nightglass_halberd: { name: 'Nightglass Halberd', group: 'weapons', wear: 'weapon', both: true },
   nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
@@ -356,6 +357,7 @@ export const GEAR_RECIPES = {
   axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
   // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
+  nightglass_halberd: { makes: 'nightglass_halberd', needs: { nightglass: 8, ember_wood: 3 } },
   nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },
   // The gems that strong patches take, for sure and not only by luck.
   sunstone: { makes: 'sunstone', needs: { rose_quartz: 4, amber: 4 } },
