@@ -86,11 +86,11 @@ const reviewed = (game: Game): MapPlace[] => {
 };
 /** The waystones, those that you have bought or those that you haven't. */
 const stones = (game: Game, yours: boolean): MapPlace[] => {
-  const { bought } = waystonesOf(game);
+  const { bought, lit } = waystonesOf(game);
   return [...game.land.ofKind('waystone')].flatMap(({ x, z, state: { stone } }): MapPlace[] => {
     if (!isWaystoneId(stone) || bought.has(stone) !== yours) return [];
     const name = `Waystone: ${waystoneOf(stone).name}`;
-    return [yours ? { x, z, icon: 'waystone', name, line: 'Click to go there.', go: stone, unseen: true } : { x, z, icon: 'waystone_off', name, line: `You wake up here if you fall nearby. ${waystoneOf(stone).free ? 'Once you have been here, you can come back from anywhere.' : 'Ondalo sells the way here.'}` }];
+    return [yours ? { x, z, icon: 'waystone', name, line: 'Click to go there.', go: stone, unseen: true } : { x, z, icon: 'waystone_off', name, line: `You wake up here if you fall nearby. ${waystoneOf(stone).free ? 'Once you have been here, you can come back from anywhere.' : `${lit.has(stone) ? '' : 'Walk up to it once, then '}Ondalo sells the way here.`}` }];
   });
 };
 /** Each gives the places of one kind, as they are now. It is asked 10 times a second, so keep it quick. Where two icons would lie on top of each other, only the one that comes first here shows. */
