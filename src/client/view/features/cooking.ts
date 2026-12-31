@@ -8,14 +8,13 @@ import type { Thing } from '../../../rules/things';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
 import { ITEM_SHAPES } from '../items';
-import { some } from '../flames';
-import { Field } from '../../pack/field';
 import { kitchen, OVEN, PAN } from '../kitchen';
 import type { CookingNews } from '../../../rules/features/cooking';
 import type { GhostNews } from '../../../rules/features/ghost-cook';
 import { ghost, ghostArm, hat } from '../slicing/shapes';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
+import { underPot, WorldFires, type WorldFire } from '../world-fires';
 import { COLORS } from '../palette';
 import { bare, boulder, join, part, put } from '../shapes';
 import { board, hoop, petal, soft, times, TONES, tube, turned, veined, type Three, type Tones } from '../soft';
@@ -23,12 +22,8 @@ import type { FeatureView, Scene } from './scene';
 
 const { golds, stones, plums } = COLORS, TAU = Math.PI * 2;
 const BAR = 1.3, SIDE = 0.68;
-/** Where flames come up: which way, how far out and how big. */
-const TONGUES = [[0.73, 0.24, 0.54], [0, 0, 0.54], [2.1, 0.22, 0.62], [3.1, 0.12, 0.54], [4.3, 0.12, 0.54], [5.6, 0.22, 0.62]] as const, PUFFS = 80;
-/** A few flames that lick up in front of the pot, by turns. */
-const LICKS = [[-0.4, 0.25, 0.5], [0.7, 0.2, 0.56], [1.85, 0.25, 0.5]] as const;
-/** Toward the camera, which looks from 40 degrees up. Moving a flame along that way changes nothing in the picture but what it is behind: the living fire is drawn half a tile closer than it is, so BEHIND puts it back to where it is, and BEFORE leaves it in front of the pot. */
-const AWAY = { x: 0.5125, y: 0.643, z: 0.569 }, BEHIND = 0.53, BEFORE = 0.1;
+/** Toward the camera, which looks from 40 degrees up. */
+const AWAY = { x: 0.5125, y: 0.643, z: 0.569 };
 /** The dish that comes out is this much closer to the camera than the pot, so that it is in front of whoever cooks and never cuts into them. */
 const CLEAR = 1.7;
 /** In the pot's own measure, from the bar down: its rim and the soup. */
@@ -139,32 +134,10 @@ function live(game: Game): Scene {
     if (mine && now - mine.at > COOK_MS / mine.quick + 100 && !mix) { cooking.delete(fire.id); mine = null; }
     return mine;
   }
-  /** The outline of the upper part of each pot, unseen and nearer to the camera, so that no flame is ever drawn over its rim or what is in it. Only the flames in front lick at its lower part. It is drawn after everything solid and before the flames. */
-  const screens: THREE.Mesh[] = [], pots: THREE.Matrix4[] = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
-  const outline = new THREE.LatheGeometry([...SIDES.slice(4).map(([r, y]) => new THREE.Vector2(r * 0.98, y)), new THREE.Vector2(0.3, RIM + 0.015), new THREE.Vector2(0, RIM + 0.015)], 34);
-  function screenPots() {
-    while (screens.length < pots.length) { const mesh = new THREE.Mesh(outline, unseen); mesh.matrixAutoUpdate = false; mesh.renderOrder = 9; screens.push(mesh); group.add(mesh); }
-    screens.forEach((mesh, i) => { mesh.visible = i < pots.length; if (pots[i]) mesh.matrix.makeTranslation(AWAY.x * 0.6, AWAY.y * 0.6, AWAY.z * 0.6).multiply(pots[i]!); });
-  }
-  /** The game's own living fire: under and behind the pot, and in front of it. One pair for each height that fires stand at. */
-  const fields = new Map<string, Field>();
-  const fieldAt = (y: number, back: number) => {
-    const key = `${y} ${back}`; let field = fields.get(key);
-    if (!field) { fields.set(key, field = new Field()); field.mesh.position.y = y - AWAY.y * back; if (back === BEFORE) field.mesh.renderOrder = 10.1; group.add(field.mesh); }
-    return field;
-  };
-  let seconds = 0;
+  const flames = new WorldFires(), burning: WorldFire[] = [];
+  group.add(flames.mesh);
   /** The step that each station had when it was last drawn, and when it grew. */
   const grew = new Map<number, { step: number; at: number }>();
-  function burn(x: number, y: number, z: number, s: number, hot: number) {
-    const light = (back: number, a: number, far: number, size: number, high: number, up: number, life: number) => {
-      const field = fieldAt(y, back), from = { x: x - AWAY.x * back + Math.sin(a) * far, y: high, z: z - AWAY.z * back + Math.cos(a) * far };
-      for (let n = some(PUFFS * seconds); n > 0; n--) field.jet(from, 0, up, 0, size, life);
-    };
-    for (const [a, far, size] of TONGUES) light(BEHIND, a, far, size * (1 + 0.12 * hot), 0.2, 0.35, size * (1.1 + 0.2 * hot));
-    LICKS.forEach(([a, far, size], i) => { const on = Math.sin(s * 2.3 + i * 2.1); if (on > -0.2) light(BEFORE, a, far, size * (0.85 + 0.2 * on), 0.3, 0.6, 0.38 + 0.14 * on + 0.05 * hot); });
-    fieldAt(y, BEHIND).glow({ x, y: 0.25, z }, 0.22 + 0.1 * hot);
-  }
   function draw(fire: Thing, now: number) {
     const k = kit!, { x, z } = fire, y = heightAt(x, z), s = now / 1000 + fire.id * 1.7, job = cooks(fire, now), ms = job ? (now - job.at) * job.quick : -1;
     const step = stepOf(fire), how: How = job?.how ?? 'pot', inPan = how === 'pan', inOven = how === 'oven';
@@ -175,7 +148,7 @@ function live(game: Game): Scene {
     const swing = 0.022 * Math.sin(s * 1.3) + kick + hot * 0.025 * Math.sin(s * 9), squash = 1 + hot * 0.025 * Math.sin(s * 17);
     const hang = at(x, y + BAR, z, 1, [0, TURN, 0]).multiply(M.makeRotationZ(swing)).multiply(at(0, 0, 0, [1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash)]));
     const inPot = (place: THREE.Matrix4) => hang.clone().multiply(place);
-    add(k.pot, hang); pots.push(hang);
+    add(k.pot, hang);
     // What is in it: water, and a swirl of every color that went in.
     const colors: (Ingredient | 'water')[] = landed.length && !(isOut && out > 0.25) ? landed : ['water'], [first] = colors;
     add(k.soup[first!], inPot(at(0, SOUP, 0, [0.243, 1, 0.243])));
@@ -192,10 +165,12 @@ function live(game: Game): Scene {
       const t = (s * (0.32 + hot * 0.25) + i * 0.29) % 1, a = i * 2.1;
       add(k.steam, at(x + Math.sin(a) * 0.1 + 0.07 * Math.sin(t * 5 + i), y + BAR + SOUP + 0.12 + t * (0.62 + hot * 0.25), z + Math.cos(a) * 0.1, (0.04 + 0.024 * hot) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4)));
     }
-    burn(x, y, z, s, hot);
+    burning.push(...underPot(x, y + 0.2, z, 0.5 * (1 + 0.14 * hot), 0.3, 1.4, 0.7));
     if (step >= 2) {
       const to = beside(fire, PAN.x, PAN.z), fries = inPan ? busy : 0;
-      if (step === 2) for (let i = 0; i < 4; i++) { const field = fieldAt(y, BEHIND), a = i * 1.57 + 0.4; for (let n = some(PUFFS * 0.6 * seconds); n > 0; n--) field.jet({ x: to.x - AWAY.x * BEHIND + Math.sin(a) * 0.2, y: 0.12, z: to.z - AWAY.z * BEHIND + Math.cos(a) * 0.2 }, 0, 0.2, 0, 0.26, 0.3); }
+      if (step === 2) burning.push(...underPot(to.x, y + 0.14, to.z, 0.3, 0.26, 0.9, 0.6));
+      else { const mouth = beside(fire, PAN.x, PAN.z + 0.4); burning.push({ x: mouth.x, y: y + 0.05, z: mouth.z, size: 0.21 * (1 + 0.15 * fries), tall: 1.15 }); }
+      if (step >= 4) { const mouth = beside(fire, OVEN.x, OVEN.mouth); burning.push({ x: mouth.x, y: y + OVEN.y + 0.06, z: mouth.z, size: 0.25 * (1 + (inOven ? 0.2 * busy : 0)), tall: 1.35 }); }
       // It sizzles.
       for (let i = 0; i < 3 + Math.round(fries * 5); i++) { const t = (s * (0.42 + 0.3 * fries) + i * 0.33) % 1, a = i * 2.4; add(k.steam, at(to.x + Math.sin(a) * 0.14, y + PAN.y[step]! + 0.26 + t * (0.42 + 0.2 * fries), to.z + Math.cos(a) * 0.14, (0.034 + 0.02 * fries) * Math.sin(Math.PI * t) ** 0.7)); }
       // What fries shakes a little, and is flipped once: high and all the way round when its cook does it at the right moment, and a little by itself when nobody does.
@@ -265,17 +240,15 @@ function live(game: Game): Scene {
     group, grounded: true,
     welcome() { cooking.clear(); grew.clear(); },
     news(news) { const now = news as CookingNews; if ('ladle' in now) hasLadle = now.ladle; },
-    frame(now, elapsed, near) {
+    frame(now, _elapsed, near) {
       const fires = [...game.land.ofKind('cooking_fire')].filter(t => (!near || near(t.x, t.z, 2.5)));
       if (!fires.length && !drawn) return;
       drawn = fires.length > 0;
       kit ??= build();
       for (const places of batches.values()) places.length = 0;
-      pots.length = 0;
-      seconds = Math.min(0.05, elapsed / 1000);
+      burning.length = 0;
       for (const fire of fires) { draw(fire, now); if (fire.state.ghost) drawGhost(fire, now); }
-      screenPots();
-      for (const field of fields.values()) { field.mesh.visible = drawn; field.update(seconds); field.settle(); }
+      flames.place(burning, now);
       for (const [batch, places] of batches) batch.place(places);
       // They fly closer to the camera than they seem, so their shadows would lie beside the fire.
       for (const mine of items.values()) for (const { group } of mine) for (const mesh of group.children) mesh.castShadow = false;
