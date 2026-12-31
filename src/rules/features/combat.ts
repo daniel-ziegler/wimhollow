@@ -82,7 +82,7 @@ export const WEAPONS = {
     { time: 460, contact: 135, damage: 2, stagger: 1, push: 2, pull: 0.15 },
   ] },
   /** Players see it as the Wooden Sword. */
-  thorn_sword: { reach: 1.35, arc: 1.75, most: 8, hearts: 1, from: 3.9, pause: 600, moves: [
+  thorn_sword: { reach: 1.42, arc: 1.75, most: 8, hearts: 1, from: 3.9, pause: 600, moves: [
     { time: 330, contact: 145, damage: 6, stagger: 5, push: 1.6, pull: 0.15 },
     { time: 345, contact: 168, damage: 6, stagger: 5, push: 1.7, pull: 0.15 },
     { time: 860, contact: 400, damage: 16, stagger: 24, push: 5.25, pull: 0.3, reach: 1.69, charges: true },
@@ -96,7 +96,7 @@ export const WEAPONS = {
   ], special: { time: 920, contact: 345, damage: 10, stagger: 24, push: 0, pull: 0, reach: 2.6, arc: 1.15, charges: true } },
   /** Its beam is in healing.ts, with the damage of each pulse. The damage here is for the whole beam. */
   bloom_staff: { reach: 7, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.2, moves: [{ time: 1800, contact: 450, damage: 33, stagger: 1, push: 0, pull: 0, charges: true }], special: { time: 460, contact: 40, damage: 10, stagger: 14, push: 6, pull: 0, reach: 3, charges: true } },
-  harvest_sickle: { reach: 1.54, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
+  harvest_sickle: { reach: 1.72, arc: 1.75, most: 8, hearts: 0, from: 4.2, moves: [
     // A slash, two quick ones, and a short breath before two turns, which both hit all around.
     { time: 330, contact: 180, damage: 6, stagger: 5, push: 1.4, pull: 0.12 },
     { time: 285, contact: 145, damage: 5, stagger: 4, push: 0.8, pull: 0.1 },
@@ -119,7 +119,7 @@ export const WEAPONS = {
   ], special: { time: 860, contact: 330, damage: 12, stagger: 14, push: 0, pull: 0, ahead: 2.6, charges: true, afar: true } },
   // The second tier. Each is held like an older one, and has a combo and tricks of its own, see tiers.ts.
   /** A stab, three quick cuts, and a deep stab that sends a feather of light ahead. */
-  moonsliver: { reach: 1.4, arc: 1.75, most: 8, hearts: 1, from: 4, pause: 760, moves: [
+  moonsliver: { reach: 1.56, arc: 1.75, most: 8, hearts: 1, from: 4, pause: 760, moves: [
     { time: 495, contact: 190, damage: 13.5, stagger: 11, push: 2.4, pull: 0.3, reach: 2, line: 0.4 },
     { time: 350, contact: 178, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
     { time: 350, contact: 184, damage: 7.5, stagger: 5, push: 1, pull: 0.1 },
@@ -134,7 +134,7 @@ export const WEAPONS = {
     { time: 1060, contact: 480, damage: 33, stagger: 31, push: 6, pull: 0.5, reach: 3, line: 0.95, charges: true },
   ], special: { time: 2640, contact: 260, damage: 10, stagger: 10, push: 0.5, pull: 0, reach: 2.4, arc: Math.PI, charges: true, steady: true } },
   /** They drag it around from one side and then from the other, and bring it down far ahead. */
-  bellringer: { reach: 2.1, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
+  bellringer: { reach: 2.35, arc: 2.1, most: 12, hearts: 0, from: 5.2, moves: [
     { time: 1040, contact: 580, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1040, contact: 585, damage: 25, stagger: 18, push: 4.5, pull: 0.45, charges: true },
     { time: 1600, contact: 880, damage: 57, stagger: 40, push: 4, pull: 0.6, reach: 1.9, ahead: 1.5, charges: true },
@@ -218,11 +218,11 @@ export const WEAPONS = {
     { time: 420, contact: 90, damage: 5, stagger: 10, push: 1.5, pull: 0, reach: 1.3, line: 0.9, behind: 0.6, steps: true, charges: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
-  storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
+  storm_staff: { reach: 2.55, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
     { time: 340, contact: 200, damage: 8, stagger: 7, push: 1.4, pull: 0.35, charges: true },
     { time: 300, contact: 225, damage: 10, stagger: 9, push: 1.2, pull: 0.18, arc: Math.PI, charges: true },
-    { time: 520, contact: 420, damage: 10, stagger: 10, push: 1.6, pull: 0.35, reach: 2.5, arc: Math.PI, charges: true },
+    { time: 520, contact: 420, damage: 10, stagger: 10, push: 1.6, pull: 0.35, reach: 2.6, arc: Math.PI, charges: true },
     { time: 680, contact: 310, damage: 17, stagger: 22, push: 6, pull: 0.5, reach: 2.8, arc: Math.PI, charges: true },
   ], special: { time: 520, contact: 95, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
