@@ -725,14 +725,16 @@ export const drawnMove = ({ move, turned }: { move: number; turned?: boolean | u
 const mirrorBody = ([twist, lean, drop, stride, ...rest]: Stance): Stance => [-twist, lean, drop, -stride, ...rest] as unknown as Stance;
 /** Both hands hold it, and the left shoulder is where the right one would be, so the arms go to the other side of a line between the two. */
 const mirrorBlade = (b: Blade): Blade => ({ ...b, yaw: -b.yaw, roll: -b.roll, ...(b.hands && { hands: { ...b.hands, yaw: Math.max(-1.1, Math.min(1.75, 1 - b.hands.yaw)) } }) });
-/** Which way a blade points, from -π to π. One that ends almost straight behind them can be a little past that, so there the hands say on which side it is. */
-const sideOf = ({ yaw, hands }: Blade) => { const at = wrap(yaw); return Math.abs(at) > 2.3 && hands ? Math.abs(at) * Math.sign(wrap(hands.yaw) - 0.5) : at; };
+/** Which way a blade points, from -π to π. One that ends almost straight behind them can be a little past that, so there the hands say on which side it is, or the way that it came. */
+const sideOf = ({ yaw, hands }: Blade) => { const at = wrap(yaw); return Math.abs(at) <= 2.75 ? at : hands ? Math.abs(at) * Math.sign(wrap(hands.yaw) - 0.5) : Math.abs(yaw) < 4.2 ? yaw : at; };
 const three = <T, U>([a, b, c]: readonly [T, T, T], f: (of: T) => U): readonly [U, U, U] => [f(a), f(b), f(c)];
 const mirrorCut = (cut: Cut): Cut => { const blade = three(cut.blade, mirrorBlade); return { ...cut, body: three(cut.body, mirrorBody), blade, ...(cut.path && { path: curling(blade[0], blade[1]) }), ...(cut.spin && { spin: -cut.spin }) }; };
 /** A cut that goes where another one does, but at its own time and with its own weight. The way from the left and the way from the right are both there already for a hand that holds a sword. */
 const asCut = (cut: Cut, way: Cut): Cut => ({ ...cut, body: way.body, blade: way.blade, ...(way.acts && { acts: way.acts }) });
 /** The same turn of the whole body the other way around. The sword arm stays the right one. */
 const spinsBack = (cut: Cut, start: Blade): Cut => ({ ...cut, body: three(cut.body, body => (body === READY ? READY : mirrorBody(body))), blade: [start, { ...cut.blade[1], yaw: -cut.blade[1].yaw }, cut.blade[2] === READY_BLADE ? READY_BLADE : { ...cut.blade[2], yaw: -cut.blade[2].yaw }], spin: -(cut.spin ?? 0) });
+/** One that begins in the middle of a turn. */
+const spinsAgain = (cut: Cut): Cut => spinsBack(cut, { ...cut.blade[0], yaw: -cut.blade[0].yaw });
 /** How each combo looks from the other side. Blows from above and stabs from far back keep their own way, because the weapon gets there from anywhere. */
 const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly Cut[] } = {
   thorn_sword: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
@@ -742,9 +744,11 @@ const OTHERS: { readonly [W in WeaponName]?: (cuts: readonly Cut[]) => readonly 
   harvest_sickle: ([a, b, c, d, e, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, b!), spinsBack(d!, { ...d!.blade[0], yaw: -d!.blade[0].yaw, hands: { yaw: -d!.blade[0].yaw, elev: d!.blade[0].elev } }), spinsBack(e!, { ...e!.blade[0], yaw: -e!.blade[0].yaw }), ...rest],
   frostfang: ([a, b, c, ...rest]) => [mirrorCut(a!), mirrorCut(b!), mirrorCut(c!), ...rest],
   bellringer: ([a, b, ...rest]) => [asCut(a!, b!), asCut(b!, a!), ...rest],
+  silver_shield: ([a, b, c, d, first, second, third, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(c!, d!), asCut(d!, c!), spinsBack(first!, b!.blade[0]), spinsAgain(second!), spinsAgain(third!), ...rest],
+  nightglass_shield: ([a, b, bash, spin, ...rest]) => [asCut(a!, b!), asCut(b!, a!), asCut(bash!, SHOVES[1]), spinsBack(spin!, b!.blade[0]), ...rest],
 };
 /** Whose round ends on the side across from where it began, so that the next one comes back from there. */
-const CROSSES: ReadonlySet<WeaponName> = new Set(['greatsword']);
+const CROSSES: ReadonlySet<WeaponName> = new Set(['greatsword', 'silver_shield', 'nightglass_shield']);
 const turnedCuts = new WeakMap<readonly Cut[], { here: readonly Cut[]; there: readonly Cut[] }>();
 function sidesOf(weapon: WeaponName, cuts: readonly Cut[]) {
   let both = turnedCuts.get(cuts);
