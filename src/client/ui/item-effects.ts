@@ -3,7 +3,7 @@
 import { THREAD } from '../../rules/golden-thread';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { WARD } from '../../rules/features/lantern';
-import { CRACKS, PLUNGE } from '../../rules/features/nightglass-shield';
+import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { vanishes, VANISH } from '../../rules/features/daggers';
 import { AXE_IDS, AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
@@ -106,7 +106,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
   })();
   // More elements than anything else takes, and stronger ones.
   const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
-  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...(weapon.moves[0]!.back ? [{ does: { k: 'behind', by: weapon.moves[0]!.back - 1 } } satisfies Effect] : []), ...more];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
@@ -158,14 +158,14 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
-    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees, behind: true } }, vanishes().length === 1 ? { does: hit, to: 'line' } : { does: { k: 'blows', each: vanishes().map(m => moveIn(item, m).damage * power) }, to: 'all', within: reach }];
+    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees, behind: true } }, { does: { k: 'blows', each: vanishes().map(m => moveIn(item, m).damage * power) }, to: 'all', within: reach }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: damage(special!.damage * SLAM.part * power), to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
-    case 'nightglass_shield': return [{ does: { k: 'move', far: PLUNGE.far } }, { does: hit, to: 'all', within: reach }, { does: { k: 'grudge', much: PLUNGE.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
+    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
     case 'willow_bow': return [{ does: { k: 'arrows', many: BOW.fan.length }, times: volleys().length }, { does: hit, to: 'first', within: WEAPONS[item].reach * bigger }, { does: { k: 'fewer', part: BOW.again } }];
     case 'emberwood_crossbow': return [{ does: { k: 'move', far: HOP.far, back: true } }, { does: { k: 'arrows', many: HOP.fan.length } }, { does: hit, to: 'first', within: reach }, { does: { k: 'fewer', part: HOP.again } }];
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];

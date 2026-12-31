@@ -59,16 +59,15 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [[KEY.map], 'Map'],
   [[KEY.home], 'Go home, with the Homeward Button'],
   [[KEY.mount], 'Blow the Spirit Whistle to call your mount, or get off it'],
-  [['C'], 'Short or whole tooltip, while one shows'],
-  [['Ctrl'], 'Hold it to explain words'],
+  [['Ctrl'], 'Hold it for all of a tooltip'],
   [['Esc'], 'Close, or this menu'],
 ];
-/** Escape leaves full screen in a browser, before the game hears of it. Some let the game have the key: there you hold it to leave. */
+/** Escape leaves full screen in a browser, before the game hears of it. Some let the game have the key: there you hold it to leave. They also leave it W, so that Control and W together don't close the game. */
 async function fullScreen(on: boolean) {
   try {
     if (!on) { await document.exitFullscreen(); return; }
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape']);
+    await (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape', 'KeyW']);
   } catch { /* the browser said no */ }
 }
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';

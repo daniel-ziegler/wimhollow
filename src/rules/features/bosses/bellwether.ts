@@ -354,7 +354,7 @@ export class Bellwether extends Boss {
   }
   private lamb(from: Spot, to: Spot) {
     const { radius, health, heavy, flies } = RAM.lamb, { adventure } = this;
-    const lamb: Lamb = { id: this.nextLamb++, x: from.x, z: from.z, facing: wayTo(from, to), health, act: 'pop', age: 0, from, to, way: 0, by: 0, foe: { get x() { return lamb.x; }, get z() { return lamb.z; }, radius, hit: (player, damage, dir) => {
+    const lamb: Lamb = { id: this.nextLamb++, x: from.x, z: from.z, facing: wayTo(from, to), health, act: 'pop', age: 0, from, to, way: 0, by: 0, foe: { get x() { return lamb.x; }, get z() { return lamb.z; }, get facing() { return lamb.facing; }, radius, hit: (player, damage, dir) => {
       if (lamb.act === 'fly' || lamb.act === 'pop') return;
       lamb.health = Math.max(0, lamb.health - damage);
       this.did('lambhit', lamb, dir, player);

@@ -1,12 +1,12 @@
 // The Cooking page on trial with gear-top.ts: the same tabs, search and card as Items and Recipes. The page before is cookingPage in cooking-page.ts.
 import { allPlants, DISH_IDS, isDishId, type DishId } from '../../rules/dishes';
-import { holds, ITEMS, listItems, type Items } from '../../rules/items';
+import { holds, ITEMS, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { asksInShort, wantedDish } from './asks';
 import { buffSign } from './buff-signs';
 import { BOOK, cookSign, EFFECTS, effectOf, dishDetails, howToCook, isSurprise, knowsDish, mainOf, mixOf } from './cooking-page';
 import { changeButton } from './gear-top';
-import { lackingPicture } from './lacking';
+import './lacking.css';
 import { picture } from './pictures';
 import { searchField } from './recipe-needs';
 
@@ -47,7 +47,7 @@ export function topCooking(bag: Readonly<Items>, chosen: DishId | 'how' | null, 
   const nav = `<nav aria-label="Show some of the dishes">${button('all', 'All dishes', icons.all)}${TABS.map(t => button(t.id, t.name, t.id === 'ready' ? icons.tick : t.id === 'surprise' ? SURPRISE : buffSign(SIGN_OF[t.id] ?? 'heals'), t.id === 'ready' ? ready : 0)).join('')}</nav>`;
   const pocket = (id: DishId, gray = false) => {
     const knows = knowsDish(id), can = canCook(id, bag), wanted = wantedDish(id);
-    return `<button type="button" class="pocket ${gray ? 'other' : ''} ${knows ? can ? 'ready' : 'lacks' : 'unknown'} ${chosen === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${chosen === id}">${knows && !can ? lackingPicture(id, listItems(mixOf(id)).filter(([item, n]) => (bag[item] ?? 0) < n).map(([item]) => item)) : picture(id)}<span>${knows || wanted ? ITEMS[id].name : '?'}</span>${wanted ? '<em>Wanted</em>' : ''}</button>`;
+    return `<button type="button" class="pocket ${gray ? 'other' : ''} ${knows ? can ? 'ready' : 'lacks' : 'unknown'} ${chosen === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${chosen === id}">${picture(id)}<span>${knows || wanted ? ITEMS[id].name : '?'}</span>${wanted ? '<em>Wanted</em>' : ''}</button>`;
   };
   // What you know comes first. Neither part changes its order while you gather, so every dish stays where it is.
   const put = (ids: readonly DishId[], gray = false) => [...ids.filter(knowsDish), ...ids.filter(id => !knowsDish(id))].map(id => pocket(id, gray)).join('');
