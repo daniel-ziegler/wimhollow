@@ -30,6 +30,8 @@ class Row {
 }
 class Buf {
   constructor() { this.p = new Row(Float32Array); this.n = new Row(Float32Array); this.c = new Row(Float32Array); this.a = new Row(Float32Array); this.u = new Row(Float32Array); this.s = new Row(Float32Array); this.i = new Row(Uint32Array); this.count = 0; }
+  /** Takes away everything after that many corners and points. */
+  cut(corners, points) { this.i.length = corners; this.count = points; for (const [k, n] of Object.entries({ p: 3, n: 3, c: 3, a: 4, u: 2, s: 1 })) this[k].length = points * n; }
   vert(x, y, z, nx, ny, nz, c, id, line, mode, extra, u = 0, v = 0) { this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(c[0], c[1], c[2]); this.a.push(id, line, mode, extra); this.u.push(u, v); this.s.push(moves ? Math.max(.002, moves(x, y, z)) : 0); return this.count++; }
 }
 /** How far the wind moves a point of what is made next, in tiles, or null for what keeps still. */
