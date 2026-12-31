@@ -58,7 +58,9 @@ export class Knightshift extends Boss {
   }
   private thrust({ lands, long, wide, hurts }: { lands: number; long: number; wide: number; hurts: number }) {
     this.warn({ shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands - WATCH.stride, m => {
-      this.hurtIn(m, hurts, 1.4); this.did('thrust', this, this.facing);
+      this.did('thrust', this, this.facing);
+      // It hurts where the ground was red, and only once he gets there.
+      this.warn(m, WATCH.stride * 0.7, there => this.hurtIn(there, hurts, 1.4), { shows: false });
     }, { turns: true, look: 'slash' });
   }
   /** One long stride straight ahead, `runs` tiles in the time that a stride has. He stops in front of people. */
