@@ -1,6 +1,5 @@
 // What food does for you and for everyone around right now, as the rules last told this browser. The icons by your health, the lights in the world and eating itself look here.
 import type { FoodNews } from '../rules/features/food';
-import { eater } from './skills';
 import { afterEating, betterOne, buffsNow, canEat, type Buffs, type Eaten, type FoodId } from '../rules/food';
 import { SPICE, spicesIn, type Season, type Seasoned, type SpiceId } from '../rules/spices';
 import type { Game } from './game';
@@ -34,13 +33,13 @@ export function keepSure(game: Game) {
   if (is !== sure.has(game.position)) { sure.clear(); if (is) sure.add(game.position); }
   if (hasSpice(game, 'cloudberry')) leaps.set(game.position, SPICE.airy); else leaps.clear();
 }
-export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food), eater()); };
+export const wouldEat = (game: Game, food: FoodId): boolean => { const now = performance.now(), { eaten, healing } = fedOf(game); return canEat(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food)); };
 /** The better version of the same recipe that still works, so you don't feel like eating this one. */
-export const wouldWeaken = (game: Game, food: FoodId): FoodId | null => { const now = performance.now(), { eaten, healing } = fedOf(game); return betterOne(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food), eater()); };
+export const wouldWeaken = (game: Game, food: FoodId): FoodId | null => { const now = performance.now(), { eaten, healing } = fedOf(game); return betterOne(eaten, healing && healing.until > now ? healing.food : null, food, now, spiceOn(game, food)); };
 /** Begins to eat something, for as long as whatever was just pressed is held. ui/features/food.ts puts it here, for the button in the bag. */
 export const BITES = new WeakMap<Game, (food: FoodId) => void>();
 /** Which foods would make room if you ate this. */
 export function wouldLose(game: Game, food: FoodId): FoodId[] {
-  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food), eater());
+  const { eaten } = fedOf(game), after = afterEating(eaten, food, performance.now(), spiceOn(game, food));
   return after ? eaten.filter(e => e.until > performance.now() && !after.some(a => a.food === e.food)).map(e => e.food) : [];
 }

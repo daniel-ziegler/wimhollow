@@ -116,7 +116,7 @@ function atStart(land: Land, salt: number): Spot[] {
   return spots.filter(s => tileAt(land.map, s.x, s.z) === 'grass');
 }
 /** On open ground in the Hollow, off its paths. */
-function purple(land: Land, salt: number): Spot[] {
+export function purple(land: Land, salt: number): Spot[] {
   const { wild, size } = land.map, spots: Spot[] = [];
   if (!wild?.hollow) return spots;
   for (let z = 0; z < size; z += 2) for (let x = 0; x < size; x += 2) {

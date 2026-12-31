@@ -22,7 +22,10 @@ import { AMOUNTS, placeOf, share } from './area-mix';
 import { isOut, upThere } from './gathering-wide';
 import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
 import { FIND_TEACHES } from '../professions';
-import { atLeast, bring, found, haulOf, hiddenIn } from './found';
+import { bring, found, hiddenIn, plantsOf } from './found';
+import { isGathering } from '../gathers';
+import { FARM_ONLY, PICKED } from '../plenty';
+import { picked } from './sprouts';
 import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
 
@@ -124,13 +127,16 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   adventure.remove(plant);
   if (plant.kind === LAST) adventure.remember(LAST_NOTE, [[plant.x, plant.z], ...lastPicked(adventure)].slice(0, SPARE.many));
   // The sickle and spices add whole pieces, whatever the level.
-  const usual = haulOf(adventure, player, underMoon(adventure, player, { [fruit]: WILD.fruit }), timesOf(adventure, player, 'plant', plant.id)), extras = more + Number(givesMore(adventure, player)), seeds = atLeast(adventure, player, seed, 1)[seed]! + Number(adventure.random() < extra);
-  adventure.give(player, { [fruit]: (usual[fruit] ?? 0) + extras, [seed]: seeds });
+  // Where gathering is on trial, some give only their seed, a sickle is for the harvest at home, and a new one sprouts elsewhere.
+  const trial = isGathering(adventure), bare = trial && FARM_ONLY.includes(crop), fresh = Number(givesMore(adventure, player));
+  const usual = bare ? {} : plantsOf(adventure, player, underMoon(adventure, player, { [fruit]: trial ? PICKED.crop : WILD.fruit }), timesOf(adventure, player, 'plant', plant.id)), extras = bare ? 0 : fresh + (trial ? 0 : more), seeds = 1 + Number(adventure.random() < extra);
+  picked(adventure, plant);
+  adventure.give(player, { ...(!bare && { [fruit]: (usual[fruit] ?? 0) + extras }), [seed]: seeds });
   const hides = hiddenIn(adventure, player);
   if (hides) bring(adventure, player, hides);
   found(adventure, player, crop, FIND_TEACHES.plant);
   hunted(adventure, player, 'plant', plant.id);
-  justFound(adventure, player, fruit);
+  justFound(adventure, player, bare ? seed : fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain', player))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest', player);
   if (!first) return;
@@ -165,6 +171,11 @@ function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: W
     break;
   }
   return true;
+}
+/** All that is still missing at once, for a page made for trying, where nobody waits for it to grow a little at a time. */
+export function plantAll(adventure: Adventure) {
+  const left = missing.get(adventure);
+  while (left && !isIntro(adventure) && (left.now || left.kinds.some(kind => !waits(adventure, kind)))) plantOn(adventure, left);
 }
 /** Glowcaps lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm. */
 const SPORES: { readonly [I in ItemId]?: CropId } = { glowcap: 'glowcap', edelweiss: 'edelweiss' };

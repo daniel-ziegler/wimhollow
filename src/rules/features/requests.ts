@@ -8,7 +8,8 @@ import type { Items } from '../items';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { knowsCooking } from './cook-stage';
-import { anyPage, giveBook, lessSeasoned } from './cooking';
+import { anyPage, giveBook } from './cooking';
+import { lessSeasoned } from './seasoned';
 import type { Feature } from './feature';
 import { besideTrader } from './trader';
 

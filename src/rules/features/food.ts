@@ -2,16 +2,14 @@
 // Letting go, a swing, a dash, the shield, another button, a net or losing the last heart ends it, and then the food isn't used up. An ordinary hit doesn't.
 // Buffs are saved, because the world starts anew whenever the game changes. Health that comes back isn't: one food does that at a time, and another kind takes its place.
 import type { Adventure, Note } from '../adventure';
-import { afterEating, afterShare, buffsNow, canEat, EATS, eaterOf, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
+import { afterEating, afterShare, buffsNow, canEat, EATS, foodWith, isBuffId, isEdible, isFood, isNight, isShared, NIGHT_CRITS, SHARES, type BuffId, type Buffs, type Eaten, type FoodId, type Healing } from '../food';
 import { itemInfo } from '../items';
 import { far } from '../numbers';
 import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
 import { freeAt, heal, healthOf, isDown, SAVES } from './combat';
-import { spiceOn, useSpice } from './cooking';
-import { KNACK } from '../professions';
-import { hasKnack } from './skills';
+import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
@@ -43,8 +41,6 @@ function tell(adventure: Adventure, player: Player, more: Pick<FoodNews, 'now' |
   adventure.news('food', { who: player.id, eaten: eaten.map(({ until, ...e }) => ({ ...e, left: until - now })), healing: healing && { food: healing.food, left: healing.next - now + (healing.left - 1) * heals!.each, lasts: heals!.each * heals!.times }, ...more } satisfies FoodNews as unknown as Note, to);
 }
 
-const eaterFor = (adventure: Adventure, player: Player) => eaterOf(hasKnack(adventure, player, 'long_glow'), hasKnack(adventure, player, 'big_appetite'));
-
 /** Who holds something to their mouth. since, by the adventure's clock. free: when their last swing before that ends, so a later one shows. */
 interface Bite { food: FoodId; nth: number; since: number; free: number }
 const bites = new WeakMap<Adventure, Map<Player, Bite>>();
@@ -52,7 +48,7 @@ const bitesIn = (adventure: Adventure) => bites.get(adventure) ?? bites.set(adve
 /** Their last steps arrive a little late, so they are held back only after so many milliseconds. SPARE: rounding. */
 const LATE = 400, SPARE = 0.02;
 setStops((adventure, player) => { const mine = bitesIn(adventure).get(player); if (mine) { bitesIn(adventure).delete(player); player.stride = 1; tell(adventure, player, { stops: true, nth: mine.nth }); } });
-const mayEat = (adventure: Adventure, player: Player, food: FoodId): boolean => { const { eaten, healing } = fedIn(adventure, player); return !isDown(adventure, player) && canEat(eaten, healing?.food ?? null, food, adventure.now, spiceOn(adventure, player, food) ?? undefined, eaterFor(adventure, player)) && !!adventure.bag(player)[food]; };
+const mayEat = (adventure: Adventure, player: Player, food: FoodId): boolean => { const { eaten, healing } = fedIn(adventure, player); return !isDown(adventure, player) && canEat(eaten, healing?.food ?? null, food, adventure.now, spiceOn(adventure, player, food) ?? undefined) && !!adventure.bag(player)[food]; };
 function bite(adventure: Adventure, player: Player, food: FoodId, nth: number) {
   stopEating(adventure, player);
   if (!mayEat(adventure, player, food)) { tell(adventure, player, { stops: true, nth }); return; }
@@ -72,8 +68,8 @@ function chew(adventure: Adventure, player: Player) {
 /** Eats it at once, and returns whether they did. Only the pages for trying things call it from outside. */
 export function eat(adventure: Adventure, player: Player, food: FoodId): boolean {
   if (!mayEat(adventure, player, food)) return false;
-  const fed = fedIn(adventure, player), { now } = adventure, season = spiceOn(adventure, player, food) ?? undefined, { heals } = foodWith(food, season), by = eaterFor(adventure, player);
-  const eaten = afterEating(fed.eaten, food, now, season, by);
+  const fed = fedIn(adventure, player), { now } = adventure, season = spiceOn(adventure, player, food) ?? undefined, { heals } = foodWith(food, season);
+  const eaten = afterEating(fed.eaten, food, now, season);
   if (!adventure.take(player, { [food]: 1 })) return false;
   useSpice(adventure, player, food);
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times, heals };
@@ -82,14 +78,12 @@ export function eat(adventure: Adventure, player: Player, food: FoodId): boolean
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);
   tell(adventure, player, { now: food, ...(season && { season }) });
-  // Some dishes are made for sharing, and a cook with that knack shares all of them, a bit further.
-  const reach = hasKnack(adventure, player, 'shared_table') ? KNACK.table : isShared(food) ? SHARES : 0;
-  if (reach) for (const friend of adventure.players.values()) if (friend !== player && far(friend, player) <= reach && !isDown(adventure, friend)) share(adventure, player, friend, food, season);
+  if (isShared(food)) for (const friend of adventure.players.values()) if (friend !== player && far(friend, player) <= SHARES && !isDown(adventure, friend)) share(adventure, player, friend, food, season);
   return true;
 }
-/** Some of a dish for a friend. It costs nothing more, and friends keep whatever they ate themselves. */
+/** Some of a dish that is made for sharing. It costs nothing more, and friends keep whatever they ate themselves. */
 function share(adventure: Adventure, from: Player, friend: Player, food: FoodId, season?: Season) {
-  const eaten = afterShare(fedIn(adventure, friend).eaten, food, adventure.now, season, eaterFor(adventure, friend));
+  const eaten = afterShare(fedIn(adventure, friend).eaten, food, adventure.now, season);
   if (!eaten) return;
   change(adventure, friend, eaten);
   work(adventure, friend); tell(adventure, friend);

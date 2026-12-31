@@ -17,6 +17,8 @@ import type { Feature } from './feature';
 import { hides } from './gathering';
 import { DEFENDED, RAID_AT, RAIDS } from './waves';
 import { ruinOf } from './ruin';
+import { giveSeasons, lessSeasoned, putSeasons, takeSeasons } from './seasoned';
+import { isFood } from '../food';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
 export type StorageNews = { open: number } | { says: WimLineId }
@@ -44,9 +46,11 @@ export function putIn(adventure: Adventure, chest: Thing, item: ItemId, count: n
 /** Takes out as many as there are, up to `most`, and says how many that was. */
 export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most = Infinity): number {
   const had = contents(chest)[item] ?? 0, count = Math.min(had, most);
-  if (count > 0) adventure.change(chest, { [item]: had - count });
+  if (count > 0) { takeSeasons(adventure, chest, item, count); adventure.change(chest, { [item]: had - count }); }
   return count;
 }
+/** The same once what was on them is with whoever took them. */
+const lessIn = (adventure: Adventure, chest: Thing, item: ItemId, count: number) => adventure.change(chest, { [item]: Math.max(0, (contents(chest)[item] ?? 0) - count) });
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });
 
@@ -76,7 +80,7 @@ function landing({ land, things }: Adventure, player: Player, x: number, z: numb
 export function putDown(adventure: Adventure, player: Player, item: ItemId, x: number, z: number, most = Infinity): boolean {
   const items = outOf(adventure.bag(player), item, most);
   if (!listItems(items).length || !adventure.take(player, items)) return false;
-  for (const [id, count] of listItems(items)) { const spot = landing(adventure, player, x, z); adventure.add('loot', spot.x, spot.z, { item: id, count, placed: true }); }
+  for (const [id, count] of listItems(items)) { const spot = landing(adventure, player, x, z); const pile = adventure.add('loot', spot.x, spot.z, { item: id, count, placed: true }); if (isFood(id)) putSeasons(adventure, pile, id, lessSeasoned(adventure, player, id)); }
   return true;
 }
 const FULL = 'Your inventory is full. Put things in a storage chest, or drop some.';
@@ -99,8 +103,9 @@ export function leave(adventure: Adventure, player: Player, items: Items) {
 /** Someone takes as much of a pile as fits, and the rest stays. */
 function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
   const count = Number(pile.state.count), some = Math.min(count, roomOf(adventure, player, item));
-  if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
   adventure.give(player, { [item]: some });
+  giveSeasons(adventure, player, pile, { [item]: some });
+  if (some < count) adventure.change(pile, { count: count - some }); else adventure.remove(pile);
 }
 /** Everyone has their own key, and gets a new one if it is gone, so theirs stay with them. */
 export const canPutDown = (item: ItemId) => !itemInfo(item).own;
@@ -127,7 +132,7 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
   for (const [item, count] of listItems(items)) {
     const out = outOf(adventure.bag(player), item, count), some = listItems(out).reduce((sum, [, n]) => sum + n, 0);
     if (some < 1 || !canStore(item)) continue;
-    partWith(adventure, player, item, some, from, () => { if (!adventure.take(player, out)) return false; for (const [id, n] of listItems(out)) putIn(adventure, chest, id, n); return true; });
+    partWith(adventure, player, item, some, from, () => { if (!adventure.take(player, out)) return false; for (const [id, n] of listItems(out)) { putIn(adventure, chest, id, n); if (isFood(id)) putSeasons(adventure, chest, id, lessSeasoned(adventure, player, id)); } return true; });
   }
   if (stored(chest) > before) endOuting(adventure, player);
   if (stored(chest) > before) warn(adventure, player, before);
@@ -206,7 +211,7 @@ export const storage: Feature = {
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
       if (!fits.length) { if (stored(chest)) adventure.say(player, FULL); return; }
-      for (const [item, most] of fits) { const some = takeOut(adventure, chest, item, Math.min(most, roomOf(adventure, player, item))); if (some > 0) adventure.give(player, { [item]: some }); }
+      for (const [item, most] of fits) { const some = Math.min(most, roomOf(adventure, player, item)); if (some < 1) continue; adventure.give(player, { [item]: some }); giveSeasons(adventure, player, chest, { [item]: some }); lessIn(adventure, chest, item, some); }
       return;
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;
@@ -216,8 +221,8 @@ export const storage: Feature = {
       store(adventure, player, chest, { [put]: count }, from);
     } else if (isItemId(take) && hasRoom(adventure, player, take)) {
       const out = outOf(contents(chest), take, Math.min(count, roomOf(adventure, player, take))), any = listItems(out).length > 0;
-      for (const [id, n] of listItems(out)) takeOut(adventure, chest, id, n);
-      if (any) adventure.give(player, out);
+      if (any) { adventure.give(player, out); giveSeasons(adventure, player, chest, out); }
+      for (const [id, n] of listItems(out)) lessIn(adventure, chest, id, n);
       if (any && bag === true) staysInBag(adventure, player, take);
     }
   },

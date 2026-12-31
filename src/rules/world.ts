@@ -8,6 +8,8 @@ import { isPerched, landingOn } from './waterfall';
 
 export type Refusal = 'far' | 'taken' | 'water' | 'someone' | 'full' | 'gone';
 
+/** Whatever is saved about people goes by their name, so it can also be asked about whoever isn't here. */
+export type Named = Pick<Player, 'name'>;
 export interface Player extends Body {
   id: number;
   name: string;

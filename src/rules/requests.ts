@@ -49,11 +49,11 @@ export const wishInfo = (id: WishId): Wish => WISHES[id];
 /** After so many requests there is a gift on top: the page of a recipe, or an heirloom seed once Ondalo has no page left. */
 export const GIFT_EVERY = 3;
 /** So many times as much comes back for a better version of a dish. */
-export const TIMES_FOR: Readonly<Record<Version, number>> = { plain: 1, tasty: 2, delicious: 4 };
+export const TIMES_FOR: Readonly<Record<Version, number>> = { plain: 1, tasty: 2, delicious: 4, exquisite: 5 };
 
-/** What someone would hand over for this, or null while they don't have it. Plain dishes go first, and delicious ones last. */
+/** What someone would hand over for this, or null while they don't have it. Plain dishes go first, and the best ones last. */
 export function handsOver(bag: Readonly<Items>, { wants, many }: Wish): { item: ItemId; version: Version } | null {
-  const all: ItemId[] = !isDishId(wants) ? [wants] : [wants, ...(wants === 'star_salad' ? [FINE_SALAD] as const : []), inVersion(wants, 'tasty'), ...(wants === 'star_salad' ? [shining(FINE_SALAD)] : []), inVersion(wants, 'delicious')];
+  const all: ItemId[] = !isDishId(wants) ? [wants] : [wants, ...(wants === 'star_salad' ? [FINE_SALAD] as const : []), inVersion(wants, 'tasty'), ...(wants === 'star_salad' ? [shining(FINE_SALAD)] : []), inVersion(wants, 'delicious'), inVersion(wants, 'exquisite')];
   const item = all.find(one => (bag[one] ?? 0) >= many);
   return item ? { item, version: versionOf(item) } : null;
 }

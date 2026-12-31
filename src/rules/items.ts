@@ -107,8 +107,8 @@ export const isSeed = (id: ItemId) => id.endsWith('_seed');
 export const SEED_POCKETS = 30;
 /** Whether it needs a slot of the inventory, one for each stack. Free are the tools, which have places of their own, the seed bag, what always stays with someone, and patches, which are only on the Patchwork page. What someone wears is free too (carriedOf). */
 export const takesSpace = (id: ItemId) => !isSeed(id) && !isKeepsake(id) && !toolSlotOf(id) && (isLoose(id) || itemInfo(id).group !== 'weapons' || wearOf(id) !== undefined);
-/** What the ids of the better versions of a dish begin with: a tasty one, and a delicious one, which only counts once such items exist. Each is an item of its own. The plain one goes first, then these in this order. */
-const BETTER = ['shining_', 'delicious_'] as const;
+/** What the ids of the better versions of a dish begin with: a tasty, a delicious and an exquisite one. Each is an item of its own. The plain one goes first, then these in this order. */
+const BETTER = ['shining_', 'delicious_', 'exquisite_'] as const;
 /** The item whose slot this lies in. All versions of a dish share one, that of the plain one, or a batch would fill the inventory. */
 export const slotItem = (item: ItemId): ItemId => { const better = BETTER.find(b => item.startsWith(b)), plain = better && item.slice(better.length); return isItemId(plain) ? plain : item; };
 /** All that lie in the same slot, the commonest first, which is also the one that people eat, drop or put away first. */
