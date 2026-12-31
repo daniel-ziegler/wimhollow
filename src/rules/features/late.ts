@@ -1,7 +1,7 @@
 // What waits after the Tollstorm: two camps in far corners of the land, each with a hard boss at its end, and once somebody has beaten both, the Midnight Seamantis in the glade where they met her first.
 // The doors stay shut for everyone until somebody in this world has beaten the Tollstorm, as the way up the mountain opens after the Wartlock.
 import type { Adventure } from '../adventure';
-import { onSite, type CampSite } from '../camps-land';
+import { campAt, onSite, type CampSite } from '../camps-land';
 import type { Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
@@ -16,6 +16,12 @@ export function lateHome(map: WorldMap, kind: LateKind): { x: number; z: number 
   if (kind === 'midnight') return map.mantis;
   const site = (map.camps as readonly CampSite[] | undefined)?.find(s => (s.id as string) === CAMP_OF[kind]);
   return site && onSite(site, [0, 34]);
+}
+
+/** Which of the two camps someone is in, once its door is open. */
+export function lateSiteAt(adventure: Adventure, at: { readonly x: number; readonly z: number }): CampSite | null {
+  const site = lateOpen(adventure) ? campAt(adventure.land.map, at.x, at.z) : null;
+  return site && Object.values(CAMP_OF).includes(site.id) ? site : null;
 }
 
 const DOORS = 'late:open';
@@ -42,12 +48,15 @@ const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again
 const TEACHES: { readonly [K in LateKind]: RecipeId } = { knightshift: 'nightglass_halberd', snufferer: 'moonwood_lantern', midnight: 'nightglass_daggers' };
 /** So much XP for each. */
 export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as const;
-/** What someone gets now, once: it counts as beaten from then on. */
+/** What someone is about to get. It changes nothing yet: the fall takes a moment, and if the world stops before the end of it, they still get the first gift later. */
 export function lateGifts(adventure: Adventure, player: Player, kind: LateKind): { items: Items; first: boolean } {
   const first = !hasBeaten(adventure, player, kind);
-  if (first) adventure.remember(wonNote(kind, adventure.key(player)), true);
-  adventure.learnFor(player, TEACHES[kind]);
   return { items: first ? GIVES[kind].first : GIVES[kind].again, first };
+}
+/** For the moment when they are given: it counts as beaten from then on. */
+export function wonLate(adventure: Adventure, player: Player, kind: LateKind) {
+  if (!hasBeaten(adventure, player, kind)) adventure.remember(wonNote(kind, adventure.key(player)), true);
+  adventure.learnFor(player, TEACHES[kind]);
 }
 /** For the goals: whether the doors are open, and whom they have beaten. */
 export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }
