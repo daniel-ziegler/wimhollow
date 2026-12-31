@@ -1,6 +1,7 @@
 // Plays the sounds that client/makings/sounds.ts puts together, from any set of recordings: those of the lab here, or others that may not lie in this repository.
 // Short sounds are played as they are. Of a steady one, a piece is cut out that is as long as it has to be, so that no length needs stretching. All are brought to the same loudness first.
-import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Strike, type Struck, type Texture } from '../../makings/sounds';
+import { TUNES } from '../../makings/tunes';
+import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Struck, type Texture, STRIKES } from '../../makings/sounds';
 
 import { slow } from '../../pace';
 import { stretched } from './stretch';
@@ -147,17 +148,24 @@ export async function codedSources(rate: number): Promise<Sources> {
     draw('drop', 0.3, ({ bit, note }) => { note(0.001, 0.09, 0.5, 620, 'sine', 1250); note(0.045, 0.07, 0.25, 900, 'sine', 1700); bit(0, 0.03, 0.3, 1800, 1); }),
     // Thin silver that was struck: its tones don't fit together as those of a string or a bell do, and the high ones are gone first.
     draw('silver', 0.9, ({ note, bit }) => { for (const [f, loud, long] of [[2130, 0.2, 0.85], [2147, 0.12, 0.8], [3420, 0.24, 0.6], [5210, 0.2, 0.4], [5236, 0.1, 0.36], [7480, 0.14, 0.24], [9900, 0.08, 0.14]] as const) note(0.001, long, loud, f); bit(0, 0.02, 0.16, 6500, 1.2); }),
+    // A bowstring let go: a short pluck that is soon quiet, and the wood that knocks under it.
+    draw('string', 0.5, ({ note, bit }) => { for (const [f, loud, long] of [[196, 0.5, 0.26], [393, 0.3, 0.2], [591, 0.16, 0.13], [992, 0.08, 0.07]] as const) note(0.001, long, loud, f * 1.05, 'triangle', f); note(0, 0.05, 0.5, 210, 'sine', 80); bit(0, 0.016, 0.5, 3200, 0.9); }),
+    // Light that opens: a few soft high notes, one after the other, without a hard beginning.
+    draw('glimmer', 1.1, ({ note }) => { ([[1319, 0], [1976, 0.035], [2637, 0.075], [3951, 0.12]] as const).forEach(([f, t], i) => { note(t + 0.001, 0.9 - i * 0.16, 0.2 / (1 + i * 0.6), f); note(t + 0.001, 0.7 - i * 0.12, 0.1 / (1 + i), f * 1.004); }); }),
   ])) as Sources;
 }
 /** The recordings in fight-clips, by name. All of one kind are "thump-1", "thump-2" and so on. SOURCES.md there says where they are from. */
 const CLIPS = Object.entries(import.meta.glob('./fight-clips/*.mp3', { eager: true, import: 'default', query: '?url' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string] as const);
-export const recordings = (audio: BaseAudioContext) => Promise.all(CLIPS.map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
+/** What today's sounds are made of. The rest is only for versions in the sound lab, so nobody else loads it until one of them is in TUNES. */
+const TODAYS: ReadonlySet<string> = new Set(['bell', 'blade', 'chop', 'cloth', 'deep', 'leaf', 'poof', 'punch', 'slice', 'swish', 'thump', 'tick']);
+const wanted = () => (Object.keys(TUNES).length || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => TODAYS.has(name.split('-')[0]!)));
+export const recordings = (audio: BaseAudioContext) => Promise.all(wanted().map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
 /** How long that takes on the clock of the audio, which slow motion doesn't slow. */
 export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);
 /** The recordings of a folder by name, such as "thump-1" and "thump-2", as the kinds of short sounds. */
 export function strikesFrom(all: readonly (readonly [name: string, buffer: AudioBuffer])[]): Sources {
-  const names: Partial<Record<string, Strike>> = { thump: 'thump', deep: 'deep', chop: 'chop', punch: 'punch', poof: 'poof', tick: 'tick', leaf: 'leaf', cloth: 'cloth', bell: 'ring', drop: 'drop', slice: 'slice', blade: 'blade', swish: 'swish' }, out: Sources = {};
-  for (const [name, buffer] of all) { const kind = names[name.split('-')[0]!]; if (kind) (out[kind] ??= []).push(buffer); }
+  const out: Sources = {};
+  for (const [name, buffer] of all) { const first = name.split('-')[0]!, kind = first === 'bell' ? 'ring' : STRIKES.find(one => one === first); if (kind) (out[kind] ??= []).push(buffer); }
   return out;
 }
 

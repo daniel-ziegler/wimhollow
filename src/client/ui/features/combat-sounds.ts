@@ -15,7 +15,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
 import { keyOf, NEW, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
-import { takesOf } from '../../makings/sound-takes';
+import { takesOf, type Tools } from '../../makings/sound-takes';
 import type { Element } from '../../pack/look';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
@@ -183,7 +183,12 @@ export class FightSounds {
       g.gain.setValueAtTime(volume * loud, when); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.02);
     };
-    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; if (made) { made({ t, p, tone, hiss }); return; }
+    const hum = (at: number, lasts: number, from: number, to: number, much: number, rise = 0.1) => {
+      const when = then(at), length = lasts * tune.long, volume = much * tones * loud; if (volume < 0.0002) return;
+      const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(high(from), when); o.frequency.exponentialRampToValueAtTime(high(to), when + length);
+      g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
+    };
+    const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud, 1, { out, pitch: tune.pitch * other, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
     // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
@@ -401,8 +406,8 @@ export class FightSounds {
         }
         break;
       // What a camp's prize sounds like is the chest's own (client/chest-sounds.ts).
-      case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.({ t, p, tone, hiss }); break; }
-      case 'wartlock': WARTLOCK_SOUNDS[h.sound]({ t, p, tone, hiss }); break;
+      case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.(tools); break; }
+      case 'wartlock': WARTLOCK_SOUNDS[h.sound](tools); break;
       case 'sprout': break;
     }
   }

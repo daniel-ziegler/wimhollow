@@ -1,4 +1,6 @@
 // Every sound that the sound lab goes through (?test=sound), and how to hear each in a real fight. A new sound of a fight gets a line here.
+import { ELEMENT_IDS } from '../../../rules/patchwork';
+import { HEARD, type Heard } from './heard';
 import type { Game } from '../../game';
 import type { Happening } from '../../fight';
 import type { Element } from '../../pack/look';
@@ -16,10 +18,19 @@ import { NEW } from '../../makings/tunes';
 export interface Scene { does: 'combo' | 'right' | 'shift' | 'dash' | 'wait'; move?: number; /** Whom you meet, as in the feel lab (crowdOf). */ meet: string; feel: Feel; /** Walk up to it first, for so many milliseconds. */ walks?: number; /** A boss, who takes a while. */ boss?: boolean; /** Only comes when they arrive, so they arrive anew each time. */ fresh?: boolean; /** Hold the click until it is heard, for a beam. */ holds?: boolean }
 export interface Entry { key: string; group: string; name: string; /** What is heard here, in a few words. */ says: string; happens: (game: Game) => Happening; alone: Alone; scene: Scene | null }
 /** A sound that Claude changed after a comment is asked about again: count its round up, and say what is new. */
-export const ROUNDS: Readonly<Record<string, { round: number; says: string; /** The version it begins with. */ take?: string }>> = Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap(move => [
-  [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
-  [`hit.moonsliver.${move}`, { round: 2, take: 'silver', says: 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
-]));
+type Round = { round: number; says: string; /** The version it begins with. */ take?: string };
+const judged = ([begins, today, other]: Heard): string => {
+  if (!today) return begins ? 'it begins with the version that won ChatGPT’s blind rounds. Press B for today’s sound.' : 'today’s sound won ChatGPT’s blind rounds, so it begins with that.';
+  const best = begins ? other : today, less = begins ? today : other, whose = begins ? 'this one' : 'today’s sound';
+  return best < 6.5 ? `ChatGPT likes no version much yet: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.` : best === less ? `ChatGPT likes both equally: ${best} of 10. It begins with today’s.` : `ChatGPT listened blind: ${best} of 10 for ${whose}, ${less} for ${begins ? 'today’s' : 'the new one'}.`;
+};
+export const ROUNDS: Readonly<Record<string, Round>> = {
+  ...Object.fromEntries(Object.entries(HEARD).map(([key, h]): [string, Round] => [key, { round: 1, says: judged(h), ...(h[0] && { take: h[0] }) }])),
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap((move): [string, Round][] => [
+    [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
+    [`hit.moonsliver.${move}`, { round: 2, take: 'silver', says: 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+  ])),
+};
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
 
 const ONE = 'imp,still', at = (game: Game) => ({ x: game.position.x, z: game.position.z });
@@ -44,6 +55,7 @@ function ofWeapon(weapon: WeaponName): Entry[] {
   if (moves.some(m => m.charges)) all.push(boss(true));
   return all;
 }
+const isWorn = (element: Element) => (ELEMENT_IDS as readonly string[]).includes(element);
 const SWORD = 'moonsliver', sword = feelOf(SWORD);
 const you = (key: string, group: string, name: string, says: string, happens: Entry['happens'], scene: Scene | null): Entry => ({ key, group, name, says, happens, alone: plain, scene });
 
@@ -133,7 +145,7 @@ const WEAPONS_SHOWN = CHOICES.weapon.filter(weapon => weapon !== SWORD) as reado
 export const ENTRIES: readonly Entry[] = [
   ...ofWeapon(SWORD),
   you('feather', 'Silver Sword', 'The feather of light from the finisher', 'It leaves the sword as the last hit lands.', g => ({ t: 'feather', by: g.you, ...at(g), dir: 0, n: 0 }), { does: 'combo', move: WEAPONS[SWORD].moves.length - 1, meet: ONE, feel: sword }),
-  ...(Object.keys(POWERS) as Element[]).map((element): Entry => ({ key: `element.${element}`, group: 'Elements', name: POWERS[element].name, says: 'What this element adds to a swing and a blow. The same on every weapon.', happens: hit(SWORD), alone: { move: 0, element }, scene: { does: 'combo', move: 0, meet: ONE, feel: feelOf(SWORD, element) } })),
+  ...(Object.keys(POWERS) as Element[]).map((element): Entry => ({ key: `element.${element}`, group: 'Elements', name: POWERS[element].name, says: `What this element adds to a swing and a blow. The same on every weapon.${isWorn(element) ? '' : ' No gear has it yet, so there is no fight to hear it in.'}`, happens: hit(SWORD), alone: { move: 0, element }, scene: !isWorn(element) ? null : { does: 'combo', move: 0, meet: ONE, feel: feelOf(SWORD, element) } })),
   you('dash', 'You', 'Dash', 'Your dash, with nothing on it.', g => ({ t: 'dash', who: g.you }), { does: 'dash', meet: 'none', feel: sword }),
   you('release.yellow', 'You', 'Shift with the yellow pendant: Rush', 'The energy leaves the pendant and reaches the weapon.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: false }), { does: 'shift', meet: ONE, feel: sword }),
   you('release.blue', 'You', 'Shift with the blue pendant: Surge', 'Deeper and slower than Rush.', g => ({ t: 'release', who: g.you, kind: 'blue', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'blue_pendant') }),

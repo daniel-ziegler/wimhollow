@@ -7,14 +7,15 @@ import { desk } from '../features/combat-sounds';
 import { crowdOf } from '../../../rules/features/feel-try';
 import { slow } from '../../pace';
 import { ENTRIES, roundOf, ROUNDS, type Entry } from './list';
+import { isClose } from './heard';
 import { measure, type Measured } from './measure';
 import { pressedByLab, Stage } from './scene';
 import { Store, type Said } from './store';
 import './sounds.css';
 
 type Way = 'fight' | 'alone';
-type Shows = 'todo' | 'comment' | 'ok' | 'all';
-const PIECES: Record<Piece, string> = { air: 'Air', ring: 'Ring of the metal', silver: 'Ring of silver', slice: 'Slice', blade: 'Blade', swish: 'Swish', thump: 'Thump', deep: 'Deep boom', chop: 'Cut', punch: 'Punch', poof: 'Puff', tick: 'Knock', leaf: 'Leaves', cloth: 'Cloth', drop: 'Drops', fire: 'Fire', lightning: 'Lightning', frost: 'Frost', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance', life: 'Life', tone: 'Tones', noise: 'Noise' };
+type Shows = 'first' | 'todo' | 'comment' | 'ok' | 'all';
+const PIECES: Record<Piece, string> = { plate: 'Metal plate', chink: 'Chink', nick: 'Metal nick', clang: 'Clang', plank: 'Plank', knock: 'Wooden knock', clack: 'Clack', whump: 'Dull blow', rustle: 'Rustle', crash: 'Crash', crackle: 'Crackle', rumble: 'Rumble', string: 'Bowstring', glimmer: 'Glimmer', growl: 'Growl', croak: 'Croak', burble: 'Burble', snuffle: 'Snuffle', yap: 'Yap', chatter: 'Chatter', bleat: 'Bleat', squish: 'Squish', clatter: 'Clatter', boing: 'Boing', twang: 'Twang', buzz: 'Buzz', gust: 'Gust', twig: 'Twig', scrape: 'Scrape', glug: 'Glug', toot: 'Toot', snarl: 'Snarl', moan: 'Moan', tweet: 'Tweet', fizz: 'Fizz', plop: 'Plop', pound: 'Pound', chime: 'Chime', gasp: 'Gasp', flame: 'Flame', whoof: 'Whoof', roar: 'Roar', pant: 'Breath', flap: 'Wing beat', creak: 'Creak', snip: 'Scissors', air: 'Air', ring: 'Ring of the metal', silver: 'Ring of silver', slice: 'Slice', blade: 'Blade', swish: 'Swish', thump: 'Thump', deep: 'Deep boom', chop: 'Cut', punch: 'Punch', poof: 'Puff', tick: 'Knock', leaf: 'Leaves', cloth: 'Cloth', drop: 'Drops', fire: 'Fire', lightning: 'Lightning', frost: 'Frost', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance', life: 'Life', tone: 'Tones', noise: 'Noise' };
 const CROWDS = [['A few', 'imp*3'], ['Many', 'imp*4,cub*2,hive,totter'], ['Hard ones', 'fleecer,oompaw,moletain']] as const;
 const same = (a: Tune, b: Tune) => JSON.stringify({ ...a, middle: 0, parts: Object.entries(a.parts).filter(([, v]) => v !== 1).sort() }) === JSON.stringify({ ...b, middle: 0, parts: Object.entries(b.parts).filter(([, v]) => v !== 1).sort() });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', kind = '') => { const e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; return e; };
@@ -23,10 +24,12 @@ const signed = (v: number, unit: string, digits = 0) => `${v > 0 ? '+' : v < 0 ?
 export function soundPage(app: App): { welcome(): void; frame(now: number): void } {
   document.body.classList.add('sound-lab');
   const stage = new Stage(app), store = new Store(() => { if (built) { load(); draw(); } }), marks: (() => void)[] = [];
-  let built = false, entry: Entry = ENTRIES[0]!, way: Way = 'fight', shows: Shows = 'todo', others = false, again = false, before = false, free = false, busy = false, told = '', timer = 0;
+  let built = false, entry: Entry = ENTRIES[0]!, way: Way = 'fight', shows: Shows = 'first', others = false, again = false, before = false, free = false, busy = false, told = '', timer = 0;
   /** The versions that were measured, by what they were made of. */
   let pieces: ReadonlySet<Piece> = new Set(), drawn = 0, usual: number | null = null;
 
+  /** Still to do, and where the listening before left a choice. */
+  const isFirst = (e: Entry) => stands(e) === 'todo' && isClose(e.key);
   const saidOf = (e: Entry): Said | null => store.said.get(e.key) ?? null;
   const stands = (e: Entry): 'todo' | 'comment' | 'ok' => { const s = saidOf(e); return !s || s.round < roundOf(e.key) || s.status === 'open' ? 'todo' : s.status; };
   /** Where the middle of each sound is by itself, for bass and brightness. */
@@ -76,7 +79,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     const words = `Sound lab: ${now.length} ${now.length === 1 ? 'comment' : 'comments'}, ${ok} of ${ENTRIES.length} approved. It is all saved in this page’s database (collection "sounds").${now.slice(0, 25).map(e => `\n- ${e.group}, ${e.name}: ${saidOf(e)!.comment}`).join('')}`;
     void store.tell(words.slice(0, 3500), tell).then(went => { sent.textContent = went ? 'Sent. Claude starts on it now.' : 'It is saved, but Claude wasn’t reached from here. Write “look at the sounds” in the chat.'; });
   }, 'tell'), sent = make('small');
-  top.append(row('sum', count, saved), track, row('filters', ...([['todo', 'To do'], ['comment', 'Commented'], ['ok', 'Approved'], ['all', 'All']] as const).map(([id, name]) => press(name, () => { shows = id; draw(); }, '', () => shows === id))));
+  top.append(row('sum', count, saved), track, row('filters', ...([['first', 'Hear first'], ['todo', 'To do'], ['comment', 'Commented'], ['ok', 'Approved'], ['all', 'All']] as const).map(([id, name]) => press(name, () => { shows = id; draw(); }, '', () => shows === id))));
 
   const title = make('h2'), says0 = make('p', '', 'about'), news = make('p', '', 'news'), says = make('p', '', 'hint'), chosen = make('span', '', 'state');
   const wave = make('canvas'), figures = make('p', '', 'figures');
@@ -131,7 +134,8 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   });
   function finish(status: 'ok' | 'comment') {
     if (before) { before = false; if (status === 'ok') { load(); draw(); hear(); note('Back to your version. Approve saves it as it is written above the button.'); return; } }
-    const todo = ENTRIES.filter(e => e === entry || stands(e) === 'todo'), i = todo.indexOf(entry); if (status === 'ok') last = entry; keep({ status, comment: comment.value.trim(), ...(status === 'ok' && { approved: mine(entry) }) }, true); store.draft(entry.key, '');
+    if (shows === 'first' && !ENTRIES.some(e => e !== entry && isFirst(e))) shows = 'todo';
+    const todo = ENTRIES.filter(e => e === entry || (shows === 'first' ? isFirst(e) : stands(e) === 'todo')), i = todo.indexOf(entry); if (status === 'ok') last = entry; keep({ status, comment: comment.value.trim(), ...(status === 'ok' && { approved: mine(entry) }) }, true); store.draft(entry.key, '');
     go(todo[i + 1] ?? todo.find(e => e !== entry) ?? entry, stands(todo[i + 1] ?? todo[0]!) === 'todo');
   }
   /** Back is always the one before it, also if it is done. On is the next one that the list shows. */
@@ -148,7 +152,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   const main = make('div', '', 'main'); main.append(card, ends); root.append(row('side', top, list, bottom), main);
   for (const type of ['pointerdown', 'wheel', 'contextmenu'] as const) root.addEventListener(type, e => e.stopPropagation());
 
-  const listed = () => ENTRIES.filter(e => e === entry || shows === 'all' || stands(e) === shows);
+  const listed = () => ENTRIES.filter(e => e === entry || shows === 'all' || (shows === 'first' ? isFirst(e) : stands(e) === shows));
   let listShown = '';
   function drawList() {
     const seen = listed(), key = `${shows} ${entry.key} ${seen.map(e => e.key + stands(e)).join()}`; if (key === listShown) return; listShown = key;
@@ -166,7 +170,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     count.textContent = `${ok} of ${ENTRIES.length} approved${notes ? `, ${notes} commented` : ''}`; bar.style.width = `${done / ENTRIES.length * 100}%`; tell.disabled = !notes && !ok;
     saved.textContent = { waits: 'Loading …', saved: 'Saved', saving: 'Saving …', here: 'Saved in this browser only', failed: 'Not saved, trying again' }[store.state]; saved.dataset.is = store.state;
     title.textContent = `${entry.group}: ${entry.name}`; says0.textContent = entry.says; chosen.textContent = { todo: 'To do', ok: 'Approved', comment: 'Commented' }[is]; chosen.dataset.is = is;
-    const new_ = ROUNDS[entry.key]; news.hidden = !new_ || is !== 'todo'; news.textContent = new_ ? `New: ${new_.says}${older(entry)?.comment ? ` You said: “${older(entry)!.comment}”` : ''}` : '';
+    const new_ = ROUNDS[entry.key]; news.hidden = !new_ || is !== 'todo'; news.textContent = new_ ? `${new_.round > 1 ? `New: ${new_.says}` : new_.says[0]!.toUpperCase() + new_.says.slice(1)}${older(entry)?.comment ? ` You said: “${older(entry)!.comment}”` : ''}` : '';
     inFight.disabled = !entry.scene; root.classList.toggle('free', free);
     const t = mine(entry); takes.replaceChildren(...[{ id: '', name: 'As in the game' }, ...takesOf(entry.key)].map(({ id, name }) => { const b = press(name, () => { tune({ take: id }); draw(); hear(); }); b.setAttribute('aria-pressed', String(t.take === id)); return b; }));
     takes.hidden = (takes.previousElementSibling as HTMLElement).hidden = takesOf(entry.key).length === 0;
@@ -215,10 +219,10 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     welcome() {
       if (built) return; built = true; document.getElementById('hud')!.append(root); load();
       const s = sounds(); if (s) s.heard = key => stage.heard(key);
-      const first = ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note('Press Space or “In the fight” to hear it.');
+      const first = ENTRIES.find(isFirst) ?? ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note('Press Space or “In the fight” to hear it.');
       setTimeout(() => { app.ask('testing', { feel: first.scene!.feel, bare: [] }); app.ask('testing', { meet: first.scene!.meet }); }, 300);
       // For checks from outside.
-      Object.assign(window, { soundLab: { entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
+      Object.assign(window, { soundLab: { game: () => app.game, entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
     },
     frame(at) {
       stage.frame(at); const s = sounds(); if (!s) return;
