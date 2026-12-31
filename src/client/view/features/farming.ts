@@ -144,6 +144,7 @@ function live(game: Game): Scene {
     group,
     news(news) {
       if (isChoose(news)) return;
+      if (typeof news === 'object' && news && 'starred' in news) { const t = game.land.things.get(Number(news.starred)); if (t) bits.throw('spore', 26, t.x, t.z, 0, Math.PI, 2.4, STARDUST, aboveYou(t.x, t.z) + SOIL + 0.7, 0.35); return; }
       if (isSharp(news)) { sharps.set(news.who, news.sharp); return; }
       if (isReap(news)) {
         for (const id of news.cut) reaped.set(id, performance.now());

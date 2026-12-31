@@ -3,6 +3,7 @@
 import type { Player } from '../../world';
 import { addFoe, isDown, removeFoe, type Foe } from '../combat';
 import { far, round } from '../../numbers';
+import { BOSS_SILK } from '../silk';
 import { sewnBy, SEWN } from './bellwether';
 import { HEAVY, LIGHT, steps } from './boss';
 import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
@@ -40,6 +41,7 @@ export class LastSeamantis extends Seamantis {
   override readonly name: string = 'The Midnight Seamantis';
   override readonly alone: number = LAST.health; override readonly radius: number = MANTIS.radius * LAST.size; override readonly body: number = MANTIS.body * LAST.size;
   protected override readonly bar: number = LAST.stagger;
+  protected override readonly silk = BOSS_SILK;
   protected override get nums() { return LAST_NUMS; }
   protected override readonly large: readonly Big[] = ['great', 'burst', 'dolls', 'hem', 'weave'];
   protected override readonly shadeOf = SHADOWS;
