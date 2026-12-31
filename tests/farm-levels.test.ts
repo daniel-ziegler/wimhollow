@@ -66,3 +66,14 @@ it('every 25th plant brings a Starlit Fruit, counted over all harvests, and gem 
   expect(adventure.bag(ada).starlit_fruit ?? 0).toBe(0);
   harvest('bellsquash'); expect(adventure.bag(ada).starlit_fruit).toBe(1);
 });
+
+it('a Starlit Fruit makes a slow plant ripe at once, is used up only then, and never comes back out of that plant', () => {
+  // Every chance comes up, so the plant would shine if it could.
+  const { adventure, join, state } = start(() => 0), ada = join('Ada', 16, ['lucky_garden']), one = adventure.add('planter', X + 1, Z), use = () => adventure.receive(ada, { t: 'useItem', item: 'starlit_fruit', x: one.x, z: one.z } as never);
+  adventure.give(ada, { starlit_fruit: 3, edelweiss_seed: 1 });
+  use(); expect(adventure.bag(ada).starlit_fruit).toBe(3);
+  adventure.change(one, { crop: 'edelweiss', stage: 0, until: 2e12, golden: 1 });
+  use(); expect([adventure.bag(ada).starlit_fruit, isRipe(state(one.id)), state(one.id).state.lit]).toEqual([2, true, 0]);
+  use(); expect(adventure.bag(ada).starlit_fruit).toBe(2);
+  adventure.receive(ada, { t: 'use', id: one.id }); expect(adventure.bag(ada).starlit_fruit).toBe(2);
+});
