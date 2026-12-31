@@ -62,7 +62,7 @@ export const abilities: StartScreen = app => {
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
 
   /** What is held to charge it, and the feature that hears of it. */
-  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };
+  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks' };
   /** since: when they began to charge it, if they did. */
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
@@ -97,7 +97,7 @@ export const abilities: StartScreen = app => {
   const waitOf = (slot: PressSlot, now: number) => { const wait = heldIn(game.worn, slot) && waits.get(slot); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Silver Staff, the Silver Spear, the Silver Hammer and the Wooden Bow go off when the button is let go. Everything else is used again and again while it is held.
+  /** The Silver Staff, the Silver Spear and the Silver Hammer go off when the button is let go. Everything else is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   /** Whether what they hold has to be charged, and by which name its feature goes. */

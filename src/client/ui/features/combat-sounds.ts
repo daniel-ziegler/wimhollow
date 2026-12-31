@@ -1,7 +1,6 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { BASH } from '../../acorn-before';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { fightOf, whenOf, type Happening } from '../../fight';
@@ -299,8 +298,9 @@ export class FightSounds {
             if (h.move < 2) { hiss(t + 0.15, 0.17, 200 * p, 1000 * p, 0.85, 0.09); tone(t + 0.17, 0.2, 92, 44, 0.6); tone(t + 0.2, 0.14, 1320 * p, 1300 * p, 0.04, 'triangle'); }
             else { const at = t + (h.move > 2 ? 0.478 : 0.4); hiss(t + 0.08, 0.2, 260 * p, 1000 * p, 0.4, 0.08); hiss(at - 0.13, 0.15, 260 * p, 1900 * p, 0.8, 0.11); tone(at, 0.42, 96, 28, 1.25); hiss(at, 0.22, 1100, 140, 0.8, 0.004); [1245, 1661].forEach((f, i) => tone(at + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
           }
-          else if (h.weapon === 'silver_shield' ? h.move < 4 : !BASH.before ? h.move === 1 || h.move === 2 : h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
-          else if (h.weapon === 'acorn_shield' && h.move < 3) { const later = BASH.before ? 0.06 : 0; tone(t + 0.02, 0.16 + later, 130, 190, 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.2 + later, 0.2, 95, 45, 0.6); }
+          else if (h.weapon === 'silver_shield' && h.move < 4) { hiss(t + 0.05, 0.16, 420 * p, 2900 * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          // The last bash creaks back for longer, and has more air and weight.
+          else if (h.weapon === 'acorn_shield' && h.move < 3) { const last = h.move === 2, later = last ? 0.105 : 0; tone(t + 0.02, 0.16 + later, 130, last ? 215 : 190, last ? 0.16 : 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, (last ? 1350 : 1100) * p, last ? 1.05 : 0.8, 0.09); tone(t + 0.2 + later, last ? 0.3 : 0.2, 95, last ? 36 : 45, last ? 0.95 : 0.55); }
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
@@ -331,9 +331,12 @@ export class FightSounds {
         }
         // A long pole: low air that lasts, a heave, and glass that rings as the axe bites. The hook clicks in, and then the whole turn hums louder and louder.
         else if (h.weapon === 'nightglass_halberd') {
-          if (h.move < 2) { const at = h.move ? 0.2 : 0.23; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
-          else if (h.move === 2) { hiss(t + 0.15, 0.12, 700 * p, 3400 * p, 0.7, 0.05); tone(t + 0.17, 0.14, 130 * p, 300 * p, 0.3, 'triangle'); }
-          else if (h.move === 3) { tone(t + 0.12, 0.34, 90, 230, 0.14, 'triangle'); hiss(t + 0.4, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.53, 0.46, 112, 25, 1.5); hiss(t + 0.53, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.535, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
+          if (h.move === 1 || h.move === 2) { const at = h.move === 2 ? 0.19 : 0.2; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
+          else if (h.move === 0) hiss(t + 0.09, 0.1, 800 * p, 3600 * p, 0.5, 0.04);
+          else if (h.move === 3) { hiss(t + 0.19, 0.14, 500 * p, 3200 * p, 0.85, 0.08); tone(t + 0.21, 0.16, 110 * p, 280 * p, 0.4, 'triangle'); }
+          // Torn back out: it scrapes, and the air goes the other way.
+          else if (h.move === 4) { hiss(t + 0.02, 0.18, 2600 * p, 500 * p, 0.8, 0.03); tone(t + 0.03, 0.16, 620 * p, 240 * p, 0.16, 'sawtooth'); }
+          else if (h.move === 5) { tone(t + 0.08, 0.32, 90, 230, 0.14, 'triangle'); hiss(t + 0.29, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.415, 0.46, 112, 25, 1.5); hiss(t + 0.415, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.42, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
           else { hiss(t + 0.16, 0.11, 900 * p, 3600 * p, 0.5, 0.06); tone(t + 0.27, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.3, 0.6, 170 * p, 2300 * p, 0.85, 0.5); tone(t + 0.3, 0.6, 60 * p, 250 * p, 0.45, 'triangle'); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }

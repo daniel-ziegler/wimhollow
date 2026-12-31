@@ -152,7 +152,7 @@ export const combat: StartScreen = app => {
       if (!held.size && !fight.channel) fight.unwant();
       fight.holds(now, held.size > 0);
       fight.points?.();
-      const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
+      const to = fight.follow(now, aim() ?? keyAim(app)); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       glowCursor( fight.busy(app.game.you, now) || fight.charging.has(app.game.you) || !!fight.channel, now);

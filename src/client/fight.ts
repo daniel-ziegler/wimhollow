@@ -5,7 +5,6 @@ import { REND } from '../rules/features/kinds/thistle-cub';
 import { BACK } from '../rules/features/kinds/thistlurk';
 import type { Source } from '../rules/features/sources';
 import { isItemId, lacksQuiver } from '../rules/items';
-import { BASH } from './acorn-before';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
@@ -20,6 +19,7 @@ import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { DAGGERS } from '../rules/features/dagger-rounds';
+import { volleyLasts, volleys } from '../rules/features/bow';
 import { turnLasts, vanishes, VANISH } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { pullOf } from '../rules/features/gather';
@@ -49,9 +49,9 @@ const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: BASH.before ? [42, 46, 70, 0, 90] : [70, 20, 49, 0, 90], nightglass_daggers: [40, 40, 40, 44, 34, 40, 50, 88, 40, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], nightglass_daggers: [40, 40, 40, 44, 34, 40, 50, 88, 40, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], nightglass_halberd: [70, 70, 62, 118, 40, 120], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [70, 70, 112, 118, 122] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 200, 560], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [70, 70, 112, 118, 122] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -588,7 +588,7 @@ export class Fight {
     if (this.flurry) {
       const last = this.swings.get(you), next = this.flurry.moves[0];
       if (!last || this.isDown || last.weapon !== this.weapon || next === undefined) this.flurry = null;
-      else if (now >= last.at + (last.weapon === 'nightglass_daggers' ? turnLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
+      else if (now >= last.at + (last.weapon === 'nightglass_daggers' ? turnLasts : last.weapon === 'willow_bow' ? volleyLasts : stabLasts)(last.move, next) / last.quick) this.stab(now, this.flurry.dir, next);
     }
     for (const [id, person] of this.game.people) {
       if (!this.looks.has(id) || this.busy(id, now)) continue;
@@ -841,7 +841,7 @@ export class Fight {
   /** Whether your special carries you on just now. */
   private get rushing() { const swing = this.swings.get(this.game.you); return swing !== undefined && swing.move >= WEAPONS[swing.weapon].moves.length && this.moveOf(swing).steps === true && this.busy(this.game.you, this.now); }
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = msOf(s, this.now) < moveIn(s.weapon, s.move).contact; if (s.weapon === 'emberwood_crossbow') return draws && s.move === WEAPONS.emberwood_crossbow.moves.length - 1 ? 0.35 : 1; return draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
+  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = msOf(s, this.now) < moveIn(s.weapon, s.move).contact; if (s.weapon === 'emberwood_crossbow') return draws && s.move === WEAPONS.emberwood_crossbow.moves.length - 1 ? 0.35 : 1; return s.move > 2 && s.weapon === 'willow_bow' ? 0.3 : draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms * slowdown.now, imps: [] }; }
@@ -880,7 +880,7 @@ export class Fight {
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
-    if (weapon === 'nightglass_daggers') { const more = vanishes().slice(1); this.flurry = more.length ? { dir, moves: more } : null; }
+    if (weapon === 'nightglass_daggers' || weapon === 'willow_bow') { const more = (weapon === 'willow_bow' ? volleys() : vanishes()).slice(1); this.flurry = more.length ? { dir, moves: more } : null; }
     return true;
   }
 
@@ -984,10 +984,11 @@ export class Fight {
   follow(now: number, at: { x: number; z: number } | null): { aim: number } | null {
     const swing = this.swings.get(this.game.you), { position } = this.game;
     if (!swing || swing.aimed || kinOf(swing.weapon) !== 'willow_bow') return null;
-    const { contact } = this.moveOf(swing), ms = now - swing.at;
-    if (contact < LONG_DRAW || ms >= contact) return null;
+    // The volleys of a right click go along as well, or somebody would shoot three times at where one enemy was.
+    const { contact } = this.moveOf(swing), ms = now - swing.at, threes = swing.weapon === 'willow_bow' && swing.move >= WEAPONS.willow_bow.moves.length;
+    if (contact < LONG_DRAW && !threes || ms >= contact) return null;
     const mark = this.shotAt(at) ?? at;
-    if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.2) { swing.dir = Math.atan2(mark.x - position.x, mark.z - position.z); this.looks.set(this.game.you, swing.dir); }
+    if (mark && Math.hypot(mark.x - position.x, mark.z - position.z) > 0.2) { swing.dir = Math.atan2(mark.x - position.x, mark.z - position.z); this.looks.set(this.game.you, swing.dir); if (threes && this.flurry) this.flurry.dir = swing.dir; }
     if (ms < contact - AHEAD) return null;
     swing.aimed = true;
     return { aim: Math.round(swing.dir * 100) / 100 };
