@@ -368,11 +368,11 @@ export class Land {
   }
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
-  stopsShot(x: number, z: number, radius: number): boolean {
+  stopsShot(x: number, z: number, radius: number, /** It goes through trees and rocks, and only walls, shut doors and cliffs stop it. */ through = false): boolean {
     if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : !this.level && (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
-      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      if (!through) for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
       for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && touches(s, s.radius)) return true;
       for (const thing of this.thingsOn(tx, tz)) {
         const wide = solidRadius(thing);
@@ -484,6 +484,9 @@ export class Land {
   /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
   readonly runs = new Map<object, number>();
 
+  /** How many times as fast people are who hear the Running Song, by the body that walks (features/harp.ts), but not in a dash. */
+  readonly hastes = new Map<object, number>();
+
   /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
   readonly clung = new Map<object, number>();
 
@@ -497,6 +500,7 @@ export class Land {
     if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
+    quick *= this.hastes.get(body) ?? 1;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);

@@ -16,7 +16,7 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2, ally: 3 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food'], ['ally', 'A friend']];
-const textOf = () => `${SOURCES.way},${SOURCES.friends}${SOURCES.busy === 'all' && SOURCES.birth === 'hit' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'hit' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
+const textOf = () => `${SOURCES.way},${SOURCES.friends}${SOURCES.busy === 'all' && SOURCES.birth === 'over' ? '' : `,${SOURCES.busy}`}${SOURCES.birth === 'over' ? '' : `,${SOURCES.birth}`}`, USUAL = textOf();
 /** "signs,all" for the address, and nothing if it is as in the game. */
 export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
 

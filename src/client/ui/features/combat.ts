@@ -29,6 +29,7 @@ import { knobsFor } from '../../tune';
 import { pullSliders } from './pull-sliders';
 import { aimed, clickless, DEV, keyAim, side, type StartScreen } from './screen';
 import { hands } from '../../hands';
+import { glowCursor } from '../../cursor';
 
 /** With an angry imp this close, a tap near you is a punch and not a walk. A peaceful one has to be tapped itself. */
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
@@ -156,6 +157,7 @@ export const combat: StartScreen = app => {
       const to = fight.follow(now, aim() ?? keyAim(app)); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
+      glowCursor( fight.busy(app.game.you, now) || fight.charging.has(app.game.you) || !!fight.channel, now);
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
       // What you strike with, in the same style as the buttons beside it. The word is for whoever has the page read out.
       if (fight.weapon !== armed) { armed = fight.weapon; punch.innerHTML = fight.weapon === 'fists' ? FIST : picture(fight.weapon, false, true); }

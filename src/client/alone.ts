@@ -394,7 +394,7 @@ export class Alone {
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.endless === 'number') { if (this.adventure) { this.endless?.stop(); this.situation?.meet([], false); this.helpers?.set(0); this.endless = new Endless(this.adventure, you, m.ask.endless); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.food === 'object' && m.ask.food) { if (this.adventure) askFood(this.adventure, you, m.ask.food as FoodAsk); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.props === 'boolean') { if (this.adventure) layProps(this.adventure, you, m.ask.props); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && (typeof m.ask.props === 'boolean' || m.ask.props === 'fires')) { if (this.adventure) layProps(this.adventure, you, m.ask.props); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && m.ask.endless === false) this.endless?.stop();
         else if (OFFHANDS && m.t === 'ask' && m.feature === 'testing' && 'offhands' in m.ask) { const trial = trialOf(m.ask.offhands); if (this.adventure && trial) tryOffhand(this.adventure, you, trial); }
         else if (TRY.includes('show=chests') && m.t === 'ask' && m.feature === 'testing' && 'chests' in m.ask) { if (this.adventure) askChests(this.adventure, you, m.ask.chests); }

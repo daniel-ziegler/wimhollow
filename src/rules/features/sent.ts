@@ -1,0 +1,56 @@
+// Something that somebody has sent out ahead, and can dash to by pressing the same button again. Now it is the ghost of the Nightglass Shield (nightglass-shield.ts). Whatever else works like this only needs its own numbers and drawing.
+// Both sides work out from the same few numbers where it is, so its flight is sent once. The browser (client/sent.ts) sends the steps of the dash, and `again` in its Ability (abilities.ts) lets it happen here.
+import type { Adventure } from '../adventure';
+import type { ItemId } from '../items';
+import { far as gap } from '../numbers';
+import type { Player } from '../world';
+import { flurry, isDown, keepSafe, moveIn, weaponOf, type WeaponName } from './combat';
+import { wornBy } from './gear';
+import { throwsTo } from './shield-throw';
+import { lungeSteps } from './spear';
+import { STEP_MS } from '../config';
+
+export interface Spot { x: number; z: number }
+/** Distances in tiles, times in milliseconds. far: how far it gets at most. near: and at least. fast: tiles a second. stays: how long it waits at its end before it is gone. safe: for how long nothing hurts whoever dashes to it. */
+export interface Sending { readonly near: number; readonly far: number; readonly fast: number; readonly stays: number; readonly safe: number }
+/** off: when it left. far: how far it goes this time. */
+export interface Sent { readonly item: ItemId; readonly from: Spot; readonly dir: number; readonly far: number; readonly off: number; readonly own: Sending }
+
+/** Its way from here to the spot that somebody points at, up to whatever solid stands in between. ahead: which way it goes if they stand on that spot. */
+export function sentTo(land: Parameters<typeof throwsTo>[0], item: ItemId, own: Sending, from: Spot, to: Spot, off: number, ahead: number, bigger = 1): Sent {
+  const dir = gap(from, to) < 0.3 ? ahead : Math.atan2(to.x - from.x, to.z - from.z), most = Math.max(own.near, Math.min(own.far * bigger, gap(from, to)));
+  return { item, from: { x: from.x, z: from.z }, dir, far: throwsTo(land, from, dir, most), off, own };
+}
+/** How far it has come. */
+export const cameBy = ({ far, off, own }: Sent, now: number) => Math.min(far, Math.max(0, now - off) / 1000 * own.fast);
+export const whereIs = (sent: Sent, now: number): Spot => { const on = cameBy(sent, now); return { x: sent.from.x + Math.sin(sent.dir) * on, z: sent.from.z + Math.cos(sent.dir) * on }; };
+export const isThere = (sent: Sent, now: number) => cameBy(sent, now) >= sent.far;
+/** When it is gone by itself. */
+export const goneAt = ({ far, off, own }: Sent) => off + far / own.fast * 1000 + own.stays;
+/** For how many milliseconds a blow waits for the dash before it, so that it lands as that ends. */
+export const holdsFor = (far: number, weapon: WeaponName, move: number, quick: number) => Math.max(0, lungeSteps(far).length * STEP_MS - moveIn(weapon, move).contact / quick);
+
+const out = new WeakMap<Adventure, Map<Player, Sent>>();
+const outIn = (adventure: Adventure) => out.get(adventure) ?? out.set(adventure, new Map()).get(adventure)!;
+export const sentBy = (adventure: Adventure, player: Player): Sent | undefined => outIn(adventure).get(player);
+export const send = (adventure: Adventure, player: Player, sent: Sent) => { outIn(adventure).set(player, sent); };
+export const callOff = (adventure: Adventure, player: Player): boolean => outIn(adventure).delete(player);
+
+/** Their messages come unevenly, so it is still there for a moment, and may have come a little further on their screen. In milliseconds and in tiles. */
+const LATE = 350, OFF = 2.5;
+/** Call in every step. Whoever falls or puts the weapon away loses it. Returns those whose time is over. */
+export function fades(adventure: Adventure, item: ItemId): Player[] {
+  const over = [...outIn(adventure)].filter(([player, sent]) => sent.item === item && (adventure.now > goneAt(sent) + LATE || isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== item)).map(([player]) => player);
+  for (const player of over) callOff(adventure, player);
+  return over;
+}
+/** They dash to where it is now, with this blow at the end, which also hits everyone on the way if it has `line` and `behind`. to: where their browser saw it. Returns false if it isn't out or isn't there. */
+export function dashTo(adventure: Adventure, player: Player, to: Spot | null, weapon: WeaponName, move: number, power = 1): boolean {
+  const sent = sentBy(adventure, player);
+  if (!sent || !to || gap(whereIs(sent, adventure.now), to) > OFF) return false;
+  const far = Math.min(gap(player, to), sent.own.far * 2);
+  if (!flurry(adventure, player, Math.atan2(to.x - player.x, to.z - player.z), [move], () => 0, (move, quick) => holdsFor(far, weapon, move, quick), power)) return false;
+  callOff(adventure, player);
+  adventure.lunge(player, far + 1, 20); keepSafe(adventure, player, sent.own.safe);
+  return true;
+}

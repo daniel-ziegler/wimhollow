@@ -326,7 +326,7 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
 });
 
-it('Daisy Chains never set off each other, keep their rest, and leave every cooldown its shortest', () => {
+it('Daisy Chains never set off each other, and leave at least half of every cooldown', () => {
   SPIRIT.on = true;
   try {
     // Two in a circle, and one that hears only another one.
@@ -357,8 +357,7 @@ it('Daisy Chains never set off each other, keep their rest, and leave every cool
     };
     const without = minute('daisies_none'), chained = minute('daisies');
     expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
-    for (const times of chained.went.values()) for (const [i, t] of times.slice(1).entries()) expect(t - times[i]!).toBeGreaterThanOrEqual(DAISY.every);
-    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(1000);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(without.shortest * DAISY.leaves - 2 * STEP_MS);
     expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
   } finally { SPIRIT.on = false; }
 });

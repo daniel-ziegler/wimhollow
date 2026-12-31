@@ -26,6 +26,8 @@ import { beside, CAIRNS } from '../../rules/features/cairns';
 import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
 
+/** The glowing stones of a camp, less with each blow. */
+const STONES = { stonered: LAMPLIGHT.rose, stonegold: LAMPLIGHT.gold, stoneteal: LAMPLIGHT.mint } as const;
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
@@ -42,7 +44,7 @@ function lampOf(thing: Thing): Lamp[] {
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'waystone') return [{ x, y: 1.1 + heightAt(x, z), z, wide: 3, color: state.powered ? LAMPLIGHT.blue : LAMPLIGHT.gold }];
-  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
+  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'cookpot' || state.look === 'restfire' ? lamp(0.7, 3.8, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : Object.hasOwn(STONES, String(state.look)) ? [{ x, y: 0.9, z, wide: 3.4 - 0.4 * Number(state.worn ?? 0), color: STONES[state.look as keyof typeof STONES] }] : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
   const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', glowcap: 'mint' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];

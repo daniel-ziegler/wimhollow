@@ -26,18 +26,21 @@ const nameOf = (kind: BossKind, last: boolean) => (last ? 'The Midnight Seamanti
 const RING = 'The paper dolls are closing in! Break one of them to get out.', RINGED = 'met-dolls';
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
-const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
+const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Snufferer' };
 /** The two bosses after the Tollstorm have no songs of their own yet, so they borrow the waltz of the Seamantis. */
 const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 'snufferer' ? 'seamantis' : kind}` as const;
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
+const FEASTS = 'Her shadows crawl to her from all sides! Each one that gets there heals her, so spread out and beat them all.', FED = 'met-feast';
 const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** How much of the world shows while you fight the Snufferer, and how far the view goes up toward its head, in tiles. */
 const TALL_ONE = { tall: 20, up: 1.8 };
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
+/** What Brightbeard says: as he meets you, both times that he gets up again, and at the end. */
+const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 2.9 };
 /** "Boss defeated!" comes once she has flown out of the picture. */
 const AFTER = MANTIS.farewell.flies + 2;
 
@@ -51,6 +54,8 @@ export const bosses: StartScreen = app => {
   hud.append(bar, title, says);
   /** Where she kneels, and when she was beaten. */
   let yields: { x: number; z: number; at: number } | null = null;
+  /** Where Brightbeard is while he says something, and until when. */
+  let speaks: { x: number; z: number; text: string; until: number } | null = null;
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
@@ -99,7 +104,7 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { darken(0); bossGone(); calm(); yields = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
+    welcome() { darken(0); bossGone(); calm(); yields = speaks = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
@@ -108,7 +113,7 @@ export const bosses: StartScreen = app => {
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: SNUFF }[kind].body * (m.more.last ? LAST.size : 1) }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
-        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
+        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
@@ -120,13 +125,19 @@ export const bosses: StartScreen = app => {
           app.look({ x: m.x - 0.6, z: m.z - 0.6, ...(kind === 'snufferer' ? { x: m.x - 1.8, z: m.z - 1.8, wide: 15, deep: 15 } : { wide: 11, deep: 9 }) });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
+        if (kind === 'knightshift') {
+          const { back } = WATCH, stage = Number(m.more.stage), text = m.act === 'rise' && m.age > 0.6 ? KNIGHT.meets : m.act === 'kneels' && m.age > back.lies ? KNIGHT.again[stage - 1] : m.act === 'beaten' && m.age > 1 ? KNIGHT.ends : undefined;
+          if (text && speaks?.text !== text) speaks = { x: m.x, z: m.z, text, until: performance.now() + 3400 };
+        }
         bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
         // It is so tall that its head and wings would be out of the picture.
         if (kind === 'snufferer') app.room(m.act === 'home' || m.act === 'beaten' ? null : TALL_ONE);
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
+        // Where the next stages of the last fight begin.
+        bar.classList.toggle('thirds', m.more.last === true);
         stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He recovers! Beat his watchmen' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
+        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He wants to go again!' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'feast' ? 'She drinks shadows! Beat them' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
         // It only goes down by itself when nobody has hit it for a while.
         calming = !m.stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)); before = m.stagger;
         bar.classList.toggle('calming', calming); bar.classList.toggle('dizzy', m.stunned);
@@ -136,6 +147,7 @@ export const bosses: StartScreen = app => {
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       } else if (m.t === 'did') {
         if (m.what === 'jam' && bound) kept.write(JAMMED, true);
+        if (m.what === 'calls' && kind === shown) { const met = kept.read<number>(FED) ?? 0; if (met < 3) { kept.write(FED, met + 1); app.say(FEASTS); } }
       } else if (m.t === 'beaten') {
         if (kind === 'bellwether') stormFell(app.game, m);
         // Everyone this near gets a share.
@@ -144,9 +156,16 @@ export const bosses: StartScreen = app => {
       } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { darken(0); tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
-      if (!yields) return;
-      const { farewell } = MANTIS, age = (now - yields.at) / 1000, over = { x: yields.x, y: OVER, z: yields.z };
-      if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
+      let over: { x: number; y: number; z: number };
+      if (speaks) {
+        if (now > speaks.until || Math.hypot(speaks.x - app.game.position.x, speaks.z - app.game.position.z) > BOSS.shares) { speaks = null; app.pin(says, null); return; }
+        over = { x: speaks.x, y: KNIGHT.high, z: speaks.z }; if (says.textContent !== speaks.text) says.textContent = speaks.text;
+      } else {
+        if (!yields) return;
+        const { farewell } = MANTIS, age = (now - yields.at) / 1000; over = { x: yields.x, y: OVER, z: yields.z };
+        if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
+        if (says.textContent !== LINE) says.textContent = LINE;
+      }
       app.pin(says, over);
       // On a small screen it moves in from the edges, and its tip stays over her.
       const { x, y } = app.onScreen(over), half = says.offsetWidth / 2, aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);

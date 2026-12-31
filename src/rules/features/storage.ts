@@ -117,11 +117,18 @@ export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boo
   isFull(adventure, player);
   return false;
 }
+/** Their own pile of the same this near comes along to where they are, in tiles, so that a long fight with a full bag leaves one pile of each thing and not one wherever something fell. */
+const GATHERS = 40;
+/** Players that the computer plays. Nobody needs what they have no room for, so it is gone. */
+export const LEAVES_NOTHING = new WeakSet<Player>();
 /** Puts what didn't fit in someone's bag on the ground around them, on their own pile of the same if there is one. It goes back to them by itself once they have room, and anyone else can take it with E. */
 export function leave(adventure: Adventure, player: Player, items: Items) {
-  const whose = adventure.key(player);
-  for (const [item, count] of listItems(items)) {
-    const pile = adventure.thingsOf('loot').find(t => t.state.whose === whose && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST && adventure.land.reaches(player, t));
+  if (LEAVES_NOTHING.has(player)) return;
+  const whose = adventure.key(player), gapTo = (t: Thing) => Math.hypot(t.x - player.x, t.z - player.z);
+  for (const [item, more] of listItems(items)) {
+    let count = more;
+    const piles = [...adventure.thingsOf('loot')].filter(t => t.state.whose === whose && t.state.item === item && gapTo(t) <= GATHERS), pile = piles.find(t => gapTo(t) <= FARTHEST && adventure.land.reaches(player, t));
+    for (const other of piles) if (other !== pile) { count += Number(other.state.count); adventure.remove(other); }
     if (pile) { adventure.change(pile, { count: Number(pile.state.count) + count }); continue; }
     const spot = landing(adventure, player, player.x, player.z, FARTHEST - 0.4);
     adventure.add('loot', spot.x, spot.z, { item, count, placed: true, whose });

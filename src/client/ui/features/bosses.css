@@ -19,3 +19,5 @@
 #hearts .dusk:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; border-radius: .4rem; }
 @keyframes dusk { from { transform: scale(1.7); } }
 @media (prefers-reduced-motion: reduce) { #hearts .dusk { animation: none; } }
+/* The stages of the last fight begin at two thirds and at one third of her health. */
+#boss-bar.thirds .health::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent calc(33.333% - 1px), rgb(20 8 30 / .75) 0 calc(33.333% + 1px), transparent 0 calc(66.667% - 1px), rgb(20 8 30 / .75) 0 calc(66.667% + 1px), transparent 0); }

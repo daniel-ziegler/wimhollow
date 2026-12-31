@@ -70,7 +70,7 @@ describe('the rare enemies, which split, grow or come back', () => {
         if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 1000 }); harm(m.adventure, ada, first === 'newest' && ticks % 3 ? all.at(-1)! : all[0]!, 9); }
       });
       expect(came).toBeGreaterThan(0); expect(living()).toEqual([]); expect(most).toBeLessThanOrEqual(7);
-      expect(m.adventure.bag(ada)[find]).toBe(4);
+      expect(m.adventure.bag(ada)[find]).toBe(2);
     }
   });
 

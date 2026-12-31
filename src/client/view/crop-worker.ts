@@ -5,14 +5,15 @@ import type { Garden } from '../../rules/features/puzzle-board';
 import { CROP_STAGES } from './crops';
 import { hideaway } from './features/hideaway-draw';
 import { oldGarden } from './features/old-garden';
+import { rooted } from './heap';
 
 /** A shape's lists of numbers, which can be handed over without copying them. */
 export interface Packed { packed: true; parts: Record<string, { list: Float32Array; size: number }>; index: Uint16Array | Uint32Array | null }
-export type Wanted = { crop: CropId; stage: number } | { hideaway: string } | { garden: Garden };
+export type Wanted = { crop: CropId; stage: number; /** It grows in the wild, without a heap of earth. */ wild?: boolean } | { hideaway: string } | { garden: Garden };
 /** made: a shape, or lists and objects with shapes in them, all of them packed. */
 export interface Made { wanted: Wanted; made: unknown }
 
-const make = (wanted: Wanted): unknown => ('hideaway' in wanted ? { solid: hideaway(wanted.hideaway) } : 'garden' in wanted ? oldGarden(wanted.garden) : CROP_STAGES[wanted.crop][wanted.stage]!());
+const make = (wanted: Wanted): unknown => ('hideaway' in wanted ? { solid: hideaway(wanted.hideaway) } : 'garden' in wanted ? oldGarden(wanted.garden) : wanted.wild ? rooted(CROP_STAGES[wanted.crop][wanted.stage]!) : CROP_STAGES[wanted.crop][wanted.stage]!());
 
 addEventListener('message', ({ data: wanted }: MessageEvent<Wanted>) => {
   const lists = new Set<ArrayBuffer>();
