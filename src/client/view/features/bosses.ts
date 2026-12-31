@@ -6,7 +6,7 @@ import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwe
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { DOLLS, LAST, numsOf, TWIN } from '../../../rules/features/bosses/last';
 import { WATCH, type ManAct } from '../../../rules/features/bosses/knightshift';
-import { SNUFF, type MothAct } from '../../../rules/features/bosses/snufferer';
+import { ringNow, SNUFF, type MothAct } from '../../../rules/features/bosses/snufferer';
 import { LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
 import type { ItemId } from '../../../rules/items';
@@ -145,6 +145,10 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const lightning = () => { if (!storm) { storm = new BossLightning(() => calm.matches, REMADE.on); group.add(storm.group); } return storm; };
   // Its shadow on the ground while it is up in the air.
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), flat(0x3a2c4a, 0.35)); shadow.visible = false; shadow.renderOrder = -1; group.add(shadow);
+  /** Where the Snufferer will come down: its shadow, which grows to as far as it hits. */
+  const looms: (Spot & { age: number })[] = [], loom = new THREE.Mesh(shadow.geometry, flat(0x1a1238, 0)); loom.visible = false; loom.renderOrder = -2; group.add(loom);
+  /** The rings of ground that burst one after another. */
+  const quakes = SNUFF.quakes.rings.map((out, n) => { const m = new THREE.Mesh(new THREE.RingGeometry(SNUFF.quakes.rings[n - 1] ?? 0.01, out, 72).rotateX(-Math.PI / 2), flat(0xff6a4c, 0)); m.visible = false; m.renderOrder = -3; m.frustumCulled = false; group.add(m); return m; });
 
   const batches = new Map<string, Batch>();
   /** Draws all copies of one shape, which is only made once there is something to draw. */
@@ -310,6 +314,12 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The Snufferer
       case 'claw0': case 'claw1': claw('snufferer', x, z, way, SNUFF.claws.arc, SNUFF.claws.radius, { y: 1, deep: 0.6, ms: 130, back: what === 'claw1' }); note('swoosh'); shake(0.12); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 12, 3, 1.4); } break;
       case 'slam': shake(0.42); note('thud'); note('rumble'); burst('dust', x, 0.15, z, 40, 5.4, 2.2); burst('chunk', x, 0.2, z, 14, 4.4, 0.9); ring('snufferer', x, z, SNUFF.claws.slam.radius + 0.4); break;
+      case 'soars': note('soars'); shake(0.16); burst('dust', at.x, 0.15, at.z, 34, 5, 2); looms.push({ x, z, age: 0 }); break;
+      case 'lands': looms.length = 0; shake(0.6); note('thud'); note('rumble'); note('gusts'); burst('dust', x, 0.15, z, 60, 8, 2.6); burst('chunk', x, 0.2, z, 26, 6, 1.2); ring('snufferer', x, z, SNUFF.plunges.radius + 0.5, 0.35); gust('snufferer', x, z, SNUFF.plunges.radius + 1.5, 0.45); break;
+      // What lies around runs into it.
+      case 'inhales': note('inhales'); shake(0.08); for (let i = 0; i < 44; i++) { const e = ahead({ x, z }, i * 2.4, 4 + (i * 37) % 9), v = 9; chunks.push({ x: e.x, y: 0.4 + (i % 4) * 0.35, z: e.z, dx: (x - e.x) / Math.hypot(x - e.x, z - e.z) * v, dy: 1.4, dz: (z - e.z) / Math.hypot(x - e.x, z - e.z) * v, age: 0, life: 0.55, size: 0.9 }); if (i % 3 === 0) burst('dust', e.x, 0.3, e.z, 2, 0.6, 1.6); } break;
+      case 'shuts': note('shuts'); note('rumble'); shake(0.55); ring('snufferer', x, z, SNUFF.gapes.radius + 0.4, 0.3); gust('snufferer', x, z, SNUFF.gapes.radius, 0.35); burst('dust', x, 0.2, z, 50, 7, 2.3); burst('ember', x, 2.4, z, 26, 5, 1.4); break;
+      case 'quake0': case 'quake1': case 'quake2': { const n = Number(what.slice(5)), out = SNUFF.quakes.rings[n]!, mid = (out + (SNUFF.quakes.rings[n - 1] ?? 0)) / 2, many = 8 + n * 7; note('thud'); note('rumble'); shake(0.34); for (let i = 0; i < many; i++) { const e = ahead({ x, z }, (i / many) * Math.PI * 2, mid); burst('dust', e.x, 0.15, e.z, 5, 3, 2); burst('chunk', e.x, 0.2, e.z, 2, 3.6, 1); } ring('snufferer', x, z, out, 0.35); break; }
       case 'scale': note('soft'); burst('dust', x, 0.2, z, 18, 2.6, 1.7); burst('wool', x, 0.6, z, 7, 1.8, 1.2); shake(0.05); break;
       case 'dark': note('thud'); note('gusts'); shake(0.4); gust('snufferer', x, z, 9, 0.5); burst('dust', x, 0.3, z, 36, 7, 2); burst('ember', x, 2.8, z, 30, 6, 1.4); break;
       case 'lampout': { note('lampout'); for (const l of lamps.values()) if (l.off < 0 && far(l, { x, z }) < 0.3) l.off = 0; burst('dust', x, 0.5, z, 8, 1.4, 1); break; }
@@ -481,7 +491,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         const trembles = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         const air = news.more.air as [number, number] | null | undefined, t = air ? Math.min(1, Math.max(0, (age - air[0]) / (air[1] - air[0]))) : 0;
         // Up fast, a moment at the top, and down faster.
-        const high = act === 'leap' ? HIGH.leap! * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
+        const high = act === 'leap' ? HIGH.leap! * soar(t) : act === 'plunges' ? 15 * soar(t) : act === 'pounce' && LARGE.on && air ? 4.6 * drops(t) : (act === 'pounce' && air && air[0] > 0.3 && air[1] - air[0] < 0.82 ? 2.9 : HIGH[act] ?? 0) * Math.sin(Math.PI * t ** 1.25) ** 0.8;
         shadow.visible = high > 0.05; shadow.position.set(at.x, 0.06, at.z); shadow.scale.setScalar(SIZE[kind].wide * (1 - high * 0.07)); (shadow.material as THREE.MeshBasicMaterial).opacity = 0.4 * Math.min(1, high);
         figure.group.position.set(at.x + shove.x * shove.size + trembles, high, at.z + shove.z * shove.size); figure.group.rotation.y = at.facing;
         if (yields) {
@@ -673,6 +683,17 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const rays: THREE.Matrix4[] = [];
       for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]!, t = (b.age += seconds) / 0.28; if (t > 1) { beams.splice(i, 1); continue; } const w = 1.5 * (1 - t) ** 1.5 + 0.02; rays.push(matrix(b.x, 0.4, b.z, b.way, [w, w * 0.6, 1])); }
       place('beam', beam, rays, true);
+      // ---- Its shadow, and the ground that bursts ----
+      if (news?.act !== 'plunges') looms.length = 0;
+      loom.visible = looms.length > 0;
+      if (looms.length) { const l = looms[looms.length - 1]!, t = Math.min(1, (l.age += seconds) / SNUFF.plunges.flies); loom.position.set(l.x, 0.05, l.z); loom.scale.setScalar(SNUFF.plunges.radius * (0.45 + 0.55 * t ** 0.7)); loom.material.opacity = 0.22 + 0.4 * t * t; }
+      const bursts = SNUFF.quakes, many = bursts.rings.length + (Number(news?.more.stage) > 1 ? bursts.back : 0);
+      quakes.forEach((m, n) => {
+        let much = 0;
+        if (news?.act === 'quakes') for (let i = 0; i < many; i++) { const left = bursts.first + i * bursts.every - clock; if (ringNow(i) === n && left < bursts.shows && left > -0.15) much = left > 0 ? 0.24 + 0.32 * (1 - left / bursts.shows) ** 1.5 : 0.75 * (1 + left / 0.15); }
+        m.visible = much > 0; if (!much || !news) return;
+        m.position.set(news.x, 0.045, news.z); m.material.opacity = much;
+      });
       if (dim > 0.02 && news) {
         const spots = [...lamps.values()].filter(l => l.off < 0), key = spots.map(l => `${l.x} ${l.z}`).join();
         if (!night || key !== holes) {
