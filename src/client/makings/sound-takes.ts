@@ -24,6 +24,21 @@ const HITS: readonly Take[] = [
   { id: 'crisp', name: 'Crisp cut', parts: mix({ thump: 0.45, deep: 0.5, punch: 0.6, chop: 1.7, ring: 1.5 }, { rate: 1.1, long: 0.8 }) },
   { id: 'heavy', name: 'Heavy and deep', parts: add([{ layer: 'hit', source: 'deep', at: 0, loud: 0.55, rate: 0.95 }], mix({ thump: 1.3, punch: 1.25, chop: 0.7, ring: 0.35 }, { rate: 0.9 })) },
 ];
+/** The Silver Sword after the first comments on it: a gentler swing of thin metal, and a blade that slices where there was a chop and a punch before. How hard a move strikes shows in the parts it had. */
+const SILVER_SWINGS: readonly Take[] = ([
+  ['silk', 'Gentle silver swish', [['swish', 0.38, -0.1, 1], ['blade', 0.24, -0.11, 1.1, 2600], ['silver', 0.09, -0.05, 0.9]]],
+  ['steel', 'Blade through the air', [['blade', 0.34, -0.12, 1, 900], ['swish', 0.24, -0.1, 1.1], ['silver', 0.1, -0.06, 1]]],
+  ['breath', 'Just a soft swish', [['swish', 0.4, -0.1, 0.85]]],
+] as const).map(([id, name, of]) => ({ id, name, parts: parts => { const air = parts.find(p => p.source === 'air'), high = air?.rate ?? 1, much = air ? air.loud / 0.6 : 1; return [...parts.filter(p => p.layer === 'element'), ...of.map(([source, loud, at, rate, above]): Sounding => ({ layer: source === 'silver' ? 'tail' : 'swing', source, at, loud: loud * much, rate: rate * high, ...(source === 'silver' && { fades: 0.35 }), ...(above && { above }) }))]; } }));
+const SILVER_HITS: readonly Take[] = ([
+  ['silver', 'Slice with a silver ring', 0.22, 0.4, [['slice', 1, 1], ['blade', 0.22, 1.15, 2500], ['silver', 0.32, 1]]],
+  ['clean', 'Clean slice, no ring', 0.2, 0.45, [['slice', 1.1, 1.06], ['blade', 0.25, 1.1, 1500]]],
+  ['deep', 'Deep slice with weight', 0.95, 0.4, [['slice', 1, 0.86], ['silver', 0.14, 0.85]]],
+] as const).map(([id, name, thump, theirs, of]) => ({ id, name, parts: parts => {
+  const strong = Math.max(0, Math.min(1, (1.14 - (parts.find(p => p.source === 'thump')?.rate ?? 1)) / 0.3));
+  return [...parts.filter(p => p.foe || p.layer === 'element' || p.source === 'thump' || p.source === 'deep').map(p => p.layer === 'element' ? p : { ...p, loud: p.loud * (p.foe ? theirs : thump) }),
+    ...of.map(([source, loud, rate, above]): Sounding => ({ layer: source === 'silver' ? 'tail' : 'hit', source, at: source === 'blade' ? 0.01 : 0, loud: loud * (0.85 + 0.35 * strong), rate: rate * (1.06 - 0.2 * strong), ...(source === 'silver' && { fades: 0.35 + 0.5 * strong }), ...(above && { above }) }))];
+} }));
 const ELEMENTS: readonly Take[] = [
   { id: 'short', name: 'Short burst', parts: parts => mix({}, { long: 0.5, bright: 1.2 })(parts).map(p => ({ ...p, loud: p.loud * 1.3 })) },
   { id: 'long', name: 'Soft and lingering', parts: parts => mix({}, { long: 1.6, bright: 0.8 })(parts).map(p => ({ ...p, loud: p.loud * 0.8 })) },
@@ -50,5 +65,6 @@ const MADE: Readonly<Record<string, readonly Take[]>> = {
 /** All there are besides the usual one. */
 export function takesOf(key: string): readonly Take[] {
   if (Object.hasOwn(MADE, key)) return MADE[key]!;
+  if (/^(swing|hit)\.moonsliver\.\d+$/.test(key)) return key.startsWith('swing.') ? SILVER_SWINGS : SILVER_HITS;
   return key.startsWith('swing.') ? SWINGS : /^hit\..+\.\d+$/.test(key) ? HITS : key.startsWith('element.') ? ELEMENTS : [];
 }

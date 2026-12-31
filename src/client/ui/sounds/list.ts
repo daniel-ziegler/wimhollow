@@ -13,10 +13,13 @@ import { POWERS } from '../../makings/matter';
 import { NEW } from '../../makings/tunes';
 
 /** How to bring it about: hold the left click until this hit of the combo, or press something once. wait: only stand there. */
-export interface Scene { does: 'combo' | 'right' | 'shift' | 'dash' | 'wait'; move?: number; /** Whom you meet, as in the feel lab (crowdOf). */ meet: string; feel: Feel; /** Walk up to it first, for so many milliseconds. */ walks?: number; /** A boss, who takes a while. */ boss?: boolean; /** Only comes when they arrive, so they arrive anew each time. */ fresh?: boolean }
+export interface Scene { does: 'combo' | 'right' | 'shift' | 'dash' | 'wait'; move?: number; /** Whom you meet, as in the feel lab (crowdOf). */ meet: string; feel: Feel; /** Walk up to it first, for so many milliseconds. */ walks?: number; /** A boss, who takes a while. */ boss?: boolean; /** Only comes when they arrive, so they arrive anew each time. */ fresh?: boolean; /** Hold the click until it is heard, for a beam. */ holds?: boolean }
 export interface Entry { key: string; group: string; name: string; /** What is heard here, in a few words. */ says: string; happens: (game: Game) => Happening; alone: Alone; scene: Scene | null }
 /** A sound that Claude changed after a comment is asked about again: count its round up, and say what is new. */
-export const ROUNDS: Readonly<Record<string, { round: number; says: string }>> = {};
+export const ROUNDS: Readonly<Record<string, { round: number; says: string; /** The version it begins with. */ take?: string }>> = Object.fromEntries([0, 1, 2, 3, 4, 5].flatMap(move => [
+  [`swing.moonsliver.${move}`, { round: 2, take: 'silk', says: 'a gentler swish with a little thin metal in it. Two more versions are below.' }],
+  [`hit.moonsliver.${move}`, { round: 2, take: 'silver', says: 'a real blade slicing, and silver that rings. The chop and the punch are gone. Two more versions are below.' }],
+]));
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
 
 const ONE = 'imp,still', at = (game: Game) => ({ x: game.position.x, z: game.position.z });
@@ -25,16 +28,20 @@ const swing = (weapon: WeaponName, move: number) => (game: Game): Happening => (
 const hit = (weapon: WeaponName, kind: ImpKind = 'imp') => (game: Game): Happening => ({ t: 'hit', by: game.you, imp: -1, kind, ...at(game), dir: 0, weapon });
 const plain: Alone = { move: 0, element: null };
 
+/** Their right click is what reaches a second enemy. */
+const THROUGH: readonly WeaponName[] = ['ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'bloom_staff'];
 function ofWeapon(weapon: WeaponName): Entry[] {
   const { moves, then = [] }: Weapon = WEAPONS[weapon], group = ITEMS[weapon as ItemId].name, feel = feelOf(weapon), all: Entry[] = [], last = moves.length - 1, rights = 1 + then.length, name = (i: number) => (i > last ? rights > 1 ? `Right click, stab ${i - last}` : 'Right click' : i === last ? `Hit ${i + 1}, the finisher` : `Hit ${i + 1}`);
   for (let i = 0; i <= last + rights; i++) {
-    const scene: Scene = i > last ? { does: 'right', meet: ONE, feel } : { does: 'combo', move: i, meet: ONE, feel }, alone = { move: i, element: null };
+    const scene: Scene | null = i > last && i < last + rights ? null : i > last ? { does: 'right', meet: ONE, feel } : { does: 'combo', move: i, meet: ONE, feel, ...(weapon === 'bloom_staff' && { holds: true }) }, alone = { move: i, element: null };
     all.push({ key: `swing.${weapon}.${i}`, group, name: `${name(i)}: the swing`, says: 'The air and the blade, before it lands.', happens: swing(weapon, i), alone, scene });
     all.push({ key: `hit.${weapon}.${i}`, group, name: `${name(i)}: the blow`, says: 'The moment it lands, without what the enemy or an element adds.', happens: hit(weapon), alone, scene });
   }
-  all.push({ key: `hit.${weapon}.next`, group, name: 'Each further enemy in the same swing', says: 'Softer than the first one it hits.', happens: hit(weapon), alone: { ...plain, next: true }, scene: { does: 'combo', meet: 'imp*4,still', feel } });
-  const boss = (heavy: boolean): Entry => ({ key: `thud.${weapon}.${heavy ? 'heavy' : 'light'}`, group, name: heavy ? 'The finisher on a boss' : 'A blow on a boss', says: 'A deeper thump, because bosses are big.', happens: game => ({ t: 'thud', by: game.you, ...at(game), dir: 0, weapon, heavy }), alone: plain, scene: { does: 'combo', meet: 'seamantis', feel, walks: 1000 } });
-  all.push(boss(false), boss(true));
+  all.push({ key: `hit.${weapon}.next`, group, name: 'Each further enemy in the same swing', says: 'Softer than the first one it hits.', happens: hit(weapon), alone: { ...plain, next: true }, scene: weapon === 'willow_bow' ? null : THROUGH.includes(weapon) ? { does: 'right', meet: 'imp*2,still', feel } : { does: 'combo', meet: 'imp*4,still', feel } });
+  const boss = (heavy: boolean): Entry => ({ key: `thud.${weapon}.${heavy ? 'heavy' : 'light'}`, group, name: heavy ? 'A heavy blow on a boss' : 'A blow on a boss', says: 'A deeper thump, because bosses are big.', happens: game => ({ t: 'thud', by: game.you, ...at(game), dir: 0, weapon, heavy }), alone: plain, scene: { does: 'combo', meet: 'seamantis', feel, walks: 1000, boss: true } });
+  // Whether a blow counts as heavy goes by its move, and some weapons have only heavy ones.
+  if (moves.some(m => !m.charges)) all.push(boss(false));
+  if (moves.some(m => m.charges)) all.push(boss(true));
   return all;
 }
 const SWORD = 'moonsliver', sword = feelOf(SWORD);
@@ -74,26 +81,26 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
 };
 type Shot = Extract<Happening, { t: 'bow' }>['does'];
 const arrow = (does: Shot, name: string, says: string, weapon: WeaponName, by: number | 'right', n = 1): Entry => you(`bow.${does}`, 'Arrows of both bows', name, says, g => ({ t: 'bow', does, by: g.you, ...at(g), dir: 0, n }), with_(weapon, by));
-function with_(weapon: WeaponName, does: number | 'right', meet = 'imp*2,still'): Scene { return does === 'right' ? { does, meet, feel: feelOf(weapon) } : { does: 'combo', move: does, meet, feel: feelOf(weapon) }; }
+function with_(weapon: WeaponName, does: number | 'right', meet = 'imp*2,still'): Scene { return does === 'right' ? { does, meet, feel: feelOf(weapon) } : { does: 'combo', move: does, meet, feel: feelOf(weapon), ...(weapon === 'bloom_staff' && { holds: true }) }; }
 
 /** One sound of an enemy or a boss, and the attack that brings it (rules/features/one-attack.ts). Without one it is only heard alone, and with '+' somebody has to fight back. */
 type Theirs = readonly [key: string, name: string, attack: string, says?: string];
 const SMALL: { readonly [K in ImpKind]?: readonly Theirs[] } = {
   imp: [['wind', 'Warning before it attacks', 'pounce'], ['slash', 'Slashes', 'pounce'], ['peek', 'Between two slashes', 'pounce'], ['tired', 'Out of breath', 'pounce']],
   cub: [['peek', 'Runs at you', 'rush'], ['slash', 'Slashes', 'rush'], ['tired', 'Out of breath', 'rush']],
-  hive: [['wind', 'Warning before it flings honey', 'fling'], ['pounce', 'Flings honey', 'fling'], ['tired', 'Out of breath', 'fling'], ['swell', 'Swells up', ''], ['scoot', 'Scoots off', ''], ['dizzy', 'Dizzy', '+']],
-  totter: [['gather', 'Climbs up into a stack', 'slam'], ['wind', 'Warning before it slams down', 'slam'], ['pounce', 'Comes down', 'slam'], ['crouch', 'Creaks before the second slam', 'slam'], ['bounce', 'Bounces', 'slam'], ['tired', 'Out of breath', 'slam']],
+  hive: [['wind', 'Warning before it flings honey', 'fling'], ['pounce', 'Flings honey', 'fling'], ['tired', 'Out of breath', 'fling'], ['swell', 'Swells up', ''], ['scoot', 'Scoots off', ''], ['dizzy', 'Dizzy', '']],
+  totter: [['gather', 'Climbs up into a stack', '!slam'], ['wind', 'Warning before it slams down', 'slam'], ['pounce', 'Comes down', 'slam'], ['crouch', 'Creaks before the second slam', 'slam'], ['bounce', 'Bounces', 'slam'], ['tired', 'Out of breath', 'slam']],
   whirl: [['wind', 'Warning before it spins', 'spin'], ['rush', 'Spins after you', 'spin'], ['slash', 'Knocked out of its spin', '+'], ['tired', 'Out of breath', 'spin']],
   bellstilt: [['wind', 'Warning before its poison cloud', 'cloud'], ['pounce', 'Comes down', 'cloud'], ['tired', 'Out of breath', 'cloud'], ['topple', 'Falls over', '+']],
-  fleecer: [['lurk', 'Plays a sheep', '+'], ['wind', 'Warning before it leaps', 'leaps'], ['pounce', 'Leaps', 'leaps'], ['tired', 'Out of breath', 'leaps'], ['snarl', 'Growls before it bites', 'bites'], ['snap', 'Bites', 'bites']],
-  oompaw: [['wind', 'Breathes in before its blast', 'blast'], ['plug', 'Its horn is plugged', '+'], ['topple', 'Falls over', '+'], ['scoot', 'Gust that pushes you away', '+']],
+  fleecer: [['lurk', 'Plays a sheep', ''], ['wind', 'Warning before it leaps', 'leaps'], ['pounce', 'Leaps', 'leaps'], ['tired', 'Out of breath', 'leaps'], ['snarl', 'Growls before it bites', '+'], ['snap', 'Bites', '+']],
+  oompaw: [['wind', 'Breathes in before its blast', 'blast'], ['plug', 'Its horn is plugged', ''], ['topple', 'Falls over', ''], ['scoot', 'Slides away from you', '']],
   moletain: [['emerge', 'Comes out of the ground', 'row'], ['wind', 'Warning before its slap', 'row'], ['slap', 'Slaps the ground', 'row'], ['tired', 'Out of breath', 'row'], ['dive', 'Digs itself in', 'row'], ['crouch', 'Gets ready to jump out', 'fence'], ['spring', 'Jumps out', 'fence'], ['dizzy', 'Dizzy', 'fence']],
   netter: [['wind', 'Warning before its net', 'net'], ['pounce', 'Throws the net', 'net'], ['snarl', 'Picks up a rock', 'rock'], ['snap', 'Throws the rock', 'rock'], ['tired', 'Out of breath', 'rock']],
   thistlurk: [['peek', 'Sees you', 'whirl'], ['slash', 'Whirls along its line', 'whirl'], ['tired', 'Out of breath', 'whirl']],
   mender: [['swell', 'Its beam starts', ''], ['tumble', 'Twirls its staff', ''], ['plug', 'The blow and its healing wave', ''], ['toot', 'Heals a friend', '']],
-  huffball: [['wind', 'Warning before it stings', 'sting'], ['slash', 'Stings', 'sting'], ['tired', 'Out of breath', 'sting'], ['swell', 'Reaches out with its tentacles', 'hold'], ['crouch', 'Gets ready to leap', 'leap'], ['spring', 'Leaps', 'leap']],
+  huffball: [['wind', 'Warning before it stings', 'sting'], ['slash', 'Stings', 'sting'], ['tired', 'Out of breath', 'sting'], ['swell', 'Reaches out with its tentacles', '!hold'], ['crouch', 'Gets ready to leap', '!leap'], ['spring', 'Leaps', '!leap']],
   prismhorn: [['wind', 'Warning before its charge', 'charge'], ['pounce', 'Charges', 'charge'], ['tired', 'Out of breath', 'charge'], ['peel', 'Breaks up into several', 'shells'], ['scoot', 'Scoots away', 'shells'], ['rush', 'Runs around you', 'shells'], ['gather', 'Comes together again', 'shells']],
-  drizzlepot: [['swell', 'Fills up', 'pool'], ['toot', 'Sprays', 'pool'], ['tired', 'Out of breath', 'pool'], ['brace', 'Fills up for its big wave', '+'], ['snarl', 'Angry gurgle', '+'], ['wind', 'Warning before it bursts out', '+'], ['blow', 'Bursts out', ''], ['crouch', 'Gurgles higher and higher', ''], ['snap', 'Splashes down', '']],
+  drizzlepot: [['swell', 'Fills up', 'pool'], ['toot', 'Sprays', 'pool'], ['tired', 'Out of breath', '+'], ['brace', 'Fills up for its big wave', '+'], ['snarl', 'Angry gurgle', '+'], ['wind', 'Warning before it bursts out', ''], ['blow', 'Bursts out', ''], ['crouch', 'Gurgles higher and higher', ''], ['snap', 'Splashes down', '']],
   barkguard: [['wind', 'Warning before its shield comes down', 'slam'], ['slash', 'Slams its shield down', 'slam'], ['tired', 'Out of breath', 'slam']],
 };
 /** What everyone does with one sound of their own, not each kind. */
@@ -123,8 +130,7 @@ const ofGiant = (id: keyof typeof GIANTS): Entry[] => (GIANTS[id] as readonly Th
 });
 const WEAPONS_SHOWN = CHOICES.weapon.filter(weapon => weapon !== SWORD) as readonly WeaponName[];
 
-const FIRST = /moonsliver|^element\.|^body\.|^(feather|dash|release\.(yellow|blue)|bit|beaten)$/;
-const ALL: readonly Entry[] = [
+export const ENTRIES: readonly Entry[] = [
   ...ofWeapon(SWORD),
   you('feather', 'Silver Sword', 'The feather of light from the finisher', 'It leaves the sword as the last hit lands.', g => ({ t: 'feather', by: g.you, ...at(g), dir: 0, n: 0 }), { does: 'combo', move: WEAPONS[SWORD].moves.length - 1, meet: ONE, feel: sword }),
   ...(Object.keys(POWERS) as Element[]).map((element): Entry => ({ key: `element.${element}`, group: 'Elements', name: POWERS[element].name, says: 'What this element adds to a swing and a blow. The same on every weapon.', happens: hit(SWORD), alone: { move: 0, element }, scene: { does: 'combo', move: 0, meet: ONE, feel: feelOf(SWORD, element) } })),
@@ -154,7 +160,5 @@ const ALL: readonly Entry[] = [
   ...THEIRS.map(([key, name, says, happens, meet]) => you(key, 'Enemies', name, says, happens, meet ? { does: 'wait', meet, feel: sword } : null)),
   ...ofGiant('wartlock'), ...ofGiant('seamantis'), ...ofGiant('bellwether'),
   ...WEAPONS_SHOWN.flatMap(weapon => [...ofWeapon(weapon), ...(MORE[weapon] ?? []).map(([key, name, says, does, happens, meet]) => you(key, ITEMS[weapon as ItemId].name, name, says, happens, with_(weapon, does, meet)))]),
-  arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 2), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 'right'), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 1),
+  arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 2), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 'right'), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 'right'),
 ];
-/** The first ones, until the others have been tried in the fight. */
-export const ENTRIES = ALL.filter(e => FIRST.test(e.key));

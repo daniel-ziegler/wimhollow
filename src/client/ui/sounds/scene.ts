@@ -5,7 +5,7 @@ import type { Scene } from './list';
 
 const KEY = { combo: 'Period', right: 'Comma', shift: 'ShiftLeft', dash: 'Space' } as const;
 /** An enemy has to be this close before a scene begins, in tiles. */
-const CLOSE = 2.6, GIVES_UP = 14_000, BOSS_GIVES_UP = 26_000, AFTER = 900, TRIES = 1600;
+const CLOSE = 2.6, GIVES_UP = 14_000, FOUGHT = 22_000, BOSS_GIVES_UP = 26_000, AFTER = 900, TRIES = 1600;
 /** Set on keys that the lab presses itself, so that it doesn't take them for a person's. */
 export const pressedByLab = new WeakSet<Event>();
 
@@ -31,7 +31,7 @@ export class Stage {
     const now = performance.now();
     this.now = { scene, key, from: now + wait + (scene.walks ?? 0), pressed: false, at: 0, heardAt: null, since: now, ends };
   }
-  heard(key: string) { if (this.now && this.now.key === key && this.now.heardAt === null && this.now.pressed && this.there) this.now.heardAt = performance.now(); }
+  heard(key: string) { if (this.now && this.now.key === key && this.now.heardAt === null && (this.now.pressed || this.now.scene.fresh) && this.there) this.now.heardAt = performance.now(); }
   stop() { const n = this.now; this.now = null; if (this.walking) { this.walking = false; this.walk(false); } if (n?.pressed) this.key(n.scene, false); }
   /** Up the screen, where the bosses come. */
   private walk(down: boolean) { const e = new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'KeyW', bubbles: true }); pressedByLab.add(e); document.body.dispatchEvent(e); }
@@ -47,7 +47,7 @@ export class Stage {
     // What didn't come is pressed again: it may have been resting, or it missed.
     if (!n.pressed || (n.scene.does !== 'combo' && n.heardAt === null && now - n.at > TRIES)) { n.pressed = true; n.at = now; this.key(n.scene, true); if (n.scene.does !== 'combo') this.key(n.scene, false); }
     // Let go as soon as the hit it is about has begun, so that nothing follows it.
-    if (n.scene.does === 'combo' && n.scene.move !== undefined && this.there) this.key(n.scene, false);
-    if (n.heardAt !== null && now - n.heardAt > AFTER || now - n.since > (n.scene.boss ? BOSS_GIVES_UP : GIVES_UP)) { const { ends, heardAt } = n; this.stop(); ends(heardAt !== null); }
+    if (n.scene.does === 'combo' && n.scene.move !== undefined && this.there && (!n.scene.holds || n.heardAt !== null)) this.key(n.scene, false);
+    if (n.heardAt !== null && now - n.heardAt > AFTER || now - n.since > (n.scene.boss ? BOSS_GIVES_UP : n.scene.does === 'combo' && n.scene.move === undefined ? FOUGHT : GIVES_UP)) { const { ends, heardAt } = n; this.stop(); ends(heardAt !== null); }
   }
 }

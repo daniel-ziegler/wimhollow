@@ -145,6 +145,8 @@ export async function codedSources(rate: number): Promise<Sources> {
     draw('radiance', SECONDS, ({ hush, note, often }) => { hush(6500, 0.012, 1); often(13, t => note(t, any(0.3, 0.8), any(0.03, 0.08), one([1047, 1319, 1568, 2093, 2637]))); }),
     draw('life', SECONDS, ({ hush, bit, note, often }) => { hush(2400, 0.05, 0.8, 0.5, 5); often(7, t => { const f = one([523, 587, 784, 880, 1047]); note(t, any(0.14, 0.3), any(0.08, 0.16), f, 'triangle'); note(t, 0.05, 0.04, f * 4); }); often(14, t => bit(t, any(0.02, 0.06), any(0.08, 0.25), any(1800, 5000), 1.2)); }),
     draw('drop', 0.3, ({ bit, note }) => { note(0.001, 0.09, 0.5, 620, 'sine', 1250); note(0.045, 0.07, 0.25, 900, 'sine', 1700); bit(0, 0.03, 0.3, 1800, 1); }),
+    // Thin silver that was struck: its tones don't fit together as those of a string or a bell do, and the high ones are gone first.
+    draw('silver', 0.9, ({ note, bit }) => { for (const [f, loud, long] of [[2130, 0.2, 0.85], [2147, 0.12, 0.8], [3420, 0.24, 0.6], [5210, 0.2, 0.4], [5236, 0.1, 0.36], [7480, 0.14, 0.24], [9900, 0.08, 0.14]] as const) note(0.001, long, loud, f); bit(0, 0.02, 0.16, 6500, 1.2); }),
   ])) as Sources;
 }
 /** The recordings in fight-clips, by name. All of one kind are "thump-1", "thump-2" and so on. SOURCES.md there says where they are from. */
@@ -154,7 +156,7 @@ export const recordings = (audio: BaseAudioContext) => Promise.all(CLIPS.map(asy
 export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);
 /** The recordings of a folder by name, such as "thump-1" and "thump-2", as the kinds of short sounds. */
 export function strikesFrom(all: readonly (readonly [name: string, buffer: AudioBuffer])[]): Sources {
-  const names: Partial<Record<string, Strike>> = { thump: 'thump', deep: 'deep', chop: 'chop', punch: 'punch', poof: 'poof', tick: 'tick', leaf: 'leaf', cloth: 'cloth', bell: 'ring', drop: 'drop' }, out: Sources = {};
+  const names: Partial<Record<string, Strike>> = { thump: 'thump', deep: 'deep', chop: 'chop', punch: 'punch', poof: 'poof', tick: 'tick', leaf: 'leaf', cloth: 'cloth', bell: 'ring', drop: 'drop', slice: 'slice', blade: 'blade', swish: 'swish' }, out: Sources = {};
   for (const [name, buffer] of all) { const kind = names[name.split('-')[0]!]; if (kind) (out[kind] ??= []).push(buffer); }
   return out;
 }

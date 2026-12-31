@@ -7,6 +7,9 @@ All of them are CC0 1.0 (public domain): free for any use, also commercial, and 
 
 | File | From | Name there |
 | --- | --- | --- |
+| `blade-1`, `blade-2` | Kenney, RPG Audio | `drawKnife1`, `drawKnife2` |
+| `slice-1`, `slice-2` | Kenney, RPG Audio | `knifeSlice`, `knifeSlice2`, only their strongest part, which dies away sooner |
+| `swish-1`, `swish-2` | Wyzowl SFX Kit | `swish-soft`, `swish-medium` |
 | `bell-1` | Kenney, Impact Sounds | `impactBell_heavy_001` |
 | `chop-1` | Kenney, RPG Audio | `chop` |
 | `cloth-1` | Kenney, RPG Audio | `cloth2` |

@@ -14,7 +14,7 @@ import './sounds.css';
 
 type Way = 'fight' | 'alone';
 type Shows = 'todo' | 'comment' | 'ok' | 'all';
-const PIECES: Record<Piece, string> = { air: 'Air', ring: 'Ring of the metal', thump: 'Thump', deep: 'Deep boom', chop: 'Cut', punch: 'Punch', poof: 'Puff', tick: 'Knock', leaf: 'Leaves', cloth: 'Cloth', drop: 'Drops', fire: 'Fire', lightning: 'Lightning', frost: 'Frost', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance', life: 'Life', tone: 'Tones', noise: 'Noise' };
+const PIECES: Record<Piece, string> = { air: 'Air', ring: 'Ring of the metal', silver: 'Ring of silver', slice: 'Slice', blade: 'Blade', swish: 'Swish', thump: 'Thump', deep: 'Deep boom', chop: 'Cut', punch: 'Punch', poof: 'Puff', tick: 'Knock', leaf: 'Leaves', cloth: 'Cloth', drop: 'Drops', fire: 'Fire', lightning: 'Lightning', frost: 'Frost', wind: 'Wind', shadow: 'Shadow', radiance: 'Radiance', life: 'Life', tone: 'Tones', noise: 'Noise' };
 const CROWDS = [['A few', 'imp*3'], ['Many', 'imp*4,cub*2,hive,totter'], ['Hard ones', 'fleecer,oompaw,moletain']] as const;
 const same = (a: Tune, b: Tune) => JSON.stringify({ ...a, middle: 0, parts: Object.entries(a.parts).filter(([, v]) => v !== 1).sort() }) === JSON.stringify({ ...b, middle: 0, parts: Object.entries(b.parts).filter(([, v]) => v !== 1).sort() });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', kind = '') => { const e = document.createElement(tag); e.textContent = text; if (kind) e.className = kind; return e; };
@@ -31,10 +31,16 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   const stands = (e: Entry): 'todo' | 'comment' | 'ok' => { const s = saidOf(e); return !s || s.round < roundOf(e.key) || s.status === 'open' ? 'todo' : s.status; };
   /** Where the middle of each sound is by itself, for bass and brightness. */
   const middles = new Map<string, number>();
-  const mine = (e: Entry): Tune => { const t = { ...shippedOf(e.key), ...saidOf(e)?.tune }, middle = t.middle ?? middles.get(e.key); return middle ? { ...t, middle } : t; };
+  /** What was said about how it is now, and not about how it was before Claude changed it. */
+  const fresh = (e: Entry) => { const s = saidOf(e); return s && s.round >= roundOf(e.key) ? s : null; };
+  /** What was said last in an earlier round. */
+  const older = (e: Entry) => { const s = saidOf(e); return s && s.round < roundOf(e.key) ? s : s?.past?.at(-1) ?? null; };
+  const mine = (e: Entry): Tune => { const t = { ...shippedOf(e.key), ...(ROUNDS[e.key]?.take && { take: ROUNDS[e.key]!.take! }), ...fresh(e)?.tune }, middle = middles.get(`${e.key} ${t.take}`) ?? t.middle; return middle ? { ...t, middle } : t; };
   /** What everything sounds like right now: as somebody left it here, and as in the game while they compare. */
-  const load = () => { trying.clear(); for (const e of ENTRIES) if (saidOf(e)) trying.set(e.key, before && e === entry ? shippedOf(e.key) : mine(e)); };
-  const keep = (change: Partial<Said>, soon = false) => { const s = saidOf(entry); store.put({ key: entry.key, status: 'open', comment: s?.comment ?? '', tune: mine(entry), round: roundOf(entry.key), ...change }, soon); };
+  const load = () => { trying.clear(); for (const e of ENTRIES) if (saidOf(e) || ROUNDS[e.key]) trying.set(e.key, before && e === entry ? shippedOf(e.key) : mine(e)); };
+  const keep = (change: Partial<Said>, soon = false) => { const s = fresh(entry), was = saidOf(entry), past = was && !s ? [...was.past ?? [], { status: was.status, comment: was.comment, tune: was.tune, round: was.round }] : s?.past;
+    store.put({ key: entry.key, status: 'open', comment: s?.comment ?? '', tune: mine(entry), round: roundOf(entry.key), ...(past && { past }), ...change }, soon);
+  };
   const tune = (change: Partial<Tune>) => { before = false; keep({ tune: { ...mine(entry), ...change } }); };
 
   // ---- hearing ----
@@ -137,7 +143,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     count.textContent = `${ok} of ${ENTRIES.length} approved${notes ? `, ${notes} commented` : ''}`; bar.style.width = `${done / ENTRIES.length * 100}%`; tell.disabled = !notes && !ok;
     saved.textContent = { waits: 'Loading …', saved: 'Saved', saving: 'Saving …', here: 'Saved in this browser only', failed: 'Not saved, trying again' }[store.state]; saved.dataset.is = store.state;
     title.textContent = `${entry.group}: ${entry.name}`; says0.textContent = entry.says; chosen.textContent = { todo: 'To do', ok: 'Approved', comment: 'Commented' }[is]; chosen.dataset.is = is;
-    const new_ = ROUNDS[entry.key]; news.hidden = !new_ || is !== 'todo'; news.textContent = new_ ? `New: ${new_.says}` : '';
+    const new_ = ROUNDS[entry.key]; news.hidden = !new_ || is !== 'todo'; news.textContent = new_ ? `New: ${new_.says}${older(entry)?.comment ? ` You said: “${older(entry)!.comment}”` : ''}` : '';
     inFight.disabled = !entry.scene; root.classList.toggle('free', free);
     const t = mine(entry); takes.replaceChildren(...[{ id: '', name: 'As in the game' }, ...takesOf(entry.key)].map(({ id, name }) => { const b = press(name, () => { tune({ take: id }); draw(); hear(); }); b.setAttribute('aria-pressed', String(t.take === id)); return b; }));
     takes.hidden = (takes.previousElementSibling as HTMLElement).hidden = takesOf(entry.key).length === 0;
@@ -156,7 +162,8 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     const e = entry, t = { ...mine(e) }, key = e.key + JSON.stringify(t); if (key === looked || !sounds()) return; looked = key;
     usual ??= (await shape(ENTRIES[1]!, shippedOf(ENTRIES[1]!.key)))?.m.loud ?? null;
     const was = await shape(e, shippedOf(e.key)), is = same(t, shippedOf(e.key)) ? was : await shape(e, t); if (looked !== key || !was || !is) return;
-    if (!middles.has(e.key) && was.m.middle) { middles.set(e.key, was.m.middle); if (t.bass || t.bright) { load(); void look(); return; } }
+    const by = `${e.key} ${t.take}`, bare = middles.has(by) ? null : t.take === shippedOf(e.key).take ? was : await shape(e, { ...shippedOf(e.key), take: t.take }); if (looked !== key) return;
+    if (bare?.m.middle) { middles.set(by, bare.m.middle); if (t.bass || t.bright) { load(); void look(); return; } }
     if (is.pieces.size && [...is.pieces].join() !== [...pieces].join()) {
       pieces = is.pieces;
       parts.replaceChildren(...[...pieces].map(p => { const s = slide(PIECES[p], 0, 3, 0.05, percent, () => now().parts[p] ?? 1, v => tune({ parts: { ...now().parts, [p]: v } })); s.mark(); s.label.addEventListener('input', () => s.mark()); return s.label; }));
@@ -164,7 +171,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
     more.hidden = pieces.size < 2;
     paint(was.m, is.m);
     const than = usual === null ? 0 : is.m.loud - usual, change = is.m.loud - was.m.loud, words = Math.abs(than) < 0.75 ? 'As loud as' : `${Math.abs(than).toFixed(0)} dB ${than > 0 ? 'louder' : 'softer'} than`;
-    figures.textContent = Number.isFinite(is.m.loud) ? `${words} hit 1 of the Silver Sword, and ${is.m.long.toFixed(2)} seconds long.${is === was ? '' : ` Next to the original: ${signed(change, 'dB', 1)} and ${signed(is.m.long - was.m.long, 's', 2)}.`}` : 'Nothing is heard of it.';
+    figures.textContent = Number.isFinite(is.m.loud) ? `${words} hit 1 of the Silver Sword in the game, and ${is.m.long.toFixed(2)} seconds long.${is === was ? '' : ` Next to the original: ${signed(change, 'dB', 1)} and ${signed(is.m.long - was.m.long, 's', 2)}.`}` : 'Nothing is heard of it.';
   }
   function paint(was: Measured, is: Measured) {
     const scale = Math.min(3, devicePixelRatio || 1), w = Math.round(wave.clientWidth * scale), h = Math.round(wave.clientHeight * scale), g = wave.getContext('2d'); if (!g || !w) return; wave.width = w; wave.height = h;

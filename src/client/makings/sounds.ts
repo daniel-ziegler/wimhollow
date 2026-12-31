@@ -7,7 +7,7 @@ import { mixOf } from './mix';
 import { BODIES, MATERIALS, type Foe, type PieceSort, type Way } from './matter';
 
 /** Short sounds, which are only ever played as they are: a stretched blow turns to mush. */
-export type Strike = 'thump' | 'deep' | 'chop' | 'punch' | 'poof' | 'tick' | 'leaf' | 'cloth' | 'drop' | 'ring';
+export type Strike = 'thump' | 'deep' | 'chop' | 'punch' | 'poof' | 'tick' | 'leaf' | 'cloth' | 'drop' | 'ring' | 'slice' | 'blade' | 'swish' | 'silver';
 /** Steady recordings, of which a part is cut out that is as long as it has to be. */
 export type Texture = 'air' | Element;
 export type Source = Strike | Texture;
