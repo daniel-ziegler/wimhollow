@@ -11,6 +11,8 @@ import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { nextNight, phaseAt, ROUND_MS } from '../src/rules/daytime';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { LANDS, WORLDS, STAYED } from '../src/rules/lands';
+import { stormAt } from '../src/rules/features/tier-spread';
+import { fromMountain } from '../src/rules/mountain';
 import type { Player } from '../src/rules/world';
 import { World } from '../src/rules/world';
 import { RARE_DROPS } from '../src/rules/features/drops';
@@ -149,3 +151,13 @@ it('of each rare enemy only one is there, in another area each night, and it giv
   now = nextNight(now) + 1000;
   RARE_KINDS.forEach((kind, i) => { const home = w.dens.rareHome(kind)!; expect(home).not.toBe(before[i]); expect(there(kind, home), kind).toHaveLength(1); });
 }, 120_000);
+
+it('the high mountain grows harder only for those who have beaten the Tollstorm, because the way to it goes over there', () => {
+  const made = new World(LANDS[WORLDS.divided]()), keep = () => {}, adventure = new Adventure(made, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+  const peak = fromMountain(-60.2, -255), foot = fromMountain(-19.7, -37.9), ada = made.join('Ada', 0, { ...peak, facing: 0 }); adventure.joined(ada);
+  expect(stormAt(adventure, peak)).toBe(0);
+  adventure.give(ada, { storm_pearl: 1 });
+  expect([stormAt(adventure, peak), stormAt(adventure, foot)]).toEqual([3, 0]);
+  const ben = made.join('Ben', 1, { ...peak, facing: 0 }); adventure.joined(ben);
+  expect(stormAt(adventure, peak)).toBe(0);
+});
