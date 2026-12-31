@@ -12,7 +12,7 @@ export function tryTray(adventure: Adventure, player: Player) {
   for (let i = -2; i <= 2; i++) {
     adventure.add('wall', x + i, z - 1.5, { turn: 0, style, pane: i === 0 });
     adventure.add(i === 0 ? 'door' : 'wall', x + i, z + 1.5, { turn: 0, style, ...(i && { pane: true }) });
-    for (let j = -1; j <= 1; j++) { adventure.add('floor', x + i, z + j, { style, up: true }); adventure.add('roof', x + i, z + j, { style }); }
+    for (let j = -1; j <= 1; j++) { adventure.add('floor', x + i, z + j, { style, up: true }); adventure.add('roof', x + i, z + j, { style, gable: true, turn: 0 }); }
   }
   for (let j = -1; j <= 1; j++) for (const side of [-2.5, 2.5]) adventure.add('wall', x + side, z + j, { turn: 1, style, pane: j === 0 });
   adventure.add('stairs', x, z + 2, { turn: 0, style });

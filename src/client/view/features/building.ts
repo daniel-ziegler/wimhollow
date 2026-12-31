@@ -7,10 +7,11 @@ import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
-import { roofsOf, roofWord } from '../../../rules/roofs';
+import { isGable, Roofs, roofWord, turnsWith } from '../../../rules/roofs';
 import { styleOf, type Style } from '../../../rules/house';
 import { baseOf } from '../decks';
 import { cutFloor, deckShape, doorBeam, doorShape, floorShape, postShape, roofShape, stairsShape, turnedFloor, wallShape } from '../house';
+import { roofsAway } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
 import { join, part, put } from '../shapes';
@@ -42,13 +43,13 @@ const postAt = (look: string): readonly [number, number] | null => {
 const doorLong = (form: Form) => (form ? Math.SQRT2 : 1);
 /** Turns something along x into the way of a diagonal wall. */
 const slanted = (shape: THREE.BufferGeometry, form: Form) => (form ? put(shape, [0, 0, 0], [0, QUARTER / 2, 0]) : shape);
-/** A look is a word and the style that it is in. */
-const read = (look: string) => { const [word, style] = look.split('~') as [string, Style]; return { word, style }; };
+/** A look is a word and the style that it is in. low: it shows only its very bottom (view/low.ts). */
+const read = (look: string) => { const low = look.startsWith('low'), [word, style] = look.slice(low ? 3 : 0).split('~') as [string, Style]; return { word, style, low }; };
 
 const shapes = {
   wall: {
     look: s => `${s.pane === true ? 'window' : 'boards'}${formOf(s)}~${styleOf(s)}`, opens: true, also: (t, beside) => postsOf(t, beside).map(({ look }) => ({ look: `${look}~${styleOf(t.state)}` })),
-    draw: look => { const { word, style } = read(look), post = postAt(word); return { solid: post ? postShape(style, post[0], post[1]) : wallShape(style, Number(word.slice(6)) as Form, word.startsWith('window')) }; },
+    draw: look => { const { word, style, low } = read(look), post = postAt(word); return { solid: post ? postShape(style, post[0], post[1], low) : wallShape(style, Number(word.slice(6)) as Form, word.startsWith('window'), low) }; },
   },
   // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
   floor: {
@@ -60,7 +61,7 @@ const shapes = {
   roof: { opens: true, draw: look => { const { word, style } = read(look); return { solid: roofShape(style, word) }; } },
   door: {
     look: s => `${s.open ? 'open' : 'shut'}${formOf(s) || ''}~${styleOf(s)}`, opens: true, also: t => [{ look: `beam${formOf(t.state) || ''}~${styleOf(t.state)}` }],
-    draw: look => { const { word, style } = read(look), form = (Number(word.slice(4)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(style, long) : doorShape(style, word.startsWith('open'), long), form) }; },
+    draw: look => { const { word, style, low } = read(look), form = (Number(word.slice(4)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(style, long) : doorShape(style, word.startsWith('open'), long, low), form) }; },
   },
   // Low enough to look over, so it never opens around anyone.
   stone_wall: {
@@ -93,11 +94,29 @@ function live(game: Game): Scene {
     for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t.id !== ghost.id) there.add(t);
     return [ghost, ...there].flatMap(t => { const ways = waysOf(t); return endsOf(t).flatMap((at, i) => (at.x === x && at.z === z ? [{ id: t.id, kind: t.kind, way: ways[i]! }] : [])); });
   };
+  /** The word of a roof tile among the others, which turn along with it. */
+  const roofWithin = (tile: Thing, instead?: Thing) => {
+    const all = [...game.land.ofKind('roof')], along = instead && turnsWith(all, instead);
+    return roofWord(new Roofs([...all.filter(t => t !== instead).map(t => (along?.has(t) ? { ...t, state: { ...t.state, turn: tile.state.turn ?? 0, gable: isGable(tile) } } : t)), tile]), tile);
+  };
+  /** The roof that is away because you are inside, faintly, so that you see where to go on with it. */
+  const faint = new THREE.Group(), pale = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false });
+  let laid: readonly Thing[] = [];
+  const showFaint = () => {
+    const now = wand.out && wand.tool === 'roof' ? roofsAway : [];
+    if (now === laid) return;
+    laid = now; faint.clear();
+    if (!now.length) return;
+    const roofs = new Roofs(game.land.ofKind('roof'));
+    for (const t of now) { const word = roofWord(roofs, t), style = styleOf(t.state), one = new THREE.Mesh(shapeOf(`faint/${word}/${style}`, () => roofShape(style, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
+  };
+  group.add(faint);
   return {
     group,
     welcome() { bursts = []; },
     news(news) { const { x, z, gone } = news as { x: number; z: number; gone: boolean }; bursts.push({ x, z, gone, began: performance.now() }); },
     frame(now) {
+      showFaint();
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
       tile.visible = ghost.visible && ['floor', 'stairs'].includes((aim && 'take' in aim ? aim.take.kind : aim?.build) ?? '');
@@ -105,7 +124,7 @@ function live(game: Game): Scene {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
         const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0, ...aim.finish }, form = formOf(state), style = styleOf(state);
         const posts = kind === 'wall' ? postsOf(taking ? aim.take : { id: -1, kind, x, z, state }, besides(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead)).map(p => p.look) : [];
-        const word = kind === 'roof' ? roofWord(roofsOf([...game.land.ofKind('roof'), { x, z }]), x, z) : '';
+        const word = kind === 'roof' ? roofWithin(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead) : '';
         behind.geometry = ghost.geometry = shapeOf(`${kind}/${form}/${posts.join()}/${state.open ?? ''}/${style}/${state.pane ?? ''}/${state.up ?? ''}/${word}`, () => (kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
           : kind === 'wall' ? join([wallShape(style, form, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })])
           : kind === 'door' ? slanted(join([doorShape(style, state.open === true, doorLong(form)), doorBeam(style, doorLong(form))]), form)
