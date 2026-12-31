@@ -40,7 +40,7 @@ export const PRISMHORN: Kind = {
   radius: 0.42, target: 0.72, stroll: 1.2, sight: 0, lose: 14, roam: 18, sprout: 700,
   range: 5, wind: PRISM.wind, lock: PRISM.lock, pounce: PRISM.run, leap: PRISM.long[0]!, bite: 0.6,
   hurt: 240, dead: 700, temper: Infinity, madPush: 0, killPush: 3, together: 4, tufts: false,
-  // Only in the combat lab until Tobias has tried it.
+  // Its few homes are in ../rares.ts.
   forest: null,
   form: 0, extra: isHalf, full: ({ form }) => PRISM.hp * shareOf(form),
   bodyOf: form => PRISM.body[sizeOf(form)]! * (halfOf(form) ? 1.05 : 1),
