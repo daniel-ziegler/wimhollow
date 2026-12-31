@@ -238,8 +238,8 @@ function beenInHollow(game: Game) {
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
-  // Once it is awake, nobody needs to be told to wake it.
-  const awake = fightOf(game).boss?.resting === false;
+  // Once it is awake, nobody needs to be told to wake it, and not in the moment between its end and the news of it either.
+  const awake = isFighting(game);
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
@@ -491,7 +491,7 @@ export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(i
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
-/** Whether the Seamantis is awake or was so until just now, because she is gone a few seconds before what she brings arrives. */
+/** Whether the boss is awake or was so until just now, because it is gone a few seconds before what it brings arrives. */
 function isFighting(game: Game) {
   if (fightOf(game).boss?.resting === false) awake.set(game, performance.now());
   return performance.now() - (awake.get(game) ?? -Infinity) < 10_000;

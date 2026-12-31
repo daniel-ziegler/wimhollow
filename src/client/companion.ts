@@ -450,6 +450,8 @@ export class Companion {
     const { game, next: before } = this, next = this.next = nextFor(game, before.stop), had = JSON.stringify(game.bag);
     const isNew = (next.line !== before.line || next.id !== before.id) && !(next.stop && before.stop && apart(next.stop, before.stop) < 1);
     if (isNew || (!next.stop && had !== this.had)) { this.idle = 0; this.off = false; }
+    // The door is open now, so that it is shut need not stand there any longer.
+    if (before.line !== next.line && (before.line === 'market.door' || before.line === 'beach.gate') && this.words && wimRows(before.line).includes(this.words.text)) this.hush();
     this.had = had;
     const { level } = standingOf(game);
     // The next time you can level up it may say so again.
