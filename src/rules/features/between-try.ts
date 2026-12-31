@@ -1,6 +1,6 @@
 // To try the patchwork (SHOW=between), only in a page made for that: every patch in the bag, ready boards, levels, and whom to fight.
 import type { Adventure } from '../adventure';
-import type { ItemId } from '../items';
+import { isOnTrial, type ItemId } from '../items';
 import { fits, isPatch, MOST_POCKETS, NEW_BOARD, PIECES, type Board } from '../patchwork';
 import { WITH_NEEDLE } from '../teaches';
 import { far } from '../numbers';
@@ -15,7 +15,7 @@ import { grudgesOf, TOAD_ID } from './grudges';
 import { another, CHOICES, clearingOf, FOES, leaveInPeace, meet, standing, type FoesName } from './offhands-try';
 import { boardOf, freely, lay, liftPockets } from './patchwork';
 
-const PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+const PATCHES = (Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !isOnTrial(item));
 const LAID = {
   bugs: [['thorn_sword', 3, 5, 1], ['acorn_shield', 4, 3, 2], ['leather_boots', 0, 2, 3], ['lightning_pendant', 2, 3, 1], ['beehive', 2, 4, 0], ['firefly', 3, 3, 2], ['firefly', 5, 4, 1], ['queen_bee', 1, 3, 0], ['queen_bee', 4, 4, 3], ['ladybird', 3, 6, 3], ['quilted_heart', 2, 0, 0]],
   coal: [['thorn_sword', 0, 3, 3], ['acorn_shield', 2, 6, 2], ['leather_boots', 0, 5, 0], ['lightning_pendant', 3, 3, 2], ['hot_coal', 1, 1, 2], ['twin_cherry', 3, 4, 3], ['bramble_thorn', 4, 3, 2], ['quick_feather', 1, 4, 3], ['quilted_heart', 2, 4, 3], ['firefly', 0, 4, 3]],

@@ -1,5 +1,6 @@
 // Every feature of the prototype. Each one is a file of its own, and only that feature's owner changes it.
 import { abilities } from './abilities';
+import './embers';
 import { letGo as release } from './release';
 import { spirit } from './spirit';
 import { firstEnergyFeature as firstEnergy } from './first-energy';

@@ -1,4 +1,4 @@
-// The maps that lead to weapons: each puzzle is there and teaches its own weapon, also to whoever solved it before it did, and nobody buys one for nothing, from afar, too early or twice.
+// The maps that lead to weapons: each puzzle is there and teaches its own weapon, also to whoever solved it before it did, and nobody buys one for nothing, from afar, before they found its place or twice.
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
@@ -8,8 +8,9 @@ import { gear } from '../src/rules/features/gear';
 import { threadsOf } from '../src/rules/features/golden-thread';
 import { thread } from '../src/rules/features/thread-sewing';
 import { THREAD, threadLevel } from '../src/rules/golden-thread';
-import { lift, readyAt } from '../src/rules/features/levels';
+import { lift } from '../src/rules/features/levels';
 import { openStep } from '../src/rules/features/patch-steps';
+import { LATE_TEACHES, lateHome } from '../src/rules/features/late';
 import { steed } from '../src/rules/features/steed';
 import { stumpSpirit } from '../src/rules/features/stump-spirit';
 import { rose, rosesOf } from '../src/rules/features/rose';
@@ -39,14 +40,16 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   const you = world.join('You', 0), run = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; world.step(50); adventure.step(); } };
   // Solved before it taught this weapon: they learn it as soon as the world looks again.
   const old = puzzleOf(adventure.things.values(), 'bellringer')!;
-  changePuzzle(adventure, you, old, { solved: true, gone: true, cave: CAVE.left }); markTaught(adventure, you, WEAPON_MAPS.bellringer.puzzle);
+  changePuzzle(adventure, you, old, { solved: true, gone: true, cave: CAVE.left }); markTaught(adventure, you, WEAPON_MAPS.bellringer.puzzle!);
   adventure.remember('cook:any', true);
   beginStage(adventure, you, 'shrine', run);
   adventure.joined(you); run(2000);
   expect(MAP_IDS.filter(id => adventure.hasLearned(you, id))).toEqual(['bellringer']);
 
-  const spots = MAP_IDS.map(id => { const at = puzzleOf(adventure.things.values(), id)!; expect(at, id).not.toBeNull(); expect(biomeAt(world.land, at.x, at.z), id).toBe(WEAPON_MAPS[id].biome); return `${WEAPON_MAPS[id].puzzle}`; });
-  expect(new Set(spots).size).toBe(MAP_IDS.length);
+  const byPuzzle = MAP_IDS.filter(id => WEAPON_MAPS[id].puzzle), spots = byPuzzle.map(id => { const at = puzzleOf(adventure.things.values(), id)!; expect(at, id).not.toBeNull(); expect(biomeAt(world.land, at.x, at.z), id).toBe(WEAPON_MAPS[id].biome); return `${WEAPON_MAPS[id].puzzle}`; });
+  expect(new Set(spots).size).toBe(byPuzzle.length);
+  // The others lead to a boss that is there and teaches them.
+  for (const id of MAP_IDS) { const { boss } = WEAPON_MAPS[id]; if (boss) { expect(lateHome(world.land.map, boss), id).toBeDefined(); expect(LATE_TEACHES[boss], id).toContain(id); } }
 
   // What the old spirit says about where rocks and wild things are is true, and leaves no area out.
   run(30_000);
@@ -63,14 +66,27 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   buy('harvest_sickle'); expect(own()).toEqual([]);
   adventure.add('mapmaker', you.x + 1, you.z);
   buy('silver_shield'); expect(own()).toEqual([]);
-  hasBeen(adventure, you, Object.keys(BIOMES).filter(isBiomeId));
-  buy('silver_shield'); buy('bellringer'); expect(own()).toEqual([]);
+  hasBeen(adventure, you, Object.keys(BIOMES).filter(isBiomeId).filter(id => id !== 'southdoor'));
+  buy('bellringer'); expect(own()).toEqual([]);
   buy('harvest_sickle'); buy('harvest_sickle'); expect(own()).toEqual(['harvest_sickle']); expect(berries()).toBe(had - 3);
-  readyAt(adventure, you, WEAPON_MAPS.silver_shield.level);
   buy('silver_shield'); expect(own()).toEqual(['harvest_sickle', 'silver_shield']);
 
+  // One map leads to all that a boss teaches.
+  adventure.give(you, { pale_silk: 4 });
+  buy('nightglass_shield'); expect(own()).not.toContain('nightglass_shield');
+  hasBeen(adventure, you, ['southdoor']);
+  buy('nightglass_shield'); expect(own()).toEqual(expect.arrayContaining(['nightglass_shield', 'nightglass_daggers']));
+
   // With or without a map, at any level.
-  for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
+  for (const id of byPuzzle) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle!); expect(adventure.hasLearned(you, id), id).toBe(true); }
+
+  // A friend learns none of them along with you. The first silver teaches its sword only to whoever has it, and the pickaxe to both.
+  const friend = world.join('Friend', 0); adventure.joined(friend); beginStage(adventure, friend, 'shrine', run); run(500);
+  adventure.give(you, { dawnsilver: 1 }); run(500);
+  expect(MAP_IDS.filter(id => adventure.hasLearned(friend, id))).toEqual([]);
+  expect([you, friend].map(p => (['moonsliver', 'pick_silver'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true], [false, true]]);
+  adventure.give(friend, { dawnsilver: 1 }); run(500);
+  expect(adventure.hasLearned(friend, 'moonsliver')).toBe(true);
 
   // What makes a weapon better is used up only when it does.
   const bind = () => { rose.ask!(adventure, you, { bind: true }); return adventure.bag(you).rose_binding ?? 0; };

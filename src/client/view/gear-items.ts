@@ -42,6 +42,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
+  lesser_fire: () => more.elementPatch('fire'), greater_fire: () => more.greater('fire'), lesser_wind: () => more.elementPatch('wind'), greater_wind: () => more.greater('wind'), spirit_bolt: () => more.spellPatch('spirit'), seed_pod: more.firecracker,
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
   whirlwind_patch: () => more.spellPatch('whirlwind'), claw_patch: () => more.spellPatch('claw'), sunbeam_patch: () => more.spellPatch('sunbeam'),
   wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), friendship_braid: () => more.elementPatch('braid'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), night_owl: () => more.elementPatch('owl'), tinderbox: () => more.elementPatch('tinder'),
