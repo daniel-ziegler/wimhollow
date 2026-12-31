@@ -40,11 +40,11 @@ export const STATS = {
   burn: 'Burn damage', shadow: 'Shadow damage', glow: 'Glow damage', shines: 'Glow range', gust: 'Gust bonus to other elements', rare: 'chance of rare finds',
 } as const;
 /** For how much of something a number counts. */
-export type Per = keyof typeof PERS | readonly (keyof typeof PERS)[] | { readonly tag: Tag } | { readonly kind: Kind };
+export type Per = keyof typeof PERS | readonly (keyof typeof PERS)[] | { readonly tag: Tag } | { readonly kind: Kind } | /** So many hits at most that you took since the last time. */ { readonly taken: number };
 const PERS = { stack: 'per stack', second: 'per second', pocket: 'per empty pocket beside it', touching: 'per patch that touches it', kill: 'per kill', watering: 'per watering', heart: 'per other heart' } as const;
 /** Where something is on the patchwork, seen from the patch. */
 export type Place = { readonly squares: number } | 'touching' | 'line' | 'ring' | 'around';
-export type If = { readonly below: number } | { readonly energy: number } | 'life' | 'hits';
+export type If = { readonly below: number } | { readonly energy: number } | 'life' | 'hits' | { readonly taken: number };
 
 /** Whom a hit reaches. */
 export type Shape = keyof typeof SHAPES;
@@ -131,8 +131,8 @@ const oneOf = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0
 const whatOf = ({ what = 'gear', items }: Pick<Effect, 'what' | 'items'>): string => (items ? oneOf(items.map(item => ITEMS[item].name)) : typeof what === 'string' ? WHATS[what] : oneOf(what.map((w, i) => (i ? WHATS[w].toLowerCase() : WHATS[w]))));
 const KINDS: Record<Kind, string> = { bug: 'Bug', plant: 'Plant', bird: 'Bird' };
 const placeOf = (place: Place) => (typeof place === 'object' ? (place.squares === 1 ? 'beside it' : `within ${n(place.squares)} squares`) : place === 'touching' ? 'touching it' : place === 'line' ? 'in the line it points along' : place === 'ring' ? `exactly ${n(2)} squares away` : `in the ${n(8)} squares around it`);
-const perOf = (per: Per): string => (Array.isArray(per) ? (per as readonly (keyof typeof PERS)[]).map(p => PERS[p]).join(' ') : typeof per === 'object' ? `per ${'tag' in per ? `active ${ELEMENTALS[per.tag].name} Tag` : KINDS[(per as { kind: Kind }).kind]}` : PERS[per as keyof typeof PERS]);
-const ifOf = (cond: If) => (cond === 'life' ? 'if this weapon has Life' : cond === 'hits' ? 'if it hits' : 'below' in cond ? `below ${pct(cond.below)} health` : `while you have ${cond.energy < 1 ? 'at least ' : ''}${pct(cond.energy)} of your Energy`);
+const perOf = (per: Per): string => (Array.isArray(per) ? (per as readonly (keyof typeof PERS)[]).map(p => PERS[p]).join(' ') : typeof per === 'object' ? 'taken' in per ? `per hit you took since the last one (up to ${n((per as { taken: number }).taken)})` : `per ${'tag' in per ? `active ${ELEMENTALS[per.tag].name} Tag` : KINDS[(per as { kind: Kind }).kind]}` : PERS[per as keyof typeof PERS]);
+const ifOf = (cond: If) => (cond === 'life' ? 'if this weapon has Life' : cond === 'hits' ? 'if it hits' : 'taken' in cond ? `if you took ${n(cond.taken)} hits since the last one` : 'below' in cond ? `below ${pct(cond.below)} health` : `while you have ${cond.energy < 1 ? 'at least ' : ''}${pct(cond.energy)} of your Energy`);
 const nth = (many: number) => `${many}${many === 2 ? 'nd' : many === 3 ? 'rd' : 'th'}`;
 
 /** A share of something, such as of a hit. */
