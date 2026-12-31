@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { Role, Skill } from '../../src/client/allies/roles';
 import { HARDER } from '../../src/rules/features/kinds/harder';
 import { CAMPS as ISLES_OF } from '../../src/rules/features/isles';
+import { SHIELDS } from '../../src/rules/features/shield';
 import { setHarder } from '../../src/rules/features/kinds/ranks';
 import type { IsleId } from '../../src/rules/isles-land';
 import { STAGE_IDS, STAGES, type Build, type StageId } from './roster';
@@ -16,6 +17,8 @@ import { BIGS, CAMP_IDS, trial, type Told } from './trial';
 // AGAIN='a line that it printed': the same fight once more, told step by step.
 const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE, ROLES } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
 setHarder(Number(MUCH));
+// ARMOR=40,60 tries other armor for the Acorn and the Silver Shield.
+if (process.env.ARMOR) { const [acorn, silver] = process.env.ARMOR.split(',').map(Number); SHIELDS.acorn_shield.armor = acorn!; SHIELDS.silver_shield.armor = silver!; }
 /** Who goes: mostly one of each role and one more who deals damage, as people do, and now and then something else. */
 const SMALLER: { readonly [size: number]: readonly (readonly [number, readonly Role[]])[] } = { 2: [[0.5, ['healer', 'damage']], [0.3, ['tank', 'damage']], [0.2, ['damage', 'damage']]], 3: [[0.7, ['tank', 'healer', 'damage']], [0.3, ['healer', 'damage', 'damage']]] }, MEANT = { 5: 'energy', 7: 'silver', 10: 'late' } as const;
 const PARTIES: readonly (readonly [number, readonly Role[]])[] = [[0.76, ['tank', 'healer', 'damage', 'damage']], [0.08, ['tank', 'damage', 'damage', 'damage']], [0.08, ['healer', 'damage', 'damage', 'damage']], [0.08, ['tank', 'healer', 'healer', 'damage']]];

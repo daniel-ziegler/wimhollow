@@ -13,7 +13,7 @@ import * as mantis from '../../src/rules/features/bosses/seamantis';
 import * as toads from '../../src/rules/features/toad';
 import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
-import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
+import { heal, healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import { crowdOf } from '../../src/rules/features/feel-try';
@@ -35,6 +35,7 @@ import { pieceOf } from '../../src/rules/patchwork';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
 SPIRIT.on = true;
+// SALAD=always: everyone gets 11 health back every two seconds, as from the best Star Berry Salad, and SALAD=pause only in 50 seconds of every two minutes.
 // ARMOR=40,60 tries other armor for the Acorn and the Silver Shield.
 if (process.env.ARMOR) { const [acorn, silver] = process.env.ARMOR.split(',').map(Number); SHIELDS.acorn_shield.armor = acorn!; SHIELDS.silver_shield.armor = silver!; }
 const GEAR_FIRST = process.env.GEAR === 'first';
@@ -100,7 +101,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '';
   const fell = places.map(() => false), back = places.map(() => 0);
-  let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
+  let saladAt = 0, wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
     now += STEP_MS; steps++;
     const alive = [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), at = plan[goal], big = boss === 'toad' ? toadOf(adventure) : boss ? bossesOf(adventure)[0] : null;
@@ -126,6 +127,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();
+    if (process.env.SALAD && now >= saladAt) { saladAt = now + 2000; const into = (now - 1e12) % (process.env.SALAD === 'pause' ? 120_000 : 50_000); if (into < 50_000) for (const p of players) if (!isDown(adventure, p)) heal(adventure, p, 11); }
     if (swung) { swung = false; if (all.some((o, i) => healthOf(adventure, players[i]!).health < o.had)) swings.hit++; }
     for (const [i, one] of all.entries()) {
       const p = players[i]!, { health, most: full } = healthOf(adventure, p), down = isDown(adventure, p);

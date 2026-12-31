@@ -17,7 +17,7 @@
 - A build's number is strength: +20% means that a group with it does as well against a camp that is 20% stronger.
 - A camp is lost once all four are down at once, once they fell eight times together within a minute and a half, or sixteen times in all. Running out of time and finding no way are counted apart. For two or three people it is two falls each in the same way.
 - Whoever falls wakes at the camp's way in, as in the lab, and walks back. `WALK=stone` has them come from the waystone as in the game today, which makes camps much harder. Before that they were back beside their friends at once, and every camp looked far too easy: look at this first when numbers seem too good.
-- `AIMED=1` sends each camp the people that it is meant for: their level and how many they are. `STAGE=late` or `SIZE=4` with it tries others, and `ROLES='tank,damage,damage,damage'` a group without a healer.
+- `AIMED=1` sends each camp the people that it is meant for: their level and how many they are. `STAGE=late` or `SIZE=4` with it tries others, and `ROLES='tank,damage,damage,damage'` a group without a healer. `PULL=all` wakes everyone in a camp at once, but most of them turn back on the way in large camps. `PULL=hold` doesn't let them. `ARMOR=35,60` tries other armor for the two shields.
 
 - Beside the standard builds go checks whose answer is known: `bare` has the same gear without a patch and must come out weak, `twin` is a copy and must come out equal. `SHUFFLE=1` with step 4 mixes up who played what, and then nothing may stand out. If one of these fails, don't trust the rest.
 - `RANKS=1` in step 3 makes everyone in a camp one rank higher, `RANKS=-1` one lower. `BEGIN=result.json` lets it begin where fights are about even.
