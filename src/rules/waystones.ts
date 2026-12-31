@@ -22,13 +22,13 @@ export interface Waystone extends Spot {
   /** It stands exactly here, though a canoe could lie there: canoes take the other places on the beach (`freeBerth` in features/canoe.ts). */
   readonly amongCanoes?: true;
 }
-/** Their names are saved, so never rename one. Becca marked on the map where six of them stand (`giants`, `birches`, `brook`, `flowers`, `caps`, `puffs`): well inside their ground and far from each other, so don't move those back to its edge. The others stand where people first come into their ground from the start, a few steps in, and `silk` on the way to the Seamantis. The first is the cheapest. */
+/** Their names are saved, so never rename one. Becca marked on the map where six of them stand (`giants`, `birches`, `brook`, `flowers`, `caps`, `puffs`): well inside their ground and far from each other, so don't move those back to its edge. The others stand where people first come into their ground from the start, a few steps in, and `silk` on the way to the Seamantis. None belongs right on a path: Becca had `hollow` moved beside it. The first is the cheapest. */
 export const WAYSTONES = {
   falls: { name: 'Waterfall', x: 39.5, z: 59.2, of: ['start'] },
   silk: { name: 'Silk Glade', x: 137.5, z: 110.5, of: ['start'] },
   beach: { name: 'Ondalo’s Beach', x: 18.2, z: 211.1, of: [], free: true, amongCanoes: true },
   woods: { name: 'Near Woods', x: 202.5, z: 171.5, of: [] },
-  hollow: { name: 'Mushroom Hollow', x: 268.5, z: 230.5, of: ['hollow'] },
+  hollow: { name: 'Mushroom Hollow', x: 264.5, z: 231.5, of: ['hollow'] },
   giants: { name: 'Giant Trees', x: 97.5, z: 556.5, of: ['giants'] },
   birches: { name: 'Birch Grove', x: 471.5, z: 85.5, of: ['birches'] },
   brook: { name: 'Boulder Brook', x: 204.5, z: 351.5, of: ['brook'] },
