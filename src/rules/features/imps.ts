@@ -341,7 +341,7 @@ export class Imps {
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
-  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; pulls?: Pull; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
+  strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; pulls?: Pull; soft?: boolean; light?: 'light' | 'last'; fromBack?: boolean }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
     const own = kindOf(imp), blow = { ...hit, far }, comes = own.takes?.(imp, angle, blow) ?? hit.damage, toughness = toughOf(imp, this.adventure.now), took = comes > 0 && toughness < 1 ? Math.max(1, Math.round(comes * toughness)) : comes;
     imp.hp = Math.max(0, imp.hp - took);
     imp.row++;
@@ -377,7 +377,7 @@ export class Imps {
     const special = dead ? null : own.struck?.(imp, angle, imp.state, blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? null;
     if (special) { if (special !== true) this.set(imp, special); return took; }
     // Whoever hits it from behind stays behind it.
-    if (!turnsSlowly(imp) && !own.keepsLooking) imp.facing = angle + Math.PI;
+    if (!turnsSlowly(imp) && !own.keepsLooking && !hit.fromBack) imp.facing = angle + Math.PI;
     imp.mad = maddened;
     imp.barrier = null;
     this.set(imp, dead ? 'dead' : 'hurt');

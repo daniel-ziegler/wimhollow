@@ -21,11 +21,11 @@ const FOES: Record<FoesName, string> = { imps: 'Seven imps', mixed: 'Mixed group
 export const HOW: Record<string, string> = {
   greatsword: 'Hold left click for two wide cuts and a slash from behind you to behind you. PRESS to dig it under whoever is in front of you and toss them over your head: they crash down behind you and lie there dizzy.',
   moonsliver: 'Hold left click for the whole combo: a stab, three quick cuts, and a deep stab that sends a lance of light ahead.',
-  nightglass_halberd: 'Hold left click: two wide sweeps rake everyone together in front of you, and the axe comes down on the heap. PRESS to hook the enemy you point at and swing it around you into all the others.',
+  nightglass_halberd: 'Hold left click: a quick jab, two wide sweeps that rake everyone together, and a deep jab into the heap. Then you rip the axe out of them, and it comes down on them. PRESS to hook the enemy you point at and swing it around you into all the others.',
   moonwood_lantern: 'Hold left click on an enemy: the light flies on to a friend, to the next enemy and back again, hurts the ones and heals the others. The third throw flies twice as far. PRESS on a friend who is about to go down: for 3 seconds nothing can knock them out.',
   frostfang: 'Hold left click: a cut up from one side and from the other, a cut nearly all around, and a smash. PRESS to spin with it and cut everyone around you. You can walk meanwhile, and the quicker your weapon, the more turns there are.',
   bellringer: 'Hold left click: a heavy swing from one side, a heavy swing from the other, then it comes down far ahead and sends out one big ring.',
-  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for one that goes through everybody.',
+  ramhorn_bow: 'Hold left click: one arrow, two side by side, then a long draw for three that go through everybody.',
   emberwood_crossbow: 'Hold left click: five quick bolts while you walk as fast as ever, then a huge one that bursts and kicks you back. Then it is wound again. PRESS to hop back and shoot three bolts at once: after that it is wound already.',
   cloud_staff: 'Hold left click: a wave of light, then a longer breath and a much larger wave. The light hurts every enemy in its way and heals every friend: press “A friend” to have someone to heal.',
   edelweiss_spear: 'Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',

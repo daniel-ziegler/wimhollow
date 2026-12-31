@@ -1,11 +1,9 @@
 // How each blow of a weapon goes through whoever it hits. What the weapon is made of is in matter.ts.
 import { kinOf, type WeaponName } from '../../rules/features/combat';
-import { BASH } from '../acorn-before';
-import { DAGGERS } from '../../rules/features/dagger-rounds';
 import { makingOf } from './mix';
 
 /** The second tier, whose combos go their own ways. The last of a shield is its throw. */
-const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { get nightglass_daggers() { return DAGGERS.round === 1 ? [1, -1, 1, -1, 1, 1, 0, null] as const : [1, -1, 1, -1, 1, 1, 0, 0, -1, -1] as const; }, moonsliver: [0, -1, 1, -1, 0, 1], frostfang: [-1, 1, -1, null, 1], nightglass_halberd: [1, -1, null, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [-1, 1, -1, 1, 1, 0], cloud_staff: [1, -1], moonwood_lantern: [1, -1, null], acorn_shield: BASH.before ? [1, -1, 0, 1] : [0, 1, -1, 1], silver_shield: [1, -1, 1, -1, 1, 1, 1, 1], nightglass_shield: [0, 0, null, null] };
+const ACROSS: { readonly [W in WeaponName]?: readonly (1 | -1 | 0 | null)[] } = { nightglass_daggers: [1, -1, 1, -1, 1, 1, 0, 0, -1, -1], moonsliver: [0, -1, 1, -1, 0, 1], frostfang: [-1, 1, -1, null, 1], nightglass_halberd: [0, 1, -1, 0, 0, null, 1], bellringer: [1, -1, null], edelweiss_spear: [0, 0, 0, 0, 0, 0, 0], storm_staff: [-1, 1, -1, 1, 1, 0], cloud_staff: [1, -1], moonwood_lantern: [1, -1, null], acorn_shield: [0, 0, 0, 1], silver_shield: [1, -1, 1, -1, 1, 1, 1, 1], nightglass_shield: [0, 0, null, null] };
 /** Which way a blow goes across whoever it hits: 1 and -1 for a cut from side to side, 0 for one that goes straight in, and null for one that comes down from above. */
 export function acrossOf(weapon: WeaponName, move: number): 1 | -1 | 0 | null {
   const own = ACROSS[weapon]; if (own) return own[move] ?? 0;

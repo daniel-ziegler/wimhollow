@@ -20,7 +20,7 @@ export const TINTS: Record<Ore, { deep: number; main: number; pale: number; ring
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x6a648f, 0x57517d, 0x46416b].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x5f6276, 0x4d5064, 0x3d4053].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
 
 /** What the outside of each is made of, and how many crystals show there: one for every so many corners, and at most so many. */
 const OUTSIDE: Record<Ore, { tones: readonly THREE.Color[]; every: number; most: number }> = {

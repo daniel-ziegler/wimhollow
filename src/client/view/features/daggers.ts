@@ -1,7 +1,7 @@
 // Draws the right click of the Nightglass Daggers: they come apart into the dark, a streak of it goes through the enemy, and they come out of it behind.
 import * as THREE from 'three';
 import type { Game } from '../../game';
-import { DAGGERS } from '../../../rules/features/dagger-rounds';
+import { NIGHT_RIM, NIGHT_SMOKE } from '../../makings/nightglass';
 import { WEAPONS } from '../../../rules/features/combat';
 import { fightOf } from '../../fight';
 import { tuned } from '../../tune';
@@ -10,9 +10,7 @@ import { ribbon } from './dash';
 import type { FeatureView, Scene } from './scene';
 
 const LOOK = tuned('nightglass_daggers', 'Vanishing', { goes: 40, comes: 120, back: 45, wide: 1, fade: 260, smoke: 9 }, { goes: ['Time to vanish, ms', 10, 200], comes: ['Comes out after, ms', 50, 300], back: ['Time to come out, ms', 10, 300], wide: ['Width of the streak', 0, 4], fade: ['The streak fades in, ms', 30, 1000], smoke: ['Puffs of dark', 0, 30] });
-/** In the first round they came out a little later. */
-const BEFORE = { ...LOOK, goes: 45, comes: 150, back: 90 };
-const DARK = [0x32134f, 0x4b2a86, 0x6b4bc0];
+const DARK = NIGHT_SMOKE;
 interface Trip { at: number; from: { x: number; z: number }; out: boolean; streak: THREE.Group }
 
 class DaggerScene implements Scene {
@@ -28,13 +26,13 @@ class DaggerScene implements Scene {
   }
   private puff({ x, z }: { x: number; z: number }, many: number) { for (const [y, wide] of [[0.25, 0.3], [0.7, 0.25], [1.1, 0.15]] as const) this.bits.throw('dust', Math.ceil(many / 3), x, z, 0, Math.PI, 1.3, DARK, y + 0.05, wide); }
   frame(now: number) {
-    const look = DAGGERS.round === 1 ? BEFORE : LOOK;
+    const look = LOOK;
     const { game } = this, seconds = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     for (const h of fightOf(game).happened) {
       if (h.t !== 'swing' || h.weapon !== 'nightglass_daggers' || h.move !== WEAPONS.nightglass_daggers.moves.length) continue;
       const person = game.people.get(h.who); if (!person) continue;
       this.end(h.who);
-      const streak = new THREE.Group(); streak.add(ribbon(0.34, DARK[0]!, 1), ribbon(0.13, 0x9d86f0, 2)); streak.visible = false; this.group.add(streak);
+      const streak = new THREE.Group(); streak.add(ribbon(0.34, DARK[0]!, 1), ribbon(0.13, NIGHT_RIM, 2)); streak.visible = false; this.group.add(streak);
       const { x, z } = person.shown; this.trips.set(h.who, { at: now, from: { x, z }, out: false, streak }); this.puff({ x, z }, look.smoke);
     }
     for (const [who, trip] of this.trips) {
