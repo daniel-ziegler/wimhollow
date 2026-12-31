@@ -10,7 +10,7 @@ export const GRUDGE = {
   taunt: 20,
   /** An enemy turns to someone else once its grudge against them is this much bigger, so that it doesn't turn with every blow. The same for everyone: Tobias decided against a rule of its own for tanks. */
   margin: 0.1,
-  /** It takes this long to turn, in milliseconds, so that both people see it coming. It stays if whoever it goes for gets ahead again by then. */
+  /** It takes this long to turn, in milliseconds, so that both people see it coming. It stays if whoever it goes for gets ahead again by then. With 500 a thrown shield has 83% of those it hits after half a second instead of 27%, but everyone gets half the warning, and enemies change their mind a third to a half more often. */
   turns: 1000,
   /** Only to somebody who did something to it in the last so many milliseconds. Otherwise it would turn while everybody rests, only because one grudge fades before another. */
   acts: 2000,
@@ -49,7 +49,7 @@ export interface Mind {
 /** For what each browser says about its own person (client/aggro.ts): whom this enemy goes for, whom it is turning to right now, or 0, and how near others are to being next, from 1 to `steps`. 0 is for somebody who isn't near, but was a moment ago or could soon be. */
 export type Aggro = readonly [foe: number, on: number, next: number, near: readonly (readonly [who: number, step: number])[]];
 /** from: somebody is near to being next from this part of the grudge against whoever the enemy goes for, up to where it turns (`GRUDGE.margin`). In steps, so that it isn't sent with every blow. keeps: whoever was near counts as near down to here, so that it doesn't come and go with every blow. lately: whoever did nothing for so many milliseconds isn't about to take over. ends: so long before a taunt is over, the one it goes back to counts as near.
- * Most enemies turn because of one big blow, so an earlier start hardly warns earlier and only blinks more. Groups of four that the computer played: from 0.77 it blinked about half of the time and warned 1.5 seconds before, from 0.9 a quarter of the time and 1.3 seconds before. */
+ * Most enemies turn because of one big blow, so an earlier start hardly warns earlier and only blinks more. Groups of four that the computer played: from 0.77 it blinked 45% of the time and warned 1.6 to 2 seconds before, from 0.9 it blinked 25% of the time and warned 1.2 seconds before. */
 export const AGGRO = { from: 0.9, keeps: 0.8, steps: 6, lately: 2500, ends: 2000 } as const;
 /** Only in the lab: what an enemy is made to do, whatever it holds against anyone (aggro-try.ts). */
 export interface Staged { on: number; next: number; /** Who is near to being next, and how near, from 0 to 1. */ near: number | null; close: number }
