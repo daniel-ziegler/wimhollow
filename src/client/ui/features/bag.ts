@@ -13,7 +13,7 @@ import { BITES } from '../../fed';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
+import { roomFor, bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
 import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from '../cooking-top';
@@ -53,6 +53,7 @@ import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
 import { newPocket } from '../../new-pocket';
+import { roomLeft } from '../../room-left';
 import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
@@ -205,6 +206,7 @@ export const bag: StartScreen = app => {
   /** What lies in your inventory: all that you have but what you wear. The same object for as long as nothing changes, as in the rules (carried in rules/features/bag.ts). */
   let lain: { bag: Items; worn: Worn; grows: number; is: Readonly<Items> } | null = null;
   const mine = () => { const { bag, worn } = game, grows = stacksGrow(); if (lain?.bag !== bag || lain.worn !== worn || lain.grows !== grows) lain = { bag, worn, grows, is: carriedOf(bag, worn, grows) }; return lain.is; };
+  roomLeft.has = item => roomFor(mine(), item, openTo(slotted, slotItem(item))) > 0;
   const stacksOf = (item: ItemId) => stacksIn(mine(), slotted, item);
   /** Everyone hears what you hold, and its card shows, only once the wheel rests, and not for all that it passes. */
   let turning = false, rests = 0;
