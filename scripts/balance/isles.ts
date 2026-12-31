@@ -38,9 +38,11 @@ const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
 const STEP = 0.5;
 function wayTo(land: Land, from: { x: number; z: number }, to: { x: number; z: number }, near: number): { x: number; z: number } | null {
   const key = (i: number, j: number) => i * 10_000 + j, si = Math.round(from.x / STEP), sj = Math.round(from.z / STEP), back = new Map<number, number>([[key(si, sj), -1]]), queue = [[si, sj]];
+  // Tight against a fence the nearest spot can be a closed one, so any open one close by will do.
+  for (let i = si - 2; i <= si + 2; i++) for (let j = sj - 2; j <= sj + 2; j++) if (Math.hypot(i * STEP - from.x, j * STEP - from.z) < 0.9 && land.canWalk(i * STEP, j * STEP) && !back.has(key(i, j))) { back.set(key(i, j), -1); queue.push([i, j]); }
   for (let head = 0; head < queue.length && head < 90_000; head++) {
     const [i, j] = queue[head]!;
-    if (Math.hypot(i! * STEP - to.x, j! * STEP - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const next = path[Math.max(0, path.length - 2)]!; return { x: Math.floor(next / 10_000) * STEP, z: next % 10_000 * STEP }; }
+    if (Math.hypot(i! * STEP - to.x, j! * STEP - to.z) < near) { let at = key(i!, j!); const path = [at]; while (back.get(at) !== -1) path.push(at = back.get(at)!); const first = path[path.length - 1]!, begin = Math.hypot(Math.floor(first / 10_000) * STEP - from.x, first % 10_000 * STEP - from.z) > 0.4, next = path[Math.max(0, path.length - (begin ? 1 : 2))]!; return { x: Math.floor(next / 10_000) * STEP, z: next % 10_000 * STEP }; }
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) { const k = key(i! + di, j! + dj); if (back.has(k) || !land.canWalk((i! + di) * STEP, (j! + dj) * STEP) || (di && dj && !(land.canWalk((i! + di) * STEP, j! * STEP) && land.canWalk(i! * STEP, (j! + dj) * STEP)))) continue; back.set(k, key(i!, j!)); queue.push([i! + di, j! + dj]); }
   }
   return null;
