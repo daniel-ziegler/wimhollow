@@ -4,6 +4,7 @@ import { isDown } from '../../rules/features/combat';
 import { prepareFeel, wearFeel } from '../../rules/features/feel-try';
 import { levelOf, lift } from '../../rules/features/levels';
 import type { ServerMessage } from '../../rules/protocol';
+import { LEAVES_NOTHING } from '../../rules/features/storage';
 import type { Player, World } from '../../rules/world';
 import { Ally, foesIn, PLAYS, type Scene } from './brain';
 import { wearsIn, type Group, type Place, type Role, type Skill } from './roles';
@@ -26,6 +27,7 @@ export class Party {
     // As far as whoever leads: the bosses after the Tollstorm hit everybody harder who comes too early.
     lift(this.adventure, player, levelOf(this.adventure, this.leader));
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
+    LEAVES_NOTHING.add(player);
     this.places.push(place.name); this.allies.push(new Ally(player, place.role, nth, PLAYS[this.group.skill]));
   }
   set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
