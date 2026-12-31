@@ -10,16 +10,19 @@ export interface Wanted { land: LandName; pathed: boolean; squares: readonly num
 export interface Found { all: readonly number[] | null; hints: readonly number[] }
 export interface Painted { whole: ImageBitmap; shown: ImageBitmap }
 
+/** A canvas that the processor draws. The graphics chip has one queue for the whole browser: while it drew the land in there, no picture of the game came out, for up to 0.8 seconds. */
+const canvas = (wide: number, tall: number) => { const made = new OffscreenCanvas(wide, tall); made.getContext('2d', { willReadFrequently: true }); return made; };
+
 addEventListener('message', async ({ data: { land, pathed, squares } }: MessageEvent<Wanted>) => {
   try {
     const map = LANDS[land]();
     const all = squares ? null : squaresOf(map), hints = hintsOf(map);
     postMessage({ all, hints } satisfies Found);
     if (map.mountain) await groundReady(map);
-    const painting = paint(map, pathed, size => new OffscreenCanvas(size, size));
+    const painting = paint(map, pathed, size => canvas(size, size));
     let part = painting.next();
     while (!part.done) part = painting.next();
-    const picture = part.value, shown = new OffscreenCanvas(picture.width, picture.height);
+    const picture = part.value, shown = canvas(picture.width, picture.height);
     reveal(shown.getContext('2d')!, picture, map, all ?? [...squares!, ...hints]);
     const made: Painted = { whole: picture.transferToImageBitmap(), shown: shown.transferToImageBitmap() };
     postMessage(made, { transfer: [made.whole, made.shown] });

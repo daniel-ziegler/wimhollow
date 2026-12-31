@@ -45,7 +45,7 @@ function* aroundSlowly(R: number): Generator<void, { solid: Shape[]; runes: Shap
   }
   return { solid, runes };
 }
-function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
+export function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
 const around = (R: number) => finished(aroundSlowly(R));
 /** The round stone that stacked stones stand on: paved, with nothing on it that people have to understand. */
 export function paved(R: number) {
