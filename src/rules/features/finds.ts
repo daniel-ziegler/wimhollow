@@ -13,7 +13,7 @@ import { FARM_ONLY, hasPlenty } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
-import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
+import { ON_WIDE_MOUNTAIN, peakAt, placeOf, shareSlowly, type Place } from './area-mix';
 import { findPage } from './cooking';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
@@ -104,7 +104,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   for (const [place, there] of spots) {
     yield;
     const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && all.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
-    take(place, share(land, there, { [place]: HOLDS[place]!.many }, 973, clear, 60));
+    take(place, yield* shareSlowly(land, there, { [place]: HOLDS[place]!.many }, 973, clear, 60));
   }
   yield;
   // Not in the way of the canoe, nor of the trader.

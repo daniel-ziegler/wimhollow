@@ -6,19 +6,22 @@ import { hintsOf, squaresOf } from './map-whole';
 
 /** squares: what of it shows, besides the clouds above the start. Null for all of it. */
 export interface Wanted { land: LandName; pathed: boolean; squares: readonly number[] | null }
-/** all: every square of the land, if all of it was wanted. */
-export interface Painted { whole: ImageBitmap; shown: ImageBitmap; all: readonly number[] | null; hints: readonly number[] }
+/** What comes first, long before the picture, because opening the map needs it. all: every square of the land, if all of it was wanted. */
+export interface Found { all: readonly number[] | null; hints: readonly number[] }
+export interface Painted { whole: ImageBitmap; shown: ImageBitmap }
 
 addEventListener('message', async ({ data: { land, pathed, squares } }: MessageEvent<Wanted>) => {
   try {
     const map = LANDS[land]();
+    const all = squares ? null : squaresOf(map), hints = hintsOf(map);
+    postMessage({ all, hints } satisfies Found);
     if (map.mountain) await groundReady(map);
     const painting = paint(map, pathed, size => new OffscreenCanvas(size, size));
     let part = painting.next();
     while (!part.done) part = painting.next();
-    const picture = part.value, shown = new OffscreenCanvas(picture.width, picture.height), all = squares ? null : squaresOf(map), hints = hintsOf(map);
+    const picture = part.value, shown = new OffscreenCanvas(picture.width, picture.height);
     reveal(shown.getContext('2d')!, picture, map, all ?? [...squares!, ...hints]);
-    const made: Painted = { whole: picture.transferToImageBitmap(), shown: shown.transferToImageBitmap(), all, hints };
+    const made: Painted = { whole: picture.transferToImageBitmap(), shown: shown.transferToImageBitmap() };
     postMessage(made, { transfer: [made.whole, made.shown] });
   } catch (error) { console.warn('The map is painted in the page instead', error); postMessage(null); }
 });

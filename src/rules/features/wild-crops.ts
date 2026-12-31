@@ -21,9 +21,9 @@ import { anyoneCooks } from './cook-stage';
 import { farmStep } from './farm-steps';
 import type { Feature } from './feature';
 import { behindGrand, closedWithGear, hides } from './gathering';
-import { AMOUNTS, placeOf, share } from './area-mix';
+import { AMOUNTS, placeOf, shareSlowly } from './area-mix';
 import { isOut, upThere } from './gathering-wide';
-import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
+import { inHollow, NEAR, open, spread, spreadSlowly, vineCovers, type Spot } from './gathering-spots';
 import { gainXp, XP } from './levels';
 import { forgetDue, picked } from './sprouts';
 
@@ -37,11 +37,13 @@ function* pickFrom(land: Land, kind: keyof typeof AMOUNTS, spots: Spot[], salt: 
   if (!land.map.places) return spread(spots, most, most === MOST ? APART : 22, salt, clear);
   const there = new Map<string, Spot[]>(), found: Spot[] = [], behind = behindGrand(land), seen = (s: Spot) => !land.beyond(s.x, s.z) && clear(s) && !behind(s);
   for (const [i, spot] of spots.entries()) { if (i % 300 === 299) yield; const place = placeOf(land, spot), list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
-  for (const [place, amount] of Object.entries(AMOUNTS[kind])) { yield; found.push(...share(land, there.get(place) ?? [], { [place]: amount }, salt, seen)); }
+  for (const [place, amount] of Object.entries(AMOUNTS[kind])) { yield; found.push(...yield* shareSlowly(land, there.get(place) ?? [], { [place]: amount }, salt, seen)); }
   yield;
   // Some near the start too, so that people meet them soon after the first trail.
-  const { near, from, to, apart } = CLOSE, more = near[kind as WildKind], close = more ? spread(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
-  return [...found, ...close].flatMap((middle, i) => patch(middle, salt + i, seen));
+  const { near, from, to, apart } = CLOSE, more = near[kind as WildKind], close = more ? yield* spreadSlowly(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
+  const all: Spot[] = [];
+  for (const [i, middle] of [...found, ...close].entries()) { if (i % 3 === 2) yield; all.push(...patch(middle, salt + i, seen)); }
+  return all;
 }
 /** On a wide land crops grow in small patches beside the paths, because a lone plant far off was hardly ever found: how far from a path at most, how many plants stand in one, and how far apart, all in tiles. */
 const PATCH = { path: 8, most: 3, near: 1.3, far: 2.1 } as const;

@@ -135,10 +135,9 @@ export const map: StartScreen = app => {
     // A test link or a stage opens without waiting for it: the map fills in a few seconds later. So does whoever is new, because the map is hidden while they pick their look.
     // While people play it is never painted at once, because that stops the game for up to two seconds. The first win over the Wartlock did that to everyone, for the path that it opens. The old picture stays until the new one is done.
     const late = () => over() || pathed !== asked, beside = async () => {
-      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had);
+      const had = WHOLE ? null : shownOf(), painted = await paintedBeside(game.landName, asked, had, ({ all, hints }) => foundSquares(land, all, hints));
       if (late()) return;
       if (painted) {
-        foundSquares(land, painted.all, painted.hints);
         // Only what people have seen since then is new.
         const made = new MapPicture(land, asked, painted.whole, painted.shown), known = new Set(had);
         if (had) made.reveal(shownOf().filter(square => !known.has(square)));

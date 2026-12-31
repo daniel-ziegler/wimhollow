@@ -73,11 +73,18 @@ export type Hides = (s: Scenery, x: number, z: number) => boolean;
 export const NEAR = 75;
 const REEDS = 24, REED_GAP = 5, MOSSES = 24, MOSS_GAP = 9;
 /** Takes what comes first by chance, so that they lie all over and not only near the start. */
-export function spread(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Spot[] {
+export const spread = (...of: Parameters<typeof spreadSlowly>) => atOnce(spreadSlowly(...of));
+/** For work that rests again and again: all of it now. */
+export function atOnce<T>(work: Generator<void, T>): T { for (;;) { const { done, value } = work.next(); if (done) return value; } }
+/** The same, resting after every few spots that it looked at closely, for while people play. */
+export function* spreadSlowly(spots: readonly Spot[], most: number, apart: number, salt: number, clear: (spot: Spot) => boolean): Generator<void, Spot[]> {
   const kept: Spot[] = [];
+  let looked = 0;
   for (const { spot } of spots.map(spot => ({ spot, order: chance(Math.floor(spot.x), Math.floor(spot.z), salt) })).sort((a, b) => a.order - b.order)) {
     if (kept.length === most) break;
-    if (kept.every(k => far(k, spot) >= apart) && clear(spot)) kept.push(spot);
+    if (!kept.every(k => far(k, spot) >= apart)) continue;
+    if (++looked % 6 === 0) yield;
+    if (clear(spot)) kept.push(spot);
   }
   return kept;
 }

@@ -131,7 +131,7 @@ export const cooking: StartScreen = app => {
 const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter(known).sort((a, b) => Number(enough(b)) - Number(enough(a))), more = here.length - Math.min(mine.length, dishesShown());
     put(get('.makes-here'), `<b>${PARTS[place].name}</b>${mine.slice(0, dishesShown()).map(id => `<button type="button" class="${enough(id) ? 'ready' : ''}" data-make="${id}" aria-label="${ITEMS[id].name}" ${hands.touch ? '' : `data-tip="${id}"`}>${picture(id, false, true)}</button>`).join('')}${more ? `<button type="button" class="rest" data-rest>+${more}<span> more</span></button>` : ''}`);
     const shown = shelfNow(), spicy = seasons(), many = times(), top = most();
-    shelf.classList.toggle('many', shown.length > ROW); shelf.classList.toggle('spices', spicy);
+    shelf.classList.toggle('many', shown.length > ROW); panel.classList.toggle('long-shelf', shown.length > ROW); shelf.classList.toggle('spices', spicy);
     put(shelf, shown.map(id => { const n = left(id, many); return `<button type="button" class="slot ${left(id) > 0 ? '' : 'out'}" data-add="${id}" ${hands.touch || spicy ? '' : `data-tip="${id}"`} aria-label="Add ${name(id)}${spicy && isSpice(id) ? `, ${SPICES[id].name}` : ''}" ${left(id) > 0 && !full() && !cooks ? '' : 'aria-disabled="true"'}>${picture(id, false, true)}<span class="count">${Math.max(0, n)}</span>${left(id) > 0 && (game.bag[id] ?? 0) <= takes(id) * many ? `<i class="chested" title="In a chest nearby">${picture('storage_chest', false, true)}</i>` : ''}${spicy && isSpice(id) ? `<em>${SPICES[id].name}</em>` : ''}</button>`; }).join(''));
     put(go, dish && known(dish) ? `${picture(dish, false, true)}<span>${DO[how]}${many > 1 ? ` ${many}` : ''}</span>` : `<span>${DO[how]}</span>`);
     // It stays in its place while there is nothing to choose, so that nothing moves under the mouse.
@@ -192,7 +192,8 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     put(get('.found', open), foundText());
     put(get('.sorts', open), sortBar());
     const button = (id: DishId) => `<button type="button" class="dish ${book.made.includes(id) ? 'made' : known(id) ? 'page' : 'unknown'} ${id === shown ? 'chosen' : ''}" data-dish="${id}" aria-pressed="${id === shown}" aria-label="${known(id) ? ITEMS[id].name : 'Unknown dish'}">${picture(id, false, true)}${known(id) ? '' : '<b>?</b>'}</button>`;
-    put(dishes, `<button type="button" class="dish made how ${shown ? '' : 'chosen'}" data-dish="how" aria-pressed="${!shown}" aria-label="How to cook">${BOOK}<span>How to cook</span></button>${sortedDishes(DISH_IDS, button)}`);
+    const list = sortedDishes(DISH_IDS, button);
+    put(dishes, `<button type="button" class="dish made how ${list.startsWith('<h4') ? 'wide' : ''} ${shown ? '' : 'chosen'}" data-dish="how" aria-pressed="${!shown}" aria-label="How to cook">${BOOK}<span>How to cook</span></button>${list}`);
     right.classList.toggle('how', !shown);
     if (!shown) { put(right, `<h3>How to grow and cook</h3>${howToCook()}`); return; }
     const knows = known(shown), made = book.made.includes(shown);

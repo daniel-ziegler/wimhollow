@@ -315,7 +315,8 @@ export class Tip {
   }
   /** The page whose gains make way for it. */
   private told: Element | null = null;
-  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; if (!page) { this.lit?.classList.remove('asked'); this.lit = null; this.thread.remove(); this.ring.remove(); } }
+  private asks(on: Element | null) { this.lit?.classList.remove('asked'); this.lit?.closest('.cloths')?.classList.remove('tells-one'); on?.classList.add('asked'); on?.closest('.cloths')?.classList.add('tells-one'); this.lit = on; }
+  private tells(page: Element | null) { if (this.told !== page) this.told?.classList.remove('tells'); page?.classList.add('tells'); this.told = page; if (!page) { this.asks(null); this.thread.remove(); this.ring.remove(); } }
   /** Makes it this wide and no higher than `room`: smaller first, and at last it scrolls. What words mean stands below the text, in the same card, and there is always room for the longest of them, so that the text stays where it is while someone points at one.
    * tall: its height, with that room. all: how high it is with every word explained. */
   private sizes(wide: number, room: number): { tall: number; all: number };
@@ -352,7 +353,7 @@ export class Tip {
   private ringed = '';
   /** Marks what it is about, and leads a thread from there to the card. Both lie on top of all that is sewn on and never catch the mouse (patchwork.css), the thread above the ring. */
   private ties(on: HTMLElement, page: Element) {
-    if (this.lit !== on) { this.lit?.classList.remove('asked'); on.classList.add('asked'); this.lit = on; }
+    if (this.lit !== on) this.asks(on);
     const field = page.querySelector('.field')!, { left, top } = field.getBoundingClientRect(), list = on.closest('.tray')?.getBoundingClientRect(), squares = squaresOf(on), own = aroundAll(squares), card = this.card.getBoundingClientRect();
     // From the edge of it that faces the card, so that its own picture stays free, or from the edge of the list.
     const beside = card.left >= own.right - 1, mid = (a: number, b: number) => (a + b) / 2, within = (n: number, least: number, most: number) => Math.max(least, Math.min(n, Math.max(least, most)));
