@@ -183,11 +183,11 @@ export const WEAPONS = {
   ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
   nightglass_daggers: { ...DAGGER_ROUNDS[2] },
-  /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash with all of it, a breath, and two quick slashes with its rim right behind each other. The Wooden Sword goes the other way around and builds up to its smash, because Tobias found the two too much alike. The bash hardly pushes, or the slashes would miss. What its right click does is in shield.ts. */
-  acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
-    { time: 630, contact: 280, damage: 11, stagger: 26, push: 2, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
-    { time: 240, contact: 138, damage: 5, stagger: 6, push: 1.2, pull: 0.2, leads: true },
-    { time: 610, contact: 127, damage: 8, stagger: 10, push: 3, pull: 0.2 },
+  /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
+  acorn_shield: { reach: 1.25, arc: 1.2, most: 6, hearts: 0, from: 3.8, moves: [
+    { time: 600, contact: 280, damage: 10, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
+    { time: 620, contact: 270, damage: 10, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
+    { time: 860, contact: 385, damage: 15, stagger: 27, push: 7, pull: 0.95, reach: 1.6, arc: 1, charges: true },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
   /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
