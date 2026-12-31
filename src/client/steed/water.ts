@@ -22,7 +22,7 @@ export function drip(a: BaseAudioContext, out: AudioNode, sound: AudioBuffer, bi
 }
 
 class Water {
-  tune: Tune = TUNES[0]!; private audio: AudioContext | null = null; private out!: AudioNode; private readonly sounds = new Map<Tune, AudioBuffer>(); private last = 0;
+  tune: Tune = TUNES[0]!; private audio: AudioContext | null = null; private out!: AudioNode; private readonly sounds = new Map<Tune, AudioBuffer>(); private last = -1;
   constructor() { try { const kept = localStorage.getItem('steed-water') as Tune; if (TUNES.includes(kept)) this.tune = kept; } catch { /* private browsing */ } }
   pick(tune: Tune) { this.tune = tune; try { localStorage.setItem('steed-water', tune); } catch { /* private browsing */ } }
   /** Call for any press: browsers let nothing sound before one. */
@@ -37,6 +37,6 @@ class Water {
     drip(a, this.out, this.sounds.get(this.tune)!, big, t);
   }
   /** A few steps to hear how it sounds. */
-  taste() { this.wake(); this.last = 0; const go = () => [0, 0.42, 0.84].forEach(after => this.step(0.5, after)); if (this.audio?.state === 'running') go(); else void this.audio?.resume().then(go); }
+  taste() { this.wake(); this.last = -1; const go = () => [0, 0.42, 0.84].forEach(after => this.step(0.5, after)); if (this.audio?.state === 'running') go(); else void this.audio?.resume().then(go); }
 }
 export const water = new Water();
