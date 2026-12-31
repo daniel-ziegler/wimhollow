@@ -34,11 +34,13 @@ export interface Camp {
   /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
   readonly group: 2 | 3 | 4;
   /** The level that it is meant for: 5 is after the Wartlock with wooden weapons, 7 with silver ones, 10 at the end. */
-  readonly level: 5 | 7 | 10;
+  readonly level: 5 | 7 | 9 | 10;
   /** What it is for a good group of that level. struggle: they get through, but have to work for it. hard: they lose now and then. deadly: they mostly lose. */
   readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
+  /** Its Elites go easy on somebody who has come alone, as in every camp for one or two. */
+  readonly eases?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
   readonly xp?: number;
@@ -64,7 +66,7 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
 /** The XP that everyone there gets for a beaten camp, by its level, on top of what its enemies give. The ways there take long, so without it hunting around home was three times as fast. */
-export const CLEARED = { 5: 150, 7: 350, 10: 550 } as const;
+export const CLEARED = { 5: 150, 7: 350, 9: 480, 10: 550 } as const;
 /** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
@@ -84,7 +86,7 @@ export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
-  | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
+  | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'shatter' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
   | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
   /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
@@ -132,6 +134,7 @@ export class Stage {
     capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
     this.put('callhorn', ...site.horn, FRONT);
     camp.build(this);
+    this.stands = true;
     this.building = false;
     // Whatever a fight left behind when the world stopped in the middle of it.
     for (const old of this.stood.values()) adventure.remove(old);
@@ -208,11 +211,13 @@ export class Stage {
       for (let n = 0; n < parts; n++) this.put(n % 4 === 2 ? 'wallface' : 'wall', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn);
     });
   }
+  /** Set once all of it is there: what is open already as somebody comes makes no sound. */
+  private stands = false;
   /** The same until something makes it fall. */
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1, shut === 'stormdoor' ? FRONT + Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 2) : undefined), own = this;
     let open = false;
-    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); own.news({ t: 'sound', what: 'gate' }); } };
+    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
   squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
@@ -222,6 +227,8 @@ export class Stage {
     for (const one of who) this.foe(squad, one);
     return squad;
   }
+  /** Whether this squad fell already since the last night began, for whatever else belongs to it. */
+  wasBeaten(squad: Squad) { return this.beaten.squads.has(this.squads.indexOf(squad)); }
   /** One more for a squad, or nobody if they are beaten for today. goal: where it walks as long as nobody hits it. */
   foe(squad: Squad, [kind, tier, right, up, part = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     if (this.bare || this.done || (this.building && this.beaten.squads.has(this.squads.indexOf(squad)))) return null;
@@ -236,8 +243,9 @@ export class Stage {
     }
     return null;
   }
+  private get eases() { return this.camp.eases || this.camp.group <= 2; }
   /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
-  private suit(imp: Imp) { if (this.camp.group <= 2 && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
+  private suit(imp: Imp) { if (this.eases && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -301,6 +309,7 @@ export class Stage {
     // One at the side, with gifts of its own, is open only once somebody opened it.
     const nth = this.chests.size, { x, z } = this.at(right, up), thing = this.found('camp_chest', x, z, { region: 'isle', camp: this.id, open: this.beaten.chests.has(nth) || (this.done && !more.gives), until: Number.MAX_SAFE_INTEGER, ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
     this.chests.set(thing.id, { gives: this.beaten.chests.has(nth) ? undefined : more.gives, shut: more.shut, opened: more.opened });
+    if (more.opened) this.canEnd = more.shut ? () => more.shut!() === null : () => !this.foesHere.length;
     return thing;
   }
   private ends = false;
@@ -344,7 +353,12 @@ export class Stage {
     for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
   }
 
+  /** Whether the chest that ends the camp can be opened, whether it couldn't at some time, and when that was. */
+  private canEnd: (() => boolean) | null = null;
+  private fought = false; private since = 0;
   private tell() {
+    // Once, and only after a moment: some camps send more of them as the first ones fall.
+    if (this.done || (this.canEnd?.() ?? true)) { if (this.fought && !this.done && this.adventure.now - this.since > 800) { this.fought = false; this.canEnd = null; this.news({ t: 'sound', what: 'cleared' }); } } else { this.fought = true; this.since = this.adventure.now; }
     if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;
@@ -355,13 +369,19 @@ export class Stage {
 
   /** What each person here has read of it already. */
   private readonly read = new Map<number, string>();
-  private hear(player: Player) { if (this.read.get(player.id) === this.says || !this.says) return; this.read.set(player.id, this.says); this.adventure.say(player, this.says); }
+  private hear(player: Player) {
+    if (this.read.get(player.id) === this.says || !this.says) return;
+    const says = this.read.has(player.id) || this.done ? this.says : this.says + this.warning;
+    this.read.set(player.id, this.says); this.adventure.say(player, says);
+  }
+  /** Whoever comes alone to a camp for several people reads so first, since a single Elite there can knock them out in seconds. */
+  private get warning(): string { const people = this.camp.people.split(',')[0]!.toLowerCase(); return this.here.length > 1 || this.camp.people.toLowerCase().includes('one') ? '' : ` This camp is meant for ${people} people.`; }
 
   step() {
     const { adventure } = this;
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
-    if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
+    if (this.eases) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }

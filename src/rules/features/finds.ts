@@ -6,6 +6,7 @@ import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
 import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
+import { campAt } from '../camps-land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
@@ -110,7 +111,7 @@ function* lay(adventure: Adventure): Generator<void, void> {
   // Not in the way of the canoe, nor of the trader.
   const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
   apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
-  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, clear); }
+  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
   adventure.remember(NOTE, roundOn(land));

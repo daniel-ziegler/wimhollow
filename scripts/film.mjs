@@ -71,7 +71,7 @@ export async function film(url, { size = { width: 1280, height: 800 }, scale = 1
   await page.addInitScript(clockwork, same);
   if (before) await page.addInitScript(before);
   await page.goto(url);
-  await page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 0, null, { timeout: 90_000 });
+  await page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 0, null, { timeout: 180_000 });
   await page.waitForFunction(n => window.__film.frames > n, warm, { timeout: 60_000 });
   await page.evaluate(s => (s ? window.__film.ready(20_000) : window.__film.hold()), same);
   const tick = (ms, draw = false) => page.evaluate(([t, d]) => window.__film.tick(t, d), [ms, draw]);

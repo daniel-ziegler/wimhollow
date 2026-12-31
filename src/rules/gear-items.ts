@@ -84,6 +84,8 @@ export const GEAR_ITEMS = {
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
   /** Always a weapon. */
+  emberwood_crossbow: { name: 'Emberwood Crossbow', group: 'weapons', wear: 'weapon', bow: true },
+  nightglass_shield: { name: 'Nightglass Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   silver_shield: { name: 'Silver Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   // For doing damage, see features/offhands.ts.
   silver_knives: { name: 'Silver Throwing Knives', group: 'weapons', wear: 'offhand' },
@@ -176,6 +178,7 @@ export const GEAR_ITEMS = {
   whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
   /** Makes a weapon that you have better, once, see features/rose.ts. */
+  golden_thread: { name: 'Golden Thread', group: 'materials' },
   rose_binding: { name: 'Rose Quartz Binding', group: 'materials' },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
@@ -361,8 +364,11 @@ export const GEAR_RECIPES = {
   axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
   axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
   // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
+  golden_thread: { makes: 'golden_thread', needs: { golden_silk: 5 } },
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
   moonwood_lantern: { makes: 'moonwood_lantern', needs: { nightglass: 8, moon_wood: 3 } },
+  emberwood_crossbow: { makes: 'emberwood_crossbow', needs: { nightglass: 8, ember_wood: 3 } },
+  nightglass_shield: { makes: 'nightglass_shield', needs: { nightglass: 8, moon_wood: 3 } },
   nightglass_halberd: { makes: 'nightglass_halberd', needs: { nightglass: 8, ember_wood: 3 } },
   nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },
   // The gems that strong patches take, for sure and not only by luck.

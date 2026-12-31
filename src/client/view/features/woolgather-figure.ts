@@ -139,20 +139,21 @@ export class WoolgatherFigure extends Beast {
       // It sits, and its head goes around.
       case 'dizzy': body = [[0, 0.24, -0.5], [0, 0.34, -0.3], [0, 0.48, 0], [Math.sin(time * 5) * 0.1, 0.56, 0.22]]; face = [Math.sin(time * 5) * 0.15, 0.76 + Math.cos(time * 5) * 0.03, 0.42 + Math.cos(time * 5) * 0.06]; tilt = Math.sin(time * 5) * 0.3; look = 'ouch'; both(0.24, 0, 0.36); back(0, -0.3); tail = -0.2; break;
       // It uncurls and shakes off its wool.
-      case 'peel': { const e = 1 - smooth(clamp((t - 600) / 250)); roll = Math.sin(t * 0.06) * 0.2 * e; tilt = Math.sin(t * 0.06 + 1) * 0.4 * e; tail = 0.8; break; }
+      case 'peel': { const e = 1 - smooth(clamp((t - 600) / 250)); roll = Math.sin(t * 0.032) * 0.09 * e; tilt = Math.sin(t * 0.032 + 1) * 0.3 * e; tail = 0.8; break; }
       case 'hurt': { const e = reacts.bend * (1 - smooth(clamp(t / WOOLGATHER.hurt))); body = four(i => [BODY[i]![0], BODY[i]![1] + (i === 1 || i === 2 ? 0.14 : -0.03) * e, BODY[i]![2] * (1 - 0.14 * e) - 0.06 * e]); face = [0, FACE[1] + 0.08 * e, FACE[2] - 0.16 * e]; pitch = -0.45 * e; look = 'ouch'; break; }
       // It falls over on its side, and goes slack like a scarf that somebody dropped.
       case 'dead': { const q = clamp(t / 420); roll = 1.45 * q * q; high = 0.16 * q; look = 'ouch'; both(0.2, 0.12 * q, 0.62); back(0.12 * q, -0.76); tilt = -0.3 * q; tail = 0; size = 1 - smooth(clamp((t - 460) / 300)); break; }
       case 'sprout': hides = 1; body = CURLED; face = [0.1, 0.33, 0.16]; pitch = 0.35; both(0.1, 0.02, 0.12); back(0.02, -0.12); size = past(clamp(t / WOOLGATHER.sprout)); break;
     }
-    if (sinceHit < 0.4 && state !== 'dead') { const e = reacts.bend * Math.exp(-sinceHit * 10); tilt += Math.sin(sinceHit * 45) * 0.16 * e; roll += Math.sin(sinceHit * 45) * 0.06 * e; }
+    if (sinceHit < 0.4 && state !== 'dead') { const e = reacts.bend * Math.exp(-sinceHit * 10); tilt += Math.sin(sinceHit * 24) * 0.14 * e; }
     const ease = Math.min(1, seconds * quick), p = this.at, near = (old: P, f: P): P => [mix(old[0], f[0], ease), mix(old[1], f[1], ease), mix(old[2], f[2], ease)];
     p.pitch += (pitch - p.pitch) * ease; p.turn += (turn - p.turn) * ease; p.tilt += (tilt - p.tilt) * ease; p.roll += (roll - p.roll) * ease; p.tail += (tail - p.tail) * Math.min(1, seconds * 10); p.hides += (hides - p.hides) * Math.min(1, seconds * 9);
     this.points.forEach((v, i) => v.set(...near(v.toArray() as P, body[i]!))); this.face = near(this.face, face); this.feet = four(i => near(this.feet[i]!, paws[i]!));
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(Math.max(0.01, size));
     this.whole.position.y = high; this.whole.rotation.z = p.roll;
 
-    this.spine.needsUpdate = true; this.spine.updateArcLengths();
+    // Three.js would measure it in 200 pieces, anew in each picture.
+    this.spine.arcLengthDivisions = 48; this.spine.needsUpdate = true; this.spine.updateArcLengths();
     const gap = this.spine.getLength() / (PIECES - 1), jolt = sinceHit < 0.5 ? reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 32) : 0;
     this.pieces.forEach((g, i) => { const u = i / (PIECES - 1), wide = mix(...THICK, u) * (1 + 0.12 * jolt); this.spine.getPointAt(u, g.position); this.spine.getTangentAt(u, way); g.quaternion.setFromUnitVectors(AHEAD, way); g.scale.set(wide, wide, Math.max(wide * 0.9, gap * 1.05)); });
     const chest = this.pieces[PIECES - 1]!, rump = this.pieces[0]!;

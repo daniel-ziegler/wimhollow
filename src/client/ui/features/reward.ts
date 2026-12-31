@@ -1,6 +1,7 @@
 // The reward for beating the Wartlock: three outfits on cards, each on your own character. You take one, and put it on right away.
 // It comes after the Wartlock's fall. ending.ts opens it. At the highest level it comes once more: then all three are yours, and you may also keep what you wear.
 import { OUTFIT_HEALTH, OUTFITS, REWARD, type OutfitId } from '../../../rules/features/outfits';
+import { fightOf } from '../../fight';
 import { studio, type Clothes } from '../../view/studio';
 import { Leaves, star } from '../leaves';
 import type { App } from './screen';
@@ -76,13 +77,14 @@ export class Reward {
   }
   private pick(id: OutfitId, focus = false) {
     if (this.left !== null) return;
-    if (this.picked !== id) this.spun.set(id, this.age);
+    if (this.picked !== id) { this.spun.set(id, this.age); this.sounds('pick'); }
     this.picked = id; this.mark();
     if (focus) this.element.querySelector<HTMLElement>(`[data-wear=${id}]`)!.focus({ preventScroll: true });
   }
+  private sounds(sound: 'pick' | 'wear') { fightOf(this.app.game).note({ t: 'scene', sound, by: this.app.game.you, ...this.app.game.position }); }
   private take() {
     if ((!this.picked && !this.all_) || this.left !== null || this.age < STAYS) return;
-    this.left = this.age;
+    this.left = this.age; if (this.picked) this.sounds('wear');
     this.element.classList.add('going');
     this.app.ask('outfits', { choose: this.picked });
     (document.activeElement as HTMLElement | null)?.blur();

@@ -4,7 +4,7 @@ import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
 import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
 
-const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals } = COLORS;
+const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
 type Shape = THREE.BufferGeometry;
 type Drawn = (worn?: number) => { solid: Shape[]; glow?: Shape[] };
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -578,7 +578,60 @@ const capSign = (): Shape[] => [
   ...[-0.62, 0.62].map(x => pole(V(x, 0, 0), V(x * 1.04, 1.35, 0), 0.075, woods[1])), part(block(1.6, 0.72, 0.1, 0.06), woods[3], 0, 1.12, 0.06), ...domed(-0.66, 1.3, 0, 0.26, 0.12, violets[2]), ...domed(0.66, 1.3, 0, 0.22, 0.1, corals[2]),
   ...[-0.54, -0.18, 0.18, 0.54].flatMap((x, i) => [part(ball(0.07, 1.5), pinks[3], x, 0.99, 0.14), part(ball(0.155, 0.75), i % 2 ? violets[2] : corals[2], x, 1.16, 0.15), bare(part(ball(0.035), pinks[3], x - 0.05, 1.2, 0.29)), bare(part(ball(0.028), pinks[3], x + 0.06, 1.17, 0.29))]),
 ];
+// ---- the Frozen Five (rules/features/camp-grounds/frozen.ts): blocks of ice whose slanted front shows who is inside, as a dark shape with pale eyes ----
+/** A flat shape on the front of the ice: how far to the right, how far up along it, and in which color. */
+type Flat = readonly [shape: THREE.BufferGeometry, right: number, up: number, color?: number];
+const oval = (wide: number, tall: number, turn = 0) => new THREE.CircleGeometry(1, 22).scale(wide, tall, 1).rotateZ(turn);
+const corner = (...points: readonly (readonly [x: number, y: number])[]) => new THREE.ShapeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))));
+const eyes = (right: number, up: number, apart = 0.11, size = 0.045): Flat[] => [-1, 1].map(side => [oval(size, size * 1.25), right + side * apart, up, ice[3]]);
+/** The Woolgather: a wolf's head and legs under a fleece. */
+const wolf = (): Flat[] => [
+  ...[[-0.34, 0.62, 0.24], [-0.12, 0.76, 0.26], [0.14, 0.72, 0.24], [0.32, 0.56, 0.2], [0, 0.52, 0.34], [-0.42, 0.42, 0.18]].map(([x, y, r]): Flat => [oval(r!, r!), x!, y!]), ...[-0.36, -0.14, 0.14, 0.34].map((x): Flat => [corner([-0.07, -0.2], [0.07, -0.2], [0.06, 0.2], [-0.06, 0.2]), x, 0.2]),
+  [oval(0.23, 0.21), 0.26, 1], [corner([-0.2, 0.02], [-0.23, 0.36], [-0.02, 0.17]), 0.26, 1], [corner([0.2, 0.02], [0.23, 0.36], [0.02, 0.17]), 0.26, 1], [corner([-0.12, 0], [0.12, 0], [0, -0.28]), 0.26, 0.96], ...eyes(0.26, 1.02),
+];
+/** The Grumpeak: a mole with a mountain on its back and large claws. */
+const mole = (): Flat[] => [
+  [corner([-0.62, 0], [-0.3, 0.52], [-0.16, 0.46], [0.08, 0.92], [0.24, 0.62], [0.36, 0.68], [0.62, 0]), 0, 0.5], [corner([-0.13, -0.27], [-0.04, -0.19], [0.02, -0.29], [0.09, -0.17], [0.13, -0.2], [0, 0]), 0.08, 1.42, ice[3]],
+  [oval(0.52, 0.36), 0, 0.42], [oval(0.1, 0.075), 0, 0.42, ice[1]], ...eyes(0, 0.56, 0.17), ...[-1, 1].flatMap(side => [-0.12, 0, 0.12].map((x): Flat => [corner([-0.055, 0], [0.055, 0], [0.02 * side, -0.2]), side * 0.46 + x, 0.28])),
+];
+/** The Blarebell: a marmot behind its long horn. */
+const marmot = (): Flat[] => [
+  [oval(0.34, 0.46), -0.16, 0.56], [oval(0.27, 0.24), -0.16, 1.1], [oval(0.09, 0.09), -0.37, 1.28], [oval(0.09, 0.09), 0.05, 1.28], [oval(0.16, 0.08), -0.34, 0.12], [oval(0.16, 0.08), 0.04, 0.12],
+  [corner([-0.02, 1.06], [0.04, 1.12], [0.42, 0.5], [0.66, 0.42], [0.6, 0.08], [0.3, 0.2], [0.22, 0.44]), 0, 0], [oval(0.07, 0.19, 0.26), 0.62, 0.25, ice[1]], ...eyes(-0.16, 1.13, 0.1),
+];
+/** The Barkguard: a stump on legs behind its shield, with a branch on its head. */
+const guard = (): Flat[] => [
+  [corner([-0.32, 0], [0.34, 0], [0.3, 1.2], [0.16, 1.3], [0.04, 1.2], [-0.12, 1.32], [-0.28, 1.18]), 0.12, 0.16], [corner([-0.05, 0], [0.05, 0], [0.12, 0.3], [0.28, 0.44], [0.24, 0.5], [0.08, 0.4], [-0.02, 0.44], [-0.05, 0.3]), 0.2, 1.36], [oval(0.13, 0.08), -0.08, 0.12], [oval(0.13, 0.08), 0.34, 0.12],
+  [oval(0.39, 0.46), -0.24, 0.66, ice[1]], [oval(0.34, 0.41), -0.24, 0.66], [oval(0.11, 0.13), -0.24, 0.66, ice[1]], ...eyes(0.16, 1.26, 0.1),
+];
+/** Ice around somebody, taller for the largest. Each blow adds cracks (`worn` from 0 to 4), and pieces lie around it. */
+function frozen(inside: readonly Flat[], worn = 0, size = 1): ReturnType<Drawn> {
+  // Eight corners below and above, with the front leaning back, so that it looks at the camera.
+  const below = [[-0.62, 0.78], [0.62, 0.78], [0.96, 0.4], [0.9, -0.42], [0.5, -0.66], [-0.52, -0.66], [-0.92, -0.4], [-0.96, 0.4]] as const, above = [[-0.56, 0.12], [0.5, 0.12], [0.72, -0.08], [0.66, -0.4], [0.36, -0.54], [-0.4, -0.54], [-0.72, -0.36], [-0.76, -0.06]] as const, TALL = [1.72, 1.86, 1.66, 1.5, 1.62, 1.8, 1.58, 1.62] as const;
+  const low = below.map(([x, z]) => V(x, 0, z)), high = above.map(([x, z], i) => V(x, TALL[i]!, z)), wall = (i: number) => { const j = (i + 1) % 8; return [low[i]!, low[j]!, high[j]!, low[i]!, high[j]!, high[i]!]; }, sides = (list: readonly number[]) => new THREE.BufferGeometry().setFromPoints(list.flatMap(wall)), top = V(0, 1.9, -0.24);
+  const paint = (shape: THREE.BufferGeometry, color: number) => { shape.computeVertexNormals(); shape.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(shape.getAttribute('position').count * 2), 2)); return part(shape, color); };
+  // The front, in its own measure: 0 at the ground, and up along the ice.
+  const lean = Math.atan2(0.66, 1.79), on = (shape: THREE.BufferGeometry, right: number, up: number, color: number, out: number) => bare(part(shape.rotateX(-lean), color, right, up * Math.cos(lean) + out * Math.sin(lean), 0.78 - up * Math.sin(lean) + out * Math.cos(lean)));
+  const CRACKED = [[[0.5, 1.7], [0.3, 1.36], [0.46, 1.1], [0.2, 0.86]], [[-0.62, 1.2], [-0.34, 1.02], [-0.42, 0.72], [-0.14, 0.5]], [[0.66, 0.5], [0.4, 0.58], [0.2, 0.3], [0.26, 0.04]], [[-0.4, 1.74], [-0.2, 1.4], [-0.32, 1.16], [0.02, 0.9], [-0.06, 0.6]]] as const;
+  const cracks = CRACKED.slice(0, worn).flatMap(way => way.slice(1).map(([x, y], i) => { const [a, b] = way[i]!, long = Math.hypot(x - a, y - b); return on(new THREE.PlaneGeometry(long + 0.03, 0.05).rotateZ(Math.atan2(y - b, x - a)), (a + x) / 2, (b + y) / 2, mist[2], 0.035); }));
+  const solid = [
+    paint(sides([0]), ice[2]), paint(sides([1, 2, 7]), ice[1]), paint(sides([3, 4, 5, 6]), ice[1]), paint(new THREE.BufferGeometry().setFromPoints(high.flatMap((p, i) => [p, high[(i + 1) % 8]!, top])), mist[2]),
+    // Light in the ice, then whoever is inside, then a gleam over all of it.
+    on(corner([-0.56, 0.06], [-0.2, 0.06], [-0.44, 1.7], [-0.54, 1.7]), 0, 0, ice[3], 0.01), on(corner([0.3, 0.06], [0.52, 0.06], [0.46, 1.6], [0.36, 1.6]), 0, 0, ice[3], 0.01),
+    ...inside.map(([shape, right, up, color], i) => on(shape, right, up + 0.08, color ?? ice[0], color === undefined ? 0.018 : 0.024 + i * 0.0004)),
+    on(corner([-0.5, 1.5], [-0.42, 1.56], [-0.3, 0.98], [-0.35, 0.96]), 0, 0, mist[2], 0.03), on(corner([-0.36, 1.52], [-0.32, 1.54], [-0.25, 1.24], [-0.27, 1.22]), 0, 0, mist[2], 0.03),
+    ...cracks,
+    // Points of ice and snow around its foot.
+    ...([[-0.98, 0.5, 0.17, 0.62, 0.24], [1, 0.42, 0.2, 0.78, -0.2], [0.78, 0.74, 0.13, 0.42, -0.3], [-0.72, 0.84, 0.12, 0.36, 0.28]] as const).map(([x, z, wide, tall, tilt], i) => put(part(new THREE.ConeGeometry(wide, tall, 5), ice[2 + i % 2]!), [x, tall * 0.42, z], [0.1, i, tilt])),
+    ...([[-0.5, 0.86, 0.3], [0.32, 0.92, 0.26], [1.02, 0.06, 0.32], [-1.04, 0.04, 0.3]] as const).map(([x, z, wide]) => bare(put(part(ball(wide), mist[2]), [x, 0.02, z], [0, 0, 0], [1, 0.4, 0.7]))),
+    ...Array.from({ length: worn * 2 }, (_, i) => { const a = i * 2.4 + 0.4, r = 1.25 + 0.2 * (i % 3); return part(boulder(0.1 + 0.04 * (i % 3), i + 3), ice[2 + i % 2]!, Math.sin(a) * r, 0.05, Math.cos(a) * r); }),
+  ];
+  return { solid: solid.map(shape => put(shape, [0, 0, 0], [0, 0, 0], size)) };
+}
+/** What is left of a block. */
+const iceLeft = (): Shape[] => [...Array.from({ length: 9 }, (_, i) => { const a = i * 2.4 + 0.3, r = 0.35 + 0.75 * Math.sqrt(i / 9); return part(boulder(0.13 + 0.07 * (i % 3), i + 2), ice[1 + i % 3]!, Math.sin(a) * r, 0.05, Math.cos(a) * r); }), ...[0.6, 2.9, 4.6].map(a => bare(put(part(ball(0.34), mist[2]), [Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5], [0, 0, 0], [1, 0.25, 0.8])))];
 export const ISLE_SHAPES = {
+  icewolf: worn => frozen(wolf(), worn, 1.12), icemole: worn => frozen(mole(), worn, 1.12), icehorn: worn => frozen(marmot(), worn, 1.12), icebark: worn => frozen(guard(), worn, 1.2), icelarge: worn => frozen(wolf(), worn, 1.6), icebroken: () => ({ solid: iceLeft() }),
   hut: () => ({ solid: impHut(0), glow: hutLight(0) }), hutpatched: () => ({ solid: impHut(1), glow: hutLight(1) }), hutthistle: () => ({ solid: impHut(2) }), hutdown: () => ({ solid: hutDown() }), laundry: () => ({ solid: laundry() }),
   boards: () => ({ solid: boards() }), boat: () => ({ solid: boat() }), netrack: () => ({ solid: netRack() }), fishbarrel: () => ({ solid: fishBarrel() }), fishstall: () => ({ solid: fishStall() }), smokehut: () => ({ solid: smokeHut() }), shiphouse: () => ({ solid: shipHouse() }),
   pierlamp: () => ({ solid: pierLamp(), glow: [part(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), golds[2], LAMP_AT.x, LAMP_AT.y, LAMP_AT.z)] }),

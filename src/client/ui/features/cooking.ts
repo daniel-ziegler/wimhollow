@@ -1,4 +1,5 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
+import { switchOff } from '../over-windows';
 import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, outcomeText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { foodLines, spiced } from '../item-effects';
 import { TRY } from '../../address';
@@ -213,7 +214,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     if (innerHeight <= 520) { app.look({ x: fire.x + DOWN * (0.9 + 3) - 0.35, z: fire.z + DOWN * (0.9 - 3) - 0.35, wide: step() > 1 ? 10.8 : 8, deep: 5 }); return; }
     app.look({ x: fire.x + DOWN * down - 0.35, z: fire.z + DOWN * down - 0.35, wide, deep: [5.7, 6.9, 7.3, 8.4][step() - 1]! });
   }
-  function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top && !(top === panel && (other === signs || other === pan)); top?.focus({ preventScroll: true }); }
+  function inert() { const top = !grow.hidden ? grow : !open.hidden ? open : at !== null ? panel : null; switchOff(hud, top !== null, other => other === top || (top === panel && (other === signs || other === pan))); top?.focus({ preventScroll: true }); }
   function show(id: number | null) {
     if (at === id) return;
     at = id; mix = []; spices = []; salt = 0; busy = 0; said = 0; place = 'pot'; signs.hidden = true;

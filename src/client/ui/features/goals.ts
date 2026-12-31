@@ -11,6 +11,7 @@ import { companionOf } from '../../companion';
 import { goalsOf, hearGoals, isStory, storyFirst, type Goal } from '../../goals';
 import { isDishId } from '../../../rules/dishes';
 import { isRecipeId, itemInfo, RECIPES, type ItemId } from '../../../rules/items';
+import { cookIn, cookStageOf, smellSince } from '../../cook';
 import { cookbook } from '../cooking-page';
 import { handOver } from './bag';
 import { canSew } from '../../sewing';
@@ -33,6 +34,8 @@ const COMES = { after: 1500, spoken: 1100, most: 7000 } as const;
 const LIT = 5000, STAYS = 4200, GOES = 450, BESIDE = 1500;
 /** Until the game has heard everything about someone who just arrived, in milliseconds. What changes in that time is no news. */
 const SETTLES = 1500;
+/** How often it looks whether the trail lies behind the box, how long it stays see-through after that, in milliseconds, how far away a trail counts, in tiles, and how near to the box, in pixels. */
+const LOOKS = 120, CLEARS = 1200, SEES = 24, EDGE = 26;
 /** On a page made with "SHOW=goals npm run try" it pops up every time you read the tablet. */
 const AGAIN = TRY.includes('show=goals');
 
@@ -164,11 +167,11 @@ export const goals: StartScreen = app => {
     }
     return found.sort((a, b) => b.from - a.from).reduce((all, { from, to, does }) => `${all.slice(0, from)}<a role="button" tabindex="0" ${does}>${all.slice(from, to)}</a>${all.slice(to)}`, text);
   }
-  /** The words and classes of a line, changed only where they differ, so that nothing begins its movement again. */
+  /** The words and classes of a line, with the count and "New" at the right, which the words flow around. Changed only where they differ, so that nothing begins its movement again. */
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
-    const is = done !== null, words = is ? text : linked(goal);
-    const html = `<i>${is ? TICK : ''}</i><span><u>${words}</u>${is ? '<em>, done</em>' : ''}</span>${lit !== null ? '<small>New</small>' : ''}${count && !is ? `<b>${count}</b>` : ''}`;
+    const is = done !== null, words = is ? goal.short ?? text : linked(goal);
+    const html = `<i>${is ? TICK : ''}</i><span>${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
   }
@@ -191,7 +194,7 @@ export const goals: StartScreen = app => {
     mark.hidden = !isNew && !isDone;
     const words = isNew ? 'New' : isDone ? 'Done' : '';
     if (mark.textContent !== words) mark.textContent = words;
-    button.setAttribute('aria-expanded', String(!folded)); button.title = folded ? 'Show your goals' : 'Fold your goals';
+    const says = folded ? 'Show your goals' : 'Fold your goals'; if (button.title !== says) { button.title = says; button.setAttribute('aria-expanded', String(!folded)); }
     button.querySelector('.tiny')!.classList.toggle('plus', folded);
     for (const row of rows) write(row);
     const now_ = rows.map(row => row.li);
@@ -203,6 +206,20 @@ export const goals: StartScreen = app => {
       if (here >= SETTLES) for (const li of came) room(li, true);
     }
   }
+  /** The box covers part of the way that yellow leaves or the smell of soup show, and players lost it there. So it is nearly see-through while they walk and some of it lies behind the box, and for a moment after that. */
+  let looked = 0, clearUntil = -Infinity;
+  function steps(now: number) {
+    if (now - looked < LOOKS) return;
+    looked = now;
+    if (!box.hidden && !folded && (game.people.get(game.you)?.walking || now < clearUntil)) {
+      const me = game.position, cook = smellSince(game) === null || cookStageOf(game) !== null ? null : cookIn(game), away = cook ? Math.hypot(cook.x - me.x, cook.z - me.z) : 0;
+      const trail: { x: number; z: number }[] = [...game.land.things.values()].filter(t => t.kind === 'leaf_patch' && Math.hypot(t.x - me.x, t.z - me.z) < SEES);
+      if (cook) for (let d = 2; d < Math.min(12, away); d++) trail.push({ x: me.x + (cook.x - me.x) * d / away, z: me.z + (cook.z - me.z) * d / away });
+      const r = trail.length ? box.getBoundingClientRect() : null;
+      if (r && trail.some(({ x, z }) => { const at = app.onScreen({ x, y: 0, z }); return at.x > r.left - EDGE && at.x < r.right + EDGE && at.y > r.top - EDGE && at.y < r.bottom + EDGE; }) && game.people.get(game.you)?.walking) clearUntil = now + CLEARS;
+    }
+    box.classList.toggle('clear', now < clearUntil);
+  }
   return {
     welcome() { told = NOTHING_TOLD; heard = fresh = false; readAt = -Infinity; rows = []; held.clear(); coming = null; here = 0; sinceNew = Infinity; mates.welcome(); draw(performance.now()); },
     news(news) {
@@ -213,6 +230,6 @@ export const goals: StartScreen = app => {
       if (heard && told.read && !read) fresh = true;
       heard = true;
     },
-    frame(now) { draw(now); if (heard) mates.frame(now, told.guide); },
+    frame(now) { draw(now); steps(now); if (heard) mates.frame(now, told.guide); },
   };
 };

@@ -34,6 +34,7 @@ export const MOMENTS = {
   pail: 'You learn it when you cook your first dish.',
   pick_amber: 'You learn it when you mine your first Amber.',
   rain_chain: 'You learn it when you put down your first garden plot.',
+  golden_thread: 'You learn it at the highest level.',
   spirit_salt: 'You learn it when your cooking fire is upgraded for the first time.',
 } as const satisfies { readonly [R in RecipeId]?: string };
 /** Whoever knows the first also knows the others. Branches from light wood come with the first recipe after the first tree. A yard with a lantern is for the nights, which are dangerous from then on (features/night.ts). So no puzzle teaches the others by themselves. */
@@ -41,15 +42,15 @@ export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { 
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
 /** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
-export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs'];
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow'];
 /** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
-export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern'];
+export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern', 'nightglass_shield'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 
 export interface Teaches { /** Always this one, whenever it is solved. */ recipe?: RecipeId; /** For each person, once: what opens a boss. */ gives?: ItemId }
 /** What the longer first trail keeps for one of its steps or for the Seamantis, so no puzzle teaches it. */
-export const INTRO_KEEPS: readonly RecipeId[] = ['axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'planter_row', 'long_planter', 'acorn_shield', 'bloom_staff'];
+export const INTRO_KEEPS: readonly RecipeId[] = ['workbench', 'axe_stone', 'planter', 'pick_stone', 'builders_wand', 'storage_chest', 'leather_boots', 'pail', 'garden_plot', 'planter_row', 'long_planter', 'acorn_shield', 'bloom_staff'];
 /** What the first level at a shrine teaches there, for the two other roles, so that the win over the Seamantis belongs to the first patch. She also drops the amber that the shield takes, which nobody has by then. */
 export const FROM_MANTIS = { recipes: ['acorn_shield', 'bloom_staff'], gives: { amber: 2, [FIRST_PATCH]: 1 } } as const;
 /** The puzzles that bring something of their own. */

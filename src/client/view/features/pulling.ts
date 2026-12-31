@@ -27,7 +27,7 @@ function live(game: Game): Scene {
         let mine = thrown.get(who);
         if (mine?.since !== since) { if (!plant) continue; thrown.set(who, mine = { since, tugs: 0, x: plant.x, z: plant.z }); }
         const { x, z } = mine!, done = clamp(((gone ?? out ?? now) - since) / PULL.takes), tugs = out ? TUGS + 1 : gone ? mine!.tugs : Math.floor(done * TUGS + 0.4), y = heightAt(x, z) + 0.06;
-        if (tugs > mine!.tugs) { mine!.tugs = tugs; bits.throw('dust', out ? 16 : 3 + tugs, x, z, 0, Math.PI, out ? 1.7 : 0.8, EARTH, y, 0.16); }
+        if (tugs > mine!.tugs) { mine!.tugs = tugs; fight.note({ t: 'scene', sound: out ? 'out' : 'tug', by: who, x, z }); bits.throw('dust', out ? 16 : 3 + tugs, x, z, 0, Math.PI, out ? 1.7 : 0.8, EARTH, y, 0.16); }
         if (!person || person.walking || fight.busy(who, now)) continue;
         const { facing } = person.shown, wrap = Math.atan2(Math.sin(Math.atan2(x - person.shown.x, z - person.shown.z) - facing), Math.cos(Math.atan2(x - person.shown.x, z - person.shown.z) - facing));
         const ends = gone ? 1 - ease((now - gone) / SINKS_MS) : out ? 1 - ease((now - out) / RISES_MS) : 1, down = ease((now - since) / 220) * ends, tug = tugAt(done) * (0.45 + 0.55 * done) * ends;

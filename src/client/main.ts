@@ -2,9 +2,11 @@ import './old-link';
 import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
 import { isHalted } from './pace';
+import { opensMenu } from './escapes';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
+import { opensWindow } from './ui/opens-window';
 import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
@@ -56,6 +58,7 @@ import { SpeedTest } from './ui/speed-test';
 import { useOf } from './ui/use';
 import { Meter } from './speed';
 import { Behind, Quality } from './quality';
+import { Freezes } from './freezes';
 import { SpeedWatch } from './speed-watch';
 import { PlayWatch } from './play-watch';
 import { consent } from './consent';
@@ -229,6 +232,7 @@ if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
   if (!TOGETHER) notes.offer();
 }
+opensWindow();
 /** In the alpha, and only for whoever ticked the box for it. */
 const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
 /** Everything that goes to the rules passes the recorder. */
@@ -493,7 +497,7 @@ const input = new Input({
     if (code === 'Escape' && menu.open) { menu.show(false); return; }
     if (!online || !loaded || lost.shown || colors?.isOpen || adventuring?.key(code)) return;
     // Escape closes whatever is open first, and only then opens the menu.
-    if (code === 'Escape' && !hud.tool) { if (!notes.escape()) menu.show(true); } else hud.key(code);
+    if (code === 'Escape' && !hud.tool) { if (!notes.escape() && opensMenu()) menu.show(true); } else hud.key(code);
   },
   press(x, z) {
     if (!adventuring) return 'walk';
@@ -546,6 +550,7 @@ const speedTest = DEV && adventuring ? new SpeedTest(view, adventuring, meter, s
 const speedCheck = CHECKS_SPEED && adventuring ? new SpeedCheck(view, adventuring, meter, quality) : null;
 /** Tells the server how smoothly the shared worlds run here. */
 const watch = alone || KEEPS || __TRY__ ? null : new SpeedWatch(view, game, meter, world);
+const freezes = new Freezes(world);
 let last = performance.now();
 /** What lies over the world while it is open. On a phone it fills the screen, so the world isn't drawn. Behind windows every picture is, also while something is dragged: drawn less often, the world jerked. Where that is too slow, it gets less sharp instead (`Behind`). */
 const behind = new Behind(share => view.soften(share));
@@ -606,6 +611,7 @@ function picture() {
   meter.end();
   speed.frame(now);
   recorder.frame(now, elapsed, online);
+  freezes.frame(now, elapsed, loaded && !lost.shown, game.position);
   const counts = online && loaded && !lost.shown && !over && !colors?.isOpen && !isHalted();
   watch?.frame(elapsed, performance.now() - now, counts);
   plays?.frame(elapsed, online && loaded && !isHalted(), counts);

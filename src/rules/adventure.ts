@@ -10,7 +10,7 @@ import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
 import { isGathering } from './gathers';
-import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, nextOf, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
+import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -353,7 +353,7 @@ export class Adventure {
         break;
       }
       case 'useItem': {
-        const { x, z } = message, item = this.bag(player)[message.item] ? message.item : nextOf(this.bag(player), message.item);
+        const { x, z, item } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
         if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }

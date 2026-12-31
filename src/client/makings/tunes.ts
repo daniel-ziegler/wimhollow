@@ -2,6 +2,7 @@
 // Whatever isn't in TUNES sounds as its code makes it. combat-sounds.ts asks here for every sound, by its key: "swing.moonsliver.0", "hit.moonsliver.0", "element.fire", "body.imp", or what happens, such as "dash" or "wind.imp".
 import type { Happening } from '../fight';
 import { newestOf, newSounds } from './new-sounds';
+import { BORROWED, SCENE_SOUNDS } from './scene-sounds';
 import type { Sounding, Source } from './sounds';
 
 /** What a sound is made of: a recording, or for those made in code a tone or noise. */
@@ -20,7 +21,7 @@ export const PLAIN: Tune = { loud: 1, pitch: 1, long: 1, vary: 1, bass: 0, brigh
 /** Approved in the sound lab. */
 export const TUNES: Readonly<Record<string, Partial<Tune>>> = {};
 /** Sounds that the game didn't have before, and that only the sound lab plays until they are approved. Take a key out once it is. */
-export const NEW: ReadonlySet<string> = new Set(['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`));
+export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'plunges']);
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });
@@ -36,7 +37,7 @@ export function keyOf(h: Happening): string {
     case 'hit': return `hit.${h.weapon}`;
     case 'thud': return `thud.${h.weapon}.${h.heavy ? 'heavy' : 'light'}`;
     case 'bow': return `bow.${h.does}`;
-    case 'boss': case 'crag': case 'wartlock': return `${h.t}.${h.sound}`;
+    case 'boss': case 'crag': case 'wartlock': case 'scene': return `${h.t}.${h.sound}`;
     case 'release': return `release.${h.kind}${h.again ? '.again' : ''}`;
     case 'drop': return h.weight === 1 ? 'drop' : 'drop.leg';
     case 'wave': case 'bolt': return `${h.t}.${h.n > (h.t === 'bolt' ? 1 : 0) ? 'large' : 'small'}`;
@@ -44,7 +45,7 @@ export function keyOf(h: Happening): string {
     case 'turn': return h.n >= h.of ? 'turn.last' : 'turn';
     case 'lands': return h.n ? 'lands' : 'lands.nobody';
     case 'beaten': return 'beaten';
-    default: return 'kind' in h ? `${h.t}.${h.kind}` : h.t;
+    default: return 'kind' in h ? `${h.t}.${h.kind}${'big' in h && h.big ? '.big' : ''}` : h.t;
   }
 }
 /** The same parts with what was changed about them. `pitch`, `vary` and the length of short recordings are for whoever plays them. A longer sound doesn't begin sooner, because there may be no time before it. */

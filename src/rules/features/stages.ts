@@ -45,7 +45,8 @@ import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
 import { giveOutfits, outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
-import { markTaught } from './teaching';
+import { hasFought } from './patch-steps';
+import { markTaught, nearlyTaught } from './teaching';
 import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
@@ -167,7 +168,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
-    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: Object.keys(MOMENTS) as RecipeId[],
+    id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: (Object.keys(MOMENTS) as RecipeId[]).filter(id => id !== 'golden_thread'),
     bag: { birch_wood: 8, branch: 16, stone: 12, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
   { id: 'after-wartlock', name: 'After the Wartlock', about: 'See it fall, then choose an outfit', at: a => below(boss(a), 4.5), beats: 'wartlock', falls: true, xp: 160, gets: { ember: 1, blue_pendant: 1 }, wears: { pendant: 'blue_pendant' } },
@@ -188,6 +189,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
   { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
+  { id: 'camp-frozen', name: 'The Frozen Five', about: 'Five fierce ones in ice on the mountain, and you choose whom to free. For four, or one with patience', camp: 'frozen', at: atCampOf('frozen'), level: 9 },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
   { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
   { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
@@ -226,8 +228,9 @@ export const STAGES: readonly Stage[] = [
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
   { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
   { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
-  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the Queen Bee, the Ember Clogs and the Rose Quartz Binding', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal'], bag: { reed: 9, bellsquash: 2, bell_petal: 2, edelweiss: 3, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
+  { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the Queen Bee, the Ember Clogs and the Rose Quartz Binding', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal'], level: 9, xp: 0, bag: { reed: 9, bellsquash: 2, bell_petal: 2, edelweiss: 3, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
+  { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, six times', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 2, golden_silk: 11, gem_heart: 1 } },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
   { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
@@ -243,9 +246,9 @@ export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
 /** Everything someone has at a stage, from it and all before it. */
 export function upTo(id: string) {
-  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, light: false, cooks: false, level: 1, xp: 0 };
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, mended: false, light: false, cooks: false, level: 1, xp: 0 };
   for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
-    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.mended ||= stage.mended ?? false; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
     Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
     for (const item of stage.gone ?? []) delete all.own[item];
     all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
@@ -334,6 +337,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     if (all.level >= MOST_LEVEL) giveOutfits(adventure, player);
   }
   if (won('bellwether')) clearMist(adventure);
+  if (id === 'high-mountain') nearlyTaught(adventure, player, 3);
   if (stage.late) openLate(adventure, player, stage.late === 'both');
   if (stage.rides) giveSteed(adventure, player);
   if (stage.maps) hasBeen(adventure, player, stage.maps);
@@ -345,7 +349,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
-    if (stage.mended || stage.late) hasMended(adventure, player);
+    if (all.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);
@@ -365,6 +369,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     const wears = (Object.entries(all.wears) as [WearSlot, ItemId][]).flatMap(([slot, item]): Placed[] => (HOME[slot] ? [{ item, x: HOME[slot][0], y: HOME[slot][1], turn: 0 }] : []));
     lay(adventure, player, { spaces: [...NEW_BOARD.spaces, ...all.sewn.pockets], pieces: [...wears, ...all.sewn.patches.map(([item, x, y, turn]) => ({ item, x, y, turn }))] });
   }
+  hasFought(adventure, player);
   // Wim leads nobody around who has begun to explore, and has said so.
   if (all.level > 1) wim.ask!(adventure, player, { parted: true });
   fillBar(adventure, player, all.own);

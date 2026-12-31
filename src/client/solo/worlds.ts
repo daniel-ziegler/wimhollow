@@ -3,8 +3,6 @@
 import type { Note } from '../../rules/adventure';
 import { HOME, type WorldName } from '../../rules/lands';
 import type { Picks } from '../../rules/features/look';
-import { ALPHA } from '../../rules/alpha';
-import { AS_ALPHA } from '../address';
 import { realTime } from '../pace';
 import { FORMAT } from './keep';
 
@@ -98,19 +96,10 @@ export async function makeWorld({ title, about = {}, notes = {} }: { title: stri
   await together('readwrite', tx => { tx.objectStore('worlds').add(entry); for (const [key, text] of firstRows(notes)) tx.objectStore('rows').put(text, [entry.id, key]); return { result: null }; });
   return forOutside(entry);
 }
-/** What `about` doesn't name stays as it is. */
-export async function changeWorld(id: string, { title, about }: { title?: string; about?: Record<string, unknown> }): Promise<void> {
-  await together('readwrite', (tx, stop) => {
-    entryIn(tx, id, entry => { if (entry) tx.objectStore('worlds').put({ ...entry, ...(title !== undefined && { title }), ...(about && { about: { ...entry.about, ...about } }) }); else stop('gone'); });
-    return { result: null };
-  });
-}
 /** For good, with its copy. A page that has it open notices and stops. */
 export async function deleteWorld(id: string): Promise<void> {
   await together('readwrite', tx => { tx.objectStore('worlds').delete(id); tx.objectStore('rows').delete(rowsOf(id)); tx.objectStore('copies').delete(id); return { result: null }; });
 }
-/** Where a world opens. */
-export const addressOf = (id: string) => `/?solo=${encodeURIComponent(id)}${AS_ALPHA && !ALPHA ? '&alpha' : ''}`;
 
 // ---- for solo.ts ----
 /** Two tabs can't both play one world. Whoever opens it last has it, as with the same name on a server, and the other one saves and stops. */

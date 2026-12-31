@@ -4,17 +4,23 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
 import { gear } from '../src/rules/features/gear';
-import { readyAt } from '../src/rules/features/levels';
+import { thread, threadsOf } from '../src/rules/features/golden-thread';
+import { THREAD } from '../src/rules/golden-thread';
+import { lift, readyAt } from '../src/rules/features/levels';
+import { openStep } from '../src/rules/features/patch-steps';
 import { steed } from '../src/rules/features/steed';
 import { stumpSpirit } from '../src/rules/features/stump-spirit';
 import { rose, rosesOf } from '../src/rules/features/rose';
 import { STEED_PRICE } from '../src/rules/steed';
 import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { changePuzzle } from '../src/rules/features/own-puzzles';
-import { markTaught, teachOwn } from '../src/rules/features/teaching';
+import { markTaught, teachOwn, trickle } from '../src/rules/features/teaching';
 import { hasBeen, weaponMaps } from '../src/rules/features/weapon-maps';
+import { RECIPES, recipesOf } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
+import { PATCH_STEPS } from '../src/rules/patch-order';
+import { isPatch } from '../src/rules/patchwork';
 import type { Thing } from '../src/rules/things';
 import { biomeAt, BIOMES, isBiomeId, MAP_IDS, puzzleOf, WEAPON_MAPS } from '../src/rules/weapon-maps';
 import { World } from '../src/rules/world';
@@ -70,6 +76,17 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   gear.ask!(adventure, you, { wear: 'thorn_sword' }); expect(bind()).toBe(2);
   gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
   expect(bind()).toBe(1);
+
+  // The same for Golden Threads, of which nobody can use more than the most.
+  adventure.give(you, { golden_thread: THREAD.most + 1 });
+  for (let i = 0; i < THREAD.most + 3; i++) thread.ask!(adventure, you, { sew: true });
+  expect([adventure.bag(you).golden_thread, threadsOf(adventure, you)]).toEqual([1, THREAD.most]);
+
+  // Fights go on teaching patches while puzzles are left. Whoever left out a single one learned nothing new through all the last levels.
+  lift(adventure, you, 9); for (const { id } of PATCH_STEPS) openStep(adventure, you, id);
+  const patches = () => recipesOf(true).filter(id => isPatch(RECIPES[id].makes) && adventure.hasLearned(you, id)).length, before = patches();
+  for (let i = 0; i < 200; i++) trickle(adventure, you);
+  expect(patches()).toBeGreaterThan(before + 3);
 });
 
 it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {

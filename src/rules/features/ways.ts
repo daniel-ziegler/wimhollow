@@ -15,7 +15,7 @@ import type { ItemId } from '../items';
 import { MIRROR } from './way-numbers';
 import { dealsAs } from './sources';
 
-const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow']);
+const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow', 'emberwood_crossbow']);
 // What it does counts as no blow, so it sets off nothing, and never itself.
 const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: Player; dir: number; damage: number; move: number }) => {
   const piece = buildOf(adventure, player).slots.weapon;

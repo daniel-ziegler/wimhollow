@@ -1,15 +1,15 @@
 // "npm run lab:opens" opens the combat lab (/?test=feel) the way people do and looks whether everything an entry of client/fresh.ts promises is really there: gear, patches, enemies, friends, waves and food.
 // It tries every entry by its own link, the plain link, "Next" through the whole list after things were changed, a reload as "Load the latest" does it, and a browser that has answered some before.
-// It plays the built game, so run "npm run build" first. With --quick, as before every push to the lab, it opens only one link of each sort, since "Next" goes through all of them anyway. That takes about a minute.
+// It plays the built game, so run "npm run build" first. With --quick, as before every push to the lab, it opens only one link of each sort and every sixth of the other lists, since "Next" goes through all of them anyway. That takes about a minute.
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 import { serveBuilt } from '../built.mjs';
 import { film } from '../film.mjs';
 
 const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? null : given.splice(at, 2)[1]; };
-/** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts). */
-const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
-const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FIRST, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
+/** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts), screens for the one for windows (/?test=screens, client/fresh-screens.ts), and tonight for what one night brought (/?test=tonight, client/fresh-tonight.ts). */
+const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest', 'screens', 'tonight'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
+const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_TONIGHT } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-tonight.ts', import.meta.url))), { module: { FRESH_SCREENS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-screens.ts', import.meta.url))), { module: { FIRST, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
@@ -64,7 +64,7 @@ if (parts.includes('next')) jobs.push(() => run('“Next”', async () => {
   const all = FRESH.filter(waits).map(f => f.id).filter(id => !seen.has(id)); if (all.length) says('“Next” through the whole list', [`it never came to ${all.join(', ')}`]);
   // "Load the latest" loads the page again with its address as it is then.
   const id = await it.first(); await it.has(id); await new Promise(r => setTimeout(r, 500));
-  await it.page.reload(); await it.page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 5, null, { timeout: 90_000 }); await it.page.evaluate(() => window.__film.hold());
+  await it.page.reload(); await it.page.waitForFunction(() => !document.getElementById('loading') && window.__film.frames > 5, null, { timeout: 180_000 }); await it.page.evaluate(() => window.__film.hold());
   says(`loading again, with ${id}`, await it.has(id));
   await it.close();
 }));
@@ -84,9 +84,14 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
   if (ahead) {
     if (await title() !== ahead.name) wrong.push(`the bar says “${await title()}”, not “${ahead.name}”`);
     await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); if (!page.url().endsWith(`/?test=${camps[0].id}`)) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
-    await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 90_000 }); await tick(1500);
+    await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500);
   }
-  for (const f of camps) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === camps[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); if (f !== camps.at(-1)) { await next(); await tick(900); } }
+  for (const f of camps) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === camps[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); 
+    // A camp that stands in the world opens a page of its own, and so does the way on from it.
+    const then = camps[camps.indexOf(f) + 1];
+    if (then && [f, then].some(c => c.opens.startsWith('stage='))) { await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500); }
+    else if (then) { await next(); await tick(900); }
+  }
   const first = FRESH.find(f => waits(f) && f !== ahead); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
   if (!page.url().endsWith(`/?test=${first.id}`)) wrong.push(`after the last camp it went to ${page.url()}`);
   says('the camps, one after the other', wrong); await close();
@@ -114,6 +119,22 @@ if (parts.includes('rest')) {
     says('“Next” in the second list', it.page.url().endsWith(`/?test=rest&item=${all[2].id}`) ? [] : [`it went to ${it.page.url()}`]); await it.close();
   }));
 }
+// The shorter lists work the same way. Whatever `open=` names has to be there, and a fight has all that its line of fresh.ts sets up.
+for (const [part, all] of [['screens', FRESH_SCREENS], ['tonight', FRESH_TONIGHT]]) if (parts.includes(part)) for (const f of all.filter(f => (ALL || !f.old) && (!only || only.includes(f.id))).filter((f, i) => only || !QUICK || i % 6 === 0)) jobs.push(() => run(`/?test=${part}&item=${f.id}`, async () => {
+  const it = await film(`${base}/?test=${part}&item=${f.id}`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], opens = new URLSearchParams(f.opens).get('open');
+  it.page.on('pageerror', e => wrong.push(`error: ${e.message}`));
+  // Before friends have beaten anybody.
+  if (FRESH.some(e => e.id === f.id)) { let missing = ['nothing yet']; for (let gone = 0; gone <= COMES_MS && missing.length; gone += STEP_MS) { await it.tick(STEP_MS); missing = await it.page.evaluate(i => window.feelWatch?.missing(i) ?? ['it is not the page for combat'], f.id); } wrong.push(...missing); }
+  else await it.tick(4500);
+  const look = () => it.page.evaluate(() => { const shows = s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()); return { title: document.querySelector('#newer .bar .title')?.textContent ?? '', open: shows('#bag, #map.big, #cook, #wares, .unfold[aria-expanded=true]') }; });
+  let is = await look();
+  // Several pages load at once here, so a window may take a while.
+  for (let more = 0; opens && !is.open && more < 8; more++) { await it.tick(1000); is = await look(); }
+  if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
+  if (opens && !is.open) wrong.push(`the window “${opens}” isn’t open`);
+  if (!it.page.url().includes(`test=${part}&item=${f.id}`)) wrong.push(`loading it again would open something else: ${it.page.url()}`);
+  says(`/?test=${part}&item=${f.id}`, wrong); await it.close();
+}));
 await Promise.all([0, 1, 2, 3].map(async () => { for (let next; (next = jobs.shift());) await next(); }));
 server?.close();
 console.log(`${bad ? `${bad} of ${done} are not as they should be` : `All ${done} open with everything they need`}, after ${Math.round((Date.now() - began) / 1000)} s.`);

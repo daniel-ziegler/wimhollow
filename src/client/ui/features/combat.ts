@@ -10,6 +10,8 @@ import { allyBars } from '../../ally-bars';
 import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
+import { picture } from '../pictures';
+import { FIST } from './gear';
 import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
@@ -38,7 +40,7 @@ const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'moo
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
-for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
+for (const shield of ['acorn_shield', 'silver_shield', 'nightglass_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const later = new Later();
@@ -51,7 +53,7 @@ export const combat: StartScreen = app => {
   };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
   const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
-  punch.type = 'button'; punch.textContent = 'Punch';
+  punch.type = 'button'; let armed: string | null = null;
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
@@ -153,7 +155,9 @@ export const combat: StartScreen = app => {
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
-      if (punch.textContent !== word) punch.textContent = word;
+      // What you strike with, in the same style as the buttons beside it. The word is for whoever has the page read out.
+      if (fight.weapon !== armed) { armed = fight.weapon; punch.innerHTML = fight.weapon === 'fists' ? FIST : picture(fight.weapon, false, true); }
+      if (punch.ariaLabel !== word) punch.ariaLabel = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
         if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }

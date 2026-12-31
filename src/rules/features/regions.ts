@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
+import { staysShut } from './chest';
 import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
@@ -117,7 +118,7 @@ export const regions: Feature = {
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));
       if (guards.length) {
         adventure.say(player, guards.length === 1 ? 'One enemy still guards this chest.' : `${guards.length} enemies still guard this chest.`);
-        adventure.news('regions', { shut: chest.id });
+        staysShut(adventure, chest);
         rouse(adventure, guards, player);
         return;
       }

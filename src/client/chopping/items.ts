@@ -42,7 +42,7 @@ function clover() {
 }
 export const WOOD_ITEMS = {
   clover: () => ({ solid: clover() }),
-  axe_stone: () => ({ solid: axe(0xe2d8c4, 0x8d8497, 1) }), axe_amber: () => ({ solid: axe(0xffe08a, 0xe08a2a, 1.08) }), axe_silver: () => ({ solid: axe(0xffffff, DAWN.light, 1.16) }), axe_rose: () => ({ solid: axe(ROSE.pale, ROSE.main, 1.22) }), axe_night: () => ({ solid: axe(NIGHT.pale, 0x5a4fc4, 1.28) }),
+  axe_stone: () => ({ solid: axe(0xe2d8c4, 0x8d8497, 1) }), axe_amber: () => ({ solid: axe(0xffe08a, 0xe08a2a, 1.08) }), axe_silver: () => ({ solid: axe(0xffffff, DAWN.light, 1.16) }), axe_rose: () => ({ solid: axe(ROSE.pale, ROSE.main, 1.22) }), axe_night: () => ({ solid: axe(NIGHT.pale, NIGHT.main, 1.28) }),
   golden_wood: () => ({ solid: log(0xb8743c, 0xffe08a, 0xe0a040) }), moon_wood: () => ({ solid: log(0x55608f, 0xe4ecff, 0x9fb0e0) }), ember_wood: () => ({ solid: log(0x6a3a38, 0xffb070, 0xe0561f) }),
   birch_wood: () => ({ solid: log(0x906548, 0xf0d2a0, 0xdba468) }), oak_wood: () => ({ solid: log(0x6b4a86, 0xd9b3e6, 0xa678c0) }), redwood: () => ({ solid: join([log(0xfbf7ee, 0xf7e3bd, 0xe0b47c), ...[-0.13, 0.02, 0.14].map((x, i) => bare(part(put(new THREE.CylinderGeometry(0.133, 0.133, 0.026, 8, 1, true, i * 0.5 - 0.2, 1.1), [x, 0.13, 0], [0, 0, Math.PI / 2]), 0x4a3f52)))]) }),
   bark_curl: () => {

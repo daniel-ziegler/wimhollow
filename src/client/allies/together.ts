@@ -31,7 +31,8 @@ export class Together {
     for (const recipe of ['ladybird', 'cloth_heart', 'branch'] as const) adventure.learn(recipe);
   }
 
-  private get level() { return CAMPS[this.isle].level; }
+  /** There is gear for 5, 7 and 10. */
+  private get level() { const { level } = CAMPS[this.isle]; return level === 9 ? 10 : level; }
   /** Whether anybody has started to fight here. */
   private get fights() { const all = [...impsIn(this.adventure).values()]; return !!stageOf(this.adventure) && (all.some(i => i.target !== null) || all.filter(i => i.hp > 0).length < this.first); }
 

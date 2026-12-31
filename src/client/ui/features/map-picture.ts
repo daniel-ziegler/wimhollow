@@ -162,11 +162,13 @@ function* paintClouds(pen: Pen, map: WorldMap) {
 
 /** On land with the mountain the picture begins this many tiles before the land. */
 const before = (map: WorldMap) => (map.mountain ? pastOf(map.mountain) : 0);
+/** How many points the picture has on each side. */
+export const pointsOf = (map: WorldMap) => (map.size + before(map)) * fineOf(map);
 
 /** It stops after every small part, for whoever paints it while the game runs. */
 /** The whole land. A worker has no page, and gives a picture of its own to paint on. */
 export function* paint<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanvasElement>(map: WorldMap, pathed: boolean, on = canvas as (size: number) => C): Generator<void, C> {
-  const { size, wild } = map, FINE = fineOf(map), picture = on((size + before(map)) * FINE), pen = picture.getContext('2d') as Pen;
+  const { size, wild } = map, FINE = fineOf(map), picture = on(pointsOf(map)), pen = picture.getContext('2d') as Pen;
   pen.scale(FINE, FINE);
   pen.translate(before(map), before(map));
   pen.fillStyle = COLORS.grass;

@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import type { ChestNews } from '../../../rules/features/chest';
 import type { Game } from '../../game';
+import { RATTLES, rattleAt, refusedOf } from '../../refused';
 import { Batch } from '../ink';
+import { heightAt } from '../mountain/ground';
 import { openingChests } from './chest-opening';
 import { ITEM_SHAPES } from '../items';
 import { COLORS, INK } from '../palette';
@@ -53,7 +55,7 @@ export function chestShape(look: string, camp = false) {
   return { solid: join([boxShape(camp), lid]), ...(look !== 'open' && { glow: lockShape(look).translate(0, HINGE.y, HINGE.z) }) };
 }
 
-const RATTLE_MS = 600, HINT_MS = 2400, FOUND_MS = 2600;
+const HINT_MS = 2400, FOUND_MS = 2600;
 const FACING_YOU = 0.733; // the way to the camera
 /** From 0 to 1, a little past it and back. */
 const pop = (t: number) => { const k = clamp(t) - 1; return 1 + 2.7 * k ** 3 + 1.7 * k ** 2; };
@@ -100,17 +102,17 @@ function live(game: Game): Scene {
   group.add(opening.group);
   const locked = batches(chestShape('key')), keys = batches(ITEM_SHAPES.chest_key()), missing = missingKey();
   group.add(missing.group);
-  /** When someone last tried a chest, by its number, and when a person got a key. */
-  const tried = new Map<number, number>(), found = new Map<number, number>();
+  /** When someone last tried a chest that wants the key, by its number, and when a person got a key. The rattle of any chest is in chest-opening.ts. */
+  const tried = new Map<number, number>(), refused = refusedOf(game), found = new Map<number, number>();
   let hides: number | null = null;
   return {
-    group, lamps: opening.lamps, first: opening.first,
+    group, grounded: true, lamps: opening.lamps, first: opening.first,
     /** The button is where the outline of the key shows. */
     get hides() { return hides; },
     welcome() { tried.clear(); found.clear(); opening.welcome(); },
     news(news) {
       const heard = news as ChestNews, now = performance.now();
-      if ('shut' in heard) tried.set(heard.shut, now);
+      if ('shut' in heard) { tried.set(heard.shut, now); refused.set(heard.shut, now); }
       if ('found' in heard) for (const id of heard.found) found.set(id, now);
     },
     frame(now) {
@@ -119,14 +121,13 @@ function live(game: Game): Scene {
       missing.fade(0); hides = null;
       for (const { id, x, z, state } of game.land.ofKind('chest')) {
         if (state.lock !== 'key') continue;
-        const t = now - (tried.get(id) ?? -1e9), shake = t < RATTLE_MS ? Math.sin(t / 22) * (1 - t / RATTLE_MS) : 0;
-        ids.push(id);
-        boxes.push(place(x + shake * 0.035, Math.abs(shake) * 0.03, z, Number(state.turn ?? 0) * Math.PI / 2, 1, shake * 0.05));
+        const t = now - (tried.get(id) ?? -1e9), { shake } = rattleAt(t);
+        if (t >= RATTLES) { ids.push(id); boxes.push(place(x, heightAt(x, z), z, Number(state.turn ?? 0) * Math.PI / 2, 1)); }
         if (t >= HINT_MS) continue;
         hides = id;
         // It only fades in and out, and shakes with the chest. Nothing rises out of it, or it would look like something you were given.
         const across = shake * 0.07;
-        missing.group.position.set(x + Math.cos(FACING_YOU) * across, 0.92, z - Math.sin(FACING_YOU) * across);
+        missing.group.position.set(x + Math.cos(FACING_YOU) * across, heightAt(x, z) + 0.92, z - Math.sin(FACING_YOU) * across);
         missing.group.rotation.y = FACING_YOU; missing.group.scale.setScalar(1.7);
         missing.fade(clamp(t / 120) * (1 - clamp((t - HINT_MS + 500) / 500)));
       }
@@ -134,7 +135,7 @@ function live(game: Game): Scene {
       for (const [id, since] of found) {
         const t = now - since, at = game.people.get(id)?.shown;
         if (t >= FOUND_MS || !at) { found.delete(id); continue; }
-        floating.push(place(at.x, 1.85 + pop(t / 500) * 0.25 + Math.sin(now / 300) * 0.03, at.z, FACING_YOU + Math.PI * 2 * (1 - clamp(t / 900)) ** 2, 1.1 * shown(t, FOUND_MS)));
+        floating.push(place(at.x, heightAt(at.x, at.z) + 1.85 + pop(t / 500) * 0.25 + Math.sin(now / 300) * 0.03, at.z, FACING_YOU + Math.PI * 2 * (1 - clamp(t / 900)) ** 2, 1.1 * shown(t, FOUND_MS)));
       }
       for (const b of locked) b.place(boxes, ids);
       for (const b of keys) b.place(floating);

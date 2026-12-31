@@ -32,7 +32,7 @@ export interface Outcome { seconds: number; lost: number; healed: number; lowest
 const COMES = new Set(['wind', 'pounce', 'slash', 'bounce', 'crouch', 'spring', 'snarl', 'snap', 'slap', 'rush', 'blow', 'peek', 'brace', 'emerge']);
 const FAR_KINDS = new Set<ImpKind>(['netter', 'hive', 'bellstilt']);
 /** How far away people stand with these, in tiles, and what their right click is for. */
-const STANDS: Partial<Record<WeaponName, number>> = { willow_bow: 5.5, ramhorn_bow: 5.5, bloom_staff: 5, cloud_staff: 4.5, moonwood_lantern: 5 };
+const STANDS: Partial<Record<WeaponName, number>> = { willow_bow: 5.5, ramhorn_bow: 5.5, emberwood_crossbow: 5.5, bloom_staff: 5, cloud_staff: 4.5, moonwood_lantern: 5 };
 const HELD: Partial<Record<WeaponName, ['storm' | 'spear' | 'rightClicks', number]>> = { storm_staff: ['storm', 3000], edelweiss_spear: ['spear', 850], bellringer: ['rightClicks', 800], willow_bow: ['rightClicks', 900] };
 const FRIEND: readonly Row[] = [['thorn_sword', 2, 1, 0], ['leather_boots', 5, 5, 0]];
 const MOST = 120_000;

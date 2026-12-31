@@ -51,6 +51,9 @@
 }
 @media (prefers-reduced-motion: reduce) { #hearts[data-low] .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
 #punch { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 12rem); width: 5rem; height: 5rem; padding: 0; border-radius: 50%; background: #f0634a; box-shadow: 0 .3rem 1rem rgb(0 0 0 / .35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#punch { display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; color: #1d1830; background: #f6e3b0; }
+#punch[hidden] { display: none; }
+#punch > * { width: 66%; height: auto; max-height: 66%; object-fit: contain; }
 #punch:active { transform: scale(.94); }
 #hurt { position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 6rem 1rem #c4524a; }
 /* Rosier than the red circles where an enemy is about to hit, and only at the edge, so that those stay easy to see. */

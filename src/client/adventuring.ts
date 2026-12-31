@@ -37,6 +37,8 @@ import { hands } from './hands';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
+/** Something right behind you counts as this much farther away for E than the same thing ahead, in tiles. */
+const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
 
@@ -117,7 +119,10 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   unsay(text: string) { this.links.unsay(text); }
-  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z }); }
+  /** What was said about where to put the thing in hand, and takes that away once it is put there or put back. */
+  private told = '';
+  private untell() { if (this.told) this.unsay(this.told); this.told = ''; }
   get pointer() { return this.links.pointer(); }
   get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }
   get pointedAt() { return this.links.pointedAt(); }
@@ -135,8 +140,8 @@ export class Adventuring implements App {
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
-    this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
+    this.aimed = item; this.untell();
+    if (item) { this.links.dropTool(); this.told = `${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`; this.say(this.told); }
     this.changed();
   }
 
@@ -166,12 +171,12 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor) ?? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
-    let far = this.target ? farToUse(this.target, { x, z }) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = offer.far; } }
+    let far = this.target ? farToUse(this.target, { x, z }) + this.aside(this.target) : Infinity;
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -211,10 +216,15 @@ export class Adventuring implements App {
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
     this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
-  /** The closest thing that can be used right now, with no wall between you and it. */
-  private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing));
+  /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
+  private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing), more);
   }
+  /** How much farther away something counts for E because you don't look at it, in tiles. With a fire, a workbench and a planter side by side, people got the neighbor of what they faced. */
+  private readonly aside = (at: { x: number; z: number }): number => {
+    const { x, z, facing } = this.game.position, dx = at.x - x, dz = at.z - z, far = Math.hypot(dx, dz);
+    return far < 0.3 ? 0 : ASIDE * (1 - (dx * Math.sin(facing) + dz * Math.cos(facing)) / far) / 2;
+  };
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {
     const on = this.links.pointing();

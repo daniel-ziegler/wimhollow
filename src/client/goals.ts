@@ -15,6 +15,10 @@ import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { MOST_LEVEL } from '../rules/features/levels';
 import { worthOf } from '../rules/features/silk';
+import { THREAD } from '../rules/golden-thread';
+import { canThread, threadsUsed } from './threads';
+import { IMP_KINDS } from '../rules/features/kinds';
+import { BIOMES } from '../rules/weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
 import { isPatch } from '../rules/patchwork';
 import { bestPick } from '../rules/mining';
@@ -23,7 +27,8 @@ import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from 
 import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
-import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../rules/items';
+import type { DishId } from '../rules/dishes';
+import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId, type Items } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
@@ -56,6 +61,8 @@ export interface Place { x: number; z: number; wide: number; deep: number; tall:
 /** 'patchwork' opens that page of the bag. */
 export type Names = Readonly<Record<string, ItemId | 'patchwork'>>;
 export interface Goal {
+  /** Its text once it is reached, where the usual one says what is still missing. */
+  short?: string;
   text: string; done: boolean; count?: string; /** What it asks people to craft. Those names in its text open the recipe book there, and the book marks them (`toCraft`). */ crafts?: readonly RecipeId[]; /** What else its text names, by the words it uses: each opens its card there, or its page. Also the words for something in `crafts` that has another name there. */ names?: Names; /** On the first trail, where a goal moves up the list once it is done. */ step?: GuideStep; /** Tells it apart from the others where its words change or it comes and goes. */ id?: string;
   /** The big things to go to for it now. Never small ones, such as a single item to pick up. */
   places(): Place[];
@@ -154,8 +161,8 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = soupGoal(game, told);
-  // With the coal in their bag, people meet the cook first and then wake the Wartlock.
-  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
+  // With the coal in their bag, people meet the cook first and then wake the Wartlock. The way to the cook's friend is long, so the Wartlock shows beside it.
+  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
 /** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
 const LEAVES_LEAD = 24;
@@ -210,14 +217,14 @@ function oldPuzzle(game: Game): Goal[] {
 /** The canoe that this cave gave you, until you have ridden down the river in one. */
 function riverGoal(game: Game, told: GoalsNews): Goal[] {
   const at = told.river && landing(game);
-  return at ? [{ text: 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
+  return at ? [{ text: at.west ? 'Take the canoe to the big river in the west' : 'Take the canoe to the river', names: { canoe: 'canoe' }, done: false, id: 'river', story: true, /** Wim waits on the bank, not on the water. */ hover: () => (game.bag.canoe ? { x: at.x, z: at.z } : null), reached: () => !TOLD.get(game)?.river, about: 'now.river', places: () => {
     // Once it lies on the water somewhere, that is where to go.
     const mine = game.bag.canoe ? null : canoeNear(game), { x, z } = mine ?? at.boat;
     return [{ x, z, wide: 3.6, ...STARS, deep: 1.8, count: 7, sign: { icon: 'canoe', name: mine ? 'Your canoe' : 'Put your canoe on the river here' } }];
   } }] : [];
 }
 /** Where people are sent with the canoe from the old cave. */
-function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; return cave ? towardsRiver(game.land, cave) : null; }
+function landing(game: Game) { const cave = FENCINGS.find(f => f.garden.cave?.gives?.canoe)?.garden; const at = cave && towardsRiver(game.land, cave); return at ? { ...at, /** Far enough that people need to know which way: someone followed a brook east instead. */ west: at.x < cave.x - 60 } : null; }
 const canoeNear = (game: Game) => { const far = (t: Thing) => Math.hypot(t.x - game.position.x, t.z - game.position.z); return [...game.land.things.values()].filter(t => t.kind === 'canoe' && t.state.afloat && !t.state.ridden).sort((a, b) => far(a) - far(b))[0]; };
 /** Where to draw a canoe of light on the river, while a goal sends you there with yours and nothing lies there yet. */
 export function canoeMark(game: Game): Berth | null {
@@ -235,8 +242,8 @@ function beenInHollow(game: Game) {
 function nextLight(game: Game, told: GoalsNews): Goal[] {
   const { land: { map: { wild, boss, ram } }, bag } = game, things = [...game.land.things.values()];
   const big = (at: { x: number; z: number } | undefined, isBoss = false) => () => (!at || (isBoss && fightOf(game).boss?.resting === false) ? [] : [{ x: at.x, z: at.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }]);
-  // Once it is awake, nobody needs to be told to wake it.
-  const awake = fightOf(game).boss?.resting === false;
+  // Once it is awake, nobody needs to be told to wake it, and not in the moment between its end and the news of it either.
+  const awake = isFighting(game);
   // A step of its own for each, so that the one before gets its tick.
   const won = () => TOLD.get(game)?.won === true, rang = () => TOLD.get(game)?.storm === true;
   if (!told.won) {
@@ -254,7 +261,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
-  const late = [...lateGoals(game, told), ...laterGoal(game, !!told.late)];
+  const late = [...lateGoals(game, told), ...rareGoal(game, told), ...laterGoal(game, !!told.late)];
   return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [...old, ...late];
 }
 /** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
@@ -265,15 +272,25 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   const beaten = (kind: LateKind) => late.beaten.includes(kind), now = (kind: LateKind) => () => TOLD.get(game)?.late?.beaten.includes(kind) === true;
   const at = (kind: LateKind) => () => { const to = lateHome(map, kind); return to && fightOf(game).boss?.resting !== false ? [{ x: to.x, z: to.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; };
   // One thing to work towards until they are strong enough. What makes them stronger is the goal below it, from `laterGoal`.
-  if (level < MOST_LEVEL) return [{ text: 'Grow strong enough for the two bosses behind the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
+  if (level < MOST_LEVEL) return [{ text: 'Grow stronger on the high mountain, for the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
   const doors = ([['knightshift', 'Beat the Knightshift, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
     .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
   if (doors.length) return doors;
   return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
 }
+/** Another area every night, for whoever needs a reason to hunt somewhere else on the way to the last level. */
+function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
+  if (!rare?.next || goesBack(game)) return [];
+  const { kind, biome, x, z } = rare.next;
+  return [{ text: `Hunt the rare ${IMP_KINDS[kind].one} near ${BIOMES[biome].replace(/^The/, 'the')}, until nightfall`, done: false, id: `rare.${kind}`, about: 'now.rare', reached: () => TOLD.get(game)?.rare?.beaten.includes(kind) === true, places: () => [{ x, z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
+}
 /** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
 const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
+/** All the silk that you have, in Violet, because Golden silk is made of that. */
+function inViolet({ bag: { pale_silk: pale = 0, blue_silk: blue = 0, violet_silk: violet = 0, golden_silk: golden = 0 } }: Game): number {
+  return golden * worthOf('golden_silk') + violet + Math.floor((blue + Math.floor(pale / worthOf('blue_silk'))) / worthOf('violet_silk'));
+}
 /** After the end of the story, for whoever plays on: growing stronger, one thing at a time, until there is nothing more to reach. No story quest, so it stands below those. */
 function laterGoal(game: Game, doors: boolean): Goal[] {
   const { level, have, needs, ready, top } = standingOf(game);
@@ -283,13 +300,22 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   if (level < GOLDEN_FROM) return reach(GOLDEN_FROM, ', for the strongest patches');
   const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
   if (recipe) {
-    // Golden silk is made of Violet, which is what bosses give, so it counts that.
-    const { makes } = RECIPES[recipe], golden = listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0, each = worthOf('golden_silk'), of = golden * each, silk = (game.bag.golden_silk ?? 0) * each + (game.bag.violet_silk ?? 0), { name } = itemInfo(makes), goal = craftGoal(game, recipe), reached = () => hasOrUsed(game.bag, makes);
-    if (silk >= of) return [{ ...goal, done: false, id: 'golden', reached }];
-    return [{ text: `Beat bosses again for Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
+    // Golden silk is made of Violet, and that of the silk that every fight brings. So it counts all of it, in Violet.
+    const { makes } = RECIPES[recipe], silk = inViolet(game), of = (listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0) * worthOf('golden_silk'), { name } = itemInfo(makes), reached = () => hasOrUsed(game.bag, makes);
+    if (silk >= of) return [{ ...craftGoal(game, recipe), done: false, id: 'golden', reached }];
+    return [{ text: `Collect Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
   }
+  // The best patches are sewn, or nobody knows one yet: Golden Threads, one after the other.
+  if (level >= MOST_LEVEL && canThread() && game.recipes.has('golden_thread')) return threadGoal(game);
   // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
+}
+/** Craft or use the next Golden Thread. */
+function threadGoal(game: Game): Goal[] {
+  const used = threadsUsed(), count = `${used}/${THREAD.most}`, reached = () => threadsUsed() > used, silk = inViolet(game), of = (RECIPES.golden_thread.needs.golden_silk ?? 0) * worthOf('golden_silk');
+  if (game.bag.golden_thread) return [{ text: 'Take the Golden Thread in hand and use it, to grow stronger', names: byName(['golden_thread']), count, done: false, id: `thread${used}`, reached, places: () => [] }];
+  if (silk >= of) return [{ ...craftGoal(game, 'golden_thread'), done: false, id: `thread${used}`, reached }];
+  return [{ text: 'Collect Violet silk, to craft a Golden Thread', names: byName(['violet_silk', 'golden_thread']), count: `${silk}/${of}`, done: false, id: `thread${used}`, reached, places: () => [] }];
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
 const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
@@ -311,17 +337,17 @@ function farmGoal(game: Game, { farm }: GoalsNews): Goal[] {
 /** The area where the enemies live that drop this, on land that has one. */
 const homeOf = ({ land: { map } }: Game, item: ItemId) => map.places?.regions.find(r => DROPS[r.kind] === item);
 /** Where each game last looked for water, and what it found. Moving this far, in tiles, makes it look again, and it looks this far. */
-const PONDS = new WeakMap<Game, { from: { x: number; z: number }; at: { x: number; z: number } | null }>(), LOOKS_AGAIN = 4, LOOKS_FAR = 90;
+const PONDS = new WeakMap<Game, { from: { x: number; z: number }; at: { x: number; z: number } | null }>(), LOOKS_AGAIN = 4, LOOKS_FAR = 90, AT_WATER = 0.5;
 /** Down the screen, along the ground. */
 const DOWN = { x: 0.6691, z: 0.7431 };
-/** The nearest place where you can stand and fill a pail, with no tree in front that would hide you. */
+/** The nearest place where you can stand and fill a pail, with no tree in front that would hide you. Right at the water, so that E works for whoever stops a step before it. */
 function pondNear(game: Game): { x: number; z: number } | null {
   const { x, z } = game.position, known = PONDS.get(game);
   if (known && Math.hypot(known.from.x - x, known.from.z - z) < LOOKS_AGAIN) return known.at;
   let at: { x: number; z: number } | null = null;
   for (let far = 0; far < LOOKS_FAR && !at; far++) for (let i = 0, all = Math.max(1, Math.ceil(far * 3)); i < all && !at; i++) {
     const p = { x: x + Math.sin(i / all * Math.PI * 2) * far, z: z + Math.cos(i / all * Math.PI * 2) * far };
-    if (byWater(game.land, p) && [0, 1.2, 2.4, 3.6].every(down => game.land.isFree(p.x + DOWN.x * down, p.z + DOWN.z * down, 0.3))) at = p;
+    if (byWater(game.land, p) && game.land.map.wild!.shore(p.x, p.z) < AT_WATER && [0, 1.2, 2.4, 3.6].every(down => game.land.isFree(p.x + DOWN.x * down, p.z + DOWN.z * down, 0.3))) at = p;
   }
   PONDS.set(game, { from: { x, z }, at });
   return at;
@@ -334,12 +360,21 @@ export function farmMarks(game: Game): { pond: { x: number; z: number } | null; 
   const { needs, dishes } = STATION[GROWS[farm]! - 1]!;
   return { pond: null, homes: cookbook.book.made.length < dishes ? [] : listItems(needs).flatMap(([item, of]) => ((game.bag[item] ?? 0) < of ? homeOf(game, item) ?? [] : [])) };
 }
+/** Where an item that you have lies, with the key that gets it. */
+export function whereIs(game: Game, item: ItemId): string {
+  const slot = game.bar.indexOf(item);
+  return slot >= 0 ? `hotbar${hands.touch ? '' : ` (${slot + 1})`}` : `inventory${hands.touch ? '' : ' (I)'}`;
+}
+/** For a plant that grows nowhere at the moment, in tiles. */
+const FAR_OFF = 5000;
+/** The dish that the goal for the first one named last. */
+const firstDish = new WeakMap<Game, DishId>();
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'crafts' | 'names' | 'places'> {
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (is: (thing: Thing) => boolean, wide = 1.6) => (): Place[] => { const t = things.filter(is).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const bench = near(t => t.kind === 'workbench', 1.8), fire = near(t => t.kind === 'cooking_fire', 2), nowhere = () => [];
-  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} ${then}`, crafts: [item], places: bench });
+  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
   switch (step) {
     case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
     case 'plant': {
@@ -356,12 +391,18 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
     case 'harvest': return { text: 'Your plant is ripe: harvest it', places: near(t => t.kind === 'planter' && isRipe(t) && cropOf(t) !== 'gem', 1.2) };
     case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
     case 'cook': {
+      // Where it really is: people who were given their fire looked for it among what they can build (B).
+      if (bag.cooking_fire && !things.some(t => t.kind === 'cooking_fire')) return { text: `Put down the cooking fire from your ${whereIs(game, 'cooking_fire')}`, names: { 'cooking fire': 'cooking_fire' }, places: nowhere };
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
-      // The easy dish of the book that you have the most for.
-      const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));
-      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item);
+      // The easy dish of the book that is the least way from here: how far the nearest of each missing plant is, since one plant is enough for a dish. Counting only what people had led them to look for a Bellsquash, because they had glowcaps, and none of them ever cooked. It names only what is still missing, because "2/3" didn't tell people which one.
+      const way = (item: ItemId) => Math.min(...things.filter(t => { const crop = wildCrop(t); return crop !== null && CROPS[crop].fruit === item && !t.state.gone; }).map(far), FAR_OFF);
+      const easy = BASICS.map(id => { const needs = listItems(mixOf(id)); return { id, needs, have: needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0), way: needs.reduce((sum, [item, of]) => ((bag[item] ?? 0) < of ? sum + way(item) : sum), 0) }; });
+      // It stays with the dish it named, unless another is less than half the way, so that it doesn't change with every step.
+      const least = easy.reduce((best, next) => (next.way < best.way ? next : best)), last = easy.find(e => e.id === firstDish.get(game)), { id: dish, needs, have } = last && last.way <= least.way * 2 ? last : least;
+      firstDish.set(game, dish);
+      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.flatMap(([item, of]) => { const more = of - (bag[item] ?? 0); return more > 0 ? [{ item, more }] : []; });
       if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', names: { 'cooking fire': 'cooking_fire' }, places: fire };
-      return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, names: byName([dish, ...needs.map(([item]) => item)]), places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
+      return { text: `Gather for ${itemInfo(dish).name}: ${listed(missing.map(({ item, more }) => `${more}${bag[item] ? ' more' : ''} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, names: byName([dish, ...missing.map(({ item }) => item)]), places: near(t => { const crop = wildCrop(t); return crop !== null && missing.some(({ item }) => item === CROPS[crop].fruit) && !t.state.gone; }) };
     }
     case 'grow': case 'kitchen': case 'oven': {
       const { name, dishes, needs } = STATION[GROWS[step]! - 1]!, station = step === 'grow' ? 'cooking fire' : 'cooking station', made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);
@@ -383,13 +424,6 @@ function energyGoal(game: Game): Goal[] {
 const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
-/** How far from the start someone went without its puzzle, in tiles, when they need a workbench of their own making. */
-const LEFT_START = 45;
-/** Whether the first cave still has to give you your workbench. Until then nothing shows its recipe, because people gathered for one and walked away from the puzzle. Whoever leaves the start without solving it sees the recipe and can craft one. */
-export function benchWaits(game: Game): boolean {
-  const { spawn } = game.land.map;
-  return game.gear && game.intro && TOLD.get(game)?.guide === 'puzzle' && !game.bag.workbench && [...game.recipes].every(id => id === 'workbench') && Math.hypot(game.position.x - spawn.x, game.position.z - spawn.z) < LEFT_START;
-}
 /** Whether you have beaten the Wartlock. */
 export const hasWonHere = (game: Game) => TOLD.get(game)?.won === true;
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };
@@ -466,7 +500,7 @@ export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(i
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
-/** Whether the Seamantis is awake or was so until just now, because she is gone a few seconds before what she brings arrives. */
+/** Whether the boss is awake or was so until just now, because it is gone a few seconds before what it brings arrives. */
 function isFighting(game: Game) {
   if (fightOf(game).boss?.resting === false) awake.set(game, performance.now());
   return performance.now() - (awake.get(game) ?? -Infinity) < 10_000;
@@ -488,7 +522,9 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   const craft = (text: string, recipe: RecipeId, word = itemInfo(RECIPES[recipe].makes).name): Omit<Goal, 'done'> => {
     const missing = listItems(RECIPES[recipe].needs).filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item), nowhere = () => [], says = { text, crafts: [recipe], names: { [word]: RECIPES[recipe].makes, workbench: 'workbench' } } as const;
     if (!missing.length) return { ...says, places: () => near('workbench', 1.8), line: 'go.make' };
-    if (missing.includes('branch') || missing.includes('stone')) return { ...says, places: nowhere, line: 'go.sticks' };
+    // How many are still to find, because people came back to the workbench one short.
+    const loose = (['branch', 'stone', 'reed'] as const).flatMap(item => { const more = ((RECIPES[recipe].needs as Items)[item] ?? 0) - (bag[item] ?? 0); return more > 0 ? [`${more} more ${NAMES[item]![more === 1 ? 0 : 1]}`] : []; });
+    if (loose.length) return { ...says, short: text, text: `${text}: ${listed(loose)}`, places: nowhere, line: missing.some(item => item === 'branch' || item === 'stone') ? 'go.sticks' : 'go.reeds' };
     if (missing.includes('birch_wood')) return { ...says, places: nowhere, hover: tree, line: 'go.wood' };
     if (missing.includes('glow_gem')) {
       const planters = things.filter(t => t.kind === 'planter');
@@ -496,7 +532,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
       return planters.some(t => cropOf(t) !== null) ? { ...says, places: () => near('planter', 1.2, (_, t) => cropOf(t) !== null), line: 'go.grow' } : { ...says, places: () => near('planter', 1.2), line: 'go.seed' };
     }
     if (missing.includes('thistle_tuft') && at > steps.indexOf('sword')) return { ...says, places: imps, line: 'go.imps', leads: 'new.imps' };
-    return { ...says, places: nowhere, line: missing.includes('reed') ? 'go.reeds' : 'go.more' };
+    return { ...says, places: nowhere, line: 'go.more' };
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {

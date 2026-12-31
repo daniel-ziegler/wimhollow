@@ -5,6 +5,7 @@ import { campAt, onSite, type CampSite } from '../camps-land';
 import type { Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
+import { levelOf, MOST_LEVEL } from './levels';
 import { hasStorm } from './tower';
 
 export const LATE_KINDS = ['knightshift', 'snufferer', 'midnight'] as const;
@@ -38,14 +39,27 @@ export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) 
 /** Whether both are beaten, which brings the Midnight Seamantis. */
 export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
 
+/** How much harder the two behind the storm doors hit someone for each level that they are short of the highest. The goals send people there at that level, and whoever goes sooner feels it. */
+export const EARLY = { harder: 0.18 };
+export function earlyHarm(adventure: Adventure, player: Player): number {
+  const level = levelOf(adventure, player);
+  // Pages for trying a boss have no levels, so nobody there is too early.
+  return level > 1 || lateHome(adventure.land.map, 'knightshift') ? 1 + EARLY.harder * (MOST_LEVEL - level) : 1;
+}
+
+/** Tells whoever is there too soon why it hurts so much. */
+export function warnEarly(adventure: Adventure, people: readonly Player[], name: string) {
+  for (const p of people) if (earlyHarm(adventure, p) > 1) adventure.say(p, `${name} hits you ${Math.round((earlyHarm(adventure, p) - 1) * 100)}% harder until you reach level ${MOST_LEVEL}.`);
+}
+
 /** What each gives everyone who was there: the first time, and every other time. Each also teaches an endgame weapon (TEACHES). */
 const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again: Items } } = {
   knightshift: { first: { golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
   snufferer: { first: { golden_silk: 1, sunstone: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
   midnight: { first: { golden_silk: 3, star_sapphire: 1, sunstone: 1, black_opal: 1 }, again: { golden_silk: 1, nightglass: 4 } },
 };
-/** The endgame weapon that each teaches whoever was there, and nobody else does (`FROM_BOSSES` in ../teaches.ts). */
-const TEACHES: { readonly [K in LateKind]: RecipeId } = { knightshift: 'nightglass_halberd', snufferer: 'moonwood_lantern', midnight: 'nightglass_daggers' };
+/** The endgame weapons that each teaches whoever was there, and nobody else does (`FROM_BOSSES` in ../teaches.ts). */
+const TEACHES: { readonly [K in LateKind]: readonly RecipeId[] } = { knightshift: ['nightglass_halberd'], snufferer: ['moonwood_lantern'], midnight: ['nightglass_daggers', 'nightglass_shield'] };
 /** So much XP for each. */
 export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as const;
 /** What someone is about to get. It changes nothing yet: the fall takes a moment, and if the world stops before the end of it, they still get the first gift later. */
@@ -56,7 +70,7 @@ export function lateGifts(adventure: Adventure, player: Player, kind: LateKind):
 /** For the moment when they are given: it counts as beaten from then on. */
 export function wonLate(adventure: Adventure, player: Player, kind: LateKind) {
   if (!hasBeaten(adventure, player, kind)) adventure.remember(wonNote(kind, adventure.key(player)), true);
-  adventure.learnFor(player, TEACHES[kind]);
+  for (const recipe of TEACHES[kind]) adventure.learnFor(player, recipe);
 }
 /** For the goals: whether the doors are open, and whom they have beaten. */
 export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }

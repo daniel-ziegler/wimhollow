@@ -10,12 +10,12 @@ import { PAILS, type SickleId } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
 import { clamp } from '../../rules/numbers';
 import { BLOOM_BEAM } from './bloom-beam';
-import { kinOf } from '../../rules/features/combat';
+import { isWeapon, kinOf, WEAPONS } from '../../rules/features/combat';
 import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
 import { leansOf } from './features/bow-pose';
-import { Sleeve } from './sleeve';
+import { CORNERS, Sleeve } from './sleeve';
 import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { nightglassDagger } from './gear/daggers';
@@ -116,7 +116,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'emberwood_crossbow' ? 0.86 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
 /** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
@@ -317,9 +317,15 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
+/** What the hand in front holds of it. */
+const heldShape = (item: ItemId) => (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item));
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' || item === 'nightglass_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** A shield in the hand that strikes: bigger than on an arm, with the fist around the handle behind its middle. `out` is what brings that middle, 0.27 up the shape, to the hand. */
-const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075 } } as const;
+const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075, nightglass_shield: 0.075 } } as const;
+/** Something that lies on a weapon, in the same measures as its shape. */
+export const onWeapon = fitted;
+/** Something that lies on the Nightglass Shield, in its own measures, as it is on the one in the hand or on the back. */
+export const onShield = (shape: THREE.BufferGeometry) => fitted(shape.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead.nightglass_shield));
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** The quiver hangs over the bow, with its mouth at the other shoulder, where the hand that draws takes its arrows. */
@@ -342,8 +348,10 @@ const LIES: Partial<Record<ItemId, Lies>> = {
   edelweiss_spear: slanted([3, 17, -9.1], 0, 0, -0.65), storm_staff: slanted([10, 24, -8.8], 0, 0, -1.1),
   // Bows are flat against the back, their upper end over the shoulder of the hand that takes them, and the string toward the neck.
   willow_bow: slanted([-1.5, 18.2, -9.2], 0.12, 0, 0.68, Math.PI), ramhorn_bow: slanted([-6.8, 22, -8], 0.12, 0, 0.95, Math.PI),
+  // Its upper side is outward, and the limbs are below, away from the hood.
+  emberwood_crossbow: slanted([-6, 21.5, -9.4], 0, Math.PI, 2.45),
   // Shields have their face outward, and lean on the back so that their upper edge stays off the hood.
-  acorn_shield: slanted([0, 17.6, -6.4], -0.02, Math.PI, 0), silver_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0),
+  acorn_shield: slanted([0, 17.6, -6.4], -0.02, Math.PI, 0), silver_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0), nightglass_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0),
 };
 /** The Mushroom Sage and the Moonmoth have no scarf, so a weapon lies this much closer on them. */
 const BARE = 1.2, closer = new Map<Lies, Lies>();
@@ -394,14 +402,23 @@ function bend(string: readonly THREE.Mesh[], limbs: Limbs | null, pull: number, 
 /** How wide the robe is around the middle of the figure: `x` at its feet, less by `less` for each unit up, `deep` as far to the front and back as to the sides, and `behind` the middle. gap: how far a drawn bow stays off it. most: how far it goes for that. there, back: about how many seconds it takes to go there and to come back. Between two shots it hardly does, or bow, hand and elbow would shake with every draw. */
 const ROBE = { x: 12.1, less: 0.275, deep: 0.88, behind: 1.2, gap: 2.8, most: 9, there: 0.02, back: 0.6 } as const;
 const spot = new THREE.Vector3(), pushed = new THREE.Vector3();
+/** The corners of the lower half of a bow, three numbers each. */
+let lower = new Float64Array(0);
 /** How far a drawn bow has to go toward its target to stay out of the robe. */
 function offRobe(joint: THREE.Object3D, shape: THREE.BufferGeometry, way: THREE.Vector3): number {
-  const at = shape.getAttribute('position');
+  const at = shape.getAttribute('position'); let n = 0;
+  // Where they are is worked out once, since each of them is asked about up to ten times.
+  if (lower.length < at.count) lower = new Float64Array(at.count);
+  for (let i = 0; i < at.count; i += 5) {
+    if (at.getY(i) * joint.scale.y > -3) continue;
+    spot.fromBufferAttribute(at, i).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position);
+    lower[n++] = spot.x; lower[n++] = spot.y; lower[n++] = spot.z;
+  }
   const free = (much: number) => {
-    for (let i = 0; i < at.count; i += 5) {
-      if (at.getY(i) * joint.scale.y > -3) continue;
-      spot.fromBufferAttribute(at, i).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position).addScaledVector(way, much);
-      const wide = ROBE.x - ROBE.less * spot.y; if (Math.hypot(spot.x, (spot.z + ROBE.behind) / ROBE.deep) < wide + ROBE.gap) return false;
+    const wx = way.x * much, wy = way.y * much, wz = way.z * much;
+    for (let i = 0; i < n; i += 3) {
+      const wide = ROBE.x - ROBE.less * (lower[i + 1]! + wy) + ROBE.gap, x = lower[i]! + wx, z = (lower[i + 2]! + wz + ROBE.behind) / ROBE.deep;
+      if (wide > 0 && x * x + z * z < wide * wide) return false;
     }
     return true;
   };
@@ -560,6 +577,9 @@ export class PeopleView {
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
+  /** Makes the shape of every weapon, one at a time (`gently`), so that no picture waits 10 milliseconds or more for one when a friend arrives with it or somebody changes theirs in a fight. */
+  *weapons(): Generator<void, void> { for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) { const shape = heldShape(item); if (shape) this.items.set(item, shape); yield; } }
+
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
   /** A ring at your own feet, over everything else on the ground (`legible`). */
@@ -584,19 +604,26 @@ export class PeopleView {
     }
   }
   /** The light over a blade, which is made with the first weapon in a hand. */
-  first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
+  first(): THREE.Object3D[] {
+    this.cover ??= fitted(sheath());
+    // Nobody is in the world yet behind the loading screen. Without somebody there, the paints for a flash, the light around a body and so on were built in the first fight.
+    const { group, aura, label } = this.create({ id: -1, name: '', look: 0, shown: { x: 0, z: 0 } } as Person); label?.remove();
+    // Whoever wears an outfit is drawn part by part, which takes programs of their own.
+    const light = inkBody(), apart = new Aura(light, 0); apart.around(new THREE.Mesh(this.cover, apart.paint), group);
+    return [group, ...(aura ? [aura.mesh] : []), apart.mesh, ...[light, apart.line, inkFlash(FLASH), this.formed].map(paint => new THREE.Mesh(this.cover!, paint)), ...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)];
+  }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean, sharp: SickleId | null, rose: boolean) {
     const of = swapped.material ?? (rose && item ? roseOf(item) : null);
     if ((figure.held?.item ?? null) === item && (!item || figure.held?.sharp === sharp) && (!item || figure.held?.ethereal === ethereal && figure.held.of === of)) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); if (figure.held.twin) figure.up.remove(figure.held.twin); for (const paint of figure.held.paints) paint.dispose(); figure.held.limbs?.shape.dispose(); }
     figure.held = null;
-    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item))));
+    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? heldShape(item)));
     if (!item || !usual) return;
     if (sharp) this.blades.set(key, usual); else this.items.set(item, usual);
     const made = sharp && !rose ? usual : this.madeOf(item, usual, of);
     // Each bow bends by itself.
-    const bends = kinOf(item) === 'willow_bow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
+    const bends = kinOf(item) === 'willow_bow' && item !== 'emberwood_crossbow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
     if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape);
@@ -656,8 +683,12 @@ export class PeopleView {
     figure.quiver = { item, joint };
   }
 
-  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. */
-  posed(person: Person): Piece[] {
+  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. bare: only where each part is. The corners of cloth and sleeves stay as they were. */
+  posed(person: Person, bare = false): Piece[] {
+    CORNERS.follow = !bare;
+    try { return this.piecesOf(person); } finally { CORNERS.follow = true; }
+  }
+  private piecesOf(person: Person): Piece[] {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded, carriedOn, inHands]) all.delete(id);

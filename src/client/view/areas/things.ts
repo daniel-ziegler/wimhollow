@@ -251,12 +251,12 @@ export class AreaThings {
     })).length;
   }
   /** Opens each thing by itself, by how much of you or Wim it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
-  private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number) {
+  private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number, foe: { x: number; y: number; z: number } | null = null) {
     const open = this.open[who];
     for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
       const own = open.get(s), was = own?.now ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
       if (!own && !close) continue;
-      const goal = close ? openAt(-this.covers(s, outline, me, who ? SPARK : BODY), -BEGINS, -ALL_OPEN) : 0;
+      const hides = close ? Math.max(this.covers(s, outline, me, who ? SPARK : BODY), foe ? this.covers(s, outline, foe, BODY) : 0) : 0, goal = close ? openAt(-hides, -BEGINS, -ALL_OPEN) : 0;
       if (!own && !goal) continue;
       const opening = own ?? new Opening(), now = opening.frame(goal, elapsed);
       if (now) open.set(s, opening); else open.delete(s);
@@ -266,12 +266,12 @@ export class AreaThings {
     }
   }
 
-  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim }: Look, opens: number) {
+  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim, foe }: Look, opens: number, /** How much wider it opens around you, in a fight. */ wider = 1) {
     const { x, z } = focus, d = this.drawnAt;
     this.shared.uTime.value = seconds % 1000;
     if (me) this.shared.uMe.value[0]!.set(me.x, high + 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
-    this.shared.uOpen.value.set(opens * WIDE[0], opens * WIDE[1]);
-    this.openUp(0, opens > 0 && me ? { x: me.x, y: high, z: me.z } : null, elapsed); this.openUp(1, opens > 0 ? wim : null, elapsed);
+    this.shared.uOpen.value.set(opens * WIDE[0] * wider, opens * WIDE[1]);
+    this.openUp(0, opens > 0 && me ? { x: me.x, y: high, z: me.z } : null, elapsed, foe ? { x: foe.x, y: high, z: foe.z } : null); this.openUp(1, opens > 0 ? wim : null, elapsed);
     for (const sheet of this.sheets) {
       const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
       if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);
