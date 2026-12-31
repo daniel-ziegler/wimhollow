@@ -122,7 +122,7 @@ export const bosses: StartScreen = app => {
         if (m.act === 'rise' && !rising && m.age < 1) {
           rising = true; since = 0;
           title.querySelector('strong')!.textContent = nameOf(kind, m.more.last === true);
-          app.look({ x: m.x - 0.6, z: m.z - 0.6, ...(kind === 'snufferer' ? { x: m.x - 1.8, z: m.z - 1.8, wide: 15, deep: 15 } : { wide: 11, deep: 9 }) });
+          app.look({ x: m.x - 0.6, z: m.z - 0.6, ...(kind === 'snufferer' ? { x: m.x - 0.6, z: m.z - 0.6, wide: 19, deep: 19 } : { wide: 11, deep: 9 }) });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
         if (kind === 'knightshift') {
