@@ -27,7 +27,7 @@ const STAGES = [
 ] as const;
 type Foe = { kind: ImpKind; rank: number; lasts: number };
 const land = LANDS[WORLDS.divided](), restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
-for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, bosses, days } of STAGES) {
+for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, bosses, days } of STAGES.filter(s => !process.env.STAGE || s.gear === process.env.STAGE)) {
   const adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: random(seed * 7001 + 3), ...quiet() } as never, true, true);
   adventure.remember('guide:step', 99); for (const note of bosses) adventure.remember(note, 1); adventure.remember('tiers:days', [days, 0]);
   if (seed === 1 && gear === 'starter') {
