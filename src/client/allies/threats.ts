@@ -21,7 +21,7 @@ import { crouchOf } from '../../rules/features/kinds/fleecer';
 import { BARK, rushOf, slamOf as barkSlam } from '../../rules/features/kinds/barkguard';
 import { chargeOf, halfOf, PRISM, sizeOf as prismSize } from '../../rules/features/kinds/prismhorn';
 import { digNow } from '../../rules/features/kinds/grumpeak';
-import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffball';
+import { HUFF, landsAt, leapOf, nextOf, stingOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
 import { againOf, stillOf, cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
@@ -104,7 +104,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
       if (state === 'crouch' || state === 'spring') return spot(ahead(at, dir, leapOf(form) * (state === 'spring' ? Math.max(0, 1 - (now - imp.since) / leap.flight) : 1)), land, state === 'crouch' ? after(leap.wind) + leap.flight : imp.since + leap.flight, leap.damage);
       if (state !== 'wind' && state !== 'peek' && state !== 'slash') return null;
       const { long, wide } = stingOf(size, reach);
-      return lane(long, wide, state === 'slash' ? now : after(state === 'wind' ? sting.wind : sting.next), sting.damage);
+      return lane(long, wide, state === 'slash' ? now : after(state === 'wind' ? sting.wind : nextOf()), sting.damage);
     }
     case 'prismhorn': {
       if (halfOf(form) || (state !== 'wind' && state !== 'pounce')) return null;
