@@ -139,6 +139,13 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-harbour', name: 'The Netmakers’ Harbour', about: 'Imps on piers in a lake of their own', camp: 'harbour', at: atCampOf('harbour') },
   { id: 'camp-terraces', name: 'The Honey Terraces', about: 'Up the hives’ hill to the honey tree', camp: 'terraces', at: atCampOf('terraces') },
   { id: 'camp-court', name: 'The Mushroom Court', about: 'A feast with a dance. Meant for three or four', camp: 'court', at: atCampOf('court') },
+  { id: 'camp-supper', name: 'Supper under the Rock', about: 'A few imps who cook under a rock. For one or two', camp: 'supper', at: atCampOf('supper') },
+  { id: 'camp-pier', name: 'The Lone Pier', about: 'Snare imps who fish from a pier. For one or two', camp: 'pier', at: atCampOf('pier') },
+  { id: 'camp-ring', name: 'The Fairy Ring', about: 'A dance between old mushrooms. For two or three', camp: 'ring', at: atCampOf('ring') },
+  { id: 'camp-lair', name: 'The Old Mother’s Rock', about: 'One old beast on her rock, and those who keep her company', camp: 'lair', at: atCampOf('lair') },
+  { id: 'camp-watch', name: 'The Sleeping Watch', about: 'An imp village on a cliff, and most of it sleeps', camp: 'watch', at: atCampOf('watch') },
+  { id: 'camp-den', name: 'The Bramble Den', about: 'A family of thistle cubs between the rocks', camp: 'den', at: atCampOf('den') },
+  { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,

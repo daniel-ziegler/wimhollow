@@ -22,7 +22,8 @@ import { watch } from './watch';
 
 export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
-const COMES = 46, GOES = 60;
+const COMES = 46, GOES = 60, /** The way into a large one begins that much further off. */ LARGER = 26;
+const largerBy = (id: GameIsle) => (CAMPS[id].size === 'large' ? LARGER : 0);
 const stages = new WeakMap<Adventure, Map<IsleId, Stage>>();
 export const stagesOf = (adventure: Adventure): ReadonlyMap<IsleId, Stage> => stages.get(adventure) ?? new Map();
 const sitesOf = (adventure: Adventure): readonly CampSite[] => adventure.land.map.camps ?? [];
@@ -60,8 +61,8 @@ export const isles: Feature = {
     if (!live) return;
     for (const site of sitesOf(adventure)) {
       const stage = live.get(site.id), players = [...adventure.players.values()];
-      if (!stage) { if (players.some(p => far(p, site) < COMES)) live.set(site.id, new Stage(adventure, site, CAMPS[site.id])); continue; }
-      if (players.every(p => far(p, site) > GOES)) { stage.clear(); live.delete(site.id); } else stage.step();
+      if (!stage) { if (players.some(p => far(p, site) < COMES + largerBy(site.id))) live.set(site.id, new Stage(adventure, site, CAMPS[site.id])); continue; }
+      if (players.every(p => far(p, site) > GOES + largerBy(site.id))) { stage.clear(); live.delete(site.id); } else stage.step();
     }
   },
 };

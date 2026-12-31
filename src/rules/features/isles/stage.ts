@@ -115,7 +115,7 @@ export class Stage {
     for (const [a, b, r, u] of GROUNDS[id].boards ?? []) { const long = Math.hypot(r - a, u - b), way = [(r - a) / long, (u - b) / long] as const; for (let n = 0; n <= long + 0.6; n += 0.6) for (const side of [-1.2, -0.6, 0, 0.6, 1.2]) { const { x, z } = this.at(a + way[0] * n - way[1] * side, b + way[1] * n + way[0] * side); adventure.clearGround(x, z); } }
     if (GROUNDS[id].boards) this.stand('boards', this.at(...deckMiddle(id)), 0, { deck: id });
     const drops = (adventure.land.map.wild?.drops ?? []).filter(d => d.stairs[0] && campAt(adventure.land.map, d.stairs[0].x, d.stairs[0].z) === site);
-    drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
+    drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(drop.high > 3 ? 'stairhigh' : GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
     capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
     this.put('callhorn', ...site.horn, FRONT);
@@ -134,7 +134,7 @@ export class Stage {
 
   get now() { return this.adventure.now; }
   at(right: number, up: number) { const { x, z } = onSite(this.site, [right, up]); return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
-  news(news: IsleNews) { if (!this.bare) for (const p of this.adventure.players.values()) if (far(p, this.site) < HEARD) this.adventure.news('isles', news as never, p); }
+  news(news: IsleNews) { if (!this.bare) for (const p of this.adventure.players.values()) if (far(p, this.site) < HEARD + (this.camp.size === 'large' ? 26 : 0)) this.adventure.news('isles', news as never, p); }
   private holds(at: Spot) { return campAt(this.adventure.land.map, at.x, at.z) === this.site; }
   /** How far up the screen from the middle something is. */
   upOf(at: Spot) { return localTo(this.site, at.x, at.z)[1]; }

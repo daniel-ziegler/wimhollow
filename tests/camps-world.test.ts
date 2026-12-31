@@ -82,9 +82,9 @@ it('has every camp within reach of the way that leads there, with no home of oth
   const { adventure } = begin(), { land } = adventure;
   for (const site of CAMP_SITES) {
     const end = site.joins.at(-1)!, from = land.nearestFree(end[0], end[1]), seen = new Set<string>(), all = [[Math.round(from.x * 2), Math.round(from.z * 2)]];
-    for (const [a, b] of all) for (const [i, j] of [[a! + 1, b!], [a! - 1, b!], [a!, b! + 1], [a!, b! - 1]] as const) { const key = `${i},${j}`; if (seen.has(key) || Math.hypot(i / 2 - site.x, j / 2 - site.z) > 60 || !land.isFree(i / 2, j / 2, 0.35)) continue; seen.add(key); all.push([i, j]); }
-    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(all.some(([a, b]) => Math.hypot(a! / 2 - chest.x, b! / 2 - chest.z) < 1.6), site.id).toBe(true);
-    expect(densOf(adventure).finish().all.every(d => inCamp(site, d.x, d.z) < -8), site.id).toBe(true);
+    for (const [a, b] of all) for (const [i, j] of [[a! + 1, b!], [a! - 1, b!], [a!, b! + 1], [a!, b! - 1]] as const) { const key = `${i},${j}`; if (seen.has(key) || Math.hypot(i / 2 - site.x, j / 2 - site.z) > 85 || !land.isFree(i / 2, j / 2, 0.35)) continue; seen.add(key); all.push([i, j]); }
+    for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(all.some(([a, b]) => Math.hypot(a! / 2 - chest.x, b! / 2 - chest.z) < 1.6), `${site.id}: chest`).toBe(true);
+    expect(densOf(adventure).finish().all.every(d => inCamp(site, d.x, d.z) < -8), `${site.id}: homes`).toBe(true);
   }
 }, 120_000);
 
