@@ -178,6 +178,13 @@ export class Alone {
       this.behind = 3000;
       beginStage(adventure, this.you, FROM, ms => { for (let t = 0; t < ms; t += STEP_MS) { this.behind = Math.max(0, this.behind - STEP_MS); this.world.step(STEP_MS); adventure.step(); } }, PUZZLE);
       if (at) adventure.moveTo(this.you, at.x, at.z);
+      // With friends from the computer everyone has the gear of the lab in place of what the stage gave them (ui/features/stage-allies.ts). It is all there before the page shows, and nothing of it is announced.
+      const group = STAGE === null ? null : groupOf(query.get('party'));
+      if (group) {
+        const had = { ...adventure.bag(this.you) };
+        adventure.take(this.you, had); adventure.give(this.you, { deeper_backpack: 3 });
+        prepareFeel(adventure, this.you); for (const loot of [...adventure.thingsOf('loot')]) adventure.remove(loot); wearFeel(adventure, this.you, feelAs(group));
+      }
       this.behind = 0;
     }
     if (__TRY__) Object.assign(globalThis, { goTo: (x: number, z: number) => this.adventure?.moveTo(this.you, x, z), thingsOf: (kind: ThingKind) => structuredClone(this.adventure?.thingsOf(kind)), giveMe: (items: Items) => this.adventure?.give(this.you, items) }); // for trying it from a script
@@ -363,7 +370,7 @@ export class Alone {
         else if (m.t === 'ask' && m.feature === 'testing' && 'party' in m.ask) {
           const group = groupOf(m.ask.party), { adventure } = this;
           this.helpers?.gather(group);
-          if (adventure && m.ask.dress === true) { if (group) { prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
+          if (adventure && m.ask.dress === true) { if (group) { if (STAGE === null) prepareFeel(adventure, you); wearFeel(adventure, you, feelAs(group)); } else if (CAMPS) dressForCamps(adventure, you, 0); }
           this.plays = group; this.wears = null;
         }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
