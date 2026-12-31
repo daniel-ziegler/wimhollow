@@ -67,6 +67,8 @@ let made: MoleShapes | null = null;
 const SIZE = 1.12;
 /** How far down the mountain is while it digs. Only the flag on its peak looks out of the hump of turf, see crags.ts. */
 const DEEP = 0.94, CLODS = 7;
+/** So long it takes to fall over once it is beaten, in milliseconds. */
+const FALLS = 400;
 
 export class MoletainFigure extends Beast {
   private readonly all; private readonly mount; private readonly flag; private readonly beast; private readonly head; private readonly star; private readonly arms; private readonly faces; private readonly clods;
@@ -108,7 +110,8 @@ export class MoletainFigure extends Beast {
       case 'tired': { const e = clamp(t / 300); nod = 0.08 * e + Math.sin(time * 6) * 0.045; pitch = 0.02; squash = 1 + Math.sin(time * 6) * 0.018; wiggle = 0.14; look = Math.sin(time * 1.7) * 0.12; break; }
       case 'dizzy': { const q = clamp(t / D.dizzy), e = 1 - smooth(clamp((q - 0.85) / 0.15)); out = Math.min(1.1, past(clamp(t / 260))); roll = Math.sin(time * 5) * 0.15 * e; pitch = Math.cos(time * 5) * 0.1 * e; look = Math.sin(time * 5) * 0.4 * e; lift = 0.5 * hump(t / 500); mood = 'ouch'; wiggle = 0.3; break; }
       case 'dive': { const q = clamp(t / D.dives); out = 1 - smooth(q) + 0.12 * hump(q * 2); pitch = 0.4 * hump(q); lift = 0.8 * hump(q); throws = q; break; }
-      case 'dead': { const q = clamp(t / 500); out = 1 + 0.35 * hump(q) * reacts.fling; roll = 0.5 * out3(q); lift = 1.3; mood = 'ouch'; size = 1 - smooth(clamp((t - 520) / 340)); break; }
+      // It is thrown out of the ground, falls over like a tree and stays down.
+      case 'dead': { const q = clamp(t / FALLS); out = 1 + 0.25 * hump(clamp(t / 240)) * reacts.fling; roll = 1.3 * q * q - 0.09 * hump(clamp((t - FALLS) / 170)); lift = 1.3; mood = 'ouch'; size = 1 - smooth(clamp((t - 620) / 260)); break; }
       case 'sprout': size = past(clamp(t / MOLETAIN.sprout)); throws = 1; break;
     }
     const hit = sinceHit < 0.4 && state !== 'dead' ? Math.exp(-sinceHit * 9) : 0;
@@ -117,7 +120,7 @@ export class MoletainFigure extends Beast {
     this.dug += (out - this.dug) * Math.min(1, seconds * (state === 'slap' ? 40 : 22));
     const up = this.dug, shown = clamp(up);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing; this.group.scale.setScalar(SIZE * Math.max(0.01, size));
-    this.all.position.y = 0; this.all.rotation.set(pitch * shown + (under ? pitch : 0), 0, roll + (under ? hit * Math.sin(sinceHit * 50) * 0.08 : 0));
+    this.all.position.y = state === 'dead' ? 0.5 * clamp(t / FALLS) ** 2 : 0; this.all.rotation.set(pitch * shown + (under ? pitch : 0), 0, roll + (under ? hit * Math.sin(sinceHit * 50) * 0.08 : 0));
     this.beast.visible = up > 0.12; this.beast.position.set(0, mix(-0.95, 0, Math.min(1.2, up)), mix(-0.35, 0, shown)); this.beast.scale.set(1 / Math.sqrt(squash), squash, 1);
     this.mount.position.set(0, mix(-DEEP, 0.36, up) * (squash > 1 ? 1 : squash), mix(0, -0.24, shown)); this.mount.rotation.x = mix(0, -0.16, shown);
     this.flag.rotation.y = Math.sin(time * 3.1) * 0.35; this.flag.scale.x = 1 + Math.sin(time * 5) * 0.08;

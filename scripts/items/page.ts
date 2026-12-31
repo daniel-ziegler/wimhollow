@@ -32,10 +32,10 @@ for (const item of CAN_BE_ROSE) MORE[`${item}-rose`] = () => { const { solid, gl
 const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
-function draw(item: ItemId, outlined: boolean): string {
+function draw(item: ItemId, outlined: boolean, /** Lying flat with its handle on the left, for the patchwork. */ flat = false): string {
   const { solid, glow: bright } = shapeOf(item), { turn = [0, 0, 0], from = 0.3 } = POSES[item] ?? POSES[item.split('-')[0] as ItemId] ?? {}, group = new THREE.Group(), scene = new THREE.Scene();
   for (const [shape, paint] of [[solid, fill], [bright, glow]] as const) if (shape) group.add(new THREE.Mesh(shape, outlined ? clear : paint), new THREE.Mesh(shape, outlined ? chalk : line));
-  group.rotation.set(turn[0], turn[1], turn[2], 'ZXY'); scene.add(group); group.updateMatrixWorld(true);
+  group.rotation.set(flat ? 0 : turn[0], flat ? 0.2 : turn[1], flat ? -Math.PI / 2 : turn[2], 'ZXY'); scene.add(group); group.updateMatrixWorld(true);
   camera.position.set(0, Math.sin(from), Math.cos(from)).multiplyScalar(10); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
   // As big as fits.
   const box = new THREE.Box3(), v = new THREE.Vector3();
@@ -45,6 +45,15 @@ function draw(item: ItemId, outlined: boolean): string {
   INK_VALUES.uLine.value = half * 2 / SIZE * (outlined ? 4 : 2.3);
   renderer.render(scene, camera);
   let from2: HTMLCanvasElement = renderer.domElement;
+  if (flat) {
+    // Only as high as it is, and 480 points long.
+    const all = document.createElement('canvas'), n = all.width = all.height = SIZE * BIG, g = all.getContext('2d')!; g.drawImage(from2, 0, 0);
+    const { data } = g.getImageData(0, 0, n, n); let left = n, right = 0, top = n, bottom = 0;
+    for (let i = 0; i < n * n; i++) if (data[i * 4 + 3]! > 8) { const px = i % n, py = Math.floor(i / n); left = Math.min(left, px); right = Math.max(right, px + 1); top = Math.min(top, py); bottom = Math.max(bottom, py + 1); }
+    const out = document.createElement('canvas'); out.width = 480; out.height = Math.round((bottom - top) / (right - left) * 480);
+    const to = out.getContext('2d')!; to.imageSmoothingQuality = 'high'; to.drawImage(all, left, top, right - left, bottom - top, 0, 0, out.width, out.height);
+    return out.toDataURL('image/webp', 0.9);
+  }
   for (let s = SIZE * BIG / 2; s >= SIZE; s /= 2) { const c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(from2, 0, 0, s, s); from2 = c; }
   return from2.toDataURL('image/webp', 0.9);
 }

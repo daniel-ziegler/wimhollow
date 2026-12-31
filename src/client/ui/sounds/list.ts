@@ -174,7 +174,7 @@ const SCENES: readonly (readonly [sound: SceneSound, name: string, says: string,
   ['cleared', 'A camp is beaten', 'As the last enemy falls. The chest has its own sound after that.', null],
   ['ice', 'The Frozen Five: a blow on the ice', 'Five of them open a block.', null],
   ['shatter', 'The Frozen Five: the ice bursts', 'One of the five comes out.', null],
-  ['tug', 'Pulling a plant: each tug', 'Four times for each plant.', null],
+  ['tug', 'Pulling a plant: the grab, and as it begins to give way', 'Twice for each plant.', null],
   ['out', 'Pulling a plant: it comes out', '', null],
   ['level', 'A new level', 'As your patchwork opens over the shrine.', null],
   ['sewn', 'The new pocket is sewn on', 'Half a second after that.', null],
@@ -186,7 +186,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_crossbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [
