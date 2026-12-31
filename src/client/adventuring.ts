@@ -54,8 +54,8 @@ export class Adventuring implements App {
   /** Over whatever E would use. */
   private readonly button = overButton(() => this.use(), () => {
     if (this.offer?.hold) { this.offer.hold(); return true; }
-    // Planting begins with the press, because it goes on while people hold it.
-    if (this.offer || this.target?.kind !== 'planter' || cropOf(this.target) !== null) return false;
+    // Planting and pulling begin with the press, because they go on while people hold it.
+    if (this.offer || !this.target || !(this.target.kind === 'planter' && cropOf(this.target) === null || pullsOf(this.game).takes(this.target))) return false;
     this.use(); return true;
   });
   private target: Thing | null = null;
@@ -231,7 +231,7 @@ export class Adventuring implements App {
   private fighting(now: number) { return now - this.fought < CALMS; }
 
   /** Everything that E, a click or a tap uses goes through here. */
-  private useThing(thing: Thing) { if (this.screens.every(([, screen]) => screen.uses?.(thing) ?? true)) this.links.send({ t: 'use', id: thing.id }); }
+  useThing(thing: Thing) { if (this.screens.every(([, screen]) => screen.uses?.(thing) ?? true)) this.links.send({ t: 'use', id: thing.id }); }
 
   private use() {
     const goal = this.target && gathers(this.target) ? this.target : this.offer || this.target ? null : this.pointed(false);
