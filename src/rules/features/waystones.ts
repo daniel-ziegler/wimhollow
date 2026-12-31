@@ -1,5 +1,5 @@
 // The waystones: they stand near each boss and in each area, and whoever falls there wakes up beside them (`wakesAt` in revive.ts). Where they are and what they cost is in rules/waystones.ts.
-// Someone knows one (`lit`) once they are near it or fight the boss beside it. Ondalo sells each of them, to each person for themselves, and then a click on it on the map takes them there.
+// Someone knows one (`lit`) once they are near it or fight the boss beside it. Ondalo sells each person those that they know, and then a click on it on the map takes them there.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
@@ -86,9 +86,9 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
 }
 function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   const mine = mineOf(adventure, player), { bought, lit } = mine;
-  if (canGo(mine, id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
+  if (canGo(mine, id) || !lit.has(id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
   if (!adventure.take(player, priceOf(id))) return;
-  bought.add(id); lit.add(id);
+  bought.add(id);
   save(adventure, player, id);
 }
 /** Someone gives them one, such as the old spirit its own: from then on they can go there, without paying. */

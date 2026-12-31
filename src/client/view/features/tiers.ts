@@ -184,6 +184,7 @@ function live(game: Game): Scene {
           fight.note({ t: power ? 'blast' : 'bolt', by, x: first![0], z: first![1], dir, n: power ? Math.round(power * 10) : hits ? path.length : 0 }); break;
         }
         case 'orb': {
+          if (news.flung) { bolts.leaves(news, null, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: 0 }); break; }
           if (!news.small) { leavesTip(by); fight.charging.delete(by); flashAt(backOfStaff(by, news.dir, x, z), 0.8 + 0.5 * news.power, news.element, now); fight.note({ t: 'shot', by, x, z, dir: news.dir, n: Math.round(news.power * 10) }); }
           bolts.leaves(news, news.small ? null : backOfStaff(by, news.dir, x, z), now); break;
         }

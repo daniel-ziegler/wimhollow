@@ -1,6 +1,6 @@
 // The order of the patches as somebody may want it, for the page where people try and change it (/?test=patches). Nothing here reaches the real game: that goes by patch-order.ts and features/patch-steps.ts.
 // Whoever approves an order there sends it, and then those two are changed by hand.
-import { isItemId, type ItemId } from './items';
+import { isItemId, isOnTrial, type ItemId } from './items';
 import { needsPendant, isPatch, KINDS, PIECES, roomOf, TAGS, type Tag } from './patchwork';
 import { PATCH_PARTS, PATCH_STEPS, stepOfPatch, type PatchStep, type StepId } from './patch-order';
 
@@ -39,7 +39,7 @@ export interface Plan { steps: PlanStep[]; /** Patches that nobody gets. */ asid
 
 const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level3', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
 /** Every patch in the game. */
-export const PATCHES: readonly ItemId[] = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
+export const PATCHES: readonly ItemId[] = (Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !isOnTrial(item));
 /** A patch that has no step yet is set aside, so that the page shows it all the same. */
 export const suggestion = (): Plan => ({ steps: (PATCH_STEPS as readonly (PatchStep & { id: StepId })[]).map(({ id, first, next = [], others }) => ({ id, trigger: OPENS[id], comes: 'choose', first: first.length, patches: [...first, ...next, ...others] })), aside: PATCHES.filter(p => !stepOfPatch(p)) });
 /** The one new idea of each step. */
@@ -124,7 +124,7 @@ export function standAt({ steps }: Plan, at: number): Stand {
 }
 
 const STARTS = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.starts), DOES = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.does);
-const ELEMENT_PATCHES = (Object.keys(PIECES) as ItemId[]).filter(item => item.endsWith('_patch') && isPatch(item) && !PIECES[item]!.chain);
+const ELEMENT_PATCHES = (Object.keys(PIECES) as ItemId[]).filter(item => item.endsWith('_patch') && isPatch(item) && !isOnTrial(item) && !PIECES[item]!.chain);
 /** What a boss or a rock brings comes with these. */
 const PARTS_AT: { readonly [P in ItemId]?: { level: number; from: string } } = { ember: { level: 5, from: 'the Wartlock' }, storm_pearl: { level: 8, from: 'the Bellwether' }, dawnsilver: { level: 5, from: 'the silver rocks' } };
 

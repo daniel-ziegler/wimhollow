@@ -45,6 +45,9 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   run(500); expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach'] });
   // Behind the mist until that is gone.
   ask({ buy: 'storm' }); ask({ buy: 'constructor' }); expect(adventure.bag(you).glow_gem).toBe(before);
+  // Only once they have been there.
+  ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before);
+  const beside = { x: you.x, z: you.z }; adventure.moveTo(you, stone('hollow').x + 2, stone('hollow').z); run(600); adventure.moveTo(you, beside.x, beside.z); run(600);
   ask({ buy: 'hollow' }); ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before - 3);
   ask({ go: 'hollow' }); expect(near('hollow')).toBe(false); run(1500); expect(near('hollow')).toBe(true);
   run(4000);

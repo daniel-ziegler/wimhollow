@@ -5,7 +5,7 @@ import { isFood } from '../../rules/food';
 import { itemInfo, WEAR, type ItemId } from '../../rules/items';
 import { FITS, isTrinket } from '../../rules/planters';
 import { RARITY_WORDS, rarityOf } from '../../rules/rare';
-import { KINDS, pieceOf, roomOf } from '../../rules/patchwork';
+import { KINDS, elementOf, pieceOf, roomOf } from '../../rules/patchwork';
 import { KIND_NAMES } from './kind-text';
 
 /** Only for what doesn't show it in the rules. */
@@ -16,7 +16,7 @@ const CLASSES: { readonly [I in ItemId]?: string } = {
 export function classOf(item: ItemId): string {
   const rarity = rarityOf(item), piece = pieceOf(item), { group, wear } = itemInfo(item);
   if (piece && (!piece.free || piece.joins || piece.conducts)) {
-    const { turns, health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = turns ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : chain.does === 'casts' ? 'Spell' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
+    const { health, chain, charm, sewn, braids, rooms } = piece, kind = KINDS[item], what = elementOf(item) ? 'Element' : health ? 'Heart' : chain ? chain.starts ? 'Chain starter' : chain.does === 'casts' ? 'Spell' : 'Chain' : !charm || braids || rooms ? 'Connector' : sewn && 'change' in sewn && !kind ? 'Area' : kind ? null : 'Charm', pockets = roomOf(item);
     return [...(kind ? [KIND_NAMES[kind]] : []), ...(what ? [what] : []), pockets ? `${pockets} ${pockets === 1 ? 'pocket' : 'pockets'}` : 'no pocket'].join(' · ');
   }
   return wear ? WEAR[wear] : CLASSES[item] ?? (cropFrom(item) ? 'Seed' : isExquisite(item) || isDelicious(item) || isShining(item) || isDishId(item) || item === 'fine_star_salad' ? 'Dish' : isFood(item) ? 'Food' : group === 'tools' ? 'Tool' : rarity ? `${RARITY_WORDS[rarity]} material` : 'Material');
