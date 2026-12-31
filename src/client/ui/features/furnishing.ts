@@ -4,6 +4,7 @@ import { besideWalls, costOf, FURNITURE_FLOOR, hangs, heightOf, hungOn, into, is
 import { closedOn, FURNISH_REACH, type FurnishingNews } from '../../../rules/features/furnishing';
 import { holds, itemInfo, listItems } from '../../../rules/items';
 import type { Thing } from '../../../rules/things';
+import { TRAY } from '../../building';
 import { fightOf } from '../../fight';
 import { furnishing as mine } from '../../furnishing';
 import { hands } from '../../hands';
@@ -12,6 +13,7 @@ import { drawnIn } from '../drawn';
 import { packUrl, pieceUrl } from '../furniture-pictures';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
+import { startTray } from './tray';
 import './furnishing.css';
 
 interface Spot { x: number; z: number }
@@ -114,12 +116,17 @@ export const furnishing: StartScreen = app => {
     if (mine.why) { says.classList.remove('no'); void says.offsetWidth; says.classList.add('no'); return; }
     const { piece, x, z, way, on } = at;
     if (held.from) { wait([held.from, ...kidsOf(held.from).map(t => t.id)]); app.ask('furnishing', { move: held.from, x, z, way, on }); } else app.ask('furnishing', { put: piece, x, z, way, on });
-    mine.held = mine.at = null; draw();
+    // With the tray the next one like it is in hand at once, as with walls.
+    const again = TRAY && !held.from;
+    mine.held = mine.at = null;
+    if (again && canMake(piece)) mine.held = { piece, way: held.way, from: 0 };
+    draw();
   }
-  function putAway() {
-    const id = mine.held ? mine.held.from : mouse ? pieceAt(mouse)?.id : 0;
+  function putAway(only?: number) {
+    const id = only ?? (mine.held ? mine.held.from : mouse ? pieceAt(mouse)?.id : 0);
     if (id) { wait([id, ...kidsOf(id).map(t => t.id)]); app.ask('furnishing', { away: id }); }
-    mine.held = mine.at = mine.over = null; draw();
+    if (only === undefined) mine.held = mine.at = null;
+    mine.over = null; draw();
   }
   function begin() {
     if (!mine.has.packs.length || busy()) return;
@@ -127,9 +134,12 @@ export const furnishing: StartScreen = app => {
     app.dropTool(); app.aim(null); mine.empties(); app.hold(null);
     mine.out = true; document.body.classList.add('furnishing'); box.hidden = false; open.setAttribute('aria-pressed', 'true'); looked = -Infinity; draw();
   }
-  function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); box.hidden = true; says.hidden = true; said = ''; app.pin(says, null); open.setAttribute('aria-pressed', 'false'); }
+  function end() { if (mine.out) drop(); mine.out = false; mine.over = null; document.body.classList.remove('furnishing'); box.hidden = true; says.hidden = true; said = ''; app.pin(says, null); open.setAttribute('aria-pressed', 'false'); mine.shown(); }
 
+  mine.hands = { start: begin, stop: end, take, canMake, drop, turn: turnOn, set, putAway, pieceAt };
+  const tray = TRAY ? startTray(app) : null;
   function draw() {
+    mine.shown();
     open.hidden = mine.has.packs.length === 0;
     if (!mine.out) return;
     const { bag } = game, owned = mine.has.packs.includes(tab), { held } = mine, key = (name: string) => (hands.touch ? '' : `<kbd>${name}</kbd>`);
@@ -172,6 +182,7 @@ export const furnishing: StartScreen = app => {
     },
     news(news) { const told = news as FurnishingNews; if ('packs' in told) { mine.has = told; draw(); mine.heard(); } },
     key(code) {
+      if (tray?.key(code)) return true;
       if (code === 'KeyG') { if (mine.out) end(); else begin(); return mine.has.packs.length > 0; }
       if (!mine.out) return false;
       if (code === 'Escape') { if (mine.held) drop(); else end(); return true; }
@@ -180,7 +191,7 @@ export const furnishing: StartScreen = app => {
       if (code === 'KeyX') { putAway(); return true; }
       return false;
     },
-    turn(way) { if (!mine.out) return false; turnOn(way); return true; },
+    turn(way) { if (tray?.turn()) return true; if (!mine.out) return false; turnOn(way); return true; },
     tap(x, z) {
       if (!mine.out) return false;
       const point = touched;
@@ -192,6 +203,7 @@ export const furnishing: StartScreen = app => {
       return thing !== null;
     },
     frame(now) {
+      tray?.frame();
       if (!mine.out) return;
       if (busy() || app.held) { end(); return; }
       if (now - looked > LOOKS_MS) { looked = now; closed = closedOn(game.land); }
