@@ -222,7 +222,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
       const first = ENTRIES.find(isFirst) ?? ENTRIES.find(e => stands(e) === 'todo') ?? ENTRIES[0]!; entry = first; comment.value = store.draft(first.key); leave.disabled = !comment.value; draw(); note('Press Space or “In the fight” to hear it.');
       setTimeout(() => { app.ask('testing', { feel: first.scene!.feel, bare: [] }); app.ask('testing', { meet: first.scene!.meet }); }, 300);
       // For checks from outside.
-      Object.assign(window, { soundLab: { game: () => app.game, entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
+      Object.assign(window, { soundLab: { takesOf, game: () => app.game, entries: ENTRIES, go: (key: string) => { const e = ENTRIES.find(one => one.key === key); if (e) go(e, false); }, shape: (key: string) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, tuneOf(key)); }, shapeOf: (key: string, change: Partial<Tune>) => { const e = ENTRIES.find(one => one.key === key)!; return shape(e, { ...PLAIN, ...change }); }, desk, trying, hear, stage, store, plain: PLAIN } });
     },
     frame(at) {
       stage.frame(at); const s = sounds(); if (!s) return;

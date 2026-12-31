@@ -16,6 +16,7 @@ import { SOUND_LAB } from '../../address';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
+import { newSounds } from '../../makings/new-sounds';
 import { keyOf, NEW, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
 import { takesOf, type Tools } from '../../makings/sound-takes';
 import type { Element } from '../../pack/look';
@@ -66,6 +67,8 @@ export class FightSounds {
   }
   /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
   private readonly struck = new Map<number, number>();
+  /** When the last blows fell, whoever dealt them. */
+  private blows: number[] = [];
   private woven: Woven | null = null;
   private weaver: Promise<Woven> | null = null;
   /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
@@ -105,10 +108,12 @@ export class FightSounds {
     const made: readonly Element[] = alone ? alone.element ? [alone.element] : [] : (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
     const again = alone ? !!alone.next : h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
     if (h.t !== 'swing' && !alone) this.struck.set(who, t);
+    // With the new sounds, blows that fall together make room for each other, so that a crowd doesn't turn into one dull rumble. Your own stay as they are.
+    if (newSounds.on && !alone && h.t !== 'swing') { this.blows = this.blows.filter(b => t - b < 0.12); if (who !== game.you) near /= Math.sqrt(1 + 0.6 * this.blows.length); this.blows.push(t); }
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
     // Each further element adds only its own layer.
     // The recorded blow of a sword stands for everything but what the element adds.
-    const recorded = !SOUND_LAB && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
+    const recorded = !SOUND_LAB && !newSounds.on && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
     const all = parts(of), rest = recorded ? [] : all.filter(p => p.layer !== 'element');
     this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${nth}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${nth}`, rest.filter(p => !p.foe), at, near, pace);
     if (h.t !== 'swing') this.weaveAs(`body.${h.kind}`, rest.filter(p => p.foe), at, near, pace);
@@ -164,7 +169,7 @@ export class FightSounds {
     const key = keyOf(h), tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
     // More than the usual difference is for all of it, also for what always sounds the same by itself.
     const more = Math.max(0, tune.vary - 1), other = 1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
-    if (!SOUND_LAB && NEW.has(key)) return;
+    if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
     if (this.only && !this.only.has(key)) return;
     const loud = close * tune.loud * louder, out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
