@@ -67,7 +67,7 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'drill', x: 594, z: 567, horn: [-7.6, -29], joins: [[615.2, 595.6]], ring: 'rocks' },
   { id: 'band', x: -44, z: -38, horn: [4.6, -15], joins: [[-33.4, -29]], asIs: true },
   { id: 'flock', x: -294, z: 4, horn: [17.4, -14], joins: [[-272, 6]], asIs: true },
-  { id: 'pass', x: -98, z: -126, horn: [-26, -5], joins: [[-116, -107]], asIs: true },
+  { id: 'pass', x: -98, z: -126, horn: [-22.5, -3.4], joins: [[-116, -107]], asIs: true },
   { id: 'quarry', x: 52, z: -284, horn: [-20, -8], joins: [[40.5, -267]], asIs: true },
 ];
 /** In front of the puzzles that teach weapons. */
