@@ -164,7 +164,7 @@ export const LANDS = {
   'divided-8': () => dividedWhole(),
   /** The same with a field nearly twice as large on the start plateau, everything west of it further off, and a third bridge out of the start. See wider-field.ts. */
   'divided-9': () => withWiderField(dividedWhole()),
-  /** The same with eleven enemy camps on land of their own, see camps-land.ts. Another name, because only new worlds get it: the camps lie where people may have built (`goesOn` in server/move-land.ts). 'camped-1' was the same on 'divided-7', and only ever to try in the lab. */
+  /** The same with fifteen enemy camps on land of their own, see camps-land.ts. Another name, because only new worlds get it: the camps lie where people may have built (`goesOn` in server/move-land.ts). 'camped-1' was the same on 'divided-7', and only ever to try in the lab. */
   'camped-2': () => withCamps(withWiderField(dividedWhole())),
   /** A small meadow for testing one thing at a time, see docs/guide/test-links.md. */
   'meadow-1': meadow,

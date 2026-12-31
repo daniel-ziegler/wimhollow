@@ -7,10 +7,12 @@ import { wand } from '../../building';
 import type { Game } from '../../game';
 import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
+import { pairsOf } from '../../../rules/double-doors';
 import { isGable, Roofs, roofWord, turnsWith } from '../../../rules/roofs';
 import { styleOf, type Style } from '../../../rules/house';
 import { baseOf } from '../decks';
-import { cutFloor, deckShape, doorBeam, doorShape, floorShape, postShape, roofShape, stairsShape, turnedFloor, wallShape } from '../house';
+import { storyOf } from '../../../rules/flights';
+import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape } from '../house';
 import { roofsAway } from '../things';
 import { groundAt, yours } from '../mountain/ground';
 import { logLantern, pillar, stoneWall, yardGate } from '../yard';
@@ -41,6 +43,8 @@ const postAt = (look: string): readonly [number, number] | null => {
 // ---- shapes ----
 /** How long a door is, straight and turned by 45 degrees. */
 const doorLong = (form: Form) => (form ? Math.SQRT2 : 1);
+/** At which end the other half of a double door is, from its look. */
+const halfOf = (word: string): Half => (word.endsWith('R') ? 1 : word.endsWith('L') ? -1 : 0);
 /** Turns something along x into the way of a diagonal wall. */
 const slanted = (shape: THREE.BufferGeometry, form: Form) => (form ? put(shape, [0, 0, 0], [0, QUARTER / 2, 0]) : shape);
 /** A look is a word and the style that it is in. low: it shows only its very bottom (view/low.ts). */
@@ -53,15 +57,16 @@ const shapes = {
   },
   // Its looks at slanting and curved walls have the names of rules/floor-parts.ts.
   floor: {
-    look: s => `${s.up === true ? `deck${formOf(s)}` : ''}~${styleOf(s)}`,
-    draw: look => { const { word, style } = read(look); return { solid: word.startsWith('turned') ? turnedFloor(style, word.slice(6)) : word.startsWith('deck') ? deckShape(style, word === 'deck1') : word ? cutFloor(style, word) : floorShape(style) }; },
+    look: s => `${Number(s.story) ? `slab${formOf(s)}` : s.up === true ? `deck${formOf(s)}` : ''}~${styleOf(s)}`,
+    draw: look => { const { word, style } = read(look); return { solid: word.startsWith('turned') ? turnedFloor(style, word.slice(6)) : word.startsWith('slab') ? slabShape(style, word === 'slab1') : word.startsWith('deck') ? deckShape(style, word === 'deck1') : word ? cutFloor(style, word) : floorShape(style) }; },
   },
-  stairs: { look: s => `${formOf(s)}~${styleOf(s)}`, draw: look => { const { word, style } = read(look); return { solid: stairsShape(style, word === '1') }; } },
+  stairs: { opens: true, look: s => `${s.tall === true ? 'tall' : 'step'}${formOf(s)}~${styleOf(s)}`, draw: look => { const { word, style } = read(look); return { solid: (word.startsWith('tall') ? flightShape : stairsShape)(style, word.endsWith('1')) }; } },
   // view/things.ts gives it its looks, because they follow from the whole roof.
   roof: { opens: true, draw: look => { const { word, style } = read(look); return { solid: roofShape(style, word) }; } },
+  // view/things.ts puts L or R behind it for a double door.
   door: {
-    look: s => `${s.open ? 'open' : 'shut'}${formOf(s) || ''}~${styleOf(s)}`, opens: true, also: t => [{ look: `beam${formOf(t.state) || ''}~${styleOf(t.state)}` }],
-    draw: look => { const { word, style, low } = read(look), form = (Number(word.slice(4)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(style, long) : doorShape(style, word.startsWith('open'), long, low), form) }; },
+    look: s => `${s.open ? 'open' : 'shut'}${formOf(s)}~${styleOf(s)}`, opens: true, also: t => [{ look: `beam${formOf(t.state)}~${styleOf(t.state)}` }],
+    draw: look => { const { word, style, low } = read(look), form = (Number(word.slice(4, 5)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(style, long, halfOf(word)) : doorShape(style, word.startsWith('open'), long, low, halfOf(word)), form) }; },
   },
   // Low enough to look over, so it never opens around anyone.
   stone_wall: {
@@ -85,13 +90,13 @@ function live(game: Game): Scene {
   const veiled = inkGhost(COLORS.teals[3], {}), behind = new THREE.Mesh(ghost.geometry, veiled);
   ghost.renderOrder = 3; behind.renderOrder = 2; ghost.add(behind); ghost.visible = tile.visible = false;
   const sparks = new Batch(part(put(new THREE.OctahedronGeometry(0.075), [0, 0, 0], [0, 0, 0], [0.8, 1.4, 0.8]), COLORS.gem), true);
-  let bursts: { x: number; z: number; gone: boolean; began: number }[] = [], drawn = 0;
+  let bursts: { x: number; z: number; gone: boolean; story: number; began: number }[] = [], drawn = 0;
   group.add(ghost, tile, sparks.group);
 
   /** What the ghost would meet, by the same rules as the walls themselves. */
   const besides = (ghost: Thing, but?: Thing): Beside => end => {
     const { x, z } = endsOf(ghost)[end], there = new Set<Thing>();
-    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t.id !== ghost.id) there.add(t);
+    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) for (const t of game.land.on(storyOf(ghost)).thingsOn(x + dx, z + dz)) if (thingInfo(t.kind).grid === 'edge' && t !== but && t.id !== ghost.id) there.add(t);
     return [ghost, ...there].flatMap(t => { const ways = waysOf(t); return endsOf(t).flatMap((at, i) => (at.x === x && at.z === z ? [{ id: t.id, kind: t.kind, way: ways[i]! }] : [])); });
   };
   /** The word of a roof tile among the others, which turn along with it. */
@@ -114,21 +119,22 @@ function live(game: Game): Scene {
   return {
     group,
     welcome() { bursts = []; },
-    news(news) { const { x, z, gone } = news as { x: number; z: number; gone: boolean }; bursts.push({ x, z, gone, began: performance.now() }); },
+    news(news) { const { x, z, gone, story = 0 } = news as { x: number; z: number; gone: boolean; story?: number }; bursts.push({ x, z, gone, story, began: performance.now() }); },
     frame(now) {
       showFaint();
       const { aim } = wand;
       ghost.visible = aim !== null && !('done' in aim && aim.done);
-      tile.visible = ghost.visible && ['floor', 'stairs'].includes((aim && 'take' in aim ? aim.take.kind : aim?.build) ?? '');
+      tile.visible = ghost.visible && aim !== null && ('take' in aim ? aim.take.kind : aim.build) === 'floor';
       if (aim) {
         const taking = 'take' in aim, kind = taking ? aim.take.kind : aim.build, { x, z } = taking ? aim.take : aim.plan;
-        const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0, ...aim.finish }, form = formOf(state), style = styleOf(state);
+        const state: ThingState = taking ? aim.take.state : { turn: aim.plan.turn ?? 0, form: aim.plan.form ?? 0, ...aim.finish, ...(kind === 'stairs' && { tall: true }), story: aim.story }, form = formOf(state), style = styleOf(state);
         const posts = kind === 'wall' ? postsOf(taking ? aim.take : { id: -1, kind, x, z, state }, besides(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead)).map(p => p.look) : [];
         const word = kind === 'roof' ? roofWithin(taking ? aim.take : { id: -1, kind, x, z, state }, taking ? undefined : aim.plan.instead) : '';
-        behind.geometry = ghost.geometry = shapeOf(`${kind}/${form}/${posts.join()}/${state.open ?? ''}/${style}/${state.pane ?? ''}/${state.up ?? ''}/${word}`, () => (kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
+        const own = kind === 'door' ? pairsOf([...game.land.ofKind('door')].filter(t => taking || t !== aim.plan.instead).concat(taking ? [] : [{ id: Infinity, kind, x, z, state }])).get(taking ? aim.take.id : Infinity) : undefined, half: Half = own ? (own.end ? 1 : -1) : 0;
+        behind.geometry = ghost.geometry = shapeOf(`${kind}${half}/${form}/${posts.join()}/${state.open ?? ''}/${style}/${state.pane ?? ''}/${state.up ?? ''}/${state.tall ?? ''}${storyOf({ state }) > 0}/${word}`, () => (kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
           : kind === 'wall' ? join([wallShape(style, form, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })])
-          : kind === 'door' ? slanted(join([doorShape(style, state.open === true, doorLong(form)), doorBeam(style, doorLong(form))]), form)
-          : kind === 'roof' ? roofShape(style, word) : kind === 'stairs' ? stairsShape(style, form > 0) : state.up === true ? deckShape(style, form > 0) : form ? turnedFloor(style) : floorShape(style)));
+          : kind === 'door' ? slanted(join([doorShape(style, state.open === true, doorLong(form), false, half), doorBeam(style, doorLong(form), half)]), form)
+          : kind === 'roof' ? roofShape(style, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : storyOf({ state }) ? slabShape(style, form > 0) : state.up === true ? deckShape(style, form > 0) : form ? turnedFloor(style) : floorShape(style)));
         const base = groundAt(x, z) + baseOf({ kind, x, z, state }) - yours.lift;
         ghost.position.set(x, base + 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);
@@ -140,8 +146,8 @@ function live(game: Game): Scene {
       // Gem sparks fly up and out from a new piece, and gather where one was taken away.
       bursts = bursts.filter(b => now - b.began < SPARK_MS);
       if (!bursts.length && !drawn) return;
-      const places = bursts.flatMap(({ x, z, gone, began }) => Array.from({ length: SPARKS }, (_, i) => {
-        const t = Math.max(0, (now - began) / SPARK_MS), a = i * 2.4 + x * 3, out = 0.4 + 0.45 * (gone ? 1 - t : t), up = 0.15 + (i % 3) * 0.35 + (gone ? 0.9 * (1 - t) : 1.1 * t * (1.4 - t * 0.7));
+      const places = bursts.flatMap(({ x, z, gone, story, began }) => Array.from({ length: SPARKS }, (_, i) => {
+        const t = Math.max(0, (now - began) / SPARK_MS), a = i * 2.4 + x * 3, out = 0.4 + 0.45 * (gone ? 1 - t : t), up = groundAt(x, z) + baseOf({ kind: 'floor', x, z, state: { story } }) - yours.lift + 0.15 + (i % 3) * 0.35 + (gone ? 0.9 * (1 - t) : 1.1 * t * (1.4 - t * 0.7));
         return new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a) * out, up, z + Math.sin(a) * out), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a + t * 4), new THREE.Vector3().setScalar(Math.max(0.01, Math.sin(Math.PI * Math.min(1, t * 1.1 + 0.08)) * (0.8 + (i % 3) * 0.25))));
       }));
       sparks.place(places); drawn = places.length;

@@ -9,7 +9,7 @@ import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
-import { holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { grownBag, growsIn, holds, isRecipeId, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -122,6 +122,8 @@ export class Adventure {
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
   /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
   goneOf(player: Player): Readonly<Partial<Record<GoneId, number>>> { return this.gone.get(this.key(player)) ?? {}; }
+  /** How many times as many gathered things fit in one of someone's stacks. It isn't saved, so knacks.ts says it each time they arrive. */
+  grow(player: Player, grows: number) { if (growsIn(this.bag(player)) !== grows) this.bags.set(this.key(player), grownBag(this.bag(player), grows)); }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
     const fits: Items = {}, rest: Items = {};
@@ -326,6 +328,7 @@ export class Adventure {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));

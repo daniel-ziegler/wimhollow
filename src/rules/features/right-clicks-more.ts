@@ -1,13 +1,13 @@
 // The right clicks of the other six weapons that had none, beside those in right-clicks.ts. Only the switch of the newer kind of gear lets anyone reach them (SPIRIT in rules/spirit.ts).
 // The Wooden Sword leaps ahead with a stab. The Silver Sword sends out an arc of wind. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff blows everyone away and puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
-// Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through zap() and STRUCK.
+// Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through wield() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
-import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, zap, type Blow, type Foe, type WeaponName } from './combat';
+import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, wield, type Blow, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -57,7 +57,7 @@ function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x:
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
     const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
-    zap(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
+    wield(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   });
   if (swings) for (const heard of SWUNG) heard(adventure, { player, damage, dir: player.facing, move: lastOf(weapon) });
@@ -101,7 +101,7 @@ function flyOn(adventure: Adventure, arc: Arc) {
     // The first counts as the end of a combo.
     const move = met.size ? 0 : lastOf('moonsliver');
     met.add(who);
-    zap(adventure, by, who, dir, { damage, stagger: WEAPONS.moonsliver.special.stagger, push: WEAPONS.moonsliver.special.push });
+    wield(adventure, by, who, dir, { damage, stagger: WEAPONS.moonsliver.special.stagger, push: WEAPONS.moonsliver.special.push });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move });
   }
 }

@@ -33,8 +33,8 @@ export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on &&
 export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
 /** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
 export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
-/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
-export interface Dashing { charges: number; recharge: number; pace?: number }
+/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. runs: with a Simmering Pot they run instead of dashing, so much faster than they walk (RUN in config.ts). */
+export interface Dashing { charges: number; recharge: number; pace?: number; runs?: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */
@@ -123,6 +123,20 @@ export const listItems = (items: Items) => (Object.entries(items) as [ItemId, nu
 /** Whether a bag holds at least all of these. */
 export const holds = (bag: Items, wanted: Items) => listItems(wanted).every(([id, count]) => (bag[id] ?? 0) >= count);
 
+/** What people pick, chop or mine, for whatever counts only that, such as bigger stacks for gatherers. What enemies drop and what people make isn't in it. Whatever new grows, falls out of a tree or breaks out of a rock belongs here too. */
+const GATHERED: ReadonlySet<ItemId> = new Set<ItemId>([
+  'branch', 'birch_wood', 'oak_wood', 'redwood', 'bark_curl', 'owl_feather', 'blue_egg', 'golden_leaf', 'clover', 'glow_mushroom', 'golden_acorn', 'silver_acorn', 'red_resin', 'ember_feather', 'glowing_heartwood',
+  'golden_wood', 'moon_wood', 'ember_wood',
+  'stone', 'amber', 'dawnsilver', 'rose_quartz', 'nightglass', 'star_iron', 'black_opal', 'blue_amber', 'sunstone', 'moonstone', 'star_sapphire',
+  'glow_gem', 'glowcap', 'reed', 'moon_moss', 'edelweiss', 'starlit_fruit',
+  'dewberry', 'bellsquash', 'moonmorel', 'cloudberry', 'starberry', 'elderberry', 'acorn_squash', 'unicorn_carrot', 'bilberry', 'buckwheat', 'heartbeet',
+]);
+export const isGathered = (id: ItemId) => GATHERED.has(id);
+/** How many times as many gathered things fit in one stack, on the bag of whoever carries it (stacksFrom in professions.ts). It is no item, so nothing that lists, saves or sends items sees it, and a copy with { ...bag } keeps it. */
+const GROWS = Symbol('grows');
+type Grown = Readonly<Items> & { readonly [GROWS]?: number };
+export const grownBag = (bag: Readonly<Items>, grows: number): Items => ({ ...bag, [GROWS]: grows }) as Items;
+export const growsIn = (bag: Readonly<Items>): number => (bag as Grown)[GROWS] ?? 1;
 /** A bag has this many spaces, each for one stack of a small find (takesSpace). Equipment, tools, keys and seeds take none, and neither does a stack in a slot of the bar: that lies there. */
 export const SPACES = 12, STACK = 30;
 /** How many more there are with each Deeper Backpack, how many of those count, and how many spaces a bag has in all. */
@@ -130,22 +144,22 @@ export const DEEPER = 9, BACKPACKS = 3;
 export const spacesIn = (bag: Readonly<Items>) => SPACES + DEEPER * Math.min(BACKPACKS, bag.deeper_backpack ?? 0);
 /** Tobias wanted more of these in a stack. Louise asked for bigger stacks of everything: they were 10 and 20. What fills a bag, so that people want a chest, is how many kinds there are. */
 const LARGER: Items = { branch: 60, stone: 60 };
-/** How many of an item make a full stack. What takes no space is always one stack. */
-export const stackOf = (item: ItemId) => (takesSpace(item) ? LARGER[item] ?? STACK : Infinity);
-export const stacksOf = (item: ItemId, count: number) => (count <= 0 ? 0 : takesSpace(item) ? Math.ceil(count / stackOf(item)) : 1);
+/** How many of an item make a full stack. What takes no space is always one stack. inside: the bag it lies in, whose owner may have larger stacks. Without one it is the usual size, as in a chest. */
+export const stackOf = (item: ItemId, inside?: Readonly<Items>) => (takesSpace(item) ? Math.round((LARGER[item] ?? STACK) * (isGathered(item) ? (inside as Grown | undefined)?.[GROWS] ?? 1 : 1)) : Infinity);
+export const stacksOf = (item: ItemId, count: number, inside?: Readonly<Items>) => (count <= 0 ? 0 : takesSpace(item) ? Math.ceil(count / stackOf(item, inside)) : 1);
 type InBar = readonly (ItemId | null)[];
 const slotted = (bar: InBar, item: ItemId) => bar.filter(other => other === item).length;
 /** How many spaces are taken. It can be more than there are, in bags from before there was a limit. */
-export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? Math.max(0, stacksOf(id, count) - slotted(bar, id)) : 0), 0);
+export const spacesUsed = (bag: Items, bar: InBar) => listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? Math.max(0, stacksOf(id, count, bag) - slotted(bar, id)) : 0), 0);
 /** A slot of the bar that something new can have: an empty one, or else one whose stack ran out. -1 for none. */
-export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0)); };
+export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0, bag)); };
 /** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
 export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!takesSpace(item)) return Infinity;
-  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count) : 0), 0);
+  const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count, bag) : 0), 0), size = stackOf(item, bag);
   // Tools and the like in the bar leave no room there.
   const slots = bar.filter(other => !other || !bag[other] || takesSpace(other)).length;
-  return (has ? stacksOf(item, has) * stackOf(item) - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * stackOf(item);
+  return (has ? stacksOf(item, has, bag) * size - has : 0) + Math.max(!has && freeSlot(bag, bar) >= 0 ? 1 : 0, spacesIn(bag) + slots - stacks) * size;
 }
 
 export interface Recipe { makes: ItemId; needs: Items; /** How many it makes, if that isn't one. */ gives?: number; /** What someone also has to have with them, and keeps: any axe. */ tool?: 'axe' }

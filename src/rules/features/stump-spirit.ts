@@ -6,15 +6,31 @@ import { cookStage } from './cook-stage';
 import { isDown } from './combat';
 import type { Feature } from './feature';
 import { far } from '../numbers';
-import { hasSpirit, SPIRIT_AT } from '../stump-spirit';
+import type { Adventure } from '../adventure';
+import { hasSpirit, LEAVES_AT, SPIRIT_AT } from '../stump-spirit';
 import { isAtSpirit, setSpiritStage, spiritStage, type SpiritStage } from './stump-spirit-stage';
 
 /** now: it has just come to that. */
 export interface SpiritNews { stage: SpiritStage | null; now?: true }
 
+/** Keeps the leaves where they lead from the cook to the spirit, also in a world from when they led somewhere else. */
+function layLeaves(adventure: Adventure, spots: typeof LEAVES_AT) {
+  const there = [...adventure.thingsOf('leaf_patch')], isOne = (x: number, z: number) => (t: { x: number; z: number }) => far(t, { x, z }) < 0.1;
+  for (const old of there) if (!spots.some(([x, z]) => isOne(x, z)(old))) adventure.remove(old);
+  spots.forEach(([x, z], i) => {
+    if (there.some(isOne(x, z))) return;
+    // Tall grass and flowers would hide them.
+    adventure.clearGround(x, z);
+    adventure.add('leaf_patch', x, z, { shape: i % 3, turn: i * 3 % 4 });
+  });
+}
 export const stumpSpirit: Feature = {
   gear: true,
-  open(adventure) { stand(adventure, 'stump_spirit', hasSpirit(adventure.land.map) ? SPIRIT_AT : null); },
+  open(adventure) {
+    const is = hasSpirit(adventure.land.map);
+    stand(adventure, 'stump_spirit', is ? SPIRIT_AT : null);
+    layLeaves(adventure, is ? LEAVES_AT : []);
+  },
   joined(adventure, player) { if (hasSpirit(adventure.land.map)) adventure.news('stumpSpirit', { stage: spiritStage(adventure, player) } satisfies SpiritNews, player); },
   /** { favor }: beside the cook, who hands over the soup. { gives }: beside the stump, to the spirit. */
   ask(adventure, player, { favor, gives }) {

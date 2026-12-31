@@ -6,7 +6,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
+import { enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
@@ -51,7 +51,7 @@ export const greatsword: Feature = {
         const first = !hit.size;
         hit.add(who);
         stun(adventure, who, RIFT.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
-        zap(adventure, by, who, dir, { damage, stagger: WEAPONS.greatsword.special.stagger, push: 0, still: true });
+        wield(adventure, by, who, dir, { damage, stagger: WEAPONS.greatsword.special.stagger, push: 0, still: true });
         for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: first ? WEAPONS.greatsword.moves.length - 1 : 0 });
       }
       line.at = to;

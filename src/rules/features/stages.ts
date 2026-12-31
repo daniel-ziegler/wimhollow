@@ -128,7 +128,7 @@ export const STAGES: readonly Stage[] = [
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 8, branch: 20, stone: 20, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
-  { id: 'stump-spirit', name: 'The old spirit on the stump', about: 'Wake it, give it the cook’s soup and see what it sells', at: () => ({ x: SPIRIT_AT.x + 4.4, z: SPIRIT_AT.z + 4.4 }), cooks: true, level: 4, xp: 50,
+  { id: 'stump-spirit', name: 'Burlwick on the stump', about: 'Wake it, give it the cook’s soup and see what it sells', at: () => ({ x: SPIRIT_AT.x + 4.4, z: SPIRIT_AT.z + 4.4 }), cooks: true, level: 4, xp: 50,
     // Enough for the spirit deer and a map.
     bag: { reed: 9, glow_gem: 30, amber: 16, glowcap: 20, pale_silk: 4, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
@@ -150,6 +150,10 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-lair', name: 'The Old Mother’s Rock', about: 'One old beast on her rock, and those who keep her company', camp: 'lair', at: atCampOf('lair') },
   { id: 'camp-watch', name: 'The Sleeping Watch', about: 'An imp village on a cliff, and most of it sleeps', camp: 'watch', at: atCampOf('watch') },
   { id: 'camp-den', name: 'The Bramble Den', about: 'A family of thistle cubs between the rocks', camp: 'den', at: atCampOf('den') },
+  { id: 'camp-beds', name: 'The Watered Garden', about: 'Flowers that grow back until the one with the water is gone. For two to four', camp: 'beds', at: atCampOf('beds') },
+  { id: 'camp-shields', name: 'The Shield Wall', about: 'One holds the shields in front, the others go around. For three or four', camp: 'shields', at: atCampOf('shields') },
+  { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
+  { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
 
   {

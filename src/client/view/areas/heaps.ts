@@ -1,28 +1,17 @@
 // The earth that the roots of the giant trunks push up, as soil.ts has it for the oaks. The trunks are painted pictures that know how near every point is, so their roots really dive into it.
 import * as THREE from 'three';
 import { GRANDS } from '../../../rules/areas-map';
-import { bigKey, rootsOf } from '../../../rules/big-trunks';
-import { seeded, type Scenery, type WorldMap } from '../../../rules/map';
+import { bigKey, footOf, rootsOf } from '../../../rules/big-trunks';
+import { type Scenery, type WorldMap } from '../../../rules/map';
 
 const { smoothstep: smooth } = THREE.MathUtils;
 /** Which shape each trunk was painted from, how large and how far turned (`giants` in scripts/areas/paint/areas.ts). */
 const PAINTED: Readonly<Record<string, readonly [size: number, look: number, turn: number]>> = { trunk1: [5, 0, 0.2], trunk2: [5.4, 5, 0.4], trunk3: [5.2, 3, 0.5], trunk4: [5, 8, 1.1] };
 const SIDES = 176, RINGS = 16, IN = 1.7; // tiles from the middle where it begins, well inside the trunk
 
-/** How far the foot of a trunk reaches each way, in tiles: `bigWide` in scripts/areas/paint/kit.ts at the ground. */
-function footOf([size, look, turn]: readonly [number, number, number]) {
-  const q = seeded(500 + look * 31), n = 6 + (look % 3), start = q() * 6;
-  const roots = Array.from({ length: n }, (_, i) => [start + ((i + (q() - 0.5) * 0.5) / n) * 6.28319, 0.55 + 0.55 * q(), 0.15 + 0.07 * q()] as const);
-  return (way: number) => {
-    const a = way + turn;
-    const root = Math.max(0, ...roots.map(([b, long, w]) => long * Math.exp(-((Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) / w) ** 1.7))));
-    return (0.54 + 0.02 * Math.cos(a * 9 + look) + 0.011 * Math.cos(a * 16) + 0.02 * Math.cos(a * 4 + look * 2) + root) * size;
-  };
-}
-
 interface Heap { readonly shape: THREE.BufferGeometry; readonly rim: Float32Array; readonly high: Float32Array; readonly most: number; readonly covers: readonly (readonly [x: number, z: number, r: number])[] }
 function grow(key: string): Heap {
-  const own = PAINTED[key]!, foot = footOf(own), s = own[1] * 1.7, way = (j: number) => (j / SIDES) * Math.PI * 2;
+  const own = PAINTED[key]!, foot = footOf(key), s = own[1] * 1.7, way = (j: number) => (j / SIDES) * Math.PI * 2;
   const feet = Array.from({ length: SIDES }, (_, j) => foot(way(j))), edge = Array.from({ length: SIDES * 2 }, (_, j) => { const a = way(j / 2), r = foot(a); return [Math.cos(a) * r, Math.sin(a) * r] as const; });
   // Rounder than the roots, so that it isn't a star, and uneven. It goes a little past every root's tip, which ends under it.
   const rim = Float32Array.from(feet, (r, j) => {

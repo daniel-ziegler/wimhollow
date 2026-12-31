@@ -6,8 +6,7 @@ import type { Spots } from './rank-looks';
 import { COAT, crouchOf, FLEECE, FLEECER } from '../../../rules/features/kinds/fleecer';
 import { kindOf } from '../../../rules/features/kinds';
 import { huntNow } from '../../../rules/features/kinds/woolgather';
-import { reactsOf } from '../../../rules/features/reacts';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, onEgg, petal, type Egg } from '../face';
 import { COLORS } from '../palette';
@@ -189,7 +188,7 @@ export class FleecerFigure extends Beast {
   get core(): Core { return { on: this.spine, at: [0, -0.02, 0.05], wide: 0.32, long: 0.75 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
     biteOf(imp);
-    const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
+    const { state, t } = imp, { leap, bite } = FLEECE, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), dressed = imp.form === COAT, ease = Math.min(1, seconds * 14);
     const go = clamp(imp.speed / 1.6), runs = imp.speed > 2.6;
     this.gallops += ((runs ? 1 : 0) - this.gallops) * Math.min(1, seconds * 9);
     this.stride += imp.speed * seconds / mix(1.05, 2.5, this.gallops);
@@ -270,7 +269,7 @@ export class FleecerFigure extends Beast {
     this.tongue.visible = pant;
     const w = 1 + 0.025 * Math.sin(TAU * 2 * beat) * g + (sinceHit < 0.4 ? 0.16 * reacts.squash * Math.exp(-sinceHit * 9) * Math.cos(sinceHit * 30) : 0);
     this.wool.forEach((wool, i) => { wool.visible = dressed; if (i < 2) wool.scale.set(w, w, 1); });
-    this.light(whiteAt(imp.kind, sinceHit), hot);
+    this.light(whiteAt(imp, now), hot);
   }
   /** Bends a leg so that its paw is where it should be. The lowest part leans by itself, and the two above it are two sides of a triangle. */
   private bendLeg({ back, k, bones, paw }: FleecerFigure['legs'][number], to: Paw, high: number, shift: number, turn: number) {

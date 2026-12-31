@@ -6,10 +6,11 @@ import type { Adventure } from '../adventure';
 import { GROWS_BACK_MS } from '../config';
 import { glowcapSpots } from '../hollow';
 import { partsOf } from '../hollow-wide';
-import { isItemId, type ItemId } from '../items';
+import { isGathered, isItemId, type ItemId } from '../items';
 import type { Land } from '../land';
 import { tileAt, type Scenery } from '../map';
 import { CROP_IDS, CROPS, isGrown, WILD_KINDS, wildCrop } from '../crops';
+import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { hasTaken, justFound } from './bag';
 import { hasRoom } from './storage';
@@ -27,8 +28,11 @@ import { bramblesOn, toGrove, trailFrom } from './grove';
 import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
+import { found, haulOf } from './found';
 import { noteOf, sporeFrom } from './wild-crops';
 
+/** What teaches gathering when people pick it up. */
+export const RARE_LYING: ReadonlySet<ItemId> = new Set<ItemId>(['golden_acorn', 'moon_moss', 'edelweiss']), COMMON_LYING: ReadonlySet<ItemId> = new Set<ItemId>(['glowcap', 'reed']);
 /** How long after it was taken an item lies there again. Items that aren't listed are gone for good, like something an enemy dropped. In worlds with planters so is whatever grows there (`isGrown`), and then this only says that it lies around: see `backAfter`. */
 export const BACK_AFTER_MS: { readonly [I in ItemId]?: number } = { gem_seed: GROWS_BACK_MS, branch: GROWS_BACK_MS, stone: GROWS_BACK_MS, glowcap: GROWS_BACK_MS, golden_acorn: GROWS_BACK_MS, reed: GROWS_BACK_MS, moon_moss: GROWS_BACK_MS, edelweiss: GROWS_BACK_MS, cloud_wool: GROWS_BACK_MS };
 
@@ -210,7 +214,10 @@ export const gathering: Feature = {
       if (!isItemId(item) || !hasRoom(adventure, player, item)) return;
       hasTaken(adventure, player);
       // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
-      adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 }) : { [item]: 1 });
+      // It is never less than what lies there. Twigs and stones lie everywhere and teach nothing.
+      const teaches = isGathered(item) ? RARE_LYING.has(item) ? FIND_TEACHES.rare : COMMON_LYING.has(item) ? FIND_TEACHES.common : 0 : 0, haul = isGathered(item) ? haulOf(adventure, player, { [item]: 1 }, 'ground', teaches ? item : null) : { [item]: 1 };
+      adventure.give(player, PLANTS.has(item) ? underMoon(adventure, player, haul) : haul);
+      if (teaches) found(adventure, player, item, teaches);
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
       justFound(adventure, player, item);
       sporeFrom(adventure, player, item);

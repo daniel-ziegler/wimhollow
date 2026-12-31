@@ -90,6 +90,7 @@ const REACH = USE_REACH - 0.05;
 /** Toward a point on the ground, but never further than you reach. */
 export function ghostAt(game: Game, item: ItemId, { x, z }: Spot): Ghost {
   const me = at(game), far = Math.hypot(x - me.x, z - me.z), k = far > REACH ? REACH / far : 1, to = { x: me.x + (x - me.x) * k, z: me.z + (z - me.z) * k };
+  if (game.position.story) return { item, ...to, allowed: false, wish: to, why: 'it needs the ground' };
   const { ghost } = placing, last = ghost?.item === item && ghost.allowed && Math.hypot(ghost.x - me.x, ghost.z - me.z) < USE_REACH + 0.3 ? ghost : null, goes = PLACES[item]?.(game, to.x, to.z, last);
   // Nobody plants through a wall.
   const shut = goes && needsPlanter(item, game.gear) && !game.land.reaches(game.position, goes), spot = shut ? null : goes;

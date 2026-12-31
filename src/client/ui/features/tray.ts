@@ -30,9 +30,9 @@ type Id = House | (typeof STONE_PIECES)[number] | PieceId;
 type Kind = 'walls' | 'floors' | 'roofs' | 'bed' | 'seat' | 'table' | 'store' | 'light' | 'decor';
 type Tab = Kind | 'all' | 'recent';
 /** What each card builds, with its tab, its name and what else people may type for it. */
-const HOUSE: Record<What, { tool: Piece; kind: Kind; name: string; words: string; pane?: true; up?: true; gable?: true }> = {
+const HOUSE: Record<What, { tool: Piece; kind: Kind; name: string; words: string; pane?: true; gable?: true }> = {
   wall: { tool: 'wall', kind: 'walls', name: 'wall', words: '' }, window: { tool: 'wall', kind: 'walls', name: 'window', words: 'wall glass', pane: true }, door: { tool: 'door', kind: 'walls', name: 'door', words: 'wall' },
-  floor: { tool: 'floor', kind: 'floors', name: 'floor', words: '' }, deck: { tool: 'floor', kind: 'floors', name: 'raised floor', words: 'platform porch deck high', up: true }, stairs: { tool: 'stairs', kind: 'floors', name: 'stairs', words: 'steps' },
+  floor: { tool: 'floor', kind: 'floors', name: 'floor', words: '' }, stairs: { tool: 'stairs', kind: 'floors', name: 'stairs', words: 'steps upstairs second floor story' },
   roof: { tool: 'roof', kind: 'roofs', name: 'roof', words: 'roofing tiles gable', gable: true },
   hip: { tool: 'roof', kind: 'roofs', name: 'hip roof', words: 'roofing tiles four slopes' },
 };
@@ -44,7 +44,7 @@ const isHouse = (id: Id): id is House => id.includes(':');
 const read = (id: House) => { const [what, style] = id.split(':') as [What, Style]; return { what, style, ...HOUSE[what] }; };
 /** What the wand builds for a card. */
 const toolOf = (id: Exclude<Id, PieceId>): Piece => (isHouse(id) ? read(id).tool : id);
-const finishOf = (id: Id): Finish => { if (!isHouse(id)) return PLAIN; const { style, pane = false, up = false, gable = false } = read(id); return { style, pane, up, gable }; };
+const finishOf = (id: Id): Finish => { if (!isHouse(id)) return PLAIN; const { style, pane = false, gable = false } = read(id); return { style, pane, up: false, gable }; };
 const KINDS: Record<Part, Kind> = { bed: 'bed', night: 'table', desk: 'light', light: 'light', table: 'table', seat: 'seat', store: 'store', small: 'decor', rug: 'decor', deco: 'decor', special: 'decor' };
 /** What else people may type for a kind. */
 const WORDS: Record<Kind, string> = { walls: 'building house', floors: 'building house', roofs: 'building house', bed: 'bed sleep', seat: 'seat chair stool sit', table: 'table desk', store: 'storage shelf cupboard cabinet', light: 'light lamp', decor: 'decor decoration' };

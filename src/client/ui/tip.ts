@@ -36,7 +36,7 @@ const part = (name: string, effects: readonly Effect[], price: Price) => (effect
 /** The right click of a main hand. elements: what each element would do to it too. */
 export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), withPiece(rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null), pieceNow(item), rightPriceOf(item).wait));
 /** What Shift does with a pendant. */
-export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
+export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item, pieceNow(item) ?? undefined) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
 /** The parts below the main one: the right click and Shift. */
 export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? rightPart(item) : ''}${shiftPart(item)}`;
 /** Everything that something does by itself, from the rules (item-effects.ts). */

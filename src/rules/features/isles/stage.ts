@@ -203,6 +203,13 @@ export class Stage {
     }
     return null;
   }
+  /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
+  again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
+    if (this.bare || this.done) return null;
+    const rank = rankOf(tier), free = this.adventure.land.nearestFree(at.x, at.z), imp = spawnFoe(this.adventure, kind, free.x, free.z, null, rank, lastsAt(kind, DANGER, rank) * lasts);
+    if (imp) { imp.climbs = imp.regrown = true; squad.foes.push(imp); const who = this.nearest(imp); if (who) rouse(this.adventure, [imp], who); }
+    return imp;
+  }
   wake(squad: Squad, foes: readonly Imp[] = squad.foes) {
     if (foes.length === squad.foes.length) squad.sleeps = false;
     for (const imp of foes) if (imp.rests) { imp.rests = false; imp.stroll = { x: imp.x, z: imp.z, until: 0 }; const who = this.nearest(imp); if (who && imp.hp > 0) rouse(this.adventure, [imp], who); }

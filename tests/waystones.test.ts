@@ -64,8 +64,11 @@ it('takes people only to waystones they have bought, and wakes them at the one o
 
   // The same world again, from what was written down. A stone that stands in the way of the canoes, as in worlds from before, moves onto the sand and stays yours.
   const wet = [...things.values()].find(t => t.state.stone === 'beach')!; wet.x = 15.5; wet.z = 207.5;
+  // One that stood at the edge of its area goes to its new place too.
+  const edge = [...things.values()].find(t => t.state.stone === 'birches')!, inside = { x: edge.x, z: edge.z }; edge.x = 443.5; edge.z = 113.5;
   const later = new Adventure(new World(LANDS[WORLDS.divided]()), { ...structuredClone(NEW_ADVENTURE), things: [...things.values()], nextThing: Math.max(...things.keys()) + 1, notes: [...notes] }, { now: () => now, moment: () => 0, random: seeded(2), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (_, error) => { throw error; }, cleared: skip, felled: skip, grown: skip, tell: skip }, false, true, true);
   expect(later.thingsOf('waystone').length).toBe(WAYSTONE_IDS.length);
+  expect(far(later.thingsOf('waystone').find(t => t.state.stone === 'birches')!, inside)).toBeLessThan(2);
   expect(later.thingsOf('waystone').filter(t => !standsWell(later.land.map, t))).toEqual([]);
   expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach', 'hollow'] });
 }, 120_000);
