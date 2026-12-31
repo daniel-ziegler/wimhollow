@@ -8,7 +8,7 @@ import { label, overButton } from '../use';
 import './ruin.css';
 import type { StartScreen } from './screen';
 
-const BESIDE = 2.4, SIGN = 6, FETCH = 12; // tiles: how close E works, from where the button shows, and from where its words are fetched
+const BESIDE = 2.4, SIGN = BESIDE, FETCH = 12; // tiles: how close E works, from where the button shows, and from where its words are fetched
 const ANGRY = 5; // with an angry enemy this close, a click fights
 /** Something this much higher looks like one tile farther up the ground. */
 const UP = 0.8391;
