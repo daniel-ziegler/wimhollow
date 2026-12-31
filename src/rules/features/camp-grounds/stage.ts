@@ -34,11 +34,13 @@ export interface Camp {
   /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
   readonly group: 2 | 3 | 4;
   /** The level that it is meant for: 5 is after the Wartlock with wooden weapons, 7 with silver ones, 10 at the end. */
-  readonly level: 5 | 7 | 10;
+  readonly level: 5 | 7 | 9 | 10;
   /** What it is for a good group of that level. struggle: they get through, but have to work for it. hard: they lose now and then. deadly: they mostly lose. */
   readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
+  /** Its Elites go easy on somebody who has come alone, as in every camp for one or two. */
+  readonly eases?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
   readonly xp?: number;
@@ -64,7 +66,7 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
 /** The XP that everyone there gets for a beaten camp, by its level, on top of what its enemies give. The ways there take long, so without it hunting around home was three times as fast. */
-export const CLEARED = { 5: 150, 7: 350, 10: 550 } as const;
+export const CLEARED = { 5: 150, 7: 350, 9: 480, 10: 550 } as const;
 /** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
@@ -222,6 +224,8 @@ export class Stage {
     for (const one of who) this.foe(squad, one);
     return squad;
   }
+  /** Whether this squad fell already since the last night began, for whatever else belongs to it. */
+  wasBeaten(squad: Squad) { return this.beaten.squads.has(this.squads.indexOf(squad)); }
   /** One more for a squad, or nobody if they are beaten for today. goal: where it walks as long as nobody hits it. */
   foe(squad: Squad, [kind, tier, right, up, part = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     if (this.bare || this.done || (this.building && this.beaten.squads.has(this.squads.indexOf(squad)))) return null;
@@ -236,8 +240,9 @@ export class Stage {
     }
     return null;
   }
+  private get eases() { return this.camp.eases || this.camp.group <= 2; }
   /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
-  private suit(imp: Imp) { if (this.camp.group <= 2 && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
+  private suit(imp: Imp) { if (this.eases && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -361,7 +366,7 @@ export class Stage {
     const { adventure } = this;
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
-    if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
+    if (this.eases) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }

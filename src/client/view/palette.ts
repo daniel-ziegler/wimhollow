@@ -16,6 +16,8 @@ export const COLORS = {
   roses: [0xa3246e, 0xcf3a82, 0xe85a98, 0xf484b2, 0xfbb4cc],
   violets: [0x5a58bd, 0x6d63c6, 0x8b78d8], pinks: [0xc94f86, 0xd9618f, 0xe27fa6, 0xeda0bd], plums: [0x4b3560, 0x6d4d86, 0x8a65a0, 0xb28bb6],
   leaves: [0x22624c, 0x3a8152, 0x67a457, 0xa3c763],
+  /** Thick ice, and what shows dark inside of it. */
+  ice: [0x2f4f86, 0x5f93c4, 0x97cbe2, 0xd3eef4],
   /** The mist at the edge of the world: near the ground, higher up, and its rims. */
   mist: [0xb4c6de, 0xdbe6f0, 0xf6f9f6],
   // Things people use often

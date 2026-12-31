@@ -31,6 +31,8 @@ export interface CampSite {
   readonly asDrawn?: true;
   /** Its ring leaves no gap at all, because there is a door in it. */
   readonly tight?: true;
+  /** It stands on the painted mountain, where nothing of the land changes for it. */
+  readonly asIs?: true;
   /** So far from its middle its ways go, in tiles, if that is further than REACH. */
   readonly reach?: number;
 }
@@ -57,9 +59,13 @@ export const CAMP_SITES: readonly CampSite[] = [
   // Behind doors that open once somebody has beaten the Tollstorm, each with a hard boss at its end (features/late.ts), in two far corners of the land.
   { id: 'barracks', x: 198, z: 660, horn: [3.6, -50.4], joins: [[235.5, 701.5], [241, 694], [243, 672], [240, 640], [238, 606]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
   { id: 'larder', x: 682, z: 584, horn: [3.6, -50.4], joins: [[719.5, 625.6], [712, 632], [697, 637], [683, 643], [664, 644], [646, 642], [632, 645]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
+  // On the second terrace of the High Peaks, up the stairs with the arch.
+  { id: 'frozen', x: -278.1, z: -149.7, horn: [19.4, -19], joins: [[-253.2, -146]], asIs: true },
 ];
+/** Those on 'camped-6', before the mountain had one. */
+export const CAMPS_WITHOUT_FROZEN = CAMP_SITES.filter(site => site.id !== 'frozen');
 /** Those on 'camped-5', before the two hard bosses had a place. */
-export const CAMPS_WITHOUT_LATE = CAMP_SITES.filter(site => site.id !== 'barracks' && site.id !== 'larder');
+export const CAMPS_WITHOUT_LATE = CAMPS_WITHOUT_FROZEN.filter(site => site.id !== 'barracks' && site.id !== 'larder');
 /** Those on 'camped-2' and 'camped-3'. */
 export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
 /** Those on 'camped-4', where the Watered Garden stood in the Near Woods, among people who came far too early for it. */
@@ -208,7 +214,7 @@ function lay(site: CampSite, n: number): Laid {
 export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, CAMP_SITES.indexOf(site)).caps : []);
 
 export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITES): WorldMap {
-  const old = land.wild!, { size } = land, all = sites.map(lay);
+  const old = land.wild!, { size } = land, all = sites.map(lay).filter(one => !one.site.asIs);
   /** The camps whose ground, or what they change around it, may reach here. Two can lie close together. */
   const near = (x: number, z: number) => { let found: Laid[] | null = null; for (const one of all) { const { site } = one, wide = SPAN[site.id] ?? 66; if (x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide) (found ??= []).push(one); } return found; };
   // Ground is asked for thousands of times while someone walks, and up to four camps reach over one spot. So each small square of the land knows once what of them can matter there. It leaves out only what can't change the answer.
