@@ -24,6 +24,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   edelweiss_spear: { left: 'enemies', right: { at: 'enemies', wait: 3500, costs: 17 } },
   acorn_shield: { left: 'both', right: { at: 'enemies', wait: 4000, costs: 17 } },
   silver_shield: { left: 'both', right: { at: 'enemies', wait: 6000, costs: 24 } },
+  nightglass_daggers: { left: 'enemies', right: { at: 'enemies', wait: 3500, costs: 16 } },
   storm_staff: { left: 'enemies', right: { at: 'enemies', wait: 1500, costs: 9 } },
 };
 /** How long the right click of a weapon waits, in milliseconds. 0 without one, or with the older kind of gear. */

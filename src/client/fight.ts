@@ -13,6 +13,7 @@ import { ShieldFlight } from './shield-flight';
 import { SLAM } from '../rules/features/right-clicks';
 import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
+import { VANISH } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
@@ -38,7 +39,7 @@ const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 0, 90] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [42, 46, 70, 0, 90], nightglass_daggers: [14, 14, 14, 14, 14, 14, 78, 84, 84] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
@@ -764,13 +765,13 @@ export class Fight {
   note(happening: Happening) { this.news_.push(happening); }
 
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
-  special(now: number, dir: number, moves: readonly number[] | null = null, far = 0): boolean {
+  special(now: number, dir: number, moves: readonly number[] | null = null, far = 0, /** Which way it takes them, if that isn't the way they strike. */ way = dir): boolean {
     const { you } = this.game, { weapon } = this, last = this.swings.get(you);
     if (this.isDown || this.away.has(you) || this.isAway(you) || dashOf(this.game).active || !(WEAPONS[weapon] as Weapon).special || last && last.move >= WEAPONS[weapon].moves.length && this.busy(you, now)) return false;
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir); this.began = { ...this.game.position };
-    if (far) this.game.pullAlong(dir, (weapon === 'bellringer' ? SLAM : LEAP).steps.map(part => part * far));
+    if (far) this.game.pullAlong(way, weapon === 'nightglass_daggers' ? lungeSteps(far) : (weapon === 'bellringer' ? SLAM : LEAP).steps.map(part => part * far));
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
@@ -787,6 +788,15 @@ export class Fight {
     for (const imp of this.imps.values()) if (this.standing(imp)) sees(imp, kindOf(imp).target);
     if (this.boss) sees(this.boss, this.boss.radius);
     return { dir, far: Math.round(Math.min(most, this.room(dir, stops)) * 100) / 100 };
+  }
+  /** Where the right click of the Nightglass Daggers comes out: behind the enemy closest to that way, or a step ahead. dir: which way you go. */
+  comesOut(aim: number): { dir: number; far: number; back: boolean } {
+    const { x, z } = this.game.position;
+    let dir = aim, far: number = VANISH.alone, off: number = VANISH.homes, back = false;
+    const sees = (at: { x: number; z: number }, radius: number) => { const way = Math.atan2(at.x - x, at.z - z), by = Math.abs(wrap(way - aim)), gap = Math.hypot(at.x - x, at.z - z); if (by < off && gap - radius < VANISH.sees) { off = by; dir = way; far = gap + radius + VANISH.behind; back = true; } };
+    for (const imp of this.imps.values()) if (this.standing(imp)) sees(imp, kindOf(imp).target);
+    if (this.boss) sees(this.boss, this.boss.radius);
+    return { dir, far: Math.round(far * 100) / 100, back };
   }
   /** One blow of your special. */
   private stab(now: number, dir: number, move: number, far?: number) {

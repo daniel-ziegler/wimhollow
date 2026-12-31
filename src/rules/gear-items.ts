@@ -73,6 +73,8 @@ export const GEAR_ITEMS = {
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
+  /** One of the endgame weapons, only in the lab so far (ON_TRIAL in items.ts). */
+  nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },

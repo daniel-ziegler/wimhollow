@@ -26,6 +26,7 @@ export const LENT = {
     greatsword: { damage: 9, reach: 2.4, arc: 1.2, push: 2, stagger: 8 },
     acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
     moonsliver: { damage: 10, reach: 1.9, arc: 1.2, push: 1.6, stagger: 8 },
+    nightglass_daggers: { damage: 10, reach: 1.7, arc: 1.2, push: 1.2, stagger: 7 },
     frostfang: { damage: 12, reach: 2.4, arc: 1.2, push: 2, stagger: 10 },
     bellringer: { damage: 10, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 10 },
     ramhorn_bow: { damage: 8, reach: 4.4, arc: 0.3, push: 1.4, stagger: 5 },
