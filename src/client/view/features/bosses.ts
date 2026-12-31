@@ -715,7 +715,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const bursts = SNUFF.quakes, many = bursts.rings.length + (Number(news?.more.stage) > 1 ? bursts.back : 0);
       quakes.forEach((m, n) => {
         let much = 0;
-        if (news?.act === 'quakes') for (let i = 0; i < many; i++) { const left = bursts.first + i * bursts.every - clock; if (ringNow(i) === n && left < bursts.shows && left > -0.15) much = left > 0 ? 0.24 + 0.32 * (1 - left / bursts.shows) ** 1.5 : 0.75 * (1 + left / 0.15); }
+        if (kind === 'snufferer' && news?.act === 'quakes') for (let i = 0; i < many; i++) { const left = bursts.first + i * bursts.every - clock; if (ringNow(i) === n && left < bursts.shows && left > -0.15) much = left > 0 ? 0.24 + 0.32 * (1 - left / bursts.shows) ** 1.5 : 0.75 * (1 + left / 0.15); }
         m.visible = much > 0; if (!much || !news) return;
         m.position.set(news.x, 0.045, news.z); m.material.opacity = much;
       });
