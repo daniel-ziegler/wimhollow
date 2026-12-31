@@ -98,7 +98,7 @@ export interface Imp {
   /** It gave up on someone and walks home. Only a hit stops it. */
   returning: boolean;
   /** Nobody it is after can be reached since then, and where it was, see out-of-reach.ts. */
-  stuck?: { since: number; x: number; z: number } | undefined;
+  stuck?: { since: number; x: number; z: number; /** So long of that it was stunned, thrown about or busy with an attack, in milliseconds. */ held: number } | undefined;
   /** So it goes home and gets well, and only somebody it can get to brings it back. until: how long it still looks at whoever shoots it, and where they are. */
   shuns?: { until: number; x: number; z: number; /** What it got back since the browsers last heard. */ got: number } | undefined;
   /** When it last did that. */
@@ -528,7 +528,7 @@ export class Imps {
       if (far(imp, imp.home) > LEASH.there + (this.isNight ? NIGHT.strolls : 2)) imp.returning = true;
       return false;
     }
-    if (!FREE.has(imp.state)) { if (SHOOTS.has(imp.kind) && this.attacks(imp)) imp.stuck = undefined; return false; }
+    if (!FREE.has(imp.state)) { if (SHOOTS.has(imp.kind) && this.attacks(imp)) imp.stuck = undefined; else if (imp.stuck) imp.stuck.held += STEP_MS; return false; }
     const who = this.target(imp);
     if (who && this.keeps(imp, who)) return this.shunned(imp, who, isHit);
     // A friend who fought it too, or whom it sees, is next.
@@ -565,17 +565,17 @@ export class Imps {
     const { now, players } = this.adventure;
     if (!REACH.on || imp.rests || imp.state === 'rush') { imp.stuck = undefined; return false; }
     const way = far(imp, who) < REACH.close ? 'straight' : this.way(imp, who), at = imp.stuck;
-    if (way === 'straight' || !at || (way === 'around' && (!isHit || far(imp, at) > REACH.stays))) { imp.stuck = way === 'straight' ? undefined : { since: now, x: imp.x, z: imp.z }; return false; }
-    if (now - at.since < (now - (imp.gaveUp ?? -Infinity) < REACH.soon ? REACH.again : REACH.waits)) return false;
+    if (way === 'straight' || !at || (way === 'around' && (!isHit || far(imp, at) > REACH.stays))) { imp.stuck = way === 'straight' ? undefined : { since: now, x: imp.x, z: imp.z, held: 0 }; return false; }
+    if (way === 'around' ? now - at.since - at.held < REACH.stands : now - at.since < (now - (imp.gaveUp ?? -Infinity) < REACH.soon ? REACH.again : REACH.waits)) return false;
     // Not while somebody fights it, or could, right there.
-    for (const p of players.values()) if (p !== who && far(p, imp) < REACH.friends && this.canFight(imp, p) && this.way(imp, p) !== 'none') { imp.stuck = undefined; return false; }
-    this.calm(imp); imp.stuck = undefined; imp.returning = true; imp.gaveUp = now; imp.shuns = { until: now + REACH.shakes, x: who.x, z: who.z, got: 0 };
+    for (const p of players.values()) if (p !== who && (far(p, imp) < REACH.friends || (imp.hitBy.has(this.adventure.key(p)) && this.keeps(imp, p))) && this.mayGoFor(imp, p) && this.way(imp, p) !== 'none') { imp.stuck = undefined; return false; }
+    this.calm(imp); imp.returning = true; imp.gaveUp = now; imp.shuns = { until: now + REACH.shakes, x: who.x, z: who.z, got: 0 };
     this.adventure.news('combat', { leaves: imp.id });
     return true;
   }
   /** It forgets whoever it was after. */
   private calm(imp: Imp) {
-    imp.target = null; imp.row = 0; imp.mad = false; imp.barrier = null; imp.side = 0; imp.via = null;
+    imp.target = null; imp.stuck = undefined; imp.row = 0; imp.mad = false; imp.barrier = null; imp.side = 0; imp.via = null;
     for (const key of Object.keys(imp.memory)) delete imp.memory[key];
     this.set(imp, 'idle');
   }
