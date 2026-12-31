@@ -381,7 +381,7 @@ export class Seamantis extends Boss {
   }
 
   /** How much health a shadow has, and how long one stays, in seconds. */
-  protected readonly shadeOf: { readonly health: number; readonly fades: number } = MANTIS.shade;
+  protected get shadeOf(): { readonly health: number; readonly fades: number } { return MANTIS.shade; }
   /** The moment when her scissors cut a shadow loose. */
   protected cuts() { this.cut(this.target); }
   protected cut(target: Player | null, { at: where, health = this.shadeOf.health }: { at?: Spot; health?: number } = {}) {

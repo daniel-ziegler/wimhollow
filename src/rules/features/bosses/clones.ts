@@ -1,15 +1,14 @@
 // How the shadows of people fight in the last fight: like clones of them. They run after whoever they belong to, faster than anybody walks, dash when they are left behind, and strike with the whole combo of the weapon that their person holds, in that weapon's own times.
 // Nothing shows on the ground. What tells of a blow is the figure itself, which draws back before each one, longest before the first.
 import { kinOf, moveIn, WEAPONS, type Weapon, type WeaponName } from '../combat';
-import { LIGHT } from './boss';
 import type { Mark, Spot } from './marks';
 
 /** runs: tiles a second, where people walk 4.4. slower: so many times as long as its person takes for each blow. ready: at least so long it draws back before the first blow, and locks: so long before each one it stops turning, both in seconds. closes: how fast it comes closer in the middle of a combo, as a part of `runs`. rests: from one combo to the next.
- * hurts: what a whole combo does, shared among its blows as their damage is, and most: what one of them does at most.
+ * hurts: what a whole combo does before her own strength is added (`LAST.hurts`), shared among its blows as their damage is, and most: what one of them does at most.
  * dash: when its person is at least `from` away, it dashes `long` tiles in `lasts` seconds, and not again for `every`. shot: with a bow or a staff it stays about `keeps` away, and what it shoots flies `range` tiles, `speed` a second.
  * flinch: one blow that takes this part of its health breaks off its combo. apart: how close two of them get to each other. */
 export const CLONE = {
-  runs: 5.5, slower: 1.2, ready: 0.5, locks: 0.14, closes: 0.6, rests: 0.8, hurts: LIGHT * 1.9, most: LIGHT * 0.95,
+  runs: 5.5, slower: 1.2, ready: 0.5, locks: 0.14, closes: 0.6, rests: 0.8, hurts: 8, most: 4,
   dash: { from: 3.2, long: 2.6, lasts: 0.2, every: 3.5 }, shot: { keeps: 4.5, range: 8, speed: 13, wide: 0.3 }, flinch: 0.4, apart: 1.05,
 };
 /** Whether it shoots from afar: bows and staffs. */
