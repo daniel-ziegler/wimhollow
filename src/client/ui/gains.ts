@@ -2,7 +2,6 @@
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
 import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
-import { TWICE } from '../../rules/features/elements';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { TOUGH } from '../../rules/features/tough';
@@ -15,6 +14,7 @@ import { inOne, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
+import { TWICE } from '../../rules/features/way-numbers';
 
 /** from: which patch, or null for the bonus of a tag. That one has `by`, all the patches that count for it, and names them. */
 export interface Part { from: number | null; name: string; value: string; tag?: Tag; by?: readonly number[] }

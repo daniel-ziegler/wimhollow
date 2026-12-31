@@ -13,6 +13,7 @@ import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds, speeds in tiles for each second.
  * bow: how far to the side it curves at the most, out on the side of the hand that throws and back on the other. hits: so many small hits everyone gets that it passes, and again on its way back, one after the other so that each can be seen. more: so many come on top with twice the attack speed, see cutsOf. They are for whatever works with each hit, such as stacks, and do little by themselves. caught: this close it is back in the hand. lost: this far away it is back at once. */
@@ -75,7 +76,7 @@ interface Thrown { by: Player; piece: SlotBuild; flies: Hurled; hit: Set<Imp | F
 interface State { thrown: Map<Player, Thrown>; cuts: Cuts[]; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { thrown: new Map(), cuts: [], holding: new Map(), jumps: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 const wideOf = (who: Imp | Foe) => ('radius' in who ? who.radius : 0.3);
 /** A right click counts as the last blow of the combo, once for each press. */
 const lastOf = (weapon: 'harvest_sickle' | 'bellringer') => WEAPONS[weapon].moves.length - 1;

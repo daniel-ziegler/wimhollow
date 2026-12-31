@@ -14,6 +14,7 @@ import { wrap } from './imps';
 import { kindOf } from './kinds';
 import { dashTo, fades, isThere, send, sentBy, sentTo, whereIs, type Sending, type Sent, type Spot } from './sent';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** How it gets there and for how long it stays, see sent.ts. */
 export const FIGURE: Sending = { near: 1, far: 5.5, fast: 26, stays: 4000, safe: 260 };
@@ -72,7 +73,7 @@ const figure: Ability = {
       const sent = sentTo(adventure.land, 'nightglass_daggers', FIGURE, player, to, adventure.now, dir, piece.bigger);
       send(adventure, player, sent); strength.set(sent, { surge: power, stronger: piece.stronger });
       tell(adventure, { t: 'sends', by: player.id, x: round(sent.from.x), z: round(sent.from.z), dir: round(sent.dir), far: round(sent.far) });
-      for (const heard of SWUNG) heard(adventure, { player, damage: round(TURNS.reduce((sum, m) => sum + moveIn('nightglass_daggers', m).damage, 0) * piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player)), dir: sent.dir, move: LAST, rang: true });
+      for (const heard of SWUNG) heard(adventure, { player, damage: round(TURNS.reduce((sum, m) => sum + moveIn('nightglass_daggers', m).damage, 0) * piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player)), dir: sent.dir, move: LAST, rang: true });
     });
   },
   again(adventure, player, { at }, piece) {

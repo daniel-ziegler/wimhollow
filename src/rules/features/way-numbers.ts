@@ -7,3 +7,5 @@ export const OPENER = { into: 0.22, most: 0.5 };
 export const intoOf = ({ time, contact }: { time: number; contact: number }): number => Math.round(Math.min(time * OPENER.into, contact * OPENER.most));
 /** most: how much bigger a weapon can get. bow: this part of it for bows, which would hide whoever holds them. */
 export const GIANT = { most: 1, bow: 0.4 };
+/** The Twin Cherry: the second time comes so much later, and is this strong. A swing has both in one hit. */
+export const TWICE = { after: 260, part: 0.3 } as const;

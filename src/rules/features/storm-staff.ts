@@ -16,6 +16,7 @@ import type { Imp } from './imps';
 import { BOLTS, clearBolts, covered, shoot, SPARKS, stepBolts } from './magic-bolt';
 import { soak } from './stacks';
 import { tellTier } from './tier-news';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds.
  * reach: how far any bolt flies. The rest from `jumps` on is only for the one that jumps.
@@ -42,7 +43,7 @@ function inWay(who: Enemy, from: { x: number; z: number }, to: { x: number; z: n
   const { on, off } = alongLine(who.x - from.x, who.z - from.z, Math.atan2(to.x - from.x, to.z - from.z));
   return on > 0 && on < gap(from, to) && off < ('radius' in who ? who.radius : STORM.body);
 }
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 
 const blast: Ability = {
   wait: STORM.wait,

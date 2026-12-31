@@ -17,6 +17,7 @@ import { balmOnHit, CAST, glow, heal, HEALED, HARP, livens, mendsWith, WAVED } f
 import { wrap, type Imp } from './imps';
 import { LET_GO, surgeOf } from './release';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 export type HarpNews =
   /** A note sets off for somebody, from where it was last, or from the harp if hop is 0. who: a person. foe: the number of an enemy, 0 for a boss. Neither: nobody is there, and it goes out at x, z. */
@@ -44,7 +45,7 @@ const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const isGone = (adventure: Adventure, who: Player | Enemy) => (isPlayer(adventure, who) ? isDown(adventure, who) : 'dashes' in who || ('kind' in who ? who.state === 'dead' || who.hp <= 0 || !impsIn(adventure).has(who.id) : !foesIn(adventure).has(who)));
 const holds = (adventure: Adventure, by: Player) => adventure.players.has(by.id) && !isDown(adventure, by) && weaponOf(wornBy(adventure, by)) === 'moonwood_lantern';
 const missing = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return 1 - health / most; };
-const might = (piece: SlotBuild | null) => (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1);
+const might = (piece: SlotBuild | null) => (piece?.stronger ?? 1) * (piece?.twice ? 1 + TWICE.part : 1);
 
 const songOf = (adventure: Adventure, by: Player) => stateOf(adventure).plays.get(adventure.key(by)) ?? 0;
 const tellPlays = (adventure: Adventure, who: Player, to?: Player) => tell(adventure, { t: 'plays', who: who.id, song: songOf(adventure, who), ready: isReady(adventure, who) }, to);

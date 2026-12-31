@@ -16,6 +16,7 @@ import { kindOf } from './kinds';
 import { cameBy, dashTo, fades, isThere, send, sentBy, sentTo, whereIs, type Sending, type Spot } from './sent';
 import { ownGrudge } from './shield';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** most: how many cracks there can be. lasts: after so many milliseconds without a new one they close. part: how much of the last blow's damage each of them does to everyone around. wide: how far that goes, in tiles. stuns: how long it stuns with all of them, in milliseconds. */
 export const CRACKS = { most: 5, lasts: 12_000, part: 0.3, wide: 3, stuns: 700 };
@@ -47,7 +48,7 @@ const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states
 const holds = (adventure: Adventure, player: Player) => !isDown(adventure, player) && weaponOf(wornBy(adventure, player)) === 'nightglass_shield';
 export const cracksOf = (adventure: Adventure, player: Player) => stateOf(adventure).cracks.get(player)?.many ?? 0;
 const LAST = WEAPONS.nightglass_shield.moves.length - 1;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 function closes(adventure: Adventure, player: Player) { if (stateOf(adventure).cracks.delete(player)) tell(adventure, { t: 'cracks', by: player.id, many: 0 }); }
 
 // A hit cracks it however little of it is left after armor.

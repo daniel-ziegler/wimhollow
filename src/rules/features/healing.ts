@@ -16,6 +16,7 @@ import { kindOf } from './kinds';
 import { braked, far as gap } from '../numbers';
 import { gently } from './simmer';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
@@ -111,7 +112,7 @@ const all = new WeakMap<Adventure, Healing>();
 const healingIn = (adventure: Adventure): Healing => all.get(adventure) ?? all.set(adventure, { casts: [], kept: new Map(), touches: [], balms: new Map(), told: '', toldAt: 0 }).get(adventure)!;
 const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure.news('healing', news as Note, to);
 const tidy = (n: number) => Math.round(n * 10) / 10;
-const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
+const twice = (piece: SlotBuild | null) => (piece?.twice ? 1 + TWICE.part : 1);
 
 /** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {

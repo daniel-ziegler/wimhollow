@@ -13,6 +13,7 @@ import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, light
 import { Imps, type Imp } from './imps';
 import { tellTier } from './tier-news';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** On its way. ms: for how long. was: how far its front had come a step ago. nth: which of the two it is. */
 interface Light { by: Player; x: number; z: number; dir: number; ms: number; was: number; far: number; big: number; nth: number; heals: number; damage: number; /** How old the enemies are that whoever sent it sees. */ behind: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
@@ -24,7 +25,7 @@ const EARLY = 70, AHEAD = 45;
 const waiting = new WeakMap<Adventure, { by: Player; at: number; run: (since: number) => void }[]>();
 const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.set(adventure, []).get(adventure)!;
 const LAST = WAVES_OF_LIGHT.length - 1;
-const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1); };
+const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * (piece?.twice ? 1 + TWICE.part : 1); };
 
 /** Without a mouse: to the friend who needs it most, or else to the nearest enemy, or straight ahead. */
 function ahead(adventure: Adventure, player: Player, reach: number): number {

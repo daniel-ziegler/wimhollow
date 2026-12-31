@@ -5,7 +5,7 @@ import { RUN, STEP_MS } from '../../rules/config';
 import { SIMMER } from '../../rules/features/simmer';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
-import { CALLS, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
+import { CALLS, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { FINALE } from '../../rules/features/finale';
 import { TOUGH } from '../../rules/features/tough';
 import { BALM } from '../../rules/features/healing';
@@ -20,6 +20,7 @@ import { ENERGY_PATCHES, GIVES, RELEASES, rushWith, SPIRIT, type Energy } from '
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
 import { round } from '../../rules/numbers';
+import { TWICE } from '../../rules/features/way-numbers';
 
 const stat = (what: Stat, by: number, flat = false): Does => ({ k: 'stat', stat: what, by, ...(flat && { flat: true as const }) });
 

@@ -15,6 +15,7 @@ import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
 import { endOf } from './kinds/thrown';
 import { passes } from './twirl';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. wait: the cooldown. reach: how far away the hook catches somebody, and aside: how far beside the way they look, in radians. swings: how long the turn takes. holds: how far away the one on the hook is meanwhile. ahead: where it ends in front of them. lands: how many times the damage of the turn the one on the hook takes as it lands, and catches: the same as it is caught. dizzy: how long it lies there. */
 export const HOOK_IN = { wait: 8000, reach: 3.7, aside: 0.8, swings: 620, holds: 2.2, ahead: 1.75, catches: 0.25, lands: 0.6, dizzy: 1000 };
@@ -33,7 +34,7 @@ interface Turn { at: number; dir: number; dashes: number; was: number; who: Imp 
 const turns = new WeakMap<Adventure, Map<Player, Turn>>();
 const turnsIn = (adventure: Adventure) => turns.get(adventure) ?? turns.set(adventure, new Map()).get(adventure)!;
 const tell = (adventure: Adventure, news: HalberdNews) => adventure.news('halberd', news as unknown as Note);
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 const LAST = WEAPONS.nightglass_halberd.moves.length - 1;
 
 const hook: Ability = {

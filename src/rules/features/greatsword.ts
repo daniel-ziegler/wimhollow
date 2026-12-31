@@ -12,6 +12,7 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 import { endOf } from './kinds/thrown';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. The blade reaches as far and as wide as WEAPONS.greatsword.special says.
  * flies: how long they are in the air. behind: how far behind the person they come down. spread: how much of their distance to each other they keep. part: how much of the blow's damage the fall does, and splash: the same for whoever they land on. near: how close those stand. dizzy: how long they lie there. */
@@ -24,7 +25,7 @@ export type TossNews =
 interface Flight { by: Player; who: Imp; to: { x: number; z: number }; dir: number; at: number; damage: number; splash: number; near: number; element: Element | null }
 const flights = new WeakMap<Adventure, Flight[]>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, []).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const tell = (adventure: Adventure, news: TossNews) => adventure.news('greatsword', news as unknown as Note);
 const LAST = WEAPONS.greatsword.moves.length - 1;

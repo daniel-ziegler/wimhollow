@@ -14,6 +14,7 @@ import { glowOf } from './glow';
 import { heal, HEALED, livens, mendsWith } from './healing';
 import { DRAG, Imps, type Imp } from './imps';
 import { kindOf } from './kinds';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
@@ -48,7 +49,7 @@ interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number;
 interface State { arcs: Arc[];  /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arcs: [], leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;

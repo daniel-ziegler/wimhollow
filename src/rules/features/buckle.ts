@@ -15,6 +15,7 @@ import { glowOf } from './glow';
 import { CAST, heal, livens, neediest } from './healing';
 import { wrap } from './imps';
 import { round as tidy } from '../numbers';
+import { TWICE } from './way-numbers';
 
 /** Each of the two borrows a move this often at most, in milliseconds. */
 export const BORROW = 3000;
@@ -104,7 +105,7 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
 }
 /** near: it began at the person themselves. */
 function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number, through: Through) {
-  const { item, elements, stronger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
+  const { item, elements, stronger, twice } = piece, power = stronger * (twice ? 1 + TWICE.part : 1), own = LENDS[item];
   if (own && near) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = livens(piece) ? LENT.heals[item] : undefined;
   if (heals) {

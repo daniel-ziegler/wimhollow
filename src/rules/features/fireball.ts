@@ -5,12 +5,13 @@ import type { Worn } from '../items';
 import type { Player } from '../world';
 import { buildOf, used, type Element } from './build';
 import { blast, enemiesNear, isDown, touched } from './combat';
-import { scorch, TWICE } from './elements';
+import { scorch } from './elements';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { balm } from './healing';
 import { wrap } from './imps';
 import { round } from '../numbers';
+import { TWICE } from './way-numbers';
 
 /** Next to it, a cut of the sword does 6 damage and 5 stagger, and its last one 12 and 20. */
 export const FIREBALL = {

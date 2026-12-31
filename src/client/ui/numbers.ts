@@ -6,12 +6,13 @@ import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
 import { volleyOf } from '../../rules/features/bow';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
-import { FIRE, grows, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
+import { FIRE, grows, LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
 import { KNIVES } from '../../rules/features/offhands';
 import { ownGrudge } from '../../rules/features/shield';
 import { itemInfo, type ItemId } from '../../rules/items';
 import { SPIRIT } from '../../rules/spirit';
+import { TWICE } from '../../rules/features/way-numbers';
 
 export interface Numbers {
   /** For each hit of a combo, or each throw: all that the nearest enemy takes. */

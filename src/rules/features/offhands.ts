@@ -13,6 +13,7 @@ import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. fast: in tiles a second, and freeFast for one from a Buckle, which flies beside the light of the Silver Sword (tiers.ts). each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
 export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, freeFast: 28, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
@@ -47,8 +48,8 @@ const tell = (adventure: Adventure, news: OffhandNews, to?: Player) => adventure
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
 const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
-/** How much stronger its own damage is. A Twin Cherry makes it half as strong again, as with a main hand. */
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+/** How much stronger its own damage is. A Twin Cherry makes it stronger by TWICE.part, as with a main hand. */
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1 + TWICE.part : 1) * glowOf(adventure, player);
 
 /** Harm by an off-hand, with what its pendant does on top. */
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
