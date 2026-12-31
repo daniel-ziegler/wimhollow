@@ -1,7 +1,8 @@
 // The last boss of all: the Seamantis once more, in black, where people met her first. It is the same fight that they learned, only faster, wider and harder, with two false deaths in it.
 // Stage 1: she keeps cutting people's shadows loose. Stage 2: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Stage 3 is short, and there is hardly a pause between two attacks.
 import type { Player } from '../../world';
-import { addFoe, isDown, removeFoe, weaponOf, type Foe } from '../combat';
+import { addFoe, HURT, isDown, removeFoe, weaponOf, type Foe } from '../combat';
+import { BOSS_IDS } from '../grudges';
 import { wornBy } from '../gear';
 import { staffOf } from '../healing';
 import { shieldSlot } from '../../items';
@@ -15,7 +16,7 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 7500, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.85, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.27], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.3, two: 0.31, three: 0.795, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.766, held: 0.349, /** The same for her health. */ thin: { alone: 1.1, two: 1.4, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 7500, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.65, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.27], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.25, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.7, held: 0.29, /** The same for her health. */ thin: { alone: 1.1, two: 1.4, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
@@ -39,6 +40,11 @@ export const LAST_NUMS: Nums = {
 };
 /** Which numbers she fights with, for those who draw her. */
 export const numsOf = (more: Record<string, unknown> | undefined): Nums => (more?.last ? LAST_NUMS : USUAL);
+/** She is a boss of Shadow, so her hits do what Shadow does for players: each one that hurts puts a stack on whoever it was, and every stack makes them take so much more from her next hits. All of them are gone `lasts` seconds after the last one. */
+export const DUSK = { part: 0.05, most: 5, lasts: 8 };
+const fights = new WeakMap<object, LastSeamantis>();
+HURT.push((adventure, player, foe) => { if (foe === BOSS_IDS.seamantis) fights.get(adventure)?.darkens(player); });
+
 type Options = { turns?: boolean; loose?: boolean; others?: boolean; look?: string; shows?: boolean; haste?: number };
 interface Ring { at: Spot; health: number[]; foes: Foe[]; held: Set<Player> }
 const CALM: ReadonlySet<string> = new Set(['home', 'rise', 'beaten', 'sewn']);
@@ -66,16 +72,22 @@ export class LastSeamantis extends Seamantis {
   private ring: Ring | null = null;
   private attacks = 0; private extra = 0; private sinceShade = 0; private crossed = 0;
 
-  protected override wakes() { super.wakes(); warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.repeats = false; this.strikes = 0; this.sinceShade = 0; this.attacks = 0; }
+  /** The Shadow on people: how many stacks, and for how many more steps. */
+  private readonly dusk = new Map<Player, { many: number; left: number }>();
+  darkens(p: Player) { if (isDown(this.adventure, p)) this.dusk.delete(p); else this.dusk.set(p, { many: Math.min(DUSK.most, (this.dusk.get(p)?.many ?? 0) + 1), left: steps(DUSK.lasts) }); }
+
+  protected override wakes() { super.wakes(); fights.set(this.adventure, this); this.dusk.clear(); warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.repeats = false; this.strikes = 0; this.sinceShade = 0; this.attacks = 0; }
   private get haste() { return this.stunned || CALM.has(this.act) ? 1 : LAST.hastes[this.stage - 1]!; }
   /** She lives through more steps than everybody else. */
   override tick() {
     super.tick();
+    // In everybody's time and not in hers, which goes by faster.
+    for (const [p, d] of this.dusk) if (!--d.left || isDown(this.adventure, p) || !this.adventure.players.has(p.id)) this.dusk.delete(p);
     this.extra += this.haste - 1;
     if (this.extra >= 1 && !this.gone) { this.extra--; if (this.haste > 1) super.tick(); }
   }
   protected override shake(part: number) { super.shake(part * LAST.sparks); }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * earlyHarm(this.adventure, p) * LAST.hurts * LAST.harder[this.stage - 1]! * this.forFew), from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * (1 + DUSK.part * (this.dusk.get(p)?.many ?? 0)) * earlyHarm(this.adventure, p) * LAST.hurts * LAST.harder[this.stage - 1]! * this.forFew), from, push); }
   private get forFew() { return this.crowd === 2 ? this.forTwo : this.few(LAST); }
   private get forTwo() {
     const worn = this.here.map(p => wornBy(this.adventure, p)), tank = worn.findIndex(w => shieldSlot(w));
@@ -106,7 +118,7 @@ export class LastSeamantis extends Seamantis {
   }
   protected override more() {
     const { ring, around, stage } = this;
-    return { ...super.more(), last: true, stage, haste: this.haste, repeats: this.repeats, twin: around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
+    return { ...super.more(), last: true, stage, dusk: [...this.dusk].map(([p, { many }]) => [p.id, many]), haste: this.haste, repeats: this.repeats, twin: around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
   }
 
   // ---- Her own shadow ----
@@ -192,7 +204,7 @@ export class LastSeamantis extends Seamantis {
     for (const foe of ring.foes) removeFoe(adventure, foe);
     for (const p of ring.held) adventure.land.tethers.delete(p);
   }
-  protected override ends() { this.open(); super.ends(); }
+  protected override ends() { this.dusk.clear(); this.open(); super.ends(); }
 
   protected override run(now: number) {
     switch (this.act) {
