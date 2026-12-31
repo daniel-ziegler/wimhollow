@@ -204,7 +204,7 @@ function live(game: Game): Scene {
       const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
       // The first of them comes from the left and from the right in turn.
       const place = isDark ? 1 : all.length ? next : next * (turn++ % 2 ? -1 : 1);
-      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
+      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move, news.turned) : throws, from: null, struck: false, ends: hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
     },
     frame(now, elapsed) {
       cuts = cuts.filter(c => { if (now < c.at) return true; actor(c.news.by); cut(c.news, now); return false; });

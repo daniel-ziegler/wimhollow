@@ -17,7 +17,7 @@ import { dealsAs } from './sources';
 
 const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow', 'emberwood_crossbow']);
 // What it does counts as no blow, so it sets off nothing, and never itself.
-const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: Player; dir: number; damage: number; move: number }) => {
+const mirror = (adventure: Adventure, { player, dir, damage, move, turned }: { player: Player; dir: number; damage: number; move: number; turned?: boolean | undefined }) => {
   const piece = buildOf(adventure, player).slots.weapon;
   if (!piece?.mirrors || !isWeapon(piece.item) || !damage || isDown(adventure, player)) return;
   const { item, bigger, mirrors, elements, efficacy } = piece, hit = LENT.hits[item]!, at = { x: player.x, z: player.z }, reach = hit.reach * bigger, blow = WEAPONS[item].moves[Math.min(move, WEAPONS[item].moves.length - 1)]!;
@@ -28,7 +28,7 @@ const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: P
     return SHOOTS.has(item) ? near.filter(who => Math.abs(alongLine(who.x - at.x, who.z - at.z, dir).off) <= ('radius' in who ? who.radius : 0.3) + MIRROR.wide).sort((a, b) => gapTo(a) - gapTo(b)).slice(0, 1) : near;
   };
   const [first] = struck();
-  strike(adventure, player, { item, slot: 'weapon', move: Math.min(move, WEAPONS[item].moves.length - 1), element: elements[0] ?? null, dir, to: first ? { x: first.x, z: first.z } : null, beside: true }, through => {
+  strike(adventure, player, { item, slot: 'weapon', move: Math.min(move, WEAPONS[item].moves.length - 1), element: elements[0] ?? null, dir, to: first ? { x: first.x, z: first.z } : null, beside: true, turned }, through => {
     const found = struck(), much = round(damage * mirrors);
     through(at, found, who => { wield(adventure, player, who, Math.atan2(who.x - at.x, who.z - at.z), { damage: much, stagger: blow.stagger * mirrors, push: blow.push * MIRROR.push }); }, () => { addAll(adventure, player, elements, found, much, efficacy); });
   });

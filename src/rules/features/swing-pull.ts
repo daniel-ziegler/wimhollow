@@ -29,7 +29,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90, 0.2), pulls(110, 180, 0.2)],
 };
 const USUAL = pulls(50, 100);
-export const pullShape = (weapon: WeaponName, move: number): PullShape => PULL_SHAPES[weapon]?.[move] ?? USUAL;
+export const pullShape = (weapon: WeaponName, move: number, /** It comes from the other side, see turned.ts. */ turned = false): PullShape => { const shape = PULL_SHAPES[weapon]?.[move] ?? USUAL; return turned ? { ...shape, aside: -shape.aside } : shape; };
 
 /** Which part of the way is behind them, from 0 to 1. since: milliseconds since the blow landed, below 0 before that. */
 export function pulled({ before, after }: PullShape, since: number): number {

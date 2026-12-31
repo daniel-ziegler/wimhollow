@@ -8,8 +8,8 @@ import { film } from './film.mjs';
 const given = process.argv.slice(2), has = name => { const at = given.indexOf(`--${name}`); return at >= 0 && !!given.splice(at, 1); }, take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const url = take('url'), out = take('out', '/tmp/shakes'), most = Number(take('lines', 6)), strict = has('strict'), again = has('again');
 const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow'];
-const weapons = take('weapons', ALL.join(',')).split(','), acts = take('acts')?.split(',');
-if (given.length) { console.log('npm run shakes -- [--weapons moonsliver,willow_bow] [--acts "swings,walking"] [--lines 6] [--strict] [--again] [--url address] [--out folder]'); process.exit(2); }
+const weapons = take('weapons', ALL.join(',')).split(','), acts = take('acts')?.split(','), more = take('with', '');
+if (given.length) { console.log('npm run shakes -- [--weapons moonsliver,willow_bow] [--acts "swings,walking"] [--with over=new] [--lines 6] [--strict] [--again] [--url address] [--out folder]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
 
 /** What a part may do before it counts, in the figure's own units. It is 42 tall. jump: how far from where it should be. shake: how far back and forth. */
@@ -77,7 +77,7 @@ function note(weapon, act, seen) {
   for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest' && part !== 'face' && part !== 'robe' && part !== 'through' && part !== 'reach')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
 }
 async function play(weapon) {
-  const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`), { page, tick } = it;
+  const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still${more && `&${more}`}`), { page, tick } = it;
   await tick(1500);
   const me = at(await page.evaluate(() => window.feelWatch.me()));
   for (const [name, act] of Object.entries(ACTS)) {

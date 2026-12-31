@@ -70,7 +70,13 @@ export const BLADE_WAYS: { readonly [W in WeaponName]?: readonly (BladeWay | nul
   ],
 };
 /** The way of this blow, or null if it hits all at once. */
-export const bladeOf = (weapon: WeaponName, move: number): BladeWay | null => (ONE_BY_ONE.on && BLADE_WAYS[weapon]?.[move]) || null;
+export const bladeOf = (weapon: WeaponName, move: number, /** It comes from the other side, see turned.ts. */ turned = false): BladeWay | null => { const way = (ONE_BY_ONE.on && BLADE_WAYS[weapon]?.[move]) || null; return way && turned ? mirrored(way) : way; };
+const others = new WeakMap<BladeWay, BladeWay>();
+function mirrored(way: BladeWay): BladeWay {
+  let other = others.get(way);
+  if (!other) others.set(way, other = { spots: way.spots.map(([ms, at]) => [ms, -at] as const), ends: way.ends, get stretch() { return way.stretch; }, set stretch(much) { way.stretch = much; } });
+  return other;
+}
 
 const TURN = Math.PI * 2;
 /** When the blade first touches whoever stands this way from the blow, in milliseconds from `contact` and below 0 before it. Whoever it doesn't quite get to is hit where it came closest. */

@@ -230,10 +230,10 @@ export class HitMarks {
 
   /** A boss takes it at `at`, on the side that the blow came to. What is thrown at one shows by itself, except arrows. */
   onBoss(fight: ReturnType<typeof fightOf>, { by, far }: { by: number; far?: boolean | undefined }, at: { x: number; y: number; z: number }, dir: number, heavy: boolean, element: Element | undefined, from: { x: number; z: number }) {
-    const weapon = fight.weaponOf(by), move = fight.swings.get(by)?.move ?? 0;
-    if (fight.boss && this.bits) throwOff(this.bits, { kind: fight.boss.name, x: at.x - Math.sin(dir) * 0.2, z: at.z - Math.cos(dir) * 0.2, dir, weapon, ...(far && { far }) }, move, false, element ?? null, at.y, true);
+    const weapon = fight.weaponOf(by), { move = 0, turned } = fight.swings.get(by) ?? {};
+    if (fight.boss && this.bits) throwOff(this.bits, { kind: fight.boss.name, x: at.x - Math.sin(dir) * 0.2, z: at.z - Math.cos(dir) * 0.2, dir, weapon, turned, ...(far && { far }) }, move, false, element ?? null, at.y, true);
     if (far && kinOf(weapon) !== 'willow_bow' && !(kinOf(weapon) === 'bloom_staff' && fight.swings.has(by))) return;
-    this.show({ id: 0, by, ...at, dir, weapon, move, across: far ? 0 : acrossOf(weapon, move), hard: heavy ? 1.6 : 1.25, element, wide: 0, tall: 1, among: 1, from: far ? undefined : from }, FACING);
+    this.show({ id: 0, by, ...at, dir, weapon, move, across: far ? 0 : acrossOf(weapon, move, turned), hard: heavy ? 1.6 : 1.25, element, wide: 0, tall: 1, among: 1, from: far ? undefined : from }, FACING);
   }
 
   /** The pieces that fly off. How the weapon went says where to, the material what they are, and the element what becomes of them. */
