@@ -56,6 +56,8 @@ import { hasPlaceFor } from '../../placing';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
+import { PatchCalls } from '../../patch-calls';
+import '../patch-calls.css';
 import { newPocket } from '../../new-pocket';
 import { newItems, newMark } from '../new-items';
 import { roomLeft } from '../../room-left';
@@ -262,6 +264,7 @@ export const bag: StartScreen = app => {
   /** What this browser ever had in an inventory. Whatever isn't among it is new, see new-items.ts. */
   const everHad = new Set<ItemId>(kept.read<ItemId[]>('ever-had') ?? []);
   /** Patches that came since you last saw your patchwork, for the mark on its tab. */
+  const patchCalls = new PatchCalls(game);
   const newPatches = new Set<ItemId>(kept.read<ItemId[]>('new-patches') ?? []);
   let settled = 0, before: Readonly<Record<string, number | undefined>> | null = null, beforeMine: Readonly<Items> = {};
   /** Something on its way out of the bar while the bag is closed: to another slot, into the bag or onto the ground. In the open bag carry.ts does that. */
@@ -1507,6 +1510,8 @@ export const bag: StartScreen = app => {
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
+      hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.
       // The moment of a new level comes first, and then the recipes that it brings.
       if (now < newPocket.busyUntil) { sayAt = Math.max(sayAt, newPocket.busyUntil); bigAt = Math.max(bigAt, newPocket.busyUntil); }
