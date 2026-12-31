@@ -7,6 +7,7 @@ import { THING_SHAPES } from './features';
 import { floorParts, partName, wholeCorners } from '../../rules/floor-parts';
 import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
+import { held } from './held';
 import { Batch } from './ink';
 import { ThroughWalls } from './through-walls';
 import { groundAt, heightAt } from './mountain/ground';
@@ -93,7 +94,7 @@ export class ThingsView {
     const inside = me !== null && !(wand.out && wand.tool === 'roof') && hasRoof(this.roofs, me.x, me.z);
     if (inside ? !this.open || !hasRoof(this.open, me.x, me.z) : this.open) this.stale = true;
     this.under = inside ? me : null;
-    const fresh = this.stale;
+    const fresh = this.stale || held.changed;
     if (fresh) this.arrange(things);
     const ground = me ? heightAt(me.x, me.z) : 0;
     this.through.frame(this.tall, this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
@@ -119,7 +120,7 @@ export class ThingsView {
   }
 
   private arrange(things: Iterable<Thing>) {
-    this.stale = false;
+    this.stale = held.changed = false;
     const lists = new Map<string, Places>(), all = [...things];
     this.lamps = all.flatMap(lampOf);
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
@@ -144,7 +145,7 @@ export class ThingsView {
     }
     for (const thing of all) {
       const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (open && hasRoof(open, x, z) ? null : `${roofWord(roofs, x, z)}~${styleOf(state)}`) : flat && formOf(state) ? `turned${wholeCorners(thing, (x, z) => curved.has(spot(x, z)))}~${styleOf(state)}` : look ? look(state, thing) : '';
-      if (word === null || (flat && parted.has(spot(x, z)))) continue;
+      if (word === null || held.ids.has(id) || (flat && parted.has(spot(x, z)))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z), z);
       const add = (shape: string) => {
         const key = `${kind}/${shape}`;
