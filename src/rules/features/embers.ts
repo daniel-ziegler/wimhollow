@@ -1,4 +1,4 @@
-// A main hand whose element is only on its Finisher (PieceInfo.runs in patchwork.ts): the blade catches fire once the blow before the last one has landed, and burns until the Finisher is over. So people see it coming, and it has the same flames as a blade that always burns.
+// A main hand whose element is only on its Finisher (level 1 of ELEMENTS in patchwork.ts): the blade catches fire once the blow before the last one has landed, and burns until the Finisher is over. So people see it coming, and it has the same flames as a blade that always burns.
 // What the Finisher puts on enemies is in stacks.ts. This only says when the blade shows it.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';

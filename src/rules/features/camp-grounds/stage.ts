@@ -54,7 +54,7 @@ export interface Camp {
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
 export const noteOf = (id: GameIsle) => `camp:${id}`;
 /** News that holds until the next of its kind. Whoever comes later hears the last one. */
-const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps', 'way']);
+const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps', 'way', 'ball']);
 /** News reaches whoever is this near, in tiles. */
 const HEARD = 60;
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. They were tuned with it, so it is the same for all of them and doesn't grow while people play. */
@@ -71,6 +71,21 @@ export const CLEARED = { 5: 150, 7: 350, 9: 480, 10: 550 } as const;
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
 const TOGETHER = 10;
+
+/** The browser stops people at it too, see client/ui/features/isles.ts. */
+export function keepsOut(adventure: Adventure, ball: { x: number; z: number; radius: number } | null, foes: readonly Imp[]) {
+  const { land } = adventure;
+  land.setBodies(BALL, ball ? [ball] : []);
+  if (!ball) return;
+  for (const p of adventure.players.values()) { if (far(p, ball) > ball.radius + 1) continue; const at = { x: p.x, z: p.z }; if (land.keepOut(at)) adventure.moveTo(p, at.x, at.z); }
+  for (const o of foes) {
+    const gap = far(o, ball) || 0.01, need = ball.radius + kindOf(o).radius;
+    if (gap >= need) continue;
+    const x = ball.x + (o.x - ball.x) / gap * need, z = ball.z + (o.z - ball.z) / gap * need;
+    if (land.isFree(x, z)) { o.x = x; o.z = z; }
+  }
+}
+export const BALL = 'camp-ball';
 
 export class Squad {
   readonly foes: Imp[] = [];
@@ -95,6 +110,8 @@ export type IsleNews =
   /** The gate at the end of a camp: where it is, whether it is open, and where the last few are who keep it shut. */
   | { t: 'way'; gate: Spot; open: boolean; last: readonly Spot[] }
   | { t: 'begin' }
+  /** Something large that rolls: where it is, how thick, and how many people push it. Null once it is gone. */
+  | { t: 'ball'; ball: { x: number; z: number; radius: number; pushed: number } | null }
   | { t: 'state'; isle: GameIsle; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 /** The glowing stones of the camp in lamps.ts, which those two messages are about. */
@@ -306,6 +323,9 @@ export class Stage {
     return () => { removeFoe(this.adventure, foe); this.targets.delete(thing.id); };
   }
 
+  /** Something large that moves and that nobody walks through, or null once it is gone. People and enemies are pushed out of its way. */
+  rolls(ball: { x: number; z: number; radius: number; pushed: number } | null) { if (this.bare) return; this.ball = ball; this.news({ t: 'ball', ball }); keepsOut(this.adventure, ball, this.foesHere); }
+  ball: { x: number; z: number; radius: number; pushed: number } | null = null;
   /** The ground shows that something comes down there, and then it does. */
   warn(mark: Mark, ms: number, then: () => void, safe?: readonly Spot[]) { this.news({ t: 'mark', mark, ms, ...(safe && { safe }) }); this.later(ms, then); }
   /** Hurts whoever stands there, enemies too. way: where it throws them, or away from its middle. */
@@ -425,5 +445,6 @@ export class Stage {
     for (const squad of this.squads) for (const imp of squad.foes) removeImp(this.adventure, imp);
     for (const foe of this.targets.values()) removeFoe(this.adventure, foe);
     for (const thing of this.passing) if (this.adventure.things.has(thing.id)) this.adventure.remove(thing);
+    if (this.ball) this.adventure.land.setBodies(BALL, []);
   }
 }

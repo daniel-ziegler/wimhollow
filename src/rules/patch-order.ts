@@ -19,10 +19,10 @@ export const PATCH_STEPS = [
   { id: 'elements', name: 'Elements', first: ['fire_patch'], others: ['lightning_patch', 'life_patch', 'shadow_patch', 'radiance_patch'] },
   { id: 'price', name: 'Strong, but with a price', first: ['grumpy_stone'], others: ['quick_feather', 'bramble_thorn', 'red_kerchief'] },
   { id: 'energy', name: 'Energy', first: ['full_moon'], others: ['swallow', 'rain_barrel', 'pocket_watch', 'hourglass', 'cuckoo_clock', 'clothespin'] },
-  { id: 'chains', name: 'Chains', first: ['woodpecker', 'firecracker'], next: ['glass_bead'], others: ['fireball_patch', 'healing_patch', 'knife_patch', 'claw_patch', 'sunbeam_patch', 'whirlwind_patch', 'echo_shell', 'crow_feather', 'hedgehog', 'firefly', 'balm_leaf', 'queen_bee', 'daisy_chain', 'bead_string', 'bead_corner', 'slingshot', 'domino', 'snowball', 'jam_jar', 'kettle_drum', 'blood_thistle'] },
-  { id: 'neighbours', name: 'Neighbours', first: ['sunflower'], others: ['sun_button', 'shy_snail', 'hot_coal', 'pinwheel', 'fairy_ring', 'magpie_nest', 'hand_mirror', 'twin_cherry'] },
-  { id: 'collections', name: 'Collections', first: ['candle'], others: ['storm_kite', 'seedling', 'wind_chime', 'black_cat', 'star_lantern', 'rainbow_ribbon', 'frog', 'bird_bath', 'garden_gnome', 'beehive', 'bolt_patch'] },
-  { id: 'benders', name: 'Rule benders', first: ['wind_patch'], others: ['friendship_braid', 'raindrop', 'forked_twig', 'acorn_cup', 'honey_drop', 'tinderbox', 'night_owl', 'clothesline', 'prize_pumpkin', 'gem_heart', 'simmering_pot'] },
+  { id: 'chains', name: 'Chains', first: ['woodpecker', 'firecracker'], next: ['glass_bead'], others: ['spirit_bolt', 'fireball_patch', 'healing_patch', 'knife_patch', 'claw_patch', 'sunbeam_patch', 'whirlwind_patch', 'echo_shell', 'crow_feather', 'hedgehog', 'firefly', 'balm_leaf', 'queen_bee', 'daisy_chain', 'bead_string', 'bead_corner', 'slingshot', 'domino', 'snowball', 'jam_jar', 'kettle_drum', 'blood_thistle'] },
+  { id: 'neighbours', name: 'Neighbours', first: ['sunflower'], others: ['greater_fire', 'greater_life', 'greater_lightning', 'greater_shadow', 'greater_radiance', 'sun_button', 'shy_snail', 'hot_coal', 'pinwheel', 'fairy_ring', 'magpie_nest', 'hand_mirror', 'twin_cherry'] },
+  { id: 'collections', name: 'Collections', first: ['candle'], others: ['storm_kite', 'seedling', 'wind_chime', 'black_cat', 'star_lantern', 'frog', 'bird_bath', 'garden_gnome', 'beehive', 'bolt_patch'] },
+  { id: 'benders', name: 'Rule benders', first: ['wind_patch'], others: ['greater_wind', 'raindrop', 'forked_twig', 'honey_drop', 'tinderbox', 'night_owl', 'clothesline', 'prize_pumpkin', 'gem_heart', 'simmering_pot'] },
 ] as const satisfies readonly PatchStep[];
 export type StepId = (typeof PATCH_STEPS)[number]['id'];
 
@@ -38,9 +38,9 @@ export const FROM_LEVEL: { readonly [P in ItemId]?: number } = {
   quick_feather: 4, bramble_thorn: 4, red_kerchief: 4,
   storm_kite: 6, hot_coal: 6, black_cat: 6, star_lantern: 6, wind_chime: 7,
   hand_mirror: 7, twin_cherry: 7, bird_bath: 7, beehive: 7, wind_patch: 7, honey_drop: 7, night_owl: 7, clothesline: 7, forked_twig: 7, simmering_pot: 7, daisy_chain: 7,
-  queen_bee: 8, fairy_ring: 8, magpie_nest: 8, rainbow_ribbon: 8, acorn_cup: 8, tinderbox: 8,
-  friendship_braid: 9, raindrop: 9, prize_pumpkin: 9, gem_heart: 9,
+  queen_bee: 8, fairy_ring: 8, magpie_nest: 8, tinderbox: 8, greater_lightning: 8, greater_shadow: 8, greater_radiance: 8, greater_wind: 8,
+  raindrop: 9, prize_pumpkin: 9, gem_heart: 9,
 };
 
 /** What a boss or a rock has to bring before one of these can be taught, besides its step. */
-export const PATCH_PARTS: { readonly [P in ItemId]?: ItemId } = { life_patch: 'living_thread', healing_patch: 'living_thread', fireball_patch: 'ember', friendship_braid: 'ember', bolt_patch: 'storm_pearl', knife_patch: 'dawnsilver', claw_patch: 'nightglass', sunbeam_patch: 'rose_quartz', whirlwind_patch: 'whirl_eye' };
+export const PATCH_PARTS: { readonly [P in ItemId]?: ItemId } = { life_patch: 'living_thread', healing_patch: 'living_thread', fireball_patch: 'ember', greater_fire: 'ember', greater_lightning: 'storm_pearl', greater_life: 'living_thread', greater_wind: 'whirl_eye', greater_shadow: 'nightglass', greater_radiance: 'rose_quartz', bolt_patch: 'storm_pearl', knife_patch: 'dawnsilver', claw_patch: 'nightglass', sunbeam_patch: 'rose_quartz', whirlwind_patch: 'whirl_eye' };

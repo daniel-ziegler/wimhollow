@@ -16,6 +16,7 @@ import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
 import type { Game, Person } from '../game';
+import { fly, shardShape } from '../shards';
 import type { Clear } from '../keep-clear';
 import { RIGHT as ACROSS, UP as UPWARD } from '../view/ruin/picture';
 import { Bits } from '../view/features/bits';
@@ -123,8 +124,8 @@ export class Mining implements Scene {
   /** The ring that closes, light over dark. */
   private readonly closing = [bandOf(0x2b2440, 12), bandOf(0xffffff, 13)] as const;
   private readonly flash = [flat(starShape(0.34), GOLD, 13), flat(starShape(0.3), CREAM, 14)]; private flashed = { at: -1e9, size: 1, perfect: false };
-  /** A ring that a perfect blow sends out. */
-  private readonly ripple = [flat(new THREE.RingGeometry(0.8, 1.05, 56), 0x2b2440, 12), flat(new THREE.RingGeometry(0.84, 1, 56), GOLD, 13)];
+  /** The splinters of light that a perfect blow sends out, over their line of ink. */
+  private readonly ripple = [flat(shardShape(), 0x2b2440, 12), flat(shardShape(), GOLD, 13)];
   /** Light behind a rare find: two fans of rays that turn against each other. */
   private readonly rays = [0, 1].map(() => { const m = flat(rayShape(9), GOLD, 3); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
   /** The rare find that everyone is looking at. */
@@ -685,7 +686,7 @@ export class Mining implements Scene {
       if (out < 1) { halo.visible = true; halo.position.copy(at); halo.scale.setScalar(MID * (1.1 + 1.1 * out3(out))); (halo.material as THREE.MeshBasicMaterial).opacity = 1 - out; }
     }
     const { perfect } = this.flashed, w = perfect ? (now - this.flashed.at) / 380 : 1;
-    for (const m of this.ripple) { m.visible = w < 1; m.scale.setScalar(0.2 + 1.2 * out3(clamp(w))); (m.material as THREE.MeshBasicMaterial).opacity = 1 - clamp(w) ** 2; }
+    this.ripple.forEach((m, i) => fly(m, w, i ? 0 : 0.016));
     const q = (now - this.flashed.at) / (perfect ? 260 : 150);
     this.flash.forEach((f, i) => { f.visible = q < 1; f.scale.setScalar(this.flashed.size * (i ? 0.62 : 1) * (q < 0.3 ? 0.6 + q * 1.5 : 1.05 - (q - 0.3) * 1.4)); });
   }

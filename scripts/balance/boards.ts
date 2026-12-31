@@ -5,7 +5,7 @@ import { measure, toughness, PATCH_IDS, random } from './patchwork';
 import { cellsOf, FIELD, keyOf, PIECES, wornIn, type Placed } from '../../src/rules/patchwork';
 
 const [weapon = 'moonsliver', P = 11, M = 9, F = 1, B = 40000, S = 1, ban = ''] = process.argv.slice(2), room = +P, most = +M, foes = +F, rnd = random(+S * 77 + 5), int = (n: number) => Math.floor(rnd() * n);
-const bans = new Set(['buckle', 'rainbow_ribbon', 'quilted_heart', 'gem_heart', 'cloth_heart', 'bluebell', 'garden_gnome', 'seedling', 'acorn_rattle', ...ban.split(',')]);
+const bans = new Set(['buckle', 'quilted_heart', 'gem_heart', 'cloth_heart', 'bluebell', 'garden_gnome', 'seedling', 'acorn_rattle', ...ban.split(',')]);
 const pool = PATCH_IDS.filter(i => !bans.has(i));
 type Pl = Placed; const size = (ps: Pl[]) => ps.reduce((n, p) => n + (PIECES[p.item]!.free ? 0 : PIECES[p.item]!.cells.length), 0);
 const ok = (ps: Pl[]) => { const t = new Set<number>(); for (const p of ps) for (const c of cellsOf(p)) { const k = keyOf(...c); if (c[0] < 0 || c[1] < 0 || c[0] >= FIELD || c[1] >= FIELD || t.has(k)) return false; t.add(k); } const n: Record<string, number> = {}; return size(ps) <= room && ps.every(p => (n[p.item] = (n[p.item] ?? 0) + 1) <= Math.min(most, PIECES[p.item]!.most ?? 99)); };
