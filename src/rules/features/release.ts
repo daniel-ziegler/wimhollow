@@ -1,4 +1,4 @@
-// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is stronger. Shift never does that click itself. White is a Flit: a few more dashes are ready at once, which cut whoever is in their way (features/flit.ts).
+// What Shift does with the newer kind of gear: a pendant lets its energy go. Yellow is a Rush, in which their main hand is faster (features/energy.ts) and every swing that hits gives some back. Blue is a Surge: it spends a lot, and waits for the next right click, which is stronger. Shift never does that click itself. White is a Flit: for a while their boots hold one more dash, and each is ready again much sooner (features/boots.ts).
 // The numbers are in RELEASES (rules/spirit.ts).
 import type { Adventure, Note } from '../adventure';
 import { rightOf } from '../clicks';
@@ -14,7 +14,7 @@ import { hasUsed } from './first-energy';
 import { wornBy } from './gear';
 import { refill, spend } from './spirit';
 
-/** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). dashes: how many a Flit gives. more: one that is there already goes on for that long from now. */
+/** What everyone hears: this person's energy is let go for so many milliseconds, or until it is used (null), or it is used up (0). dashes: how many more the boots hold in a Flit. more: one that is there already goes on for that long from now. */
 export interface ReleaseNews { by: number; kind: Energy; ms: number | null; more?: true; dashes?: number; /** What the pendant has from the board. */ element?: Element; /** A Kettle Drum goes along with it, which has a ring of its own. */ drums?: true; /** Only in your own browser: Shift was pressed again while a Surge waits, so it flares once more. */ again?: true }
 interface On { kind: Energy; /** When it began. */ at: number; until: number; /** The last attack that gave some back, see attackOf(). */ swing: number }
 const on = new WeakMap<Player, On>();
@@ -36,7 +36,7 @@ export const release = (kind: Energy): Ability => ({
     if (!spend(adventure, player, RELEASES[kind].costs)) return false;
     const lasts = kind === 'blue' ? null : RELEASES[kind].lasts, pendant = buildOf(adventure, player).slots.pendant;
     on.set(player, { kind, at: adventure.now, until: adventure.now + (lasts ?? Infinity) + (kind === 'white' ? LATE : 0), swing: -1 });
-    tell(adventure, { by: player.id, kind, ms: lasts, ...(kind === 'blue' && buildOf(adventure, player).slots.pendant?.drums && { drums: true as const }), ...(kind === 'white' && { dashes: player.extra = dashesWith(pendant?.drums) }), ...(pendant?.elements[0] && { element: pendant.elements[0] }) });
+    tell(adventure, { by: player.id, kind, ms: lasts, ...(kind === 'blue' && buildOf(adventure, player).slots.pendant?.drums && { drums: true as const }), ...(kind === 'white' && { dashes: dashesWith(pendant?.drums) }), ...(pendant?.elements[0] && { element: pendant.elements[0] }) });
     rearm(adventure, player);
     if (kind !== 'blue') hasUsed(adventure, player, kind);
     for (const heard of LET_GO) heard(adventure, player, kind);
@@ -45,9 +45,8 @@ export const release = (kind: Energy): Ability => ({
 });
 const isOn = (adventure: Adventure, player: Player, kind: Energy) => { const has = on.get(player); return has?.kind === kind && has.until > adventure.now ? has : null; };
 
-/** Whether they are in a Flit, and its end once all of its dashes are used. */
+/** Whether they are in a Flit. */
 export const flits = (adventure: Adventure, player: Player): boolean => !!isOn(adventure, player, 'white');
-export function flitted(adventure: Adventure, player: Player) { on.delete(player); tell(adventure, { by: player.id, kind: 'white', ms: 0 }); }
 /** Their Shift came to nothing after all, although their browser shows it already. */
 export const refuse = (adventure: Adventure, player: Player, kind: Energy) => { if (!isOn(adventure, player, kind)) adventure.news('release', { by: player.id, kind, ms: 0 } satisfies ReleaseNews as unknown as Note, player); };
 /** Whether they are in a Rush. */
