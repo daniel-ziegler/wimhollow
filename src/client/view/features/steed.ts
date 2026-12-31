@@ -1,10 +1,10 @@
-// Draws the spirit deer: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. On its own page for trying only.
+// Draws the spirit deer: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
-import { TRY } from '../../address';
 import type { Game } from '../../game';
 import { hands } from '../../hands';
-import { BODY, BONES } from '../../steed/body';
-import { clamp, ease, mix, RIDE, Spring, steed } from '../../steed/ride';
+import bodyUrl from '../../steed/body.json?url';
+import { BONES } from '../../steed/bones';
+import { clamp, ease, mix, ownsSteed, RIDE, Spring, steed } from '../../steed/ride';
 import { Tail } from '../../steed/tail';
 import { water } from '../../steed/water';
 import { INK_VALUES } from '../ink';
@@ -60,7 +60,9 @@ const FROM = [
   { name: 'back', much: 0.22, size: [0.1, 0.34], lasts: 1.6, up: 0.22, out: 0.2, thick: 0.34, is: (p: THREE.Vector3) => p.y > 0.7 && p.y < 1.3 && p.z < 0.75 },
 ] as const;
 
-function live(game: Game): Scene {
+interface Body { at: string; out: string; bones: string; weights: string; order: string }
+type Walker = { x: number; z: number; r: number };
+function build(game: Game, BODY: Body, walkers: readonly Walker[]) {
   const group = new THREE.Group(), position = Float32Array.from(new Int16Array(raw(BODY.at)), v => v / 8000), shape = new THREE.BufferGeometry(), bone = new Uint8Array(raw(BODY.bones)), much = new Uint8Array(raw(BODY.weights));
   shape.setAttribute('position', new THREE.BufferAttribute(position, 3)); shape.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(raw(BODY.out)), 3, true));
   shape.setAttribute('aBone', new THREE.BufferAttribute(Float32Array.from(bone), 4)); shape.setAttribute('aMuch', new THREE.BufferAttribute(much, 4, true)); shape.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(BODY.order)), 1));
@@ -141,7 +143,7 @@ function live(game: Game): Scene {
   const hand = [new V3(), new V3()];
   function ride(dt: number) {
     const me = game.me; if (!me) return;
-    if (steed.mode === 'free') { if (holds > 0) { me.pose = null; } holds = 0; return; }
+    if (!steed.rides) { if (holds > 0) { me.pose = null; } holds = 0; return; }
     const { mode, t, seat, stride: p, gallop: g, moves: m } = steed, low = seat.y - SIT, r = m * g, w = m * (1 - g);
     const v = (seat.y - seatWas) / max(dt, 0.004); seatWas = seat.y; const push = clamp((v - seatFast) / max(dt, 0.004), -40, 40); seatFast = v;
     // As the back comes up it presses them together, and as it drops they are light for a moment.
@@ -186,7 +188,7 @@ function live(game: Game): Scene {
   function mist(t: number, dt: number) {
     const vx = sin(steed.facing) * steed.speed, vz = cos(steed.facing) * steed.speed, quick = clamp(steed.speed / RIDE.fast);
     // Much of it as the deer comes, around it out of the ground, and as it goes, out of all of its body.
-    const { mode, here } = steed, comes = mode === 'up' && steed.t < RIDE.rises * 0.8, goes = (mode === 'down' || mode === 'free') && here > 0.12;
+    const { mode, here } = steed, comes = (mode === 'up' || mode === 'shown') && steed.t < RIDE.rises * 0.8, goes = (mode === 'down' || mode === 'free') && here > 0.12;
     if (comes || goes) burst = min(30, burst + dt * MANY * (comes ? 0.62 : 0.66)); if (here > 0 && !goes) owed = min(40, owed + dt * MANY / 1.75 * mix(0.55, 1, clamp(quick * 1.4)) * here);
     while (owed >= 1 || burst >= 1) {
       const bursts = burst >= 1; if (bursts) burst--; else owed--;
@@ -213,10 +215,9 @@ function live(game: Game): Scene {
   }
 
   const solid = group.children.filter(o => o !== fog && o !== bits.mesh); let called = 0;
-  const walkers = [{ x: 0, z: 0, r: 0.45 }, { x: 0, z: 0, r: 0.45 }];
   return {
-    group, grounded: true, early: true, walkers, onLand(to) { land = to; },
-    frame(now, elapsed) {
+    group, onLand(to: ForestView) { land = to; },
+    frame(now: number, elapsed: number) {
       const dt = min(0.05, max(0.001, elapsed / 1000)), t = now / 1000;
       if (!steed.placed) { if (__TRY__) Object.assign(globalThis, { steed, land: game.land }); /* for trying it from a script */ if (!game.me) return; steed.placed = true; }
       uT.value = t % 1000; steed.update(game, dt); const { here } = steed; uHere.value = here; for (const m of solid) m.visible = here > 0;
@@ -228,5 +229,21 @@ function live(game: Game): Scene {
     },
   };
 }
-/** Only on the page made with SHOW=steed. */
-export const steedView: FeatureView = TRY.includes('show=steed') ? { live } : {};
+/** It only takes room and time once somebody has it or sees it. */
+function live(game: Game): Scene {
+  const group = new THREE.Group(), walkers: Walker[] = [{ x: 1e4, z: 1e4, r: 0.45 }, { x: 1e4, z: 1e4, r: 0.45 }];
+  let deer: ReturnType<typeof build> | null = null, asked = false, land: ForestView | null = null;
+  async function load() {
+    asked = true;
+    try {
+      const answer = await fetch(bodyUrl);
+      if (!answer.ok) throw new Error(String(answer.status));
+      deer = build(game, await answer.json() as Body, walkers); group.add(deer.group); if (land) deer.onLand(land);
+    } catch { setTimeout(() => { asked = false; }, 5000); }
+  }
+  return {
+    group, grounded: true, early: true, walkers, onLand(to) { land = to; deer?.onLand(to); },
+    frame(now, elapsed) { if (deer) deer.frame(now, elapsed); else if (!asked && (ownsSteed(game) || steed.mode !== 'free')) void load(); },
+  };
+}
+export const steedView: FeatureView = { live };

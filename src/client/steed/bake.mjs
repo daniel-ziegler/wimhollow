@@ -63,5 +63,6 @@ for (let i = 0; i < count; i++) {
   const top = [...sum].sort((a, c) => c[1] - a[1]).slice(0, 4), whole = top.reduce((a, c) => a + c[1], 0); for (let j = 0; j < 4; j++) { bone.push(top[j]?.[0] ?? 0); weight.push(Math.round((top[j]?.[1] ?? 0) / whole * 255)); }
 }
 const P16 = Int16Array.from(pos, v => Math.round(v * 8000)), N8 = Int8Array.from(nor, v => Math.round(v * 127)), b64 = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
-writeFileSync(new URL('./body.ts', import.meta.url), `// Made by bake.mjs.\nexport const BONES: readonly (readonly [string, number, readonly [number, number, number]])[] = ${JSON.stringify(BONES)};\nexport const BODY = { at: '${b64(P16)}', out: '${b64(N8)}', bones: '${b64(Uint8Array.from(bone))}', weights: '${b64(Uint8Array.from(weight))}', order: '${b64(Uint16Array.from(idx))}' };\n`);
+writeFileSync(new URL('./bones.ts', import.meta.url), `// Made by bake.mjs.\nexport const BONES: readonly (readonly [string, number, readonly [number, number, number]])[] = ${JSON.stringify(BONES)};\n`);
+writeFileSync(new URL('./body.json', import.meta.url), JSON.stringify({ at: b64(P16), out: b64(N8), bones: b64(Uint8Array.from(bone)), weights: b64(Uint8Array.from(weight)), order: b64(Uint16Array.from(idx)) }));
 console.log(count, 'points', idx.length / 3, 'triangles');
