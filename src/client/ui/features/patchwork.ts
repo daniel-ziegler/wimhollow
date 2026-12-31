@@ -9,7 +9,7 @@ import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
 import { elementOf, cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
-import { attachedOn, chainOn, changes, rowsOf, shinesOn, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
+import { attachedOn, chainOn, changes, rowsOf, shinesOn, levelsOf, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
 import { colorOfKind, nameOfKind, whereIn } from '../kind-text';
 
@@ -140,15 +140,22 @@ function sunny(cells: readonly Cell[], much: number): string {
   return `<g class="sunny" transform="translate(${(x + 1) * Q - wide / 2 + 3} ${y * Q + 5})"><path d="${Array.from({ length: 8 }, (_, i) => { const a = i / 8 * Math.PI * 2; return `M${(Math.cos(a) * (wide / 2 + 1)).toFixed(1)} ${(Math.sin(a) * 11).toFixed(1)}L${(Math.cos(a) * (wide / 2 + 5)).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}`; }).join('')}" stroke="#ffc93d" stroke-width="4" stroke-linecap="round"/><rect x="${-wide / 2}" y="-10" width="${wide}" height="20" rx="10" fill="#ffc93d" stroke="${LINE}" stroke-width="2.2"/><text y="5" font-size="14" font-weight="800" text-anchor="middle" fill="#5a3410" stroke="none">${text}</text></g>`;
 }
 /** Over a patch that something else stops. */
-/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. A chain without energy has the same line, but pale. */
+/** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. A chain without energy has the same line, but pale. Whatever has an element has the light of that instead, also without a pendant, so that people see how far it goes. */
 function currents(pieces: readonly Placed[], does: Working): string {
   const { flows, currents, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), pale = paleRails(pieces, flows, Q);
+  const lit = new Map<number, Kind>(currents.flatMap(c => [[c.to, c.element] as const, ...c.by.map(id => [id, c.element] as const)]));
   // All dark edges first, then all of the light: so the line has no seams where it goes over from one to the next.
-  const rails = flows.filter(f => !isWire(pieces[f.from]!.item) && !isWire(pieces[f.to]!.item)), fed = flows.map(f => f.to);
-  // Behind an element patch the light has the color of its element, up to the gear that gets it.
-  const colored = (e: Kind | undefined, d: string) => (e ? `<g style="--flow:${ELEMENT_COLORS[e]};--lit:#fffbe8">${d}</g>` : d), into = (id: number) => pieceOf(pieces[id]!.item)!.runs?.element ?? currents.find(c => c.to === id)?.element, rows = [...rails.map(f => ({ ...f, e: currents.find(c => c.to === f.to)?.element })), ...currents.filter(c => c.gear).map(f => ({ ...f, e: f.element }))];
-  const light = kind && flows.length ? `<g class="flows ${kind}">${LAYERS.map(c => fed.map(id => colored(into(id), isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c))).join('') + rows.map(f => colored(f.e, `<g transform="${over(f)}">${bridge(c)}</g>`)).join('')).join('')}</g>` : '';
+  const same = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from === b.from && a.to === b.to || a.from === b.to && a.to === b.from;
+  const ways = [...flows, ...currents.filter(c => !flows.some(f => same(f, c))).map(c => ({ ...c, draws: 0 }))], isEnd = (id: number) => isWire(pieces[id]!.item);
+  const rails = (kind ? ways : ways.slice(flows.length)).filter(f => !isEnd(f.from) && !isEnd(f.to)).map(f => ({ ...f, e: currents.find(c => same(c, f))?.element })), on = [...new Set([...(kind ? flows.map(f => f.to) : []), ...lit.keys()])];
+  const colored = (e: Kind | undefined, d: string) => (e ? `<g style="--flow:${ELEMENT_COLORS[e]};--lit:#fffbe8">${d}</g>` : d);
+  const light = on.length ? `<g class="flows ${kind || ''}">${LAYERS.map(c => on.map(id => colored(lit.get(id), isEnd(id) ? wireLit(pieces, ways, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c))).join('') + rails.map(f => colored(f.e, `<g transform="${over(f)}">${bridge(c)}</g>`)).join('')).join('')}</g>` : '';
   return light || pale ? `<g class="runs-over">${pale && `<g class="pale">${pale}</g>`}${light}</g>` : '';
+}
+/** The level of the element on a piece: one to three pips in its color, at the lower left corner. */
+function levelMark(cells: readonly Cell[], level: number, element: Kind): string {
+  const [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] < a[0]) ? c : a)), wide = 10 + level * 10;
+  return `<g class="level" transform="translate(${x * Q + 6} ${(y + 1) * Q - 21})"><rect width="${wide}" height="16" rx="8" fill="${INK}" stroke="${LINE}" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<circle cx="${10 + i * 10}" cy="8" r="4" fill="${ELEMENT_COLORS[element]}"/>`).join('')}</g>`;
 }
 /** The order in which chains go off, above the light and the arrows. */
 function chainNumbers(pieces: readonly Placed[], does: Working): string {
@@ -319,16 +326,16 @@ export const patchwork: StartScreen = app => {
       const piece = buildFrom(board, game.worn).slots[slot]!; const facts = (sumOf(board).slots.find(s => s.slot === slot)?.facts ?? []).filter(f => slot !== 'weapon' || !IN_STRIP.includes(f.sort) || f.changed), more = `${gearLines(all.filter(a => a.to === id && a.tone !== 'sets' && !a.quiet), piece)}${triggers(all, id, named).join('')}${chainsOn(board).filter(c => c.by === slot).map(chainRow).join('')}`;
       return `<div class="tip-text">${head}${slot === 'weapon' ? weaponText(item, piece, withRoom(numbersTable(facts.filter(f => !OF_CLICKS.includes(f.sort)))), numbersTable(facts.filter(f => OF_CLICKS.includes(f.sort))), more) : `${withRoom(numbersTable(facts))}${effectLines(itemEffects(item, piece))}${more}${partsOf(item)}`}</div>`; }
     // What it does right here. The general text is for patches that do nothing yet, or that have an area.
-    const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
+    const does = work(board), chain = chainOn(board, id, does), starts = pieceOf(item)!.chain?.starts && chainsOn(board, does).find(c => c.from.includes(id)), lines = pieceOf(item)!.chain && !why ? starts ? [chainRow(starts)] : [tipBody(item, false), ...levelsOf(id, does), ...(chain ? [chain] : [])] : doesHere(all.filter(a => a.from === id));
     const area = does.areas.find(a => a.from === id), sewn = pieceOf(item)!.sewn;
     if (area && sewn && 'spread' in sewn) lines.push(row('gains', 'You', `+${Math.round(Math.max(sewn.least, sewn.spread - sewn.near * area.feels.length) * (does.much.get(id) ?? 1))} health`), ...(area.feels.length ? [row('pays', area.feels.length === 1 ? 'Another heart is close' : `${area.feels.length} hearts are close`, `−${Math.min(sewn.spread - sewn.least, sewn.near * area.feels.length)} health`)] : []));
     const { counts } = pieceOf(item)!;
     if (area && counts && !why) lines.push(...(does.healths.get(id) ? [row('gains', 'You', `+${does.healths.get(id)} health`)] : []), aside(`It counts ${area.feels.length} ${nameOfKind(counts.of)}${area.feels.length === 1 ? '' : 's'} ${whereIn(counts.zone)}.`));
+    lines.push(...shinesOn(board, id, does));
     // An element is told whole, because what its stacks do is what people came to read.
     const turns = elementOf(item);
     if (turns && !why && lines.length) lines.push(effectLines(stateEffects(turns, RATE.bends()).slice(1)));
     if (!why && !starts) lines.push(...triggers(all, id, named));
-    lines.push(...shinesOn(board, id, does));
     for (const [o, by] of does.off) if (by === id && o !== id) lines.push(row('pays', ITEMS[board.pieces[o]!.item].name, 'stops working'));
     const drawn = why ? null : drawsOn(board, id, does);
     if (drawn) lines.push(aside(drawn));
@@ -755,6 +762,7 @@ export const patchwork: StartScreen = app => {
       does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
+      [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of) : ''; }),
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
@@ -774,7 +782,7 @@ export const patchwork: StartScreen = app => {
 
     const before = sumOf(board), after = sumOf(shown), all = attachedOn(shown, does_);
     blamed = shown.pieces.flatMap((_, id) => stoppedBy(shown, id, does_).map((by): [number, number] => [id, by]));
-    linked = [...blamed, ...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.kindles.has(a.from) || does_.bound.has(a.from)) ? [[a.from, a.to]] : []))];
+    linked = [...blamed, ...all.map((a): [number, number] => [a.from, a.to]), ...does_.shines.map((s): [number, number] => [s.from, s.to]), ...does_.areas.flatMap(a => a.feels.map((f): [number, number] => [a.from, f])), ...does_.flows.map((f): [number, number] => [f.from, f.to]), ...does_.currents.flatMap(c => c.by.map((by): [number, number] => [by, c.to])), ...does_.arrows.flatMap((a): [number, number][] => (a.state === 'on' && a.to !== null && (pieceOf(shown.pieces[a.from]!.item)!.passes || pieceOf(shown.pieces[a.from]!.item)!.chain || does_.kindles.has(a.from)) ? [[a.from, a.to]] : []))];
     tones = all;
     const inHand = preview?.placed && preview.ok ? shown.pieces.findIndex(p => p.item === preview.placed!.item && p.x === preview.placed!.x && p.y === preview.placed!.y) : h?.what === 'piece' && h.from >= 0 && !preview ? h.from : -1;
     if (h) pointed = inHand < 0 ? null : inHand;
@@ -794,7 +802,7 @@ export const patchwork: StartScreen = app => {
       : h?.what === 'piece' && h.from < 0 && lesson?.patch?.item === h.item ? 'Put it beside your pendant, where it glows.'
       : h ? h.what === 'piece' ? touch ? underlined(chosenText(h.item, h.from)) : `The ${ITEMS[h.item].name} goes on ${pieceOf(h.item)!.free ? 'the purple field, beside your pockets' : 'an empty pocket'}. ${isEven(h.item) ? '' : `The scroll wheel or R turns it${pieceOf(h.item)!.over ? ', and ' : '.'}`}${pieceOf(h.item)!.over ? 'F turns it over.' : ''}` : 'The pocket goes on any tinted square.'
       : first ? `<b>Drag the ${ITEMS[first.item].name} into a white pocket.</b>`
-      : !shown.pieces.some(p => isPatch(p.item)) ? `<b>Your patchwork is magic cloth. It copies what you wear.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket, pointing at a copy, and your real gear gets its power.' : 'Craft a patch and put it in a pocket to give your gear more power.'}`
+      : !shown.pieces.some(p => isPatch(p.item)) ? `<b>Your patchwork is magic cloth. It copies what you wear.</b><br>${spare().some(({ item }) => isPatch(item)) ? 'Put a patch in a pocket beside a copy, and your real gear gets its power.' : 'Craft a patch and put it in a pocket to give your gear more power.'}`
       : lesson?.patch ? `<b>Drag the ${ITEMS[lesson.patch.item].name} beside your pendant.</b><br>${lesson.patch.swap?.bags.length ? `You keep the ${lesson.patch.swap.bags.map(p => ITEMS[p.item].name).join(' and the ')}: it goes back to your patches.` : 'It runs on your pendant’s energy.'}`
       : lesson?.move ? `<b>Drag your pendant beside ${!lesson.move.free ? 'your patches' : empties > 1 ? 'an empty pocket' : 'the empty pocket'}.</b><br>It powers patches that touch it.`
       : latest ? '<b>This pocket is new.</b> Put one more patch in it.'
