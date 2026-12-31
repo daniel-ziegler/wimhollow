@@ -109,6 +109,8 @@ export interface Den extends Spot {
   more?: number; night?: number;
   /** When it is full again, and whether anyone of it was beaten since it last was. */
   due: number; short?: boolean;
+  /** Nobody found room there, so it is tried again only then. */
+  again?: number;
   /** The first imps only: when others can come for whoever still needs them. */
   soon?: number;
   /** It is one of the homes near the start: only plain imps, more of them the more people play. */
@@ -390,10 +392,12 @@ export class Dens {
       if (near > DENS.wakes || near < DENS.people) continue;
       // Whoever is on the way to the first imps meets those first, where the trail goes on.
       if (den.start && needy.some(p => far(p, den) < DENS.wakes)) continue;
+      if (now < (den.again ?? 0)) continue;
       const fresh = now >= den.due;
       if (fresh && den.short && near < DENS.unseen && this.isCamp(den)) continue;
       if (fresh) den.left = this.size(den); else if (!den.left) continue;
-      if (!this.settle(den, fresh)) den.due = now + 10_000;
+      // Never by `due`: those who are left of a camp would come back as the whole camp a moment later.
+      if (!this.settle(den, fresh)) den.again = now + 10_000;
     }
   }
 
@@ -451,7 +455,8 @@ export class Dens {
       const kind = who?.[i % who.length] ?? den.kind, imp = this.lives(den, { x, z }, kind, ranks[i]) ?? this.lives(den, at, kind, ranks[i]);
       if (imp) { imp.troupe.band = den; grown++; }
     }
-    den.left = grown; den.used = true;
+    den.used = true;
+    if (grown) den.left = grown;
     return grown > 0;
   }
 

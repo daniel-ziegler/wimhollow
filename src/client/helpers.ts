@@ -5,7 +5,6 @@ import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf, type Mark } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { chainOf, drainPlayer, healthOf, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
-import { befriend } from '../rules/features/groups';
 import { kindOf } from '../rules/features/kinds';
 import { Party } from './allies/party';
 import { placesFor, type Group } from './allies/roles';
@@ -52,7 +51,7 @@ export class Helpers {
     if (!group) return;
     this.practice = this.runs = false;
     const party = this.party = new Party(this.world, this.adventure, this.leader, { ...group }, this.camps);
-    for (const place of placesFor(group)) { const player = this.join(place.name, 1.8); this.adventure.joined(player); befriend(this.adventure, this.leader, player); party.add(player, place); }
+    for (const place of placesFor(group)) { const player = this.join(place.name, 1.8); this.adventure.joined(player); party.add(player, place); }
   }
   /** Everyone in the group, with what their place is called. */
   get members(): readonly { player: Player; place: string }[] { return this.party?.allies.map(({ player }, i) => ({ player, place: this.party!.places[i]! })) ?? []; }
@@ -75,7 +74,6 @@ export class Helpers {
     while (this.all.length < count) {
       const player = this.join(`Helper ${this.all.length + 1}`, this.practice ? 3 : 1.5);
       if (this.hunts) this.hunts(player); else this.adventure.joined(player);
-      befriend(this.adventure, this.leader, player);
     }
   }
 

@@ -49,9 +49,9 @@ export function reached(land: Land) {
     return false;
   };
 }
-export function started(name: 'prototype' | 'gear' | 'wide' | 'intro' | 'divided') {
+export function started(name: 'prototype' | 'gear' | 'wide' | 'intro' | 'divided', now = () => 1e12) {
   const skip = () => {}, world = new World(LANDS[WORLDS[name]]());
   let roll = 7;
-  const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => 1e12, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
+  const adventure = new Adventure(world, NEW_ADVENTURE, { now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, name !== 'prototype');
   return { world, adventure };
 }

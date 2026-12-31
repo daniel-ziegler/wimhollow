@@ -25,8 +25,8 @@ export type Friends = keyof typeof FRIENDS;
 /** How your own numbers show when you hit many enemies at once, in the version with places and paths. */
 export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
 export type Busy = keyof typeof BUSY;
-/** How the number of your own blow moves, in the version with places and paths. All but `before` are thrown out of the point that was hit: `hit` flies the way of the blow and bends up over the head, `over` goes straight there and on up, and `toss` goes up in a bow and falls as it fades. */
-export const BIRTHS = { hit: 'Out of the hit', over: 'Straight up and on', toss: 'Up and down again', before: 'Without the throw' } as const;
+/** How the number of your own blow moves, in the version with places and paths. All are thrown out of the point that was hit: `hit` flies the way of the blow and bends up over the head, `over` goes straight there and on up. `smooth` and `soft` begin as `hit` does and run into the way up of `over` without a corner, one with nearly the whole throw and one with half of it. */
+export const BIRTHS = { hit: 'Out of the hit', smooth: 'Smooth throw', soft: 'Softer throw', over: 'Straight up and on' } as const;
 export type Birth = keyof typeof BIRTHS;
 export const SOURCES: { way: Way; friends: Friends; busy: Busy; birth: Birth } = { way: 'joined', friends: 'hits', busy: 'all', birth: 'hit' };
 
@@ -50,8 +50,13 @@ const STAYS = 1000, FADES = 280, COMES = 120;
 const BORN = 25, WHITE = 50, BLOWS = 780, TICKS = 470, READ = 360, HEAVY = 1100, BURNS = 150;
 /** Your own blow throws its number: pressed flat by it at first, `press` along the blow. Then it flies off the way the blow drives the enemy, `far` tiles, and bends up to its place, which it reaches after `takes`. It springs back into shape on the way. `lands`: so many tiles to that side is its place. */
 const THROWN = { press: 0.34, far: 0.95, up: 0.25, takes: 210, lands: 0.2, springs: 230 } as const;
-/** The other two ways, in tiles. over: how far it goes on rising after the throw, slower and slower, until it is gone. toss: how high its bow goes over the place of a number, how far to the side its top is, and how far it falls and drifts on from there. */
-const OVERHEAD = { on: 1 } as const, TOSS = { up: 0.55, side: 0.45, falls: 1.3, on: 0.4 } as const;
+/** How far a number goes on rising after the throw, in tiles, slower and slower, until it is gone. In all ways but `hit`. */
+const ONWARD = 1;
+/** The two throws without a corner. A number moves like a weight on a soft spring that the blow gives a push: off with the blow at first, `far` tiles if nothing held it, and then drawn to its place, which itself goes up. `eases`: how slowly, in milliseconds. `press`: how flat it begins, and it only goes back into shape, without a swing. `pops`: how much of its larger first size it has. */
+const EASY = { smooth: { far: 1.3, eases: 62, press: 0.24, pops: 1 }, soft: { far: 0.8, eases: 78, press: 0.12, pops: 0.6 } } as const;
+type Easy = (typeof EASY)[keyof typeof EASY];
+/** How near to its end such a move is after `t` milliseconds: it slows down evenly and never stops short. */
+const left = (t: number, eases: number) => (1 + t / eases) * Math.exp(-t / eases);
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
 const UNSURE = 700, TAKEN_BACK = 120;
 /** How large it is in its first picture, next to how it stays. It is at its largest right away, because that is the moment to connect it with the blow. */
@@ -84,20 +89,23 @@ function signOf(from: From): string {
 const STROKE = `<svg class="stroke" viewBox="0 0 60 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 5C18 13 42 13 58 2C44 8 20 9 2 5Z" fill="${GOLD}" stroke="${INK}" stroke-width="3.500" stroke-linejoin="round" paint-order="stroke"/></svg>`;
 
 /** Everything in points of the screen, up as minus, from where the pin is. */
-interface Path { x0: number; y0: number; x: number; y: number; /** How far it goes on rising from there. */ rises: number; /** How long it stays where it began. */ waits?: number; /** It jumps this high in between, in points. */ hops?: number; /** Which way the blow threw it, 1 long, and the point that it flies towards at first. */ thrown?: { x: number; y: number; toX: number; toY: number }; /** Where it goes on to after that, from `from` on, and whether it slows down on the way or falls. */ on?: { x: number; y: number; from: number; ms: number; falls: boolean } }
+interface Path { x0: number; y0: number; x: number; y: number; /** How far it goes on rising from there. */ rises: number; /** How long it stays where it began. */ waits?: number; /** It jumps this high in between, in points. */ hops?: number; /** Which way the blow threw it, 1 long, and the point that it flies towards at first. */ thrown?: { x: number; y: number; toX: number; toY: number; easy?: Easy }; /** It goes on rising by so much, from `from` on, slower and slower. */ on?: { y: number; from: number; ms: number } }
 /** Where it is after `t` milliseconds. */
 function placeOn({ x0, y0, x, y, rises, waits = 0, hops = 0, thrown, on }: Path, t: number) {
-  const part = (from: number, ms: number) => Math.max(0, Math.min(1, (t - from) / ms)), up = rises * part(waits, STAYS), u = on ? part(on.from, on.ms) : 0;
-  const more = on ? (on.falls ? { x: on.x * u, y: on.y * u * u } : { x: on.x * (1 - (1 - u) ** 1.5), y: on.y * (1 - (1 - u) ** 1.5) }) : { x: 0, y: 0 };
+  const part = (from: number, ms: number) => Math.max(0, Math.min(1, (t - from) / ms)), up = rises * part(waits, STAYS) - (on ? on.y * (1 - (1 - part(on.from, on.ms)) ** 1.5) : 0);
+  if (thrown?.easy) {
+    const { eases } = thrown.easy, since = Math.max(0, t - waits), stays = left(since, eases), pushed = since / eases * Math.exp(-since / eases);
+    return { x: x + (x0 - x) * stays + (thrown.toX - x0) * pushed, y: y + (y0 - y) * stays + (thrown.toY - y0) * pushed - up };
+  }
   if (thrown) {
     const q = 1 - (1 - part(waits, THROWN.takes)) ** 2.4, p = 1 - q;
-    return { x: p * p * x0 + 2 * p * q * thrown.toX + q * q * x + more.x, y: p * p * y0 + 2 * p * q * thrown.toY + q * q * y - up + more.y };
+    return { x: p * p * x0 + 2 * p * q * thrown.toX + q * q * x, y: p * p * y0 + 2 * p * q * thrown.toY + q * q * y - up };
   }
   const come = 1 - (1 - part(waits, COMES)) ** 3;
-  return { x: x0 + (x - x0) * come + more.x, y: y0 + (y - y0) * come - up - hops * 4 * come * (1 - come) + more.y };
+  return { x: x0 + (x - x0) * come, y: y0 + (y - y0) * come - up - hops * 4 * come * (1 - come) };
 }
 /** When it is in its place. */
-const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown ? THROWN.takes : COMES);
+const thereOn = (path: Path) => (path.waits ?? 0) + (path.thrown?.easy ? path.thrown.easy.eases * 4 : path.thrown ? THROWN.takes : COMES);
 interface Live { /** So much higher it was pushed by a newer number that comes up below it, in points. */ pushed?: { from: number; to: number; at: number }; who: Harm['who']; from: From; pin: HTMLElement; word: HTMLElement; at: Pin; /** Which part of its enemy's height it is at, and so much above. */ part: number; over: number; path: Path; began: number; w: number; h: number; follows: boolean; stays: number; strong: boolean; /** How much smaller and shorter it is in a crowd. */ less: { size: number; stays: number } | null; /** The size of its letters, in points. */ px: number; much: number; /** Not said by the server yet. */ guess: boolean; /** Its letters, where they are drawn, and which of their pictures shows. */ drawn?: Drawn; face?: HTMLCanvasElement; shows?: string; moves?: Animation; /** So long before its end it begins to go. */ fades: number }
 
 export class SourceNumbers {
@@ -247,7 +255,7 @@ export class SourceNumbers {
     const at = (part: number, over = 0) => { n.part = part; n.over = over; };
     const hit = { x: -way.x * wide * 0.5, y: -way.y * wide * 0.35 };
     switch (n.from) {
-      case 'swing': case 'ability': at(1, OVER); if (SOURCES.birth !== 'before') return this.thrown(n, h); { const low = up * 0.5 + OVER * tile; return { x0: hit.x, y0: low + hit.y, x: way.x * tile * 0.15, y: -this.lift(h.who, n), rises: 24, waits: BORN, hops: tile * 0.12 }; }
+      case 'swing': case 'ability': at(1, OVER); return this.thrown(n, h);
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
       case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 15 };
       case 'lightning': at(0.85); return { x0: out * 0.5, y0: -1.3 * tile, x: out, y: 0, rises: 10 };
@@ -265,15 +273,14 @@ export class SourceNumbers {
     const pin = this.app.onScreen({ x: on.x, y: tall + OVER, z: on.z }), y = Math.min(1.15, Math.max(0.45, (h.who === 'boss' ? tall : FIGURES[imp?.kind ?? 'imp'].tall) * 0.48)), x = on.x - Math.sin(dir) * off, z = on.z - Math.cos(dir) * off;
     const spot = this.app.onScreen({ x, y, z }), goes = this.app.onScreen({ x: x + Math.sin(way), y: y + THROWN.up, z: z + Math.cos(way) }), dx = goes.x - spot.x, dy = goes.y - spot.y, long = Math.hypot(dx, dy) || 1, x0 = spot.x - pin.x, y0 = spot.y - pin.y;
     const lift = this.lift(h.who, n), tile = this.tile(n.at), begins = { x0, y0, waits: BORN };
+    if (SOURCES.birth === 'hit') return { ...begins, x: dx * THROWN.lands, y: -lift, rises: 24, thrown: { x: dx / long, y: dy / long, toX: x0 + dx * THROWN.far, toY: y0 + dy * THROWN.far } };
+    const goesOn = { y: -ONWARD * tile, from: BORN, ms: n.stays - BORN };
     if (SOURCES.birth === 'over') {
       const far = Math.hypot(x0, y0 + lift) || 1;
-      return { ...begins, x: 0, y: -lift, rises: 0, thrown: { x: -x0 / far, y: (-lift - y0) / far, toX: x0 * 0.4, toY: y0 + (-lift - y0) * 0.6 }, on: { x: 0, y: -OVERHEAD.on * tile, from: BORN, ms: n.stays - BORN, falls: false } };
+      return { ...begins, x: 0, y: -lift, rises: 0, thrown: { x: -x0 / far, y: (-lift - y0) / far, toX: x0 * 0.4, toY: y0 + (-lift - y0) * 0.6 }, on: goesOn };
     }
-    if (SOURCES.birth === 'toss') {
-      const side = dx < 0 ? -1 : 1, from = BORN + THROWN.takes * 0.8;
-      return { ...begins, x: side * TOSS.side * tile, y: -lift - TOSS.up * tile, rises: 0, thrown: { x: dx / long, y: dy / long, toX: x0 + side * TOSS.side * tile * 0.5, toY: -lift - TOSS.up * tile }, on: { x: side * TOSS.on * tile, y: TOSS.falls * tile, from, ms: n.stays - from, falls: true } };
-    }
-    return { x0, y0, x: dx * THROWN.lands, y: -lift, rises: 24, waits: BORN, thrown: { x: dx / long, y: dy / long, toX: x0 + dx * THROWN.far, toY: y0 + dy * THROWN.far } };
+    const easy = EASY[SOURCES.birth];
+    return { ...begins, x: dx * THROWN.lands, y: -lift, rises: 0, thrown: { x: dx / long, y: dy / long, toX: x0 + dx * easy.far, toY: y0 + dy * easy.far, easy }, on: goesOn };
   }
   /** So much higher does a blow's number go to be above the symbols of the elements on its enemy. Once anyone has some, all go that high, because the blow itself mostly brings the first. */
   private lift(who: Harm['who'], n: Live) {
@@ -325,21 +332,21 @@ export class SourceNumbers {
       top = y - Math.max(0, over) - o.h / 2;
     }
   }
-  private rising(n: Live) { return !!n.path.on && !n.path.on.falls; }
+  private rising(n: Live) { return !!n.path.on; }
 
   /** Where the drawn letters are now, and how large. By the clock of the fight and not as an animation of the page, so that they go slowly in slow motion too and never leave their blow. */
   private pose(n: Live, now: number) {
     const { word, path, from, stays, strong } = n, calm = this.calm.matches, waits = path.waits ?? 0, there = waits + COMES, t = calm ? Math.max(now - n.began, thereOn(path)) : now - n.began, { x, y } = calm ? placeOn(path, thereOn(path)) : placeOn(path, t);
-    const pops = calm ? 1 : POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], left = Math.max(0, Math.min(1, (stays - (now - n.began)) / n.fades));
-    const size = (t < waits ? pops : t < there ? pops + (0.94 - pops) * (t - waits) / COMES : Math.min(1, 0.94 + (t - there) / 1000)) * (0.85 + 0.15 * left);
+    const pops = calm ? 1 : POPS[from === 'ability' ? 'ability' : from === 'ally' ? 'ally' : from !== 'swing' ? 'tick' : strong ? 'strong' : 'swing'], stay = Math.max(0, Math.min(1, (stays - (now - n.began)) / n.fades)), easy = path.thrown?.easy, since = Math.max(0, t - waits);
+    const size = (easy ? 1 + (pops - 1) * easy.pops * left(since, easy.eases * 0.6) : t < waits ? pops : t < there ? pops + (0.94 - pops) * (t - waits) / COMES : Math.min(1, 0.94 + (t - there) / 1000)) * (0.85 + 0.15 * stay);
     // Flat against the blow at first, then long the way it flies, and back into shape.
     let shape = '';
-    if (path.thrown && !calm && t < waits + THROWN.springs) {
-      const q = Math.max(0, t - waits) / THROWN.springs, flat = THROWN.press * Math.cos(q * Math.PI * 1.5) * (1 - q), turn = Math.atan2(path.thrown.y, path.thrown.x);
+    if (path.thrown && !calm && (easy || t < waits + THROWN.springs)) {
+      const q = since / THROWN.springs, flat = easy ? easy.press * left(since, easy.eases * 0.6) : THROWN.press * Math.cos(q * Math.PI * 1.5) * (1 - q), turn = Math.atan2(path.thrown.y, path.thrown.x);
       shape = ` rotate(${turn.toFixed(3)}rad) scale(${(1 - flat).toFixed(3)}, ${(1 + flat * 0.6).toFixed(3)}) rotate(${(-turn).toFixed(3)}rad)`;
     }
     word.style.transform = `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${(y - this.pushOf(n, now)).toFixed(1)}px)) scale(${size.toFixed(3)})${shape}`;
-    word.style.opacity = ((from === 'ally' ? 0.55 : 1) * left).toFixed(3);
+    word.style.opacity = ((from === 'ally' ? 0.55 : 1) * stay).toFixed(3);
   }
   private move(n: Live, now: number) {
     const { word, path, from, stays, strong } = n, waits = path.waits ?? 0, there = waits + COMES, seen = from !== 'ally' ? 1 : n.drawn ? 0.55 : 0.8;

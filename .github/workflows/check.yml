@@ -1,10 +1,19 @@
 name: Check
 # Runs after a merge, so nobody waits for it. If it fails, fix or undo the merge.
+# For dev it runs on pull requests too, before the merge (docs/guide/dev-branch.md).
 on:
   push:
     branches: [main, prototype, dev]
+  pull_request:
+    branches: [dev]
+    # edited: someone made dev the base of a pull request that was there already.
+    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
+# A newer push to a pull request stops the run of the one before. After a merge every run goes to its end.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     runs-on: ubuntu-latest

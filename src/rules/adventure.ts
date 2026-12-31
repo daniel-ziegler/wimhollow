@@ -312,16 +312,23 @@ export class Adventure {
     if (rest === undefined && now - this.startedAt > STARTS_AGAIN_AFTER) throw error;
   }
 
+  /** What Use does, once nothing holds it up any more (`before` in feature.ts). */
+  useNow(player: Player, thing: Thing) {
+    const users = this.features.filter(f => f.use?.[thing.kind]);
+    for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
+    if (!users.length) this.say(player, 'This does nothing yet.');
+    for (const feature of this.features) this.guarded(feature, 'used', () => feature.used?.(this, player, thing));
+  }
+
   receive(player: Player, message: Extract<ClientMessage, { t: 'use' | 'useItem' | 'ask' }>) {
     switch (message.t) {
       case 'use': {
         const thing = this.things.get(message.id);
         // Someone else may have been quicker, or it is just out of reach here. Neither needs a message.
         if (!thing || useWord(thing) === null || farToUse(thing, player) > USE_REACH + USE_SLACK || !this.land.reaches(player, thing)) return;
-        const users = this.features.filter(f => f.use?.[thing.kind]);
-        for (const feature of users) this.guarded(feature, `use ${thing.kind}`, () => feature.use![thing.kind]!(this, player, thing));
-        if (!users.length) this.say(player, 'This does nothing yet.');
-        for (const feature of this.features) this.guarded(feature, 'used', () => feature.used?.(this, player, thing));
+        let waits = false;
+        for (const feature of this.features) if (feature.before) this.guarded(feature, 'before', () => { waits = feature.before!(this, player, thing) || waits; });
+        if (!waits) this.useNow(player, thing);
         break;
       }
       case 'useItem': {

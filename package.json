@@ -38,6 +38,7 @@
     "balance:groups": "node scripts/balance/run.mjs --groups",
     "balance:camps": "node scripts/balance/run.mjs --camps",
     "balance:gains": "node scripts/balance/run.mjs --gains",
+    "balance:xp": "node scripts/balance/run.mjs --xp",
     "balance:farm": "node scripts/balance/run.mjs --farm",
     "balance:professions": "node scripts/balance/run.mjs --professions",
     "balance:mantis": "node scripts/balance/run.mjs --mantis",

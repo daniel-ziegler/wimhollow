@@ -68,7 +68,7 @@ function gear(item: ItemId): string {
 /** What only says how a patch is set off. What comes of it stands beside it. */
 const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
-  const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy }) : '';
+  const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy, each: 'trigger' }) : '';
   // Its name says which element it gives. What a stack of that does is what people want to know.
   if (pieceOf(item)?.turns) return `${price}${firsts(all.slice(1), 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
