@@ -232,8 +232,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
   { id: 'golden-thread', name: 'The Golden Thread', about: 'What golden silk is for at the highest level: a little stronger for good, six times', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 10, xp: 0, learns: ['golden_thread', 'gem_heart'], bag: { golden_thread: 2, golden_silk: 11, gem_heart: 1 } },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
-  { id: 'camp-barracks', name: 'The Night Watch', about: 'The way to the Knightshift, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
-  { id: 'knightshift', name: 'The Knightshift', about: 'He waits behind the Night Watch in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
+  { id: 'camp-barracks', name: 'Brightbeard’s Barracks', about: 'The way to Brightbeard, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
+  { id: 'knightshift', name: 'Brightbeard', about: 'He waits behind Brightbeard’s Barracks in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
   { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Snufferer, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
   { id: 'snufferer', name: 'The Snufferer', about: 'It hides where the lamps went, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
   { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
