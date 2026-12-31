@@ -4,7 +4,7 @@ Read this if the person you work for is Tobias. It is no rule for anyone else: t
 
 - **What is finished goes into `dev` right away, without asking.** Start your branch from `dev`, and open the pull request with `base: dev`.
 - **`dev` goes into `prototype` only when Tobias says so**, as one pull request. Nobody else's word counts for that, and a yes is for that one time.
-- **A small change of its own** you merge yourself once its checks are green. GitHub runs every test on `dev` after each merge too (`check.yml`). If yours breaks something, fix it or take that one change out.
+- **A small change of its own** you merge yourself once `check` and `load-speed` are green on the pull request, which takes about 10 minutes. GitHub runs them again on `dev` after each merge (`check.yml`). If yours breaks something, fix it or take that one change out.
 - **What touches many files, conflicts, or comes from the lab** goes through the session that looks after `dev`, which joins one thing after the other.
 - **The lab stands on `dev`.** It gets every merge by itself (`lab.yml`) and has only things on trial on top. Something on trial stays behind its line in `client/fresh.ts` and off in the normal game until Tobias has chosen it, so that `dev` always shows the game as decided. The links to try things stay the same.
 - **`prototype` is joined into `dev` often**, so that the way back stays small. When both have a new land, the newest one of `dev` has to have what the one of `prototype` has.
