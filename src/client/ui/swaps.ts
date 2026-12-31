@@ -2,6 +2,7 @@
 // Resting the mouse on the slot or a click brings it up, on a touch screen a tap. Nothing of it shows before that. features/bag.ts says what is in it.
 import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
 import { picture } from './pictures';
+import { rareMark } from './rare-look';
 import './swaps.css';
 
 /** Milliseconds: how long the mouse rests on a slot first, so that nothing opens on its way past, and how long it may be elsewhere before the row goes, longer after a click. */
@@ -88,15 +89,17 @@ export class SwapRow {
   private open() { clearTimeout(this.timer); this.stay(); this.state = 'open'; this.row.classList.remove('resting'); }
   /** Draws it and puts it over its slot. */
   private lay(slot: WearSlot): boolean {
-    const others = this.does.others(slot), at = this.hud.querySelector(`#worn [data-wear="${slot}"]`)?.getBoundingClientRect(), above = this.hud.querySelector('#worn .gear')?.getBoundingClientRect();
-    if (!others.length || !at || !above) return false;
-    const { row } = this, html = others.map(item => `<button type="button" class="slot" data-at="swap-${item}" data-swap="${item}" data-tip="${item}" aria-label="Put on the ${ITEMS[item].name}">${picture(item, false, true)}</button>`).join('');
+    const others = this.does.others(slot), at = this.hud.querySelector(`#worn [data-wear="${slot}"]`)?.getBoundingClientRect();
+    if (!others.length || !at) return false;
+    const { row } = this, html = others.map(item => `<button type="button" class="slot" data-at="swap-${item}" data-swap="${item}" data-tip="${item}"${rareMark(item)} aria-label="Put on the ${ITEMS[item].name}">${picture(item, false, true)}</button>`).join('');
     if (this.slot !== slot) this.state = 'resting';
     this.slot = slot; row.hidden = false; row.classList.toggle('resting', this.state === 'resting');
     row.setAttribute('aria-label', 'What else you could wear');
     if (html !== this.drawn) row.innerHTML = this.drawn = html;
     const middle = at.left + at.width / 2, wide = row.offsetWidth, left = Math.max(EDGE, Math.min(middle - wide / 2, innerWidth - EDGE - wide));
-    row.style.left = `${left}px`; row.style.bottom = `${innerHeight - above.top + GAP}px`; row.style.setProperty('--at', `${middle - left}px`);
+    // Above everything that is in its way: the bar, the signs of the keys on it, and the tab of the inventory.
+    const tops = [...this.hud.querySelectorAll('#worn :is(.gear, .kit, kbd), #hotbar :is(.strap, .unfold)')].map(e => e.getBoundingClientRect()).filter(box => box.height && box.right > left - GAP && box.left < left + wide + GAP).map(box => box.top);
+    row.style.left = `${left}px`; row.style.bottom = `${innerHeight - Math.min(at.top, ...tops) + GAP}px`; row.style.setProperty('--at', `${middle - left}px`);
     return true;
   }
 }
