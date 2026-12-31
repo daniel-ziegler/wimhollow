@@ -20,6 +20,8 @@ export interface App {
   foretell(feature: FeatureName, news: unknown): void;
   /** Shows a short message. */
   say(text: string): void;
+  /** Takes that message away again once it is no longer true. Another one that came since stays. */
+  unsay(text: string): void;
   /** Uses an item from the bag on the ground. */
   useItem(item: ItemId, at: { x: number; z: number }): void;
   /** Uses a thing out in the world, as E does. */

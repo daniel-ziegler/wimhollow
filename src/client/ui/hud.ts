@@ -61,6 +61,8 @@ export class Hud {
     if (tool) this.choose(this.tool === tool ? null : tool);
   }
 
+  /** Takes a message away early, unless another one has come since. */
+  unsay(text: string) { if (get('notice').textContent === text) this.notice(''); }
   /** Shows a message, for a few seconds unless it should stay. */
   notice(text: string, stay = false) {
     clearTimeout(this.timer);
