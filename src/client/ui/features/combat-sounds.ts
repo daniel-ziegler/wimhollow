@@ -331,9 +331,12 @@ export class FightSounds {
         }
         // A long pole: low air that lasts, a heave, and glass that rings as the axe bites. The hook clicks in, and then the whole turn hums louder and louder.
         else if (h.weapon === 'nightglass_halberd') {
-          if (h.move < 2) { const at = h.move ? 0.2 : 0.23; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
-          else if (h.move === 2) { hiss(t + 0.15, 0.12, 700 * p, 3400 * p, 0.7, 0.05); tone(t + 0.17, 0.14, 130 * p, 300 * p, 0.3, 'triangle'); }
-          else if (h.move === 3) { tone(t + 0.12, 0.34, 90, 230, 0.14, 'triangle'); hiss(t + 0.4, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.53, 0.46, 112, 25, 1.5); hiss(t + 0.53, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.535, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
+          if (h.move === 1 || h.move === 2) { const at = h.move === 2 ? 0.19 : 0.2; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
+          else if (h.move === 0) hiss(t + 0.09, 0.1, 800 * p, 3600 * p, 0.5, 0.04);
+          else if (h.move === 3) { hiss(t + 0.19, 0.14, 500 * p, 3200 * p, 0.85, 0.08); tone(t + 0.21, 0.16, 110 * p, 280 * p, 0.4, 'triangle'); }
+          // Torn back out: it scrapes, and the air goes the other way.
+          else if (h.move === 4) { hiss(t + 0.02, 0.18, 2600 * p, 500 * p, 0.8, 0.03); tone(t + 0.03, 0.16, 620 * p, 240 * p, 0.16, 'sawtooth'); }
+          else if (h.move === 5) { tone(t + 0.08, 0.32, 90, 230, 0.14, 'triangle'); hiss(t + 0.29, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.415, 0.46, 112, 25, 1.5); hiss(t + 0.415, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.42, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
           else { hiss(t + 0.16, 0.11, 900 * p, 3600 * p, 0.5, 0.06); tone(t + 0.27, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.3, 0.6, 170 * p, 2300 * p, 0.85, 0.5); tone(t + 0.3, 0.6, 60 * p, 250 * p, 0.45, 'triangle'); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }

@@ -15,7 +15,8 @@ const KEYS: Record<WearSlot, string> = { weapon: mouse('M10 2v9H3V9a7 7 0 0 1 7-
 /** What lies over the picture of a slot. With the newer kind of gear a main hand has both mouse buttons. An empty slot has no key, because there is nothing to press. */
 export const slotSigns = (slot: WearSlot, empty: boolean) => `${SIGNS}${empty ? '' : `<kbd aria-hidden="true">${KEYS[slot]}</kbd>`}`;
 const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#1d1830" stroke-width="5.4"/><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#fff8e4" stroke-width="2.2"/><rect x="4" y="10.5" width="16" height="11.5" rx="2.5" fill="#f3c64f" stroke="#1d1830" stroke-width="2.2"/><path d="M12 14.5v3.5" stroke="#1d1830" stroke-width="2.6" stroke-linecap="round"/></svg>';
-const SIGNS = '<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>';
+/** The shade, the seconds and the dots, which SlotWaits draws. */
+export const SIGNS = '<i class="wait"></i><b class="left" aria-hidden="true"></b><i class="charges"></i>';
 /** Whether there is anything to press the right button for. */
 export const hasRight = (item: ItemId | null): item is ItemId => item !== null && rightOf(item) !== null;
 /** With the newer kind of gear: the right click of a main hand, a round sign beside its slot. It alone shows the wait, because the left click always works. */
@@ -30,7 +31,7 @@ export interface SlotState {
   /** There isn't enough spirit energy for it. */ short?: boolean;
   /** There is no right click before there is a pendant, whose energy it needs. */ locked?: boolean;
   /** A Surge makes the next use of this stronger. Only the right click ever has it. */ surge?: boolean;
-  /** How many are ready, for boots with more than one dash. */ charges?: readonly [ready: number, most: number];
+  /** How many are ready, for boots with more than one dash. What is left of a whole one is how far the next has come back. */ charges?: readonly [ready: number, most: number];
 }
 /** Milliseconds: from this long on, a wait has a number and a small glow when it is over. Shorter ones are only the end of a swing. */
 const LONG = 2000;
@@ -50,14 +51,22 @@ export class SlotWaits {
     }
     const { on = false, short = false, locked = false, surge = false, charges } = state, waits = state.left > 0, long = state.every >= LONG;
     const full = waits ? Math.round((1 - Math.min(1, state.left / state.every)) * 100) / 100 : 1, seconds = waits && long ? Math.ceil(state.left / 1000) : '';
-    const text = [full, seconds, on, short, locked, surge, charges].join();
+    // How full each dot is, in steps that nobody sees.
+    const dots = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => Math.floor(Math.max(0, Math.min(1, charges[0] - i)) * 50 + 1e-6) / 50) : [];
+    const text = [full, seconds, on, short, locked, surge, dots].join();
     if (text !== old.text) {
       old.text = text;
       const { slot: at } = old;
       at.style.setProperty('--full', String(full));
       at.classList.toggle('waiting', waits); at.classList.toggle('up', on); at.classList.toggle('short', short); at.classList.toggle('locked', locked); at.classList.toggle('surge', surge);
       at.querySelector('.left')!.textContent = String(seconds);
-      at.querySelector('.charges')!.innerHTML = charges && charges[1] > 1 ? Array.from({ length: charges[1] }, (_, i) => `<i class="${i < charges[0] ? 'has' : ''}"></i>`).join('') : '';
+      const all = at.querySelector<HTMLElement>('.charges')!;
+      if (all.childElementCount !== dots.length) all.innerHTML = '<i></i>'.repeat(dots.length);
+      dots.forEach((part, i) => {
+        const dot = all.children[i] as HTMLElement, back = part === 1 && dot.classList.contains('fills');
+        dot.className = part === 1 ? 'has' : part > 0 ? 'fills' : ''; dot.style.setProperty('--part', String(part));
+        if (back) dot.animate([{ scale: 1 }, { scale: 1.5 }, { scale: 1 }], 260);
+      });
     }
     if (old.waits && !waits && long) {
       old.slot.querySelector('.wait')!.animate([{ boxShadow: 'inset 0 0 0 3px #ffdf86, 0 0 10px 3px #ffdf86' }, { boxShadow: 'inset 0 0 0 3px #ffdf8600, 0 0 10px 3px #ffdf8600' }], { duration: 700, easing: 'ease-out' });
