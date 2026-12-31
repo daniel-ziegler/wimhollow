@@ -118,6 +118,19 @@ describe('shot by somebody it can\'t get to', () => {
     let left = 0; shoots(m, ada, foe, 15_000, full * 0.01, () => { bo.x = foe.x - 1.2; bo.z = foe.z; m.heal(bo); if (foe.returning) left++; });
     expect(left).toBe(0);
   });
+  it('stays for a friend who hit it, however far back they stand', () => {
+    const { m, ada, foe, full } = river(), bo = m.join('Bo', MID - 9);
+    let left = 0; harm(m.adventure, bo, foe, 1); shoots(m, ada, foe, 12_000, full * 0.01, () => { bo.x = foe.x - 11; bo.z = foe.z; m.heal(bo); if (foe.shuns) left++; });
+    expect(left).toBe(0);
+  });
+  // An old clock went on while it was at home, so in camps some left as soon as somebody woke them.
+  it('begins to count anew each time somebody wakes it', () => {
+    const { m, ada, foe } = river();
+    harm(m.adventure, ada, foe, 1); m.run(2500); expect(foe.shuns).toBeUndefined();
+    ada.x = MID + 40; m.run(8000); expect(foe.target).toBeNull();
+    ada.x = MID + 10; harm(m.adventure, ada, foe, 1); m.run(2500);
+    expect(foe.shuns).toBeUndefined(); expect(foe.target).toBe(ada.id);
+  });
   it('never gives up on somebody who only walks backwards and shoots, or steps over the water for a moment', () => {
     const open = river(true); let left = 0;
     shoots(open.m, open.ada, open.foe, 15_000, 0.1, () => { open.ada.x = Math.min(MID + 14, open.foe.x + 6); open.ada.z = open.foe.z; open.m.heal(open.ada); if (open.foe.shuns) left++; });
