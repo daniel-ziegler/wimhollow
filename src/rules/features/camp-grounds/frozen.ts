@@ -6,6 +6,8 @@ import { FRONT, type Camp, type Stage, type Who } from './stage';
 
 /** A block of ice: how many blows open it, and how long it stays cracked without another one. Breaking ice blinds the enemies around it, except the one that comes out. */
 const ICE = { hits: 5, large: 7, mends: 7000, near: 10, blinds: 2.6 } as const;
+/** For a group all five are of the highest rank and four levels above it, because Tobias found Masters too easy. They hit as hard as that, with this part of the health: good groups of four then win about 6 of 10 (`npm run balance:league`, at level 9). With all of it, or a fifth level, hardly any do. */
+const GROUP = { level: 5, lasts: 0.6, large: 0.7 } as const;
 /** Who stands in which, and where. The last is the largest. */
 const FROZEN: readonly { readonly look: LandmarkLook; readonly who: Who; readonly large?: true }[] = [
   { look: 'icemole', who: ['moletain', 'elite', -5, -14] },
@@ -21,7 +23,7 @@ export const frozen: Camp = {
   idea: 'Five enemies frozen in ice. You choose whom to free, and how many at once.',
   name: 'The Frozen Five', people: 'Four, or one with patience', size: 'medium', group: 4, level: 9, kind: 'struggle', eases: true,
   line: 'Five of the fiercest on the mountain froze here in the great storm. You see in the ice who they are. Break it and one of them comes out. The burst blinds every enemy around it, so the next block can also save you, but then you have one more to fight. The more of them are out at once, the more the chest gives.',
-  gives: { golden_acorn: 5, blue_silk: 4, dawnsilver: 3 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
+  gives: { golden_acorn: 6, violet_silk: 1, blue_silk: 3, dawnsilver: 5 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
   build(s: Stage) {
     // Imps found them and would like to thaw them out.
     s.put('fire', 9.6, -13.4); s.put('crates', 13, -12.6, FRONT); s.put('logseat', 7, -11.4, FRONT + 0.3); s.put('banner', 14.6, -17.4);
@@ -41,9 +43,9 @@ export const frozen: Camp = {
         off(); block.whole = false; s.change(thing, 'icebroken'); s.adventure.change(thing, { worn: 0 });
         s.news({ t: 'sound', what: 'shatter' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
         for (const foe of s.foesHere) if (far(foe, thing) < ICE.near) stun(s.adventure, foe, ICE.blinds);
-        // Settled as it comes out, by how many people are there. Elites are as scary as anywhere in camps, except for somebody alone (`eases`), so two people get sturdy Veterans.
-        const [kind, tier] = who, [as, lasts] = s.here.length > 2 ? (large ? [tier, 1.5] as const : ['master', 1.7] as const) : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.6] as const : [large ? 'elite' : 'veteran', large ? 1 : 1.8] as const;
-        s.foe(squad, [kind, as, right, up, lasts]); s.send(squad);
+        // Settled as it comes out, by how many people are there. Elites are as scary as anywhere in camps, except for somebody alone (`eases`), so two people get sturdy Veterans, and one alone weaker Elites.
+        const [kind, tier] = who, [as, lasts, level] = s.here.length > 2 ? ['champion', large ? GROUP.large : GROUP.lasts, GROUP.level] as const : s.alone ? [large ? 'master' : kind === 'barkguard' ? 'veteran' : tier, 0.6, 1] as const : [large ? 'elite' : 'veteran', large ? 1 : 1.8, 1] as const;
+        s.foe(squad, [kind, as, right, up, lasts, level]); s.send(squad);
         const out = blocks.reduce((sum, b) => sum + b.squad.left, 0);
         if (out > most) { most = out; if (most > 1) { s.extra = most > 2 ? BRAVE[3] : BRAVE[2]; s.says = most === 2 ? 'Two of them at once! The chest will give more.' : most === 3 ? 'Three at once! The chest gives the most now.' : `${most} at once! Hold on.`; return; } }
         s.says = 'It is out! Breaking another block blinds everyone around it.';

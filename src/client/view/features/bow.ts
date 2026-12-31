@@ -1,9 +1,8 @@
 // How the Wooden Bow looks: the string and what lies on it, and arrows that fly with a thread behind them and stick in the ground. See rules/features/bow.ts.
 import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import * as THREE from 'three';
-import { HUGE, BOW, type BowNews } from '../../../rules/features/bow';
+import { HUGE, BOW, volleyOf, type BowNews } from '../../../rules/features/bow';
 import { HOP } from '../../../rules/features/crossbow';
-import { heavyReach } from '../../../rules/features/right-clicks';
 import { fourOf, swapped } from '../../makings/mix';
 import { burningArrows, type Burning } from '../../pack/arrow-fire';
 import type { Element } from '../../pack/look';
@@ -61,7 +60,7 @@ function ranged(bow: Bow) {
   own.reach = range; (BOW as { reach: number; speed: number }).speed = speed; (BOW as { reach: number }).reach = range;
   if (bigRange) own.moves[2]!.reach = bigRange;
 }
-const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true),
+const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true, { bigSize: 1.5, bigLong: 6.5, bigWide: 0.2 }),
   // Bolts are short and thick.
   emberwood_crossbow: arrowsOf('emberwood_crossbow', false, { size: 0.82, thick: 2.2, long: 2.6, wide: 0.075, bigSize: 1.7, bigLong: 6, bigWide: 0.34 }) };
 
@@ -134,7 +133,7 @@ function live(game: Game): Scene {
   /** How much of the next arrow lies on each person's string, from 0 to 1. */
   const ready = new Map<number, number>();
   const FAN = 0.11, spread = (count: number, i: number) => (count > 1 ? (i / (count - 1) - 0.5) * Math.min(0.9, count * FAN) : 0);
-  const countOf = ({ weapon, move }: Swing) => (weapon === 'emberwood_crossbow' ? move > HUGE.last ? HOP.fan.length : 1 : weapon === 'ramhorn_bow' ? move === 1 ? 2 : move === 3 ? 3 : 1 : move === 2 ? 3 : 1);
+  const countOf = ({ weapon, move }: Swing) => (weapon === 'emberwood_crossbow' ? move > HUGE.last ? HOP.fan.length : 1 : weapon === 'ramhorn_bow' && move === 3 ? 3 : volleyOf(weapon, move).ways.length);
   /** Where the arrows on someone's string are: their tips, and which way they point. pull: they open into a fan as the string goes back. */
   const onString = (who: number, count: number, pull: number) => {
     const held = nocks.get(who), person = game.people.get(who); if (!held || !person) return [];
@@ -153,15 +152,15 @@ function live(game: Game): Scene {
     const person = game.people.get(who); if (!person) return;
     // Those that go up into the sky are in right-clicks-more.ts.
     if (swing.weapon === 'ramhorn_bow' && swing.move === 3) return;
-    const { weapon, move, dir } = swing, birch = weapon === 'ramhorn_bow', cross = weapon === 'emberwood_crossbow', ray = cross ? move === HUGE.last : birch ? move === 2 : move === 3, heavy = ray && !birch && !cross, at = who === game.you ? game.position : person.shown, reach = (heavy ? heavyReach(who === game.you ? fight.charged : 1) : moveIn(weapon, move).reach ?? WEAPONS[weapon].reach) * fight.bigOf(who), element = elementsOf(game).edges.get(who) ?? null;
-    const count = countOf(swing), ways = cross ? count > 1 ? HOP.fan.map(a => dir + a) : [dir] : move === 2 && !birch ? BOW.fan.map(a => dir + a) : Array.from({ length: count }, () => dir), from = onString(who, count, 1);
+    const { weapon, move, dir } = swing, cross = weapon === 'emberwood_crossbow', shot = volleyOf(weapon, move), { heavy } = shot, ray = shot.kind === 'ray', at = who === game.you ? game.position : person.shown, reach = (moveIn(weapon, move).reach ?? WEAPONS[weapon].reach) * fight.bigOf(who), element = elementsOf(game).edges.get(who) ?? null;
+    const count = countOf(swing), ways = (cross && count > 1 ? HOP.fan : shot.ways).map(a => dir + a), from = onString(who, count, 1);
     const arrows = ways.map((way, i) => {
-      const beside = birch ? (i - (count - 1) / 2) * BOW.beside : 0, x = at.x + Math.cos(way) * beside, z = at.z - Math.sin(way) * beside;
+      const beside = (i - (count - 1) / 2) * shot.beside, x = at.x + Math.cos(way) * beside, z = at.z - Math.sin(way) * beside;
       let far = 0; while (far < reach && !game.land.stopsShot(x + Math.sin(way) * (far + 0.1), z + Math.cos(way) * (far + 0.1), 0.06)) far += 0.1;
-      const a = made({ id: --mine, by: who, element, ray, heavy, sure: 0, x, z, dir: way, far, at: whenOf(swing, looseAt(weapon, move)), through: ray && !cross ? 99 : 0, lies: BOW.fades });
+      const a = made({ id: --mine, by: who, element, ray, heavy, sure: 0, x, z, dir: way, far, at: whenOf(swing, looseAt(weapon, move)), through: shot.through, lies: BOW.fades });
       // Those of a fan lie on the string the other way around than they are counted.
       const spot = from.length ? from.reduce((best, o) => (Math.abs(Math.sin(Math.atan2(o.way.x, o.way.z) - way)) < Math.abs(Math.sin(Math.atan2(best.way.x, best.way.z) - way)) ? o : best)) : null;
-      if (spot) setOff(a, (birch && count > 1 ? from[i]! : spot).tip, 0);
+      if (spot) setOff(a, (shot.kind === 'twin' ? from[i]! : spot).tip, 0);
       // A bolt leaves the end of the stock.
       if (cross) { const joint = carriedOn.get(who)?.joint; if (joint) { joint.updateWorldMatrix(true, false); setOff(a, new THREE.Vector3(0, tipOf(weapon) / SIZE, 0).applyMatrix4(joint.matrixWorld), 0); } }
       return a;
