@@ -1,0 +1,72 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+Have Pail (fills at any water, waters plants), Planter (Crafting, search it, "Place it now"), Star berry and Gem seeds. Warm Dewberry Bowl: eat right before Wartlock boss. Waking Coal: find its place first. Hold Craft/Cook. Then blue sparkle south on minimap. Window stuck: click X.
+
+WHAT YOU DID SO FAR (you have played for about 2 minutes 51 seconds)
+Turn 13. You thought: Hm, still no cooking window. I look where I am now.
+   You did: wait 700
+Turn 14. You thought: Whoa, a grumpy sunflower thing with a health bar is sitting between me and my pot, and that red patch looks like it's about to hit something! I'll whack it from the side where it can't get me, then finally get to the pot's right side and cook.
+   You did: click 545 415 x6; wait 400; click 545 415 x4; walk 470 435; wait 600; press E; wait 1500; click 946 631; wait 2500
+   Words that came up and went away again meanwhile: "Thistlurk" "After you" "Star berries" "Plant" "Sweet, with stars for seeds." "Soft fur" "Pale silk" "+5 XP" "Cooking fire" "Mix three things and see what comes out. It can be upgraded. Hold Q to pack up."
+Turn 15. You thought: Oops, I wandered off to a rock and my pot is way back up on the left, still not cooked in! I'll try this ring thing on the rock once since I'm here, then walk to the pot's right side and only press E there.
+   You did: click 683 425 for 1000; wait 800; walk 335 228; wait 800; press E; wait 1500
+   Words that came up and went away again meanwhile: "EPull"
+Turn 16. You thought: Ooh, I'm pulling up some red berries and the ring is nearly full, so I'll let it finish. My pot is just to the left, so I'll stop on the grass right beside it and press E, and this time I really want that cooking window!
+   You did: wait 1200; walk 556 385; wait 700; press E; wait 1500
+   Words that came up and went away again meanwhile: "Star berry seed" "Star berry" "+1 XP" "QHold: Pack up"
+Turn 17. You thought: Finally, "E Cook" is showing and I'm right beside the pot, so I'm not moving an inch! Star berries sound yummy too, but first my warm Dewberry bowl, after all that silly running around in the rain.
+   You did: press E; wait 1500; click 946 631; wait 3000; press Escape; wait 800
+   Words that came up and went away again meanwhile: "The pot is for soups and stews. Pick three things." "+3 more" "Cook" "Apprentice cook" "Recipe book" "Upgrade"
+Turn 18. You thought: Ah, the pot has its own window, and I was clicking where no button was, silly me! I'll put my three Dewberries in and hit the big Cook button, then try the Star berries too, because I'm curious what they make.
+   You did: press E; wait 1300; click 490 716 x3; wait 600; click 800 624; wait 3500; click 392 716 x3; wait 600; click 800 624; wait 3500
+   Words that came up and went away again meanwhile: "The pot is for soups and stews. Pick three things." "Dewberry" "Food" "+15% healing you get for 4 min" "Source: forest, planters" "Used for 9 recipes you don’t know yet" "Add 2 more." "Add 1 more." "Star berry" "Heals you for 20 health over 20 s" "Used for 1 recipe you don’t know yet"
+Turn 19. You thought: My three Dewberries are sitting in the pot and it says "ready to cook", but I clicked Cook and nothing happened, which is a bit annoying. Maybe I have to hold the button down, so I'll try that, and then see if the Star berries make something too.
+   You did: click 800 586 for 2500; wait 3000; click 392 716 x3; wait 600; click 800 586 for 2500; wait 3000; press Escape; wait 800
+   Words that came up and went away again meanwhile: "Bubble, bubble…" "New recipe!" "Pail" "Branch" "Stone" "New dish!" "Warm Dewberry Bowl" "+25% healing you get for 6 min" "It’s in your recipe book now." "+5 XP for a new dish" "In your bag: 1"
+Turn 20. You thought: Yay, my Warm Dewberry Bowl worked, and I got a Pail recipe too! The popups swallowed my Star berry clicks, so I'll cook those now, then go and see what that stripy nut on the path is.
+   You did: click 392 716 x3; wait 600; click 800 586 for 2500; wait 5000; press Escape; wait 800; walk 985 610; wait 600; press E; wait 1500
+   Words that came up and went away again meanwhile: "Star berry" "Food" "Heals you for 20 health over 20 s" "Source: forest, planters" "Used for 1 recipe you don’t know yet" "Add 2 more." "Your chance" "10% tasty" "0.5% delicious" "Add 1 more." "These want to be made on the board. Your station needs the Pan and Board for that." "Chop" "ECook" "+1 XP"
+Turn 21. You thought: Aw, the Star berries need a board I don't have, but that stripy nut was a Gem seed, nice! Enough cooking, I want to find this Crusty One, so I'll check what the Waking Coal says and then follow the path down to that blue sparkly spot on my minimap.
+   You did: move 1196 156; wait 700; click 1196 156; wait 1500; press Escape; wait 600; walk 450 625; wait 500; hold S 2500; wait 800
+   Words that came up and went away again meanwhile: "Waking Coal" "Boss key" "Starts the fight against the Wartlock" "Your map shows the place once you have found it" "Not used up"
+Turn 22. You thought: Huh, I haven't moved one step, I'm still standing by my pot in the rain, so maybe clicking that goal made the game stop listening to my keys. I'll click the ground to wake it up, then follow the muddy path down to that blue sparkle, because I really want to know what it is.
+   You did: click 700 430; wait 400; walk 440 480; wait 500; walk 480 620; wait 500; hold S 3000; hold S+D 1500; wait 800
+Turn 37. You thought: Ah, now it listens to me again, so I can go.
+   You did: walk 440 480; wait 500; walk 480 620; wait 800
+Turn 38. You thought: A little glowing blue wisp keeps floating along with me, so pretty, I wonder if it wants to show me something! But my crafting table is just up there and I have plenty of logs and branches, so I'll quickly make that Planter before I go after the blue sparkle.
+   You did: walk 560 330; wait 400; walk 400 195; wait 700; press E; wait 1500
+   Words that came up and went away again meanwhile: "EPick"
+Turn 39. You thought: Yes, the crafting window is open and the Planter is already picked, with plenty of branches and stones! I'll hold Craft like I did with the pot, then peek at that shiny new Pail, because I'm curious what it's for.
+   You did: click 917 633 for 2500; wait 2500; click 209 185; wait 1200; click 917 633 for 2500; wait 2500; press Escape; wait 800
+   Words that came up and went away again meanwhile: "EPlace" "Click where to place it" "Place it now" "+10 XP"
+Turn 40. You thought: Yay, I have a Pail and a Planter now, but this window just won't close, which is a bit annoying. I'll search for my Planter, hit "Place it now" and put it on the grass, because I want to grow those Star berries!
+   You did: click 287 92; type planter; wait 1000; click 209 185; wait 1000; click 975 631; wait 1200; click 700 470; wait 1500; press E
+   Words that came up and went away again meanwhile: "Place it, then grow 1 plant in it" "Enemies ignore it" "All 3" "Click where to place it" "You have 2" "All 2" "Place it now"
+
+It is your turn now.
