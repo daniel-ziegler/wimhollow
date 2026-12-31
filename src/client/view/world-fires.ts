@@ -30,8 +30,8 @@ export const burnsAt = ({ kind, state }: Thing) => kind === 'lantern' || (kind =
 export function firesOf({ kind, x, z, state }: Thing, y: number): WorldFire[] {
   if (kind === 'lantern') return [{ x: x + NEARER.x * 0.13, y: y + 0.36, z: z + NEARER.z * 0.13, size: 0.2, tall: 1.9, shape: 'drop' }];
   if (state.look === 'fire') return [{ x, y: y + 0.1, z, size: 0.52, tall: 1.75 }];
-  if (state.look === 'cookpot') return underPot(x, y + 0.04, z, 0.5, 0.42, 1.3, 0.68, 0.53);
-  if (state.look === 'restfire') return underPot(x, y + 0.04, z, 0.5, 0.36, 1.5, 0.8, 0.25);
+  if (state.look === 'cookpot') return underPot(x, y + 0.04, z, 0.42, 0.42, 1.3, 0.68, 0.53);
+  if (state.look === 'restfire') return underPot(x, y + 0.04, z, 0.37, 0.3, 1.5, 0.82, 0.235);
   // The lamps of a camp burn lower with each blow (isle-shapes.ts).
   return [{ x, y: y + 1.24, z, size: 0.36 * (1 - 0.13 * Number(state.worn ?? 0)), tall: 1.4, shape: 'drop', color: LAMP_FIRES[state.look as keyof typeof LAMP_FIRES] }];
 }
@@ -40,9 +40,11 @@ export function firesOf({ kind, x, z, state }: Thing, y: number): WorldFire[] {
 const CARD = { half: 1.7, low: 0.3, high: 1.75 };
 const VERTEX = /* glsl */`in vec4 aAt; in vec4 aHow; in vec3 aOver; out vec2 vP; flat out vec2 vOver; flat out float vTall, vSeed; flat out int vColor, vShape;
 void main() {
-  vTall = aHow.x; vColor = int(aHow.y + .5); vSeed = aHow.z; vShape = int(aHow.w + .5); vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall, uv.y));
+  vColor = int(aHow.y + .5); vSeed = aHow.z; vShape = int(aHow.w + .5);
   // Where the middle of the pot is on this card, as the camera sees it, and its half width.
   vOver = vec2(dot(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), vec3(-${NEARER.x}*aOver.z, aOver.x, -${NEARER.z}*aOver.z)), aOver.y)/aAt.w;
+  // Its card reaches as high as the licks beside the pot.
+  vTall = aOver.y > 0. ? (vOver.x + vOver.y*1.25)/${CARD.high.toFixed(2)} : aHow.x; vP = vec2((uv.x - .5)*2.*${CARD.half.toFixed(2)}, mix(-${CARD.low.toFixed(2)}, ${CARD.high.toFixed(2)}*vTall, uv.y));
   // It stands upright and turns only to the side, so the ground never cuts it, and stones and logs in front of it hide its foot. The camera looks down, so it is drawn taller by as much as that shortens it.
   vec3 side = vec3(viewMatrix[0][0], 0., viewMatrix[2][0]); side /= max(length(side), .001);
   gl_Position = projectionMatrix*viewMatrix*vec4(aAt.xyz + (side*vP.x + vec3(0., vP.y/max(viewMatrix[1][1], .4), 0.))*aAt.w, 1.);
@@ -66,13 +68,17 @@ void main() {
     p.x += sway*.7*v; outer = inner = tongue(p, 0., 0., vTall*(.86 + .16*slow(1.7, 2.)), .5);
   } else if (vShape == ${SHAPES.indexOf('low')} && vOver.y > 0.) {
     // Under a pot: it streams around it as water does around a stone, so one flame parts below and licks up both sides.
-    vec2 q = vP - vec2(0., vOver.x); float R = vOver.y, far = max(length(q), R*.8), high = vOver.x + R*.35 - .3;
+    // Above the pot's middle it goes straight up, so no lick bends in over the soup.
+    vec2 q = vP - vec2(0., vOver.x); float R = vOver.y, far = max(length(vec2(q.x, min(q.y, 0.))), R*.8), high = vOver.x + R*.8 - .3;
     v = clamp(p.y/high, 0., 1.4);
     p.x = q.x*(1. - R*R*.9/(far*far)) + sway*.35*v*smoothstep(R, R*1.6, far);
-    float bed = tongue(p, 0., 0., high*(.86 + .1*slow(1.2, 2.)), .95); outer = bed;
-    for (int i = 0; i < 2; i++) { float side = float(i)*2. - 1.; outer = join(outer, tongue(p, side*.42, side*.1, high*(.75 + .55*slow(1.5, side + 6.)), .42), .4); }
+    // It begins narrow at the logs, and opens like a cup toward the pot.
+    p.x /= mix(.68, 1., smoothstep(0., max(vOver.x - R*.7, .3), p.y));
+    float bed = tongue(p, 0., 0., high*(.62 + .08*slow(1.2, 2.)), .82); outer = bed;
+    // Two licks run up each side in turn, one close to the pot and one that bends away from it.
+    for (int i = 0; i < 4; i++) { float side = float(i % 2)*2. - 1., outward = float(i/2); outer = join(outer, tongue(p, side*mix(.2, .46, outward), side*.12*outward, high*(mix(.68, .45, outward) + .5*slow(1.9, side + 6. + outward*5.)), mix(.3, .34, outward)), .3); }
     // It laps a little over the pot's edge, never over its front, and lights it from below.
-    heart = bed + .1 - .4*q.x*q.x; float apart = far/R; outer = min(outer, (apart - .9)*3.5); inner = min(bed + .1, outer);
+    heart = bed + .1 - .7*q.x*q.x; float apart = far/R; outer = min(outer, (apart - .9)*3.5); inner = min(bed + .1, outer);
     warm = (1. - smoothstep(.94, 1., length(q)/R))*smoothstep(.15, -1., q.y/R)*(.42 + .2*ns(vec2(T*5., vSeed + 3.)));
   } else if (vShape == ${SHAPES.indexOf('low')}) {
     // Under a pot it can't rise, so it spreads: a low bed, whose tips lick outward along the pot.
