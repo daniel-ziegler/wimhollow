@@ -3,12 +3,13 @@
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, freeAt, hurtPlayer, isDown, removeFoe, type Foe } from '../combat';
-import { itemInfo } from '../../items';
+import { itemInfo, type Items } from '../../items';
 import { FROM_MANTIS } from '../../teaches';
 import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
 import { canSew } from '../patchwork';
 import { Boss, BOSS, HEAVY, LIGHT, steps } from './boss';
 import { GUARD } from './alike';
+import { MANTIS_SILK } from '../silk';
 import { ahead, cross, EDGE, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -50,7 +51,7 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
  * throws: when, in seconds. still: she stops turning this long before. speed: in tiles a second. wide: to each side, in tiles. */
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** Her large attacks, which Tobias asked for because she was too easy: needles in all directions, a big circle around her, and bands woven over the whole clearing. ?test=feel has sliders for these.
- * on: only in the combat lab for now, so the game has her as she was. first: her blows are as weak as at a first meeting there, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
+ * on: in every world for several people, see worlds.ts. In a world of one's own she fights as she did before. first: only for the lab, where her blows are as weak as at a first meeting, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
 export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | 'shade' | Big, every: 1, pause: 0.5, rests: 0.7 };
 /** Needles fly out from her in all directions, one of them at you, and then again through the gaps. With `more` once more below half her health.
  * rays: how many at once. lands, next: how long the first and each further one is announced, in seconds. speed: in tiles a second. wide: to each side. */
@@ -136,6 +137,7 @@ export class Seamantis extends Boss {
   protected readonly gift = { item: 'living_thread', makes: 'healing_patch', whose: 'Her' } as const;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
+  protected override readonly silk: Items = MANTIS_SILK;
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
     const items = { ...all.items, needle: 1 };
     return isOnOwn(this.adventure, p) ? { items: { ...items, ...FROM_MANTIS.gives }, says: `She left you a ${itemInfo('needle').name} and your first patch: a ${itemInfo('ladybird').name}.` } : { ...all, items };
