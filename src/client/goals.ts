@@ -25,6 +25,7 @@ import { CROPS, cropOf, isRipe, pailOf, PLANTER_SEEDS, seedsIn, wildCrop } from 
 import type { Thing } from '../rules/things';
 import type { WimLineId } from '../rules/wim-lines';
 import type { BossKind } from '../rules/features/bosses/boss';
+import type { DishId } from '../rules/dishes';
 import { itemInfo, listItems, RECIPE_IDS, RECIPES, type ItemId, type RecipeId } from '../rules/items';
 import { FROM_MANTIS } from '../rules/teaches';
 import { CAIRNS, cairnsIn } from '../rules/features/cairns';
@@ -348,6 +349,10 @@ export function whereIs(game: Game, item: ItemId): string {
   const slot = game.bar.indexOf(item);
   return slot >= 0 ? `hotbar${hands.touch ? '' : ` (${slot + 1})`}` : `inventory${hands.touch ? '' : ' (I)'}`;
 }
+/** For a plant that grows nowhere at the moment, in tiles. */
+const FAR_OFF = 5000;
+/** The dish that the goal for the first one named last. */
+const firstDish = new WeakMap<Game, DishId>();
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'crafts' | 'names' | 'places'> {
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
@@ -373,8 +378,12 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
       // Where it really is: people who were given their fire looked for it among what they can build (B).
       if (bag.cooking_fire && !things.some(t => t.kind === 'cooking_fire')) return { text: `Put down the cooking fire from your ${whereIs(game, 'cooking_fire')}`, names: { 'cooking fire': 'cooking_fire' }, places: nowhere };
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
-      // The easy dish of the book that you have the most for. It names only what is still missing, because "2/3" didn't tell people which one.
-      const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));
+      // The easy dish of the book that is the least way from here: how far the nearest of each missing plant is, since one plant is enough for a dish. Counting only what people had led them to look for a Bellsquash, because they had glowcaps, and none of them ever cooked. It names only what is still missing, because "2/3" didn't tell people which one.
+      const way = (item: ItemId) => Math.min(...things.filter(t => { const crop = wildCrop(t); return crop !== null && CROPS[crop].fruit === item && !t.state.gone; }).map(far), FAR_OFF);
+      const easy = BASICS.map(id => { const needs = listItems(mixOf(id)); return { id, needs, have: needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0), way: needs.reduce((sum, [item, of]) => ((bag[item] ?? 0) < of ? sum + way(item) : sum), 0) }; });
+      // It stays with the dish it named, unless another is less than half the way, so that it doesn't change with every step.
+      const least = easy.reduce((best, next) => (next.way < best.way ? next : best)), last = easy.find(e => e.id === firstDish.get(game)), { id: dish, needs, have } = last && last.way <= least.way * 2 ? last : least;
+      firstDish.set(game, dish);
       const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.flatMap(([item, of]) => { const more = of - (bag[item] ?? 0); return more > 0 ? [{ item, more }] : []; });
       if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', names: { 'cooking fire': 'cooking_fire' }, places: fire };
       return { text: `Gather for ${itemInfo(dish).name}: ${listed(missing.map(({ item, more }) => `${more}${bag[item] ? ' more' : ''} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, names: byName([dish, ...missing.map(({ item }) => item)]), places: near(t => { const crop = wildCrop(t); return crop !== null && missing.some(({ item }) => item === CROPS[crop].fruit) && !t.state.gone; }) };
