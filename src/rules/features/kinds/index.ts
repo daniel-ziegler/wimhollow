@@ -38,7 +38,6 @@ export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
-export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */

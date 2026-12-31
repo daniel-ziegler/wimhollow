@@ -1,7 +1,7 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
 import { menus } from './ui/menus-on';
-import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
+import { caveIn, fromCave, isGiven, isUp, MOUTH, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
 import { byWater, isThirsty } from '../rules/features/farming';
@@ -185,16 +185,16 @@ function shrineGoal(game: Game): Goal[] {
   if (!shrine && level === 1 && game.intro) return [...used, { text: 'Earn XP, then level up at a shrine', count: `${Math.min(have, needs)}/${needs}`, done: false, id: 'shrine1', reached: () => standingOf(game).level > 1, about: 'now.xp', places: () => [] }];
   return shrine ? [...used, { text: level > 1 ? 'Level up again, at another shrine' : 'Level up at a shrine', done: false, id: `shrine${level}`, reached: () => standingOf(game).level > level, about: 'now.shrine', places: () => [{ x: shrine.x, z: shrine.z, wide: 2.2, ...STARS }] }] : used;
 }
-/** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then its cave. null where puzzles stand in the open. */
-function atOld(game: Game, id: string): { places(): Place[]; cave: boolean; given: boolean } | null {
+/** Where to go for a puzzle that lies in the ground: its sign while it sleeps, the puzzle itself, and then the door of its cave, because people walked up its outside when Wim waited beside it. null where puzzles stand in the open. */
+function atOld(game: Game, id: string): { places(): Place[]; up: boolean; solved: boolean; cave: boolean; given: boolean } | null {
   const at = oldOn(game.land.map).find(o => o.id === id), state = at && oldStates(game).get(id);
   if (!at || !state) return null;
-  const sign = signOf(at), cave = state.gone === true || caveIn(state) > 0;
-  return { cave, given: isGiven(state), places: () => [!cave && !isUp(state) ? { x: sign.x, z: sign.z, wide: 1.6, ...STARS } : { x: at.x, z: at.z, wide: at.wide, deep: at.deep, tall: 1.2, count: 14 }] };
+  const sign = signOf(at), cave = state.gone === true || caveIn(state) > 0, door = fromCave(at, 0, MOUTH.z + 1);
+  return { cave, up: isUp(state), solved: state.solved === true, given: isGiven(state), places: () => [cave ? { ...door, wide: 1, ...STARS } : !isUp(state) ? { x: sign.x, z: sign.z, wide: 1.6, ...STARS } : { x: at.x, z: at.z, wide: at.wide, deep: at.deep, tall: 1.2, count: 14 }] };
 }
 const INSIDE = 'Look inside the old cave';
-/** The words for a puzzle on the first trail, and then for its cave. There Wim has nothing to say: his words are about the puzzle, and it is solved. */
-const solve = (old: ReturnType<typeof atOld>, text: string, leads: WimLineId): Pick<Goal, 'text' | 'line' | 'leads'> => (old?.cave ? { text: INSIDE } : { text, line: 'go.puzzle', leads });
+/** The words for a puzzle on the first trail, and then for its cave. There Wim has nothing to say, and not while the solved puzzle sinks away either: his words are about the puzzle. Once it is up, nobody needs to be told of it. */
+const solve = (old: ReturnType<typeof atOld>, text: string, leads: WimLineId): Pick<Goal, 'text' | 'line' | 'leads'> => (old?.cave ? { text: INSIDE } : { text, ...(!old?.solved && { line: 'go.puzzle' as const }), ...(!old?.up && !old?.solved && { leads }) });
 /** The puzzle whose sign comes out of the ground once the Wartlock is beaten, until somebody has opened what its cave keeps. */
 function oldPuzzle(game: Game): Goal[] {
   const id = FENCINGS.find(f => f.garden.cave?.after)?.garden.id, old = id && atOld(game, id), state = () => oldStates(game).get(id!);

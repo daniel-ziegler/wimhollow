@@ -110,6 +110,8 @@ export interface Den extends Spot {
   more?: number; night?: number;
   /** When it is full again, and whether anyone of it was beaten since it last was. */
   due: number; short?: boolean;
+  /** Nobody found room there, so it is tried again only then. */
+  again?: number;
   /** The first imps only: when others can come for whoever still needs them. */
   soon?: number;
   /** It is one of the homes near the start: only plain imps, more of them the more people play. */
@@ -253,10 +255,13 @@ export class Dens {
     let settled = 0;
     for (const at of rest) { const kind = this.pick(at, at.inHollow); if (kind) settle(at, kind); if (++settled % 20 === 0) yield; }
     if (map.mountain && adventure.gear) { yield; this.planUp(); }
+    // Whoever has just beaten the Seamantis is on level 1, so only packs of imps live around her glade.
+    const glade = map.mantis, gentle = new Set(glade && adventure.gear ? this.all.filter(den => !den.region && !den.hunt && !den.big && !den.inHollow && far(den, glade) < glade.radius + WIDE.around) : []);
+    for (const den of gentle) Object.assign(den, { kind: 'imp' satisfies ImpKind });
     // The first imps that people meet are only imps.
     // Every second home of a hunting ground with crews is a pack, because camps only come back at night and nobody could hunt there otherwise.
     let nth = 0;
-    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
+    if (adventure.gear) for (const den of this.all) if (den !== this.first && !den.start && !gentle.has(den)) den.crew = den.hunt?.crews ? !den.big && nth++ % 2 ? null : den.hunt.crews[Math.floor(random() * den.hunt.crews.length)]! : crewFor(den, this.fromStart(den), roomAt(adventure.land, den.x, den.z), random);
     if (places && adventure.gear) yield* this.planRares();
   }
   /** One home for each rare enemy in each of its areas, between the others, and away from camps, bosses and whatever people come there for. */
@@ -423,10 +428,12 @@ export class Dens {
       if (near > DENS.wakes || near < DENS.people) continue;
       // Whoever is on the way to the first imps meets those first, where the trail goes on.
       if (den.start && needy.some(p => far(p, den) < DENS.wakes)) continue;
+      if (now < (den.again ?? 0)) continue;
       const fresh = now >= den.due;
       if (fresh && den.short && near < DENS.unseen && this.isCamp(den)) continue;
       if (fresh) den.left = this.size(den); else if (!den.left) continue;
-      if (!this.settle(den, fresh)) den.due = now + 10_000;
+      // Never by `due`: those who are left of a camp would come back as the whole camp a moment later.
+      if (!this.settle(den, fresh)) den.again = now + 10_000;
     }
   }
 
@@ -485,7 +492,8 @@ export class Dens {
       const kind = who?.[i % who.length] ?? den.kind, imp = this.lives(den, { x, z }, kind, ranks[i]) ?? this.lives(den, at, kind, ranks[i]);
       if (imp) { imp.troupe.band = den; grown++; }
     }
-    den.left = grown; den.used = true;
+    den.used = true;
+    if (grown) den.left = grown;
     return grown > 0;
   }
 
