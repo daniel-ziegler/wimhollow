@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { BOSS } from '../../../rules/features/bosses';
 import { GUARD } from '../../../rules/features/bosses/alike';
-import { flowing, hairMoves, lookedAt, type Flowing } from '../flowing';
+import { flowing, HairSwing, lookedAt, type Flowing } from '../flowing';
 import { gleamsBy, ofLight, ofMan, Rising } from '../spirit-light';
 import type { Core } from './cores';
 import { ARM, BENT, BOW, HAMMER, HUGE, LEG, LIES, shapesOfHim, TAIL } from './brightbeard-shapes';
@@ -43,13 +43,15 @@ export class KnightshiftFigure extends BossFigure {
   /** His right and his left side, each with all that turns into light together. */
   private readonly armTurns: Turning[][] = [[], []]; private readonly legTurns: Turning[][] = [[], []];
   private readonly hammer = this.joint(this.chest); private readonly sword = this.joint(this.chest); private readonly spear = this.joint(this.chest); private readonly shield = this.joint(this.chest); private readonly bow = this.joint(this.chest); private readonly strings = [0, 1].map(() => this.joint(this.bow)); private readonly arrow = this.joint(this.bow);
-  private rising: Rising | null = null; private readonly was = new THREE.Vector3(NaN); private readonly drag = new THREE.Vector3(); private readonly palms = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
+  private rising: Rising | null = null; private readonly flows = new HairSwing(); private readonly lift = new THREE.Vector3(); private readonly palms = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)];
   /** What hangs on him swings after him: to the side, and back. */
   private readonly sway = new Springy(0, 60, 5); private readonly trail = new Springy(0, 60, 11);
   private wind = 0;
   private aimed: P = [0, 2.35, 0]; private wielded = { key: '', over: false, yaw: 0, pitch: 0, roll: 0 };
   /** Where the head of his hammer is, and how much it lies on the ground, from 0 to 1. */
   readonly headAt = new THREE.Vector3(); drags = 0;
+  /** Where the arrow on his bow began when he last held one, and how big it is. */
+  readonly arrowAt = new THREE.Vector3(NaN); arrowSize = 1;
   get core(): Core { return { on: this.chest, at: [0, 0.35, 0], wide: 0.34 }; }
 
   constructor() {
@@ -295,12 +297,14 @@ export class KnightshiftFigure extends BossFigure {
     // A weapon grows out of his hand, longer first and then whole.
     const pulse = 1 + Math.sin(time * 7) * 0.012; for (const [g, size] of Object.values(all5)) g.scale.set(Math.max(0.01, shown ** 2) * pulse, Math.max(0.01, shown + Math.sin(Math.min(1, shown) * Math.PI) * 0.25), Math.max(0.01, shown ** 2) * pulse).multiplyScalar(size);
     this.strings.forEach((g, i) => { const s = i ? 1 : -1, end = new THREE.Vector3(0, s * BOW, -BENT), way = nock.clone().sub(end), long = way.length(); g.position.copy(end); g.quaternion.setFromUnitVectors(UP, way.divideScalar(long)); g.scale.set(1, long, 1); });
-    this.arrow.position.copy(nock); this.arrow.visible = nocked > 0.02; this.arrow.scale.setScalar(Math.max(0.02, nocked));
+    this.arrow.position.copy(nock); this.arrow.visible = nocked > 0.02; this.arrow.scale.setScalar(Math.max(0.02, nocked)); if (nocked > 0.9) { this.arrow.updateWorldMatrix(true, false); this.arrowAt.setFromMatrixPosition(this.arrow.matrixWorld); this.arrowSize = new THREE.Vector3().setFromMatrixScale(this.arrow.matrixWorld).x; }
 
     // ---- The light around him ----
     const flare = act === 'rises' && changing > 0 ? Math.exp(-changing * 2.6) : ended ? Math.exp(-(age - ENDS.turns) * 3.5) : 0, at = this.group.position;
-    if (!Number.isNaN(this.was.x) && seconds > 0) this.drag.lerp(this.was.sub(at).multiplyScalar(0.055 / seconds).clampLength(0, 0.4), Math.min(1, seconds * 7)); this.was.copy(at);
-    hairMoves(this.drag, this.white); gleamsBy(mix(before.gleam, glows.gleam, turned) + flare * 0.9);
+const chest = this.chest.localToWorld(new THREE.Vector3(0, 0.15, 0)), low = this.hips.getWorldPosition(new THREE.Vector3()).y - 0.1; this.group.updateMatrixWorld(true);
+    // In a big blow the wind takes his hair up and back.
+    this.lift.set(0, 0.42, -0.2).multiplyScalar(Math.max(0, n(23) - 0.35)).applyQuaternion(this.group.quaternion);
+    this.flows.frame(this.hair[0]!, { x: chest.x, z: chest.z, low, high: chest.y + 0.45, wide: 0.42 }, this.lift, this.white, seconds); gleamsBy(mix(before.gleam, glows.gleam, turned) + flare * 0.9);
     this.hair[looks - 1]!.turnTo(lookedAt);
     const middle = this.chest.localToWorld(new THREE.Vector3(0, 0.2, 0)), tip = this.chest.localToWorld((leftHand ? left : hand.clone().addScaledVector(along, HAMMER)).clone()); middle.lerp(tip, 0.3 * shown);
     this.rising?.frame(Math.min(1, mix(before.strong, glows.strong, turned) * (act === 'beaten' ? 1 - 0.45 * over(age, 1, 2) : 1) + flare * 0.5), mix(before.reach, glows.reach, turned) + flare * 0.4, middle, at.y);
