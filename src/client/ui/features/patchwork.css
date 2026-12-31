@@ -62,17 +62,21 @@
 @media (prefers-reduced-motion: reduce) { .patchwork .arrow.goes path { animation: none; } }
 /* What its tooltip is about has a ring in the color of the tooltip, a thread leads there, and the rest steps back a little. After a click it is picked: black and white dashes, and a white thread. Yellow would look like the pendant. */
 #hud #bag .patchwork .tray button.asked { outline: 4px solid #b99cff; outline-offset: -1px; background: var(--scrap-lit); }
-#hud #bag .patchwork .tray button.asked.on { outline: 3px dashed #fff; outline-offset: 1px; box-shadow: 0 0 0 5px #1d1836; }
+#hud #bag .patchwork .tray button.asked.on, .list-tips-near #hud #bag .patchwork .tray button.on { outline: 3px dashed #fff; outline-offset: 1px; box-shadow: 0 0 0 5px #1d1836; }
 #hud .patchwork .field > :is(.thread, .ring) { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; --asks: #b99cff; }
 #hud .patchwork .field > .stays { --asks: #fff; }
 .patchwork :is(.thread, .ring) > path { fill: none; stroke: var(--ink); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
 .patchwork :is(.thread, .ring) .front { stroke: var(--asks); stroke-width: 5; }
-.patchwork .thread .tab { fill: var(--asks); stroke-width: 3; }
+/* It runs into both rings without a dark line between, so both of its ends are flat, and it lies over the ring. */
+.patchwork .thread > path { stroke-linecap: butt; }
+#hud .patchwork .field > .thread { z-index: 1; }
+/* A layer of its own, so that the running dashes don't draw the board again. */
+.patchwork .field > .ring { will-change: transform; }
 .patchwork .ring .under { stroke-width: 11.5; }
 .patchwork .ring .front { stroke-width: 7; }
 .patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
-.patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
+.patchwork.tells .cloths.tells-one:not(.links) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
 /* Why a patch that was just put on does nothing: a thread to what is in its way. */
@@ -110,6 +114,8 @@
 .patchwork .border:is(:hover, .held)::after { top: 0; height: 100%; opacity: 1; background: var(--button-top); }
 /* The search has the rest of the row of Undo and Redo. */
 #bag .patchwork .finds { border-color: var(--sewn2); background: #2a2548; color: var(--sewn2); flex: none; box-sizing: border-box; max-width: none; margin: -2.3rem 0 0 4.9rem; }
+/* In a narrower window, what is said about a patch stands beside Undo and Redo, so the search has a row of its own. */
+@container pane (max-width: 1179px) { #hud #bag .windowed .patchwork .finds { margin: 0; } }
 #hud#hud .patchwork .sum p span span { margin: 0; }
 
 /* The patches, with Undo and Redo above them in every layout. */
@@ -202,7 +208,7 @@
 .patchwork .element[data-tip] { cursor: help; }
 .patchwork .sum .chain > b { color: #17766a; }
 /* A single step goes on in the same line. */
-#hud .patchwork .sum .chain:has(.one) :is(.steps, li) { display: inline; }
+#hud .patchwork .sum .chain.chain :is(.one, .one li) { display: inline; }
 /* As many columns as there is room for. */
 .patchwork .bonuses > div { columns: 17rem auto; column-gap: .6rem; }
 .patchwork .bonuses > div > * { break-inside: avoid; }
@@ -241,7 +247,7 @@
 /* Moving several things at once (patchwork-group.ts). */
 .patchwork .frame { position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid #fff; border-radius: .3rem; box-shadow: 0 0 0 2px #1d1836, inset 0 0 0 2px #1d1836; background: rgb(255 255 255 / .12); pointer-events: none; }
 .patchwork .frame[hidden] { display: none; }
-.patchwork .ants { stroke-dasharray: 13 9; animation: ants 1.1s steps(11) infinite; }
+.patchwork .ants { stroke-dasharray: 13 9; animation: ants 1.1s linear infinite; }
 @keyframes ants { to { stroke-dashoffset: -22; } }
 @media (prefers-reduced-motion: reduce) { .patchwork .ants { animation: none; } }
 .patchwork .handle:not(:hover) .ants { animation: none; }
@@ -351,7 +357,7 @@
 .patchwork .area.on { opacity: 1; fill-opacity: .3; }
 .patchwork .area path { stroke-width: 5; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 /* While one patch is looked at, only its own area shows. */
-.patchwork .links .area:not(.on), .patchwork .cloths:has(.area.on) .area:not(.on) { opacity: 0; }
+.patchwork .links .area:not(.on), .patchwork .cloths.one-area.one-area .area:not(.on) { opacity: 0; }
 /* A square with something in it that counts. */
 .patchwork .area .has { stroke-width: 4; stroke-dasharray: none; }
 .patchwork .area.on .has { stroke-width: 6; fill-opacity: .12; }
@@ -381,7 +387,7 @@
 /* On phones nothing pops up beside a finger, so what a patch does stands below the patches. There it can be as long as it needs to, and nothing jumps. All of it scrolls. */
 :where(.by-touch) {
   @container pane (max-aspect-ratio: 6/5) {
-    .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
+    .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px -10px; padding: 18px 18px 6px; overflow: hidden auto; scrollbar-width: none; }
     #bag .pane:not(.windowed) .patchwork { grid-template-rows: max-content 2.75rem repeat(3, max-content); }
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }

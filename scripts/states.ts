@@ -5,7 +5,7 @@ import type { Plugin } from 'vite';
 
 /** What `body`, `#hud` and the class of the test pages, which is on the body too, may be followed by. */
 const ON: Record<string, 'body' | '#hud'> = { body: 'body', '.trying-feel': 'body', '#hud': '#hud' };
-const START = /(^|[\s,({}>+~])(body|#hud|\.trying-feel)(?=:has\()/g;
+const START = /(^|[\s,({}>+~])(body|#hud|\.trying-feel)(?:#hud|\.[\w-]+)*(?=:has\()/g;
 export type State = [on: string, name: string, about: string];
 
 const nameOf = (about: string) => { let h = 7; for (const c of about) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `has-${h.toString(36)}`; };

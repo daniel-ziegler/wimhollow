@@ -73,6 +73,8 @@ export const GEAR_ITEMS = {
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
+  /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
+  nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
@@ -118,6 +120,7 @@ export const GEAR_ITEMS = {
   balm_leaf: { name: 'Balm Leaf', group: 'weapons' },
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
+  turtle: { name: 'Turtle', group: 'weapons' }, burdock: { name: 'Burdock', group: 'weapons' }, red_kerchief: { name: 'Red Kerchief', group: 'weapons' },
   sun_button: { name: 'Sun Button', group: 'weapons' },
   // Their areas have other shapes: a line, the outline of a diamond, a circle.
   frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
@@ -166,6 +169,8 @@ export const GEAR_ITEMS = {
   // For the garden, see features/farming.ts. The whetstones sharpen the sickle for harvests, see SICKLES in crops.ts.
   whet_amber: { name: 'Amber Whetstone', group: 'tools', own: true },
   whet_silver: { name: 'Silver Whetstone', group: 'tools', own: true },
+  /** Makes a weapon that you have better, once, see features/rose.ts. */
+  rose_binding: { name: 'Rose Quartz Binding', group: 'materials' },
   planter: { name: 'Planter', group: 'tools', use: 'Place' },
   garden_plot: { name: 'Garden plot', group: 'tools', use: 'Place' }, planter_row: { name: 'Planter row', group: 'tools', use: 'Place' }, long_planter: { name: 'Long planter', group: 'tools', use: 'Place' },
   /** For what grows in the dark, see `shade` in crops.ts. */
@@ -198,6 +203,7 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
+  flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
   /** The old spirit on its stump hands it over with the Spirit Mount, which it calls, see features/steed.ts. */
   spirit_whistle: { name: 'Spirit Whistle', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
@@ -242,6 +248,8 @@ export const GEAR_ITEMS = {
   heartbeet: { name: 'Heartbeet', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
+  /** Only for bags, as glowcaps are for traveling. It grows in one place, the Boulder Brook, so that people know where to go for it. */
+  brook_flax: { name: 'Brook Flax', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
   edelweiss: { name: 'Edelweiss', group: 'plants' },
   bell_petal: { name: 'Bell petal', group: 'plants' },
@@ -306,6 +314,7 @@ export const GEAR_RECIPES = {
   // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3, tool: 'axe' },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
+  // All bags are woven from brook flax. Each uses up the one before it.
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
@@ -345,6 +354,9 @@ export const GEAR_RECIPES = {
   axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 8, dawnsilver: 6, horn_chip: 1 } },
   axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
   axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
+  // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
+  rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
+  nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },
   // The gems that strong patches take, for sure and not only by luck.
   sunstone: { makes: 'sunstone', needs: { rose_quartz: 4, amber: 4 } },
   black_opal: { makes: 'black_opal', needs: { nightglass: 4, stone: 8 } },
@@ -422,7 +434,7 @@ export const GEAR_RECIPES = {
   honey_drop: { makes: 'honey_drop', needs: { violet_silk: 3, beeswax: 4, glow_gem: 2, red_resin: 1, glowing_heartwood: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { golden_silk: 3, birch_wood: 3, stone: 4, glow_mushroom: 1, sunstone: 1 } },
   night_owl: { makes: 'night_owl', needs: { violet_silk: 3, moon_moss: 3, whirl_feather: 2, owl_feather: 1, ember_feather: 1 } },
-  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 3, thistle_tuft: 4 } },
+  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 2, thistle_tuft: 4 } },
   quilted_heart: { makes: 'quilted_heart', needs: { violet_silk: 3, cloth_heart: 1, glow_gem: 8, bellsquash: 6, golden_acorn: 2 } },
   gem_heart: { makes: 'gem_heart', needs: { golden_silk: 3, quilted_heart: 1, glow_gem: 25, cloudberry: 6, star_sapphire: 1, sunstone: 1, ember: 1 } },
   // The newer patches. The strongest take something rare, and those that begin with an element take only what people have by the first Needle.
@@ -452,6 +464,9 @@ export const GEAR_RECIPES = {
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { golden_silk: 3, bellsquash: 8, beeswax: 2, sunstone: 1, golden_leaf: 1 } },
   sun_button: { makes: 'sun_button', needs: { blue_silk: 3, beeswax: 1, thistle_tuft: 2, blue_amber: 1 } },
   sunflower: { makes: 'sunflower', needs: { blue_silk: 3, dewberry: 3, bell_petal: 1, clover: 1 } },
+  turtle: { makes: 'turtle', needs: { blue_silk: 3, bark_curl: 2, wobble_stone: 1, golden_acorn: 1 } },
+  burdock: { makes: 'burdock', needs: { blue_silk: 3, thistle_tuft: 4, bark_curl: 1, owl_feather: 1 } },
+  red_kerchief: { makes: 'red_kerchief', needs: { blue_silk: 4, dewberry: 4, whirl_feather: 1, owl_feather: 1 } },
   frog: { makes: 'frog', needs: { blue_silk: 3, reed: 4, moon_moss: 3, moonstone: 1 } },
   pinwheel: { makes: 'pinwheel', needs: { violet_silk: 3, whirl_feather: 3, branch: 3, owl_feather: 1, ember_feather: 1 } },
   fairy_ring: { makes: 'fairy_ring', needs: { golden_silk: 3, glowcap: 6, glow_mushroom: 1, star_sapphire: 1 } },

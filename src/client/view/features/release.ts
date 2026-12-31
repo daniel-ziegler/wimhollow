@@ -1,5 +1,5 @@
 // Energy that someone let go with Shift. It comes out of the pendant and goes into them: a glint on the chest, light that runs out from there over their whole body while they gather and straighten up, and then a rim that stays for as long as it lasts, with a thin wisp off the shoulders now and then. Nothing is drawn around them or on the ground.
-// Yellow is a Rush and stays on the body. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. The light itself is `inkBody` in ink.ts.
+// Yellow is a Rush and stays on the body. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import { clamp, mix, smooth } from '../../../rules/numbers';
@@ -12,6 +12,7 @@ import { carriedOn, SIZE } from '../people';
 import { FACING } from './combat';
 import { NONE } from './energy';
 import type { FeatureView, Scene } from './scene';
+import { fades } from '../../others';
 
 /** In milliseconds from the press: when the light leaves the pendant, how long it takes to cover them, and when it has settled. */
 const LEAVES = 70, CROSSES = 330, SETTLED = 700;
@@ -37,7 +38,7 @@ function braced(pose: Pose | null, ms: number, much: number): Pose | null {
 }
 
 /** The weapon's own shape once more: from behind, and larger, it is the rim, and from the front the light that runs along it from the hand to the tip. `aOut` is where its ink line goes, which has no gaps at hard edges. */
-const shine = (back: boolean) => new THREE.ShaderMaterial({
+const shine = (back: boolean) => fades(new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: back ? THREE.BackSide : THREE.FrontSide, polygonOffset: !back, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   uniforms: { uTones: { value: POWERS.blue.map(c => new THREE.Color(c).convertLinearToSRGB()) }, uGrow: { value: back ? RIM / SIZE : 0 }, uShown: { value: 0 }, uFar: { value: 0 }, uTime: { value: 0 }, uEnds: { value: new THREE.Vector2(0, 1) }, uBack: { value: back } },
   vertexShader: `attribute vec3 aOut; uniform float uGrow; uniform vec2 uEnds; varying float vAt;
@@ -45,13 +46,13 @@ const shine = (back: boolean) => new THREE.ShaderMaterial({
   fragmentShader: `uniform vec3 uTones[3]; uniform float uShown, uFar, uTime; uniform bool uBack; varying float vAt;
     void main() { if (vAt > uFar) discard; float runs = fract(vAt * .7 - uTime * .55); bool front = uFar < 1.2 && vAt > uFar - .14, streak = runs > .86;
       gl_FragColor = uBack ? vec4(front ? uTones[2] : uTones[1], .95 * uShown) : front || streak ? vec4(uTones[2], .8 * uShown) : vec4(uTones[1], .3 * uShown); }`,
-});
+}));
 interface Aura { kind: Energy; at: number; ends: number; /** When it was used up, for a Surge. */ used: number; /** When Shift was pressed again while it waited. */ again: number; /** The Kettle Drum has a move of its own. */ drums: boolean; group: THREE.Group; glint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; wisps: Ribbon[]; /** What sticks to the weapon. */ on: THREE.Group; shells: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), auras = new Map<number, Aura>(), disc = new THREE.CircleGeometry(1, 24), none = new THREE.BufferGeometry();
   const calm = matchMedia('(prefers-reduced-motion: reduce)'), eye = new THREE.Vector3(0, 0, -1).applyQuaternion(FACING), aside = new THREE.Vector3(1, 0, 0).applyQuaternion(FACING), spot = new THREE.Vector3();
-  const drop = (who: number) => { const a = auras.get(who); if (!a) return; group.remove(a.group); for (const m of [...a.glint, ...a.shells]) m.material.dispose(); for (const w of a.wisps) w.dispose(); forgetLight(who); auras.delete(who); };
+  const drop = (who: number) => { const a = auras.get(who); if (!a) return; group.remove(a.group); for (const m of [...a.glint, ...a.shells]) m.material.dispose(); for (const w of a.wisps) w.dispose(); const own = lightUp(who); own.power = own.draw = 0; if (own.guard < 0.01) forgetLight(who); auras.delete(who); };
   /** The light on their weapon. */
   function charged(a: Aura, who: number, age: number, shown: number) {
     const has = carriedOn.get(who); a.on.visible = !!has && shown > 0.01; if (!has) return;
@@ -86,7 +87,7 @@ function live(game: Game): Scene {
       if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now && had.used < 0) { had.ends = ms === null ? Infinity : now + ms; if (drums) had.drums = true; return; }
       drop(by); fight.note({ t: 'release', who: by, kind, again: false });
       const all = new THREE.Group(), on = stuck(by), [edge, middle, core] = POWERS[kind];
-      const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
+      const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
       const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back)); m.frustumCulled = false; on.add(m); return m; }) : [];
       on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false;

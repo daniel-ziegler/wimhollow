@@ -23,7 +23,7 @@ function quick() {
   const gl = WebGL2RenderingContext.prototype;
   for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {
     const draw = gl[name];
-    gl[name] = function (...values) { if (look.draws) { look.drawn++; draw.apply(this, values); } };
+    gl[name] = function (...values) { if (look.draws) { look.drawn++; draw.apply(this, values); } else if (!this.canvas.isConnected) draw.apply(this, values); }; // small pictures such as faces are drawn beside the page, once
   }
 }
 

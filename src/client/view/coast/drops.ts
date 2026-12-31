@@ -61,7 +61,8 @@ export class Drops {
         const some = rims.slice(Math.max(0, from - 1), from + LONG + 2), mid = some[some.length >> 1]!;
         this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop) });
       }
-      for (const [n, stairs] of drop.stairs.entries()) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
+      // Where the rim runs on over the sea there is nothing to go down to.
+      if (!drop.own) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
     }
   }
   private *build(rims: readonly Rim[], { high, stairs }: Drop): Generator<void> {

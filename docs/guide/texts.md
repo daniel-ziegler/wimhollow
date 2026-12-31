@@ -9,8 +9,50 @@
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools and where materials come from |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
-| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding Ctrl explains those that say what this item does, and no others |
+| `client/ui/brief.ts` | The short version, which every long tooltip opens with. `SHORT` in `effect.ts` has its few words for each kind of effect |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
+
+## Short first, everything with C
+
+Tobias asked for this: a tooltip opens in a version that is "way, way, way shorter" and still says how the thing works. C opens the whole one and closes it again, and that is remembered. On a phone the line at the bottom does it. Where no tooltip shows, C opens Crafting.
+
+| Kind | What the short version has |
+| --- | --- |
+| Weapon | The hits of its combo as dots, damage, healing, health and Armor with their arrows, and the right click in a few words |
+| Boots, pendant | Their main numbers, and what Shift does |
+| Patch | What it costs, its first effect and its first drawback. Where that effect only says how it is set off, what comes of it stands there too. An element says what a stack does |
+| Patch on the board | Why it doesn't work, or its first two lines right there |
+| Food | Its first two effects and how long they last |
+| Tool, material, seed | What comes of it, or else the first places it comes from |
+
+Something new gets one by itself, from the same data. What is short already has only one version (`briefOf`). A new kind of effect needs a line in `SHORT` only if its usual sentence is too long for a right click.
+
+## In which order a tooltip is read
+
+Tobias asked for this: the most useful thing first, and every fact once, where it matters. Every kind of item has the same order, and leaves out what it doesn't have.
+
+1. **Name and kind.** A dish begins with how well it came out (`titleOf`). The arrows of the numbers say beside the kind what they compare with (`thanOf`).
+2. **What it always gives:** health, Armor, how many patches it can have, or how long food works.
+3. **Each button in a part of its own** (`buttonPart`): its name with whom it is for, its price, its numbers, then what it does. `weaponText` in `tip.ts` puts a weapon together, the one in the hand too.
+4. **Conditions, then drawbacks** in one red block.
+5. **Where it comes from and what it makes.**
+6. **What is true right now** (`NOW`): how long the same dish still works, and the spices on this one.
+
+`effectLines` keeps these, so that data needs no care for it:
+
+- **What lines share stands above them:** "With Life:", "For 12 min:" (`groupsOf`).
+- **A line for each kind of gear** where a patch does something else for each (`each`).
+- **Tapped or held** says once what happens, and then only the numbers of each (`levels`).
+- **What happens to those just hit** joins that sentence: "… and pushes them away" (`rides`).
+- **A number that stands above isn't repeated.** Give the effect `told: true`, and its line only says what happens.
+- **A tool names what it newly can do** and the tool before it, not the whole list (`newly`).
+
+**Cards that are no tooltips follow the same order**, and take their lines from the same place:
+- What a pick of a profession does stands in `KNACKS` (`rules/professions.ts`) as "what it needs: what happens then", with every number from `KNACK`. What the levels bring is a list of names and values there (`gainedAt`), which `client/ui/level-lines.ts` shows as now and next.
+- Every card about a dish uses `foodLines` (`client/ui/item-effects.ts`), so that no card forgets how long it lasts.
+- What a recipe makes comes before what it needs, and both scroll together. Nothing asks how many while there isn't enough for one.
+- The card about an enemy that people point at stays without numbers: how it fights is for them to find out.
 
 ## How a line is built
 
@@ -18,25 +60,27 @@
 
 > **On Hit:** applies 1 Burn
 > **Finisher:** Stuns all enemies within 4.2 tiles for 0.5 s
-> **On Trigger:** deals 10 damage to all enemies within 2.6 tiles, at most every 1.5 s
+> **Ability:** deals 10 damage to all enemies within 2.6 tiles
 
 - **The trigger stands first and is bold.** Without one, the effect is always there.
 - **A stack has four lines:** what applies it, what each stack does, how many there can be and how long they last, and what refreshes them.
 - **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
 - **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
 - **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
+- **A triggered patch says in one sentence what it does:** "**Ability:** triggers a Fireball that deals 14 damage to the nearest enemy", "**Ability:** deals 10 damage to all enemies within 2.6 tiles", and anything else in short lines below. Tobias asked for this, in place of "Special: triggers this patch" and a second line "On Trigger: …".
 - **A price or penalty is red.**
 - **Arrows are shown, not said.** Tobias asked for this. A line about whatever lies at an arrow begins with a small arrow of the same color, so no text says "at yellow arrow". What people have in their hand is always a "Weapon", also a shield.
 - **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a weapon has the same marks in front, lit for the hits that it happens at.
+- **The left click is an attack, and its blows are hits. Everything else is an Ability.** Tobias chose these words, and no text says "Special" for them. In the code it is still `special`.
 - **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
 
 | Trigger | When |
 | --- | --- |
-| On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
+| On Hit | Every attack (left click, the Finisher too) and the Ability of the weapon (right click), for each enemy they hit. A dash and Shift don't count, also when they deal damage |
 | Weapon Hit | For what counts: every 4th Weapon Hit. A hit of the weapon on any enemy, and one swing counts once. A number that counts always says what it counts |
 | Finisher | The last hit of a Combo |
-| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots) or Shift (pendant). Something that is only about some of these names them instead |
-| On Trigger | The gear behind the patch used its Special, or another patch triggered it |
+| Ability | Everything but the left click: Right Click (weapon), Dash (boots) or Shift (pendant). It triggers a patch from behind, where its green arrow is. The Finisher does that too, although it is an attack, and the word says so. Something that is only about some of these names them instead |
+| On Trigger | The gear behind the patch used its Ability or a Finisher, or another patch triggered it. The patch itself says "Ability" instead |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 

@@ -229,7 +229,7 @@ export class Land {
   clear(tx: number, tz: number): Cleared[] {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
-      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass') continue;
+      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass' || this.map.wild?.ferns?.(x + 0.5, z + 0.5)) continue; // ferns are there to be tried, see meadow.ts
       const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
@@ -435,6 +435,9 @@ export class Land {
   /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
   readonly nets = new Map<object, number>();
 
+  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
+  readonly numb = new Map<object, number>();
+
   /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly sure = new Set<object>();
 
@@ -444,16 +447,13 @@ export class Land {
   /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
   readonly runs = new Map<object, number>();
 
+  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
+  readonly clung = new Map<object, number>();
+
   /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
   caves: readonly CaveWalls[] = [];
   /** The same for one person, by the body that walks, because on the first trail everyone solves the puzzles by themselves. features/cave.ts keeps both up to date, and client/ui/features/cave.ts in the browser. */
   readonly cavesOf = new Map<object, readonly CaveWalls[]>();
-
-  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
-  readonly numb = new Map<object, number>();
-
-  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
-  readonly clung = new Map<object, number>();
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {

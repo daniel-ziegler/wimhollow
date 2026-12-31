@@ -1,5 +1,6 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
+import { menus } from './ui/menus-on';
 import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
@@ -24,6 +25,9 @@ import { CAIRNS, cairnsIn } from '../rules/features/cairns';
 import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
+import { buildGoals } from './builds';
+import { trailGoal } from './glow-trail';
+import { workGoals } from './next-patch';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
 import { LIGHT_AT, REMEMBERS_AT } from './market-place';
@@ -64,6 +68,8 @@ export interface Goal {
   quest?: boolean;
   /** Something beside the way through the game, so the map doesn't send you there. */
   aside?: true;
+  /** You asked for it yourself, so the map shows this one first (builds.ts). */
+  chosen?: true;
   /** Where Wim hovers, if that is somewhere else than the first of `places`. now: where it does so already. */
   hover?(now: { x: number; z: number } | null): { x: number; z: number } | null;
 }
@@ -187,6 +193,8 @@ function atOld(game: Game, id: string): { places(): Place[]; cave: boolean; give
   return { cave, given: isGiven(state), places: () => [!cave && !isUp(state) ? { x: sign.x, z: sign.z, wide: 1.6, ...STARS } : { x: at.x, z: at.z, wide: at.wide, deep: at.deep, tall: 1.2, count: 14 }] };
 }
 const INSIDE = 'Look inside the old cave';
+/** The words for a puzzle on the first trail, and then for its cave. There Wim has nothing to say: his words are about the puzzle, and it is solved. */
+const solve = (old: ReturnType<typeof atOld>, text: string, leads: WimLineId): Pick<Goal, 'text' | 'line' | 'leads'> => (old?.cave ? { text: INSIDE } : { text, line: 'go.puzzle', leads });
 /** The puzzle whose sign comes out of the ground once the Wartlock is beaten, until somebody has opened what its cave keeps. */
 function oldPuzzle(game: Game): Goal[] {
   const id = FENCINGS.find(f => f.garden.cave?.after)?.garden.id, old = id && atOld(game, id), state = () => oldStates(game).get(id!);
@@ -345,7 +353,8 @@ export function whereNext(game: Game): Place | null {
   const told = TOLD.get(game);
   if (!game.intro || !told) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
-  return goalsOf(game, told).filter(goal => !goal.done && !goal.aside).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
+  const open = goalsOf(game, told).filter(goal => !goal.done && !goal.aside), chosen = open.filter(goal => goal.chosen);
+  return (chosen.length ? chosen : open).flatMap(goal => goal.places()).sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -441,7 +450,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
   };
   const camp = () => ({ x: INTRO_SPOTS.camp[0], z: INTRO_SPOTS.camp[1] });
   const all: { readonly [S in GuideStep]?: () => Omit<Goal, 'done'> } = {
-    puzzle: () => ({ text: atOld(game, LESSON)?.cave ? INSIDE : 'Solve the puzzle down the path', places: () => garden(LESSON), line: 'go.puzzle', leads: 'new.puzzle' }),
+    puzzle: () => ({ ...solve(atOld(game, LESSON), 'Solve the puzzle down the path', 'new.puzzle'), places: () => garden(LESSON) }),
     // Wim knows a good place for it, but any other is as good.
     bench: () => ({ text: 'Put down your workbench', names: { workbench: 'workbench' }, places: () => [], hover: camp, line: 'go.put' }),
     axe: () => craft('Craft an axe at your workbench', 'axe_stone', 'axe'),
@@ -450,14 +459,14 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
     tablet: () => { const ruin = ruinOf(things), at = ruin && fromRuin(ruin, AT_TABLET.x, AT_TABLET.z + 1.2); return { text: 'Read the tablet in the ruins', places: () => (at ? [{ ...at, wide: 1.6, ...STARS }] : []), line: 'go.tablet', leads: 'new.tablet' }; },
     pick: () => craft('Craft a pickaxe', 'pick_stone', 'pickaxe'),
     rock: () => ({ text: 'Break a big gray rock with your pickaxe', names: { pickaxe: bestPick(bag) ?? 'pick_stone' }, places: () => near('ore_rock', 1.8, s => s.ore === 'stone' && !s.gone), line: 'go.rock' }),
-    garden2: () => ({ text: atOld(game, 'pen')?.cave ? INSIDE : 'Solve the puzzle up the forest path', places: () => garden('pen'), line: 'go.puzzle', leads: 'new.garden2' }),
+    garden2: () => ({ ...solve(atOld(game, 'pen'), 'Solve the puzzle up the forest path', 'new.garden2'), places: () => garden('pen') }),
     planter: () => (bag.planter ? { text: 'Put down your planter', names: { planter: 'planter' }, places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a planter to grow things in', 'planter')),
     seed: () => ({ text: 'Plant your gem seed in the planter', names: { 'gem seed': 'gem_seed', planter: 'planter' }, places: () => near('planter', 1.2, s => !s.crop), line: 'go.seed' }),
     wand: () => craft('Craft a Builder’s Wand', 'builders_wand'),
     // Walls can stand anywhere, so Wim stays beside you. Becca didn't want it to lead back to the gem fruit.
-    build: () => ({ text: 'Build walls with your wand', names: { wand: 'builders_wand' }, places: () => [], line: 'go.build', leads: 'go.build' }),
+    build: () => ({ text: bag.branch ? 'Build walls with your wand' : 'Gather branches, then build walls with your wand', names: { wand: 'builders_wand', ...(!bag.branch && { branches: 'branch' }) }, places: () => [], line: bag.branch ? 'go.build' : 'go.sticks', leads: 'go.build' }),
     chest: () => (bag.storage_chest ? { text: 'Put down your storage chest', names: { 'storage chest': 'storage_chest' }, places: () => near('workbench', 1.8), line: 'go.put' } : craft('Craft a storage chest', 'storage_chest')),
-    garden3: () => ({ text: atOld(game, 'glen')?.cave ? INSIDE : 'Solve the puzzle farther along the path', places: () => garden('glen'), line: 'go.puzzle', leads: 'new.garden3' }),
+    garden3: () => ({ ...solve(atOld(game, 'glen'), 'Solve the puzzle farther along the path', 'new.garden3'), places: () => garden('glen') }),
     sword: () => craft('Craft a Wooden Sword', 'thorn_sword'),
     imps: () => ({ text: 'Beat thistle imps and collect their tufts', names: { tufts: 'thistle_tuft' }, count: `${Math.min(TUFTS, bag.thistle_tuft ?? 0)}/${TUFTS}`, places: imps, line: 'go.imps' }),
     boots: () => craft('Craft Woven Boots', 'leather_boots'),
@@ -477,7 +486,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
 function benchGoal(game: Game, done: boolean): Goal {
   const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
-  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? menus.small ? `Craft a workbench: open Crafting` : 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
   const names: Names = game.bag.workbench ? { workbench: 'workbench' } : have === all ? {} : { branches: 'branch', stones: 'stone' };
   return { text, done, id: 'bench', names, ...(!game.bag.workbench && game.recipes.has('workbench') && { crafts: ['workbench'] as const }), ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
@@ -512,7 +521,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

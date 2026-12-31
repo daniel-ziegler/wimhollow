@@ -10,6 +10,7 @@ import { DASH, STEP_MS, WALK_SPEED } from '../../../rules/config';
 import { ways, WAY_NAMES, type Way } from '../../view/moves/ways';
 import './moves-try.css';
 import { side, type App, type StartScreen } from './screen';
+import { captions } from '../../view/people';
 
 const TRYING = TRY.includes('show=moves'), ALL = Object.keys(WAY_NAMES) as Way[];
 const ABOUT: Record<Way, string> = {
@@ -100,7 +101,7 @@ function page(app: App) {
   const small = matchMedia('(max-width: 740px)').matches;
   let dummies: Dummy[] = [], walkers: Walker[] = [], turn = 0, only: number | null = null, walks = true;
   const box = document.createElement('div'); box.className = 'moves-try'; box.hidden = small;
-  document.body.classList.add('trying-moves');
+  document.body.classList.add('trying-moves'); captions.on = true;
   // "Today" here is the way from before, and whoever shows the new walk gets it by themselves.
   GAITS.on = false; WHIP.on = false;
   const marks: (() => void)[] = [], mark = () => { for (const each of marks) each(); };

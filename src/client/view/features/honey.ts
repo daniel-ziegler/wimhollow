@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HONEY, type HoneyNews } from '../../../rules/features/honey';
 import type { Game } from '../../game';
+import { legible } from '../../legible';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -61,6 +62,7 @@ function live(game: Game): Scene {
       } else if (m.t === 'dry') { land(m.id); lift(m.id); }
     },
     frame(_now, elapsed) {
+      line.opacity = legible.honey ? 0.14 : 1; dark.opacity = legible.honey ? 0.12 : 1; gold.opacity = legible.honey ? 0.34 : 1; pale.opacity = legible.honey ? 0.5 : 1;
       const seconds = Math.min(elapsed, 100) / 1000, air: THREE.Matrix4[] = [];
       for (const [id, f] of flings) {
         const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies);

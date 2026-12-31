@@ -1,7 +1,7 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree } from '../chopping';
+import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
 import { countsFrom } from '../late';
@@ -109,10 +109,13 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
     return [{ who, well, items }];
   });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well, h.items] as [number, boolean, Items]) });
+  for (const h of helped) for (const heard of FELLED) heard(adventure, h.who, wood);
   const thing = id < 0 ? adventure.things.get(-id) : undefined;
   if (thing && isRare(wood)) { adventure.remove(thing); expect(adventure, wood, thing, now + WOODS[wood].back); } else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
   for (const { who, well, items } of helped) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0)); }
 }
+/** Hears whoever gets something from one that is gone, before they have it. */
+export const FELLED: ((adventure: Adventure, player: Player, wood: Wood) => void)[] = [];
 WAVES.push((adventure, player, isIn) => {
   const axe = bestAxe(adventure.bag(player)), { land } = adventure, { trees } = stateOf(adventure); if (!axe) return;
   const rares = [...trees.keys()].flatMap(id => (id < 0 ? treeBy(land, id) ?? [] : []));

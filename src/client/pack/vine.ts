@@ -1,6 +1,7 @@
 // A smooth beam of light that bends: it can run between two places, wind around somebody, or snake along the ground. It has a real place in the world, so
 // whoever stands in front of it covers it.
 import * as THREE from 'three';
+import { fades } from '../others';
 
 const POINTS = 64, LAYERS = [1, 0.66, 0.3] as const;
 export class Ribbon {
@@ -12,7 +13,7 @@ export class Ribbon {
     this.at = new THREE.BufferAttribute(new Float32Array(tint.length), 3); this.at.setUsage(THREE.DynamicDrawUsage);
     LAYERS.forEach((_, k) => { c.set(colors[k]!); for (let i = 0; i < POINTS; i++) { const n = (k * POINTS + i) * 2; c.toArray(tint, n * 3); c.toArray(tint, n * 3 + 3); if (i) index.push(n - 2, n - 1, n, n, n - 1, n + 1); } });
     shape.setAttribute('position', this.at); shape.setAttribute('color', new THREE.BufferAttribute(tint, 3)); shape.setIndex(index);
-    this.mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false }));
+    this.mesh = new THREE.Mesh(shape, fades(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, depthWrite: false })));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = order;
   }
   /** Shows the part of `path` from `tail` to `head`, both 0 to 1. `wide` gives half the width at each place. `eye` looks from the camera into the world. */

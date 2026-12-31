@@ -8,7 +8,7 @@ import type { Land } from '../land';
 import { tileAt } from '../map';
 import { shinesOnHome } from '../spirit-lamp';
 import { spotFor, type Spot } from '../spots';
-import { farToUse, thingInfo } from '../things';
+import { farToUse, thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
 import { hasPlaced, justMade } from './bag';
@@ -17,6 +17,7 @@ import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
 import { madeFirst } from './levels';
 import { gardensOn, hidden, keepOut } from './gathering';
+import { chestsBy, stockOf, takeWith } from './storage';
 
 /** What the workbench tells the browser: to open its screen, or how a craft went. made is null when it didn't work. */
 export type CraftingNews = { open: number } | { made: RecipeId | null; count: number };
@@ -108,23 +109,32 @@ function firstBench(adventure: Adventure, player: Player) {
 /** What can be made anywhere, straight from the bag: the workbench itself, in worlds where everyone knows it from the start. */
 export const byHand = (gear: boolean, recipe: RecipeId) => gear && recipe === 'workbench';
 
-const atWorkbench = (adventure: Adventure, player: Player) =>
-  adventure.thingsOf('workbench').some(t => farToUse(t, player) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t));
+const benchesOf = (adventure: Adventure, player: Player) =>
+  adventure.thingsOf('workbench').filter(t => farToUse(t, player) <= USE_REACH + USE_SLACK && adventure.land.reaches(player, t));
+const atWorkbench = (adventure: Adventure, player: Player) => benchesOf(adventure, player).length > 0;
+
+/** Takes what a craft needs: out of their inventory first, and the rest from chests by the workbench. All of it, or nothing and false. */
+function pay(adventure: Adventure, player: Player, recipe: RecipeId, count: number, chests: readonly Thing[]): boolean {
+  const bag = adventure.bag(player), needs = needsFor(recipe, count);
+  if (count > enoughFor(stockOf(bag, chests), recipe)) return false;
+  return takeWith(adventure, player, needs, chests);
+}
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;
   const hand = byHand(adventure.gear, recipe);
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
-  if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
+  const chests = [...new Set(hand ? [] : benchesOf(adventure, player).flatMap(bench => chestsBy(adventure.land, bench)))];
+  if (!pay(adventure, player, recipe, count, chests)) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
   if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.
-    const note = benchNote(adventure, player), first = !adventure.recall(note);
+    const note = benchNote(adventure, player), firstOne = !adventure.recall(note);
     adventure.remember(note, true);
     // Only the first one is celebrated. Any other just goes into their hand.
-    if (!atWorkbench(adventure, player)) adventure.news('bag', first ? { got: recipe, made: true } : { made: true }, player);
+    if (!atWorkbench(adventure, player)) adventure.news('bag', firstOne ? { got: recipe, made: true } : { made: true }, player);
   }
   return true;
 }

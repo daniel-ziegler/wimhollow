@@ -11,6 +11,7 @@ import { airOf } from '../wind/wind';
 import { aboveYou } from '../mountain/ground';
 import { FACING } from './combat';
 import { FIGURES } from './figures';
+import { heavies } from './heavies';
 import { snaps } from './snaps';
 import type { FeatureView, Scene } from './scene';
 import { rimOf, throws } from './bellstilt-figure';
@@ -33,7 +34,8 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), wisps = new Wisps(), charms = new Charms(), shapes = scratches();
   let shots: Shot[] = [], bites: Bite[] = [], marks: { who: number; at: number; mesh: THREE.Group; turn: number }[] = [];
   const sizeOf = (imp: SeenImp) => kindOf(imp).power?.size ?? 1, up = (at: { x: number; z: number }) => (game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : 0);
-  group.add(wisps.mesh, charms.group);
+  const big = heavies(game);
+  group.add(wisps.mesh, charms.group, big.group);
   const mark = (who: number, now: number) => {
     const mesh = new THREE.Group();
     // A dark edge around a bright line.
@@ -43,7 +45,7 @@ function live(game: Game): Scene {
   const clear = (m: (typeof marks)[number]) => { group.remove(m.mesh); for (const c of m.mesh.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) c.material.dispose(); };
   return {
     group,
-    welcome() { shots = []; bites = []; marks.forEach(clear); marks = []; snaps.clear(); },
+    welcome() { big.welcome(); shots = []; bites = []; marks.forEach(clear); marks = []; snaps.clear(); },
     news(message) {
       const m = message as unknown as NickNews, now = performance.now(), imp = fight.imps.get(m.by), who = game.people.get(m.who)?.shown;
       if (!who) return;
@@ -60,6 +62,7 @@ function live(game: Game): Scene {
       shots.push({ ...(flings && { rim: m.by }), x: imp.x + Math.sin(dir) * out, y: up(imp) + FIGURES[imp.kind].tall * k * 0.62, z: imp.z + Math.cos(dir) * out, who: m.who, at: now + NICKS.draws, lands: now + m.in, tint: LIGHTS[imp.kind] ?? null, seed: Math.random() * 6, side: Math.random() < 0.5 ? 1 : -1 });
     },
     frame(now) {
+      big.frame(now);
       for (const b of bites) {
         if (now < b.at) continue;
         b.told = true;

@@ -14,8 +14,9 @@ import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
 import { aboutPart, crowdAt, crowdNow, goOn, GUARD, healthFor, HOMEWARD, pauseAfter, pickOne, seconds, steps, turned, viaTo, type Via, CHASE, chaseAfter, chaseSpeed, SWINGS } from './alike';
 import { ahead, isIn, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
+import { sourceOr, type Source } from '../sources';
 
-export type BossKind = 'seamantis' | 'bellwether';
+export type BossKind = 'seamantis' | 'bellwether' | 'knightshift' | 'snufferer';
 /** Whose ground it is on, for `setBodies`. */
 export const bodiesOf = (kind: BossKind) => `boss:${kind}`;
 /** The note that says when a beaten boss is back, which outlasts a restart. */
@@ -57,7 +58,7 @@ type Told =
   | { t: 'mark'; id: number; mark: Mark; lands: number; turns: boolean; look: string }
   /** Marks that nothing comes of any more. */
   | { t: 'off'; ids: number[] }
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; from?: Source; extra?: boolean }
   /** Something of its own happened. */
   | { t: 'did'; what: string; x: number; z: number; way?: number; long?: number }
   | { t: 'beaten'; x: number; z: number }
@@ -114,11 +115,11 @@ export abstract class Boss {
   private minds(near: readonly Player[]) { const who = grudgesOf(this.adventure).against(this.id); return near.find(p => p === who); }
 
   // ---- What each kind has of its own ----
-  /** What wakes it for whoever carries it, and what someone hears who tries without. */
-  protected abstract readonly key: ItemId;
+  /** What wakes it for whoever carries it, if anything does, and what someone hears who tries without. */
+  protected abstract readonly key: ItemId | null;
   protected abstract lockedFor(p: Player): string;
-  /** What it drops for everyone who took part, and what that is made into. */
-  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId & RecipeId; readonly whose: 'Its' | 'Her'; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId };
+  /** What it drops for everyone who took part, and what that is made into. Without one it gives only gem fruit. */
+  protected abstract readonly gift: { readonly item: ItemId; readonly makes: ItemId & RecipeId; readonly whose: 'Its' | 'Her'; /** Also this, for everyone who has none yet. */ readonly pendant?: ItemId } | null;
   /** Picks what to do next with someone this far away: each as likely as its number. */
   protected abstract choices(away: number): Record<string, number>;
   /** One step of an attack. */
@@ -131,6 +132,10 @@ export abstract class Boss {
   protected ends() {}
   /** How long it is still there once it is beaten, when everyone gets their part, and until when nobody can walk through it. Without `gives` they get it at once. */
   protected readonly farewell: { readonly gives: number; readonly stands: number; readonly lasts: number } = { gives: 0, stands: 0, lasts: BOSS.beaten };
+  /** It has lost all its health. Whether that isn't the end yet: then it begins something of its own, and nobody has beaten it. */
+  protected revives(): boolean { return false; }
+  /** Whether nothing can hurt it right now, though it is awake. */
+  protected get untouched(): boolean { return false; }
   /** Whether its own body is out of the way, as in the middle of a charge. */
   protected get light() { return false; }
   /** A jump through the air: where from and where to, and between which two seconds of the attack. No blow reaches it up there. */
@@ -177,13 +182,13 @@ export abstract class Boss {
   protected passes(_p: Player): boolean { return false; }
   /** The places that are about to hurt, for helpers, for how many seconds they have been there, and in how many they hurt. */
   get dangers(): { mark: Mark; since: number; left: number; /** One of its swings as it runs after them. */ swing?: boolean }[] {
-    const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })), { reach, slower } = SWINGS[this.kind], left = CHASE.lands * slower - this.now;
+    const all = this.warned.map(w => ({ mark: this.placed(w), since: seconds(w.since), left: seconds(w.left) })), { slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, left = CHASE.lands * slower - this.now;
     return this.act === 'swing' && left >= 0 ? [...all, { mark: { shape: 'wedge', x: this.x, z: this.z, way: this.facing, radius: reach, arc: CHASE.arc }, since: this.now, left, swing: true }] : all;
   }
 
   protected begin(act: string) {
     // Whatever it was in the middle of when it was stunned doesn't end the stun.
-    if (this.stunned && this.now < this.lies && !this.stuns.has(act) && act !== 'beaten') return;
+    if (this.stunned && this.now < this.lies && !this.stuns.has(act) && act !== 'beaten' && this.health > 0) return;
     this.act = act; this.age = 0; this.flight = null; this.begins(act);
   }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
@@ -204,6 +209,8 @@ export abstract class Boss {
     this.warned.push({ id, mark, turns, left: steps(lands), since: 0, then, loose, others });
     if (shows) this.tell({ t: 'mark', id, mark, lands: lands / haste, turns, look });
   }
+  /** How many times as far as usual its swings reach. */
+  protected get longer(): number { return 1; }
   /** Whether it runs after people between its attacks, see CHASE. */
   protected get chases(): boolean { return this.harder && CHASE.on; }
   /** For how many more steps it runs after someone now. */
@@ -255,13 +262,14 @@ export abstract class Boss {
   protected counts(_p: Player): boolean { return true; }
   /** It is about to wake. */
   protected wakes() {}
-  private opens(p: Player) { return this.canWake(p) && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  private opens(p: Player) { return this.canWake(p) && this.key !== null && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
   /** The silk that everyone gets each time. */
   protected readonly silk: Items = BOSS_SILK;
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
-    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
-    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [TROPHIES[this.kind]]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[TROPHIES[this.kind]].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
+    if (!this.gift) return { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` };
+    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
   private reward(p: Player) {
@@ -309,7 +317,7 @@ export abstract class Boss {
       else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.lockedFor(player)); }
       return;
     }
-    if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
+    if (this.act === 'beaten' || this.act === 'rise' || this.away || this.untouched) return;
     if (!this.counts(player)) { this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown }); return; }
     this.hitBy.add(player.id); this.quiet = 0;
     const had = this.health;
@@ -319,7 +327,7 @@ export abstract class Boss {
   private get fights() { return this.act !== 'home' && this.act !== 'rise' && this.act !== 'beaten'; }
   /** Fills this part of its stagger bar, for a shield that stopped a whole blow. */
   protected shake(part: number) {
-    if (!this.fights || this.stunned) return;
+    if (!this.fights || this.stunned || this.untouched) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
     if (this.stagger >= full) this.stun();
@@ -328,16 +336,17 @@ export abstract class Boss {
   /** A blow of `by`. */
   protected suffer(by: number, damage: number, stagger: number, thrown: boolean) {
     // Its armor takes nothing off what comes without a stagger, such as a burn.
-    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor + (this.guarded ? damage * GUARD.stops : 0) : 0), full = this.bar * this.crowd, had = this.health;
+    const { stunned } = this, stopped = Math.min(damage, stunned ? BOSS.stunnedArmor : stagger ? BOSS.armor + (this.guarded ? damage * GUARD.stops : 0) : 0), full = this.bar * this.crowd;
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
-    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(had - this.health), ...(thrown && !stagger && { extra: true }) });
-    if (this.health === 0) {
+    this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), from: sourceOr(thrown && !stagger ? 'patch' : 'ability'), ...(thrown && !stagger && { extra: true }) });
+    if (this.health === 0 && this.revives()) this.stagger = 0;
+    else if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
       for (const p of this.adventure.players.values()) if (this.counts(p) && (this.hitBy.has(p.id) || far(p, this) < BOSS.shares)) { this.owed.add(p); gainXp(this.adventure, p, BOSS.xp, 'fight'); }
-      bossPage(this.adventure, this.kind, [...this.owed]);
+      if (this.kind !== 'knightshift' && this.kind !== 'snufferer') bossPage(this.adventure, this.kind, [...this.owed]);
       for (const key of this.leavers) this.adventure.remember(missedNote(this.kind, key), true);
       if (!this.farewell.gives) for (const p of this.owed) this.reward(p);
       // Saved, because the world may restart before the farewell is over.
@@ -407,7 +416,7 @@ export abstract class Boss {
     this.target = who; this.bored = 0;
     if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
     this.chasing -= this.foe?.mind?.slowed ?? 1;
-    const { reach, hurts, slower } = SWINGS[this.kind], away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
+    const { hurts, slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
     const ends = () => { this.chasing = 0; this.rest = steps(0.25); this.last = ''; this.begin('wait'); };
     if (this.act === 'swing') {
       if (now < lands - CHASE.locks) { this.face(way, 0.35); if (away > this.body + 0.75) this.go(way, chaseSpeed(away, slower)); }

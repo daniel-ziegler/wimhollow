@@ -41,16 +41,19 @@ const remembered = new WeakMap<Player, { until: number; ask: Record<string, unkn
 const LATE = 600;
 /** Further than any of them reaches, in tiles. */
 const FAR = 40;
-/** By person and item, so that changing pieces doesn't make one ready sooner. */
+/** By person and button. People may change gear in a fight, and Tobias asked that no cooldown starts over by it: whatever they put on waits for as long as what they took off would have. */
 const waits = new WeakMap<Adventure, Map<string, number>>();
 const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
+const keyOf = (adventure: Adventure, player: Player, slot: PressSlot) => `${adventure.key(player)}:${slot}`;
+/** Why Shift can't go off yet. */
+export const notYet = (energy: Energy, left: number): string => { const s = Math.max(1, Math.ceil(left / 1000)); return `${RELEASES[energy].name} is ready again in ${s} second${s === 1 ? '' : 's'}.`; };
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** Makes what someone has in a slot ready at once. */
 export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot) {
   const piece = buildOf(adventure, player).slots[slot];
   if (!piece) return;
-  waitsIn(adventure).delete(`${adventure.key(player)}:${piece.item}`);
+  waitsIn(adventure).delete(keyOf(adventure, player, slot));
   adventure.news('abilities', { slot, ready: 0, every: 0 } satisfies AbilityNews as Note, player);
 }
 
@@ -60,14 +63,11 @@ const pressed = ({ slots }: Build, press: PressSlot): SlotBuild | null => slots[
 const everyOf = (piece: SlotBuild, ability: Ability): number => (ability.slower?.(piece) ?? 1) * waitWith(rightWait(piece.item) || ability.wait, piece);
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
-  const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = `${adventure.key(player)}:${piece?.item}`, left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
+  const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = keyOf(adventure, player, slot), left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
   if (!piece || !ability?.wait || (all.get(key) ?? 0) <= adventure.now) return;
   all.set(key, adventure.now + left);
-  adventure.news('abilities', { slot, ready: left, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
+  adventure.news('abilities', { slot, ready: left, every: Math.max(left, everyOf(piece, ability)) } satisfies AbilityNews as Note, player);
 }
-
-/** Why Shift can't go off yet. */
-export const notYet = (energy: Energy, left: number): string => { const s = Math.max(1, Math.ceil(left / 1000)); return `${RELEASES[energy].name} is ready again in ${s} second${s === 1 ? '' : 's'}.`; };
 
 export const abilities: Feature = {
   gear: true,
@@ -75,8 +75,8 @@ export const abilities: Feature = {
   joined(adventure, player) {
     const build = buildOf(adventure, player);
     for (const slot of ['offhand', 'pendant'] as const) {
-      const piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], ready = piece ? (waitsIn(adventure).get(`${adventure.key(player)}:${piece.item}`) ?? 0) - adventure.now : 0;
-      if (piece && ability?.wait && ready > 0) adventure.news('abilities', { slot, ready, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
+      const piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], ready = (waitsIn(adventure).get(keyOf(adventure, player, slot)) ?? 0) - adventure.now;
+      if (piece && ability?.wait && ready > 0) adventure.news('abilities', { slot, ready, every: Math.max(ready, everyOf(piece, ability)) } satisfies AbilityNews as Note, player);
     }
   },
   left(_, player) { remembered.delete(player); },
@@ -93,7 +93,7 @@ export const abilities: Feature = {
     if (!piece) return;
     if (up === false) return;
     stopEating(adventure, player);
-    const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
+    const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = keyOf(adventure, player, press), ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;
     // Shift stops what they do. It goes on being remembered while it can't go off yet.

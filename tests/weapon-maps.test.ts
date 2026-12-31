@@ -3,9 +3,11 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
+import { gear } from '../src/rules/features/gear';
 import { readyAt } from '../src/rules/features/levels';
 import { steed } from '../src/rules/features/steed';
 import { stumpSpirit } from '../src/rules/features/stump-spirit';
+import { rose, rosesOf } from '../src/rules/features/rose';
 import { STEED_PRICE } from '../src/rules/steed';
 import { SPIRIT_AT } from '../src/rules/stump-spirit';
 import { changePuzzle } from '../src/rules/features/own-puzzles';
@@ -61,6 +63,13 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
 
   // With or without a map, at any level.
   for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
+
+  // What makes a weapon better is used up only when it does.
+  const bind = () => { rose.ask!(adventure, you, { bind: true }); return adventure.bag(you).rose_binding ?? 0; };
+  adventure.give(you, { rose_binding: 2, thorn_sword: 1, moonsliver: 1 });
+  gear.ask!(adventure, you, { wear: 'thorn_sword' }); expect(bind()).toBe(2);
+  gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
+  expect(bind()).toBe(1);
 });
 
 it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
@@ -72,7 +81,7 @@ it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobo
   }, false, true, true);
   const you = world.join('You', 0), run = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; world.step(50); adventure.step(); } };
   const gems = () => adventure.bag(you).glow_gem ?? 0, buy = () => { steed.ask!(adventure, you, { buy: true }); }, rides = (x: number, z: number) => { steed.ask!(adventure, you, { x, z, way: 0 }); };
-  adventure.joined(you); beginStage(adventure, you, 'stump-spirit', run); adventure.moveTo(you, SPIRIT_AT.x + 7.4, SPIRIT_AT.z + 5.2); run(100);
+  adventure.joined(you); beginStage(adventure, you, 'stump-spirit', run); adventure.moveTo(you, SPIRIT_AT.x + 8.6, SPIRIT_AT.z - 0.3); run(100);
   const had = gems(), begins = { x: you.x, z: you.z };
   rides(you.x + 1, you.z); buy(); run(400); expect(you.x).toBeCloseTo(begins.x); expect(gems()).toBe(had);
   stumpSpirit.ask!(adventure, you, { gives: true }); buy(); expect(gems()).toBe(had);

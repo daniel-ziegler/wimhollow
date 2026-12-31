@@ -44,6 +44,7 @@ describe('crops', () => {
     }
   });
 
+
   it('from spores grow only at night without a cover, and keep how far they are when it goes on or off', () => {
     const NIGHT = ROUND_MS / 3, { adventure, join, wait } = start(), ada = join(), { grows } = CROPS.glowcap, planter = adventure.add('planter', X + 1, Z), of = () => adventure.things.get(planter.id)!.state;
     // From the end of a night, so that the next one ends a whole round later.

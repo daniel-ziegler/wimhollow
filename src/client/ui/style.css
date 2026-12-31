@@ -11,6 +11,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; }
 /* Under the names lies a soft tone over the whole picture: warm light from the upper left, and slightly darker edges. */
 #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; background: radial-gradient(circle at 18% 8%, rgb(255 236 170 / .10), transparent 55%), radial-gradient(ellipse at center, transparent 62%, rgb(12 34 58 / .16) 115%); }
+#labels span { position: absolute; left: 0; top: 0; padding: .05rem .5rem; border-radius: 1rem; background: rgb(29 24 48 / .62); font-size: .82rem; font-weight: 600; white-space: nowrap; }
+/* A friend has little health left (view/people.ts). */
 /* A friend's health, see ally-bars.ts: round, smooth and green with a light edge, so that nobody takes it for an enemy's. */
 #labels .ally-bar { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .35s .5s; }
 #labels .ally-bar[hidden] { display: none; }
@@ -26,6 +28,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #24504f; ove
 .ally-bar.low svg { display: block; animation: ally-low 1.1s ease-in-out infinite; }
 @keyframes ally-low { 50% { transform: scale(.82); } }
 @media (prefers-reduced-motion: reduce) { .ally-bar.low svg { animation: none; } }
+#labels > .low:not(.ally-bar) { position: absolute; left: 0; top: 0; width: 1.35rem; }
+#labels > .low:not(.ally-bar) svg { display: block; width: 100%; overflow: visible; animation: low 1.1s ease-in-out infinite; }
+@keyframes low { 50% { transform: scale(.86); } }
+@media (prefers-reduced-motion: reduce) { #labels > .low:not(.ally-bar) svg { animation: none; } }
 
 #door { position: fixed; inset: 0; display: grid; place-items: center; padding: 1rem; overflow: auto; background: rgb(18 40 48 / .5); }
 #door form { width: min(21rem, 100%); display: grid; gap: .9rem; padding: 1.6rem; border-radius: 1.2rem; background: rgb(24 28 52 / .92); box-shadow: 0 1rem 3rem rgb(0 0 0 / .35); }

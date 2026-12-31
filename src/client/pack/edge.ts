@@ -20,6 +20,7 @@ import { TOKEN } from './skins';
 import { coreOf } from './stone';
 import type { FlameBox } from '../view/flame-box';
 import { clamp } from '../../rules/numbers';
+import { fades, hush, isQuiet } from '../others';
 
 type Stance = Parameters<typeof cutting>[3];
 type Moves = Elements['cuts'][number]['moves'];
@@ -232,10 +233,10 @@ const names = ['uTime', 'uLeft', 'uWide', 'uRough', 'uGrain', 'uCore', 'uSolid',
 function paints(e: Element, vertexShader: string, fragment: string, front = 0, flies = false) {
   const hot = !!WAKES[e] && !front && fragment !== TRAIL && fragment !== ONE_FLAME;
   const kind = LOOK[e].kind === 47 ? 43 : LOOK[e].kind; // A moonbeam's sword has the fireflies' edge.
-  return new THREE.ShaderMaterial({
+  return fades(new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, defines: { ELEMENT: ORDER[e], KIND: e === 'life' ? kind : 0, FRONT: front, FLIES: Number(flies) }, vertexShader, fragmentShader: HEAD + fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...(hot && HEATS),
     uniforms: { ...Object.fromEntries(names.map(n => [n, { value: 0 }])), uColors: { value: [0, 0, 0, 0].map(() => new THREE.Vector3()) }, uMap: { value: null }, uHeat: { value: null }, uBox: { value: new THREE.Vector4(-1, 1, 0, 1) }, uEnds: { value: new THREE.Vector2(0.2, 1) }, uGoes: { value: new THREE.Vector3() }, uHigh: { value: new THREE.Vector3(0, 1, 1) }, uLow: { value: new THREE.Vector3(0, 1, 1) } },
-  });
+  }), hot ? 'whole' : 'clear');
 }
 /** The sliders, and the clock. Lightning jumps a few times a second, and the rest flows. */
 function tune({ uniforms: u }: THREE.ShaderMaterial, e: Element, ms: number, left = 1) {
@@ -245,8 +246,10 @@ function tune({ uniforms: u }: THREE.ShaderMaterial, e: Element, ms: number, lef
 /** One material for each look, made when it is first needed. */
 class Paints {
   private readonly all = new Map<string, THREE.ShaderMaterial>();
+  /** Whose they are is known now, and not any more when one is first needed. */
+  private readonly quiet = isQuiet();
   constructor(private readonly vertex: string, private readonly fragment: string, private readonly front = 0) {}
-  of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); return m; }
+  of(e: Element) { const key = `${e} ${e === 'life' ? LOOK[e].kind : 0}`; let m = this.all.get(key); if (!m) { const was = isQuiet(); hush(this.quiet); this.all.set(key, m = aside(() => paints(e, this.vertex, this.fragment, this.front))); hush(was); } return m; }
 }
 
 /** The one fire of all weapons. Call `frame` in each picture, after the weapons. */

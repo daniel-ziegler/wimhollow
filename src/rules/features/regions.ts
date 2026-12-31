@@ -10,6 +10,7 @@ import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
+import { spotOf, standsOf, VILLAGE, VILLAGES, type Village } from './villages';
 
 /** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
 type Mark = readonly [look: LandmarkLook, out: number, way: number, turn?: number];
@@ -34,10 +35,24 @@ const CHESTS: { readonly [region: string]: { readonly x: number; readonly z: num
 export const CHEST = { guards: 11, shares: 14, back: 10 * 60_000 } as const;
 
 /** Whether this enemy keeps a camp's chest shut. The browser asks too, for the lock over it. */
-export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }) => imp.state !== 'dead' && far(imp, chest) < CHEST.guards;
+export const guardsIt = (imp: { kind: string; state: string; x: number; z: number }, chest: { x: number; z: number }, /** For a chest with others close by that don't mind it. */ within: number = CHEST.guards) => imp.state !== 'dead' && far(imp, chest) < within;
 
 const areasOf = (adventure: Adventure): readonly Region[] => (adventure.gear ? adventure.land.map.places?.regions ?? [] : []);
 
+function build(adventure: Adventure, region: Region, village: Village) {
+  const { land } = adventure, chest = spotOf(region, village.chest), { x, z } = land.nearestFree(chest.x, chest.z), stood: { x: number; z: number; r: number }[] = [{ x, z, r: 1.2 }];
+  adventure.clearGround(x, z);
+  adventure.add('camp_chest', x, z, { region: region.id });
+  // Where they live and fight nothing tall grows.
+  for (const home of village.homes) { const at = spotOf(region, home); for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (dx * dx + dz * dz < 7) adventure.clearGround(at.x + dx, at.z + dz); }
+  for (const { look, at, turn } of standsOf(village)) {
+    const spot = spotOf(region, at), x = Math.round(spot.x * 100) / 100, z = Math.round(spot.z * 100) / 100, r = LANDMARK_RADIUS[look];
+    // Nothing solid in a tree or in water, on the path, or against the chest.
+    if (r && (!land.isFree(x, z, r * 0.8) || (land.map.wild?.path(x, z) ?? 9) < r + 0.7 || stood.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r))) continue;
+    for (const [dx, dz] of r > 0.6 ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const : [[0, 0]] as const) adventure.clearGround(x + dx, z + dz);
+    adventure.add('landmark', x, z, { look, turn });
+  }
+}
 function furnish(adventure: Adventure, region: Region) {
   const { land } = adventure, { scenery } = land.map, near = scenery.filter(s => far(s, region) < region.radius + 9), stood: { x: number; z: number; r: number }[] = [];
   const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !land.inMarket(x, z) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
@@ -69,7 +84,9 @@ function sign(adventure: Adventure) {
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
-/** Who opens a chest first in a world that is only for trying (chest-try.ts). It returns false for one that it leaves to this file. */
+/** Who opens the chests of the camps with land of their own (isles/). */
+export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
+/** Who opens a chest first in a world that is only for trying (builds.ts, chest-try.ts). It returns false for one that it leaves to this file. */
 export const TRIED = new WeakMap<Adventure, (player: Player, chest: Thing) => boolean>();
 
 export const regions: Feature = {
@@ -78,10 +95,9 @@ export const regions: Feature = {
     for (const region of areasOf(adventure)) {
       const isMoved = region.id === 'spin' && adventure.land.map.divided, note = `regions:${region.id}${isMoved ? ':south' : ''}`;
       if (adventure.recall(note)) continue;
-      // In a world from before the Whirls went south, what stood in their area goes with them.
-      if (isMoved) for (const mark of [...adventure.thingsOf('landmark')]) if ((mark.state.look === 'whorl' || mark.state.look === 'pinwheel') && far(mark, region) > region.radius) adventure.remove(mark);
-      furnish(adventure, region);
-      adventure.remember(note, true);
+      const village = VILLAGES[region.id];
+      if (village) build(adventure, region, village); else furnish(adventure, region);
+      adventure.remember(note, village ? VILLAGE : true);
     }
   },
   joined(adventure, player) {
@@ -94,6 +110,7 @@ export const regions: Feature = {
   },
   use: {
     camp_chest(adventure, player, chest) {
+      if (chest.state.region === 'isle') { OPENERS.get(adventure)?.(player, chest); return; }
       if (TRIED.get(adventure)?.(player, chest)) return;
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;

@@ -2,19 +2,20 @@
 // computer players walk from home to home of it, always to the one that gives the most for the time, and wait where nothing has come back yet.
 // Nobody goes into a fight with less health than it usually takes: they rest first, as fast as HERO in combat.ts heals who is out of a fight. They have no food and heal in no other way.
 // The fights are real ones on open grass (camp-fight.ts) and the ways are straight lines and a bit, so compare the numbers with each other and not with people.
-// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds.
+// "npm run balance:farm -- whirl,hive" does only those. SEEDS=3 looks at three worlds. SCARY=1 measures it with the Elites of kinds/dread.ts.
+import { useDread } from '../../src/rules/features/kinds/dread';
+import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
 import { densOf, HERO } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import { nextNight, ROUND_MS } from '../../src/rules/daytime';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
-import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
-import { STRONGHOLD } from '../../src/rules/features/hunts';
+import { prizeOf, STRONGHOLD } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
-import { dangerOf } from '../../src/rules/features/tier-spread';
 import { silkOf } from '../../src/rules/features/silk';
+import { dangerOf, ranksFor } from '../../src/rules/features/tier-spread';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { World } from '../../src/rules/world';
 import { fight, GEAR, mean, quiet, random } from './camp-fight';
@@ -40,6 +41,7 @@ function lasts(foes: readonly Foe[], people: number) {
 const restFor = (part: number) => (part <= 0 ? 0 : HERO.rest / 1000 + part / HERO.heals * HERO.heal / 1000);
 
 type Row = { perMinute: number; /** For each person, counted in Pale silk. */ silk: number; rare: number; /** Beaten a day. */ strongs: number; hurt: number; round: number; at: Den; homes: number };
+useDread(process.env.SCARY === '1');
 for (let seed = 1; seed <= SEEDS; seed++) {
   let now = 1e12;
   const luck = random(seed * 7001 + 3), adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => now, random: luck, ...quiet() } as never, true, true);
@@ -67,7 +69,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       if (!best || most <= 0) break;
       const { seconds, hurt: lost } = lasts(best.foes, people), counts = when > FROM * 60;
       health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - lost); t = when + seconds + PAUSE; at = best.den;
-      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : STRONGHOLD.prize.length); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
+      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : prizeOf(dens.strong(best.den)!).reduce((n, item) => n + (item === 'violet_silk' ? 1 : 1 / 4), 0)); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
       best.last = t; best.due = process.env.OLD ? t + (dens.strong(best.den) ? 360 : best.den.hunt ? 60 : 180) : dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000; best.foes = fill(best.den);
     }
     const minutes = MINUTES - FROM, rare = rares;

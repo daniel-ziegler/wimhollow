@@ -19,6 +19,7 @@ import { throwOff } from './hit-marks';
 import { MATERIAL_IDS, MATERIALS, type Shred } from '../../makings/matter';
 import { mixOf, type Breaking, type Mix } from '../../makings/mix';
 import { acrossOf, BLUNT, CUT, LIGHT, STAB, wayOf, type Way } from '../../makings/ways';
+import { share } from '../../others';
 
 export type HitLook = 'star' | 'splinters' | 'edge' | 'splash';
 /** size: how big it is, in tiles from its middle. last: milliseconds. pieces: how many fly off, before heavy blows and crowds change that. fast: how fast they are. power: how much the element does to the material. finish: how much bigger the last blow of a combo is. heavy: how much of a heavy blow's weight shows. squeeze: how far the enemy is pressed together along the blow. crowd: how much less there is for each one more that the same swing hits. */
@@ -46,6 +47,8 @@ export const hitKnobs = (look: HitLook = hitLook.now): readonly Omit<Knob, 'item
   return { part: `Hit effect: ${HIT_NAMES[look]}`, key, name, min, max, step, was: OWN[look][key], get: () => HIT_LOOKS[look][key], set: value => { HIT_LOOKS[look][key] = value; } };
 });
 
+/** How large the hits of other people are next to your own. */
+const OTHERS = 0.65;
 /** The shapes that the shader knows. */
 const NEEDLE = 0, SPINE = 1, FLUFF = 2, DOT = 3, ARC = 4, EDGE = 5, SPLASH = 6, DENT = 7, LEAF = 8, WINK = 9, CHIP = 10, SHARD = 11;
 const SHREDS: Record<Shred, number> = { needle: NEEDLE, spine: SPINE, fluff: FLUFF, dot: DOT, chip: CHIP, shard: SHARD, petal: LEAF };
@@ -54,7 +57,7 @@ const VERTEX = `in vec3 aAt, aX, aY; in vec4 aHow, aMore; out vec2 vP; flat out 
 void main() { vec2 at = position.xy*${SPARE}; vHalf = vec2(length(aX), length(aY)); vP = at*vHalf; vHow = aHow; vMore = aMore;
   // Drawn a little closer than it is, so that whoever was hit doesn't hide it. Trees and people in front still do.
   vec4 v = viewMatrix*vec4(aAt + aX*at.x + aY*at.y, 1.); v.z += .62; gl_Position = projectionMatrix*v; }`;
-// p is in tiles, and x goes along the way of the piece or the weapon. vHow: shape, how much of its time is over, a number of its own, how it hits. vMore: material, element (-1 for none), how strong that is, whether it burns away.
+// p is in tiles, and x goes along the way of the piece or the weapon. vHow: shape, how much of its time is over, a number of its own, how it hits. vMore: material, element (-1 for none), how strong that is, whether it burns away, and behind the point how much fainter it is.
 // D says how far inside a point is, L how bright the material is there from 0 to 1, and K how hot.
 const FRAGMENT = `precision highp float; in vec2 vP; flat in vec2 vHalf; flat in vec4 vHow, vMore; out vec4 o; uniform float uTime; uniform vec3 uMatter[${MATERIAL_IDS.length * 4}], uPower[${ALL.length * 4}]; uniform float uRough[${MATERIAL_IDS.length}]; ${NOISE} ${ROOM}
 float out3(float t) { t = 1. - clamp(t, 0., 1.); return 1. - t*t*t; }
@@ -142,13 +145,13 @@ void main() {
       float t = q*1.1 + (L - .5)*.6 + (n - .5)*.35; if (t*power > .25) c = t > .95 ? uPower[b + 3] : t > .6 ? uPower[b + 2] : uPower[b + 1];
     }
   }
-  a = smoothstep(0., w, D)*room(u/${SPARE}); o = vec4(screen(c), a);
+  a = smoothstep(0., w, D)*room(u/${SPARE}); o = vec4(screen(c), a*(1. - fract(vMore.w)*2.5));
 }`;
 
 /** A piece on its way, or one of the large shapes, which stay with the enemy (`on`). x and y: its two half sides, in tiles in the world. */
-interface Piece { shape: number; way: Way; at: THREE.Vector3; goes: THREE.Vector3; falls: number; drag: number; age: number; life: number; long: number; wide: number; seed: number; matter: number; power: number; much: number; burns: boolean; /** Not yet, for so many seconds. */ wait: number; /** Leaves embers behind. */ embers: number; floats: number; on: { id: number; off: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null; /** Lightning jumps from here to this one. */ to: Piece | null }
+interface Piece { shape: number; way: Way; at: THREE.Vector3; goes: THREE.Vector3; falls: number; drag: number; age: number; life: number; long: number; wide: number; seed: number; matter: number; power: number; much: number; burns: boolean; /** 1, or less for what others do. */ clear: number; /** Not yet, for so many seconds. */ wait: number; /** Leaves embers behind. */ embers: number; floats: number; on: { id: number; off: THREE.Vector3; x: THREE.Vector3; y: THREE.Vector3 } | null; /** Lightning jumps from here to this one. */ to: Piece | null }
 const EYE = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), x = new THREE.Vector3(), y = new THREE.Vector3(), at = new THREE.Vector3();
-export interface Blow { id: number; by: number; x: number; z: number; dir: number; weapon: WeaponName; move: number; across: ReturnType<typeof acrossOf>; /** 1 for most, up to about 2. */ hard: number; element: Element | undefined; /** The enemy's own size, as in FIGURES. */ wide: number; tall: number; /** How many the same swing hit. */ among: number; /** How high it was hit, if not in the middle. */ y?: number; /** From where it was struck, if that is known. */ from?: { x: number; z: number } | undefined }
+export interface Blow { id: number; by: number; x: number; z: number; dir: number; weapon: WeaponName; move: number; across: ReturnType<typeof acrossOf>; /** 1 for most, up to about 2. */ hard: number; element: Element | undefined; /** The enemy's own size, as in FIGURES. */ wide: number; tall: number; /** How many the same swing hit. */ among: number; /** Somebody else's: smaller, so that your own stand out in a group. */ quiet?: boolean; /** How high it was hit, if not in the middle. */ y?: number; /** From where it was struck, if that is known. */ from?: { x: number; z: number } | undefined }
 
 /** Which way each weapon in a hand really goes, from the last few pictures. */
 class Ways {
@@ -199,14 +202,14 @@ export class HitMarks {
   show(b: Blow, facing: THREE.Quaternion) {
     const look = hitLook.now; if (look === 'star') return;
     const l = HIT_LOOKS[look], way = wayOf(b.weapon, b.across), mixed = mixOf(b.weapon, b.element, null), made = mixed.making.material, power = mixed.element, last = b.move === WEAPONS[b.weapon].moves.length - 1 && moveIn(b.weapon, b.move).stagger >= 9;
-    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
+    const less = 1 + l.crowd * (b.among - 1), weight = (1 + (b.hard - 1) * l.heavy) * (last ? l.finish : 1) * (b.quiet ? OTHERS : 1), size = l.size * weight * (way === LIGHT ? 0.8 : 1) * (mixed.item.sorts.every(s => s.shape === 'dot') ? 0.6 : 1) / Math.sqrt(less);
     EYE.set(0, 0, 1).applyQuaternion(facing); this.paint();
     const through = this.through(b, way), matter = MATERIAL_IDS.indexOf(made), high = b.y ?? Math.min(1.15, Math.max(0.45, b.tall * 0.48));
     // Where the weapon met the body: on its near side, or for a blow from above on top.
     const off = b.wide * (way === LIGHT ? 0.2 : way === STAB ? 0.3 : 0.55), top = b.across === null ? Math.min(0.25, b.tall * 0.15) : 0;
     const spot = new THREE.Vector3(b.x - Math.sin(b.dir) * off, high + top, b.z - Math.cos(b.dir) * off);
     const add = (p: Partial<Piece> & Pick<Piece, 'shape' | 'life' | 'long' | 'wide'>): Piece => {
-      const piece: Piece = { way, at: spot.clone(), goes: new THREE.Vector3(), falls: 0, drag: 0, age: 0, seed: Math.random(), matter, power: power ? ALL.indexOf(power) : -1, much: power ? l.power : 0, burns: MATERIALS[made].burns > 0.5, wait: 0, embers: 0, floats: 0, on: null, to: null, ...p };
+      const piece: Piece = { way, at: spot.clone(), goes: new THREE.Vector3(), falls: 0, drag: 0, age: 0, seed: Math.random(), matter, power: power ? ALL.indexOf(power) : -1, much: power ? l.power : 0, burns: MATERIALS[made].burns > 0.5, clear: share(), wait: 0, embers: 0, floats: 0, on: null, to: null, ...p };
       if (this.pieces.length >= MOST - 40) this.pieces.shift();
       this.pieces.push(piece); return piece;
     };
@@ -269,7 +272,7 @@ export class HitMarks {
       if (p.embers && Math.random() < p.embers * seconds * 7 && pieces.length < MOST - 40) pieces.push({ ...p, shape: DOT, at: p.at.clone(), goes: new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.9 + Math.random() * 0.8, (Math.random() - 0.5) * 0.7), falls: -1, drag: 1.5, age: 0, life: 0.25 + Math.random() * 0.35 * (1 + q), long: 0.018 + Math.random() * 0.02, wide: 0, embers: 0, burns: false, to: null, seed: Math.random() });
     }
     const [aAt, aX, aY, aHow, aMore] = this.parts.map(p => p.list) as [THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute, THREE.InstancedBufferAttribute]; let n = 0;
-    const put = (p: Piece, shape = p.shape) => { if (n >= MOST) return; aAt.setXYZ(n, at.x, at.y, at.z); aX.setXYZ(n, x.x, x.y, x.z); aY.setXYZ(n, y.x, y.y, y.z); aHow.setXYZW(n, shape, clamp(p.age / p.life), p.seed, p.way); aMore.setXYZW(n, p.matter, p.power, p.much, Number(p.burns)); n++; };
+    const put = (p: Piece, shape = p.shape) => { if (n >= MOST) return; aAt.setXYZ(n, at.x, at.y, at.z); aX.setXYZ(n, x.x, x.y, x.z); aY.setXYZ(n, y.x, y.y, y.z); aHow.setXYZW(n, shape, clamp(p.age / p.life), p.seed, p.way); aMore.setXYZW(n, p.matter, p.power, p.much, Number(p.burns) + 0.4 * (1 - p.clear)); n++; };
     for (const p of pieces) {
       if (p.wait > 0) continue;
       if (p.on) { const foe = where(p.on.id); if (foe) p.at.set(foe.x + p.on.off.x, p.on.off.y, foe.z + p.on.off.z); at.copy(p.at); x.copy(p.on.x); y.copy(p.on.y); put(p); continue; }

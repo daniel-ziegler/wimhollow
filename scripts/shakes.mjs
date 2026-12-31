@@ -74,7 +74,7 @@ function note(weapon, act, seen) {
   if (near[nearest] < 0) hits.push({ weapon, act, much: -near[nearest], ms: Math.round(time[nearest]), long: Math.round(seen.reduce((sum, s, i) => sum + (near[i] < 0 ? s.seconds * 1000 : 0), 0)) });
   const off = seen.map(s => s.at.robe?.[0] ?? Infinity), closest = off.reduce((least, v, i) => (v < off[least] ? i : least), 0);
   if (off[closest] < -DEEP) coats.push({ weapon, act, much: -off[closest], ms: Math.round(time[closest]), long: Math.round(seen.reduce((sum, s, i) => sum + (off[i] < -DEEP ? s.seconds * 1000 : 0), 0)) });
-  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest' && part !== 'face' && part !== 'robe')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
+  for (const part of Object.keys(seen[0]?.at ?? {}).filter(part => part !== 'lowest' && part !== 'face' && part !== 'robe' && part !== 'through' && part !== 'reach')) for (const s of sudden(part, seen.map(s => s.at[part] ?? seen[0].at[part]))) all.push({ weapon, act, part, kind: s.kind, much: s.much, ms: Math.round(time[s.at]) });
 }
 async function play(weapon) {
   const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`), { page, tick } = it;

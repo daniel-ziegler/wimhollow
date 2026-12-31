@@ -13,6 +13,7 @@ import { fedOf } from './fed';
 import { lureOf } from './lure';
 import { grudgesOf } from './grudges';
 import { QUICK, type Hit } from './kinds/kind';
+import { pushLeft, pushedBy, type Push } from './kinds/shared-push';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
@@ -102,14 +103,18 @@ export interface Imp {
   held?: number | undefined;
   /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
   thrown?: Thrown;
+  /** Who pushed it lately, and how far, see kinds/shared-push.ts. */
+  pushes?: Push[];
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
+  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
+  climbs?: boolean;
+  /** It fell before and got up again, so it gives nothing any more. Otherwise a bed that grows back would be the best place to gather. */
+  regrown?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
   via: { x: number; z: number; until: number } | null;
-  /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
-  climbs?: boolean;
   stroll: { x: number; z: number; until: number };
   readonly orders: ImpOrders | null;
   /** Which parts it is made of, for a kind that has some. */
@@ -141,6 +146,8 @@ export interface Imp {
  * One that was sent somewhere, as in a raid, has no leash.
  */
 export const LEASH = { more: 6, close: 3, minds: 3200, lingers: 16, heals: 200, part: 0.05, there: 2.5 } as const;
+/** Thistle imps this near one that somebody harms, in tiles, go for that person at once. */
+export const HELPS = 10;
 /** So long after a hit that an enemy felt without seeing whose it was, what that hit set off, such as a burn, doesn't give anybody away. */
 export const GRAZED = 1200;
 /** How much of the Hollow is around a spot, from 0 in the forest to 1: people have left it below `people`, and a kind that `staysInHollow` keeps to where there is more than `enemy`. */
@@ -187,8 +194,10 @@ const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
 /** For a blow that drags an enemy somewhere (`drag`): what it is pushed to go one tile, before its slide is over, and how long one that is thrown instead is on its way, in milliseconds. */
 export const DRAG = { tile: 8, ms: 380 };
+/** What an enemy is pushed to go one tile until its slide is over. */
+const TILE_PUSH = 6.5;
 /** How much of its speed an enemy that was hit keeps after a step. long: how long it slides, 1 as in the game. */
-const slides = (long: number) => Math.exp(-6.5 * STEP / Math.max(0.05, long));
+const slides = (long: number) => Math.exp(-TILE_PUSH * STEP / Math.max(0.05, long));
 export const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 
 /** The imps of one running world. */
@@ -314,6 +323,14 @@ export class Imps {
     return true;
   }
 
+  /** Thistle imps stand by each other: the others near one that this person just harmed. Those who are after them already stay on them, like the one that was hit. Returns those who still have to be roused. */
+  friendsOf(imp: Imp, player: Player): Imp[] {
+    if (imp.kind !== 'imp') return [];
+    const near = [...this.all.values()].filter(o => o !== imp && o.kind === 'imp' && !o.orders && o.state !== 'dead' && far(o, imp) <= HELPS);
+    for (const o of near) if (o.target === player.id) o.provoked = this.adventure.now;
+    return near.filter(o => o.target === null);
+  }
+
   /** Someone hit it. `angle` is the way it is pushed. */
   strike(imp: Imp, angle: number, hit: { damage: number; push: number; still?: boolean; drag?: boolean; soft?: boolean; light?: 'light' | 'last' }, far = false, /** Who, where they saw it, and at which moment. */ saw: { by: number; x?: number; z?: number; when?: number } = { by: 0 }): number {
     const own = kindOf(imp), blow = { ...hit, far }, comes = own.takes?.(imp, angle, blow) ?? hit.damage, toughness = toughOf(imp, this.adventure.now), took = comes > 0 && toughness < 1 ? Math.max(1, Math.round(comes * toughness)) : comes;
@@ -326,19 +343,22 @@ export class Imps {
     if (drag && imp.state === 'stunned') { imp.vx = Math.sin(angle) * hit.push * 1.5; imp.vz = Math.cos(angle) * hit.push * 1.5; }
     if (!dead && imp.state === 'stunned') return took;
     if (own.thrown) {
-      const { now, land } = this.adventure, goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown(hit), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
+      // What is left of a heavy blow by then may only be a light one.
+      const { now, land } = this.adventure, left = drag ? 1 : pushLeft(imp.pushes, saw.by, now), goes = drag ? (hit.push > 0 ? { tiles: hit.push / DRAG.tile, ms: DRAG.ms, flies: false } : null) : own.thrown({ ...hit, push: hit.push * left }), when = saw.when ?? now - SEEN_LATE, from = saw.x === undefined || saw.z === undefined ? Imps.at(imp, when) : { x: saw.x, z: saw.z };
       if (goes) {
-        const { x, z, short } = endOf(land, from, angle, goes.tiles);
-        imp.thrown = { ...goes, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
+        const tiles = goes.tiles * left, { x, z, short } = endOf(land, from, angle, tiles);
+        if (!drag) imp.pushes = pushedBy(imp.pushes, saw.by, tiles, now);
+        imp.thrown = { ...goes, tiles, from, to: { x, z }, at: now, by: saw.by, saw: when, short, met: new Set() };
       }
-      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, drag ? { ...blow, push: 0 } : blow, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
+      const next = dead ? 'dead' : goes ? own.struck?.(imp, angle, imp.state, { ...blow, push: drag ? 0 : blow.push * left }, this.adventure.gear, fullHealth(own, imp, this.adventure.gear)) ?? 'hurt' : imp.state === 'idle' ? 'chase' : true;
       if (next !== true) { imp.barrier = null; this.set(imp, next); }
       return took;
     }
     if (hit.light && !dead) { this.brush(imp, angle, { ...blow, far: false }, hit.light, maddened); return took; }
     const tough = !dead && (own.steady?.(imp) || !drag && imp.mad && imp.state !== 'tired');
     const push = hit.still ? 0 : dead ? own.killPush : drag ? hit.push : tough ? 1 : maddened ? Math.max(hit.push, own.madPush) : hit.push;
-    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed);
+    const reacts = reactsOf(imp.kind), { pushed = 1, slips = 0 } = own.power ?? {}, shared = dead || drag ? 1 : pushLeft(imp.pushes, saw.by, this.adventure.now), goes = push * (dead ? reacts.flies : drag ? 1 : reacts.push * pushed * shared);
+    if (goes > 0 && !dead && !drag) imp.pushes = pushedBy(imp.pushes, saw.by, goes / TILE_PUSH, this.adventure.now);
     // A nimble one goes off to one side.
     const off = dead || drag ? angle : angle + (slips && imp.row % 2 ? slips : -slips);
     imp.vx = Math.sin(off) * goes; imp.vz = Math.cos(off) * goes;
