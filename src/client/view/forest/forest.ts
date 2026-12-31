@@ -720,7 +720,7 @@ export class ForestView implements LandView {
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : GROW_MS.walking);
+    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : Math.max(GROW_MS.walking, Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
     for (const { cx, cz, far, chunk } of missing) {
       const now = far <= 0 || (far <= EDGE && chunk !== undefined);
       if (!now && performance.now() >= grown) break;

@@ -24,13 +24,14 @@ import { logLantern, stoneWall } from './yard';
 import { nightglassHalberd } from './gear/halberd';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { nightglassDaggers } from './gear/daggers';
+import { moonwoodLantern } from './gear/lantern';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
 import { greatsword } from './thorn-sword';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
-  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
+  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodLantern, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_shield: silverShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,

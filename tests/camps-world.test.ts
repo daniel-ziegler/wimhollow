@@ -154,7 +154,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
   };
   openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
-  for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 1]] as const) {
+  for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 0]] as const) {
     const site = CAMP_SITES.find(s => s.id === id)!, into = () => { const from = onSite(site, [0, 11]), to = onSite(site, [0, 26]); return wayTo(adventure.land, adventure.land.nearestFree(from.x, from.z), to, 2) !== null; };
     for (const p of here) go(adventure, p, id, GROUNDS[id].begins); w.run(300);
     expect(into(), `${id}: gate`).toBe(false);
@@ -164,7 +164,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
-  expect(here.map(p => (['nightglass_halberd', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, false], [true, false]]);
+  expect(here.map(p => (['nightglass_halberd', 'moonwood_lantern', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true, false], [true, true, false]]);
   for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
   beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);

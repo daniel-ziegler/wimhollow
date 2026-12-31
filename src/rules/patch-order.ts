@@ -34,6 +34,8 @@ export const patchesOf = (id: StepId): readonly ItemId[] => { const step: PatchS
 
 /** The strongest patches wait for these levels, even where their step is open: whatever takes Golden silk comes from level 8 on, so that levels 7 to 9 still bring something big. The weaker ones of their steps come before, to learn the idea with. */
 export const FROM_LEVEL: { readonly [P in ItemId]?: number } = {
+  // The Grumpy Stone alone opens the prices at level 3, which had no patch of its own. The others stay at level 4.
+  quick_feather: 4, bramble_thorn: 4, red_kerchief: 4,
   storm_kite: 6, hot_coal: 6, black_cat: 6, star_lantern: 6, wind_chime: 7,
   hand_mirror: 7, twin_cherry: 7, bird_bath: 7, beehive: 7, wind_patch: 7, honey_drop: 7, night_owl: 7, clothesline: 7, forked_twig: 7, simmering_pot: 7, daisy_chain: 7,
   queen_bee: 8, fairy_ring: 8, magpie_nest: 8, rainbow_ribbon: 8, acorn_cup: 8, tinderbox: 8,
