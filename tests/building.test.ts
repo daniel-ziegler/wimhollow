@@ -1,4 +1,5 @@
 // The builder's wand: walls, floors and doors.
+import { BUILD_REACH } from '../src/rules/config';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
@@ -73,7 +74,7 @@ describe('the wand', () => {
   it('needs the wand, a branch, room and to be close, and takes nothing when it says no', () => {
     const ada = join('Ada', 1), ben = join('Ben', 1, false), [spot, other] = freeTiles(ada);
     ben.ask({ build: 'wall', ...spot!.near });
-    ada.ask({ build: 'wall', x: ada.me.x + 9, z: ada.me.z });
+    ada.ask({ build: 'wall', x: ada.me.x + BUILD_REACH + 4, z: ada.me.z });
     for (const bad of [{ build: 'chest' }, { build: 'wall', x: null }, { build: 'wall', x: '1' }, { take: 1.5 }, { take: 'x' }, {}, { build: 'wall', x: 1e300 }]) ada.ask({ ...spot!.near, ...bad });
     expect(ben.built()).toEqual([]);
     expect(ada.bag()).toEqual({ builders_wand: 1, branch: 1 });
