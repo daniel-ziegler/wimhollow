@@ -25,7 +25,7 @@ import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffb
 import { QUICK } from '../../rules/features/kinds/kind';
 import { againOf, stillOf, cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
-import { leapOf as whirlsOf, LURK } from '../../rules/features/kinds/thistlurk';
+import { leapOf as whirlsOf, LURK, opensFor } from '../../rules/features/kinds/thistlurk';
 import { SLAM, slamOf } from '../../rules/features/kinds/totter';
 import { huntNow } from '../../rules/features/kinds/woolgather';
 import { touchOf } from '../../rules/features/kinds/whirl';
@@ -77,7 +77,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
     case 'cub': { const { far, arc } = pawOf(size * reach, form); return state === 'peek' ? wedge(far, arc, after(warnOf(form)) + CHASE.lands) : state === 'slash' ? wedge(far, arc, imp.since + CHASE.lands) : null; }
     // Whoever hits it as it comes throws it back, so only its own way is dangerous.
     case 'whirl': return lane((state === 'rush' ? 2 : 3.2) * touchOf(form) / touchOf(0), 0.85 * size * touchOf(form) / touchOf(0), state === 'wind' ? after(kind.wind) + 250 : now + 150);
-    case 'thistlurk': return lane(whirlsOf(imp, reach) + 0.4, LURK.wide * size, state === 'peek' ? after(LURK.wind) : now, LURK.damage);
+    case 'thistlurk': return lane(whirlsOf(imp, reach) + 0.4, LURK.wide * size, state === 'peek' ? after(opensFor()) : now, LURK.damage);
     case 'totter': {
       const s = slamOf(form, true, size * reach, { slams: memory.slams ?? 0, rank: imp.rank }), falls = s.fall + SLAM.mercy, lands = state === 'wind' ? Math.max(now + falls, after(s.wind) + falls) : state === 'bounce' ? Math.max(now + falls, after(s.bounce) + falls) : imp.since + falls;
       return s.sweeps ? spot(at, s.long, lands, s.damage) : lane(s.long, s.wide, lands, s.damage);

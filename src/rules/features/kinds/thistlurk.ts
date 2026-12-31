@@ -7,6 +7,7 @@ import { prowlers } from './cub';
 import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind } from './kind';
 import { moreOf } from './more';
+import { LONGER, longer } from './tells';
 import { TURNING } from './turning';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. */
@@ -23,6 +24,8 @@ export const LURK = {
    * first: it whirls at least once before each time it closes up, so that three or four people don't beat it in its bud before it ever did anything. 0: it doesn't. */
   hits: 3, hides: 1300, again: 5000, shell: 0.3, first: 1,
 };
+/** The same with swings that announce themselves (tells.ts). */
+export const opensFor = () => LURK.wind + longer(LONGER.thistlurk.wind), stillFor = () => LURK.lock + longer(LONGER.thistlurk.lock), restsFor = () => LURK.rest - longer(LONGER.thistlurk.wind);
 /** What `form` says. */
 export const SHUT = 1, /** An Elite is on its way back along the way that it came (dread.ts). */ BACK = 2;
 /** How far it whirls. */
@@ -30,7 +33,7 @@ export const leapOf = (imp: Parameters<typeof isScary>[0], reach: number) => LUR
 
 export const THISTLURK: Kind = {
   one: 'Thistlurk', many: 'Thistlurks', some: 'A Thistlurk',
-  get hp() { return LURK.hp; }, get damage() { return LURK.damage; }, get speed() { return LURK.speed; }, get tired() { return LURK.rest; },
+  get hp() { return LURK.hp; }, get damage() { return LURK.damage; }, get speed() { return LURK.speed; }, get tired() { return restsFor(); },
   radius: 0.32, target: 0.6, stroll: 1.3, sight: 0, lose: 11.5, roam: 18, sprout: 600,
   // What it does to walls and plants in a raid. For people it has the whirl.
   range: 2.5, wind: 450, lock: 150, pounce: 250, leap: 2, bite: 0.55,
@@ -71,9 +74,9 @@ export const THISTLURK: Kind = {
       case 'dizzy': slow(12); if (t >= LURK.dazed) set('chase'); return true;
       case 'peek':
         slow(13);
-        if (who && t < LURK.wind - LURK.lock) imp.dir = to(who);
+        if (who && t < opensFor() - stillFor()) imp.dir = to(who);
         imp.facing = imp.dir;
-        if (t >= LURK.wind) { imp.bitten = false; memory.whirled = 1; memory.goes = (memory.goes ?? 0) + 1; set('slash'); }
+        if (t >= opensFor()) { imp.bitten = false; memory.whirled = 1; memory.goes = (memory.goes ?? 0) + 1; set('slash'); }
         return true;
       case 'slash': {
         if (t >= LURK.whirl && imp.form !== BACK && isScary(imp)) { imp.dir += Math.PI; imp.facing = imp.dir; imp.form = BACK; set('slash'); return true; }
