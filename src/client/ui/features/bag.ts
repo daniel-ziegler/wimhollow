@@ -1,4 +1,5 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window or an open storage chest beside it, and the list of what you still gather for the recipes you chose.
+import { switchOff } from '../over-windows';
 import { isFor, KEY } from '../../keys';
 import { OURS, TEST } from '../../address';
 import { hasCook } from '../../../rules/cook';
@@ -953,7 +954,7 @@ export const bag: StartScreen = app => {
     if (open) { itemsPane.place(); boardPane.place(); chestPane.place(); }
     if (!open && showsBoard) anyBoard()?.show(showsBoard = false);
     // Nothing behind the bag can be reached with the Tab key.
-    for (const other of hud.children) if (other !== pack && other !== split && other !== ghost && other !== leaves.front && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = open && !(windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) && !(other === hotbar && belowChest());
+    switchOff(hud, open, other => [pack, split, ghost, leaves.front].includes(other as HTMLElement) || (windowed() && [hotbar, worn, satchel, ways].includes(other as HTMLElement)) || (other === hotbar && belowChest()));
     draw();
     arriving = false;
     if (open) for (const pocket of pack.querySelectorAll('.pocket.new')) { const { left, top, width, height } = pocket.getBoundingClientRect(); leaves.burst(left + width / 2, top + height / 2, { count: 26, speed: 900, unit: width / 300, from: 110, seconds: 1.7 }); }
@@ -1420,8 +1421,8 @@ export const bag: StartScreen = app => {
   }, true);
   // While the bag is open, the keys for walking and fighting must not reach the world behind it.
   addEventListener('keydown', e => {
-    if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Enter' || e.code === 'Escape' && !boardPage()?.clears()) e.target.blur(); return; }
-    if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && (page === 'recipes' ? seek : page === 'cooking' ? seekDish : search)) { if (page === 'recipes') seek = ''; else if (page === 'cooking') seekDish = ''; else search = ''; draw(); } else { if (e.code === 'Enter' && page === 'recipes' && seek.trim()) main.querySelector<HTMLElement>('.recipes [data-recipe]')?.click(); e.target.blur(); } } return; }
+    if (open && e.target instanceof HTMLInputElement && e.target.closest('.patchwork .finds')) { e.stopImmediatePropagation(); if (e.code === 'Escape') boardPage()?.clears(); if (e.code === 'Enter' || e.code === 'Escape') e.target.blur(); return; }
+    if (open && e.target instanceof HTMLInputElement && main.contains(e.target)) { e.stopImmediatePropagation(); if (e.code === 'Escape' || e.code === 'Enter') { if (e.code === 'Escape' && (page === 'recipes' ? seek : page === 'cooking' ? seekDish : search)) { if (page === 'recipes') seek = ''; else if (page === 'cooking') seekDish = ''; else search = ''; draw(); if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); } else { if (e.code === 'Enter' && page === 'recipes' && seek.trim()) main.querySelector<HTMLElement>('.recipes [data-recipe]')?.click(); e.target.blur(); } } return; }
     // By the letter, because Z and Y change places on some keyboards.
     if (open && showsBoard && (e.ctrlKey || e.metaKey) && !e.altKey && boardPage()?.control(`Key${e.key?.toUpperCase()}`, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }

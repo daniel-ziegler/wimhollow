@@ -7,9 +7,9 @@ import { serveBuilt } from '../built.mjs';
 import { film } from '../film.mjs';
 
 const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? null : given.splice(at, 2)[1]; };
-/** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts). */
-const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
-const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FIRST, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
+/** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts), and screens for the one for windows (/?test=screens, client/fresh-screens.ts). */
+const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest', 'screens'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
+const { FRESH } = await import('../../src/client/fresh.ts'), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_SCREENS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-screens.ts', import.meta.url))), { module: { FIRST, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
@@ -114,6 +114,18 @@ if (parts.includes('rest')) {
     says('“Next” in the second list', it.page.url().endsWith(`/?test=rest&item=${all[2].id}`) ? [] : [`it went to ${it.page.url()}`]); await it.close();
   }));
 }
+// The list for windows works the same way. Whatever `open=` names has to be there.
+if (parts.includes('screens')) for (const f of FRESH_SCREENS.filter(f => (ALL || !f.old) && (!only || only.includes(f.id)))) jobs.push(() => run(`/?test=screens&item=${f.id}`, async () => {
+  const it = await film(`${base}/?test=screens&item=${f.id}`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], opens = new URLSearchParams(f.opens).get('open');
+  it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(4500);
+  const look = () => it.page.evaluate(() => { const shows = s => [...document.querySelectorAll(s)].some(e => e.checkVisibility()); return { title: document.querySelector('#newer .bar .title')?.textContent ?? '', open: shows('#bag, #map.big, #cook, #wares, .unfold[aria-expanded=true]') }; });
+  let is = await look();
+  // Several pages load at once here, so a window may take a while.
+  for (let more = 0; opens && !is.open && more < 8; more++) { await it.tick(1000); is = await look(); }
+  if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
+  if (opens && !is.open) wrong.push(`the window “${opens}” isn’t open`);
+  says(`/?test=screens&item=${f.id}`, wrong); await it.close();
+}));
 await Promise.all([0, 1, 2, 3].map(async () => { for (let next; (next = jobs.shift());) await next(); }));
 server?.close();
 console.log(`${bad ? `${bad} of ${done} are not as they should be` : `All ${done} open with everything they need`}, after ${Math.round((Date.now() - began) / 1000)} s.`);

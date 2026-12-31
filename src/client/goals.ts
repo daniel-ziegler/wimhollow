@@ -334,6 +334,11 @@ export function farmMarks(game: Game): { pond: { x: number; z: number } | null; 
   const { needs, dishes } = STATION[GROWS[farm]! - 1]!;
   return { pond: null, homes: cookbook.book.made.length < dishes ? [] : listItems(needs).flatMap(([item, of]) => ((game.bag[item] ?? 0) < of ? homeOf(game, item) ?? [] : [])) };
 }
+/** Where an item that you have lies, with the key that gets it. */
+export function whereIs(game: Game, item: ItemId): string {
+  const slot = game.bar.indexOf(item);
+  return slot >= 0 ? `hotbar${hands.touch ? '' : ` (${slot + 1})`}` : `inventory${hands.touch ? '' : ' (I)'}`;
+}
 /** The words say the very next thing to do, so they change with what you have. */
 function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'crafts' | 'names' | 'places'> {
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
@@ -356,6 +361,8 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
     case 'harvest': return { text: 'Your plant is ripe: harvest it', places: near(t => t.kind === 'planter' && isRipe(t) && cropOf(t) !== 'gem', 1.2) };
     case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
     case 'cook': {
+      // Where it really is: people who were given their fire looked for it among what they can build (B).
+      if (bag.cooking_fire && !things.some(t => t.kind === 'cooking_fire')) return { text: `Put down the cooking fire from your ${whereIs(game, 'cooking_fire')}`, names: { 'cooking fire': 'cooking_fire' }, places: nowhere };
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
       // The easy dish of the book that you have the most for. It names only what is still missing, because "2/3" didn't tell people which one.
       const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));

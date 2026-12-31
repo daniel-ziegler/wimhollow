@@ -20,7 +20,7 @@ async function orMissing(assets: { fetch(request: Request): Promise<Response> },
 const MAKES_READY = " 'inline-speculation-rules'", POLICY = 'Content-Security-Policy';
 export async function page(request: Request, assets: { fetch(request: Request): Promise<Response> }): Promise<Response> {
   const said = await found(request, assets), url = new URL(request.url), rules = said.headers.get(POLICY);
-  if (ALPHA || url.pathname !== '/' || url.searchParams.get('test') !== 'rest' || !rules) return said;
+  if (ALPHA || url.pathname !== '/' || !['rest', 'screens'].includes(url.searchParams.get('test') ?? '') || !rules) return said;
   const headers = new Headers(said.headers);
   headers.set(POLICY, rules.replace(/script-src [^;]*/, sources => sources + MAKES_READY));
   return new Response(said.body, { status: said.status, headers });
