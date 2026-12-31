@@ -14,6 +14,7 @@ import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLast
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
 import { isRank } from '../rules/features/kinds/ranks';
+import type { Energy } from '../rules/spirit';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
@@ -116,6 +117,8 @@ export function whirling({ weapon, move, at, quick, finale }: Swing, now: number
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
 export type Happening =
+  /** Shift lets the energy of a pendant go. again: a Surge waits already. */
+  | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** Someone lands in a puddle, or walks through one. big: from 0 to 1. */
   | { t: 'splash'; who: number; big: number }
   | { t: 'swing'; who: number; move: number; weapon: WeaponName }
