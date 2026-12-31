@@ -15,6 +15,7 @@ import { provoke } from '../../src/rules/features/offhands-try';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import type { ItemId } from '../../src/rules/items';
 import { LANDS } from '../../src/rules/lands';
+import { flits } from '../../src/rules/features/release';
 import { refill } from '../../src/rules/features/spirit';
 import { SPIRIT } from '../../src/rules/spirit';
 import { World } from '../../src/rules/world';
@@ -90,8 +91,8 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
       const at = { x: near.x, z: near.z }, dir = Math.atan2(at.x - p.x, at.z - p.z), off = bot.off * Math.min(2 * skill.aims, 0.55 / Math.max(1, gap)), aim = dir + off;
       const right = rightOf(weapon as ItemId), waits = ready.get(p.id) ?? {}, pendant = build.slots.pendant?.item;
       if (danger && !bot.dash && p.charge >= 1 && now > bot.dashAt && now - danger.since > 250 && gapTo(danger) < 4.5) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 1; bot.side = will() < 0.5 ? 1 : -1; }
-      // The dashes of a Flit go through the nearest enemy, between the swings.
-      else if (p.extra > 0 && !bot.dash && now > bot.dashAt && gap < 2) { bot.dash = 1; bot.dashAt = now + 650; bot.away = 0; }
+      // In a Flit whose dashes have an element, they go through the nearest enemy, between the swings.
+      else if (build.slots.pendant?.elements.length && p.charge >= 1 && flits(adventure, p) && !bot.dash && now > bot.dashAt && gap < 2) { bot.dash = 1; bot.dashAt = now + 650; bot.away = 0; }
       // Into the nearest enemy, to strike out of it. They keep a dash for later only if they have two.
       else if (!danger && !bot.dash && bot.habit.dash === 'into' && p.charge >= 1 && now > bot.dashAt && gap > 1 && gap < 4 && !stands) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 0; }
       const dash = bot.dash;

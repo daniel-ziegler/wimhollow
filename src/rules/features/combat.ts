@@ -182,14 +182,14 @@ export const WEAPONS = {
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4.2, line: 1.05, behind: 0.6, steps: true, charges: true },
   ] },
   /** It takes both hands, and reaches further than any sword. A quick jab, only a bump. Two sweeps bring everyone together in front of whoever holds it, a deep jab sinks into that heap, and then the axe is ripped out, which drags them along, and comes right down on them. The last two follow by themselves. The chop hardly pushes, so that the next sweep still finds them there. What the hook does is in halberd.ts. */
-  nightglass_halberd: { reach: 2.65, arc: 1.9, most: 12, hearts: 0, from: 5.4, moves: [
-    { time: 370, contact: 165, damage: 8, stagger: 7, push: 0.3, pull: 0.25, reach: 3.2, line: 0.6 },
+  nightglass_halberd: { reach: 2.95, arc: 1.9, most: 12, hearts: 0, from: 5.4, moves: [
+    { time: 370, contact: 165, damage: 8, stagger: 7, push: 0.3, pull: 0.25, reach: 3.5, line: 0.65 },
     { time: 740, contact: 370, damage: 20, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
     { time: 730, contact: 360, damage: 20, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
-    { time: 520, contact: 290, damage: 18, stagger: 16, push: 0, pull: 0.5, reach: 3.7, line: 0.75, charges: true, leads: true },
-    { time: 250, contact: 80, damage: 10, stagger: 10, push: 0.6, pull: 0, reach: 3.8, line: 0.9, charges: true, gathers: 1.6, leads: true },
-    { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.1, line: 1.2, charges: true },
-  ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
+    { time: 520, contact: 290, damage: 18, stagger: 16, push: 0, pull: 0.5, reach: 4, line: 0.8, charges: true, leads: true },
+    { time: 250, contact: 80, damage: 10, stagger: 10, push: 0.6, pull: 0, reach: 4.1, line: 0.95, charges: true, gathers: 1.6, leads: true },
+    { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.4, line: 1.25, charges: true },
+  ], special: { time: 880, contact: 200, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3.3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
   nightglass_daggers: DAGGERS,
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */

@@ -29,7 +29,7 @@ if (SPIRIT.on) {
   }
   knobsFor('yellow_pendant', 'Rush (Shift)', RELEASES.yellow, { costs: ['Energy it costs', 0, 30], gives: ['Energy for each swing that hits', 0, 40], quicker: ['How much faster your weapon is', 0, 1.5], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
   knobsFor('blue_pendant', 'Surge (Shift)', RELEASES.blue, { costs: ['Energy it spends', 0, 200], stronger: ['How many times as strong', 1, 3], wait: ['Cooldown, ms', 0, 40000] });
-  knobsFor('white_pendant', 'Flit (Shift)', RELEASES.white, { costs: ['Energy it costs', 0, 60], dashes: ['Dashes', 1, 6], damage: ['Damage of each cut', 0, 120], stagger: ['Holds enemies up, ms', 0, 1000], wide: ['How wide it cuts, tiles', 0.1, 2], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
+  knobsFor('white_pendant', 'Flit (Shift)', RELEASES.white, { costs: ['Energy it costs', 0, 60], dashes: ['More dashes', 0, 6], sooner: ['How much shorter dashes wait', 0, 0.95], wide: ['With an element: how wide it reaches, tiles', 0.1, 2], lasts: ['How long, ms', 500, 12000], wait: ['Cooldown, ms', 0, 40000] });
   knobsFor('swallow', 'Swallow', ENERGY_PATCHES, { rests: ['Rest between two dashes that count, ms', 0, 5000] });
   knobsFor('full_moon', 'Full Moon', ENERGY_PATCHES, { plenty: ['Works from this part of your energy', 0, 1] });
   knobsFor('blood_thistle', 'Blood Thistle', ENERGY_PATCHES, { health: ['Health for each missing energy', 0, 3], spares: ['Never goes below this part of your health', 0, 1] });

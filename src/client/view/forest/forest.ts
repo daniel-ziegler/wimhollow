@@ -20,6 +20,7 @@ import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { ontoBridges } from './bridge-ways';
 import { wholeHollow } from './hollow-whole';
+import { floorAt } from '../../../rules/spots';
 import { fromPath } from './earth';
 import type { Held } from './held';
 import { makePaint, type Paint } from './paint';
@@ -147,6 +148,8 @@ const WAITS = 4, WAITS_WITHIN = 2.5;
 export type Ground = 'water' | 'snow' | 'sand' | 'wet' | 'land';
 /** How long grass lies flat after something heavy, in seconds. */
 const LIES = 1;
+/** Fewer plants than 4 on a tile, here for a square of 2 by 2, are only the edge of a path, or something single in a crack. Grass has about 14. */
+const SPARSE = 16;
 
 export class ForestView implements LandView {
   readonly group = new THREE.Group();
@@ -934,6 +937,28 @@ export class ForestView implements LandView {
         if (kind !== 'boulder' && kind !== 'pad') yield { x, z, petal: STYLE.plants[kind].petals[code & 3] ?? null, leaf: kind === 'grass' ? null : STYLE.plants[kind].leaf };
       }
     }
+  }
+  /** Whether the ground here is painted as grass, and not as earth, sand, stones or a floor. It asks the map that the paint reads. */
+  private painted(x: number, z: number) {
+    const { coast, stony } = this.wild, dot = (v: number) => Math.floor((v + this.margin * CHUNK) * this.fine), at = (dot(z) * this.along * CHUNK * this.fine + dot(x)) * 4;
+    return !this.land.beyond(x, z) && !this.land.inMarket(x, z) && this.dots[at + 1]! < 50 && this.dots[at + 2]! < 115 && !(coast && coast.sand(x, z) > -0.2) && !((stony?.(x, z) ?? 0) > 0.05) && !floorAt(this.land, { x, z });
+  }
+  /** Something strikes the ground, and a few of the plants that grow there fly off: blades, scraps of leaves and petals. False where nothing grows, such as on sand, stone, a floor or a dirt path, and there nothing flies. soil: crumbs of the earth below come along, in these colors.
+   * dir, spread and speed: which way they fly, and how fast. wide: how far around the place they begin. */
+  mow(x: number, z: number, many: number, dir: number, spread: number, speed: number, wide = 0.35, soil?: readonly number[]): boolean {
+    if (this.groundAt(x, z) === 'water' || this.above(x, z)) return false;
+    let grown: (Grown & { petal: number | null })[] = [...this.passed({ x, z: z - wide }, { x, z: z + wide }, wide)];
+    if (grown.length < wide * wide * SPARSE) {
+      // Where people cleared the ground, grass is only painted, but it is grass all the same.
+      if (!this.painted(x, z)) return false;
+      grown = Array.from({ length: many }, () => ({ x: x + (Math.random() * 2 - 1) * wide, z: z + (Math.random() * 2 - 1) * wide, petal: null, leaf: null }));
+    }
+    for (let i = 0, first = Math.floor(Math.random() * 60); i < many; i++) {
+      const n = first + i, at = grown[Math.floor(Math.random() * grown.length)]!, { petal } = at, all = spread >= Math.PI, sort = petal !== null && n % 3 ? 'petal' : soil && n % 4 === 3 ? 'crumb' : n % 5 < 2 ? 'blade' : 'leaf';
+      // From a blow that goes out all around, each flies away from the middle.
+      this.clippings.cut(sort === 'petal' ? { ...at, leaf: petal } : sort === 'crumb' ? { ...at, leaf: soil![n % soil!.length]! } : at, all ? Math.atan2(at.x - x, at.z - z) : dir, all ? 0.5 : spread, speed, 0.1, sort);
+    }
+    return true;
   }
   /** The firs of the mountain near a place, which only its drawing knows one by one. */
   firsNear(x: number, z: number, far: number): readonly Scenery[] { return this.mountain?.firsNear(x, z, far) ?? []; }

@@ -7,7 +7,7 @@ import { onAnswered, onOpened, openEntry, without } from './answered';
 import { IN_COMBAT, ON_WINDOW, REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
-import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, LOADS, newThere, OTHER, PAGE, pageOf, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
+import { ALSO, attempt, chosen, ELSEWHERE, heard, isArrival, keepSaid, LIST, LOADS, newThere, OTHER, PAGE, pageOf, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
 import { keptHere } from './pane';
 import { hands } from '../hands';
 import './newer.css';
@@ -201,7 +201,14 @@ export class Newer {
     if (toTry.length) line.append(`New to try: ${some(toTry)}. Press “Load the latest” when it suits you.`);
     else if (brings.length) line.append(`Changed: ${some(brings)}. Press “Load the latest” when it suits you.`);
     if (OTHER && there.length) { const a = make('a', '', some(there)); a.href = OTHER.link; line.append(line.childNodes.length ? ' ' : '', `New in the other list, ${OTHER.name}: `, a); }
-    return line.childNodes.length ? [line] : [];
+    return [...this.onward(), ...(line.childNodes.length ? [line] : [])];
+  }
+  /** Once this list is through: the other lists that still wait, since each has a page of its own. */
+  private onward(): HTMLElement[] {
+    if (waiting().length) return [];
+    const others = ELSEWHERE.filter(o => o.waiting().length), line = make('p', 'newly', others.length ? 'Go on with ' : 'You gave feedback on everything, in the other lists too.');
+    others.forEach((o, i) => { const a = make('a', '', `${o.name} (${howMany(o.waiting())})`); a.href = o.link; line.append(i ? ' · ' : '', a); });
+    return [line];
   }
   private tellWhen() {
     const made = new Date(__MADE__), today = made.toDateString() === new Date().toDateString(), { behind } = this;
@@ -217,7 +224,7 @@ export class Newer {
     if (!now) return;
     // The page that “Next” or an answer opens. A newer version is there instead, once it is known.
     const then = this.following(now); makeReady(LOADS && then && !this.version && !without.loads?.has(then.id) ? pageOf(then.id) : null);
-    const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'You gave feedback on everything'), buttons = make('div', 'buttons');
+    const name = make('p', '', trying ? now.name : left.length ? `Next: ${now.name}` : 'Nothing left in this list'), buttons = make('div', 'buttons');
     name.title = [now.name, now.line].filter(Boolean).join(': ');
     if (trying || left.length) this.title(name, now);
     const saved = make('span', 'saved'); if (after) saved.append('Saved', this.press('Undo', `Take back “${after.said}” for “${after.f.name}”`, () => this.undo(), 'plain'));
@@ -256,11 +263,9 @@ export class Newer {
     list.replaceChildren(make('small', 'brings', this.when.textContent ?? ''), ...(brings.length ? [make('small', 'brings', `“Load the latest” brings: ${brings.join(', ')}`)] : []), ...[...(first ? [first] : []), ...left.filter(f => f !== first)].map(f => this.row(f, f === first)), ...(done.length ? [fold] : []), ...(this.done ? done.map(f => this.row(f)) : []), ...(ALSO.length ? [others] : []), ...(this.also ? ALSO.map(m => make('small', '', m.by && m.by !== HOST ? `${m.title}, by ${m.by}` : m.title)) : []), ...this.across());
     list.scrollTop = far;
   }
-  /** The way to the other list, with how many wait there. */
+  /** The ways to the other lists, with how many wait there. */
   private across(): HTMLElement[] {
-    if (!OTHER) return [];
-    const a = make('a', 'across', `${OTHER.name}: ${howMany(OTHER.waiting())}`); a.href = OTHER.link;
-    return [a];
+    return ELSEWHERE.map(o => { const a = make('a', 'across', `${o.name}: ${howMany(o.waiting())}`); a.href = o.link; return a; });
   }
   /** A press on it tries it. The bar has the answers for the one being tried, and the others show theirs under the mouse. */
   private row(f: ToTry, now = false) {

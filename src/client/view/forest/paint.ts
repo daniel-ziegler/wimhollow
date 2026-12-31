@@ -156,7 +156,7 @@ ${HIGH_GLSL}
         w.y += high(w.xz);
 #endif
         vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`, /* glsl */`
-      in vec3 vAt; uniform sampler2D uBlades; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
+      in vec3 vAt; uniform sampler2D uBlades, uTread; uniform vec3 uGround[9], uWater[10]; uniform float uBladeStrength; uniform vec3 uRipples[${MOST_RIPPLES}], uMoons[${MOST_MOONS}]; uniform float uMoon;
       float rim = 0.;
 #ifdef HILL
 ${HIGH_GLSL}${SLOPE}
@@ -238,8 +238,10 @@ ${SAND}
         if (shore < 0.) { vec3 c = inLight(water(p, shore)*mix(vec3(.55, .7, .82), vec3(1.04), s), k); c = shining(mix(mirrored(c, p, shore), vec3(.3, .95, .9), rim*glow*.8), p); o = shown(inMist(c, mist)); return; }
         k += shoreGlow(glow, shore);
         // Blades are painted standing up, so they are laid out across the screen and not across the ground.
-        vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); float stroke = texture(uBlades, vec2(q.x, -q.y)/5.).r*2. - 1.;
-        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength;
+        vec2 q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)); vec4 trod = texture(uTread, p*${tread.across}); trod.b *= 1. - trod.a;
+        // Under a blow the painted blades lean aside with those that stand there, and show their pale side.
+        vec2 leans = (trod.xy*255. - 128.)/${BEND_UNIT}.*(1. - trod.a); float stroke = texture(uBlades, vec2(q.x, -q.y)/5. - vec2(dot(leans, uRight.xz), -dot(leans, uUp.xz))*.03).r*2. - 1.;
+        vec3 c = turf(p, stroke); float bare = smoothstep(.5, .56, g.b + stroke*.14); bool dusk = hollow(p) > .5; if (dusk) c = mix(c, uGround[7], bare*.75); c *= 1. + stroke*uBladeStrength*(1. + 1.5*trod.b); c *= 1. + trod.b*(.07 + .22*smoothstep(.1, .7, stroke));
         float far = min(fromPath(p), dusk ? 9. : fromPatch(g.b));
 #ifdef PLOT
         vec3 grass = c; float beyond = plotAt(p).y; far = min(far, fromPlot(beyond));
@@ -297,6 +299,8 @@ ${HIGH_GLSL}${SLOPE}
         for (int i = 0; i < ${MOST_BEDS}; i++) size.y *= 1. - .92*uBeds[i].z*smoothstep(1.7, 1.15, length(at.xz - uBeds[i].xy + normalize(uAway.xz)*.5));
         // Bodies push plants aside, and a little down. Each part of the drawing feels what is right beside it, so a clump opens around a leg instead of moving as one flat card.
         float side = position.x*size.x*(r2 < .5 ? -1. : 1.); vec4 tread = texture(uTread, at.xz*${tread.across}); vKindle = texture(uKindle, at.xz*${tread.across}); float clear = 1. - max(tread.a, alight(vKindle)); size.y *= (1. - .4*tread.b)*risen(vKindle);
+        // Grass that lies down shows its pale side, so a blow over a plain meadow can be seen in it.
+        if (k == 0) vLeaf *= 1. + .4*tread.b*clear;
         vec2 push = (texture(uTread, (at.xz + uRight.xz*side*.8)*${tread.across}).xy*255. - 128.)/${BEND_UNIT}.*(.8 + .4*fract(r*91.)), lean = WIND*(.02 + gust(at.xz)*.07 + .02*sin(uTime*2.3 + r*6.3 + at.x))*(1. - tread.b);
         // A stem bends in a curve and keeps its length: its foot stays, and its tip goes furthest.
         float bend = min(length(push), 1.2), tall = up; vec2 aside = vec2(0.); if (bend > .02) { tall = sin(bend*up)/bend; aside = normalize(push)*(1. - cos(bend*up))/bend; }
