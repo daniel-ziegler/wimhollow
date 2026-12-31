@@ -18,7 +18,7 @@ import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
-const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35 };
+const VOICE: Readonly<Record<ImpKind, number>> = { imp: 1, cub: 1.5, hive: 0.55, totter: 1.25, whirl: 1.7, bellstilt: 0.6, fleecer: 0.8, oompaw: 0.45, moletain: 0.4, netter: 1.15, mender: 1.3, thistlurk: 1.35, huffball: 0.9, prismhorn: 0.5, drizzlepot: 1.1, barkguard: 0.42 };
 
 export class FightSounds {
   on = true;
@@ -128,6 +128,20 @@ export class FightSounds {
     };
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
+    // The Drizzlepot is all water: it gurgles as it fills, and hisses and splashes as it pours. The deep ones are for when it is the last one left (kinds/drizzlepot-rage.ts).
+    if ('kind' in h && h.kind === 'drizzlepot') {
+      const gulp = (when: number, deep: number, loud: number) => { tone(when, 0.16, 130 * deep, 420 * deep, loud, 'sine'); hiss(when + 0.05, 0.14, 500, 1300, loud * 0.5, 0.03); };
+      switch (h.t) {
+        case 'swell': gulp(t, 1.2 * p, 0.16); return;
+        case 'toot': hiss(t, 0.6, 2400, 1100, 0.3, 0.06); return;
+        case 'brace': [0.3, 0.6, 0.9].forEach((d, i) => gulp(t + d, 0.62 + i * 0.16, 0.5)); hiss(t, 1.4, 250, 1500, 0.4, 1.1); tone(t + 1.32, 0.3, 120, 42, 0.8); return;
+        case 'wind': gulp(t, 0.7 * p, 0.4); hiss(t + 0.1, 0.75, 400, 2600, 0.3, 0.65); return;
+        case 'blow': hiss(t, 0.7, 3200, 900, 0.95, 0.01); hiss(t, 0.65, 700, 300, 0.6, 0.02); tone(t, 0.25, 160, 55, 0.6); return;
+        case 'snarl': gulp(t, 0.6 * p, 0.45); gulp(t + 0.22, 0.75 * p, 0.45); return;
+        case 'crouch': [0, 0.22, 0.42, 0.58, 0.7].forEach((d, i) => gulp(t + d, 0.55 + i * 0.12, 0.35)); return;
+        case 'snap': hiss(t, 0.5, 2600, 500, 1, 0.005); tone(t, 0.35, 150, 40, 1); return;
+      }
+    }
     switch (h.t) {
       case 'pulse': {
         // Only a staff with life in it sings.
@@ -282,9 +296,9 @@ export class FightSounds {
       // The Totterstack: three little hops up, a spring for the bounce, and a squeak from the one that flies off.
       case 'gather': [520, 660, 830].forEach((f, i) => tone(t + 0.05 + i * 0.2, 0.09, f * p, f * 1.4, 0.18, 'triangle')); break;
       case 'bounce': tone(t, 0.24, 210 * p, 640, 0.22, 'triangle'); break;
-      case 'tumble': tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
+      case 'tumble': if (h.kind === 'mender') { [0.15, 0.56, 0.89, 1.18].forEach((d, i) => { hiss(t + d, 0.3 - i * 0.03, 420 + i * 90, 1500 + i * 350, 0.3 + i * 0.07, 0.14); tone(t + d, 0.22, 262 + i * 60, 392 + i * 90, 0.07, 'triangle'); }); break; } tone(t, 0.3, 1150 * p, 480, 0.18, 'triangle'); break;
       // The Grumblehive: a gurgle that rises while it swells, then a wet plop and quick little feet.
-      case 'swell': [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
+      case 'swell': if (h.kind === 'mender') { hiss(t, 0.16, 900, 2600, 0.1, 0.08); break; } [0, 0.13, 0.25, 0.36, 0.46, 0.55, 0.63, 0.7].forEach((d, i) => tone(t + d, 0.09, (110 + i * 24) * p, 190 + i * 45, 0.24, 'triangle')); break;
       case 'scoot': if (h.kind === 'oompaw') { hiss(t, 0.75, 1700, 700, 0.45, 0.06); tone(t, 0.22, 330 * p, 620, 0.16, 'triangle'); break; }
         tone(t, 0.2, 420, 70, 0.7); hiss(t, 0.28, 900, 220, 0.6, 0.02); for (let i = 0; i < 8; i++) tone(t + 0.26 + i * 0.09, 0.05, (i % 2 ? 300 : 250) * p, 170, 0.14, 'triangle'); break;
       // A low mumble from inside a shell, and the roar that begins the fight.
@@ -293,13 +307,20 @@ export class FightSounds {
       // The Fleecer: a growl that drops as it crouches, a bark for each leap, a bite, and a howl when its coat is gone.
       case 'snarl': [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => tone(t + d, 0.08, (150 + (i % 2) * 28) * p, 118, 0.22, 'sawtooth')); break;
       case 'snap': hiss(t, 0.05, 3400, 1800, 0.6, 0.002); tone(t, 0.07, 520 * p, 190, 0.35, 'triangle'); break;
-      case 'crouch': tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
-      case 'spring': tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
+      case 'crouch': if (h.kind === 'oompaw') { hiss(t, 0.55, 500, 3200, 0.34, 0.45); tone(t, 0.56, 300, 1300, 0.1, 'triangle'); break; }
+        if (h.kind === 'imp') { for (let i = 0; i < 9; i++) tone(t + 0.6 * (i / 9) ** 0.8, 0.045, (150 + i * 9) * p, 105, 0.26, 'sawtooth'); hiss(t, 0.5, 500, 1500, 0.22, 0.3); break; }
+        if (h.kind === 'thistlurk') { tone(t, 0.98, 120 * p, 620, 0.2, 'triangle'); hiss(t, 0.98, 400, 3000, 0.32, 0.8); break; }
+        if (h.kind === 'totter') { [0, 0.16, 0.3, 0.42, 0.52, 0.6].forEach((d, i) => tone(t + d, 0.09, (240 - i * 22) * p, 120 - i * 8, 0.3, 'triangle')); break; } tone(t, 0.1, 150, 60, 0.6); hiss(t, 0.1, 900, 300, 0.35); break;
+      case 'spring': if (h.kind === 'oompaw') { tone(t, 0.16, 2100, 240, 0.34, 'sawtooth'); hiss(t, 0.14, 6000, 1800, 0.7, 0.002); for (let i = 0; i < 4; i++) hiss(t + 0.16 + i * 0.07, 0.03, 5200, 3000, 0.25, 0.002); break; }
+        if (h.kind === 'totter') { tone(t, 0.3, 130 * p, 480, 0.4, 'triangle'); hiss(t, 0.4, 500, 1600, 0.35, 0.05); break; }
+        if (h.kind === 'thistlurk') { hiss(t, 0.6, 1500, 4200, 0.75, 0.04); tone(t, 0.5, 520 * p, 880, 0.18, 'sawtooth'); break; }
+        if (h.kind === 'imp') { tone(t, 0.32, 880 * p, 420, 0.3, 'sawtooth'); tone(t, 0.3, 905 * p, 400, 0.2, 'square'); hiss(t, 0.35, 1200, 3200, 0.45, 0.05); break; }
+        tone(t, 0.17, 620 * p, 330, 0.16, 'square'); hiss(t, 0.2, 1500, 500, 0.3); break;
       case 'peel': hiss(t, 0.22, 2600, 700, 0.55, 0.01); for (const [f, v] of [[1, 0.3], [2.01, 0.09]] as const) { tone(t + 0.32, 0.2, 250 * f * p, 470 * f, v, 'triangle'); tone(t + 0.46, 0.75, 470 * f * p, 350 * f, v, 'triangle'); } hiss(t + 0.32, 0.6, 700, 1100, 0.12, 0.2); break;
       // The Oompaw: it breathes in, one big toot, and a long sad one when it is plugged.
       case 'brace': hiss(t, 0.84, 400, 1900, 0.34, 0.7); break;
-      case 'toot': for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
-      case 'plug': tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
+      case 'toot': if (h.kind === 'mender') { tone(t, 0.45, 587 * p, 784 * p, 0.09, 'triangle'); tone(t + 0.04, 0.5, 880 * p, 1175 * p, 0.05); break; } for (const f of [110, 165, 220]) tone(t, 0.5, f, f * 0.94, 0.2, 'triangle'); hiss(t, 0.5, 2600, 380, 0.85, 0.02); hiss(t + 0.06, 0.8, 900, 3000, 0.26, 0.12); break;
+      case 'plug': if (h.kind === 'mender') { tone(t, 0.32, 140, 40, 0.8); hiss(t, 0.16, 1100, 220, 0.5, 0.004); hiss(t + 0.35, 0.8, 500, 2400, 0.28, 0.2); [784, 880, 1047, 1175, 1319, 1568].forEach((f, i) => tone(t + 0.42 + i * 0.13, 0.5, f, f, 0.1, 'sine')); break; } tone(t, 0.9, 130, 420, 0.24, 'sawtooth'); hiss(t, 0.9, 400, 2200, 0.2, 0.6); break;
       case 'topple': if (h.kind === 'bellstilt') { tone(t, 0.14, 160, 60, 0.6); [0, 0.13, 0.3].forEach((d, i) => tone(t + 0.05 + d, 0.5, 880 - i * 90, 860 - i * 90, 0.14, 'sine')); break; } tone(t, 0.09, 900, 300, 0.5, 'square'); [196, 185, 175, 147].forEach((f, i) => tone(t + 0.16 + i * 0.17, i === 3 ? 0.5 : 0.16, f, f * 0.97, 0.22, 'sawtooth')); tone(t + 0.4, 0.2, 110, 45, 0.7); break;
       case 'blow': break;
       // The Moletain: soil that rumbles, a slap with both hands, and a groan when it is dizzy.

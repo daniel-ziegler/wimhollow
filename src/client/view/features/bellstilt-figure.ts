@@ -202,7 +202,7 @@ export class BellstiltFigure implements Figure {
     for (const [name, mesh] of Object.entries(this.moods)) mesh.visible = name === mood;
     this.clapper.visible = mood !== 'angry'; this.clapper.rotation.set(Math.sin(time * 3.1) * 0.05, 0, Math.sin(time * 2.7) * 0.05);
     this.walk(imp, seconds);
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = whiteAt(imp, now);
     this.flash.color.set(blink > hot ? golds[3] : this.hop.purple && this.hop.hot >= at.hot ? POISON : state === 'wind' || state === 'pounce' || state === 'chase' || state === 'tired' ? ACID : corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     const purple = this.hop.purple > 0 && blink <= hot && this.hop.hot >= at.hot;
     // The poison only tints it, so that its petals, veins and face still show.
