@@ -22,7 +22,7 @@ const read = (combo: string) => combo.split('+').flatMap(part => { const [item, 
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, int = (n: number) => Math.floor(rnd() * n);
 const strong = (rows: Row[]) => { const board = boardWith(rows), { slots: { weapon }, bends } = buildFrom(board, wornOn(board)); return weapon!.stronger * weapon!.quicker * (weapon!.twice ? 1.5 : 1) * (1 + 0.3 * weapon!.elements.length) * (1 + bends.length * 0.1); };
 /** What a board does, without the bonuses that its tags bring: a patch that only counts for those isn't in its place. */
-const works = (rows: Row[]) => { const board = boardWith(rows), { slots, health, guards, pricks, moments, chains, bends } = buildFrom(board, wornOn(board)); return JSON.stringify([slots, health, guards, pricks, moments.length, chains.length, bends]); };
+const works = (rows: Row[]) => { const board = boardWith(rows), { slots, health, guards, clings, pricks, moments, chains, bends } = buildFrom(board, wornOn(board)); return JSON.stringify([slots, health, guards, clings, pricks, moments.length, chains.length, bends]); };
 /** Of many random ways to lay them, the few that promise the most, with everything on them doing something. Fewer patches left out comes first. */
 export function layOuts(weapon: ItemId, patches: readonly ItemId[], tries = 120, keep = 4): { rows: Row[]; left: ItemId[] }[] {
   const all: { rows: Row[]; left: ItemId[]; score: number }[] = [];

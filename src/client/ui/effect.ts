@@ -75,7 +75,7 @@ export type Does =
   | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | /** Room for more patches. */ { readonly k: 'room'; readonly many: number } | { readonly k: 'chain'; readonly by: number }
   | { readonly k: 'stops' } | /** What a patch can't do without, see `needs` in patchwork.ts. */ { readonly k: 'only'; readonly with: 'light' | 'wind' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
-  | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' }
+  | { readonly k: 'tags' } | { readonly k: 'charge'; readonly ms: number; readonly to: number } | { readonly k: 'ends' } | { readonly k: 'least'; readonly much: number } | { readonly k: 'negates' } | /** See features/tough.ts. */ { readonly k: 'plate'; readonly part: number; readonly most: number } | { readonly k: 'crowd'; readonly armor: number; readonly within: number; readonly most: number }
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | /** Hits with this element do more. */ { readonly k: 'marked'; readonly state: Element; readonly part: number } | /** Only to whom the line before happens. */ { readonly k: 'highest' } | { readonly k: 'fades'; readonly by: number } | /** So many more stacks with each hit. */ { readonly k: 'puts'; readonly state: Element; readonly by: number } | /** What a clone does. */ { readonly k: 'clone'; readonly part: number }
   | { readonly k: 'joins' } | { readonly k: 'nothing'; /** Not even its price. */ readonly free?: true } /** By how much is up to the weapon. */ | { readonly k: 'mends' } /** Between a quick press and a full charge. */ | { readonly k: 'charged'; readonly least: number; readonly most: number } /** Whoever holds it gets this part of what a friend would. */ | { readonly k: 'share'; readonly part: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
@@ -88,7 +88,7 @@ export type Does =
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: Rarity; readonly needs?: ItemId } | { readonly k: 'leap' }
   /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'bee'; readonly part: number } | { readonly k: 'bounty'; readonly many: number } | { readonly k: 'dashes'; readonly many: number } | { readonly k: 'shell'; readonly back: number } | { readonly k: 'magpie'; readonly every: number } | { readonly k: 'lures' } | { readonly k: 'whirls'; readonly hits: number; readonly damage: number } | { readonly k: 'softens'; readonly hits: number; readonly part: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
-  | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; readonly per?: 'damage' | 'health' };
+  | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; /** times: so many times what its damage makes anyway. */ readonly per?: 'damage' | 'health' | 'times' };
 
 export interface Effect {
   readonly when?: When;
@@ -221,7 +221,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'source': return `${typeof does.from === 'string' ? SOURCES[does.from] : does.from.name}${does.rarity ? ` (${RARITY_WORDS[does.rarity].toLowerCase()})` : ''}${does.needs ? `, needs ${ITEMS[does.needs].name}` : ''}`;
     case 'swing': return 'one free attack';
     case 'attacks': return `${many ? '' : who} attack you, whatever their Grudge,`;
-    case 'grudge': return `${signed(does.much, true)} Grudge${does.per ? ` per ${does.per === 'damage' ? 'damage dealt' : 'health healed'}` : ''}`;
+    case 'grudge': return does.per === 'times' ? `makes ${n(does.much)} times the Grudge` : `${signed(does.much, true)} Grudge${does.per ? ` per ${does.per === 'damage' ? 'damage dealt' : 'health healed'}` : ''}`;
     case 'leap': return 'leaps at an enemy';
     case 'shows': return `things to gather within ${tiles(does.far)} shimmer${does.rare ? ', rare ones in gold' : ''}`;
     case 'leads': return `a light leads you to ${n(does.many)} place${does.many === 1 ? '' : 's'} you haven’t found yet`;
@@ -239,6 +239,8 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'softens': return `every ${n(does.hits)}th hit you take lands in soft wool and deals ${pct(does.part)} less damage`;
     case 'firm': return 'nothing pushes you';
     case 'sure': return 'honey doesn’t slow you';
+    case 'plate': return `gives you a plate that takes ${pct(does.part)} off one hit, up to ${n(does.most)} plates`;
+    case 'crowd': return `${signed(does.armor, true)} ${STATS.armor} per enemy within ${tiles(does.within)}, up to ${n(does.most)} enemies`;
     case 'negates': return `negates the next hit on ${who}`;
   }
 }

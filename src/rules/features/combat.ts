@@ -28,7 +28,7 @@ import { FIRST_HEALTH, nextHealth } from './health';
 import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
-import { givenBy, isAway, lessBy } from './shield';
+import { givenBy, isAway, lessBy, ownGrudge } from './shield';
 import { weakOf } from './tendrils';
 import { round } from '../numbers';
 import { dealsAs, sourceOr } from './sources';
@@ -299,6 +299,10 @@ export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
 /** So many milliseconds after a blow landed here, the browser may still have stopped it before. */
 const UNEVEN = 200;
+/** What adds to somebody's armor for a moment. */
+export const ARMORS: ((adventure: Adventure, player: Player) => number)[] = [];
+/** All the armor that somebody has right now: from a shield, from food and for a moment. */
+export const armorOf = (adventure: Adventure, player: Player): number => givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0) + ARMORS.reduce((sum, more) => sum + more(adventure, player), 0);
 /** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
 export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
 /** What can stop a whole hit. Whoever says true has used it up. foe: whose blow it is, or undefined if nobody struck it, such as a falling rock or honey. */
@@ -469,7 +473,7 @@ class Fight {
     const { adventure } = this, { now } = adventure;
     damage = this.sheltered(player, harmIn(adventure, damage));
     // Armor and thorns are only for hits. What drains health, such as poison, goes past them.
-    if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
+    if (adventure.gear) damage = round(damage * (1 + buildOf(adventure, player).pricks) * (1 - lessBy(armorOf(adventure, player))));
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
@@ -516,7 +520,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     if (!this.canFight(player) || player.dodge || hero.waits) return false;
     damage = this.sheltered(player, harmIn(adventure, damage));
-    if (adventure.gear) damage = round(damage * (1 - lessBy(givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0))));
+    if (adventure.gear) damage = round(damage * (1 - lessBy(armorOf(adventure, player))));
     hero.health = Math.max(0, hero.health - damage); hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
     adventure.news('combat', { drained: player.id, health: hero.health });
@@ -713,11 +717,11 @@ class Fight {
     for (const heard of SWUNG) heard(adventure, sweep.swing);
   }
 
-  /** What they threw meets someone: their right click, only further away. */
-  hurled(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push, drag }: Blow, move: number) {
+  /** What they threw meets someone: their right click, only further away. grudge: how many times its damage counts as Grudge. */
+  hurled(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push, drag }: Blow, move: number, grudge: number) {
     const { adventure } = this, piece = buildOf(adventure, player).slots.weapon, damage = round(usual * this.might(player));
     this.fights(this.hero(player));
-    using = piece;
+    using = piece && { ...piece, grudge };
     dealsAs('ability', () => { if ('kind' in who) this.hit(player, who, dir, { damage, push, ...(drag && { drag }) }, true, isCalm(piece) && !drag); else who.hit(player, damage, dir, piece?.ethereal ? 0 : stagger, true); });
     using = null;
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
@@ -908,7 +912,7 @@ export const flurry = (adventure: Adventure, player: Player, dir: number, moves:
 /** Hits one enemy from afar. It never hurts people. */
 export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { fightIn(adventure).zap(player, who, dir, blow); };
 /** For features/shield-throw.ts: see Fight. */
-export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number) => { fightIn(adventure).hurled(player, who, dir, blow, move); };
+export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number, grudge: number) => { fightIn(adventure).hurled(player, who, dir, blow, move, grudge); };
 export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
@@ -921,7 +925,9 @@ let using: SlotBuild | null = null;
 /** An enemy lost health to someone, and holds it against them. Whatever goes through a blow, a blast or zap() is counted already. */
 export function resent(adventure: Adventure, player: Player, foe: number, damage: number, far: boolean) {
   const { slots } = buildOf(adventure, player), piece = using ?? (far ? slots.pendant : slots.weapon);
-  grudgesOf(adventure).add(player, foe, damage * (piece?.grudge ?? 1) * (isShield(slots.weapon?.item ?? null) || (!far && isShield(slots.offhand?.item ?? null)) ? GRUDGE.shielded : GRUDGE.damage));
+  // The Grudge of a shield is for everything that whoever has it in their main hand does, such as a burn or their pendant, and in the other hand for what they do up close. The shield itself has it already.
+  const shield = isShield(slots.weapon?.item ?? null) ? slots.weapon!.item : !far && isShield(slots.offhand?.item ?? null) ? slots.offhand!.item : null;
+  grudgesOf(adventure).add(player, foe, damage * GRUDGE.damage * ((piece?.grudge ?? 1) + (shield && piece?.item !== shield ? ownGrudge(shield) - 1 : 0)));
 }
 /** Takes an enemy away without a drop. */
 export const removeImp = (adventure: Adventure, imp: Imp) => { fightIn(adventure).imps.all.delete(imp.id); };

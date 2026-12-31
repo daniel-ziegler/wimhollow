@@ -1,4 +1,4 @@
-// The right click of a shield: it flies out, turns and comes back to whoever threw it, and hits everyone on its way once out and once back. Whoever it hits goes for them. The Silver Shield also takes everyone along on its way back. Only in worlds with gear.
+// The right click of a shield: it flies out, turns and comes back to whoever threw it, and hits everyone on its way once out and once back. Its damage makes far more Grudge than a hit. The Silver Shield also takes everyone along on its way back. Only in worlds with gear.
 // Its numbers are THROWS in shield.ts, and the blow is `special` in WEAPONS (combat.ts). The browser works out the same flight by itself (client/shield-flight.ts), so nothing about it is sent.
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
@@ -9,10 +9,9 @@ import { CATCHES, caught, enemiesNear, foesIn, hurled, impsIn, isDown, special, 
 import { brimsAlong } from './energy';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { grudgesOf } from './grudges';
 import { DRAG, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { homeWay, isThrown, outTime, outWay, setAway, THROWS, type Thrown } from './shield';
+import { homeWay, isThrown, outTime, outWay, setAway, throwGrudge, THROWS, type Thrown } from './shield';
 
 interface Spot { x: number; z: number }
 /** How far it flies this way before something solid stops it. Both sides ask this. */
@@ -22,8 +21,8 @@ export function throwsTo(land: { stopsShot(x: number, z: number, radius: number)
   return Math.min(long, most);
 }
 
-/** off: when it left the hand. met: whom it has hit on this way, out or back. struck: it has hit somebody, and the first of them counts as the end of a combo. lasts: how long its taunt does. */
-interface Flight { item: Thrown; from: Spot; at: Spot; dir: number; far: number; wide: number; off: number; back: boolean; /** How far it has come back so far. */ gone: number; met: Set<Imp | Foe>; struck: boolean; blow: Blow; lasts: number }
+/** off: when it left the hand. met: whom it has hit on this way, out or back. struck: it has hit somebody, and the first of them counts as the end of a combo. grudge: how many times its damage counts as Grudge. */
+interface Flight { item: Thrown; from: Spot; at: Spot; dir: number; far: number; wide: number; off: number; back: boolean; /** How far it has come back so far. */ gone: number; met: Set<Imp | Foe>; struck: boolean; blow: Blow; grudge: number }
 const flights = new WeakMap<Adventure, Map<Player, Flight>>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, new Map()).get(adventure)!;
 const lastOf = (item: Thrown) => WEAPONS[item].moves.length - 1;
@@ -40,7 +39,7 @@ const throwIt: Ability = {
     const own = THROWS[item], blow = WEAPONS[item].special;
     return special(adventure, player, dir, () => {
       const from = { x: player.x, z: player.z };
-      flightsIn(adventure).set(player, { item, from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, own.far * piece.bigger), wide: own.wide * piece.bigger, off: adventure.now, back: false, gone: 0, met: new Set(), struck: false, blow: { ...blow, damage: blow.damage * power }, lasts: own.taunts * piece.efficacy });
+      flightsIn(adventure).set(player, { item, from, at: { ...from }, dir, far: throwsTo(adventure.land, from, dir, own.far * piece.bigger), wide: own.wide * piece.bigger, off: adventure.now, back: false, gone: 0, met: new Set(), struck: false, blow: { ...blow, damage: blow.damage * power }, grudge: throwGrudge(item, piece.grudge) });
       setAway(adventure, player, true);
     });
   },
@@ -55,11 +54,9 @@ function meets(adventure: Adventure, player: Player, flight: Flight, to: Spot) {
     const t = long > 0.01 ? Math.max(0, Math.min(1, ((who.x - at.x) * dx + (who.z - at.z) * dz) / long ** 2)) : 0, wide = 'kind' in who ? kindOf(who).target : who.radius;
     if (Math.hypot(who.x - at.x - dx * t, who.z - at.z - dz * t) > flight.wide + wide) continue;
     met.add(who);
-    const id = 'kind' in who ? who.id : who.mind?.id;
-    if (id !== undefined) grudgesOf(adventure).taunt(player, [id], flight.lasts);
     const part = back ? own.back : 1, gap = far(who, player), comes = back && own.pulls > 0 && 'kind' in who ? Math.max(0, gap - own.pulls) * comesBy(who) : 0;
     const way = back && own.pulls ? Math.atan2(player.x - who.x, player.z - who.z) : dir;
-    hurled(adventure, player, who, way, { ...blow, damage: blow.damage * part, stagger: blow.stagger * part, ...(back && own.pulls > 0 && { push: comes * DRAG.tile, drag: true }) }, flight.struck ? 0 : lastOf(item));
+    hurled(adventure, player, who, way, { ...blow, damage: blow.damage * part, stagger: blow.stagger * part, ...(back && own.pulls > 0 && { push: comes * DRAG.tile, drag: true }) }, flight.struck ? 0 : lastOf(item), flight.grudge);
     flight.struck = true;
   }
 }
