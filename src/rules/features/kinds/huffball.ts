@@ -40,7 +40,7 @@ const grownBy = (sips: number) => Math.min(3, Math.floor(sips / WEAK.most * 3 + 
 export const HUFFBALL: Kind = {
   one: 'Huffball', many: 'Huffballs', some: 'A Huffball',
   get hp() { return HUFF.hp; }, get damage() { return HUFF.sting.damage; }, get tired() { return HUFF.rest; }, get speed() { return HUFF.speed; },
-  radius: 0.36, target: 0.64, stroll: 1, sight: 0, lose: 13, roam: 17, sprout: 700,
+  radius: 0.36, target: 0.8, stroll: 1, sight: 0, lose: 13, roam: 17, sprout: 700,
   range: 2.8, wind: HUFF.sting.wind, lock: HUFF.sting.lock, pounce: HUFF.leap.flight, leap: 4.2, bite: 0.8,
   hurt: 260, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 1, tufts: false,
   // Its few homes are in ../rares.ts.

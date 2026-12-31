@@ -152,7 +152,7 @@ export type Happening =
   | { t: 'echo'; who: number; x: number; z: number; heavy: number }
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
-  | { t: 'dash'; who: number; /** One of a Flit, which cuts. */ flit?: true }
+  | { t: 'dash'; who: number; /** One of a Flit. */ flit?: true }
   /** Someone begins a run in place of a dash, with a Simmering Pot on their boots. */
   | { t: 'run'; who: number }
   /** The Wooden Greatsword digs up whoever stands there, and they come down again, see view/features/greatsword.ts. many: how many it lifts, or fall together. */

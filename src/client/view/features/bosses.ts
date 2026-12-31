@@ -214,9 +214,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
   /** The trail of each of Brightbeard's swings is there only while his weapon is fast, from `leads` seconds before it lands. */
   const SWUNG = [
-    ...[0, 1].map(n => ({ act: 'pounds', lands: WATCH.pounds.lands[n]!, leads: 0.13, arc: 1.5, far: WATCH.pounds.radius[n]!, y: 0.6, deep: 1.1, ms: 230, back: n === 1, heavy: true })),
-    ...[0, 1, 2].map(n => ({ act: 'slices', lands: WATCH.slices.lands[n]!, leads: 0.09, arc: WATCH.slices.arc, far: WATCH.slices.radius, y: 0.9, deep: 0.7, ms: 130, back: n === 1, heavy: false })),
-    { act: 'slices', lands: WATCH.slices.lands[3], leads: 0.2, arc: Math.PI, far: WATCH.slices.spin, y: 0.8, deep: 0.8, ms: 300, back: false, heavy: true },
+    ...[0, 1].map(n => ({ act: 'pounds', lands: WATCH.pounds.lands[n]!, leads: 0.1, arc: 1.5, far: WATCH.pounds.radius[n]!, y: 0.6, deep: 1.1, ms: 230, back: n === 1, heavy: true })),
+    ...[0, 1, 2].map(n => ({ act: 'slices', lands: WATCH.slices.lands[n]!, leads: 0.07, arc: WATCH.slices.arc, far: WATCH.slices.radius, y: 0.9, deep: 0.7, ms: 130, back: n === 1, heavy: false })),
+    { act: 'slices', lands: WATCH.slices.lands[3], leads: 0.17, arc: Math.PI, far: WATCH.slices.spin, y: 0.8, deep: 0.8, ms: 300, back: true, heavy: true },
     { act: 'thrusts', lands: WATCH.thrusts.lands[3], leads: 0.1, arc: WATCH.thrusts.arc, far: WATCH.thrusts.radius, y: 0.7, deep: 0.5, ms: 180, back: false, heavy: false },
   ];
   /** The same for the Pandragon's paws and tail. It turns its back for the third blow on four paws. */
