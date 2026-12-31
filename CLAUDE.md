@@ -172,7 +172,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Attack on the base | `waves.ts` | `waves.ts` | `waves.ts` |
 | The Wartlock, the boss | `toad.ts` | `toad.ts`, `toad-figure.ts`, `view/fire.ts` for its flames, whose base `view/flames.ts` is shared with `pack/field.ts` | `toad.ts` |
 | The Seamantis and the Bellwether, the bosses of Alpha 1.0, only in the world `gear` | `bosses/`, what they share in `boss.ts` and `marks.ts`, and with the Wartlock in `alike.ts`. Her glade is in `rules/mantis-glade.ts`, its clearing in `rules/mountain.ts` | `bosses.ts`, `seamantis-figure.ts`, `seamantis-silk.ts`, `bellwether-figure.ts`, `boss-lightning.ts`, `boss-figure.ts`, `boss-marks.ts` | `bosses.ts`, `boss-sounds.ts` |
-| The Knightshift, a boss for after the Tollstorm, only in the combat lab for now with his first stage (`/?test=knightshift`) | `bosses/knightshift.ts` | `knightshift-figure.ts` | `bosses.ts` |
+| The Knightshift, a boss for after the Tollstorm, only in the combat lab for now: three stages, and two watchmen who guard him in between (`/?test=knightshift`) | `bosses/knightshift.ts` | `knightshift-figure.ts` | `bosses.ts` |
 | The Fire Pendant's fireball | `fireball.ts` | `fireball.ts` | `fireball.ts` |
 | Once the Wartlock is beaten: an outfit to choose and the path to the mountain. "Boss defeated!" for every boss is `client/ui/victory.ts` | `ending.ts` | | `ending.ts` |
 | Outfits, one of which people choose after the Wartlock | `outfits.ts` | `client/view/outfits/`, `wear.ts` | `reward.ts` for the choice, `bag.ts` for the Outfits page |

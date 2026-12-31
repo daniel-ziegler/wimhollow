@@ -132,6 +132,10 @@ export abstract class Boss {
   protected ends() {}
   /** How long it is still there once it is beaten, when everyone gets their part, and until when nobody can walk through it. Without `gives` they get it at once. */
   protected readonly farewell: { readonly gives: number; readonly stands: number; readonly lasts: number } = { gives: 0, stands: 0, lasts: BOSS.beaten };
+  /** It has lost all its health. Whether that isn't the end yet: then it begins something of its own, and nobody has beaten it. */
+  protected revives(): boolean { return false; }
+  /** Whether nothing can hurt it right now, though it is awake. */
+  protected get untouched(): boolean { return false; }
   /** Whether its own body is out of the way, as in the middle of a charge. */
   protected get light() { return false; }
   /** A jump through the air: where from and where to, and between which two seconds of the attack. No blow reaches it up there. */
@@ -184,7 +188,7 @@ export abstract class Boss {
 
   protected begin(act: string) {
     // Whatever it was in the middle of when it was stunned doesn't end the stun.
-    if (this.stunned && this.now < this.lies && !this.stuns.has(act) && act !== 'beaten') return;
+    if (this.stunned && this.now < this.lies && !this.stuns.has(act) && act !== 'beaten' && this.health > 0) return;
     this.act = act; this.age = 0; this.flight = null; this.begins(act);
   }
   protected tell(news: Told, to?: Player) { this.adventure.news('bosses', { ...news, kind: this.kind } as unknown as Note, to); }
@@ -309,7 +313,7 @@ export abstract class Boss {
       else if (this.quiet > steps(4)) { this.quiet = 0; this.adventure.say(player, this.lockedFor(player)); }
       return;
     }
-    if (this.act === 'beaten' || this.act === 'rise' || this.away) return;
+    if (this.act === 'beaten' || this.act === 'rise' || this.away || this.untouched) return;
     if (!this.counts(player)) { this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by: player.id, big: false, blocked: true, far: thrown }); return; }
     this.hitBy.add(player.id); this.quiet = 0;
     const had = this.health;
@@ -319,7 +323,7 @@ export abstract class Boss {
   private get fights() { return this.act !== 'home' && this.act !== 'rise' && this.act !== 'beaten'; }
   /** Fills this part of its stagger bar, for a shield that stopped a whole blow. */
   protected shake(part: number) {
-    if (!this.fights || this.stunned) return;
+    if (!this.fights || this.stunned || this.untouched) return;
     const full = this.bar * this.crowd;
     this.stagger = Math.min(full, this.stagger + full * part); this.quiet = 0;
     if (this.stagger >= full) this.stun();
@@ -332,7 +336,8 @@ export abstract class Boss {
     this.health = Math.max(0, round(this.health - damage + stopped));
     if (!stunned) this.stagger = Math.min(full, this.stagger + stagger);
     this.tell({ t: 'hit', x: round(this.x), z: round(this.z), by, big: stunned, blocked: stopped * 2 >= damage, far: thrown, did: round(damage - stopped), from: sourceOr(thrown && !stagger ? 'patch' : 'ability'), ...(thrown && !stagger && { extra: true }) });
-    if (this.health === 0) {
+    if (this.health === 0 && this.revives()) this.stagger = 0;
+    else if (this.health === 0) {
       this.call(true); this.ends(); this.begin('beaten');
       this.adventure.remember(backAt(this.kind), this.adventure.now + BOSS.home.returns * 60_000);
       this.tell({ t: 'beaten', x: round(this.x), z: round(this.z) });
