@@ -44,7 +44,7 @@ import { legible } from '../legible';
 import type { Clear } from '../keep-clear';
 import { heightAt } from './mountain/ground';
 import { AllyBar } from '../ally-bars';
-import { hurtSign, shareOf } from '../others';
+import { hurtSign, shareOf, inFight } from '../others';
 
 const REST = { up: 0, out: 0 };
 /** How far a pose holds up each arm, so that walking doesn't take a punch away. */
@@ -846,7 +846,7 @@ export class PeopleView {
       // A boss is solid, and hides you like a tree does. Joined figures have copies of the paint, so it is set on what each line is drawn with.
       if (person.id === you) for (const line of figure.halo) (line.material as THREE.Material).stencilFuncMask = PERSON | HIDDEN | (legible.big ? 0 : SOLID);
       if (person.id === you && !this.studio) {
-        this.feet.visible = legible.ring && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
+        this.feet.visible = legible.ring && inFight() && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
       }
       const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }

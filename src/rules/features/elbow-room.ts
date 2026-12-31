@@ -1,9 +1,9 @@
-// Enemies keep some room between each other, on trial in the combat lab (/?test=busy-fight) and off in the game: in a clump nobody sees which one is about to attack, or who stands in it.
+// Enemies keep some room between each other (`&apart=0` for none): in a clump nobody sees which one is about to attack, or who stands in it.
 // Up close their bodies push each other apart at once, as ever (`giveWay` in imps.ts). Around that comes a softer rim, which only moves them slowly. So whatever drags them together still does, and then they drift apart again.
 import type { ImpState } from './imps';
 
-/** much: 0 is the game as it is, 1 what is proposed. wide: how much further apart they want to be than their bodies need, as a part of that. speed: how fast they drift apart at most, in tiles a second. free: this much of the rim is given to them, so that nobody trembles at its edge. */
-export const ELBOW = { much: 0, wide: 0.75, speed: 2.2, free: 0.12 };
+/** much: 1 is the game, 0 none. wide: how much further apart they want to be than their bodies need, as a part of that. speed: how fast they drift apart at most, in tiles a second. free: this much of the rim is given to them, so that nobody trembles at its edge. */
+export const ELBOW = { much: 1, wide: 0.75, speed: 2.2, free: 0.12 };
 export const setElbow = (much: number) => { ELBOW.much = Math.max(0, much); };
 
 /** In these it stands where people have seen that it will strike, or is thrown, or can do nothing, so it isn't moved. It still moves others. */
