@@ -84,7 +84,7 @@ export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
-  | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
+  | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
   | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
   /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
@@ -132,6 +132,7 @@ export class Stage {
     capsOf(site).forEach(([r, u], n) => this.put(n % 3 === 1 ? 'bigcapred' : 'bigcap', Math.round(r * 10) / 10, Math.round(u * 10) / 10, FRONT + n * 0.13));
     this.put('callhorn', ...site.horn, FRONT);
     camp.build(this);
+    this.stands = true;
     this.building = false;
     // Whatever a fight left behind when the world stopped in the middle of it.
     for (const old of this.stood.values()) adventure.remove(old);
@@ -208,11 +209,13 @@ export class Stage {
       for (let n = 0; n < parts; n++) this.put(n % 4 === 2 ? 'wallface' : 'wall', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn);
     });
   }
+  /** Set once all of it is there: what is open already as somebody comes makes no sound. */
+  private stands = false;
   /** The same until something makes it fall. */
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1, shut === 'stormdoor' ? FRONT + Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 2) : undefined), own = this;
     let open = false;
-    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); own.news({ t: 'sound', what: 'gate' }); } };
+    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
   squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
@@ -301,6 +304,7 @@ export class Stage {
     // One at the side, with gifts of its own, is open only once somebody opened it.
     const nth = this.chests.size, { x, z } = this.at(right, up), thing = this.found('camp_chest', x, z, { region: 'isle', camp: this.id, open: this.beaten.chests.has(nth) || (this.done && !more.gives), until: Number.MAX_SAFE_INTEGER, ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
     this.chests.set(thing.id, { gives: this.beaten.chests.has(nth) ? undefined : more.gives, shut: more.shut, opened: more.opened });
+    if (more.opened) this.canEnd = more.shut ? () => more.shut!() === null : () => !this.foesHere.length;
     return thing;
   }
   private ends = false;
@@ -344,7 +348,12 @@ export class Stage {
     for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
   }
 
+  /** Whether the chest that ends the camp can be opened, whether it couldn't at some time, and when that was. */
+  private canEnd: (() => boolean) | null = null;
+  private fought = false; private since = 0;
   private tell() {
+    // Once, and only after a moment: some camps send more of them as the first ones fall.
+    if (this.done || (this.canEnd?.() ?? true)) { if (this.fought && !this.done && this.adventure.now - this.since > 800) { this.fought = false; this.canEnd = null; this.news({ t: 'sound', what: 'cleared' }); } } else { this.fought = true; this.since = this.adventure.now; }
     if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;

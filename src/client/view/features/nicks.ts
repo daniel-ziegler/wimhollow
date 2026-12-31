@@ -22,7 +22,7 @@ import { Wisps, wispTint, type Wisp, type WispTint } from './wisps';
 /** What each one's small light is made of: honey, thistles, the breath of a flower. A Bellstilt has none, and shoots a small petal full of light. */
 const LIGHTS: Record<string, WispTint> = { netter: wispTint(0xfbffe0, 0xb9dc74, 0x4f8a4c), oompaw: wispTint(0xfff4dc, 0xffa96a, 0xc04a3a) };
 const BIG = 0.27, LONG = 0.95, CHEST = 0.8, SCRATCH = 230;
-interface Shot { /** Of a Bellstilt, on whose rim it hangs, beside her face, until it is flung off. */ rim?: number; x: number; y: number; z: number; who: number; at: number; lands: number; tint: WispTint | null; seed: number; side: number }
+interface Shot { /** Whether it was heard as it left. */ told?: true; /** Of a Bellstilt, on whose rim it hangs, beside her face, until it is flung off. */ rim?: number; x: number; y: number; z: number; who: number; at: number; lands: number; tint: WispTint | null; seed: number; side: number }
 interface Bite { by: number; who: number; at: number; told: boolean }
 
 /** Three curved scratches beside each other, as flat as they are drawn. */
@@ -50,7 +50,7 @@ function live(game: Game): Scene {
     news(message) {
       const m = message as unknown as NickNews, now = performance.now(), imp = fight.imps.get(m.by), who = game.people.get(m.who)?.shown;
       if (!who) return;
-      if (m.t === 'hit') { if (marks.length < 24) mark(m.who, now); return; }
+      if (m.t === 'hit') { if (marks.length < 24) mark(m.who, now); fight.note({ t: 'scene', sound: 'scratch', by: m.who, x: who.x, z: who.z }); return; }
       if (!imp) return;
       const dir = Math.atan2(who.x - imp.x, who.z - imp.z);
       const flings = !!m.shot && imp.kind === 'bellstilt';
@@ -70,6 +70,7 @@ function live(game: Game): Scene {
         const imp = fight.imps.get(b.by), who = game.people.get(b.who)?.shown;
         if (!imp || !who || imp.state === 'dead' || imp.state === 'stunned') continue;
         const gap = Math.hypot(who.x - imp.x, who.z - imp.z), dir = Math.atan2(who.x - imp.x, who.z - imp.z);
+        fight.note({ t: 'scene', sound: 'nick', x: imp.x, z: imp.z });
         airOf(game).sweep({ x: imp.x, z: imp.z, y: Math.min(0.95, FIGURES[imp.kind].tall * sizeOf(imp) * 0.5), dir, arc: 0.55, far: Math.max(0.9, Math.min(gap + 0.25, 2.6)), deep: 0.42, ms: 70, back: Math.random() < 0.5, tint: tintOfBody(imp.kind) }, now);
       }
       bites = bites.filter(b => !b.told);
@@ -82,6 +83,7 @@ function live(game: Game): Scene {
           if (now >= s.at) delete s.rim;
         }
         if (now < s.at) continue;
+        if (!s.told) { s.told = true; fight.note({ t: 'scene', sound: 'fling', x: s.x, z: s.z }); }
         const to = game.people.get(s.who)!.shown, at = (t: number) => { const gx = to.x - s.x, gz = to.z - s.z, off = Math.sin(Math.PI * t) * 0.13 * s.side; return { x: s.x + gx * t + gz * off, y: mix(s.y, CHEST + up(to), smooth(t)) + 0.35 * Math.sin(Math.PI * t), z: s.z + gz * t - gx * off }; };
         const t = clamp((now - s.at) / Math.max(1, s.lands - s.at)), p = at(t), q = at(t + 0.03), flat = Math.hypot(q.x - p.x, q.z - p.z);
         const one = { ...p, dir: Math.atan2(q.x - p.x, q.z - p.z), rises: flat > 1e-4 ? (q.y - p.y) / flat : 0, big: BIG * (0.5 + 0.5 * out3(clamp(t * 5))), long: LONG * clamp(t * 4 + 0.3), seed: s.seed };
