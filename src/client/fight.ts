@@ -63,6 +63,8 @@ const OUCH = 90, HEAVY = 1.4;
 const LAST = { long: 460, pace: 0.28, alone: 9 };
 /** How fast you walk during a punch. */
 const SLOW = 0.6;
+/** A button that was down for less than this was clicked and not held, and whoever clicks may click again within this. In milliseconds. */
+const CLICK = 300;
 /** A shot that takes at least so long goes on following the mouse, and the server hears of it this long before the arrow leaves. In milliseconds. */
 const LONG_DRAW = 250, AHEAD = 90;
 /** How far from you an imp may at least be for a tap or key to aim at it. With a longer weapon it may be further, see `from` in WEAPONS. */
@@ -751,7 +753,23 @@ export class Fight {
     const swing = this.swings.get(this.game.you), every = swing ? this.moveOf(swing).time : 0;
     return { left: swing ? Math.max(0, swing.at + every - now) : 0, every };
   }
-  get pace() { return this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : 1; }
+  /** Whether the button for punching is down, since when it is so, and whether it was held before and not only clicked. x and z: where you were in the last picture. */
+  private readonly grip = { down: false, since: -1e9, held: false, x: 0, z: 0 };
+  /** For so long you walked freely in this swing, in milliseconds. The next one waits for as long, so that letting go between two blows gains nobody anything. */
+  private loosened = 0;
+  /** Call in every picture. down: whether the button for punching is held. */
+  holds(now: number, down: boolean) {
+    const { grip } = this, { x, z } = this.game.position;
+    if (down !== grip.down) { if (!down) grip.held = now - grip.since > CLICK; grip.down = down; grip.since = now; }
+    if ((x !== grip.x || z !== grip.z) && this.isLoose && this.busy(this.game.you, now)) this.loosened += STEP_MS;
+    grip.x = x; grip.z = z;
+  }
+  /** You let go, and the blow is out: nothing holds you back any more, although your swing isn't over. */
+  private get isLoose() {
+    const { grip } = this, s = this.swings.get(this.game.you), own: Weapon = WEAPONS[this.weapon];
+    return own.loose === true && s !== undefined && s.move < own.moves.length && !grip.down && this.wish === null && this.now >= grip.since + (grip.held ? 0 : CLICK) && msOf(s, this.now) >= moveIn(s.weapon, s.move, s.finale).contact;
+  }
+  get pace() { return this.isLoose ? 1 : this.swings.get(this.game.you)?.turns && this.busy(this.game.you, this.now) ? SPIN.walks : this.charging.has(this.game.you) ? CHARGING : this.rushing ? RUSHING : this.busy(this.game.you, this.now) ? kinOf(this.weapon) === 'willow_bow' ? this.bowPace : this.casts ?? (WEAPONS[this.weapon] as Weapon).walks ?? SLOW : 1; }
 
   /** How fast you walk while the beam of your staff is on somebody. With nobody in reach you go on as with any weapon, so that you can walk up to them. */
   private get casts() {
@@ -1006,7 +1024,7 @@ export class Fight {
     const leaps = this.leaps && now <= dash.ends + FROM_DASH.lasts, opens = leaps && !!this.built.get(you)?.opens;
     const position = this.stand;
     const over = Math.max(this.rests, last ? last.at + this.moveOf(last).time : -1e9), staff = kinOf(this.weapon) === 'bloom_staff', bow = kinOf(this.weapon) === 'willow_bow';
-    if (now < over) return null;
+    if (now < over + this.loosened) return null;
     // What isn't in your hand can't strike.
     if (this.isAway(you)) return null;
     const own: Weapon = WEAPONS[this.weapon], kept = !last && !opens && this.kept?.weapon === this.weapon && now <= this.kept.until ? this.kept : null, was = kept ?? last,
@@ -1016,7 +1034,7 @@ export class Fight {
     // The dash is the wind-up, so that the blow lands as it ends. One that takes longer begins with the dash.
     if (now < dash.ends && (now < dash.began + FROM_DASH.least || now < dash.ends - (moveIn(this.weapon, move, finale).contact - into) / this.quickness(leaps))) return null;
     if (!move && !finale && now < this.again) return null;
-    this.wish = null; this.kept = null;
+    this.wish = null; this.kept = null; this.loosened = 0;
     // By where you are drawn, because after a leap the picture is still on its way, and the mouse with it.
     const seen = (!bow && this.game.me?.shown) || position, points = at !== null && Math.hypot(at.x - seen.x, at.z - seen.z) > 0.2;
     let dir = points ? Math.atan2(at.x - seen.x, at.z - seen.z) : this.looks.get(you) ?? position.facing;
