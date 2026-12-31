@@ -94,10 +94,12 @@ export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
-export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers ? !LAB_ONLY.has(id) : !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only where gathering is on trial (gathers.ts). */
 const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack']);
-export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id);
+/** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
+const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>(['lesser_fire', 'greater_fire', 'lesser_wind', 'greater_wind', 'spirit_bolt', 'seed_pod']);
+export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id) || LAB_ONLY.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
 /** Small finds such as branches and seeds, and not a tool, weapon or key. */
