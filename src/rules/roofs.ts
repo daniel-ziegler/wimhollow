@@ -11,6 +11,8 @@ const key = (x: number, z: number, story: number) => `${x},${z},${story}`;
 /** All tiles of roof, by their middle. */
 export class Roofs {
   readonly at = new Map<string, Thing>();
+  /** The words of the tiles that were asked for, because the mouse asks for the same ones many times in a picture. */
+  readonly words = new Map<Tile, string>();
   constructor(roofs: Iterable<Thing> = []) { for (const roof of roofs) this.at.set(key(roof.x, roof.z, storyOf(roof)), roof); }
   get size() { return this.at.size; }
   /** The one over a spot of a story. */
@@ -33,25 +35,56 @@ function next(roofs: Roofs, { x, z, state }: Tile, along: number, across: number
   const there = roofs.at.get(key(half(x + along * c + across * s), half(z - along * s + across * c), storyOf({ state })));
   return there && isTurned(there) === isTurned({ state }) ? there : undefined;
 }
+/** Whether the same roof goes on there. A gap of one tile in it counts too, so the roof keeps its shape while its last tiles are laid. */
+function goesOn(roofs: Roofs, roof: Tile, along: number, across: number): boolean {
+  const is = (a: number, b: number) => { if (!a && !b) return true; const there = next(roofs, roof, a, b); return there !== undefined && alike(there, roof); };
+  return is(along, across) || (next(roofs, roof, along, across) === undefined && ((is(along - 1, across) && is(along + 1, across)) || (is(along, across - 1) && is(along, across + 1))));
+}
+/** How long a roof can be for all of it to have one height. */
+const LONG = 24;
+/** How many tiles a gable roof goes on to each side of its ridge, from this tile and at this many steps along it. */
+function runAt(roofs: Roofs, roof: Tile, along: number, from: number): readonly [number, number] {
+  let low = from, high = from;
+  while (from - low < FAR && goesOn(roofs, roof, along, low - 1)) low--;
+  while (high - from < FAR && goesOn(roofs, roof, along, high + 1)) high++;
+  return [low, high];
+}
+/** The same for the whole roof: where it is one row wider further along, that row is being laid, and this part is as high as if it had it already. A roof that is wider still is another part of the house. */
+function widthOf(roofs: Roofs, roof: Tile, along = 0, own = runAt(roofs, roof, along, 0)): readonly [number, number] {
+  let [low, high] = own;
+  for (const way of [-1, 1]) for (let run = own, a = along + way; Math.abs(a - along) <= LONG; a += way) {
+    const from = Array.from({ length: run[1] - run[0] + 1 }, (_, i) => run[0] + i).find(k => goesOn(roofs, roof, a, k));
+    if (from === undefined) break;
+    run = runAt(roofs, roof, a, from);
+    if (run[0] === own[0] - 1) low = run[0];
+    if (run[1] === own[1] + 1) high = run[1];
+  }
+  return [low, high];
+}
 /** The nine points of a tile where its height is known: rows across the ridge, each along it. */
 const HALVES = [0, 0.5, 1] as const;
-/** How far each of those points is from the edge, in halves of a tile, then on which sides it ends: without a neighbor (1), or at another roof (2). Tiles with the same word look the same. */
+/** How far each of those points is from the edge, in halves of a tile, then on which sides it ends: without a neighbor (1), at another roof (2), where the ridge goes on at another height (3), or at a gap that is still to be filled (4). Tiles with the same word look the same. */
 export function roofWord(roofs: Roofs, roof: Tile): string {
+  let word = roofs.words.get(roof);
+  if (word === undefined) roofs.words.set(roof, word = wordOf(roofs, roof));
+  return word;
+}
+function wordOf(roofs: Roofs, roof: Tile): string {
   const away = Array<number>(9).fill(FAR), gable = isGable(roof), sides: number[] = [];
+  const [low, high] = gable ? widthOf(roofs, roof) : [0, 0];
   if (gable) for (const side of [-1, 1]) {
-    for (let n = 1; n <= FAR; n++) {
-      const there = next(roofs, roof, 0, n * side);
-      if (there && alike(there, roof)) continue;
-      sides.push(n - 1);
-      for (let i = 0; i < 9; i++) { const across = HALVES[Math.floor(i / 3)]!, far = n - 1 + (side < 0 ? across : 1 - across); away[i] = Math.min(away[i]!, far); }
-      break;
-    }
+    const n = side < 0 ? -low : high;
+    sides.push(n);
+    for (let i = 0; i < 9; i++) { const across = HALVES[Math.floor(i / 3)]!, far = n + (side < 0 ? across : 1 - across); away[i] = Math.min(away[i]!, far); }
   } else for (let dz = -FAR; dz <= FAR; dz++) for (let dx = -FAR; dx <= FAR; dx++) {
-    const there = next(roofs, roof, dx, dz);
-    if ((there && alike(there, roof)) || (!dx && !dz)) continue;
+    if (goesOn(roofs, roof, dx, dz)) continue;
     for (let i = 0; i < 9; i++) { const px = HALVES[i % 3]!, pz = HALVES[Math.floor(i / 3)]!, far = Math.max(dx - px, px - dx - 1, dz - pz, pz - dz - 1, 0); if (far < away[i]!) away[i] = far; }
   }
-  const ends = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([dx, dz]) => { const there = next(roofs, roof, dx, dz); return there ? (alike(there, roof) ? 0 : 2) : 1; });
+  const ends = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([dx, dz]) => { const there = next(roofs, roof, dx, dz); if (!there) return goesOn(roofs, roof, dx, dz) ? 4 : 1;
+    if (!alike(there, roof)) return 2;
+    if (!gable || !dx) return 0;
+    const [l, h] = widthOf(roofs, roof, dx);
+    return l === low && h === high ? 0 : 3; });
   // On straw a roll lies on the ridge. Where that is right between two tiles, this one draws it.
   const beyond = roof.state.style === 'thatch' && sides.length === 2 && sides[1] === sides[0]! + 1;
   return `${away.map(far => (far * 2).toString(36)).join('')}${ends.join('')}${gable ? 'g' : 'h'}${beyond ? 'r' : ''}${isTurned(roof) ? 't' : ''}`;
@@ -76,3 +109,26 @@ export function whole(roofs: Roofs, from: Iterable<Thing>, same: (a: Thing, b: T
 }
 /** The tiles that turn along when one of them is laid another way: all of the same roof. */
 export const turnsWith = (roofs: Iterable<Thing>, one: Thing): Set<Thing> => whole(new Roofs(roofs), [one], alike);
+
+/** A spot in the measures of a tile: along its ridge and across it, from its middle. */
+const inTile = (roof: Tile, { x, z }: { x: number; z: number }) => { const way = wayOf(roof), c = Math.cos(way), s = Math.sin(way), dx = x - roof.x, dz = z - roof.z; return { along: dx * c - dz * s, across: dx * s + dz * c }; };
+/** How far a spot on a tile is from the edge of the roof, in tiles, which says how high the roof is there. */
+export function awayAt(roofs: Roofs, roof: Tile, at: { x: number; z: number }): number {
+  const { along, across } = inTile(roof, at), long = isTurned(roof) ? Math.SQRT2 : 1, away = [...roofWord(roofs, roof).slice(0, 9)].map(c => parseInt(c, 36) / 2 * long), clamp = (n: number) => Math.max(0, Math.min(2, (n / long + 0.5) * 2)), u = clamp(along), v = clamp(across), i = Math.min(1, Math.floor(u)), k = Math.min(1, Math.floor(v)), p = (a: number, b: number) => away[(k + b) * 3 + i + a]!;
+  return (p(0, 0) * (1 - (u - i)) + p(1, 0) * (u - i)) * (1 - (v - k)) + (p(0, 1) * (1 - (u - i)) + p(1, 1) * (u - i)) * (v - k);
+}
+/** Whether a place without a roof is a gap in one: it is on at least three of its sides. */
+export const isGap = (roofs: Roofs, place: Tile): boolean => [[-1, 0], [1, 0], [0, -1], [0, 1]].filter(([a, b]) => next(roofs, place, a!, b!)).length > 2;
+/**
+ * The style of the wall under each end of a gable tile, for what fills the gable: left, right, back and front, or '-' without any wall near there.
+ * Where that is a door or nothing, it goes by the next wall in the same row, and then by those further in or out. wall: the style of the wall in the middle of an edge.
+ */
+export function wallsUnder(roof: Tile, wall: (x: number, z: number) => string | undefined): string {
+  if (!isGable(roof)) return '';
+  const long = isTurned(roof) ? Math.SQRT2 : 1, way = wayOf(roof), c = Math.cos(way) * long, s = Math.sin(way) * long, half = (n: number) => Math.round(n * 2) / 2;
+  const at = (along: number, across: number) => wall(half(roof.x + along * c + across * s), half(roof.z - along * s + across * c));
+  return ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([a, b]) => {
+    for (const inward of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5]) for (let n = 0; n <= FAR; n++) for (const side of n ? [-1, 1] : [1]) { const found = at(a * (0.5 - inward) + (a ? 0 : n * side), b * (0.5 - inward) + (b ? 0 : n * side)); if (found !== undefined) return found; }
+    return '-';
+  }).join(',');
+}
