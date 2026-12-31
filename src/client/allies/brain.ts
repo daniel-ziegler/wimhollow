@@ -88,7 +88,7 @@ const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4)
 export class Ally {
   private seq = 0;
   private readonly sees = new Map<string, { at: number; edge: number }>();
-  private dash = 0; private dashWay = 0;
+  private dash = 0; private dashWay = 0; private flitsAt = 0;
   private aims: Foe | null = null; private aimsAt = 0;
   private heals: Player | null = null; private healsAt = 0;
   private rests = false; private restsAt = 0;
@@ -327,6 +327,8 @@ export class Ally {
     if (out?.item === 'nightglass_daggers' && scene.now > goneAt(out) - 700 && !isAway(adventure, me)) { const { x, z } = whereIs(out, scene.now); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, { x, z }), x, z, again: true }); return; }
     // Rush or Surge first, and then their right click whenever there is energy for it.
     const { pendant } = buildOf(adventure, me).slots, item = wornBy(adventure, me).weapon;
+    // The dashes of a Flit go right through whom they fight, one after the other between their swings.
+    if (me.extra > 0 && gap < 1.6 && now >= this.flitsAt && !isNetted(adventure, me)) { this.flitsAt = now + 700; this.dash = 1; this.dashWay = dir; return; }
     if (pendant && gap < weapon.reach + 1 && canSpend(adventure, me, 24)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
     if (item && !HELD[item] && gap < (weapon.reach > 4 ? 7 : 4.5) && random() < 0.08 && canSpend(adventure, me, rightCosts(item) + 3)) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: target.x, z: target.z });
   }

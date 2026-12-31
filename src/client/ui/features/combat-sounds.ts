@@ -363,6 +363,8 @@ export class FightSounds {
         break;
       // It rises out of the pendant and arrives in the weapon with a soft ring. A Rush is quicker and brighter. Pressed again, only the ring comes.
       case 'release': {
+        // Three quick breaths of air for the dashes of a Flit, each higher.
+        if (h.kind === 'white') { [0, 0.07, 0.14].forEach((later, i) => hiss(t + later, 0.15, (500 + 260 * i) * p, (1700 + 800 * i) * p, 0.26 + 0.05 * i, 0.04)); tone(t, 0.12, 150 * p, 70, 0.35); break; }
         const blue = h.kind === 'blue', rings = blue ? 0.24 : 0.12;
         if (!h.again) { hiss(t, rings + 0.1, blue ? 380 : 900, blue ? 2100 : 4200, 0.34, rings * 0.8); tone(t, rings + 0.08, blue ? 165 : 330, blue ? 495 : 880, 0.2, 'triangle'); }
         const at = t + (h.again ? 0 : rings); tone(at, 0.34, blue ? 494 : 880, blue ? 494 : 880, 0.13, 'triangle'); tone(at, 0.22, blue ? 988 : 1319, blue ? 988 : 1319, 0.06);
@@ -422,7 +424,8 @@ export class FightSounds {
       // A big drum: the stick, the skin whose tone falls, and what is below. Then the skin once more, softer.
       case 'drum': hiss(t, 0.05, 3200, 500, 1, 0.001); tone(t, 0.62, 168 * p, 58, 1.1); tone(t, 0.34, 252 * p, 96, 0.42, 'triangle'); tone(t, 0.42, 92, 30, 1); hiss(t + 0.02, 0.45, 620, 110, 0.5, 0.01); tone(t + 0.17, 0.4, 132 * p, 56, 0.4); break;
       case 'toll': [[262, 0.5, 1.3], [524, 0.3, 1], [629, 0.2, 0.8], [786, 0.16, 0.7], [1056, 0.12, 0.5]].forEach(([f, v, long]) => tone(t, long!, f!, f! * 0.995, v!)); tone(t, 0.36, 100, 34, 0.9); hiss(t, 0.3, 500, 2200, 0.3, 0.05); break;
-      case 'dash': hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
+      // A cut of a Flit: the same air, harder and with an edge.
+      case 'dash': if (h.flit) { const q = 0.85 + Math.random() * 0.3; hiss(t, 0.055, 6800 * q, 3400 * q, 0.64, 0.004); hiss(t + 0.02, 0.19, 1500 * q, 5600 * q, 0.6, 0.07); hiss(t + 0.11 * q, 0.13, 3800, 1300 * p, 0.22, 0.03); tone(t + 0.012, 0.09, 175 * p, 66, 0.78); } else hiss(t, 0.24, 420 * p, 1900 * p, 0.45, 0.05); break;
       // A fist thumps where a blade would ring.
       case 'thud': case 'hit':
         // The boss is big, so a blow on it has a deep thump under it.

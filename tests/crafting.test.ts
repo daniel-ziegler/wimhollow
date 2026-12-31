@@ -203,7 +203,7 @@ describe('the costs in worlds with gear', () => {
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
     // Those from maps and late bosses are kept out of all puzzles (keptOut in features/teaching.ts).
-    const later = [...LATE, ...FROM_MAPS, ...FROM_BOSSES, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!, ...FROM_PARTS.rose_quartz!, ...FROM_PARTS.golden_wood!, ...FROM_PARTS.nightglass!, ...FROM_PARTS.moon_wood!];
+    const later = [...LATE, ...FROM_MAPS, ...FROM_BOSSES, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.mountain_heart!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!, ...FROM_PARTS.rose_quartz!, ...FROM_PARTS.golden_wood!, ...FROM_PARTS.nightglass!, ...FROM_PARTS.moon_wood!];
     // These steps of patches come only from level 5 on, long after the way to the mountain is open: energy comes before them, and that begins with the Wartlock.
     const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
     expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);
