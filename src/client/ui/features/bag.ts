@@ -1014,7 +1014,7 @@ export const bag: StartScreen = app => {
     if (slotFor(item) !== slot || !spares({ ...game.worn, ...(takesBoth(item) && { offhand: null }), [slot]: item }) || wearsAtOnce(app, item)) return;
     app.ask('gear', { wear: item });
   }
-  /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight the rules let nobody change, so there it only comes up for a click. */
+  /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight it only comes up for a click, so that it isn't in the way of a mouse that goes past. */
   const swapsFor = (slot: WearSlot) => listItems(game.bag).map(([item]) => item).filter(item => slotFor(item) === slot && heldIn(game.worn, slot) !== item).sort(byKind);
   const swaps = new SwapRow(hud, { others: swapsFor, wear, may: () => !busy() && !card.open && !fightOf(game).isDown, mayRest: () => !inFight() });
   /** Puts some of an item into the open chest. The rules say what is in both afterwards. */
