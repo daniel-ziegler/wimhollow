@@ -35,6 +35,8 @@ interface Around {
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
 const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press).replace(/old left click/g, hands.touch ? 'old Swing' : 'old left click'); };
+/** The single sounds are short and many, so they are counted apart, as on the project's status page. */
+const howMany = (left: readonly { id: string }[]) => { const sounds = left.filter(f => f.id.startsWith('sound-')).length, rest = left.length - sounds; return [rest && `${rest} left`, sounds && `${sounds} ${sounds === 1 ? 'sound' : 'sounds'}`].filter(Boolean).join(' + ') || 'All done'; };
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 /** What to do, at the top of the left side of the page for combat. */
@@ -226,13 +228,13 @@ export class Newer {
       buttons.append(good!, notYet!, back); if (next) buttons.append(this.press('Next', 'Try the next one, and come back to this later', () => this.begin(next)));
       if (!done) buttons.append(already!);
       else {
-        if (said || !now.within) name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : 'Answered')); name.title += said && `\nYou said: “${said}”`;
+        if (said || !now.within) name.append(make('small', 'given', said === ALREADY ? said : said ? `You said: “${said}”` : now.quiet ? 'Nothing to answer' : 'Answered')); name.title += said && `\nYou said: “${said}”`;
         if (said === GOOD) { good!.setAttribute('aria-pressed', 'true'); good!.disabled = true; }
         if (!now.old) buttons.append(this.press('Undo', `Take back your answer for “${now.name}”`, () => this.unanswer(now, said), 'plain'));
       }
     }
     else { if (left.length) buttons.append(this.tries(now)); buttons.append(back); }
-    const more = this.press(left.length ? `${left.length} left` : 'All done', open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
+    const more = this.press(howMany(left), open ? 'Close the list' : `Show everything to try. ${left.length} still wait for your feedback`, () => { this.open = !this.open; this.show(); }, 'more');
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
     button.title = this.brings.join('\n'); this.tellWhen();
@@ -247,7 +249,7 @@ export class Newer {
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
-    const fold = this.press(`Feedback given (${done.length})`, this.done ? 'Fold what is done' : 'Show what is done', () => { this.done = !this.done; this.show(); }, 'fold more');
+    const fold = this.press(`Everything else (${done.length})`, this.done ? 'Fold it' : 'What you answered, and what needs no answer right now', () => { this.done = !this.done; this.show(); }, 'fold more');
     fold.setAttribute('aria-expanded', String(this.done)); fold.append(make('i'));
     const others = this.press(`Also changed (${ALSO.length})`, 'What else came into the game. There is nothing to answer', () => { this.also = !this.also; this.show(); }, 'fold more');
     others.setAttribute('aria-expanded', String(this.also)); others.append(make('i'));
@@ -257,14 +259,14 @@ export class Newer {
   /** The way to the other list, with how many wait there. */
   private across(): HTMLElement[] {
     if (!OTHER) return [];
-    const a = make('a', 'across', `${OTHER.name}: ${OTHER.waiting().length} left`); a.href = OTHER.link;
+    const a = make('a', 'across', `${OTHER.name}: ${howMany(OTHER.waiting())}`); a.href = OTHER.link;
     return [a];
   }
   /** A press on it tries it. The bar has the answers for the one being tried, and the others show theirs under the mouse. */
   private row(f: ToTry, now = false) {
     const state = stateOf(f), row = make('article', now ? 'now' : state), said = saidOf(f), comment = heard.get(f.id);
     // Nearly everything here is made with Tobias, so only others are named.
-    const facts = [now ? 'Trying it now' : state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : 'Feedback given') : isArrival(f) && state === 'new' ? 'New' : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, now && f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
+    const facts = [now ? 'Trying it now' : state === 'done' ? (said === ALREADY ? said : said ? `“${said}”` : f.quiet ? 'Nothing to answer' : 'Feedback given') : isArrival(f) && state === 'new' ? 'New' : STATES[state], f.by !== HOST && f.by && `by ${f.by}`, now && f.tests && TESTS[f.tests]].filter(Boolean).join(' · ');
     const rest = [comment ? `You said: “${comment.text}”` : state === 'changed' && said ? `You said: “${said}”` : '', comment?.answer ? `Claude: ${comment.answer}` : '', doing(f), f.better ? `Better since: ${f.better}` : ''].filter(Boolean);
     const name = this.press('', `${now ? 'Set it up again' : 'Try it'}: ${f.name}`, () => this.begin(f), 'name'); if (rest.length) name.title = rest.join('\n');
     name.append(make('strong', '', f.name), make('small', 'state', facts), ...(now ? rest.map(t => make('small', '', t)) : []));

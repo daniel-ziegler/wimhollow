@@ -25,6 +25,8 @@ export const WADE_SLOW = 0.5;
 
 /** How far away (in tiles) you can place or remove things. */
 export const REACH = 5;
+/** The same for walls, floors and everything else of a house. Becca asked for twice as far as before. */
+export const BUILD_REACH = 10;
 /** How close you must be to use something. The server allows a little more, because it hears of your steps late. */
 export const USE_REACH = 2;
 export const USE_SLACK = 0.8;
