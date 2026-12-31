@@ -9,14 +9,14 @@ import { formOf } from './wall-forms';
 
 /** '' is plain wood. The others are the packs of furniture.ts. Saved, so never rename one. */
 export type Style = '' | Pack;
-/** How a piece looks besides how it stands. pane: a wall with a window. up: a raised floor. */
-export interface Finish { style: Style; pane: boolean; up: boolean }
+/** How a piece looks besides how it stands. pane: a wall with a window. up: a raised floor. gable: a roof with two slopes (roofs.ts). */
+export interface Finish { style: Style; pane: boolean; up: boolean; gable?: boolean }
 export const PLAIN: Finish = { style: '', pane: false, up: false };
 export const styleOf = ({ style }: ThingState): Style => (isPack(style) ? style : '');
-export const finishOf = (state: ThingState): Finish => ({ style: styleOf(state), pane: state.pane === true, up: state.up === true });
+export const finishOf = (state: ThingState): Finish => ({ style: styleOf(state), pane: state.pane === true, up: state.up === true, gable: state.gable === true });
 /** What a kind of piece can have of it. */
-export const finishFor = (kind: string, { style, pane, up }: Finish): Finish => ({ style: ['wall', 'floor', 'door', 'stairs', 'roof'].includes(kind) ? style : '', pane: kind === 'wall' && pane, up: kind === 'floor' && up });
-export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane === b.pane && a.up === b.up;
+export const finishFor = (kind: string, { style, pane, up, gable }: Finish): Finish => ({ style: ['wall', 'floor', 'door', 'stairs', 'roof'].includes(kind) ? style : '', pane: kind === 'wall' && pane, up: kind === 'floor' && up, gable: kind === 'roof' && gable === true });
+export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane === b.pane && a.up === b.up && !a.gable === !b.gable;
 /** What one piece takes in each style. */
 const STUFF: { readonly [S in Style]: 'branch' | 'stone' } = { '': 'branch', stone: 'stone', leaf: 'branch', mush: 'branch', shore: 'branch', spirit: 'stone' };
 export function priceOf(kind: string, { style, up }: Finish, times: number): Items {

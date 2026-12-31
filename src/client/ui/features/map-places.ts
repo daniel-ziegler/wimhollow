@@ -15,6 +15,7 @@ import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import { cookStageOf, smellsSoup } from '../../cook';
+import { spiritStageOf } from '../../stump-spirit';
 import { farmMarks, hasWonHere } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
@@ -71,6 +72,7 @@ const reviewed = (game: Game): MapPlace[] => {
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
       : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
+      : t.kind === 'stump_spirit' && spiritStageOf(game) !== null ? [{ x: t.x, z: t.z, icon: 'stump', name: 'Old spirit', line: spiritStageOf(game) === 'done' ? 'It sells the spirit deer and weapon maps.' : 'The cook’s old friend. It sleeps all day.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t, map) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),

@@ -79,7 +79,9 @@ export const THINGS = {
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
-  /** Whoever sells the maps that lead to weapons, see features/weapon-maps.ts. For now a board that stands in for them, only on the test page. */
+  /** The old spirit on its stump, which sells the spirit deer and weapon maps, see features/stump-spirit.ts. */
+  stump_spirit: { name: 'Old spirit', radius: 1.62, state: {} },
+  /** A board that sells the maps that lead to weapons (features/weapon-maps.ts), only on their test page. In the game the old spirit does. */
   mapmaker: { name: 'Map board', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
   mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
