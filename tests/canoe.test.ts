@@ -34,13 +34,15 @@ it('nothing is in the way of a canoe', () => {
     for (const s of rocks) if (Math.abs(s.x - x) < 5) expect(Math.hypot(s.x - x, s.z - z) - s.radius, `${x} ${z}`).toBeGreaterThan(0.6);
   }
 });
-it('brings someone to free ground on the beach, with the canoe to take along', () => {
+it('brings someone to free ground on the beach, where the canoe stays', () => {
   const { world, adventure, ada, canoe, use, run } = beside();
   expect(canoe()).toBeDefined(); expect(adventure.bag(ada).canoe ?? 0).toBe(0);
   use(); run(40_000);
   expect(ada.x).toBeLessThan(20); expect(world.land.isFree(ada.x, ada.z)).toBe(true);
   expect(adventure.thingsOf('canoe')).toHaveLength(1);
-  use(); expect(canoe()).toBeUndefined(); expect(adventure.bag(ada).canoe).toBe(1);
+  const { id } = canoe()!;
+  use(); adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: id } });
+  expect(canoe()?.id).toBe(id); expect(adventure.bag(ada).canoe ?? 0).toBe(0);
 });
 it('gives everyone a place of their own on the beach, also beside canoes that lie there and with more people than places', () => {
   const { world, adventure, ada, use, run } = beside(), river = besideRiver(map);
@@ -53,12 +55,13 @@ it('gives everyone a place of their own on the beach, also beside canoes that li
   expect(lie).toHaveLength(BERTHS);
   for (const a of lie) for (const b of lie) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(1.2);
   for (const p of [ada, ...others]) expect(world.land.isFree(p.x, p.z), `${p.x} ${p.z}`).toBe(true);
-  // Nobody loses theirs, and a place that is free again is taken again.
-  const last = others.at(-1)!, spot = lie[2]!;
-  expect(adventure.bag(last).canoe).toBe(1);
-  adventure.receive(others[1]!, { t: 'use', id: spot.id }); expect(adventure.bag(others[1]!).canoe).toBe(1);
-  rides(last); run(40_000);
-  expect(adventure.thingsOf('canoe').some(t => Math.hypot(t.x - spot.x, t.z - spot.z) < 0.1)).toBe(true);
+  // Nobody can take one away, so the oldest makes room for the next.
+  const last = others.at(-1)!, oldest = lie.reduce((a, b) => (a.id < b.id ? a : b));
+  expect([ada, ...others].map(p => adventure.bag(p).canoe ?? 0)).toEqual(Array(BERTHS + 1).fill(0));
+  adventure.give(last, { canoe: 1 }); rides(last); run(40_000);
+  const now = adventure.thingsOf('canoe');
+  expect(now).toHaveLength(BERTHS); expect(now.some(t => t.id === oldest.id)).toBe(false);
+  expect(now.some(t => Math.hypot(t.x - oldest.x, t.z - oldest.z) < 0.1)).toBe(true);
 });
 it('goes along with someone who leaves in the middle of a ride, where nobody could reach it, and they are still sent to the river', () => {
   const { adventure, ada, canoe, use, run } = beside(), rode = () => adventure.recall('canoe:rode:ada');
@@ -90,11 +93,10 @@ it('always comes into a full bar, with one extra space in a full bag that is gon
   for (const id of kinds.slice(0, 21)) { adventure.give(ada, { [id]: stackOf(id) }); step(); }
   const full = { ...adventure.bag(ada) }, put = () => adventure.receive(ada, { t: 'useItem', item: 'canoe', x: canoe()?.x ?? ada.x, z: canoe()?.z ?? ada.z });
   expect([stacks(), over(), bar().includes(null)]).toEqual([21, 0, false]);
-  // Taken off the sand, with the last slot in hand: that one stays.
+  // Taken off the river, with the last slot in hand: that one stays.
   const last = bar()[8]!;
   adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 8 } });
-  adventure.change(canoe()!, { afloat: false });
-  adventure.receive(ada, { t: 'use', id: canoe()!.id }); step();
+  adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: canoe()!.id } }); step();
   expect(bar()[7]).toBe('canoe'); expect(bar()[8]).toBe(last);
   expect(adventure.bag(ada)).toEqual({ ...full, canoe: 1 }); expect(over()).toBe(1);
   // It is still so when they come back, and nothing more fits.
