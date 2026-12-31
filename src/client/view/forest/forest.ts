@@ -18,6 +18,7 @@ import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
 import { ontoBridges } from './bridge-ways';
+import { droopBy, growHollowTrees } from './hollow-trees';
 import { wholeHollow } from './hollow-whole';
 import { choose, FIRST, growWillows, isWillow, KINDS, staged } from './willows';
 import { fromPath } from './earth';
@@ -319,6 +320,11 @@ export class ForestView implements LandView {
       choose(name, single);
       if (KINDS[name]) { const made = growWillows(this.sun, this.away); made.crowns.forEach((c, i) => { this.crowns.hollowtree[FIRST + i] = c; }); for (const s of this.stands) if (s.shape === 'hollowtree' && s.version >= FIRST && s.version < FIRST + 4) { s.mesh.geometry = made.shapes[s.version - FIRST]!; if (s.near) s.near.geometry = s.mesh.geometry; this.closed.delete(s.mesh.geometry); this.shapes.hollowtree[s.version] = s.mesh.geometry; } }
       for (const c of this.chunks.values()) { c.scenery = this.wild.scenery(c.cx, c.cz); this.again(c); if (c.planted) { this.due.delete(c); this.work(c, Infinity); } }
+      this.stale = true;
+    };
+    (window as unknown as Record<string, unknown>).__droop = (much: number) => {
+      droopBy(much); const made = growHollowTrees(this.sun, this.away);
+      made.shapes.forEach((g, i) => { this.shapes.hollowtree[i] = g; }); for (const s of this.stands) if (s.shape === 'hollowtree' && s.version < made.shapes.length) { s.mesh.geometry = made.shapes[s.version]!; if (s.near) s.near.geometry = s.mesh.geometry; this.closed.delete(s.mesh.geometry); }
       this.stale = true;
     };
     this.unseen = new Unseen(item => {
