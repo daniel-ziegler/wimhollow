@@ -7,7 +7,7 @@ import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items'
 import type { Player } from '../world';
 import { DAGGER_ROUNDS } from './dagger-rounds';
 import { Dens } from './dens';
-import { buildOf, type SlotBuild } from './build';
+import { acted, buildOf, type SlotBuild } from './build';
 import { prizeOf, STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
@@ -26,7 +26,7 @@ import { isIntro, isOnOwn } from './guide-steps';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, HEART_KINDS, nextHealth } from './health';
-import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, wrap, type Imp, type ImpOrders } from './imps';
+import { vigorOf, GRAZED, IMP_STATES, Imps, LEASH, SEEN_LATE, wrap, type Imp, type ImpOrders } from './imps';
 import { blowOf, IMP_KIND_IDS, kindOf, type ImpKind } from './kinds';
 import { powerOf } from './kinds/ranks';
 import { givenBy, isAway, lessBy, ownGrudge } from './shield';
@@ -52,6 +52,8 @@ export interface Weapon {
   walks?: number;
   /** The same for a staff whose beam is on somebody. */
   beams?: number;
+  /** Whoever lets go of the button walks at full speed as soon as the blow is out, see `isLoose` in client/fight.ts. */
+  loose?: true;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
@@ -138,7 +140,7 @@ export const WEAPONS = {
     { time: 1040, contact: 600, damage: 28, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
@@ -154,11 +156,11 @@ export const WEAPONS = {
   ] },
   /** Two short blades, one in each hand, only in the lab so far. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
   nightglass_daggers: { ...DAGGER_ROUNDS[2] },
-  /** With the newer kind of gear a shield is a weapon, safe and heavy: two slashes with its rim, and a bash with all of it. What its right click does is in shield.ts. */
+  /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash with all of it, a breath, and two quick slashes with its rim right behind each other. The Wooden Sword goes the other way around and builds up to its smash, because Tobias found the two too much alike. The bash hardly pushes, or the slashes would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.6, most: 6, hearts: 0, from: 3.8, moves: [
-    { time: 340, contact: 145, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 340, contact: 150, damage: 5, stagger: 6, push: 2, pull: 0.15 },
-    { time: 800, contact: 340, damage: 14, stagger: 30, push: 8, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 630, contact: 280, damage: 11, stagger: 26, push: 2, pull: 0.5, reach: 1.45, arc: 0.95, charges: true },
+    { time: 240, contact: 138, damage: 5, stagger: 6, push: 1.2, pull: 0.2, leads: true },
+    { time: 610, contact: 127, damage: 8, stagger: 10, push: 3, pull: 0.2 },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
   /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
@@ -222,6 +224,8 @@ export const SHELTER = { reach: 4, most: 0.3 } as const;
 const TUFT = { chance: 0.2, certain: 5 };
 /** A punch may be judged by what someone saw this long ago. More would let a changed browser hit the past. */
 const LATE = 600, SLACK = 0.35;
+/** What flies sets off earlier by as long as news takes there and back, so that its hits are heard of as it gets there on the screen of whoever sent it. No more than this, or a changed browser could hit at once. */
+const MOST_AWAY = 250;
 /** A blow this near to landing, in milliseconds, comes before a touch that its player saw later. Longer would let a changed browser hide behind its swings. */
 const STRIKES = 250;
 /** An attack out of a dash: the dash is its wind-up. quick: so many times as fast is this one swing. least: so long the dash goes on before the swing can begin. lasts: a press this long after the dash still counts. The last two are up to the browser, and all in milliseconds. */
@@ -317,8 +321,10 @@ export const HURTS: ((adventure: Adventure, player: Player, damage: number) => n
 export const WARDS: ((adventure: Adventure, player: Player, foe?: number) => boolean)[] = [];
 /** Whoever has thrown their weapon, and can't swing until it is back. */
 export const EMPTY_HANDED = new WeakSet<Player>();
+/** How far whoever attacks is from what happens here, in milliseconds. late: for how long the news of it was on its way, there and back. behind: how old the enemies are that they see. */
+export interface Away { late: number; behind: number }
 /** What a weapon does that isn't a blow, called when its attack begins. at: where the mouse points, or null without one. quick: 1.2 is 20% quicker. move: which one of its combo. into: so much of the movement is over already, see OPENER. */
-export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number, into: number) => void } = {};
+export const CASTS: { [W in WeaponName]?: (adventure: Adventure, player: Player, at: { x: number; z: number } | null, quick: number, dir: number, move: number, into: number, away: Away) => void } = {};
 /** Catches what they threw if it is nearly back, because messages arrive unevenly. Returns whether they have it. */
 export const CATCHES: { now: (adventure: Adventure, player: Player) => boolean } = { now: () => true };
 /** Called once for each swing after that, also for one that hit nobody. */
@@ -594,8 +600,8 @@ class Fight {
     hero.move = -1; hero.free = Math.min(hero.free, now); hero.again = Math.min(hero.again, now); this.settle(hero); hero.flurry = []; hero.leaps = now + DASHED;
   }
 
-  /** first: they pressed too late for the combo to go on. The browser decides that, see `chainOf`, so that uneven messages don't, and this only has to be no stricter. on: it goes on after a dash, see Kept. flows: they pressed while they still dashed, see OPENER in way-numbers.ts. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. */
-  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, on = false, flows = false) {
+  /** first: they pressed too late for the combo to go on. The browser decides that, see `chainOf`, so that uneven messages don't, and this only has to be no stricter. on: it goes on after a dash, see Kept. flows: they pressed while they still dashed, see OPENER in way-numbers.ts. pull: how far the swing will have taken them once it lands, along x and z. Those steps are still on their way. behind: how much longer ago than usual they see enemies, in milliseconds. */
+  punch(player: Player, dir: number, seen: number, pull: readonly [number, number] = [0, 0], at: { x: number; z: number } | null = null, first = false, leaps = false, on = false, flows = false, behind = 0) {
     this.rearm(player);
     const { adventure } = this, { now } = adventure, hero = this.hero(player), name = weaponOf(wornBy(adventure, player)), weapon: Weapon = WEAPONS[name];
     if (leaps && !hero.ahead && adventure.dashComes(player)) { this.breaksOff(player, hero, now); hero.ahead = true; }
@@ -613,10 +619,12 @@ class Fight {
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }) });
+    if (opens) acted(adventure, player, 'grasshopper');
+    if (finale) acted(adventure, player, 'spinning_top');
     const cast = CASTS[name], { spent } = hero;
     hero.spent = null;
     if (spent && now <= spent.until && next === spent.move) return;
-    if (cast) cast(adventure, player, at, quick, dir, hero.move, into);
+    if (cast) cast(adventure, player, at, quick, dir, hero.move, into, { late: Math.max(0, Math.min(MOST_AWAY, now - SEEN_LATE - behind - seen)), behind: SEEN_LATE + behind });
     else {
       const fair = Math.hypot(...pull) <= move.pull * MOST_PULL + STRETCH, to = fair ? [player.pulled[0] + pull[0], player.pulled[1] + pull[1]] as const : player.pulled;
       if (move.charges) {
@@ -1035,12 +1043,12 @@ export const combat: Feature = {
     // A world of one's own forgets that they were down, and would stand them up again beside whoever beat them.
     if (isDown(adventure, player)) { const { x, z } = wakesAt(adventure, player); adventure.moveTo(player, x, z); }
   },
-  ask(adventure, player, { punch, seen, pull, at, first, leaps, on, flows, aim: turned, late }) {
+  ask(adventure, player, { punch, seen, pull, at, first, leaps, on, flows, aim: turned, late, behind }) {
     if (typeof late === 'number' && Number.isFinite(late)) { fightIn(adventure).hero(player).late = Math.max(0, Math.min(MOST_LATE, Math.round(late))); return; }
     if (typeof turned === 'number' && Number.isFinite(turned)) { fightIn(adventure).turnTo(player, wrap(turned)); return; }
     if (typeof punch !== 'number' || !Number.isFinite(punch) || typeof seen !== 'number' || !Number.isFinite(seen)) return;
     const far = Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) ? [pull[0] as number, pull[1] as number] as const : undefined;
     const aim = Array.isArray(at) && at.length === 2 && at.every(n => typeof n === 'number' && Number.isFinite(n)) ? { x: at[0] as number, z: at[1] as number } : null;
-    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true, on === true, flows === true);
+    fightIn(adventure).punch(player, wrap(punch), seen, far, aim, first === true, leaps === true, on === true, flows === true, typeof behind === 'number' && Number.isFinite(behind) ? Math.max(0, Math.min(MOST_AWAY, behind)) : 0);
   },
 };

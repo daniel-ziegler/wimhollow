@@ -13,7 +13,7 @@ import { wearAll } from '../src/rules/features/gear';
 import { boardOf, lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId, WearSlot } from '../src/rules/items';
 import { LANDS } from '../src/rules/lands';
-import { cellsOf, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
+import { cellsOf, DAISY, pack, pieceOf, settle, unpack, waitWith, withAllPockets, work, wornIn, wornOn } from '../src/rules/patchwork';
 import { SPIRIT } from '../src/rules/spirit';
 import { World } from '../src/rules/world';
 
@@ -324,4 +324,41 @@ it('the ghost of a bow hits no more enemies than its arrow could', () => {
   // With the newer gear bows need no quiver.
   SPIRIT.on = true;
   try { for (const weapon of ['willow_bow', 'ramhorn_bow'] as const) { const more = gain(weapon); expect(more, weapon).toBeGreaterThan(mirrors! * 0.4); expect(more, weapon).toBeLessThan(mirrors! * 1.3); } } finally { SPIRIT.on = false; }
+});
+
+it('Daisy Chains never set off each other, keep their rest, and leave every cooldown its shortest', () => {
+  SPIRIT.on = true;
+  try {
+    // Two in a circle, and one that hears only another one.
+    expect(work(boardWith([['daisy_chain', 3, 3, 0], ['daisy_chain', 4, 3, 2]])).daisies).toEqual([]);
+    expect(work(boardWith([['moonsliver', 4, 0, 0], ['lucky_penny', 3, 1, 0], ['daisy_chain', 3, 2, 1], ['daisy_chain', 3, 3, 1], ['leather_boots', 3, 4, 0]])).daisies).toEqual([]);
+
+    const valley = LANDS['valley-1'](), land = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
+    /** A minute of pressing everything as fast as it goes. Every hit is critical. */
+    const minute = (board: 'daisies' | 'daisies_none') => {
+      let now = 1e12; const went = new Map<number, number[]>(), dashes: number[] = [], shifts: number[] = [];
+      const world = new World(land), adventure = new Adventure(world, NEW_ADVENTURE, {
+        now: () => now, random: () => 0, cleared() {}, keep: { thing() {}, thingGone() {}, bag() {}, recipe() {}, note() {} },
+        tell: message => { const { chain } = (message.t === 'news' && message.feature === 'between' ? message.news : {}) as { chain?: { from: number; ms?: number } }; if (chain?.ms) went.set(chain.from, [...(went.get(chain.from) ?? []), now]); },
+      }, true, true);
+      const you = world.join('Ada', 0, { x: 87.5, z: 93.5, facing: 0 });
+      prepareBetween(adventure, you); adventure.joined(you); liftPockets(adventure, you, 14); lay(adventure, you, sewnBoard(board));
+      USED.push((_, player, slot) => { if (player === you && slot === 'boots') dashes.push(now); if (player === you && slot === 'pendant') shifts.push(now); });
+      const cub = spawnFoe(adventure, 'cub', you.x, you.z + 1)!; let seq = 0, side = 1;
+      for (let t = 0; t < 60_000; t += STEP_MS) {
+        now += STEP_MS; Object.assign(cub, { hp: 1e6, state: 'hurt', x: you.x, z: you.z + 1 });
+        adventure.receive(you, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now } });
+        adventure.receive(you, { t: 'ask', feature: 'abilities', ask: { press: 'pendant', dir: 0 } });
+        if (you.charge >= 1) { side = -side; for (let dash = 1; dash <= 12; dash++) world.receive(you, ++seq, [{ dx: side, dz: 0, dash }]); }
+        world.step(STEP_MS); adventure.step();
+      }
+      const mean = (all: readonly number[]) => (all.at(-1)! - all[0]!) / (all.length - 1), least = (all: readonly number[]) => Math.min(...all.slice(1).map((t, i) => t - all[i]!));
+      return { went, dash: mean(dashes), shortest: least(dashes), shift: mean(shifts), quickest: least(shifts) };
+    };
+    const without = minute('daisies_none'), chained = minute('daisies');
+    expect(without.went.size).toBe(0); expect(chained.went.size).toBe(2);
+    for (const times of chained.went.values()) for (const [i, t] of times.slice(1).entries()) expect(t - times[i]!).toBeGreaterThanOrEqual(DAISY.every);
+    expect(chained.dash).toBeLessThan(without.dash - 500); expect(chained.shortest).toBeGreaterThanOrEqual(1000);
+    expect(chained.shift).toBeLessThan(without.shift - 1000); expect(chained.quickest).toBeGreaterThanOrEqual(10_000 - 200);
+  } finally { SPIRIT.on = false; }
 });

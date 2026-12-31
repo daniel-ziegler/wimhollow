@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { Element, Spell } from '../patchwork';
 import type { Player } from '../world';
-import { cast, hurtNear, mend } from './elements';
+import { callElement, cast, hurtNear, mend } from './elements';
 import { FIREBALL, send } from './fireball';
 import { flungAt } from './flung';
 import { fan, KNIVES } from './offhands';
@@ -18,5 +18,8 @@ export const SPELLS: { readonly [S in Spell]: (adventure: Adventure, player: Pla
   fireball: (adventure, player, _, power, own, blow) => { const { way, to } = flungAt(adventure, player, blow, FIREBALL.speed); send(adventure, player, way, 1, power, own, to); },
   bolt: (adventure, player, dir, power, own) => { cast(adventure, player, dir, power, 1, own); },
   heals: (adventure, player, _, power) => { const to = hurtNear(adventure, player); if (to) mend(adventure, player, to, power); },
+  whirlwind: (adventure, player, _, power, own) => { callElement(adventure, player, 'whirlwind', power, own); },
+  claw: (adventure, player, _, power, own) => { callElement(adventure, player, 'claw', power, own); },
+  sunbeam: (adventure, player, _, power, own) => { callElement(adventure, player, 'sunbeam', power, own); },
   knives: (adventure, player, _, power, own, blow) => { fan(adventure, player, flungAt(adventure, player, blow, KNIVES.fast).way, power, own); },
 };

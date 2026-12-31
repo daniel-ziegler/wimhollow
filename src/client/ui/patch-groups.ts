@@ -33,7 +33,7 @@ export function groupOf(item: ItemId): Group | null {
   if (conducts || is.holds || is.drums || is.drinks || is.brims || is.bleeds) return 'energy';
   if (passes || copies || joins || rooms || is.efficacy) return 'helps';
   if (moment === 'stronger' || (is.stronger ?? 0) > 0 || is.twice || is.crits || is.finishes || is.finales || is.opens || is.mirrors || is.giant || is.simmers) return 'damage';
-  return cools || moment === 'sooner' || (is.quicker ?? 0) > 0 || (is.bigger ?? 0) > 0 || is.hastens || is.ticks ? 'speed' : null;
+  return cools || moment === 'sooner' || (piece.sewn && 'hurries' in piece.sewn) || (is.quicker ?? 0) > 0 || (is.bigger ?? 0) > 0 || is.hastens || is.ticks ? 'speed' : null;
 }
 
 /** Who it is for. What nearly every build can use is for all of them, so that no button hides something useful. */

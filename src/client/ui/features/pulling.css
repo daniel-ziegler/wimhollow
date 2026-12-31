@@ -1,0 +1,6 @@
+/* The ring over a plant that you pull out of the ground. It fills clockwise. */
+#pulling { position: absolute; left: 0; top: 0; width: 2.7rem; height: 2.7rem; border-radius: 50%; background: rgb(29 24 48 / .55); pointer-events: none; }
+#pulling[hidden] { display: none; }
+#pulling svg { width: 100%; height: 100%; display: block; }
+#pulling circle { fill: none; stroke: rgb(251 243 220 / .28); stroke-width: 7; }
+#pulling .done { stroke: #ffdf86; stroke-dasharray: var(--done, 0) 100; transform: rotate(-90deg); transform-origin: center; }

@@ -13,6 +13,8 @@ import { REACH } from '../rules/config';
 import { middleOf, PHASES } from '../rules/daytime';
 import { Alone, keepOwnLook, PLAIN } from './alone';
 import { Solo } from './solo/solo';
+import { forgetFirsts } from './firsts';
+import { WAS_RESET } from '../rules/features/testing';
 import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
 import { MOST_FRIENDS } from '../rules/friends';
 import { difficultyNote, type Difficulty } from '../rules/features/difficulty';
@@ -321,7 +323,7 @@ function connect(name: string, friend?: Friend) {
     ended: (why, said) => {
       online = false; connection = null; colors?.shut(); recorder.link('ended'); calm(); liftPicture();
       // A new page, so that nothing of the old world is left on it.
-      if (why === 'fresh') { sessionStorage.setItem('was-reset', said); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
+      if (why === 'fresh') { if (said === WAS_RESET) forgetFirsts(); sessionStorage.setItem('was-reset', said); sessionStorage.setItem('walk-back-in', 'yes'); location.reload(); return; }
       if (friend) { sentOut(friend, why); return; }
       if (why === 'gone' || why === 'removed') return; // only friends' worlds say that
       hud.show(false); if (!loaded) loading.rest(); void door?.open(ENDINGS[why]);
