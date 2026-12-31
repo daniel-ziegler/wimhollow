@@ -11,9 +11,9 @@ import { levelOf, madeFirst } from './levels';
 export const SILKS = ['pale_silk', 'blue_silk', 'violet_silk', 'golden_silk'] as const satisfies readonly ItemId[];
 export const isSilk = (item: ItemId): boolean => (SILKS as readonly ItemId[]).includes(item);
 
-/** By the step of an enemy, how often it has some and how much, counted in Pale silk: 4 is a Blue one. Tobias set those of the Grunt, Veteran, Elite and Champion. The steps between them are from the ladder of enemies, and a step that isn't here drops what a Grunt does. */
+/** By the step of an enemy, how often it has some and how much, counted in Pale silk: 4 is a Blue one. It was twice as much from a Veteran on, and Tobias found that far too much lay on the ground after a camp. A step that isn't here drops what a Grunt does. */
 const SILK: { readonly [tier: string]: { chance: number; worth: number } | undefined } = {
-  grunt: { chance: 0.1, worth: 1 }, scrapper: { chance: 0.25, worth: 1 }, veteran: { chance: 1, worth: 1 }, elite: { chance: 1, worth: 4 }, master: { chance: 1, worth: 6 }, champion: { chance: 1, worth: 8 },
+  grunt: { chance: 0.1, worth: 1 }, scrapper: { chance: 0.25, worth: 1 }, veteran: { chance: 0.5, worth: 1 }, elite: { chance: 0.5, worth: 4 }, master: { chance: 0.75, worth: 4 }, champion: { chance: 1, worth: 4 },
 };
 /** Each level above Champion 1 has this part more, as it has more health. */
 const ABOVE = 0.3;

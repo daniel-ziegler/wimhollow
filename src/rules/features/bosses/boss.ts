@@ -224,9 +224,9 @@ export abstract class Boss {
     this.rest = pauseAfter(spent, BOSS.rest, this.weak, this.pace, () => this.adventure.random());
     this.begin('wait');
   }
-  /** A stun ends the attack and all that was still to come of it. Only what has left it already flies on, and lambs or a shadow do what they want. */
   /** Nothing stuns it now. Its bar still fills, and the next blow after that does it. */
   protected get steady(): boolean { return false; }
+  /** A stun ends the attack and all that was still to come of it. Only what has left it already flies on, and lambs or a shadow do what they want. */
   protected stun(act = 'stunned') { this.drop(w => !w.others); this.stagger = 0; this.begin(act); }
   /** Takes back what it was about to do. */
   protected call(all: boolean) { this.drop(w => all || !w.loose); }
@@ -243,7 +243,7 @@ export abstract class Boss {
     this.health = this.full;
     const boss = this;
     const mind: Mind = { id: this.id, get fights() { return boss.fights; }, get target() { return boss.target?.id ?? null; }, hitBy: this.hitBy, shake: part => this.shake(part) };
-    this.foe = { mind, get left() { return boss.health / boss.full; }, get x() { return boss.x; }, get z() { return boss.z; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
+    this.foe = { mind, get left() { return boss.health / boss.full; }, get x() { return boss.x; }, get z() { return boss.z; }, get facing() { return boss.facing; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
     addFoe(adventure, this.foe);
     this.share();
   }

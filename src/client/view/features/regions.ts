@@ -169,23 +169,18 @@ const DRAWN: { readonly [L in LandmarkLook]: (worn?: number) => { solid: Shape[]
   bellflower: () => ({ solid: bellflower().map(s => put(s, [0, 0, 0], [0, 0.6, 0], 1.45)), glow: BELLS.map(([x, y, r]) => put(part(ball(r * 0.4), golds[2], x, y - r * 0.55), [0, 0, 0], [0, 0.6, 0], 1.45)) }),
 };
 
-/** One flame of the campfire, which the picture below stretches and sways. */
-const flame = (r: number, tall: number, color: number) => part(new THREE.LatheGeometry([[0, 0], [r * 0.7, tall * 0.08], [r, tall * 0.28], [r * 0.7, tall * 0.55], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y)), 12), color);
-const TONGUES = [[0, 0, 1], [-0.17, 0.08, 0.72], [0.16, 0.05, 0.64], [0.02, -0.16, 0.8]] as const;
 /** The padlock on a guarded chest: its body and the bow that goes into it. */
 const padlock = () => join([part(block(0.3, 0.24, 0.1), golds[1]), part(new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI), stones[3], 0, 0.12)]);
 const keyhole = () => join([bare(part(new THREE.CircleGeometry(0.036, 14), INK, 0, 0.02, 0.058)), bare(part(new THREE.PlaneGeometry(0.03, 0.08), INK, 0, -0.03, 0.058))]);
 /** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `opens` is how long it takes to spring off, in milliseconds. It rattles with its chest (client/refused.ts). */
 const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, opens: 700, facing: 0.733 } as const;
 function live(game: Game): Scene {
-  const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
-  group.add(...burns.map(b => b.group));
+  const group = new THREE.Group();
   const eyes = new BorderGlow(game, warningEye), lamps: Lamp[] = [];
   const spirits = new NightSpirits(game);
   group.add(eyes.group, spirits.mesh);
   const signs = new Batch(join(bigSign()));
   group.add(signs.group);
-  let drawn = false;
   const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when that last changed. */ kept = new Map<number, { guarded: boolean; freed: number }>(), refused = refusedOf(game);
   group.add(...lock.map(b => b.group));
   /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
@@ -218,14 +213,6 @@ function live(game: Game): Scene {
     frame(now, _elapsed, near) {
       locks(now);
       lamps.length = 0; eyes.frame(now, lamps); spirits.frame(near, lamps);
-      const fires = [...game.land.ofKind('landmark')].filter(t => t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
-      if (!fires.length && !drawn) return;
-      drawn = fires.length > 0;
-      burns.forEach((batch, layer) => batch.place(fires.flatMap(({ x, z }) => TONGUES.map(([dx, dz, size], i) => {
-        const beat = now / 1000 * (5 + i) + i * 2 + x, tall = size * (1 + 0.16 * Math.sin(beat) + 0.09 * Math.sin(beat * 2.3)), sway = 0.12 * Math.sin(beat * 0.6);
-        // The paler ones stand a little nearer to the camera.
-        return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0, sway)).scale(V(size, tall, size)).setPosition(x + dx + layer * 0.07, heightAt(x, z) + 0.12, z + dz + layer * 0.08);
-      }))));
     },
   };
 }

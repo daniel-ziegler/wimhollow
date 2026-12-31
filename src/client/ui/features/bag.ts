@@ -41,7 +41,7 @@ import { AIM, inOrder, onShelves, shelfOf, type Shelf } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { bestRank, gem, rankOf, RANKS } from '../find-rank';
 import { isPatch, kindOf, SLOT_ICONS } from '../kinds';
-import { lackingPicture } from '../lacking';
+import '../lacking.css';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
 import { WHAT_NOW, moments } from '../moments';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
@@ -299,8 +299,10 @@ export const bag: StartScreen = app => {
   /** Where something flies that lies in no slot on the screen. */
   /** Where the patchwork opens: the button with P, or its tab where an open window covers that. */
   const boardSign = () => [...hud.querySelectorAll<HTMLElement>('[data-menus], [data-page=board], [data-menu=board]')].find(e => e.checkVisibility());
+  /** The Patchwork's tab at the top of an open window, while people craft in it. */
+  const boardTab = () => [...hud.querySelectorAll<HTMLElement>('[role=tab][data-page=board]')].find(e => e.checkVisibility());
   /** What an item flies into that is in no slot on screen. Patches are kept with the patchwork as soon as someone has one, because Tobias found the inventory confusing for them. */
-  const homeOf = (item: ItemId): HTMLElement => (small() && isPatch(item) && canSew(game) ? boardSign() : undefined) ?? (small() ? hotbar.querySelector<HTMLElement>('.unfold') : null) ?? satchel;
+  const homeOf = (item: ItemId): HTMLElement => (small() && isPatch(item) && canSew(game) ? boardTab() ?? boardSign() : undefined) ?? (small() ? hotbar.querySelector<HTMLElement>('.unfold') : null) ?? satchel;
 
   // ---- new recipes ----
   /** The recipes you have looked at in the bag. null until the rules said which. */
@@ -574,7 +576,6 @@ export const bag: StartScreen = app => {
   const chestsHere = () => { const at = benchAt === null ? undefined : game.land.things.get(benchAt); return at ? chestsBy(game.land, at) : []; };
   const stock = (): Readonly<Items> => (benchAt === null ? game.bag : stockOf(game.bag, chestsHere()));
   const canMake = (id: RecipeId) => { const all = byHand(game.gear, id) ? game.bag : stock(); return hasTool(game.bag, id) && holds(all, RECIPES[id].needs); };
-  const missingFor = (id: RecipeId): ItemId[] => { const all = byHand(game.gear, id) ? game.bag : stock(); return listItems(RECIPES[id].needs).filter(([item, wanted]) => (all[item] ?? 0) < wanted).map(([item]) => item); };
   /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
   const needs = (id: RecipeId, where = false, hints = false, many = 1) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
     const here = where && benchAt !== null && !byHand(game.gear, id), all = here ? stock() : game.bag, much = here ? wanted * many : wanted, has = here ? all[item] ?? 0 : count(item), mine = game.bag[item] ?? 0;
@@ -819,7 +820,7 @@ export const bag: StartScreen = app => {
     const first = inOrder(stay.fresh), hands = [...game.recipes].filter(id => byHand(game.gear, id) && !stay.fresh.has(id)), rest = inOrder(game.recipes).filter(id => !stay.fresh.has(id) && (stay.bench || !hands.includes(id))), known = [...first, ...rest];
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], on = chosen.includes(id), mark = isNew.includes(id), ready = canMake(id);
-      return `<button type="button" class="pocket ${ready ? 'ready' : 'lacks'} ${on ? 'chosen' : ''} ${shown === id ? 'picked' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''} ${aims.has(id) ? 'aim' : ''}" data-at="recipe-${id}" data-recipe="${id}" ${game.gear && shown !== id ? `data-tip="${makes}"` : ''} aria-pressed="${shown === id}">${mark ? GLOW : ''}${ready ? picture(makes) : lackingPicture(makes, missingFor(id))}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Gathering</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
+      return `<button type="button" class="pocket ${ready ? 'ready' : 'lacks'} ${on ? 'chosen' : ''} ${shown === id ? 'picked' : ''} ${mark ? 'new' : ''} ${mark && arriving ? 'arrives' : ''} ${aims.has(id) ? 'aim' : ''}" data-at="recipe-${id}" data-recipe="${id}" ${game.gear && shown !== id ? `data-tip="${makes}"` : ''} aria-pressed="${shown === id}">${mark ? GLOW : ''}${picture(makes)}<span>${ITEMS[makes].name}</span>${mark ? `${spray('up')}${spray('down')}<em class="fresh">New!</em>` : ''}${on ? '<em>Gathering</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     if (onTop()) return topRecipes(pocket, first, stay.bench || !hands.length ? '' : `<h3>To begin with</h3>${hands.map(pocket).join('')}`, rest);
     return `<section class="recipes whole-names ${shown ? 'opened' : ''}"><div class="finder"><h2>Recipes</h2>${game.recipes.size ? searchField('recipe-filter', seek, 'Search your recipes') : ''}</div><div class="pockets">${seek.trim() ? matching(game.recipes, seek, pocket) : game.gear && game.recipes.size ? `${stay.bench || !hands.length ? '' : `<h3>To begin with</h3>${hands.map(pocket).join('')}`}${onShelves(rest, id => (game.recipes.has(id) ? pocket(id) : shapePocket(id, shown === id)), { name: 'New', recipes: first }, unlearned(game))}` : `${known.map(pocket).join('')}${empty(known.length, RECIPE_POCKETS)}`}</div>${shown ? game.recipes.has(shown) ? details(shown) : shapeDetails(shown, game.intro, hasCook(game.land.map), game.land.map, CROSS) : game.recipes.size ? '<p class="makes none">Click a recipe to see what it makes.</p>' : ''}</section>`;
