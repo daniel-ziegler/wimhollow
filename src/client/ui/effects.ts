@@ -1,6 +1,8 @@
 // What everything in the game does, as data for effect.ts, which turns it into lines. Nothing here is written for one item: it is read from the rules, so a new patch or a changed number has its tooltip by itself.
 // There are no texts here, only ids and numbers from the rules. tests/effects.test.ts checks that, and compares the numbers with a fight.
 import { ELEMENTALS, rulesFor, STRENGTHENED, type Bend, type Hold } from '../../rules/elementals';
+import { RUN, STEP_MS } from '../../rules/config';
+import { SIMMER } from '../../rules/features/simmer';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
@@ -99,7 +101,7 @@ export function wants(item: ItemId): WearSlot | 'gear' | 'any' { const { change 
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
-  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, hastens, ticks, plates, dares } = change, all: Effect[] = [];
+  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, hastens, ticks, plates, dares, simmers } = change, all: Effect[] = [];
   const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken', 'dash', 'right', 'shift', 'press'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
   if (stronger) add(stat('both', stronger));
@@ -122,6 +124,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
   if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });
   if (twice) { if (slot) add(slot === 'boots' ? stat('charge', 1, true) : stat('both', TWICE.part)); else add({ k: 'by', of: [['weapon', stat('both', TWICE.part)], ['boots', stat('charge', 1, true)]] }); }
+  if (simmers) { const slow: Does = { k: 'simmers', part: simmers, ms: (SIMMER.parts - 1) * SIMMER.beat }, runs: Does = { k: 'runs', part: simmers, ms: RUN.steps * STEP_MS }; add(slot ? (slot === 'boots' ? runs : slow) : { k: 'by', of: [['weapon', slow], ['boots', runs]] }); }
   if (mends) add({ k: 'heal', much: BALM.heals }, { to: 'group', within: BALM.reach });
   if (drums) {
     const { ring, longer, longest } = ENERGY_PATCHES;
