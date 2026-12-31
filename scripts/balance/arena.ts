@@ -1,5 +1,6 @@
 // Whole builds in real fights, by the real rules: enemies walk, attack and get pushed, and the computer player aims a little off, reacts late, misses some attacks coming and rests now and then.
 // It is for comparing builds with each other, not for saying how long a person takes. Used by builds.ts.
+import { goneAt, sentBy, whereIs } from '../../src/rules/features/sent';
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { rightOf } from '../../src/rules/clicks';
 import { STEP_MS } from '../../src/rules/config';
@@ -104,6 +105,8 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
         if ((waits.pendant ?? 0) <= now && bot.habit.right !== 'never' && gap < (stands ?? reach + 1)) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
         else if (pendant === 'yellow_pendant' && (waits.pendant ?? 0) <= now && gap < reach + 1) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
       }
+      const out = sentBy(adventure, p);
+      if (out?.item === 'nightglass_daggers' && now > goneAt(out) - 700 && !hero.blow && !danger) { const { x, z } = whereIs(out, now); FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir: aim, x, z, again: true }); continue; }
       // A right click, best after the last blow of a combo.
       const last = info.moves.length - 1, free = !hero.blow && (hero.move !== last || (hero.finale ?? 0) >= (hero.finales ?? 0)) && (bot.habit.right === 'often' || last < 1 || hero.move === last || hero.move < 0 || hero.move > last);
       const surges = pendant !== 'blue_pendant' || (ready.get(p.id)?.pendant ?? 0) > now - 6000;

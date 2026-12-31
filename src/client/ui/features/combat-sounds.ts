@@ -316,12 +316,12 @@ export class FightSounds {
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
-        // Short and high, each hand a little different, then two for the turn and one for the stab. The right click swallows the air, and comes out of it.
+        // Short and high, each hand a little different, then two for the turn and one for the stab. The sound of the figure is under 'sends'. The dash to it swallows the air, and comes out of it.
         else if (h.weapon === 'nightglass_daggers') {
           // A snap of air for each cut, a longer breath for a turn, and for a stab a deeper one with a ring.
           if (h.move < 6) { const up = 1 + h.move * 0.06, turns = h.move > 3; hiss(t + (turns ? 0.07 : 0.055), turns ? 0.12 : 0.06, 1500 * p * up, 6000 * p * up, turns ? 0.5 : 0.6, turns ? 0.04 : 0.015); }
           else if (h.move < 8) { const at = h.move === 6 ? 0.1 : 0.06; hiss(t + at, 0.09, 1100 * p, 5600 * p, h.move === 6 ? 0.6 : 0.8, 0.02); tone(t + at + 0.03, 0.16, (h.move === 6 ? 1400 : 1560) * p, (h.move === 6 ? 1380 : 1540) * p, 0.08, 'triangle'); }
-          else { if (h.move === 8) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 8 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 8 ? 4600 : 6000) * p, 0.7, 0.05); }
+          else if (h.move > 8) { if (h.move === 9) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 9 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 9 ? 4600 : 6000) * p, 0.7, 0.05); }
         }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }
