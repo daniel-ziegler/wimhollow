@@ -76,7 +76,7 @@ Read this before you change the map, or how the ground, water, trees, plants, pa
 
 **The rock where newcomers begin** is the mossy one at the foot of the waterfall (`landingOn` and `PERCH` in `rules/waterfall.ts`). While someone stands on it, its own circles don't stop them and they can only step off on the side of the grass (`Land.walk`). Nobody climbs back up. Its height is only for looks (`perchHigh`), and `isFree` still says no there, so nothing is put on it. After a defeat people wake up on the grass beside it (`arrivalOn`), which is also what other places near the start are measured from.
 
-**The divided land** (`divided-9`, the world `divided`, `/?alone&world=divided`) is the wide land as Becca drew it up in pictures. `rules/divided-map.ts` has all its places, in the numbers of the older land `intro-3`, and `rules/divided-land.ts` does the rest:
+**The divided land** (`divided-10`, the world `divided`, `/?alone&world=divided`) is the wide land as Becca drew it up in pictures. `rules/divided-map.ts` has all its places, in the numbers of the older land `intro-3`, and `rules/divided-land.ts` does the rest:
 - **More room:** `withMoreRoom` moves everything past the start 40 tiles away along x and z. `moved(x, z)` says where a place of the older land is now.
 - **The deep river around the start is a piece of the sea** (`gorge` in `Outline`), so its cliffs, water and mouths come from the coast. `wild.start(x, z)` says whether a place is still on the start's side. Only the two bridges lead out, with old stones and a warning by Wim.
 - **The coast keeps its bends where the land has moved**, because its roughness is looked up where each place lay on the older land (`older` in `Outline`). So it lies right on Becca's drawing. A newer map needs the same.

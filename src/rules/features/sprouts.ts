@@ -76,6 +76,7 @@ export const forgetGroups = (adventure: Adventure) => { if (hasGroups(adventure)
 export function layGlowcaps(adventure: Adventure) {
   const { land } = adventure, { wild } = land.map;
   if (!wild?.hollow) { adventure.remember(PLACES, []); return; }
+  forgetDue(adventure, isLying as (what: string) => boolean);
   for (const thing of adventure.thingsOf('pickup')) if (thing.state.item === 'glowcap') adventure.remove(thing);
   const free = open(land, closedWithGear(adventure), hides), covered = vineCovers(land), behind = behindGrand(land), clear = (s: Spot) => free(s) && !covered(s) && !behind(s), ground = purple(land, 281), places: Place[] = [], found: Spot[] = [];
   for (const [area, of] of Object.entries(GLOWCAPS)) {

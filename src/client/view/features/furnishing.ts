@@ -1,7 +1,7 @@
 // Draws furniture, the piece in your hands, and the mark under it: green where it fits, red with stripes where it doesn't, with an arrow at its front.
 // The shapes were made ahead (concept/furniture/bake.ts), one file for each pack. A pack is fetched once some of it stands in the world or is about to.
 import * as THREE from 'three';
-import { hangs, heightOf, holderOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type Pack, type PieceId, type Stands } from '../../../rules/furniture';
+import { hangs, heightOf, holderOf, outOf, packOf, partOf, roomOf, standsOf, turnOf, into, type PieceId, type Stands } from '../../../rules/furniture';
 import type { Thing } from '../../../rules/things';
 import { furnishing as mine } from '../../furnishing';
 import type { Game } from '../../game';
@@ -22,9 +22,9 @@ import type { FeatureView, Near, Scene } from './scene';
 const FILES: Record<string, string> = __TRY__ ? {} : import.meta.glob('../home-furniture/*.bin', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
 interface Shape { solid: THREE.BufferGeometry; glow?: THREE.BufferGeometry }
-const shapes = new Map<PieceId, Shape>(), asked = new Set<Pack>();
+const shapes = new Map<PieceId, Shape>(), asked = new Set<string>();
 let loads = 0;
-async function load(pack: Pack) {
+async function load(pack: string) {
   if (asked.has(pack)) return;
   asked.add(pack);
   const url = FILES[`../home-furniture/${pack}.bin`];
@@ -63,7 +63,7 @@ void main() { vec2 q = abs(vA) - uHalf - .04; float d = length(max(q, 0.)) + min
  vec3 c = mix(mix(bad, good, uOk), vec3(1.), rim*.35); if (a < .01) discard; o = vec4(c, a); }` });
 
 /** A lamp of each color of the packs, and how far each kind of piece shines, in tiles. What isn't here only glows. */
-const COLOR_OF = { stone: LAMPLIGHT.gold, leaf: LAMPLIGHT.gold, shore: LAMPLIGHT.gold, spirit: LAMPLIGHT.blue, mush: LAMPLIGHT.blue } as const, SHINES: Partial<Record<ReturnType<typeof partOf>, number>> = { desk: 2, light: 3, special: 2.4 };
+const colorOf = (pack: string) => (pack === 'spirit' || pack === 'mush' ? LAMPLIGHT.blue : LAMPLIGHT.gold), SHINES: Partial<Record<ReturnType<typeof partOf>, number>> = { desk: 2, light: 3, special: 2.4 };
 /** How high the boards of a floor are, in tiles. */
 const BOARDS = 0.052;
 /** How high the mark lies, so that it also shows on a rug. */
@@ -102,7 +102,7 @@ class Furniture implements Scene {
       const y = this.high(at, storyOf(thing)), list = places.get(at.piece) ?? { at: [], ids: [] }, { lamp } = roomOf(at.piece), wide = SHINES[partOf(at.piece)];
       list.at.push(new THREE.Matrix4().makeRotationY(turnOf(at.way)).setPosition(at.x, y, at.z)); list.ids.push(thing.id);
       places.set(at.piece, list);
-      if (lamp && wide) { const { x, z } = outOf(at, lamp); lamps.push({ x, y: y + lamp.y, z, wide, color: COLOR_OF[packOf(at.piece)] }); }
+      if (lamp && wide) { const { x, z } = outOf(at, lamp); lamps.push({ x, y: y + lamp.y, z, wide, color: colorOf(packOf(at.piece)) }); }
     }
     for (const piece of new Set([...places.keys(), ...this.batches.keys()])) {
       const shape = shapes.get(piece);
