@@ -80,8 +80,10 @@ const DRAG = { wood: { slow: 0.76, holds: 2 }, stone: { slow: 0.5, holds: 1.3 },
 const SWEEPS = 120;
 /** A cut wraps this far around a trunk to each side, in radians. The blade goes into the wood, so it is longer than what faces whoever swings. */
 const WRAPS = 1.05;
-/** Higher than the blade by this much, in tiles, or roots and whoever swings would hide it. */
-const HIGHER = 0.25;
+/** Higher than the blade by this much, in tiles, because the camera looks down on it. */
+const HIGHER = 0.07;
+/** The hole of a stab: how high in wood, how far up and down from there or along a rock, in tiles, how wide next to a cut, and how far beside a trunk somebody can aim, in radians. */
+const HOLE = { high: 0.8, long: 0.17, wide: 1.9, beside: 0.25 };
 interface Drag { /** In milliseconds of the swing. */ at: number; holds: number; slow: number }
 /** How far a dragging blade is behind its swing. */
 const behind = (d: Drag | null, ms: number) => {
@@ -154,8 +156,8 @@ export class Stir {
     if (!blade) {
       // A stab goes in where its point meets the wood, leaves a short notch there, and is slow to come out again.
       done.stab = kin === 'thorn_sword' || kin === 'greatsword' || kin === 'edelweiss_spear';
-      if (was < contact && ms >= contact) for (const s of near) if (s.item && Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < Math.asin(Math.min(0.95, wideOf(s.item) / Math.max(0.01, Math.hypot(s.x - at.x, s.z - at.z)))) * 0.85) {
-        done.cut.add(s.id); this.notch(s, at, dir, s.what === 'stone' ? 0.5 : 0.62 + HIGHER, weapon, es, now);
+      if (was < contact && ms >= contact) for (const s of near) if (s.item && Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < Math.asin(Math.min(0.95, wideOf(s.item) / Math.max(0.01, Math.hypot(s.x - at.x, s.z - at.z)))) * 0.85 + HOLE.beside) {
+        done.cut.add(s.id); this.notch(s, at, dir, weapon, es, now);
         const { slow } = DRAG[s.what as 'wood' | 'stone'], long = this.holds(s.what as 'wood' | 'stone', at, far, kin) * DRAG.stab * swing.quick;
         if (done.stab && !done.drag && long > 1 && !swing.turns) done.drag = { at: contact, holds: long, slow };
       }
@@ -194,15 +196,34 @@ export class Stir {
     // As high as the blade is that far out.
     const y = INNER.y + (TIP.y - INNER.y) * (long - inner > 0.05 ? Math.max(0, Math.min(1.1, (away - item.radius - inner) / (long - inner))) : 1), hit = { at: new Vector3(), out: new Vector3() };
     const to = Math.atan2(sx, sz), u = wrap(Math.atan2(TIP.x - at.x, TIP.z - at.z) - to) / Math.asin(Math.min(0.95, wideOf(item) / away)), a = to + Math.PI - u * WRAPS, x = Math.sin(a), z = Math.cos(a);
-    if (this.land!.surface(item, FROM.set(item.x + x * 2, (item.kind === 'rock' || item.kind === 'boulder' ? Math.max(0.3, Math.min(0.9, y)) : Math.max(0.6, Math.min(1.5, y + HIGHER))), item.z + z * 2), WAY.set(-x, 0, -z), hit.at, hit.out)) points.push(hit);
+    const stone = item.kind === 'rock' || item.kind === 'boulder', way = Math.atan2(TIP.x - at.x, TIP.z - at.z), over = Math.min(long, away - wideOf(item) * 0.5);
+    if (stone && this.top(item, at.x + Math.sin(way) * over, at.z + Math.cos(way) * over, y, hit)) { points.push(hit); return; }
+    if (this.land!.surface(item, FROM.set(item.x + x * 2, stone ? Math.max(0.3, Math.min(0.9, y)) : Math.max(0.42, Math.min(1.5, y + HIGHER)), item.z + z * 2), WAY.set(-x, 0, -z), hit.at, hit.out)) points.push(hit);
   }
-  private notch(s: Target, at: At, dir: number, y: number, weapon: WeaponName, es: readonly Element[], now: number) {
-    const points = [0.11, 0, -0.11].flatMap(up => { const hit = { at: new Vector3(), out: new Vector3() }; return this.land!.surface(s.item!, FROM.set(at.x, y + up, at.z), WAY.set(Math.sin(dir), 0, Math.cos(dir)), hit.at, hit.out) ? [hit] : []; });
-    this.mark(points, s.what, weapon, es, now, 30);
+  /** Where a blade at this height scrapes over a rock that is lower than it. False beside the rock, and on one that is higher, which it meets from the side. */
+  private top(item: Scenery, x: number, z: number, y: number, hit: { at: Vector3; out: Vector3 }) {
+    const ground = this.land!.highAt(item);
+    return this.land!.surface(item, FROM.set(x, Math.max(0.75, y + 0.1), z), WAY.set(0, -1, 0), hit.at, hit.out) && hit.at.y - ground > 0.2 && hit.out.y > 0.3;
   }
-  private mark(points: { at: Vector3; out: Vector3 }[], what: Matter, weapon: WeaponName, es: readonly Element[], now: number, takes: number) {
+  /** The hole that a stab leaves: upright in wood, and along the way of the blade on a rock. Chips come out of wood, and a few sparks if it burns. A rock gives its sparks in `strike`. */
+  private notch(s: Target, at: At, dir: number, weapon: WeaponName, es: readonly Element[], now: number) {
+    const item = s.item!, points: { at: Vector3; out: Vector3 }[] = [], away = Math.hypot(s.x - at.x, s.z - at.z), to = Math.atan2(s.x - at.x, s.z - at.z), most = Math.asin(Math.min(0.95, wideOf(item) / Math.max(0.01, away))) * 0.6;
+    // Whoever aims a little beside it still meets it.
+    const way = to + Math.max(-most, Math.min(most, wrap(dir - to))), x = Math.sin(way), z = Math.cos(way), far = away - wideOf(item) * 0.45;
+    for (const k of [1, 0.5, 0, -0.5, -1]) {
+      const hit = { at: new Vector3(), out: new Vector3() }, along = far + k * HOLE.long;
+      if (s.what === 'stone' && this.top(item, at.x + x * along, at.z + z * along, 0.65, hit)) points.push(hit);
+      else if (s.what !== 'stone' && this.land!.surface(item, FROM.set(at.x, HOLE.high + k * HOLE.long, at.z), WAY.set(x, 0, z), hit.at, hit.out)) points.push(hit);
+    }
+    if (points.length < 2) return;
+    this.mark(points, s.what, weapon, es, now, 30, HOLE.wide);
+    const { x: px, y, z: pz } = points[points.length >> 1]!.at;
+    if (s.what === 'wood') this.bits.throw('chip', 5, px, pz, way + Math.PI, 1.5, 2.6, CHIPS, y);
+    if (s.what === 'wood' && es.includes('fire')) this.sparks.throw(px, y, pz, way + Math.PI, 3, 0.5, HOT, 0);
+  }
+  private mark(points: { at: Vector3; out: Vector3 }[], what: Matter, weapon: WeaponName, es: readonly Element[], now: number, takes: number, wider = 1) {
     const kin = kinOf(weapon), sharp = kin === 'thorn_sword' || kin === 'greatsword' || kin === 'edelweiss_spear' || weapon === 'harvest_sickle', char = Math.max(0, ...es.map(e => CHARS[e] ?? 0)), lights = es.find(e => CHARS[e] === 1) ?? es[0];
-    const look: CutLook = { what: what === 'stone' ? 'stone' : 'wood', char, glow: lights ? GLOWS[lights] : null, wide: (kin === 'greatsword' ? 1.35 : 1) * (sharp ? 1 : 1.5) * (what === 'stone' ? 0.7 : 1), clear: sharp ? 0.95 : 0.5, much: share() };
+    const look: CutLook = { what: what === 'stone' ? 'stone' : 'wood', char, glow: lights ? GLOWS[lights] : null, wide: (kin === 'greatsword' ? 1.35 : 1) * (sharp ? 1 : 1.5) * wider, clear: sharp ? 0.95 : 0.5, much: share() };
     this.cuts.add(points, look, now, takes, TAKEN.marks * 1000);
   }
 
