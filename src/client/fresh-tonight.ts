@@ -17,7 +17,7 @@ const more = (id: string, task: string, name: string, opens: string, line: strin
 export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('snufferer', 'Run out of its shadow when it leaps, and into the light of a lamp when everything goes dark. Is it scary from the start?'),
   ...stop('knightshift', 'Twice you will think that he is beaten. While he kneels, hit his two watchmen. Are the false deaths a real moment?'),
-  ...stop('mantis-last', 'Press “From stage 2” at the left. When her scissors flare up, her shadow strikes the same again a second later. Can you learn that beat?'),
+  ...stop('mantis-last', 'Press “The tide” and “The clock” at the left. Can you tell from how she holds her scissors what comes, and where to go?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
   ...stop('lantern', 'Hold left click on an enemy and watch the light hop on to your friends. PRESS at a friend who is almost down: nothing can knock them out for 3 seconds.'),
   ...stop('crossbow', 'Hold left click while you walk around the group, until the huge bolt goes off. PRESS to hop away as they come close. Is emptying it fun?'),

@@ -52,7 +52,7 @@ export const THREAD = { strands: 5, holds: 11, every: 0.25, /** A swing has to g
 export const THROW = { throws: 0.76, still: 0.2, speed: 40, wide: 0.45, long: 10, /** From when it has landed to the next thing she does, in seconds. */ ends: 0.25 };
 /** Her large attacks, which Tobias asked for because she was too easy: needles in all directions, a big circle around her, and bands woven over the whole clearing. ?test=feel has sliders for these.
  * on: in every world for several people, see worlds.ts. In a world of one's own she fights as she did before. first: only for the lab, where her blows are as weak as at a first meeting, whoever fights her. every: after so many of her other attacks comes one of these. pause: how long she rests after one, in seconds. rests: how long she rests after her other attacks, as a part of what it was. */
-export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | 'shade' | Big, every: 1, pause: 0.5, rests: 0.7 };
+export const LARGE = { on: false, first: false, /** Whether she also runs after people between her attacks, see CHASE. Tobias likes the fight without it, so it is a second version to try. */ chases: false, /** Whether she also dashes at people with a snip each time, see DART. On trial, like the chase. */ darts: false, /** What she does next, for the buttons in the lab. */ next: null as null | 'pounce' | 'slash' | 'chase' | 'dart' | 'shade' | 'feast' | Big, every: 1, pause: 0.5, rests: 0.7 };
 /** Needles fly out from her in all directions, one of them at you, and then again through the gaps. With `more` once more below half her health.
  * rays: how many at once. lands, next: how long the first and each further one is announced, in seconds. speed: in tiles a second. wide: to each side. */
 export const BURST = { rays: 8, lands: 1, next: 0.85, times: 3, more: 1, speed: 14, wide: 0.28, from: 0.9, long: 10, ends: 0.6, hurts: HEAVY };
@@ -67,7 +67,7 @@ export const DART = { first: 1.05, every: 0.85, warns: 0.6, runs: 0.2, least: 2.
 export const mantisLies = () => (LARGE.on ? GUARD.stunned : BOSS.stunned);
 const BIG = ['burst', 'weave', 'hem'] as const;
 /** The last two only in the final fight, see last.ts. */
-export type Big = (typeof BIG)[number] | 'great' | 'dolls';
+export type Big = (typeof BIG)[number] | 'great' | 'dolls' | 'tides' | 'clock';
 /** What the final fight changes about her attacks. */
 export interface Nums { burst: typeof BURST; hem: typeof HEM; weave: typeof WEAVE; dart: typeof DART; /** bounces: how many jumps follow the first one, and one more below half her health. */ pounce: { readonly [key in 'up' | 'lands' | 'next' | 'ends' | 'radius' | 'wider' | 'most' | 'again' | 'bounces']: number } }
 export const USUAL: Nums = { burst: BURST, hem: HEM, weave: WEAVE, dart: DART, pounce: { ...MANTIS.pounce, bounces: 1 } };
@@ -157,7 +157,7 @@ export class Seamantis extends Boss {
     const { swat, snip, sew } = MANTIS, tied = this.thread !== null;
     if (LARGE.on && this.others >= LARGE.every) {
       if (!this.bigs.length) this.bigs = [...this.large];
-      const big = this.bigs.find(b => (b !== 'hem' && b !== 'dolls') || (!tied && (b === 'dolls' || this.canLeave())));
+      const big = this.bigs.find(b => (b !== 'hem' && b !== 'tides' && b !== 'dolls') || (!tied && (b === 'dolls' || this.canLeave())));
       if (big) return { [big]: 1 };
       this.bigs = [];
     }
@@ -384,10 +384,10 @@ export class Seamantis extends Boss {
   protected readonly shadeOf: { readonly health: number; readonly fades: number } = MANTIS.shade;
   /** The moment when her scissors cut a shadow loose. */
   protected cuts() { this.cut(this.target); }
-  protected cut(target: Player | null) {
+  protected cut(target: Player | null, { at: where, health = this.shadeOf.health }: { at?: Spot; health?: number } = {}) {
     const { adventure } = this;
     if (!target || !this.people.includes(target)) return;
-    const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }, { radius } = MANTIS.shade, { health } = this.shadeOf;
+    const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = where ?? (adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }), { radius } = MANTIS.shade;
     const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, radius, hit: (player, damage) => {
       shade.health = Math.max(0, shade.health - damage);
       const back = { ...ahead(shade, wayTo(player, shade), 0.35) };

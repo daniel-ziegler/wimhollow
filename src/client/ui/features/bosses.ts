@@ -32,6 +32,7 @@ const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 's
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
 const TIED = 'You’re tied! Hit the red bow to break free. Or lay the thread across her dashed lines to jam her.', JAMMED = 'jammed-her';
 /** The first times that she cuts your shadow loose. */
+const FEASTS = 'Her shadows crawl to her from all sides! Each one that gets there heals her, so spread out and beat them all.', FED = 'met-feast';
 const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it until it’s gone.', SHADOWS = 'met-shadow';
 
 /** How much of the world shows while you fight the Snufferer, and how far the view goes up toward its head, in tiles. */
@@ -108,7 +109,7 @@ export const bosses: StartScreen = app => {
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
         app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: { bellwether: RAM, seamantis: MANTIS, knightshift: WATCH, snufferer: SNUFF }[kind].body * (m.more.last ? LAST.size : 1) }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
-        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
+        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3 && m.act !== 'feast') { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
         if (kind === 'seamantis') darken(((m.more.dusk ?? []) as [number, number][]).find(([id]) => id === app.game.you)?.[1] ?? 0);
         if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
@@ -125,8 +126,10 @@ export const bosses: StartScreen = app => {
         if (kind === 'snufferer') app.room(m.act === 'home' || m.act === 'beaten' ? null : TALL_ONE);
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
+        // Where the next stages of the last fight begin.
+        bar.classList.toggle('thirds', m.more.last === true);
         stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He recovers! Beat his watchmen' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
+        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He recovers! Beat his watchmen' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'feast' ? 'She drinks shadows! Beat them' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
         // It only goes down by itself when nobody has hit it for a while.
         calming = !m.stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)); before = m.stagger;
         bar.classList.toggle('calming', calming); bar.classList.toggle('dizzy', m.stunned);
@@ -136,6 +139,7 @@ export const bosses: StartScreen = app => {
         if (!m.blocked) bar.querySelector('.health')!.animate([{ transform: 'scale(1.04, 1.7)' }, { transform: 'none' }], 180);
       } else if (m.t === 'did') {
         if (m.what === 'jam' && bound) kept.write(JAMMED, true);
+        if (m.what === 'calls' && kind === shown) { const met = kept.read<number>(FED) ?? 0; if (met < 3) { kept.write(FED, met + 1); app.say(FEASTS); } }
       } else if (m.t === 'beaten') {
         if (kind === 'bellwether') stormFell(app.game, m);
         // Everyone this near gets a share.

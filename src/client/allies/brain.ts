@@ -46,7 +46,7 @@ export const PLAYS: Readonly<Record<Skill, Play>> = {
 export interface Foe extends Spot { readonly id: number; readonly radius: number; /** How near its middle one can stand. */ readonly body: number; readonly facing: number; readonly target: number | null; readonly boss: boolean; /** The part of its health that is left. */ readonly left: number; readonly might: number; /** More is a better target for damage. */ readonly worth: number; readonly awake: boolean }
 
 /** What a boss does while nothing hurts it and its helpers give it back its health. */
-const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies']);
+const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies', 'feast']);
 /** Everyone who can be fought. Those that rest are left out, unless nobody does anything else. */
 export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   const all: Foe[] = [];
@@ -388,6 +388,6 @@ function outside({ mark: m }: Threat, p: Spot): number {
   switch (m.shape) {
     case 'lane': { const { along, aside } = inLane(m, m.way, p), side = Math.abs(aside) - m.wide, long = Math.max(-along, along - m.long); return side < 0 && long < 0 ? side : Math.max(side, long); }
     case 'wedge': { const off = Math.abs(turnTo(m.way, wayFrom(m, p))) - m.arc, gap = far(m, p); return off < 0 && gap < m.radius ? Math.max(gap - m.radius, off * gap) : Math.max(gap - m.radius, Math.min(off * gap, gap)); }
-    default: return far(m, p) - m.radius;
+    default: { const out = far(m, p) - m.radius, safe = m.shape === 'ring' ? m.safe?.[0] : undefined; return safe ? Math.max(out, safe.radius - far(safe, p)) : out; }
   }
 }
