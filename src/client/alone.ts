@@ -30,6 +30,7 @@ import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/
 import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryMaps } from '../rules/features/weapon-maps-try';
+import { tryTray } from '../rules/features/tray-try';
 import { tryFurnish } from '../rules/features/furnish-try';
 import { tryHouse, tryTurned, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, nightFalls, readyFriend, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
@@ -217,7 +218,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=gardens')) tryGarden(this.adventure, this.you, null);
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && (TRY.includes('show=furnish') || TRAY)) tryFurnish(this.adventure, this.you);
-    if (this.adventure && TRAY) this.adventure.give(this.you, { stone_wall: 60 });
+    if (this.adventure && TRAY) tryTray(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));

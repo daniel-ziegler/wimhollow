@@ -29,6 +29,7 @@ import { COLORS } from './palette';
 import { PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
+import { standOn } from './decks';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
 
@@ -127,6 +128,7 @@ export class View {
   get forest(): ForestView | null { return this.land instanceof ForestView ? this.land : null; }
 
   showLand(land: Land) {
+    standOn(land);
     this.people.wading = (x, z) => land.wading(x, z);
     this.people.footing = (x, z) => footingAt(land.map, x, z);
     const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);

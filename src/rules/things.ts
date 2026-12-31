@@ -22,7 +22,7 @@ export interface ThingInfo {
    * one tile long: along x, or along z when its `turn` is 1. Its radius is half its thickness.
    * With a `form`, a wall slants or bends through a tile instead, see wall-forms.ts.
    */
-  grid?: 'floor' | 'edge';
+  grid?: 'floor' | 'edge' | 'roof';
   /** What a new one starts with. Older saved things also get any field added here later. */
   state: ThingState;
   /** The word on the Use button, or null when it can't be used right now. Leave it out if it never can. */
@@ -110,9 +110,12 @@ export const THINGS = {
   recipe_book: { name: 'Recipe book', radius: 0, state: {}, use: () => 'Read' },
   /** No longer in the game: the cooking station has a board. A saved world may still have some, which turn into their wood and stone as it opens, see features/given-back.ts. */
   chopping_table: { name: 'Chopping table', radius: 1, state: {} },
-  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
-  floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
-  door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0, style: '', pane: false } },
+  floor: { name: 'Floor', radius: 0, grid: 'floor', state: { style: '', up: false } },
+  door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false, style: '' }, use: s => (s.open ? 'Close' : 'Open') },
+  /** From the ground up to a raised floor, in place of a floor. A roof is one tile of a larger one, which takes its shape from all its tiles. style, pane and up are in house.ts. */
+  stairs: { name: 'Stairs', radius: 0, grid: 'floor', state: { turn: 0, style: '' } },
+  roof: { name: 'Roof', radius: 0, grid: 'roof', state: { style: '' } },
   /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there while nights are dangerous, see homes.ts. */
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
