@@ -1,6 +1,7 @@
 // How much there is to see and hear of what other people do in a fight. With many people and enemies the screen gets so full that nobody finds themselves, so everything that isn't yours is much fainter.
 // One number for all of it, and one place: whoever draws or plays something for a person says whose it is with `actor`, and what draws in the end (wind, sparks, paints, fire) asks here how much of it to show.
 // Nobody said is always shown in full: enemies, their warnings, and help that is meant for you.
+import { shaking } from './shaking';
 import type { IUniform, Material, WebGLProgramParametersWithUniforms } from 'three';
 
 /** What the game has: in a fight of yours, and outside, where people like to show each other what they can do. */
@@ -34,6 +35,19 @@ export const whitens = (by: number | null | undefined): number => (isOther(by) ?
 const TELLS: ReadonlySet<string> = new Set(['healed', 'pulse', 'bit', 'fell', 'woke', 'flop', 'block']);
 /** How loud it is, next to the same from you. */
 export const loudness = (happened: { readonly t: string }): number => { const part = shareOf(doerOf(happened)); return TELLS.has(happened.t) ? Math.sqrt(part) : part; };
+/** In a fight four friends make about thirty sounds a second, and however quiet each is, together they are a constant rattle. So only one is heard now and then, on the whole and not for each friend.
+ *  gap: from one to the next, in milliseconds. It varies, or it would tick like a clock. big: the same for what is worth hearing by itself. few: false plays all of them, as before. In the address: `&crowd=all`. */
+export const crowd = { few: true, gap: 380, big: 160 };
+const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum']);
+const next = { small: 0, big: 0 };
+/** Whether to play what happened. Yours, the enemies' and what `TELLS` always are. The more shows of others, the more of them sound, so outside a fight nearly all do. */
+export function isHeard(happened: { readonly t: string }, now: number): boolean {
+  if (!crowd.few || TELLS.has(happened.t) || !isOther(doerOf(happened))) return true;
+  const size = BIG.has(happened.t) ? 'big' : 'small', gap = (size === 'big' ? crowd.big : crowd.gap) * Math.min(1, (1 - others.strength) / (1 - OTHERS)) ** 2;
+  if (now < next[size]) return false;
+  next[size] = now + gap * (0.6 + Math.random() * 0.9);
+  return true;
+}
 /** For so long after your last hit, what is on an enemy, such as a burn, shows in full: it is partly yours. Nobody keeps whose each stack is. */
 const YOURS = 3000;
 /** How much shows of what is on an enemy that you hit last at this moment. */
@@ -47,6 +61,8 @@ export function askedOf(query: URLSearchParams) {
   const part = (name: string) => { const n = Number.parseFloat(query.get(name) ?? ''); return n >= 0 && n <= 1 ? n : null; }, much = part('others'), rest = part('rest'), hurt = part('hurt');
   if (much !== null) setOthers(much);
   if (rest !== null) setRest(rest);
+  if (query.has('crowd')) crowd.few = query.get('crowd') !== 'all';
+  if (query.has('shake')) shaking.calm = query.get('shake') !== 'before';
   if (query.has('jolts')) jolts.all = query.get('jolts') === 'all';
   if (hurt !== null) { hurtSign.on = hurt > 0; if (hurt) hurtSign.below = hurt; }
 }

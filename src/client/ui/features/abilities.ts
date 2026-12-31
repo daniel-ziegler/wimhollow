@@ -16,7 +16,7 @@ import { chargeOf, jumpsOf, STORM } from '../../../rules/features/storm-staff';
 import { dashOf } from '../../dash';
 import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
-import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
+import { buttonSigns, hasRight, type SlotState, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
 import { pieceNow } from '../stats';
 import { effectLines } from '../effect';
@@ -62,7 +62,7 @@ export const abilities: StartScreen = app => {
   const signs = new SlotWaits(hud), fire = fireballsOf(game), dash = dashOf(game);
 
   /** What is held to charge it, and the feature that hears of it. */
-  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks', willow_bow: 'rightClicks' };
+  const CHARGED: { readonly [I in ItemId]?: 'storm' | 'spear' | 'rightClicks' } = { storm_staff: 'storm', edelweiss_spear: 'spear', bellringer: 'rightClicks' };
   /** since: when they began to charge it, if they did. */
   const press = (slot: PressSlot, to: { x: number; z: number } | null, since?: number) => {
     const item = heldIn(game.worn, slot);
@@ -97,7 +97,7 @@ export const abilities: StartScreen = app => {
   const waitOf = (slot: PressSlot, now: number) => { const wait = heldIn(game.worn, slot) && waits.get(slot); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Silver Staff, the Silver Spear, the Silver Hammer and the Wooden Bow go off when the button is let go. Everything else is used again and again while it is held.
+  /** The Silver Staff, the Silver Spear and the Silver Hammer go off when the button is let go. Everything else is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   /** Whether what they hold has to be charged, and by which name its feature goes. */
@@ -231,7 +231,10 @@ export const abilities: StartScreen = app => {
       const second = { surge, ...waitOf('offhand', now), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
-      signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
+      const dashes: SlotState = boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.min(boots.charges, dash.charge), boots.charges] } : { left: 0, every: 0 };
+      signs.show('boots', dashes);
+      const button = document.getElementById('dash');
+      if (button) signs.show(button, dashes);
       const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf('pendant', now), short: energy() !== null && !surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
       signs.show('pendant', third);
       if (SPIRIT.on && has('pendant')) signs.show(slots.pendant.button, third);

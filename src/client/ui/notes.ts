@@ -401,7 +401,9 @@ export class Notes {
     if ((answer.status === 400 || answer.status === 413) && note.text.length > BEFORE && !note.about.more) {
       // A server from before takes the rest of a long one beside it, and scripts/notes.mjs puts the two together again.
       const { bag: _, shows: __, whenSent: ___, ...rest } = note.about;
-      return this.put({ ...note, text: note.text.slice(0, BEFORE), about: { ...rest, more: note.text.slice(BEFORE) } });
+      // The server trims a text, so a space or line break at the cut goes with the rest.
+      const cut = note.text.slice(0, BEFORE).trimEnd().length;
+      return this.put({ ...note, text: note.text.slice(0, cut), about: { ...rest, more: note.text.slice(cut) } });
     }
     if (answer.status === 400 || answer.status === 413) return note.picture ? this.put({ ...note, picture: '' }) : { is: 'refused' };
     return { is: 'later' };
