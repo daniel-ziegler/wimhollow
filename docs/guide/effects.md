@@ -27,6 +27,7 @@ In a fight, people look for these, in this order: attacks they must avoid, thems
 - **Many hits are not many times the movement.** Quick blows after each other don't start the flinch or the white flash over.
 - **Several effects on one body share it** (`SHARES` in `pack/worn.ts`). Four elements may not be four times as busy.
 - **An effect that stays on a body leaves most of it bare**, and the face always, so that people see who it is and what it is about to do. A thin edge and something small now and then are enough. Sparks all over a body were too much.
+- **Whoever it falls on stays in sight.** A pillar of light or a column of air goes behind the enemy, or gets thin where it passes in front (`called` in `view/features/elements.ts`, `view/wind/twister.ts`). A white pillar over an imp hid it and its next attack.
 - **A few clear shapes** in place of many small ones. Take pieces away until it no longer says what it should, and put the last one back.
 
 ## What is thrown or shot comes out of the movement

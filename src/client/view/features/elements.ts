@@ -30,9 +30,9 @@ import { tileAt } from '../../../rules/map';
 import { COLORS } from '../palette';
 import { freeFist, wielded } from '../people';
 import { Carried } from '../wind/carried';
-import { gale, galeLasts, type GaleOf } from '../wind/gale';
 import { tintOf, type Tint } from '../wind/looks';
-import { rake, rakeLasts } from '../wind/rake';
+import { rake, rakeLasts, rakesFrom, TO_CAMERA } from '../wind/rake';
+import { twister, twisterLasts, type TwisterOf } from '../wind/twister';
 import { airOf } from '../wind/wind';
 import { FACING } from './combat';
 import { middleOf } from './cores';
@@ -52,8 +52,8 @@ const CALM = { fire: 720, big: 1300 } as const;
 /** Far under the ground, where the first of each effect is made ready. */
 const BELOW = -40;
 
-/** The Whirlwind of a patch: narrower than what boots leave, and it goes around more often. */
-const WHIRL = { runs: 330, fades: 380, strokes: 6, turns: 5.5, wide: 0.26, strong: 1 }, AIR: Tint = [new THREE.Color(0xf6fffc), new THREE.Color(0x9fdcd2)];
+/** The Whirlwind of a patch. */
+const AIR: Tint = [new THREE.Color(0xf6fffc), new THREE.Color(0x9fdcd2)];
 
 /** What one element puts on a blade. */
 interface Part { trails: Trails; coat: Coat; /** Only with an element that is air. */ air?: Carried }
@@ -77,7 +77,7 @@ class ElementScene implements Scene {
   private readonly slashes = flyingSlashes(this.fire);
   private readonly later: { at: number; run: () => void }[] = [];
   /** Whirlwinds and claws of patches that can still be seen. */
-  private gales: (GaleOf & { quiet: boolean })[] = []; private rakes: { at: () => Spot; dir: number; side: number; from: number; quiet: boolean }[] = [];
+  private twisters: (TwisterOf & { quiet: boolean })[] = []; private rakes: { at: () => Spot; dir: number; side: number; from: number; size: number; quiet: boolean }[] = [];
   /** Until when each person gets health back. */
   private readonly growing = new Map<number, number>();
   /** Until when a blow doesn't begin something new in an enemy. */
@@ -111,7 +111,7 @@ class ElementScene implements Scene {
   onLand(land: ForestView) { this.ripples.view = land; this.slashes.kindles = (es, x, z, reach) => land.kindle(es, x, z, reach, (_dx, _dz, away) => 0.62 * (1 - away / reach)); }
   welcome() {
     this.ripples.clear(); this.slashes.clear();
-    this.elements.clear(); this.growing.clear(); this.later.length = 0; this.gales = []; this.rakes = [];
+    this.elements.clear(); this.growing.clear(); this.later.length = 0; this.twisters = []; this.rakes = [];
     for (const id of [...this.blades.keys()]) this.drop(id);
   }
   private drop(id: number) { const b = this.blades.get(id); for (const p of b?.parts.values() ?? []) { this.group.remove(p.trails.group, p.coat.group); p.coat.end(); if (p.air) { this.group.remove(p.air.group); p.air.dispose(); } } if (b?.stone) { this.group.remove(b.stone.group); b.stone.dispose(); } this.blades.delete(id); }
@@ -193,10 +193,10 @@ class ElementScene implements Scene {
     if (m.t === 'edge') { this.elements.turn(m.who, m.elements); if (m.ethereal) this.elements.ethereal.add(m.who); else this.elements.ethereal.delete(m.who); return; }
     if (m.t === 'throw') { this.thrown(m); return; }
     if (m.t === 'mend') { this.healed(m); return; }
-    if (m.t === 'call') { this.called(m); return; }
     // The server decides a blow before it lands on this screen.
     const wait = this.fight.untilContact(m.by, now, true);
     switch (m.t) {
+      case 'call': this.in(wait, () => this.called(m)); break;
       case 'jump': this.leap(m.path, m.soon ? 0 : wait + 30); break;
       case 'bolt': this.in(wait, () => { const { x, z } = this.seen(m.at)(), fx = this.use('lightning', 1600); fx.strike('lightning', x, z, 300); fx.earth('lightning', x, z, 1); }); break;
       case 'burn': this.in(wait, () => { for (const who of m.who) this.burn(who, m.big); }); break;
@@ -217,22 +217,26 @@ class ElementScene implements Scene {
       if (hits) { this.zap(first, 1.15, body); this.leap(path, 30); } else fx.earth('lightning', first[1], first[2], 0.5);
     });
   }
-  /** What a patch of Wind, Shadow or Radiance casts is there at once, on whoever it is for. */
+  /** What a patch of Wind, Shadow or Radiance casts is on whoever it is for as soon as the blow that set it off lands, and as large as they are. */
   private called({ call, dir, at }: Extract<ElementNews, { t: 'call' }>) {
-    const { reach } = CALLS[call], who = this.seen(at), { x, z } = who(), quiet = isQuiet();
-    if (call === 'claw') { this.rakes.push({ at: who, dir, side: Math.random() < 0.5 ? 1 : -1, from: this.now, quiet }); return; }
+    const { reach } = CALLS[call], who = this.seen(at), quiet = isQuiet(), from = this.now, body = this.body(at), size = Math.min(2, Math.max(1, body.front / 0.9, body.at().y / 0.6));
+    if (call === 'claw') { this.rakes.push({ at: who, dir, side: rakesFrom(dir), from, size, quiet }); return; }
+    const { x, z } = who();
     if (call === 'whirlwind') {
-      this.gales.push({ x, z, far: reach, at: this.now, seed: Math.random(), tint: AIR, quiet });
-      const air = airOf(this.game); air.burst({ element: 'wind', x, z, from: 0.3, far: reach, at: this.now, ends: this.now + WHIRL.runs, air: 0, things: 1.4, high: 0.6, half: Math.PI * 0.99 }); return;
+      this.twisters.push({ at: who, from, seed: Math.random(), size, quiet });
+      // Leaves and a thin gust run out as far as it reaches.
+      airOf(this.game).burst({ element: 'wind', x, z, from: 0.3, far: reach, at: from, ends: from + 330, air: 0.5, things: 1.4, high: 0.6, half: Math.PI * 0.99 }); return;
     }
-    const fx = this.use('radiance', 1200); fx.strike('radiance', x, z, 420, 1.1, who); fx.ring('radiance', x, z, 0.3, reach, 380);
+    // It falls just behind the enemy, who stands dark in front of the light and can still be seen.
+    const back = 0.55 * size, behind = () => { const { x, z } = who(); return { x: x - Math.sin(TO_CAMERA) * back, z: z - Math.cos(TO_CAMERA) * back }; };
+    const fx = this.use('radiance', 1200); fx.strike('radiance', x, z, 420, 0.8 * size, behind); fx.ring('radiance', x, z, 0.3, reach, 380);
   }
   /** Draws those for one picture. */
   private calls(now: number) {
-    if (!this.gales.length && !this.rakes.length) return;
+    if (!this.twisters.length && !this.rakes.length) return;
     const air = airOf(this.game);
-    this.gales = this.gales.filter(g => now - g.at < galeLasts(WHIRL)); for (const g of this.gales) { hush(g.quiet); gale(air, g, WHIRL, now); }
-    this.rakes = this.rakes.filter(r => now - r.from < rakeLasts); for (const r of this.rakes) { hush(r.quiet); rake(air, r.at(), r.dir, r.side, now - r.from); }
+    this.twisters = this.twisters.filter(w => now - w.from < twisterLasts); for (const w of this.twisters) { hush(w.quiet); twister(air, w, AIR, now); }
+    this.rakes = this.rakes.filter(r => now - r.from < rakeLasts); for (const r of this.rakes) { hush(r.quiet); rake(air, r.at(), r.dir, r.side, now - r.from, r.size); }
     hush(false);
   }
   /** The Life Pendant's beam goes to a friend, and its light on around them. On yourself it is only as long as your arm, so that light is nearly all of it. */
