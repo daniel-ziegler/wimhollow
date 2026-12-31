@@ -29,7 +29,7 @@ import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
-import { music, songAt } from './music';
+import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -442,7 +442,7 @@ function reveal() {
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
   // A page made for trying is one file, without the songs.
-  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? songAt(game.land, game.position.x, game.position.z, now) : now ?? 'calm-theme'); music.begin(); }
+  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'start'); music.begin(); }
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();
