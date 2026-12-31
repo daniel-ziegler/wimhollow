@@ -26,6 +26,8 @@ function oddsBefore(step: number, since: number, ladle: boolean): Odds {
   const tasty = BEFORE.station[step - 1]! + BEFORE.cooks.find(([from]) => since >= from)![1] + (ladle ? LADLE : 0);
   return { tasty, delicious: 0.005 + (tasty - BEFORE.station[0]) * 7 / 60 };
 }
+/** What they had at the best kitchen, for the texts of the levels. */
+export const hadBefore = (since: number): Odds => since > 0 ? oddsBefore(STATION.length, since, false) : { tasty: 0, delicious: 0 };
 /** How likely a dish comes out tasty, and how likely delicious, at this step of a station. The rest are plain. What a cook can do counts in full at the best kitchen, and a smaller station has a share of it, so that both grow all the way. A delicious one is very rare: 1 in 200 for a beginner at their first fire, 1 in 20 for a master at the best kitchen. The ladle only helps tasty ones. */
 export function oddsOf(step: number, learned: number, ladle: boolean, { spices = 0, well = false, salt = 0, since = 0 }: { spices?: number; well?: boolean; salt?: number; /** See Skill. */ since?: number | undefined } = {}): Odds {
   const cook = cookOf(learned), { share } = STATION[step - 1]!, had = since > 0 ? oddsBefore(step, since, ladle) : { tasty: 0, delicious: 0 };

@@ -28,7 +28,7 @@ function at(step: number, bag: Items, dishes = 13) {
   adventure.joined(ada); adventure.take(ada, adventure.bag(ada)); adventure.give(ada, bag);
   adventure.add('cooking_fire', SPOT.x, SPOT.z, { step });
   writeBook(adventure, { made: DISH_IDS.slice(0, dishes), pages: [], tried: [] });
-  const fire = () => [...adventure.thingsOf('cooking_fire')][0]!, send = (feature: 'cooking' | 'placing', ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature, ask: ask as never });
+  const fire = () => [...adventure.thingsOf('cooking_fire')][0]!, send = (feature: 'cooking' | 'placing' | 'knacks', ask: Record<string, unknown>) => adventure.receive(ada, { t: 'ask', feature, ask: ask as never });
   return { adventure, ada, time, fire, send, bag: () => adventure.bag(ada), cook: (mix: string[], season?: string, where?: string) => send('cooking', { fire: fire().id, mix, ...(season && { season }), ...(where && { where }) }), done: () => { time.now += COOK_MS + 1; adventure.step(); } };
 }
 
@@ -179,7 +179,10 @@ it('has one ghost for each cook, or one at each station with a Ghost kitchen, an
   const s = at(4, { heartbeet: 6 }), { adventure, ada, time } = s, steps = () => { time.now += 2000; adventure.step(); };
   const spot = Array.from({ length: 400 }, (_, i) => adventure.spotFor('cooking_fire', SPOT.x + 5 + (i % 20) * 0.5, SPOT.z - 5 + Math.floor(i / 20) * 0.5)).find(p => p)!, two = adventure.add('cooking_fire', spot.x, spot.z, { step: 4 }), ghosts = () => [...adventure.thingsOf('cooking_fire')].filter(f => f.state.ghost).map(f => f.id);
   const soup = (fire: number) => { const f = adventure.things.get(fire)!, to = beside(f, 0, 1.4); adventure.moveTo(ada, to.x, to.z); adventure.give(ada, { heartbeet: 3 }); s.send('cooking', { fire, mix: ['heartbeet', 'heartbeet', 'heartbeet'] }); s.done(); steps(); }, first = s.fire().id;
-  setSkill(adventure, ada, { learned: FROM.cooking.at(-1)!, made: [] }); keepPicked(adventure, ada, ['ghost_cook']);
+  setSkill(adventure, ada, { learned: FROM.cooking.at(-1)!, made: [] });
+  // Without a Ghost cook it would do nothing, so nobody can pick it by accident.
+  s.send('knacks', { pick: 'ghost_kitchen' }); expect(pickedBy(adventure, ada)).toEqual([]);
+  keepPicked(adventure, ada, ['ghost_cook']);
   soup(first); soup(two.id); expect(ghosts()).toEqual([two.id]);
   keepPicked(adventure, ada, ['ghost_cook', 'ghost_kitchen']); soup(first); expect(ghosts().sort()).toEqual([first, two.id].sort());
   keepPicked(adventure, ada, ['ghost_cook']); steps(); expect(ghosts()).toEqual([first]);

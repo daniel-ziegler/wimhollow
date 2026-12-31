@@ -64,6 +64,10 @@ html[data-look=linen] #hud#hud #bag .professions .crafts [aria-pressed=true] str
 #hud#hud #bag .professions .got .pick:not(.on) small { color: var(--t3); }
 #hud#hud #bag .professions .got .pick:not(.on) > img { opacity: .55; }
 #hud#hud #bag .professions .got .pick:disabled:not(.on) em { opacity: .6; }
+/* What it needs first stays readable while the rest is pale. */
+#hud#hud #bag .professions .pick:has(.lack) { opacity: 1; }
+#hud#hud #bag .professions .pick:has(.lack) :is(img, b, small:not(.lack)) { opacity: .55; }
+#hud#hud #bag .professions .pick small.lack { margin-top: .3rem; color: var(--paper); font-weight: 800; }
 #hud#hud #bag .professions .later .pick { border-color: transparent; background: var(--l-box, rgb(20 60 75 / .5)); color: var(--paper); opacity: 1; }
 #hud#hud #bag .professions .later .pick small { color: var(--t3); }
 #hud#hud #bag .professions .later .pick > img { opacity: .5; }
