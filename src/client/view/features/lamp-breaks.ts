@@ -1,7 +1,7 @@
-// What shows that the lamps of a camp can be broken, and how far each one is (rules/features/isles/lamps.ts): a bar like an enemy's in the color of its fire, pieces that fly off with each blow, a fire that flickers and gets weaker,
+// What shows that the lamps of a camp can be broken, and how far each one is (rules/features/camp-grounds/lamps.ts): a bar like an enemy's in the color of its fire, pieces that fly off with each blow, a fire that flickers and gets weaker,
 // and a shell around it while enemies fight nearby, which hold it together. The lamp itself falls apart in isle-shapes.ts.
 import * as THREE from 'three';
-import type { IsleNews } from '../../../rules/features/isles/stage';
+import type { IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { heightAt } from '../mountain/ground';
 import { Batch } from '../ink';
 import { COLORS } from '../palette';

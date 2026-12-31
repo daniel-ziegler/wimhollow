@@ -200,7 +200,7 @@ export const levels: Feature = {
   step(adventure) {
     const all = allOf(adventure), { now } = adventure;
     // A little in each step, so that the world doesn't stop when the trail is done.
-    if (all.places?.next().done) all.places = null;
+    if (all.places && adventure.goOn(all.places, 8).done) all.places = null;
     if (now - all.lookedAt < 250) return;
     all.lookedAt = now;
     const later = isIntro(adventure);

@@ -12,8 +12,9 @@ import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { WildSave } from '../src/server/wild-save';
 
-it('starts the server on the same land from the file that the build makes', async () => {
-  const name = WORLDS[HOME], file = writeLand(name), whole = LANDS[name]();
+// The first is what everyone plays on. Most other tests stand on these four too, each read from such a file (setup.ts).
+it.each([WORLDS[HOME], WORLDS.intro, WORLDS.gear, WORLDS.prototype])('starts the server on the same land from the file that the build makes (%s)', async name => {
+  const file = writeLand(name), whole = LANDS[name]();
   // As in a server that has just started: layers keep what they made once, which would hide what is missing in the file.
   vi.resetModules();
   const quick = (await import('../src/server/land-file')).readLand(name, file), edge: string[] = [];

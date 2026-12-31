@@ -313,7 +313,8 @@
   #hud#hud#hud .windowed .tabs.five ~ .lining .told { left: 32.5rem; }
   #hud#hud#hud .windowed .patchwork .now { max-height: 100%; color: var(--ink); font-size: .85rem; font-weight: 700; line-height: 1.2; }
   #hud#hud#hud .windowed .patchwork .does { margin: 0; }
-  #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.7rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
+  /* Two columns fit beside the bar at the narrowest width in patchwork-widths.ts. */
+  #hud#hud#hud .windowed .patchwork .tray { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); padding: .3rem .1rem .3rem .2rem; }
   #hud#hud#hud #bag .windowed .patchwork .bonuses { flex-grow: 1.2; }
   #hud#hud#hud .windowed .patchwork .sum { gap: .4rem; margin-right: -.5rem; }
 }

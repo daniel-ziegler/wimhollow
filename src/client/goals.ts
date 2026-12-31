@@ -8,10 +8,14 @@ import { byWater, isThirsty } from '../rules/features/farming';
 import { cookIn, cookStageOf, smellsSoup } from './cook';
 import type { FarmStep } from '../rules/features/farm-steps';
 import type { GoalsNews } from '../rules/features/goals';
+import { lateHome, type LateKind } from '../rules/features/late';
 import { BASICS } from '../rules/recipe-book';
 import { STATION } from '../rules/station';
 import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
+import { MOST_LEVEL } from '../rules/features/levels';
+import { worthOf } from '../rules/features/silk';
+import { FROM_LEVEL } from '../rules/patch-order';
 import { isPatch } from '../rules/patchwork';
 import { bestPick } from '../rules/mining';
 import { bestAxe, cuts, treesOf } from '../rules/chopping';
@@ -246,7 +250,42 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? INSIDE : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
-  return solved < puzzles.length ? [...old, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : old;
+  const late = [...lateGoals(game, told), ...laterGoal(game, !!told.late)];
+  return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [...old, ...late];
+}
+/** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
+function lateGoals(game: Game, told: GoalsNews): Goal[] {
+  const { late } = told, { map } = game.land, { level } = standingOf(game);
+  // The way back to the market comes first, which is the end of the story.
+  if (!late || mendStageOf(game) === 'ready') return [];
+  const beaten = (kind: LateKind) => late.beaten.includes(kind), now = (kind: LateKind) => () => TOLD.get(game)?.late?.beaten.includes(kind) === true;
+  const at = (kind: LateKind) => () => { const to = lateHome(map, kind); return to && fightOf(game).boss?.resting !== false ? [{ x: to.x, z: to.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; };
+  // One thing to work towards until they are strong enough. What makes them stronger is the goal below it, from `laterGoal`.
+  if (level < MOST_LEVEL) return [{ text: 'Grow strong enough for the two bosses behind the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
+  // Two far doors at once, so people choose. Wim leads to the first.
+  const doors = ([['knightshift', 'Beat the Knightshift, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
+    .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
+  if (doors.length) return doors;
+  return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
+}
+/** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
+const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
+/** After the end of the story, for whoever plays on: growing stronger, one thing at a time, until there is nothing more to reach. No story quest, so it stands below those. */
+function laterGoal(game: Game, doors: boolean): Goal[] {
+  const { level, have, needs, ready, top } = standingOf(game);
+  // The end of the story first, and a shrine that waits has a goal of its own.
+  if (!game.gear || goesBack(game) || towerStageOf(game) === 'ready' || ready) return [];
+  const reach = (to: number, why = ''): Goal[] => (top ? [] : [{ text: `Reach level ${to}${why}`, count: level === to - 1 ? `${Math.min(have, needs)}/${needs}` : `${level}/${to}`, done: false, id: `level${to}`, reached: () => standingOf(game).level >= to, places: () => [] }]);
+  if (level < GOLDEN_FROM) return reach(GOLDEN_FROM, ', for the strongest patches');
+  const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
+  if (recipe) {
+    // Golden silk is made of Violet, which is what bosses give, so it counts that.
+    const { makes } = RECIPES[recipe], golden = listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0, each = worthOf('golden_silk'), of = golden * each, silk = (game.bag.golden_silk ?? 0) * each + (game.bag.violet_silk ?? 0), { name } = itemInfo(makes), goal = craftGoal(game, recipe), reached = () => hasOrUsed(game.bag, makes);
+    if (silk >= of) return [{ ...goal, done: false, id: 'golden', reached }];
+    return [{ text: `Beat bosses again for Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
+  }
+  // With storm doors, `lateGoals` already says how far it is to the last level.
+  return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
 const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };

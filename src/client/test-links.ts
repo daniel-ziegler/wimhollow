@@ -10,6 +10,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   // The new versions of enemies one after the other, and links from when they came in batches.
   ...Object.fromEntries([['new-enemies', 'cub'], ['remade', 'cub'], ['remade-2', 'moletain'], ['remade-3', 'imp'], ['remade-4', 'bellwether']].map(([id, kind]) => [id, `${COMBAT}&about=new-${kind}`])),
   feel: COMBAT,
+  // Every sound of a fight one by one, to change, approve or comment on (client/ui/sounds/).
+  sound: 'show=feel&foes=imp&still',
   // Everything about gathering and crafting is on this one. Its lines, such as ?test=chest, are in fresh-craft.ts.
   ...Object.fromEntries(FRESH_CRAFT.map(({ id, bag, foes }) => [id, `${CRAFT}&about=${id}&bag=${bag}${foes ? `&foes=${foes}` : ''}`])),
   craft: `${CRAFT}&bag=${FIRST_BAG}`,

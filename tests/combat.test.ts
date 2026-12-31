@@ -164,6 +164,14 @@ describe('health', () => {
     run(3000); hurtPlayer(m.adventure, ada, 1000, 0); run(HERO.down + 1500); expect(lies()).toBe(true);
     standUp(m.adventure, ada); run(100); expect(lies()).toBe(false);
   });
+  it('who comes later sees who lies there already, and whoever left and came back is not left lying', () => {
+    const { m, ada, run } = watched(), eve = m.join('Eve', MID, MID + 3), fight = fightOf(new Game('valley-1', () => true));
+    let heard = 0; const hear = () => { const news = m.all(eve); for (const n of news.slice(heard)) fight.receive(n, m.now); heard = news.length; };
+    heard = m.all(eve).findIndex(n => 'lie' in n); expect(heard).toBeGreaterThan(-1); hear();
+    expect([...fight.down]).toEqual([ada.id]);
+    standUp(m.adventure, ada); run(100); hear(); expect(fight.down.size).toBe(0);
+    hurtPlayer(m.adventure, ada, 1000, 0); run(3000); hear(); fight.left(ada.id); expect(fight.down.size).toBe(0);
+  });
   it('back with Wim: friends see you lie until you rise, but never while you walk', () => {
     const { run, lies } = watched();
     run(HERO.down - 2000 + 1500); expect(lies()).toBe(true);
