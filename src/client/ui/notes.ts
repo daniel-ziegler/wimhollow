@@ -31,6 +31,8 @@ import { wand } from '../building';
 import { furnishing } from '../furnishing';
 
 const KEY = 'KeyN', TALK = 'KeyB', DRAFT = 'wimhollow-note', WIDEST = 1600, WAITS_MS = 20_000, PATIENCE_MS = 4000, ERRORS = 5, PICTURE_MS = 400, WINDOWS_MS = 1500, SHOWS = 20, WORDS = 400;
+/** From this many letters on, Escape keeps a note, and from the second on the box shows how much room is left. The server took the third before 31 December 2026. */
+const LONG = 120, NEARLY = MOST.text * 0.8, BEFORE = 4000;
 const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]';
 /** On a test copy: the prototype, which takes its comments. */
 const PROTOTYPE = prototypeOf(location.hostname);
@@ -50,6 +52,8 @@ export class Notes {
   private readonly picture = document.createElement('img');
   private readonly text = document.createElement('textarea');
   private readonly note = document.createElement('p');
+  /** How much room is left, once that matters. */
+  private readonly room = document.createElement('p');
   private readonly code = document.createElement('input');
   private readonly send: HTMLButtonElement;
   /** Puts the note on the clipboard instead: always on a test copy without a family code, and elsewhere once sending failed. */
@@ -82,7 +86,7 @@ export class Notes {
   /** N opened the note and is still down. */
   private held = false;
   private readonly talk: HTMLButtonElement;
-  private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text.slice(0, MOST.text); this.text.scrollTop = this.text.scrollHeight; }, changed: (state, why) => this.dictating(state, why) });
+  private readonly dictation = new Dictation({ read: () => this.text.value, write: text => { this.text.value = text; this.text.scrollTop = this.text.scrollHeight; this.typed(); }, changed: (state, why) => this.dictating(state, why) });
   private readonly errors: string[] = [];
   private readonly on = !__TRY__ && OURS && !SOUND_LAB;
 
@@ -98,18 +102,19 @@ export class Notes {
     box.id = 'note'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'A note for Claude');
     top.className = 'top'; answers.className = 'answers';
     picture.alt = 'The picture that goes with it';
-    text.maxLength = MOST.text; text.placeholder = 'What’s wrong, or what’s good? You can paste a screenshot too.'; text.setAttribute('aria-label', 'Your note');
+    // No maxLength: the browser would cut off the end of a long paste without a word.
+    this.room.className = 'letters-left'; this.room.hidden = true; text.placeholder = 'What’s wrong, or what’s good? You can paste a screenshot too.'; text.setAttribute('aria-label', 'Your note');
     code.type = 'password'; code.placeholder = 'Family code'; code.setAttribute('aria-label', 'Family code'); code.hidden = true; code.autocomplete = 'current-password';
     // In a form of its own: Chrome takes a password box without one as a pair with any text box before it, and wrote people's names into the bag's search.
     const lock = document.createElement('form'); lock.className = 'lock'; lock.append(code); lock.addEventListener('submit', e => e.preventDefault());
     top.append(picture, text); answers.append(note);
     if (canDictate) { this.talk.title = 'Your browser turns speech into text. It may send the sound to its maker for that.'; this.talk.setAttribute('aria-pressed', 'false'); answers.append(this.talk); }
-    const close = press('Close', () => this.close()); close.title = 'Your text is still here next time. Escape drops it.';
+    const close = press('Close', () => this.close()); close.title = 'Your text is still here next time.';
     answers.append(close, this.copy, this.send);
-    box.append(top, lock, answers); document.body.append(box);
+    box.append(top, this.room, lock, answers); document.body.append(box);
     text.addEventListener('paste', e => { const file = [...e.clipboardData?.files ?? []].find(f => f.type.startsWith('image/')); if (file) { e.preventDefault(); void this.pasted(file); } });
     // Whoever begins to type goes on by hand, or the next words heard would write over it.
-    text.addEventListener('input', () => this.dictation.drop());
+    text.addEventListener('input', () => { this.dictation.drop(); this.typed(); });
     // The focus stays in the text while a button is pressed. Without it the box gets lower, and the button would be gone from under the mouse before the click.
     box.addEventListener('mousedown', e => { if (e.target instanceof Element && e.target.closest('button')) e.preventDefault(); });
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
@@ -210,7 +215,15 @@ export class Notes {
     return typeof said === 'number';
   }
 
-  /** Escape, with no window open. True if it dropped a note. */
+  /** After every change of the text, so that a page that closes or loads again loses nothing. */
+  private typed() {
+    const { length } = this.text.value.trim(), left = MOST.text - length;
+    if (!this.pressed) kept.write(this.text.value);
+    this.room.hidden = length < NEARLY; this.room.classList.toggle('over', left < 0);
+    this.room.textContent = left < 0 ? `${(-left).toLocaleString('en')} letters too many for one comment. Nothing is lost: send the rest as a second one.` : `Room for ${left.toLocaleString('en')} more letters.`;
+  }
+
+  /** Escape, with no window open. True if it closed one. */
   escape(): boolean { if (this.box.hidden) return false; this.close(true); return true; }
 
   private open(test: OpenTest | null = null, follows: Followed | null = null) {
@@ -222,14 +235,15 @@ export class Notes {
     this.text.value = kept.read(); this.code.hidden = true;
     this.say(follows ? `Still not right: “${follows.text.slice(0, 60)}”. What’s missing?` : test ? `About “${test.title}”. Enter sends it.` : canDictate ? 'Enter sends it. The world goes on meanwhile.' : 'Enter sends it. Your own dictation works here too.');
     this.copy.hidden = !copiesInstead(); if (copiesInstead()) this.say(NO_NOTES);
-    this.box.hidden = false; this.pressed = this.before = ''; this.text.focus();
+    this.box.hidden = false; this.pressed = this.before = ''; this.typed(); this.text.focus();
   }
-  /** What is in the box stays for the next time, unless it is dropped. */
-  private close(drop = false) {
+  /** What is in the box stays for the next time, unless it is dropped. A long one took a while to write, so it always stays. */
+  private close(escaped = false) {
+    const drop = escaped && this.text.value.trim().length <= LONG;
     this.dictation.drop(); this.wants = false; this.second?.();
     const button = !!this.pressed && this.text.value === this.pressed, had = !!this.text.value.trim();
     kept.write(button ? this.before : drop ? '' : this.text.value); this.box.hidden = true; this.text.blur();
-    if (drop && had && !button) this.around()?.say('Note dropped.');
+    if (escaped && had && !button) this.around()?.say(drop ? 'Note dropped.' : 'Your comment is kept. N opens it again.');
   }
   private say(text: string) { this.note.textContent = text; }
 
@@ -332,8 +346,9 @@ export class Notes {
     if (this.box.hidden) return;
     if (!words) { if (this.box.matches('.aside')) this.close(); else text.focus(); return; }
     if (copiesInstead()) { await this.copied(); return; }
+    if (words.length > MOST.text) { this.typed(); this.say('Too long to send in one. Cut the end out and send it next.'); return; }
     this.sending = this.send.disabled = true; this.say('Sending…'); kept.write(text.value);
-    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text, answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() }, this.wasAt);
+    const { test, follows } = this, button = words === this.pressed, answer = button ? words : 'Not yet', about = { ...this.about, ...(button && { quick: true }), ...(test && { test, answer }), ...(follows && { follows: follows.id, was: follows.text.slice(0, WORDS), answer }) }, said = await this.deliver({ name: this.playing(), text: words, about, picture: this.jpeg, mine: mine() }, this.wasAt);
     this.sending = this.send.disabled = false;
     if (typeof said === 'number') { code.value = ''; if (!button) text.value = ''; this.close(); if (test) this.panel?.answered(test); /* The next entry says what to do there, so nothing else is said over it. */ const goes = !!test && !!this.newer?.answered(test, words); if (follows) this.comments?.done(follows.id); if (!said) { this.around()?.say(this.keptWords()); return; } if (button) { this.comments?.done(said); if (!goes) this.around()?.say(`“${words}” is saved for Claude.`); } else { if (!PROTOTYPE) this.comments?.sent(said, words, this.wasAt); if (!goes) this.around()?.say(PROTOTYPE ? 'Sent. The list on the prototype shows what becomes of it.' : 'Sent. The list shows what becomes of it.'); } return; }
     this.say(said); kept.write(text.value);
@@ -383,6 +398,11 @@ export class Notes {
     if (answer.ok) return { is: 'sent', id: ((await answer.json()) as { id: number }).id };
     if (answer.status === 401) { if (PROTOTYPE) dropPass(); return { is: 'pass' }; }
     if (answer.status === 503 && !PROTOTYPE && (await answer.text()).includes('not-set-up')) { this.copyOnly(); return { is: 'refused' }; }
+    if ((answer.status === 400 || answer.status === 413) && note.text.length > BEFORE && !note.about.more) {
+      // A server from before takes the rest of a long one beside it, and scripts/notes.mjs puts the two together again.
+      const { bag: _, shows: __, whenSent: ___, ...rest } = note.about;
+      return this.put({ ...note, text: note.text.slice(0, BEFORE), about: { ...rest, more: note.text.slice(BEFORE) } });
+    }
     if (answer.status === 400 || answer.status === 413) return note.picture ? this.put({ ...note, picture: '' }) : { is: 'refused' };
     return { is: 'later' };
   }
