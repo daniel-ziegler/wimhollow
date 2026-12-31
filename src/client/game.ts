@@ -4,7 +4,7 @@ import { layGardens } from './fencing';
 import { standsOn } from './market-place';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import { itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import { grownBag, itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { Packed } from '../rules/features/bag';
 import { EMPTY_BAR, type Bar } from '../rules/slots';
 import type { GearNews } from '../rules/features/gear';
@@ -67,7 +67,11 @@ export class Game {
   readonly people = new Map<number, Person>();
   you = 0;
   /** Yours. Only in worlds with the prototype's features, like the recipes that the group knows. */
-  bag: Readonly<Items> = {};
+  private carried: Readonly<Items> = {}; private larger = 1;
+  get bag() { return this.carried; }
+  set bag(bag: Readonly<Items>) { this.carried = grownBag(bag, this.larger); }
+  /** How many times as many gathered things fit in one of your stacks. */
+  set grows(times: number) { if (times === this.larger) return; this.larger = times; this.bag = this.carried; }
   /** What is in the slots of the bar, as the rules last said. */
   bar: Bar = EMPTY_BAR;
   /** What you wear, as the rules last said. */
@@ -194,7 +198,9 @@ export class Game {
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
   /** How much faster your boots make you. The server asks them too, see World. */
-  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
+  private get quick() { const { boots } = this.worn; return ((boots && itemInfo(boots).dash?.pace) || 1) * this.fleet; }
+  /** How many times as fast you walk by what you have learned, as the server last said. */
+  fleet = 1;
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {

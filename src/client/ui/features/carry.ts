@@ -1,6 +1,6 @@
 // Moving things between the bag, the bar, what you wear and an open chest, in one way everywhere: drag it, or click it and then where it goes. ui/places.ts has the rules, ui/swap-motion.ts how it moves, shared with the patchwork.
 // Pockets with room get the patchwork's quiet tint. What is held settles where it will go, and what makes room shows its way there, all before letting go.
-import { isRecipeId, isSeed, ITEMS, listItems, spacesIn, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
+import { isRecipeId, isSeed, ITEMS, listItems, spacesIn, stackOf, takesSpace, wearOf, type ItemId, type Items, type WearSlot } from '../../../rules/items';
 import type { Stack } from '../../../rules/slots';
 import { kept as stored } from '../pane';
 import { TEST } from '../../address';
@@ -58,7 +58,7 @@ export function carrying(host: Host) {
   /** What takes no pocket: how many of it aren't worn. In the bar it lies there. */
   const spare = (item: ItemId) => (host.bag()[item] ?? 0) - (Object.values(host.worn()).includes(item) ? 1 : 0);
   const unpocketed = () => mine().filter(item => !takesSpace(item) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
-  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear() });
+  const around = (): Around => ({ bag: inBag(), chest: host.chest() ? inChest() : null, bar: Array.from({ length: NEW }, (_, i) => { const item = host.inSlot(i), s = host.stackIn(i); return item && s ? { item, count: s.count } : null; }), worn: host.worn(), gear: host.gear(), full: item => stackOf(item, host.bag()) });
   /** Sorts the pockets of the bag or of the chest once. After that everything stays where it is put. */
   function tidy(chest: boolean) { cells.delete(chest ? chestOf() : 'bag'); wishes = []; let_(); host.draw(); }
 

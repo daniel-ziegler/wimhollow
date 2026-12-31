@@ -3,6 +3,8 @@
 import { RARITIES } from '../../../rules/chopping';
 import { RARITY_WORDS } from '../../../rules/rare';
 import { cookLevel, COOKS } from '../../../rules/cooks';
+import { CRAFT_IDS, CRAFTS, FROM, levelAt } from '../../../rules/professions';
+import { learned } from '../../skills';
 import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
@@ -64,7 +66,7 @@ export function craftPage(app: App) {
 
   // ---- a level-up at a shrine ----
   const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
@@ -128,6 +130,7 @@ export function craftPage(app: App) {
   // ---- the place ----
   const place = inside(
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
+    ...CRAFT_IDS.map(craft => row(`Your ${CRAFTS[craft].name} level`, ...FROM[craft].map((_, i) => pressed(button(`${i + 1}`, () => { asks({ craft, level: i + 1 }); setTimeout(mark, 200); }), () => levelAt(craft, learned[craft]) === i + 1))).part),
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
