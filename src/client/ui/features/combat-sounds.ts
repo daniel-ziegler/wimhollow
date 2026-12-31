@@ -198,6 +198,8 @@ export class FightSounds {
 
   /** Two soft, deep thumps. The higher tone in each is what small speakers can play. How urgent they are is in low-health.ts. */
   heartbeat({ loud, apart, high }: Beat) {
+    // An entry about one sound (client/fresh-sounds.ts) is silent otherwise.
+    if (newSounds.only) return;
     const a = this.audio;
     if (!a || !this.on) return;
     for (const [after, volume] of [[0, 0.7], [apart, 0.45]] as const) for (const [from, to, share] of [[82, 44, 1], [165, 88, 0.4]] as const) {
