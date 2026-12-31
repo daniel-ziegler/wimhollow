@@ -20,7 +20,6 @@ import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/feature
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { RIFT } from '../../rules/features/greatsword';
-import { TAUNT } from '../../rules/features/grudges';
 import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
@@ -28,14 +27,14 @@ import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rule
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
 import { HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
-import { GUARD, THROW as FLIES } from '../../rules/features/shield';
+import { isThrown, throwGrudge, THROWS } from '../../rules/features/shield';
 import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { HEART_KINDS } from '../../rules/features/health';
 import { FEATHER, TOLL } from '../../rules/features/tiers';
 import { spinning, turnsOf } from '../../rules/features/twirl';
 import { GUARDED, HELPING, targetOf } from '../../rules/helping';
-import { energyIn, isShield, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
+import { energyIn, itemInfo, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PICKS, type Ore, type PickId } from '../../rules/mining';
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
@@ -69,7 +68,7 @@ export function reachesOf(name: WeaponName): { shape: Shape; hits: number[] }[] 
 /** How far each hit of a combo reaches, in tiles. */
 export function rangesOf(name: WeaponName, bigger = 1): number[] {
   const weapon: Weapon = WEAPONS[name];
-  return weapon.moves.map((move, i) => (move.throws ? FLIES.far : (move.reach ?? weapon.reach) + (shapeOf(name, i) === 'circle' ? move.ahead ?? weapon.ahead ?? 0 : 0)) * bigger);
+  return weapon.moves.map((move, i) => ((move.reach ?? weapon.reach) + (shapeOf(name, i) === 'circle' ? move.ahead ?? weapon.ahead ?? 0 : 0)) * bigger);
 }
 /** What the combo of a weapon does besides its damage. */
 export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as ItemId)): Effect[] {
@@ -89,7 +88,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'cloud_staff': return [{ ...own, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
       case 'harvest_sickle': return [{ ...own, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
       case 'acorn_shield': return [guards];
-      case 'silver_shield': return [guards, { when: finisher, does: { k: 'back', part: FLIES.back } }, { when: finisher, does: { k: 'away' }, bad: true }];
+      case 'silver_shield': return [guards];
     }
     return [];
   })();
@@ -140,10 +139,10 @@ export function rightEffects(item: ItemId, piece: SlotBuild = plain(item), eleme
 function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Effect[] {
   if (!isWeapon(item)) return [];
   const { special }: Weapon = WEAPONS[item], { bigger, efficacy, quicker } = piece, power = powerOf(piece), hit = damage((special?.damage ?? 0) * power), reach = (special?.reach ?? 0) * bigger;
-  if (isShield(item)) return [
-    { when: 'raise', does: stat('taken', GUARD.half - 1) }, { when: 'raise', does: { k: 'taunt' }, to: 'all', within: TAUNT.reach, lasts: TAUNT.lasts * efficacy, rests: TAUNT.wait },
-    { when: 'raise', does: stat('walk', GUARD.pace - 1), bad: true }, { when: 'block', does: { k: 'answers' } },
-  ];
+  if (isThrown(item)) {
+    const own = THROWS[item];
+    return [{ does: hit, to: 'way', within: own.far * bigger }, { does: { k: 'back', part: own.back } }, ...(own.pulls ? [{ does: { k: 'fetches' }, to: 'hit' } satisfies Effect] : []), { does: { k: 'grudge', much: throwGrudge(item, piece.grudge), per: 'times' } }, { does: { k: 'away' }, bad: true }];
+  }
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach }];
@@ -171,7 +170,7 @@ export function withPiece(price: Price, piece: { quicker: number; cools?: number
   return { ...price, wait, ...(by && { tone: by < 0 ? 'better' as const : 'worse' as const }) };
 }
 /** What a right click costs and how long it waits. */
-export function rightPriceOf(item: ItemId, element: Element | null = null): Price { const right = rightOf(item); return !right ? {} : right.wait ? { energy: right.costs, wait: right.wait * ((item === 'storm_staff' && BOLTS[element ?? 'none']?.waits) || 1) } : { energy: right.costs, each: 'block' }; }
+export function rightPriceOf(item: ItemId, element: Element | null = null): Price { const right = rightOf(item); return !right ? {} : { energy: right.costs, wait: right.wait * ((item === 'storm_staff' && BOLTS[element ?? 'none']?.waits) || 1) }; }
 
 // ---- where materials come from ----
 

@@ -9,7 +9,7 @@ const url = take('url'), only = take('only')?.split(','), log = given.includes('
 const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'silver_shield'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
 /** How long after an interruption the next attack may begin at most, in milliseconds. A few pictures, because everything goes by those. */
 const SOON = 90;
-/** The Silver Shield flies at the end of its combo and has to be back first. */
+/** The two pairs of the Silver Shield have a long pause between them. */
 const AWAY = 900;
 
 const server = url ? null : await serveBuilt(), base = url ?? server.url;
@@ -18,9 +18,9 @@ const says = (name, wrong) => { if (wrong) { bad++; process.exitCode = 1; } if (
 
 async function open(weapon, touch = false) {
   const it = await film(`${base}/?test=feel&feel=${weapon},-,yellow_pendant,leather_boots&fight=still`, { warm: 10, size: { width: 900, height: 640 } }), { page, tick } = it;
-  // Every swing that begins, every hit, and whether a beam, a charge or a shield is on, by the clock of the page.
+  // Every swing that begins, every hit, and whether a beam or a charge is on, and whether the shield is away, by the clock of the page.
   await page.evaluate(() => {
-    const { fight, dash } = window.feelWatch, seen = window.seen = { swings: [], hits: [], over: 0, now: 0, beam: false, charging: false, up: false, away: false }, me = fight.game.you;
+    const { fight, dash } = window.feelWatch, seen = window.seen = { swings: [], hits: [], over: 0, now: 0, beam: false, charging: false, away: false }, me = fight.game.you;
     let last = null, was = false;
     const look = () => {
       const swing = fight.swings.get(me) ?? null, now = performance.now();
@@ -28,7 +28,7 @@ async function open(weapon, touch = false) {
       for (const harm of fight.harmed) if (harm.by === me) seen.hits.push(now);
       if (was && !dash.active) seen.over = now;
       was = dash.active;
-      Object.assign(seen, { now, beam: !!fight.beam, charging: fight.charging.has(me), up: fight.isUp(me), away: fight.isAway(me) });
+      Object.assign(seen, { now, beam: !!fight.beam, charging: fight.charging.has(me), away: fight.isAway(me) });
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
@@ -58,7 +58,7 @@ const LEFT = {
   menu: async ({ page, tick }) => { await page.keyboard.press('Escape'); await tick(400); await page.keyboard.press('Escape'); },
 };
 /** Weapons whose right button does something for as long as it is held. */
-const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer', 'willow_bow', 'acorn_shield', 'silver_shield'];
+const RIGHT = ['storm_staff', 'edelweiss_spear', 'bellringer', 'willow_bow'];
 
 const cases = [];
 for (const weapon of ALL) for (const [name, does] of Object.entries(LEFT)) if (['dash', 'right click'].includes(name) || FEW.includes(weapon)) cases.push([weapon, `${weapon}, left held, ${name}`, async it => {
@@ -85,7 +85,7 @@ for (const weapon of FEW) cases.push([weapon, `${weapon}, finger held, dash`, as
   return wrong ?? ((await seen()).swings.some(s => s.at > later) ? 'it went on after the finger was up' : null);
 }, true]);
 for (const weapon of RIGHT) for (const by of ['dash', 'map']) cases.push([weapon, `${weapon}, right held, ${by}`, async ({ page, tick, seen }) => {
-  const shield = weapon.endsWith('shield'), on = async () => { const now = await seen(); return shield ? now.up : now.charging; };
+  const on = async () => (await seen()).charging;
   await page.mouse.down({ button: 'right' }); await tick(500);
   if (!await on()) return 'it never began';
   if (by === 'dash') { await page.keyboard.press('Space'); await tick(300); } else {
@@ -94,7 +94,7 @@ for (const weapon of RIGHT) for (const by of ['dash', 'map']) cases.push([weapon
   if (!await on()) return 'it did not go on';
   await tick(500); const { now } = await seen(); await page.mouse.up({ button: 'right' }); await tick(400);
   if (await on()) return 'it stayed on after letting go';
-  return shield || (await seen()).swings.some(s => s.at >= now) ? null : 'letting go did nothing';
+  return (await seen()).swings.some(s => s.at >= now) ? null : 'letting go did nothing';
 }]);
 cases.push(['storm_staff', 'storm_staff, right let go behind the map', async ({ page, tick, seen }) => {
   await page.mouse.down({ button: 'right' }); await tick(500); await page.keyboard.press('m'); await tick(100); const { now } = await seen(); await page.mouse.up({ button: 'right' }); await tick(200); await page.keyboard.press('m'); await tick(600);

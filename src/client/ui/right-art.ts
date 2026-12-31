@@ -33,7 +33,9 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,
   edelweiss_spear: [[9, 0.72], [24, 1], [39, 0.72]].map(([x, s]) => put(shape('M-2-4H2V20H-2Z', WOOD, 2.6) + shape('M0-20 6.5-7 0-1-6.5-7Z', STEEL), x!, 24, 0, s!)).join(''),
-  acorn_shield: shield(WOOD), silver_shield: shield(STEEL),
+  // A shield that flies off, and the big one, inside its light, with the way back.
+  acorn_shield: put(shield(WOOD), 14, 8, 24, 0.68) + dashes('M3 30H13M2 39H16M6 21H11'),
+  silver_shield: `<circle cx="29" cy="20" r="18" fill="#c9f7ff" opacity=".85" stroke="#4fb0ae" stroke-width="2.4"/>` + put(shield(STEEL), 14, 4.5, 0, 0.64) + dashes('M34 42C24 46 13 43 7 34') + shape('M3 40 5 28 15 34Z', INK, 1),
   storm_staff: shape('M29 3 9 27H21L17 45 39 19H26Z', GOLD, 3.4),
 };
 export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;
