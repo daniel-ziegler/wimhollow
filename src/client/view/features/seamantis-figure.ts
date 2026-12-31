@@ -95,6 +95,26 @@ const LEGS = ([[-1, 0.24], [1, 0.24], [-1, -0.3], [1, -0.3]] as const).map(([s, 
 let shapes: { [K in 'skirt' | 'torso' | 'head' | 'collar' | 'tapeA' | 'tapeB' | 'thigh' | 'shin' | 'upper' | 'fore' | 'left' | 'right' | 'wing' | 'hindwing']: THREE.BufferGeometry } | null = null;
 const make = () => shapes ??= { skirt: skirt(), torso: torso(), head: head(), collar: collar(), tapeA: tape(0.95), tapeB: tape(0.62), thigh: thigh(), shin: shin(), upper: upper(), fore: fore(), left: half(-1), right: half(1), wing: wing(3.1, 0.85, PINK, CREAM), hindwing: wing(2.3, 0.75, DEEP, PALE) };
 
+/** How she can look. `last`: as the final boss, in the colors of a black orchid, larger and with much larger scissors. `shadow`: her own shadow, cut loose, in the colors of the shadows that she cuts from people. */
+export type MantisLook = 'usual' | 'last' | 'shadow';
+/** What each color of hers turns into. The pins, the thread and her eyes stay as they are. */
+const DYES: Record<Exclude<MantisLook, 'usual'>, ReadonlyMap<number, number>> = {
+  last: new Map([[CREAM, 0xf1e4e6], [SHADED, 0x8d2f55], [PALE, 0x7a2850], [PINK, 0x4d2152], [DEEP, 0x33183f], [STEEL, 0x67618c], [STEEL_DARK, 0x3f3a5c], [TAPE, 0xd9383d], [0x9a6b2e, 0x6d1424], [corals[2], 0x33183f], [0xfff3e2, 0xd9383d], [golds[1], 0xe9b94a]]),
+  shadow: new Map([[CREAM, 0x6c4fb0], [SHADED, 0x6c4fb0], [PALE, 0x7d5fc2], [PINK, 0x5b419b], [DEEP, 0x4a3585], [STEEL, 0xd9c4ff], [STEEL_DARK, 0xb79bf0], [TAPE, 0xd9c4ff], [0x9a6b2e, 0xb79bf0], [corals[2], 0x4a3585], [0xfff3e2, 0xd9c4ff], [golds[1], 0xb79bf0], [golds[2], 0xb79bf0], [THREAD, 0xb79bf0], [0xb32a35, 0x6c4fb0], [woods[1], 0x4a3585], [woods[3], 0x5b419b], [MARK, 0xffffff]]),
+};
+/** How much larger than usual, and how much larger still her scissors are. */
+const GROWN: Record<MantisLook, readonly [number, number]> = { usual: [1, 1], last: [1.3, 1.3], shadow: [1.3, 1.3] };
+const dyed = new Map<string, THREE.BufferGeometry>();
+/** One of her parts in the colors of a look. Each is made once. */
+function dye(name: string, shape: THREE.BufferGeometry, look: MantisLook) {
+  if (look === 'usual') return shape;
+  const key = `${look} ${name}`, had = dyed.get(key); if (had) return had;
+  const own = shape.clone(), color = own.getAttribute('color'), c = new THREE.Color(), to = new Map([...DYES[look]].map(([from, into]) => [new THREE.Color(from).getHex(), into]));
+  for (let i = 0; i < color.count; i++) { const into = to.get(c.fromBufferAttribute(color as THREE.BufferAttribute, i).getHex()); if (into !== undefined) { c.setHex(into); color.setXYZ(i, c.r, c.g, c.b); } }
+  dyed.set(key, own);
+  return own;
+}
+
 export class SeamantisFigure extends BossFigure {
   private readonly body = this.joint(this.whole, WAIST); private readonly skirt = this.joint(this.body); private readonly chest = this.joint(this.body); private readonly head = this.joint(this.chest, [0, 1.68, 0.32]);
   private readonly tapes: THREE.Group[]; private readonly legs: Limb[]; private readonly arms: Limb[];
@@ -107,10 +127,12 @@ export class SeamantisFigure extends BossFigure {
   private arming = 0;
   private open = 0.35; private readonly place = new THREE.Vector3(0, 1.9, 1.5); private readonly turn = new THREE.Vector3(0.3, 0, 0);
   get core(): Core { return { on: this.chest, at: [0, 0.5, 0], wide: 0.45 }; }
-  constructor() {
+  private readonly size: number;
+  constructor(look: MantisLook = 'usual') {
     super();
-    const s = make();
-    this.whole.scale.setScalar(SCALE); this.head.scale.setScalar(1.18);
+    const plain = make(), s = Object.fromEntries(Object.entries(plain).map(([name, shape]) => [name, dye(name, shape, look)])) as typeof plain, [grown, blades] = GROWN[look];
+    this.size = SCALE * grown; this.scissors.scale.setScalar(blades);
+    this.whole.scale.setScalar(this.size); this.head.scale.setScalar(1.18);
     this.add(this.skirt, s.skirt); this.add(this.chest, s.torso); this.add(this.head, s.head); this.add(this.joint(this.chest, [0, 1.22, 0.22]), s.collar);
     this.tapes = ([[0.1, s.tapeA], [-0.04, s.tapeB]] as const).map(([x, shape]) => { const t = this.joint(this.chest, [x, 1.2, 0.04]); this.add(t, shape); return t; });
     const limb = (a: THREE.BufferGeometry, b: THREE.BufferGeometry, long: [number, number]): Limb => { const l = { a: this.joint(this.whole), b: this.joint(this.whole), long }; this.add(l.a, a); this.add(l.b, b); return l; };
@@ -245,7 +267,7 @@ export class SeamantisFigure extends BossFigure {
     }
     [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall] = this.joined.to(act + part, [spin, y, lean, twist, bodyX, bodyZ, bank, tuck, headX, headY, headZ, low, down, tall], seconds, quick, 0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
     y -= low + down * 0.22; pz += bodyZ * 0.8;
-    this.whole.scale.set(SCALE * (1 - tall * 0.45), SCALE * (1 + tall), SCALE * (1 - tall * 0.45));
+    this.whole.scale.set(this.size * (1 - tall * 0.45), this.size * (1 + tall), this.size * (1 - tall * 0.45));
     const soft = 1 - Math.exp(-seconds * fast);
     // The petals come after her, and open when she falls.
     const late = Math.max(-0.45, Math.min(0.45, this.drift.to(y + this.high * 1.4, seconds) - y - this.high * 1.4)); spread = this.flare.to(spread, seconds);
