@@ -1,0 +1,90 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+WASD moves. E picks up loose branches/stones on ground. Stone Pickaxe needs 3B, 4S (at workbench). Checking/crafting Workbench in P menu now. Currently at 4S, 6B (+1B nearby). Purple block south near ruins had "E Wake".
+
+WHAT YOU DID SO FAR (you have played for about 3 minutes 21 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: I can choose how my character looks.
+   You did: wait 300
+Turn 8. You thought: Oh, my mouse clicks missed earlier because coordinates go up to 1000! Let's give this cute little character cat ears, a nice green cloak, and hit Continue to finally start playing.
+   You did: click 755 358; wait 600; click 856 441; wait 600; click 818 614; wait 600; click 863 870; wait 5000; wait 5000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakFern" "RimIvory" "Look like friend to me!"
+Turn 9. You thought: Oh look, there's a cute purple spiky creature trapped behind some wooden sticks over on the right! The prompt says to click to punch, so let's walk over, pick up some branches and rocks along the way, and punch that barrier open.
+   You did: walk 585 505; click 585 505 x2; walk 635 510; click 635 510 x2; walk 695 415; click 695 395 x6; wait 2000; walk 720 365; wait 2000
+   Words that came up and went away again meanwhile: "ETake"
+Turn 10. You thought: Aww, we can pet the little spiky guy with E, and it looks like E also picks up items instead of punching them! Let's pet our new friend, punch down those wooden sticks blocking the bottom, grab some stones and sticks for a workbench, and check out our inventory.
+   You did: press e; wait 2000; click 470 525 x6; wait 1000; walk 575 550; press e; walk 530 585; press e; walk 415 655; press e; press i; wait 2000
+   Words that came up and went away again meanwhile: "Ooh. What’s that, down the path?" "ETake"
+Turn 11. You thought: Wait, pressing I didn't open the inventory at the end, maybe because I was still picking something up, and punching didn't break the bottom sticks earlier because I wasn't close enough! Let's smash those remaining sticks so our spiky friend is completely free, check our inventory properly, and then follow the blue spirit down the path toward the puzzle.
+   You did: walk 555 415; click 555 375 x6; wait 1000; press i; wait 2000; press Escape; walk 725 510; press e; walk 960 660; wait 2000
+   Words that came up and went away again meanwhile: "Thistlehog" "Animal" "Friendly. Likes to be petted, and loves unicorn carrots." "Inventory 2/23" "Sort" "Type" "Rarity" "Amount" "Outfit"
+Turn 12. You thought: That purple spiky creature is called a Thistlehog, so cute! There isn't any crafting menu in the inventory yet, so let's grab a couple more sticks and stones nearby, take a quick peek at the P menu and M map, and walk further down the path toward the blue marker on the minimap.
+   You did: walk 490 300; press e; walk 595 430; press e; press p; wait 2000; press Escape; press m; wait 2000; press Escape; walk 895 660; hold Down+Right 3500
+   Words that came up and went away again meanwhile: "Stone" "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tool" "You have 0" "Place it, then craft your recipes there" "What you need" "Forest, workbench"
+Turn 13. You thought: Oh, P opens the crafting menu where I need 6 branches for a workbench, and holding the arrow keys didn't move me at all—maybe WASD moves me instead! Let's grab that branch by the pond on the left, then head down the path to the south toward that glowing blue circle on the minimap to see what the puzzle is.
+   You did: walk 140 695; press e; wait 500; walk 470 725; hold s+d 2500; hold s 4000; wait 1000
+Turn 14. You thought: WASD moves me nicely! I found some cool ruins with a carved stone tablet, a glowing blue circle on top of the right wall, and a weird purple glowing block up to the north, let's grab the branch right at my feet, read the stone tablet, and inspect that glowing purple block.
+   You did: press e; wait 500; walk 295 450; press e; wait 3500; walk 430 415; press e; wait 1000; walk 255 85; press e
+   Words that came up and went away again meanwhile: "ERead" "Back"
+Turn 15. You thought: Oh cool, inspecting that glowing block unlocked the Stone Pickaxe recipe! Let's close the recipe popup, grab one more branch so we have six to craft a Workbench, see what the Stone Pickaxe needs, and check out that glowing spot on the ruins wall.
+   You did: click 500 800; wait 800; press Escape; walk 720 460; press e; wait 800; press p; wait 2500; press Escape; walk 660 660
+   Words that came up and went away again meanwhile: "A game, how fun." "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "New!" "Tool" "You have 0" "Breaks rocks, amber rocks, silver rocks" "Perfect blow: let go when the ring reaches the gold"
+Turn 16. You thought: Why didn't `walk` move my character at all last turn? Oh, maybe click-to-walk doesn't even exist in this game and I've only ever moved with WASD! Let's walk up with WASD to inspect the purple block and grab those branches on the right so we can finally craft a workbench and a Stone Pickaxe.
+   You did: hold w+a 2500; press e; wait 2000; hold d 4500; press e; hold d+s 2000; press e; press p; wait 2000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 17. You thought: Wait, there's a "Branch" recipe right there under "Other things" in the crafting menu, and earlier I saw a little dead tree or bush I could probably punch for wood! Let's check what that Branch recipe is, close the menu, punch that dead tree right next to me, and walk around with WASD to gather enough sticks and stones for both the workbench and the pickaxe.
+   You did: click 178 530; wait 1500; click 858 46; wait 500; click 500 500 x6; hold w+a 1800; press e; hold w 2000; press e; hold a 2500
+   Words that came up and went away again meanwhile: "Material" "You have 4" "Source: forest, workbench, green trees (Stone Axe), purple trees (Amber Axe), white birches (Silver Axe)" "Makes: Workbench, Stone Pickaxe and 22 more things you can’t craft yet" "Light wood" "Green trees (Stone Axe)" "Axe, not used up"
+Turn 18. You thought: Wait, I need to walk up and gather loose branches and stones on the ground since punching trees needs a Stone Axe! There's a stone right at my feet behind this tree, and earlier up along the path I passed several loose branches and stones, so let's grab this stone and walk back up the path with WASD while pressing E to collect everything.
+   You did: press e; hold d 1200; hold w 2200; press e; hold w+d 2200; press e; hold w 2500; press e; hold a 1800; press e
+   Words that came up and went away again meanwhile: "EMine"
+Turn 19. You thought: Oh, that wasn't a loose stone earlier, it said "E Mine" so I couldn't pick it up without a pickaxe! I'm back up near the ponds and I don't see many loose sticks in the dense woods, so let's head north and west back toward the open clearing where we woke up to hunt down five more branches and three more stones on the ground.
+   You did: hold w 2000; press e; hold a 3000; press e; hold w+a 2500; press e; hold a 3000; press e; hold s+a 2000; press e
+Turn 20. You thought: Nice, I grabbed one more branch and right above the pond to the southeast there's a branch and a stone sitting right next to each other! Let's grab those two, then walk back northwest toward the starting clearing where I left several branches and rocks lying around earlier so I can finish crafting both the workbench and the pickaxe.
+   You did: hold d+s 2200; press e; hold d+s 800; press e; hold w+a 4000; press e; hold w+a 4000; press e; hold w 3000; press e
+Turn 21. You thought: Oh look, there's a loose branch right at my feet under this bare tree, and I got blocked by trees trying to walk straight north! Let's grab this branch so we have 8 total, check the crafting menu to see if the Workbench even costs stones or just 6 branches, and walk west out into the open clearing to find a few more rocks.
+   You did: hold s+a 600; press e; press p; wait 2000; press Escape; hold a 3000; press e; hold w 3000; press e; hold w+d 2500
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tools" "Stone Pickaxe" "Other things" "Branch" "Tool" "You have 0"
+Turn 22. You thought: I forgot to actually click on the Workbench icon in the crafting menu to see its cost, and I just walked up into a dead tree where I see a branch right next to me! Let's grab that branch, open the crafting menu to click Workbench and craft it right now if we have enough, then walk west into the open meadow to find three more branches for the pickaxe.
+   You did: press e; press p; wait 1000; click 180 225; wait 1000; click 715 795; wait 1500; press Escape; hold s+a 2500; hold a 3000
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tools" "Stone Pickaxe" "Other things" "Branch" "Tool" "You have 0"
+
+It is your turn now.
