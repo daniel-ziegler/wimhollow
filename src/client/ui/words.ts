@@ -1,9 +1,10 @@
 // The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
+import { menus } from './menus-on';
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
-import { GRUDGE } from '../../rules/features/grudges';
+import { FADED, GRUDGE } from '../../rules/features/grudges';
 import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
 import { lessBy } from '../../rules/features/shield';
@@ -41,7 +42,7 @@ export const WORDS = {
   burn: { name: 'Burn', state: 'fire', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
   charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: rule('The enemy can’t move or attack.', 'Bosses: only once their stun bar is full.') },
-  grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.')}${lines(...GRUDGES)}` },
+  grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.', `Fades over ${time(FADED)}.`)}${lines(...GRUDGES)}` },
   taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: rule('The enemy attacks only you for a while, whatever its Grudge.', 'Bosses too.') },
   // What people have.
   energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.') },
@@ -86,7 +87,7 @@ export const onExplain = (then: () => void) => { heard.push(then); };
 const shows = () => [...document.querySelectorAll<HTMLElement>('dl.words')].some(e => e.offsetWidth > 0);
 /** Browsers close the tab with Ctrl+W, and W is for walking. No page can stop that key, but it can have the browser ask first. */
 const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey);
+const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !menus.small && !e.ctrlKey && !e.metaKey && !e.altKey);
 const down = new Set<string>();
 function hold(now: boolean) {
   if (now === held) return;
@@ -124,5 +125,5 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = hands.touch;
-  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
+  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + (menus.small ? 'Ctrl' : 'C') + '</kbd> for all of them' : ''}.`}</p>`;
 }

@@ -1,6 +1,6 @@
 // The moon door in the cliff: once somebody puts the moon piece into it, the moon lights up and the slab sinks into the ground. What lies behind it is drawn by view/market/.
 import * as THREE from 'three';
-import { doorSpot } from '../../../rules/market';
+import { doorSpot } from '../../market-place';
 import { clamp } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { moonDoor } from '../../market';
@@ -24,7 +24,7 @@ class MoonDoorScene implements Scene {
   /** When it was opened, if you saw that, and whether it was shut when you last looked. */
   private opened: number | null = null;
   private shut = false;
-  private readonly spot = doorSpot();
+  private get spot() { return doorSpot(); }
   private way: TempleWay | null = null;
   constructor(private readonly game: Game) {}
   welcome() { this.opened = null; this.shut = false; }

@@ -2,7 +2,7 @@
 import type { Adventure } from '../adventure';
 import type { Grade } from '../chopping';
 import { isGathering } from '../gathers';
-import { listItems, stackOf, type ItemId, type Items } from '../items';
+import { isGathered, listItems, type ItemId, type Items } from '../items';
 import { beatOf, chainAfter, flies, HIDES, KNACK, luckFrom, NO_FLOW, paceFrom, SURE, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
 import { placeOf } from './area-mix';
@@ -36,8 +36,8 @@ export function setOuting(adventure: Adventure, player: Player, out: number) { d
 const areaOf = (adventure: Adventure, player: Player) => placeOf(adventure.land, player);
 /** How many times as much something gives them, by their level and what they are in the middle of. */
 function shareOf(adventure: Adventure, player: Player): number {
-  const has = hasOf(adventure, player), { areas } = doingOf(adventure, player), { first, times, stack, stacks } = KNACK.out;
-  const full = has('full_pack') ? listItems(adventure.bag(player)).reduce((sum, [item, many]) => sum + Math.floor(many / stackOf(item)), 0) : 0;
+  const has = hasOf(adventure, player), { areas } = doingOf(adventure, player), { first, times, pack, stack, stacks } = KNACK.out;
+  const full = has('full_pack') ? listItems(adventure.bag(player)).reduce((sum, [item, many]) => sum + (isGathered(item) ? Math.floor(many / pack) : 0), 0) : 0;
   return yieldFrom(learnedOf(adventure, player, 'gathering')) * (1 + Math.min(stacks, full) * stack) * (has('new_ground') && (areas.get(areaOf(adventure, player)) ?? 0) < first ? times : 1);
 }
 /** How many times as likely rare finds are for them right now, with what they ate. */

@@ -9,6 +9,7 @@ import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
 import { isGem } from '../mining';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
+import { stepOf } from '../station';
 import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -236,6 +237,7 @@ const HAS_DONE: Readonly<Record<keyof typeof MOMENTS, (adventure: Adventure, pla
   pail: (a, p) => skillOf(a, p).made.length > 0,
   pick_amber: (a, p) => hasMinedAmber(a, p),
   rain_chain: (a, p) => hasPut(a, p, 'garden_plot'),
+  spirit_salt: (a, p) => knowsCooking(a, p) && [...a.thingsOf('cooking_fire')].some(fire => stepOf(fire) > 1),
 };
 /** Saved worlds that are past the moment that teaches a recipe learn it now, because nothing else would. */
 const caughtUp = new WeakSet<Adventure>();

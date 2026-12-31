@@ -2,8 +2,8 @@
 // The city itself changes in market/market.ts, stone by stone, by the time in market/mend.ts. The rules are in rules/features/mending.ts.
 import { hands } from '../../hands';
 import * as THREE from 'three';
-import { GATE, MENDS } from '../../../rules/features/mending';
-import { fromMarket } from '../../../rules/market';
+import { GATE, fromMarket } from '../../market-place';
+import { MENDS } from '../../../rules/features/mending';
 import { between as smooth } from '../../../rules/numbers';
 import { companionOf } from '../../companion';
 import type { Game } from '../../game';

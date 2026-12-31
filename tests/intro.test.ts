@@ -105,7 +105,8 @@ it('has everything that the trail kept in a world saved after its end, and the c
   w.adventure.give(w.ada, { pale_silk: 1 }); hasPlaced(w.adventure, w.ada, 'garden_plot'); w.wait(1000);
   expect(knows(w, 'blue_silk', 'rain_chain')).toEqual([]);
   w.adventure.remember(`farming:grown:${key}`, true); w.adventure.remember(`mined:amber:${key}`, true); w.adventure.remember(`cooking:skill:${key}`, { learned: 1, made: ['dewberry_compote'] }); w.adventure.remember(`levels:shrines:${key}`, ['1']);
-  w.wait(1000);
+  // Spirit salt comes with the first upgrade of a cooking fire.
+  w.adventure.add('cooking_fire', w.ada.x + 2, w.ada.z, { step: 2 }); w.wait(1000);
   expect(knows(w, 'pail_lily', ...later)).toEqual(FROM_MANTIS.recipes);
 }, 120_000);
 

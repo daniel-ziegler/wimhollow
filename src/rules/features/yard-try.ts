@@ -3,6 +3,7 @@
 import type { Adventure } from '../adventure';
 import { RARE_WOODS, RARITIES as IN_TREES } from '../chopping';
 import { onYard } from '../craft-yard';
+import { giveOutfits } from './outfits';
 import { HOMES, type HomeId } from '../planters';
 import { CROP_IDS, lovesShade, RIPE, WILD_KINDS } from '../crops';
 import { isGathering, setGathering } from '../gathers';
@@ -37,7 +38,7 @@ const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. book: you have the recipe book, with its first dishes. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { /** Whether gathering is on trial here (rules/gathers.ts). */ gathers: boolean } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { book: true } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+export type YardAsk = { outfits: true } | { /** Whether gathering is on trial here (rules/gathers.ts). */ gathers: boolean } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { book: true } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
@@ -68,7 +69,7 @@ const stateOf = (adventure: Adventure) => { let s = states.get(adventure); if (!
 
 const FINISHED = [
   { home: 'forest', arch: 1, left: 'butterfly', right: 'falling_star', crop: 'starberry', lit: 1 }, { home: 'forest', left: 'scarecrow', crop: 'dewberry' },
-  { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'moonmorel', cover: 1 },
+  { home: 'mountain', arch: 1, left: 'sun_catcher', right: 'giant_melon', crop: 'edelweiss', golden: 1 }, { home: 'hollow', arch: 1, left: 'moonlight', right: 'tortoise', crop: 'glowcap', cover: 1 },
 ] as const;
 
 type Put = (kind: ThingKind, at: { x: number; z: number }, state?: Thing['state']) => Thing;
@@ -145,6 +146,7 @@ const amounts = (value: unknown): Items => Object.fromEntries(Object.entries(val
 
 export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('back' in ask) { hasten(adventure, LONG); layWild(adventure, putOn(adventure)); }
+  if ('outfits' in ask) giveOutfits(adventure, player);
   if ('again' in ask) layYard(adventure);
   if ('gathers' in ask && ask.gathers !== isGathering(adventure)) {
     setGathering(adventure, ask.gathers);

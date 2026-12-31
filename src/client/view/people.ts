@@ -27,15 +27,16 @@ import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { bodyLight, lit } from './body-light';
 import { Aura } from './aura';
-import { inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
+import { ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
-import { COLORS } from './palette';
+import { COLORS, INK } from './palette';
 import { birchBow } from './gear/second-tier';
 import { harvestSickle, willowBow } from './gear/worn';
 import { formed } from './outfits/shade';
 import { lilyPail, pail } from './planter';
 import { clothes, isReady } from './wear';
+import { legible } from '../legible';
 import { hurtSign, shareOf } from '../others';
 
 const REST = { up: 0, out: 0 };
@@ -485,6 +486,13 @@ const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y =
 /** Hooded explorers with a name above. */
 /** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
 export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
+/** Cream with a dark edge, so that it shows on grass, honey and a red warning alike. */
+function feetRing(): THREE.Group {
+  const all = new THREE.Group(); all.visible = false;
+  for (const [i, [from, to, color]] of ([[0.42, 0.56, INK], [0.445, 0.535, 0xfff3c0]] as const).entries()) { const m = new THREE.Mesh(new THREE.RingGeometry(from, to, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: i ? 1 : 0.8, ...ON_GROUND })); m.renderOrder = i - 1; all.add(m); }
+  return all;
+}
+
 /** Names over people, only on the pages that compare ways of moving. In the game nobody has one, because names cover the fight. */
 export const captions = { on: false };
 /** Little health left: a heart that is nearly empty. */
@@ -535,8 +543,11 @@ export class PeopleView {
 
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
+  /** A ring at your own feet, over everything else on the ground (`legible`). */
+  private readonly feet = feetRing();
   /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
   constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
+    if (!studio) this.group.add(this.feet);
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
@@ -772,6 +783,9 @@ export class PeopleView {
       figure.joined?.follow();
       // What hides you shows a line around you.
       for (const line of figure.halo) line.visible = person.id === you;
+      if (person.id === you && !this.studio) {
+        this.feet.visible = legible.ring && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
+      }
       const low = hurtSign.on && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }
       if (figure.low) {

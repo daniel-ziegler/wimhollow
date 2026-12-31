@@ -5,17 +5,17 @@ import type { Items } from '../items';
 import type { Player } from '../world';
 import { emptyBar, fillBar } from './bag';
 import { drainPlayer, healthOf } from './combat';
-import { eatNothing, food } from './food';
+import { eat, eatNothing } from './food';
 
 export type FoodAsk = { eats: FoodId } | { /** Nothing that they ate works any more. */ over: true } | { /** The bar is full of these. */ packs: true } | { /** Half of their health is gone, to see it come back. */ hurt: true };
 
 /** One for each slot: healing, fighting, taking hits and moving, raw and cooked. */
-const PACK: readonly FoodId[] = ['starberry', 'heartbeet', 'elderberry', 'cloudberry', 'star_salad', 'roasted_squash', 'stubborn_stew', 'three_berry_pie', 'wartlock_stew'];
+const PACK: readonly FoodId[] = ['starberry', 'heartbeet', 'cloudberry', 'star_salad', 'heartbeet_soup', 'squash_roast', 'stubborn_stew', 'nutshell_pie', 'cloudberry_crumble'];
 const EACH = 9;
 
 export function askFood(adventure: Adventure, player: Player, ask: FoodAsk) {
   const bag = adventure.bag(player), least = (id: FoodId, n: number) => { const lacks = n - (adventure.bag(player)[id] ?? 0); if (lacks > 0) adventure.give(player, { [id]: lacks }); };
-  if ('eats' in ask && isFood(ask.eats)) { least(ask.eats, 1); food.ask!(adventure, player, { eat: ask.eats }); }
+  if ('eats' in ask && isFood(ask.eats)) { least(ask.eats, 1); eat(adventure, player, ask.eats); }
   if ('hurt' in ask) { const { health } = healthOf(adventure, player); if (health > 1) drainPlayer(adventure, player, Math.floor(health / 2)); }
   if ('over' in ask) eatNothing(adventure, player);
   if ('packs' in ask) {

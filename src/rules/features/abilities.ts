@@ -13,6 +13,7 @@ import { wrap } from './imps';
 import { refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
+import { stopEating } from './fed';
 import { canSpend, hasRightClick, spend } from './spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -90,6 +91,7 @@ export const abilities: Feature = {
     const build = buildOf(adventure, player), piece = pressed(build, press);
     if (!piece) return;
     if (up === false) return;
+    stopEating(adventure, player);
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;
