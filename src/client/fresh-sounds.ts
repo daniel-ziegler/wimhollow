@@ -40,7 +40,7 @@ export const FRESH_SOUNDS: readonly Fresh[] = [
   weapon('ramhorn_bow', 'Silver Bow', '|bow\\..+'),
   weapon('emberwood_crossbow', 'Silver Crossbow', '|bow\\..+'),
   weapon('emberwood_greatbow', 'Emberwood Greatbow', '|bow\\..+'),
-  { ...weapon('moonwood_lantern', 'Moonwood Harp', '|hop|song|chorus'), round: 2, line: 'Hold left click for the notes, then PRESS for the next song. Press Shift and PRESS again for the strong one. Everything else is silent.', about: 'You only hear the harp here. New in this round: it is much quieter, only the first three bounces of a note sound, and they are lower. It is the one weapon that still plays notes, because it is a harp. Its blows and the air of your hand have no notes. Useful to hear: do its notes stay pleasant when you hold left click for a long time, and do they fit the songs?' },
+  { ...weapon('moonwood_lantern', 'Moonwood Harp', '|hop|song|chorus'), round: 3, line: 'Hold left click for the notes, then PRESS for the next song. Press Shift and PRESS again for the strong one. Everything else is silent.', about: 'You only hear the harp here. New in this round: just one sound for each strum, played on the strings of a real harp. Each song has a chord of its own, bright for walking, tense for attacks, and low and calm for the shield. The third, big strum is a little louder, and the bounces are silent. Useful to hear: does the strum stay pleasant when you hold left click for a long time, and do the three chords fit their songs?' },
   weapon('cloud_staff', 'Silver Wand', '|wave\\..+'),
   weapon('bloom_staff', 'Wooden Staff', '|pulse\\..+'),
   weapon('greatsword', 'Wooden Greatsword', '|scooped|crashed|slam'),

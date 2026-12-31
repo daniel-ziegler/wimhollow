@@ -22,7 +22,7 @@ export const FRESH_TONIGHT: readonly Stop[] = asked([
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
   ...stop('lantern', 'Hold left click on an enemy and watch the notes bounce on to your friends. PRESS for the next of its three songs, and after Shift for the strong one. Can you tell which song is on?'),
   ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS to pull a loose group into one line. Is finding the line fun?'),
-  ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click for the slashes. Is the dash quick and precise enough?'),
+  ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click. Does the smash flow into the spin, and do the hits of the dash feel on time?'),
   ...stop('daggers', 'PRESS at an enemy to send a figure of you there, and hold left click while it copies you. PRESS again to dash to it. Is it clear what it does?'),
   ...stop('camp-frozen'),
   ...stop('ember-clogs'),
