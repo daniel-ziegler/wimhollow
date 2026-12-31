@@ -55,6 +55,7 @@ export class Stage {
     drops.forEach((drop, n) => { for (const { x, z, dx, dz } of drop.stairs) this.stand(GROUNDS[id].stairs?.[n] ?? 'stairlogs', { x, z }, Math.atan2(dx, dz) / (Math.PI / 2)); });
     GROUNDS[id].stands.forEach(([r, u, kind, size = 1], n) => { if (kind === 'mushroom') this.put(size < 1 ? 'smallcaps' : n % 2 ? 'bigcap' : 'bigcapred', r, u, FRONT + n * 0.13); });
     camp.build(this);
+    this.stands = true;
     this.tell();
   }
 
@@ -90,11 +91,13 @@ export class Stage {
       for (let n = 0; n < parts; n++) this.put(n % 4 === 2 ? 'wallface' : 'wall', a + (r - a) * (n + 0.5) / parts, b + (u - b) * (n + 0.5) / parts, turn);
     });
   }
+  /** Set once all of it is there: what is open already as somebody comes makes no sound. */
+  private stands = false;
   /** The same until something makes it fall. */
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1), own = this;
     let open = false;
-    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); own.news({ t: 'sound', what: 'gate' }); } };
+    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
   squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
@@ -181,6 +184,7 @@ export class Stage {
     const { x, z } = this.at(right, up), thing = this.adventure.add('camp_chest', x, z, { region: 'isle', ...(more.wild && { wild: true }), ...(more.near && { near: more.near }) });
     this.things.push(thing);
     this.chests.set(thing.id, { gives: more.gives, shut: more.shut, opened: more.opened });
+    if (more.opened) this.canEnd = more.shut ? () => more.shut!() === null : () => !this.foesHere.length;
     return thing;
   }
   private ends = false;
@@ -224,7 +228,12 @@ export class Stage {
   /** For somebody who comes in later: what everyone else has heard already goes out once more. */
   tellAgain() { this.told = this.asleep = ''; }
 
+  /** Whether the chest that ends the camp can be opened, whether it couldn't at some time, and when that was. */
+  private canEnd: (() => boolean) | null = null;
+  private fought = false; private since = 0;
   private tell() {
+    // Once, and only after a moment: some camps send more of them as the first ones fall.
+    if (this.done || (this.canEnd?.() ?? true)) { if (this.fought && !this.done && this.adventure.now - this.since > 800) { this.fought = false; this.canEnd = null; this.news({ t: 'sound', what: 'cleared' }); } } else { this.fought = true; this.since = this.adventure.now; }
     if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;

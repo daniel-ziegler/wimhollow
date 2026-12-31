@@ -187,7 +187,7 @@ export function soundPage(app: App): { welcome(): void; frame(now: number): void
   };
   async function look() {
     const e = entry, t = { ...mine(e) }, key = e.key + JSON.stringify(t); if (key === looked || !sounds()) return; looked = key;
-    usual ??= (await shape(ENTRIES[1]!, shippedOf(ENTRIES[1]!.key)))?.m.loud ?? null;
+    const sword = ENTRIES.find(e => e.key === 'hit.moonsliver.0')!; usual ??= (await shape(sword, shippedOf(sword.key)))?.m.loud ?? null;
     const was = await shape(e, shippedOf(e.key)), is = same(t, shippedOf(e.key)) ? was : await shape(e, t); if (looked !== key || !was || !is) return;
     const by = `${e.key} ${t.take}`, bare = middles.has(by) ? null : t.take === shippedOf(e.key).take ? was : await shape(e, { ...shippedOf(e.key), take: t.take }); if (looked !== key) return;
     if (bare?.m.middle) { middles.set(by, bare.m.middle); if (t.bass || t.bright) { load(); void look(); return; } }
