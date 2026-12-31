@@ -7,6 +7,7 @@ import { STEP_MS } from '../src/rules/config';
 import { spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/combat';
 import { giveGlow, GLOW } from '../src/rules/features/glow';
 import { REMADE } from '../src/rules/features/kinds/remade';
+import { stacksOn } from '../src/rules/features/stacks';
 import { songNow } from '../src/rules/features/harp';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
 import type { ItemId } from '../src/rules/items';
@@ -53,7 +54,7 @@ function meadow(sews: Board, foes = 1) {
   const punch = () => { adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [X, Z + 1.3] } } as never); };
   // A pendant fills up first.
   run(10_000);
-  return { adventure, ada, run, press, again, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
+  return { adventure, ada, all, run, press, again, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
 }
 const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
   const m = meadow(sews); before(m);
@@ -64,6 +65,15 @@ const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
   const plain = right(sewn(weapon, 'blue_pendant')!), surge = right(sewn(weapon, 'blue_pendant')!, m => { m.press('pendant'); m.run(200); });
   expect(plain).toBeGreaterThan(0); expect(surge / plain).toBeCloseTo(RELEASES.blue.stronger, 1);
+});
+it.each(ALL)('an element on the pendant alone reaches an enemy with the Surge of %s, once', weapon => {
+  const gear = [at(weapon, 2, 2, 0), at('blue_pendant', 6, 6, 0), at('greater_fire', 5, 5, 0)], m = meadow(board(gear)), much = () => stacksOn(m.adventure, m.all[0]!, 'fire'); let most = 0;
+  const watch = (ms: number, each = () => {}) => m.run(ms, () => { each(); most = Math.max(most, much()); });
+  m.press('offhand'); m.run(600); m.again(); m.run(1500); m.punch(); m.run(400); expect(much()).toBe(0);
+  // The harp's right click plays a song, and the figure of the daggers only stands there: what they do next has it.
+  m.run(15_000); m.press('pendant'); m.run(200); m.press('offhand'); watch(700); m.again(); watch(700); watch(1500, m.punch);
+  expect(most).toBeGreaterThanOrEqual(RELEASES.blue.stacks * 2 * 0.99);
+  m.run(12_000); most = 0; watch(3000, m.punch); expect(most).toBe(0);
 });
 it.each(RIGHT)('a Full Moon counts for the right click of %s, although that takes energy', weapon => {
   const moon = sewn(weapon, 'blue_pendant', 'full_moon')!;

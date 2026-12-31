@@ -138,6 +138,8 @@ export type Layer = (typeof LAYERS)[number];
 export const edgeLit = (item: ItemId, cells: readonly Cell[], layer: Layer) => `<path class="${layer}" ${layer === 'run' ? `pathLength="${cells.length * 40}"` : ''} d="${outlineOf(item, cells, Q, 5)}"/>`;
 /** Where it goes over to the piece beside it, drawn around the middle of their seam, from left to right. */
 export const bridge = (layer: Layer) => `<path class="${layer}" d="M-9 -24H9M-9 24H9"/>`;
+/** What joins an element patch to something that it changes, around the middle of their seam and pointing to the right. */
+export const connector = (color: string) => { const d = 'M-15 -6.5H2V-15L19 0L2 15V6.5H-15Q-19 0 -15 -6.5Z'; return `<path d="${d}" fill="${color}" stroke="#241f47" stroke-width="7" stroke-linejoin="round"/><path d="${d}" fill="${color}" stroke="#fffbe8" stroke-width="2.4" stroke-linejoin="round"/>`; };
 /** Dusk over a piece that steps back, so that nothing below it shows through. */
 export const veil = (cells: readonly Cell[]) => `<path class="veil" d="${around(cells, Q, 2.5, 14)}" fill="#3b3776" fill-opacity=".66"/>`;
 /** A copy that just appeared: light sews once around it. */
