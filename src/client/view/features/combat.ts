@@ -1054,7 +1054,8 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 }
 
 /** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
-export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
+/** How much larger a streak is drawn than the way of the blade. For these two it ends where their hits do: a hit reaches so far past it as an imp is wide. */
+export const grownOf = (weapon: WeaponName) => (weapon === 'nightglass_daggers' ? 1.2 : weapon === 'nightglass_halberd' ? 1.23 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = cutAt(weapon, move); return cut ? cut.holds * 1.5 + 80 : 0; };
 /** How much of a turn the trail of the spin is long. */
