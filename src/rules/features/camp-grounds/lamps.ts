@@ -7,12 +7,12 @@ import { FRONT, type Camp, type StoneLook, type OnStage, type Who } from './stag
 /** What each stone does for the leader. Red: fire falls on everyone who fights it. Gold: a shell lets only `through` of every blow in. Green: every so often a wave of light gives back `heals` of all its health. HITS: how many blows break a stone. HELD: with an enemy that fights this `near` to it, in tiles, a blow counts only this `part`. */
 const RED = { every: 2300, warns: 1000, radius: 2.1, damage: 26 }, GOLD = { through: 0.4 }, TEAL = { every: 2600, heals: 0.09 }, HITS = 5, HELD = { near: 9, part: 0.25 };
 const LAMPS: readonly { look: StoneLook; at: readonly [number, number]; crew: readonly Who[]; says: string }[] = [
-  // Wild beasts on the ledge at the left.
-  { look: 'stonered', at: [-17, 1.6], says: 'The red stone is broken: no more fire falls.', crew: [['cub', 'elite', -14.6, -1.4], ['cub', 'scrapper', -17, -2.6], ['cub', 'scrapper', -12.6, -0.6]] },
+  // Those who live in the Hollow, on the ledge at the left.
+  { look: 'stonered', at: [-17, 1.6], says: 'The red stone is broken: no more fire falls.', crew: [['totter', 'veteran', -14.6, -1.4], ['whirl', 'grunt', -17, -2.6], ['imp', 'scrapper', -12.6, -0.6]] },
   // Imps in an outpost on the ledge at the right.
   { look: 'stonegold', at: [17, 1.6], says: 'The gold stone is broken: the shell is gone.', crew: [['netter', 'elite', 15.4, -0.4], ['imp', 'scrapper', 12.8, -1.6], ['imp', 'scrapper', 17.2, -2.4]] },
-  // Those of the dark in the hollow.
-  { look: 'stoneteal', at: [-14.4, 13.4], says: 'The green stone is broken: nothing heals the leader any more.', crew: [['hive', 'elite', -13.6, 11.4, 0.75], ['imp', 'veteran', -16, 10], ['imp', 'scrapper', -11.8, 10.2]] },
+  // Those of the dark in the hollow. No Bellstilt, although they live all around: from here its petals and clouds made the camp much harder.
+  { look: 'stoneteal', at: [-14.4, 13.4], says: 'The green stone is broken: nothing heals the leader any more.', crew: [['totter', 'veteran', -13.6, 11.4], ['imp', 'scrapper', -16, 10], ['imp', 'scrapper', -11.8, 10.2]] },
 ];
 /** Where the leader waits. */
 const SEAT = [0, 0.6] as const;
@@ -27,7 +27,7 @@ export const lamps: Camp = {
     s.put('crates', 4.6, -8.6, FRONT); s.put('logseat', -4.4, -8.8, FRONT + 0.2); s.put('banner', -2.6, -8); s.put('banner', 2.6, -8);
     s.squad([['imp', 'veteran', -1.4, -9.6], ['imp', 'scrapper', 1.6, -9.2]], { near: 5 });
     s.palisade([-6.8, -4.2], [-3.6, -4.7], [3.6, -4.7], [6.8, -4.2]);
-    // The ledge of the beasts, and the outpost.
+    // The ledge of the Totterstack, and the outpost.
     s.put('deadwood', -11.8, 1.2, FRONT + 0.3); s.put('drygrass', -18.4, -3.8); s.put('drygrass', -12, -4, 1); s.put('loot', -19, 0.2, FRONT);
     s.put('lookout', 18.8, -2.2, FRONT); s.put('hut', 15.4, 4.6, FRONT); s.put('cookpot', 15, -3.6, FRONT); s.put('crates', 12.2, -4.6, FRONT); s.put('bunting', 18.2, 3.8, FRONT + 0.1);
     for (const [r, u] of [[-17.8, 12], [-10.4, 12.6], [-12, 8.4]] as const) s.put('caps', r, u);

@@ -54,7 +54,7 @@ export const barracks: Camp = {
     s.put('rack', -9.6, -26.4, FRONT + 0.2); s.put('rack', 9.8, -26, FRONT - 0.2); s.put('warrug', 0, -28, FRONT); s.put('crates', 11.6, -33.4, FRONT); s.put('fire', 0, -23.6);
     const yard = s.squad(crowd(s, [['barkguard', 'elite', 0, -29], ['imp', 'elite', -4, -27], ['imp', 'veteran', 4, -27]], [[4, ['netter', 'veteran', 0, -25]]]), { near: 6 });
     // ---- a post on each side ----
-    const posts = ([[-1, [['imp', 'elite', -19, -14], ['mender', 'veteran', -22, -11]], [[3, ['imp', 'veteran', -17.4, -10.6]]]], [1, [['oompaw', 'elite', 19, -14]], [[3, ['netter', 'elite', 22, -11]], [4, ['imp', 'veteran', 17.4, -10.6]]]]] as const).map(([side, who, more]) => {
+    const posts = ([[-1, [['imp', 'elite', -19, -14], ['mender', 'veteran', -22, -11]], [[3, ['imp', 'veteran', -17.4, -10.6]]]], [1, [['cub', 'master', 19, -14], ['cub', 'elite', 21.4, -12.6]], [[3, ['netter', 'elite', 22, -11]], [4, ['imp', 'veteran', 17.4, -10.6]]]]] as const).map(([side, who, more]) => {
       s.put('lookout', side * 25.4, -16.6, FRONT); s.put('pierlamp', side * 15.4, -15.6, FRONT); s.put('crates', side * 26, -10.6, FRONT); s.put('logseat', side * 22.6, -7.4, FRONT); s.put('banner', side * 17.6, -6.6);
       return { drum: s.put('drum', side * 20.4, -8, FRONT), squad: s.squad(crowd(s, who, more), { near: 6 }), up: true, called: 0, over: false };
     });

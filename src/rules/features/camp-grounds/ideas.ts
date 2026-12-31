@@ -9,7 +9,7 @@ const HOLDS = 1.5;
 export const shields: Camp = {
   idea: 'One holds the shields in front, the others hit them from behind.',
   name: 'The Shield Wall', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
-  line: 'Three Barkguards stand shoulder to shoulder between the rocks, and blows on their shields do next to nothing. They turn to whoever is after them. So one of you holds their attention in front, and the others take the narrow ways around and hit them in the back. A healer mends them from behind, and a Blarebell blasts over their heads.',
+  line: 'Three Barkguards stand shoulder to shoulder between the rocks, and blows on their shields do next to nothing. They turn to whoever is after them. So one of you holds their attention in front, and the others take the narrow ways around and hit them in the back. A healer mends them from behind, and a Bellstilt shoots petals over their heads.',
   gives: { blue_silk: 4, golden_acorn: 1, moon_moss: 2 },
   build(s: OnStage) {
     for (const [r, u] of [[-3.2, -15.6], [3.4, -15.8]] as const) s.put('totem', r, u, FRONT);
@@ -18,9 +18,9 @@ export const shields: Camp = {
     // One post each, a step apart, so that nobody walks between them.
     const posts: [number, number][] = [[-1.9, -7.2], [0, -7.6], [1.9, -7.2]];
     const wall = s.squad([['barkguard', 'elite', ...posts[0]!], ['barkguard', 'master', ...posts[1]!], ['barkguard', 'elite', ...posts[2]!]], { near: 7 });
-    const back = s.squad([['mender', 'veteran', 0, -1.6], ['oompaw', 'elite', -1.6, 6.4], ['imp', 'veteran', 3, 5.6]], { near: 6 });
+    const back = s.squad([['mender', 'veteran', 0, -1.6], ['bellstilt', 'master', -1.6, 6.4], ['whirl', 'veteran', 3, 5.6]], { near: 6 });
     // Someone on each way around, who gives them away.
-    s.squad([['imp', 'veteran', -9.4, -3], ['imp', 'scrapper', -8.6, -0.8]], { near: 5 }); s.squad([['thistlurk', 'veteran', 9.4, -4.4]], { near: 5 });
+    s.squad([['imp', 'veteran', -9.4, -3], ['imp', 'scrapper', -8.6, -0.8]], { near: 5 }); s.squad([['whirl', 'veteran', 9.4, -4.4], ['totter', 'veteran', 9, -2.2]], { near: 5 });
     s.says = 'Their shields stop nearly everything. Somebody has to get behind them.';
     s.lastChest(0, 12.8);
     let closed = false;
@@ -63,8 +63,8 @@ export const well: Camp = {
     const crew = s.squad([['imp', 'veteran', -2.6, 2.6], ['imp', 'scrapper', 2.4, 2.2], ['netter', 'scrapper', 0.4, 3.8]], { near: 7 });
     const waves: readonly { at: number; says: string; who: readonly Who[] }[] = [
       { at: 0.04, says: 'They come from the left!', who: [['imp', 'elite', -15.6, 1.8], ['imp', 'elite', -16.4, 0.4, 0.5], ['imp', 'veteran', -15.4, 3.2]] },
-      { at: 0.32, says: 'From the right! The Blarebell blasts into the ring from far away.', who: [['oompaw', 'elite', 16, -1.8], ['imp', 'elite', 14.8, -1], ['totter', 'elite', 15.4, -2.8, 0.5], ['imp', 'scrapper', 16.8, -0.6]] },
-      { at: 0.6, says: 'From behind, with honey and nets!', who: [['hive', 'elite', 1.6, 16.6], ['netter', 'veteran', 0, 16.2], ['imp', 'veteran', 3, 16]] },
+      { at: 0.32, says: 'From the right! The Bellstilt shoots petals into the ring from far away.', who: [['bellstilt', 'elite', 16, -1.8], ['imp', 'elite', 14.8, -1], ['totter', 'elite', 15.4, -2.8, 0.5], ['imp', 'scrapper', 16.8, -0.6]] },
+      { at: 0.6, says: 'From behind, with nets!', who: [['totter', 'veteran', 1.6, 16.6], ['netter', 'veteran', 0, 16.2], ['imp', 'veteran', 3, 16]] },
       { at: 0.86, says: 'The last ones, from all sides!', who: [['imp', 'master', 1.4, 16], ['netter', 'elite', -15.6, 1.6], ['imp', 'elite', 15, -1.6, 0.6]] },
     ];
     let risen = 0, next = 0, was = s.now, told = -1, up = false;
@@ -87,6 +87,7 @@ export const well: Camp = {
 
 /** One that fell comes back after this long, in milliseconds, with that part of its health, unless the other one has fallen too. */
 const TURNS_BACK = 12_000, BACK_WITH = 0.6;
+// The two are Grumpeaks from the mountain, as an exception: a camp's enemies come from its own area (docs/guide/land.md), and so do all their helpers here.
 export const brothers: Camp = {
   idea: 'Both have to fall together. Split up, or bring both low first.',
   name: 'The Two Brothers', people: 'Four', size: 'medium', group: 4, level: 10, kind: 'hard',
@@ -95,9 +96,9 @@ export const brothers: Camp = {
   build(s: OnStage) {
     for (const [r, u] of [[-3.8, -14], [4, -13.6], [-16.6, 0.6], [17, 0], [-9.8, 11.4], [10.2, 11]] as const) s.put('drygrass', r, u, r);
     s.put('deadwood', -4.8, -7.4, FRONT + 0.3); s.put('totem', -5, -1.8, FRONT); s.put('totem', 5.2, -2, FRONT);
-    s.squad([['fleecer', 'scrapper', -1.6, -9.6], ['fleecer', 'scrapper', 2.4, -8.8]], { near: 6 });
+    s.squad([['totter', 'veteran', -1.6, -9.6], ['imp', 'veteran', 2.4, -8.8]], { near: 6 });
     const homes: [number, number][] = [[-14, 6], [14, 5.6]];
-    const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [['oompaw', 'elite', 16.6, 7.8, 0.44], ['fleecer', 'elite', 12.4, 8.6, 0.28]] : [['fleecer', 'elite', -16.4, 7.6, 0.44], ['oompaw', 'veteran', -12.2, 8.8]]) as Who[]], { near: 7 }));
+    const both = homes.map((at, i) => s.squad([['moletain', 'champion', ...at, 0.42], ...(i ? [['totter', 'elite', 16.6, 7.8], ['imp', 'elite', 12.4, 8.6], ['whirl', 'veteran', 17, 4]] : [['totter', 'elite', -16.4, 7.6], ['imp', 'elite', -12.2, 8.8], ['netter', 'veteran', -17, 4]]) as Who[]], { near: 7 }));
     const now: (Imp | undefined)[] = both.map(q => q.foes[0]), back = [0, 0], fell: { x: number; z: number }[] = [];
     s.says = 'Neither goes without the other. Bring both down at the same time.';
     let over = false, called = false;
@@ -114,7 +115,7 @@ export const brothers: Camp = {
           s.news({ t: 'mark', mark: { shape: 'spot', ...fell[i]!, radius: 1.9 }, ms: TURNS_BACK });
           s.send(both[1 - i]!);
           // The first time, the one who still stands calls others to keep people away from him.
-          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['oompaw', 'elite', r * 0.62, u - 6.4, 0.44], ['fleecer', 'veteran', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
+          if (!called) { called = true; const [r, u] = homes[1 - i]!; s.come([['totter', 'elite', r * 0.62, u - 6.4], ['imp', 'elite', r * 0.8, u + 5]], 'One is down, and his brother calls for help! Get him before the circle is full.'); }
         }
         if (s.now < back[i]!) return;
         back[i] = 0; now[i] = s.again(both[i]!, 'moletain', 'champion', fell[i]!, 0.42 * BACK_WITH) ?? f;
@@ -151,7 +152,7 @@ export const beds: Camp = {
       return { water, bed };
     };
     plot('The first bed', [['drizzlepot', 'scrapper', 6.4, -5]], [['thistlurk', 'scrapper', 3.6, -11.6], ['thistlurk', 'grunt', 7.4, -12], ['thistlurk', 'scrapper', 5.2, -9.4]]);
-    plot('The second bed', [['drizzlepot', 'veteran', -8.6, 9.4]], [['oompaw', 'scrapper', -5.4, 6.8], ['thistlurk', 'scrapper', -3.2, 4.6], ['thistlurk', 'scrapper', -7.8, 3.8]]);
+    plot('The second bed', [['drizzlepot', 'veteran', -8.6, 9.4]], [['hive', 'scrapper', -5.4, 6.8], ['thistlurk', 'scrapper', -3.2, 4.6], ['thistlurk', 'scrapper', -7.8, 3.8]]);
     plot('The last bed', [['drizzlepot', 'veteran', -4.4, 21], ['mender', 'veteran', 4.4, 20.8]], [['bellstilt', 'elite', 0, 18.4, 0.5], ['thistlurk', 'scrapper', -3, 15.8], ['thistlurk', 'scrapper', 3.2, 15.6]]);
     s.says = 'Whatever falls in a bed grows back while it is watered.';
     s.lastChest(2.6, 21.4);
