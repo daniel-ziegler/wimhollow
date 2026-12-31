@@ -36,6 +36,7 @@ import { openTrail } from './guide';
 import { hasRemembered, type MarketStage } from './market';
 import { INTRO_STEPS, type GuideStep } from './guide-steps';
 import { solvedBefore, xpUpTo } from './levels';
+import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
 import { outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
@@ -90,6 +91,8 @@ export interface Stage {
   readonly camp?: IsleId;
   /** How far on the way to the ruined market. Only on land that has it. */
   readonly market?: MarketStage;
+  /** The city has been rebuilt already, so the story is over. */
+  readonly mended?: true;
   /** The cook in the Mushroom Hollow has taught them. */
   readonly cooks?: true;
   /** Has the light from the temple there, which clears the mist on the mountain. */
@@ -195,6 +198,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'tollstorm-falls', name: 'The Tollstorm falls', about: 'One hit beats it. See what it leaves behind', at: a => below(ram(a), 4), beats: 'bellwether', falls: true, xp: 220, gets: { storm_pearl: 1, yellow_pendant: 1 } },
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
+  { id: 'later', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
@@ -302,6 +306,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
+    if (stage.mended) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);
