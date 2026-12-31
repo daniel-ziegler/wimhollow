@@ -111,15 +111,17 @@ function room(item: ItemId): Stat[] { const many = sews() ? roomIn(item, isRose(
 /** Whether a row belongs to no click. */
 const isAlways = (item: ItemId, { name }: Stat) => isWeapon(item) && ALWAYS.includes(name);
 const ORDER = [DAMAGE, JUMPS, HEALING, '', REACH, 'Speed', GLOWS, HEALTH];
+/** The numbers that also stand in the short version of a tooltip. */
+const BRIEF: readonly string[] = [DAMAGE, HEALING, HEALTH, 'Armor', 'Energy', 'In Combat', COOLDOWN, 'Movement speed', 'Gives', 'Ready after'];
 /** The table as HTML. Beside a number: how much more or less than what is worn in the same place. */
-export function statTable(item: ItemId, which: 'all' | 'always' | 'click' = 'all'): string {
+export function statTable(item: ItemId, which: 'all' | 'always' | 'click' | 'brief' = 'all'): string {
   const { wear } = itemInfo(item), worn = wear ? who()?.worn[wear] ?? null : null, told = (stats: Stat[]) => (rightKnown() ? stats : stats.filter(s => !aboutRight(s.name))), stats = told([...statsOf(item, (worn === item && pieceNow(item)) || undefined), ...(wear ? room(item) : [])]);
   if (!stats.length) return '';
   // Compared as they are by themselves, because the patches would work on either.
   const theirs = worn && worn !== item ? told([...statsOf(worn), ...room(worn)]) : null;
   // What you would lose shows too.
   const lost = (theirs ?? []).filter(o => o.much !== undefined && !o.less && !stats.some(s => s.name === o.name)).map((o): Stat => ({ name: o.name, value: 'none', much: 0 }));
-  const place = ({ name }: Stat) => { const at = ORDER.indexOf(name); return name === PATCHES ? Infinity : at < 0 ? ORDER.length : at; }, all = [...stats, ...lost].filter(s => which === 'all' || isAlways(item, s) === (which === 'always')).sort((a, b) => place(a) - place(b));
+  const place = ({ name }: Stat) => { const at = ORDER.indexOf(name); return name === PATCHES ? Infinity : at < 0 ? ORDER.length : at; }, all = [...stats, ...lost].filter(s => which === 'all' || (which === 'brief' ? BRIEF.includes(s.name) : isAlways(item, s) === (which === 'always'))).sort((a, b) => place(a) - place(b));
   const than = ({ name, much, less }: Stat) => {
     const other = theirs?.find(o => o.name === name)?.much;
     // Something without a cooldown isn't quicker.
