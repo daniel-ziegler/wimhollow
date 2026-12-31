@@ -48,7 +48,7 @@ export class RecipeCard {
   private left: number | null = null;
 
   /** into: what it flies into. landed: called once it is there. */
-  constructor(private readonly leaves: Leaves, private readonly into: HTMLElement, private readonly landed: () => void) {
+  constructor(private readonly leaves: Leaves, private readonly into: () => HTMLElement, private readonly landed: () => void) {
     this.all.id = 'unlocked'; this.all.hidden = true;
     this.all.innerHTML = '<div class="dim"></div><button type="button" class="card"></button>';
     [this.dim, this.card] = [...this.all.children] as [HTMLElement, HTMLElement];
@@ -108,7 +108,7 @@ export class RecipeCard {
       if (light) light.style.rotate = `${calm ? 0 : t * 9}deg`;
       return;
     }
-    const p = calm ? 1 : clamp((t - this.left) / FLIES), e = p * p * (3 - 2 * p), to = this.into.getBoundingClientRect(), toX = to.left + to.width / 2, toY = to.top + to.height / 2;
+    const p = calm ? 1 : clamp((t - this.left) / FLIES), e = p * p * (3 - 2 * p), to = this.into().getBoundingClientRect(), toX = to.left + to.width / 2, toY = to.top + to.height / 2;
     this.at((toX - x) * e, (toY - y) * e - Math.sin(e * Math.PI) * 90, e * 28, 1 - 0.93 * e);
     this.dim.style.opacity = String(0.46 * (1 - p));
     if (p < 1) return;

@@ -31,6 +31,7 @@ import { tryRain } from '../rules/features/rain-try';
 import { tryChopping } from '../rules/features/chopping-try';
 import { tryMining } from '../rules/features/mining-try';
 import { bringHog } from '../rules/features/hogs';
+import { askBar, type BarAsk } from '../rules/features/one-bar-try';
 import { offAtOnce, wearAtOnce } from '../rules/features/quick-gear';
 import { isItemId, isRecipeId, isWearSlot, type ItemId, type Items } from '../rules/items';
 import { difficultyOf, setDifficulty, type Difficulty } from '../rules/features/difficulty';
@@ -38,7 +39,7 @@ import { asksReset, WAS_RESET } from '../rules/features/testing';
 import { layOut } from '../rules/features/uses-try';
 import { tryMaps } from '../rules/features/weapon-maps-try';
 import { tryFurnish } from '../rules/features/furnish-try';
-import { tryHouse, tryWalls } from '../rules/features/house-try';
+import { tryHouse, tryTurned, tryWalls } from '../rules/features/house-try';
 import { HUNT_STAGE, isHuntTry, readyFriend, nightFalls, tellHunt, toStronghold, tryHunt } from '../rules/features/hunt-try';
 import { CAMPS as CAMPS_OF, dressForCamps, enter, IN_ORDER } from '../rules/features/isles';
 import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
@@ -48,7 +49,7 @@ import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/sta
 import { Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
-import { DOOR, fromMarket } from '../rules/market';
+import { DOOR, fromMarket } from './market-place';
 import { traderSpot } from '../rules/features/trader';
 import { besideRiver } from '../rules/features/canoe';
 import { openTrail } from '../rules/features/guide';
@@ -247,6 +248,7 @@ export class Alone {
     if (this.adventure && TRY.includes('show=house')) tryHouse(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=furnish')) tryFurnish(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=walls')) tryWalls(this.adventure, this.you);
+    if (this.adventure && TRY.includes('show=turned')) tryTurned(this.adventure, this.you);
     if (this.adventure && NIGHT) tryNight(this.adventure, this.you, TRY.includes('show=night-yard'));
     if (BOSS) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1, golden_thimble: 1, sky_bell: 1 });
     if (MOUNTAIN) this.adventure?.give(this.you, { thorn_sword: 1, leather_boots: 1 });
@@ -365,8 +367,9 @@ export class Alone {
         }
         else if (m.t === 'ask' && m.feature === 'testing' && typeof m.ask.practice === 'boolean') { if (this.helpers) { this.helpers.practice = m.ask.practice; this.helpers.set(m.ask.practice ? 2 : 0); } }
         else if (m.t === 'ask' && m.feature === 'testing' && isHintPlace(m.ask.hints)) { if (this.adventure) tryHints(this.adventure, you, m.ask.hints); }
-        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears); }
-        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isWearSlot(m.ask.off)) { if (this.adventure) offAtOnce(this.adventure, you, m.ask.off); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isItemId(m.ask.wears)) { if (this.adventure) wearAtOnce(this.adventure, you, m.ask.wears, TEST === 'gear-on-top'); }
+        else if (TEST === 'gear-on-top' && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.carry === 'object' && m.ask.carry) { if (this.adventure) askBar(this.adventure, you, m.ask.carry as BarAsk); }
+        else if (TEST !== null && m.t === 'ask' && m.feature === 'testing' && isWearSlot(m.ask.off)) { if (this.adventure) offAtOnce(this.adventure, you, m.ask.off, TEST === 'gear-on-top'); }
         else if (YARD && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.yard === 'object' && m.ask.yard) { if (this.adventure) askYard(this.adventure, you, m.ask.yard as YardAsk); }
         else if (MOUNTAIN && m.t === 'ask' && m.feature === 'testing' && isFight(m.ask.fight)) { if (this.adventure) tryFight(this.adventure, you, m.ask.fight); }
         else if (BETWEEN && m.t === 'ask' && m.feature === 'testing' && isWay(m.ask.way)) { if (this.adventure) layWay(this.adventure, you, m.ask.way); }

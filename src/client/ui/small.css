@@ -70,7 +70,7 @@
   /* A really tiny window: every pane uses it up to a narrow edge, and each part of the patchwork has room of its own. */
   @container pane (max-width: 859px) or (max-height: 439px) {
     #hud#hud :is(#bag .pane, #bench):not(.windowed) .lining { inset: 6px; border-radius: 1rem; }
-    #hud#hud .items:not(.windowed) .hint:not(:has(button)) { display: none; }
+    #hud#hud .items:not(.windowed) .hint:not(:has(button, .refused)) { display: none; }
     #hud#hud .items:not(.windowed) .page { padding-bottom: 0; }
     /* The pockets share what is left of a row, so that nothing stays empty beside them. */
     #hud#hud .items:not(.windowed) section:not(.outfits) .pockets { grid-template-columns: repeat(auto-fill, minmax(calc(184 * var(--p)), 1fr)); padding-right: calc(28 * var(--p)); }

@@ -7,7 +7,7 @@ export type Letters = Source | 'strong' | 'ally';
 /** One number, with a few pictures side by side for those that move. In points, where a letter is EM high. */
 export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number }
 export const EM = 72;
-const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `500 ${EM}px Fredoka, Nunito, sans-serif`;
+const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `400 ${EM}px Fredoka, Nunito, sans-serif`;
 /** From the bottom up, in flat steps with a wavy edge between them. */
 const FILLS: Readonly<Record<Letters, readonly string[]>> = {
   swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], ally: ['#d5dbe6'],

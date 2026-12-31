@@ -6,6 +6,7 @@ import { DENS } from '../src/rules/features/dens';
 import { beginStage } from '../src/rules/features/stages';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import { seeded } from '../src/rules/map';
+import { nowAt } from '../src/rules/moved';
 import { far } from '../src/rules/numbers';
 import type { Thing } from '../src/rules/things';
 import { standsWell, WAYSTONE_IDS, WAYSTONES, type WaystoneId } from '../src/rules/waystones';
@@ -26,7 +27,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   adventure.joined(you);
   expect(adventure.thingsOf('waystone').map(t => t.state.stone).sort()).toEqual([...WAYSTONE_IDS].sort());
   for (const id of WAYSTONE_IDS) {
-    expect(far(stone(id), WAYSTONES[id]), id).toBeLessThan(8);
+    expect(far(stone(id), nowAt(LANDS[WORLDS.divided](), WAYSTONES[id])), id).toBeLessThan(8);
     expect(densOf(adventure).all.filter(den => far(den, stone(id)) < DENS.waystone).map(den => den.kind), `homes of enemies at ${id}`).toEqual([]);
   }
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
