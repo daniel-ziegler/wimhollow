@@ -12,6 +12,11 @@ const PATIENCE = 4000;
 /** How many are drawn for the first time before the loading screen moves again. */
 const AT_ONCE = 6;
 
+/** What something draws into a picture of its own right before it is drawn itself. That takes programs too, which `wait` and `rehearse` can't see by themselves, so whoever does it says so with `drawsWithin`. */
+export interface Within { things: readonly THREE.Object3D[]; scene: THREE.Scene; /** Any picture will do: what counts is that it isn't the page. */ target: THREE.WebGLRenderTarget; /** Without all of these the whole thing makes no sense. Otherwise only those that aren't ready stay out. */ whole: boolean }
+const within = new WeakMap<THREE.Object3D, () => readonly Within[]>();
+export function drawsWithin(o: THREE.Object3D, what: () => readonly Within[]) { within.set(o, what); }
+
 export class Shaders {
   /** Paints whose programs are known to be there. */
   private ready = new WeakSet<THREE.Material>();
@@ -67,6 +72,7 @@ export class Shaders {
   wait(scene: THREE.Scene, camera: THREE.Camera, now: number) {
     const fresh: Drawn[] = [], late: Drawn[] = [];
     scene.traverseVisible(o => {
+      for (const { things, scene: inner, target, whole } of within.get(o)?.() ?? []) for (const missing of this.missing('within', things, camera, inner, target, now)) this.hide(whole ? o : missing);
       if (!drawn(o) || !o.material.visible || this.ready.has(o.material)) return;
       late.push(o); if (!this.waiting.has(o.material)) { this.waiting.set(o.material, now); fresh.push(o); }
     });
@@ -82,12 +88,20 @@ export class Shaders {
         this.ready.add(material); this.waiting.delete(material);
         this.count(material);
       }
-      else { this.hidden.push({ o, mask: o.layers.mask }); o.layers.mask = 0; }
+      else this.hide(o);
     }
     if (this.waiting.size > 50) for (const [paint, since] of this.waiting) if (now - since > PATIENCE) this.waiting.delete(paint); // gone before they were ready
   }
+  private hide(o: THREE.Object3D) { if (o.layers.mask) { this.hidden.push({ o, mask: o.layers.mask }); o.layers.mask = 0; } }
   show() { this.late = this.hidden.length; for (const { o, mask } of this.hidden) o.layers.mask = mask; this.hidden.length = 0; }
 
+  /** Has everything built that came into the scene since the browser was last asked, such as the person themselves, also what is hidden. */
+  async catchUp(scene: THREE.Scene, camera: THREE.Camera, until: number) {
+    const fresh: Drawn[] = [], inner: Within[] = [];
+    scene.traverse(o => { if (drawn(o) && !this.programs(o.material).length) fresh.push(o); inner.push(...within.get(o)?.() ?? []); });
+    if (fresh.length) this.build(fresh, camera, scene, null);
+    while (performance.now() < until && (inner.filter(w => this.missing('within', w.things, camera, w.scene, w.target).size).length || !fresh.every(o => this.programs(o.material).every(p => p.isReady())))) await new Promise(done => setTimeout(done, 10));
+  }
   /** Draws once with every program that anything in the scene has so far, also what is hidden, in a corner of the picture. Only for while something covers it. `pause` lets the loading screen go on. target: a small picture to draw into instead, for what isn't drawn right on the page. */
   async rehearse(scene: THREE.Scene, camera: THREE.Camera, pause: (share: number) => Promise<unknown>, until: number, target: THREE.WebGLRenderTarget | null = null) {
     const known = new Set<Program>(), samples: THREE.Object3D[] = [], spare: THREE.Material[] = [], programsOf = new Map<THREE.Object3D, Program[]>(), full: [THREE.InstancedBufferGeometry, number][] = [];

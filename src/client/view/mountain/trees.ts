@@ -21,12 +21,18 @@ const MOST_STRUCK = 4, PUSH = 0.5, STIFF = 170, SLOWS = 5;
 const FOOT = 0.32, TOUCH = 0.09, BUMP = 0.42;
 /** How far around you what hides you opens, in tiles. */
 const OPEN = 0.95;
+/** The same in a fight, so that you see who fights you too, and about how long it takes to get there, in seconds. */
+const IN_FIGHT = 2.3, WIDENS = 0.3;
+/** How fast trees behind you close again once no enemy is there, in tiles a second. */
+const SINKS = 3;
 /** The same around Wim, and the parts of Wim on the screen, from its middle. */
 const WIM_OPEN = 0.65, WIM = [-0.2, 0, 0.2];
 /** How far the side of a tree is from the middle of you when it begins to open and when it is all open. It covers one side of you at the first. */
 const SOON = 0.12, FULL = -0.1;
 /** Your feet, your middle and your head on the screen, in tiles from your middle. */
 const BODY = [-0.3, 0.1, 0.5];
+/** Where the middle of a body is on the picture. */
+const highOf = (at: Place) => at.v - (at.y + 0.5) * COS / SIN;
 const BEND = /* glsl */`in vec4 aRoot, aCut, aCard; in float aDown; ${BREEZE_GLSL}
 uniform vec3 uStruck[${MOST_STRUCK}]; out vec2 vUv, vAt; out vec3 vWorld; out float vDown;
 const vec3 RIGHT = vec3(.7431, 0., -.6691), UPS = vec3(${n(-0.6691 * SIN)}, ${n(COS)}, ${n(-0.7431 * SIN)});
@@ -142,20 +148,32 @@ ${sheet !== FIRST ? '' : /* glsl */`
 
   near(x: number, z: number, far: number): Scenery[] { return this.firs.filter(s => Math.hypot(s.x - x, s.z - z) - s.radius < far); }
   private readonly opens = [new Opening(), new Opening()] as const;
+  /** How wide it opens around you by now, and how far behind you trees still open. */
+  private wide = OPEN; private up = 0;
   /** Opens the trees in front of you and of Wim, the more of them one covers. at: where you stand, in the mountain's tiles, and how high. Wim is half a tile above its own. */
-  open(you: Place | null, wim: Place | null, elapsed: number) { this.around(this.me.value[0], this.opens[0], you, OPEN, BODY, elapsed); this.around(this.me.value[1], this.opens[1], wim, WIM_OPEN, WIM, elapsed); }
-  private around(value: THREE.Vector4, opening: Opening, at: Place | null, most: number, body: readonly number[], elapsed: number) {
-    const high = at ? at.v - (at.y + 0.5) * COS / SIN : 0;
+  open(you: Place | null, wim: Place | null, elapsed: number, fighting = false, /** An enemy close to you. What hides it opens around you as well. */ foe: Place | null = null) {
+    this.wide += ((fighting ? IN_FIGHT : OPEN) - this.wide) * (1 - Math.exp(-elapsed / WIDENS));
+    this.around(this.me.value[0], this.opens[0], you, this.wide, BODY, elapsed, foe); this.around(this.me.value[1], this.opens[1], wim, WIM_OPEN, WIM, elapsed);
+  }
+  private around(value: THREE.Vector4, opening: Opening, at: Place | null, most: number, body: readonly number[], elapsed: number, foe: Place | null = null) {
+    const gap = Math.min(this.gapOf(at, body), at ? this.gapOf(foe, BODY) : Infinity);
+    value.w = most * opening.frame(openAt(gap, SOON, FULL), elapsed, gap);
+    // An enemy further up is hidden by trees that stand behind you, so those open too. It is another enemy each picture, so this comes back slowly.
+    if (at && body === BODY) this.up = Math.min(Math.max(at.v - (foe?.v ?? at.v), this.up - elapsed * SINKS, 0), IN_FIGHT);
+    if (at) value.set(at.u, highOf(at), at.v + 0.1 - (body === BODY ? this.up : 0), value.w);
+  }
+  /** How many tiles are left until a tree hides any part of a body: how far it is beside the cone of a tree, above or below it, and in front of it. */
+  private gapOf(at: Place | null, body: readonly number[]) {
     let gap = Infinity;
-    // How far you are beside the cone of a tree, above or below it, and in front of it.
-    if (at) for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
+    if (!at) return gap;
+    const high = highOf(at);
+    for (const page of this.pages) if (page.ready) for (const [u, v, y, , , w, h] of page.plants) {
       if (Math.abs(u - at.u) > 12 || Math.abs(v - at.v) > 24) continue;
       const middle = (v - high) * SIN - y * COS, tall = h / this.px, half = w / this.px / 2;
       // A cone covers your feet first beside it, and your head at its foot.
       for (const part of body) { const up = middle + part, narrow = 1 - up / tall; gap = Math.min(gap, Math.max(Math.abs(u - at.u) - half * narrow * 0.9, -up, up - tall, at.v + 0.1 - v - half * 0.84 * narrow)); }
     }
-    value.w = most * opening.frame(openAt(gap, SOON, FULL), elapsed, gap);
-    if (at) value.set(at.u, high, at.v + 0.1, value.w);
+    return gap;
   }
   has(fir: Scenery) { return this.firs.includes(fir); }
   /** Whoever bumps into one makes it sway a little, once for each time. */

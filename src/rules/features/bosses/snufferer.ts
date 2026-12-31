@@ -3,7 +3,7 @@
 // Small moths carry lamps to it. A beaten one leaves its lamp on the ground, and when the Snufferer puts out all light, only whoever stands at such a lamp is safe.
 // Between two stages it lies there and small moths feed it their light: the sooner they fall, the less health it gets back.
 // It waits behind the storm doors at the end of the lamp camp (features/late.ts), and in the combat lab (/?test=snufferer).
-import { LATE_XP } from '../late';
+import { earlyHarm, LATE_XP, warnEarly } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -90,10 +90,10 @@ export class Snufferer extends Boss {
   /** Between its attacks it goes after whoever it is angriest at, as every harder boss does. */
   protected override firmFor(here: readonly Player[]) { return SNUFF.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   protected override get chases() { return CHASE.on; }
-  protected override wakes() { const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : Math.min(3, Math.max(1, Math.round(NIGHTFALL.from))); this.darkAt = 0; }
+  protected override wakes() { warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : Math.min(3, Math.max(1, Math.round(NIGHTFALL.from))); this.darkAt = 0; }
   /** It is the last time that it falls. */
   override dazes() { this.stage = 3; return super.dazes(); }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * SNUFF.harder[this.stage - 1]! * SNUFF.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * earlyHarm(this.adventure, p) * SNUFF.harder[this.stage - 1]! * SNUFF.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
   protected override get light() { return this.crossing || this.away; }
   /** In the middle of a flight. */
   private get crossing() { const { first, every, crosses } = SNUFF.swoops, last = first + (this.begun - 1) * every; return this.act === 'swoops' && this.begun > 0 && this.now > last && this.now <= last + crosses; }

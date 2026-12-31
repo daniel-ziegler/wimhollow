@@ -26,9 +26,13 @@ function atMidnight(adventure: Adventure, home: Spot): boolean {
   const near = [...adventure.players.values()].filter(p => far(p, home) < NIGHT.from);
   return near.some(p => beatBoth(adventure, p)) && near.every(p => !isOnOwn(adventure, p) && canSew(adventure, p));
 }
-/** Hangs the right one there, while nobody can see it. */
+/** Worlds where somebody has stood near enough to see her since the last step. */
+const watched = new WeakSet<Adventure>();
+/** Hangs the right one there, while nobody can see it. Whoever has only just come, such as by a waystone, hasn't seen her yet either. */
 function turnMidnight(adventure: Adventure, boss: Boss) {
-  if (LAST.on || boss.act !== 'home' || [...adventure.players.values()].some(p => far(p, boss.home) < NIGHT.sees) || boss instanceof LastSeamantis === atMidnight(adventure, boss.home)) return;
+  const before = watched.has(adventure), sees = [...adventure.players.values()].some(p => far(p, boss.home) < NIGHT.sees);
+  if (sees) watched.add(adventure); else watched.delete(adventure);
+  if (LAST.on || boss.act !== 'home' || (before && sees) || boss instanceof LastSeamantis === atMidnight(adventure, boss.home)) return;
   const next = KINDS.seamantis.make(adventure, boss.home);
   boss.leave(); all(adventure).set('seamantis', next); next.arrive();
 }

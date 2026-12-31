@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { Role, Skill } from '../../src/client/allies/roles';
 import { HARDER } from '../../src/rules/features/kinds/harder';
 import { CAMPS as ISLES_OF } from '../../src/rules/features/isles';
+import { CAMPS as WORLD_OF } from '../../src/rules/features/camp-grounds';
 import { setHarder } from '../../src/rules/features/kinds/ranks';
 import type { IsleId } from '../../src/rules/isles-land';
 import { STAGE_IDS, STAGES, type Build, type StageId } from './roster';
@@ -16,7 +17,7 @@ import { BIGS, CAMP_IDS, trial, type Told } from './trial';
 const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
 setHarder(Number(MUCH));
 /** Who goes: mostly one of each role and one more who deals damage, as people do, and now and then something else. */
-const SMALLER: { readonly [size: number]: readonly (readonly [number, readonly Role[]])[] } = { 1: [[1, ['damage']]], 2: [[0.5, ['healer', 'damage']], [0.3, ['tank', 'damage']], [0.2, ['damage', 'damage']]], 3: [[0.7, ['tank', 'healer', 'damage']], [0.3, ['healer', 'damage', 'damage']]] }, MEANT = { 5: 'energy', 7: 'silver', 10: 'late' } as const;
+const SMALLER: { readonly [size: number]: readonly (readonly [number, readonly Role[]])[] } = { 1: [[1, ['damage']]], 2: [[0.5, ['healer', 'damage']], [0.3, ['tank', 'damage']], [0.2, ['damage', 'damage']]], 3: [[0.7, ['tank', 'healer', 'damage']], [0.3, ['healer', 'damage', 'damage']]] }, MEANT = { 5: 'energy', 7: 'silver', 9: 'late', 10: 'late' } as const;
 const PARTIES: readonly (readonly [number, readonly Role[]])[] = [[0.76, ['tank', 'healer', 'damage', 'damage']], [0.08, ['tank', 'damage', 'damage', 'damage']], [0.08, ['healer', 'damage', 'damage', 'damage']], [0.08, ['tank', 'healer', 'healer', 'damage']]];
 /** One fight. who: the keys of the builds, in the order of falls, lost and healed. edge: it was made to be about even. */
 export interface Line extends Told { stage: StageId; camp: string; strength: number; edge: boolean; seed: number; skill: Skill; who: string[]; much: number; /** So many ranks higher than the game has them, only in camps. */ ranks?: number }
@@ -29,9 +30,9 @@ const even = new Map<string, { at: number; n: number }>();
 if (BEGIN) for (const s of (JSON.parse(readFileSync(BEGIN, 'utf8')) as { stages: { stage: string; camps: { camp: string; even: number }[] }[] }).stages) for (const c of s.camps) even.set(`${s.stage} ${c.camp}`, { at: Math.max(-2, Math.min(2.3, Math.log(c.even))), n: 4 });
 for (let n = 0; Date.now() < until; n++) {
   // Every camp at every stage in turn, so that none gets fewer fights because it takes longer.
-  const turns = AIMED && !STAGE ? 1 : stages.length, all = turns * camps.length, at = (n + Math.floor(part * all / parts)) % all, camp = camps[Math.floor(at / turns)]!, meant = AIMED ? ISLES_OF[camp as IsleId] : null, stage = meant && !STAGE ? MEANT[meant.level] : stages[at % turns]!, edge = rnd() < evens, skill: Skill = rnd() < 0.75 ? 'good' : 'average';
+  const turns = AIMED && !STAGE ? 1 : stages.length, all = turns * camps.length, at = (n + Math.floor(part * all / parts)) % all, camp = camps[Math.floor(at / turns)]!, meant = AIMED ? (process.env.PLACE === 'world' ? WORLD_OF[camp as IsleId] : ISLES_OF[camp as IsleId]) : null, stage = meant && !STAGE ? MEANT[meant.level] : stages[at % turns]!, edge = rnd() < evens, skill: Skill = rnd() < 0.75 ? 'good' : 'average';
   let draw = rnd(); const parties = SMALLER[Number(SIZE ?? meant?.group ?? 4)] ?? PARTIES, [, roles] = parties.find(([much]) => (draw -= much) < 0) ?? parties[0]!;
-  const members = roles.map(role => { const mine = pool.filter(b => b.stage === stage && b.role === role), protos = mine.filter(b => b.kind === 'proto'), others = mine.filter(b => b.kind !== 'proto'); return pick(others.length && (!protos.length || rnd() < 0.45) ? others : protos); });
+  const members = roles.map(role => { const mine = pool.filter(b => b.stage === stage && b.role === role && !(roles.length < 2 && process.env.BLADE && /bow/.test(b.key))), protos = mine.filter(b => b.kind === 'proto'), others = mine.filter(b => b.kind !== 'proto'); return pick(others.length && (!protos.length || rnd() < 0.45) ? others : protos); });
   const key = `${stage} ${camp}`, now = even.get(key) ?? { at: Math.log(HARDER.much ? 1.3 : 2.2), n: 0 }, strength = edge ? Math.round(Math.exp(now.at + (rnd() - 0.5) * 0.5) * 100) / 100 : 1;
   const seed = part * 1_000_000 + Number(FROM) + n + 1, told = trial({ camp, members, skill, seed, strength, danger: STAGES[stage].danger, ranks: Number(RANKS) });
   if (edge && told.end !== 'stuck') { now.n++; now.at = Math.max(-2, Math.min(3, now.at + (told.end === 'won' ? 1 : -1) * 0.7 / Math.sqrt(now.n + 1))); even.set(key, now); }

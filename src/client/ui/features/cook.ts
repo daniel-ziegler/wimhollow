@@ -1,5 +1,6 @@
 // The cook in the Mushroom Hollow: a click or tap on it, or E next to it. It says its riddle, and people put four things out of its larder into the pot, in order. The rules are in rules/features/cook.ts.
 import type { CookNews } from '../../../rules/features/cook';
+import { whereIs } from '../../goals';
 import { breaks, LARDER, PLACES, RIDDLE, type FromLarder } from '../../../rules/cook';
 import { itemInfo } from '../../../rules/items';
 import { companionOf } from '../../companion';
@@ -108,7 +109,7 @@ export const cook: StartScreen = app => {
       const at = cookIn(game), passed = Math.min(100, now - last); last = now;
       // The card of its new recipes lay over its thanks, which were gone by the time that people had read it.
       if (lines.length && showing.big) { since += passed; gift += passed; }
-      if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: 'Place it on the ground' }] }); }
+      if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: `It is in your ${whereIs(game, 'cooking_fire')}. Place it on the ground` }] }); }
       if (!at) return;
       // It says so first, and only then the smell shows. Once Wim has said it, `leadsIn` does nothing more.
       if (smellSince(game) === null && smellsSoup(game, hasWonHere(game))) {

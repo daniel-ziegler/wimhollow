@@ -9,16 +9,13 @@ import { isOnOwn } from '../guide-steps';
 import { LATE_XP } from '../late';
 import { far, round } from '../../numbers';
 import { BOSS_SILK } from '../silk';
-import { sewnBy, SEWN } from './bellwether';
 import { HEAVY, LIGHT, steps } from './boss';
 import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, type Nums, type Shade } from './seamantis';
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 4000, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.26, two: 0.46, three: 0.84, /** Two of whom one has a shield and the other one heals: nothing else would ever beat them. */ both: 0.95, /** The same for her health. */ thin: { alone: 1, two: 0.5, three: 1 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
-/** By the patches that people have sewn on. health: with more than `from` of them on average, she has so much more for each one. hurts: what her blows cost more with each patch of whoever is hit. Whoever has sewn few has a real chance too, and a full group in the best gear wins about half. */
-export const PATCHED = { from: 6.7, health: 0.46, hurts: 0.053, most: 11 };
+export const LAST = { on: false, from: 1, health: 7500, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.5, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.28, two: 0.3, three: 0.83, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.86, held: 0.35, /** The same for her health. */ thin: { alone: 1.1, two: 1.4, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
@@ -77,13 +74,12 @@ export class LastSeamantis extends Seamantis {
     this.extra += this.haste - 1;
     if (this.extra >= 1 && !this.gone) { this.extra--; if (this.haste > 1) super.tick(); }
   }
-  /** Like the Tollstorm, only steeper, see PATCHED. */
-  protected override firmFor(here: readonly Player[]) { return here.length ? round(1 + PATCHED.health * Math.max(0, here.reduce((all, p) => all + this.patches(p), 0) / here.length - PATCHED.from)) : 1; }
-  private patches(p: Player) { return sewnBy(this.adventure, p, PATCHED.most) * SEWN.full; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * LAST.hurts * this.forFew * (1 + PATCHED.hurts * this.patches(p))), from, push); }
-  private get forFew() { return this.crowd === 2 && this.outlasts ? LAST.both : this.few(LAST); }
-  /** Whether one of the people here has a shield, and another one heals. */
-  private get outlasts() { const worn = this.here.map(p => wornBy(this.adventure, p)); return worn.some((w, i) => shieldSlot(w) && worn.some((other, j) => i !== j && staffOf(weaponOf(other)))); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * LAST.hurts * this.forFew), from, push); }
+  private get forFew() { return this.crowd === 2 ? this.forTwo : this.few(LAST); }
+  private get forTwo() {
+    const worn = this.here.map(p => wornBy(this.adventure, p)), tank = worn.findIndex(w => shieldSlot(w));
+    return tank < 0 ? LAST.two : worn.some((w, i) => i !== tank && staffOf(weaponOf(w))) ? LAST.both : LAST.held;
+  }
   private few({ alone, two, three }: { alone: number; two: number; three: number }) { return this.crowd >= 4 ? 1 : this.crowd === 3 ? three : this.crowd === 2 ? two : alone; }
   override get full() { return Math.round(super.full * this.few(LAST.thin)); }
   protected override get chases() { return super.chases && this.stage < 3; }

@@ -21,7 +21,7 @@ type Links = Extract<IsleNews, { t: 'links' }>['links'];
 const { golds, stones, corals, teals } = COLORS;
 /** How long each of these shows, in seconds. */
 const LASTS = { dust: 0.7, fade: 0.2, bump: 0.35 }, /** The way that the camera looks, so that letters face it. */ FACING = 0.733;
-const SOUNDS = { horn: 'bleat', gate: 'crash', break: 'jam', coin: 'thread', out: 'shade' } as const;
+const SOUNDS = { horn: 'bleat', break: 'jam', coin: 'thread', out: 'shade' } as const;
 const LIGHTS = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
 
 type GlowMesh = ReturnType<typeof lampLight>;
@@ -57,8 +57,8 @@ function live(game: Game): Scene {
         case 'begin': clear(); break;
         case 'mark': add(m.mark, m.ms / 1000, m.safe); break;
         case 'burst': bursts.push({ ...m, age: 0 }); break;
-        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { const lamp = breaks.hit(m.id, shown); if (lamp) { fight.note({ t: 'boss', sound: lamp === 'held' ? 'held' : 'chip', x: thing.x, z: thing.z }); break; } bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, age: LASTS.dust - LASTS.bump }); fight.note({ t: 'boss', sound: 'soft', x: thing.x, z: thing.z }); } break; }
-        case 'sound': fight.note({ t: 'boss', sound: SOUNDS[m.what], x: game.position.x, z: game.position.z }); break;
+        case 'bump': { const thing = [...game.land.ofKind('landmark')].find(t => t.id === m.id); if (thing) { const lamp = breaks.hit(m.id, shown); if (lamp) { fight.note({ t: 'boss', sound: lamp === 'held' ? 'held' : 'chip', x: thing.x, z: thing.z }); break; } bursts.push({ t: 'burst', x: thing.x, z: thing.z, radius: 0.7, age: LASTS.dust - LASTS.bump }); fight.note({ ...(String(thing.state.look).startsWith('ice') ? { t: 'scene' as const, sound: 'ice' as const } : { t: 'boss' as const, sound: 'soft' as const }), x: thing.x, z: thing.z }); } break; }
+        case 'sound': fight.note({ ...(m.what === 'gate' || m.what === 'storm' || m.what === 'cleared' || m.what === 'shatter' ? { t: 'scene' as const, sound: m.what } : { t: 'boss' as const, sound: SOUNDS[m.what] }), x: game.position.x, z: game.position.z }); break;
         case 'links': links = m.links; break;
         case 'lamps': breaks.set(m.lamps); break;
         case 'heals': beams.heals(); break;

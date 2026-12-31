@@ -1,0 +1,40 @@
+// The list for one morning (/?test=tonight): what one night brought, from all lists, the best first. It works like fresh-screens.ts: the same bar, comments and "Next", and `npm run lab:opens -- --parts tonight` tries them all.
+// To add a stop, add one line at its place: `stop('its-id', 'What to look at.')` for a line of fresh.ts, fresh-camps.ts, fresh-rest.ts or fresh-screens.ts, or `more(…)` for anything else that has an address.
+// A stop with the id of another list keeps its name, text and round, so an answer counts in both and nobody is asked twice.
+// For the next such morning, empty it and begin again.
+import { FRESH } from './fresh';
+import { FRESH_CAMPS } from './fresh-camps';
+import { FRESH_REST, type FreshRest } from './fresh-rest';
+import { FRESH_SCREENS } from './fresh-screens';
+
+type Stop = FreshRest & { opens: string };
+const FIGHTS: readonly Stop[] = FRESH.map(({ id, name, line, about, round, tests, by = 'Tobias' }) => ({ id, name, line, by, where: 'lab', task: '', opens: `test=${id}`, ...(about && { about }), ...(round && { round }), ...(tests && { tests }) }));
+const ALL: readonly Stop[] = [...FIGHTS, ...FRESH_CAMPS, ...FRESH_REST.map(f => ({ ...f, opens: f.opens ?? `test=${f.id}` })), ...FRESH_SCREENS];
+/** look: the one thing to look at, in place of the longer text there. A line that is gone from its list leaves this one too. */
+const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.id === id); return f ? [{ ...f, ...(look && { line: look }) }] : []; };
+const more = (id: string, task: string, name: string, opens: string, line: string, about: string): Stop[] => [{ id: `tonight-${id}`, by: 'Tobias', where: 'lab', task, name, line, about, opens }];
+
+export const FRESH_TONIGHT: readonly Stop[] = [
+  ...stop('snufferer', 'Run out of its shadow when it leaps, and into the light of a lamp when everything goes dark. Is it scary from the start?'),
+  ...stop('knightshift', 'Twice you will think that he is beaten. While he kneels, hit his two watchmen. Are the false deaths a real moment?'),
+  ...stop('mantis-last', 'Press “From stage 2” at the left. When her scissors flare up, her shadow strikes the same again a second later. Can you learn that beat?'),
+  ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
+  ...stop('lantern', 'Hold left click on an enemy and watch the light hop on to your friends. PRESS at a friend who is almost down: nothing can knock them out for 3 seconds.'),
+  ...stop('crossbow', 'Hold left click while you walk around the group, until the huge bolt goes off. PRESS to hop away as they come close. Is emptying it fun?'),
+  ...stop('nightglass-shield', 'PRESS at the group to jump into the middle of it, take a few hits and watch the shield crack. Then hold left click until the slam. Does the burst feel like it was worth the hits?'),
+  ...stop('daggers', 'Hold left click on the big imp for the whole combo, then PRESS at an enemy. Do the cuts have enough force now?'),
+  ...stop('camp-frozen'),
+  ...stop('ember-clogs'),
+  ...stop('rare-prismhorn'),
+  ...stop('rare-barkguard'),
+  ...more('barracks', 'GDXMG', 'The Night Watch: the camp before the Knightshift', 'stage=camp-barracks&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Does it get you ready for the boss behind it?', 'The way to the Knightshift, in the far west of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
+  ...more('larder', 'GDXMG', 'Where the Lamps Went: the camp before the Snufferer', 'stage=camp-larder&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Do you feel that something is taking the light?', 'The way to the Snufferer, in the far south of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
+  ...stop('high-mountain'),
+  ...stop('new-sounds'),
+  ...stop('pull-plants'),
+  ...more('terraces', 'XZtrG', 'The Honey Terraces: does it run smoothly now?', 'stage=camp-terraces&party=damage.4.good.later&time=day', 'Fight your way up to the queen, with honey flying everywhere. Only watch for moments in which the picture stops.', 'This was the slowest place in the game. If it still stops somewhere, press F2 there and send the report with your answer.'),
+  ...stop('after-end'),
+  ...stop('screen-lacks'),
+  ...stop('screen-inventory'),
+  ...stop('screen-patch'),
+];

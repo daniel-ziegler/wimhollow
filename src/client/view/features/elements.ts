@@ -218,8 +218,9 @@ class ElementScene implements Scene {
     });
   }
   /** What a patch of Wind, Shadow or Radiance casts is on whoever it is for as soon as the blow that set it off lands, and as large as they are. */
-  private called({ call, dir, at }: Extract<ElementNews, { t: 'call' }>) {
+  private called({ by, call, dir, at }: Extract<ElementNews, { t: 'call' }>) {
     const { reach } = CALLS[call], who = this.seen(at), quiet = isQuiet(), from = this.now, body = this.body(at), size = Math.min(2, Math.max(1, body.front / 0.9, body.at().y / 0.6));
+    this.fight.note({ t: 'scene', sound: call, by, ...who() });
     if (call === 'claw') { this.rakes.push({ at: who, dir, side: rakesFrom(dir), from, size, quiet }); return; }
     const { x, z } = who();
     if (call === 'whirlwind') {

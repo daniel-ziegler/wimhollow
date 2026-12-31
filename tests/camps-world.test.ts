@@ -113,6 +113,22 @@ it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, al
   go(adventure, ann, 'quiet', [0, -5.4]); w.run(3000); expect(stage().foesHere).toHaveLength(0); open(); expect(has()).toBe(got);
 }, 120_000);
 
+it('lets out whoever is in the ice only once it breaks, keeps the chest shut until all five are beaten, and leaves those who fell away until the next night', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), site = CAMP_SITES.find(s => s.id === 'frozen')!, stage = () => stagesOf(adventure).get('frozen')!;
+  openTrail(adventure, 'done');
+  const chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'frozen')!, ice = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'frozen' && /^ice(?!broken)/.test(String(t.state.look)));
+  const breakIt = (thing: Thing) => { for (let i = 0; i < 9 && ice().includes(thing); i++) { stage()['targets'].get(thing.id)?.hit(ann, 1, 0, 0 as never); w.run(200); } }, open = () => { adventure.moveTo(ann, chest.x + 0.8, chest.z + 1); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
+  go(adventure, ann, 'frozen', [4, -4]); w.run(300); stage().foesHere.forEach(beat); w.run(1500);
+  expect(ice()).toHaveLength(5); expect(stage().foesHere).toHaveLength(0); open(); expect(chest.state.open).toBe(false);
+  breakIt([...ice()][0]!); expect(stage().foesHere).toHaveLength(1); stage().foesHere.forEach(beat); w.run(1500); expect(ice()).toHaveLength(4);
+  // Freed, but not beaten: it is back in its ice once everyone has left.
+  breakIt([...ice()][0]!); expect(ice()).toHaveLength(3); adventure.moveTo(ann, FAR.x, FAR.z); w.run(500);
+  go(adventure, ann, 'frozen', [4, -4]); w.run(500); expect(ice()).toHaveLength(4); expect(stage().foesHere).toHaveLength(0);
+  for (const thing of [...ice()]) { breakIt(thing); heal(adventure, ann, 500); } expect(stage().foesHere).toHaveLength(4); open(); expect(chest.state.open).toBe(false);
+  const had = adventure.bag(ann).dawnsilver ?? 0; stage().foesHere.forEach(beat); w.run(1500); open(); expect(chest.state.open).toBe(true); expect(adventure.bag(ann).dawnsilver ?? 0).toBeGreaterThanOrEqual(had + 4);
+  expect(site.asIs).toBe(true);
+}, 120_000);
+
 it('has every camp within reach of the way that leads there, with no home of others in it', () => {
   const w = begin(), { adventure } = w, { land } = adventure;
   const reach = (site: (typeof CAMP_SITES)[number]) => {
@@ -159,6 +175,9 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     const late = kind === 'seamantis' ? 'midnight' : kind as LateKind;
     for (let i = 0; i < 90; i++) { w.run(100); expect(hasBeaten(adventure, ann, late), `${kind}: won with its gift`).toBe((adventure.bag(ann).golden_silk ?? 0) > silk); }
   };
+  // What Ann's list of goals hears about whom she has beaten.
+  let told: readonly string[] = []; const news = adventure.news.bind(adventure);
+  adventure.news = ((feature: string, data: { late?: { beaten: readonly string[] } }, player?: Player) => { if (feature === 'goals' && player === ann) told = data.late?.beaten ?? []; news(feature as never, data as never, player); }) as never;
   openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
   for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 0]] as const) {
@@ -171,10 +190,12 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     // Whoever falls there wakes up outside its door, and not at a waystone minutes away.
     const door = onSite(site, [0, -42]); expect(far(wakesAt(adventure, ann), door), `${kind}: wakes`).toBeLessThan(14);
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
+    expect(told, `${kind}: goals`).toContain(kind);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
   expect(here.map(p => (['nightglass_halberd', 'moonwood_lantern', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true, false], [true, true, false]]);
-  for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
+  // Straight into the glade, as by a waystone: nobody finds the usual one there.
+  for (const [away, long] of [[3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
-  beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);
+  beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers') && adventure.hasLearned(p, 'nightglass_shield'))).toEqual([true, true]);
 }, 120_000);

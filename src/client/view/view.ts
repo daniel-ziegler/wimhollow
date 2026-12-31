@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
-import { QUICK } from '../address';
+import { APART as TESTING_ONE, QUICK } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -27,6 +27,7 @@ import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
+import { gently } from './ahead';
 import { PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
@@ -34,6 +35,8 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
 
+/** This close, an enemy opens what hides it from you, in tiles. */
+const FOE_NEAR = 4;
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
@@ -109,6 +112,7 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
+    if (!TESTING_ONE) gently(this.people.weapons(), () => {}, () => false);
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -202,6 +206,7 @@ export class View {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
     const until = performance.now() + most;
+    await this.shaders.catchUp(this.scene, this.camera, until);
     await this.shaders.rehearse(this.scene, this.camera, pause, until);
     this.scene.remove(all);
     if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
@@ -269,6 +274,15 @@ export class View {
     const wim = companionOf(game), at = { x: wim.at.x, y: wim.at.y + this.lift, z: wim.at.z }, on = new THREE.Vector3(at.x, at.y, at.z).project(this.camera);
     wim.inView = this.look !== null || this.portrait !== null || (Math.abs(on.x) < 0.95 && Math.abs(on.y) < 0.93);
     return wim.here ? at : null;
+  }
+
+  private turnOfFoe = 0;
+  /** An enemy near you that is after you, another each time. */
+  private foeNear(game: Game, me: { x: number; z: number }) {
+    const fight = fightOf(game);
+    if (!fight.inCombat) return null;
+    const near = [...fight.imps.values()].filter(imp => imp.hp > 0 && imp.after === game.you && Math.hypot(imp.x - me.x, imp.z - me.z) < FOE_NEAR);
+    return near[++this.turnOfFoe % near.length] ?? null;
   }
 
   /** Where a point of the world is on the screen, in points from the top left. */
@@ -390,7 +404,7 @@ export class View {
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
     if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
-    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), fighting: !!game && fightOf(game).inCombat, foe: game && mine && !tour ? this.foeNear(game, mine) : null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

@@ -12,11 +12,15 @@ import * as ram from '../../src/rules/features/bosses/bellwether';
 import * as alike from '../../src/rules/features/bosses/alike';
 import * as mantis from '../../src/rules/features/bosses/seamantis';
 import * as finals from '../../src/rules/features/bosses/last';
+import { WATCH } from '../../src/rules/features/bosses/knightshift';
+import { EARLY } from '../../src/rules/features/late';
+import { lift } from '../../src/rules/features/levels';
 import * as toads from '../../src/rules/features/toad';
 import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
 import { healthOf, impsIn, isDown, spawnFoe } from '../../src/rules/features/combat';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../src/rules/features/grudges';
+import { setThreads } from '../../src/rules/features/golden-thread';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import { crowdOf } from '../../src/rules/features/feel-try';
 import type { ImpKind } from '../../src/rules/features/kinds';
@@ -48,7 +52,7 @@ ram.useFierce(!!process.env.FIERCE);
 mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.darts = !process.env.PLAIN && !process.env.UNDASHED; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
 // LAST=1 with FIERCE=1 is the Seamantis as the last boss of all, and LAST=2 begins with her second stage.
 finals.LAST.on = !!process.env.LAST; finals.LAST.from = Number(process.env.LAST ?? 1);
-for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, patched: finals.PATCHED, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
+for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone, and GEAR=best with whole boards of level 10, which the bosses after the Tollstorm are made for and get by themselves. */
 const GEAR = (['first', 'later', 'best'] as const).find(g => g === process.env.GEAR) ?? null;
 const gearFor = (fight: string): GearStep => GEAR ?? (fight === 'knightshift' || fight === 'snufferer' || (fight === 'seamantis' && process.env.LAST) ? 'best' : 'later');
@@ -95,7 +99,13 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   places.forEach((place, i) => party!.add(players[i]!, place));
   if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
   // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
+  if (process.env.LIFT ?? process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.LIFT ?? process.env.KIT)));
+  if (process.env.EARLY) EARLY.harder = Number(process.env.EARLY);
+  // HIT=2.6: how hard the Knightshift hits four people, against somebody alone.
+  if (process.env.HIT) WATCH.group[3] = Number(process.env.HIT);
   if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
+  // THREADS=6: everyone has used so many Golden Threads (features/golden-thread.ts).
+  if (process.env.THREADS) players.forEach(p => setThreads(adventure, p, Number(process.env.THREADS)));
   // SWAP=bloom_staff:moonwood_lantern gives everybody who has the one the other instead.
   if (process.env.SWAP) { const [from, to] = process.env.SWAP.split(':') as [ItemId, ItemId]; players.forEach(p => { const all = boardOf(adventure, p); if (!all.pieces.some(q => q.item === from)) return; adventure.give(p, { [to]: 1 }); lay(adventure, p, { ...all, pieces: all.pieces.map(q => (q.item === from ? { ...q, item: to } : q)) }); if (!boardOf(adventure, p).pieces.some(q => q.item === to)) throw new Error(`${to} does not fit there`); }); }
   // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.
@@ -108,10 +118,10 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, TIMES * lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
-  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && (gearFor(fight) === 'best' || fight === 'knightshift' || fight === 'snufferer') ? 720 : 300, begun = performance.now();
+  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && (gearFor(fight) === 'best' || fight === 'knightshift' || fight === 'snufferer') ? Number(process.env.MOST ?? 720) : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
-  let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
+  let wiped = false, stageWas = 0, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
     now += STEP_MS; steps++;
     const alive = [...impsIn(adventure).values()].filter(i => i.state !== 'dead'), at = plan[goal], big = boss === 'toad' ? toadOf(adventure) : boss ? bossesOf(adventure)[0] : null;
@@ -134,6 +144,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
       if (back[i]! > now) adventure.moveTo(p, FAR.x + i, FAR.z); else if (back[i]) { back[i] = 0; adventure.moveTo(p, big!.x + 5, big!.z + 5); }
     }
     if (players.every((p, i) => isDown(adventure, p) || back[i]! > now)) { wiped = true; if (process.env.LOSE) { seconds = t / 1000; break; } }
+    // Whoever comes back while the last one falls finds it whole again, at its first stage. That is the next try, and not this one.
+    if (process.env.LOSE && big && 'stage' in big) { if (big.stage < stageWas) { wiped = true; seconds = t / 1000; break; } stageWas = big.stage; }
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();

@@ -10,7 +10,7 @@ import { DISH_SHAPES, DELICIOUS_SHAPES, EXQUISITE_SHAPES, fineSalad, SHINING_SHA
 import * as materials from './gear/materials';
 import * as silk from './gear/silk';
 import * as trophies from './gear/trophies';
-import { amberPick, dawnsilver, nightglass, nightPick, roseBinding, rosePick, roseQuartz, silverPick, stonePick } from './gear/picks';
+import { amberPick, dawnsilver, nightglass, nightPick, roseBinding, goldenThread, rosePick, roseQuartz, silverPick, stonePick } from './gear/picks';
 import { amberWhetstone, silverWhetstone } from './gear/whetstones';
 import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, emberClogs, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
 import { canoe } from './canoe';
@@ -22,6 +22,8 @@ import { rainChain } from './rain-chain';
 import { spiritLampShape } from './features/spirit-lamp';
 import { logLantern, stoneWall } from './yard';
 import { nightglassHalberd } from './gear/halberd';
+import { emberwoodCrossbow } from './gear/emberwood-crossbow';
+import { nightglassShield } from './gear/nightglass-shield';
 import { bellringer, cloudStaff, edelweissSpear, frostfang, moonsliver, birchBow, silverShield, stormStaff } from './gear/second-tier';
 import { nightglassDaggers } from './gear/daggers';
 import { moonwoodLantern } from './gear/lantern';
@@ -31,9 +33,9 @@ import { greatsword } from './thorn-sword';
 
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
-  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodLantern, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
+  moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), emberwood_crossbow: emberwoodCrossbow, cloud_staff: cloudStaff, moonwood_lantern: moonwoodLantern, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
-  acorn_shield: acornShield, silver_shield: silverShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
+  acorn_shield: acornShield, silver_shield: silverShield, nightglass_shield: nightglassShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
@@ -59,7 +61,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ...GARDEN_ITEMS,
   recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, spirit_whistle: spiritWhistle, deeper_backpack: deeperBackpack, flax_backpack: flaxBackpack, amber_backpack: amberBackpack, golden_backpack: goldenBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
-  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
+  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, golden_thread: goldenThread, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES, ...EXQUISITE_SHAPES,
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   

@@ -2,7 +2,7 @@
 // 1: one sword and a lantern. 2: his hat comes off, and he has two swords. 3: midnight, with a clock of twelve blades behind him.
 // Between two stages he kneels, and two watchmen guard him while his health comes back: the sooner they fall, the less he gets.
 // He waits behind the storm doors at the end of the Night Watch (features/late.ts), and in the combat lab (/?test=knightshift).
-import { LATE_XP } from '../late';
+import { earlyHarm, LATE_XP, warnEarly } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -27,7 +27,7 @@ export const WATCH = {
   /** How long one stride of a lunge or an answer takes. */
   stride: 0.16,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
-  harder: [1.05, 1.12, 1.18], group: [1, 1.45, 2.1, 2.8],
+  harder: [1.05, 1.12, 1.18], group: [1, 1.45, 2.2, 2.5],
   /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
   few: [0.6, 0.7, 1, 1],
 
@@ -86,10 +86,10 @@ export class Knightshift extends Boss {
   protected override get chases() { return CHASE.on; }
   private get holds() { return this.act === 'guard' && this.now >= WATCH.guard.up && this.now < WATCH.guard.down; }
 
-  protected override wakes() { const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : stageNow(SHIFT.from); }
+  protected override wakes() { warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); const only = onlyOf(this.adventure, this.kind); this.stage = only ? STAGE_OF[only] ?? 1 : stageNow(SHIFT.from); }
   /** It is the last time that he falls. */
   override dazes() { this.stage = 3; return super.dazes(); }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * WATCH.harder[this.stage - 1]! * WATCH.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * earlyHarm(this.adventure, p) * WATCH.harder[this.stage - 1]! * WATCH.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
   protected override get light() { return this.crossing; }
   /** In the middle of a dash. */
   private get crossing() { const { first, every, crosses } = WATCH.dash, last = first + (this.begun - 1) * every; return this.act === 'dash' && this.begun > 0 && this.now > last && this.now <= last + crosses; }

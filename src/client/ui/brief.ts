@@ -60,7 +60,9 @@ function gear(item: ItemId): string {
   const piece = pieceNow(item) ?? plain(item), table = statTable(item, 'brief');
   if (isWeapon(item)) {
     const right = SPIRIT.on && rightKnown() ? gistOf(rightEffects(item, piece)) : '';
-    return `<div class="combo-dots">${pips(WEAPONS[item].moves.length, false)}<span>${WEAPONS[item].moves.length} ${WEAPONS[item].moves.length === 1 ? 'hit' : 'hits'}</span></div>${table}${right && line(WHENS.right, right)}`;
+    // What it stores from the hits you take is the whole point of a weapon that has it.
+    const stores = itemEffects(item, piece).filter(({ per }) => typeof per === 'object' && 'taken' in per);
+    return `<div class="combo-dots">${pips(WEAPONS[item].moves.length, false)}<span>${WEAPONS[item].moves.length} ${WEAPONS[item].moves.length === 1 ? 'hit' : 'hits'}</span></div>${table}${stores.length ? firsts(stores, 1) : ''}${right && line(WHENS.right, right)}`;
   }
   const shift = SPIRIT.on ? shiftOf(item, piece) : null;
   return `${table}${shift ? line(`Shift: ${shift.name}`, gistOf(shift.effects)) : ''}${firsts(itemEffects(item, piece).filter(e => e.does.k !== 'move'), 1)}`;

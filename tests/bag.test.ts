@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import type { Packed } from '../src/rules/features/bag';
-import { carriedOf, isGathered, ITEM_IDS, listItems, NOTHING_WORN, roomFor, slotItem, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
+import { carriedOf, isGathered, ITEM_IDS, listItems, NOTHING_WORN, roomFor, SPACES, spacesIn, spacesUsed, stackOf, takesSpace, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { EMPTY_BAR, keep, NO_SLOTS, openTo, rearrange, settle, stacksIn, type Slots } from '../src/rules/slots';
@@ -111,7 +111,7 @@ describe('more than one stack', () => {
 });
 
 describe('a full bag', () => {
-  const loose = ITEM_IDS.filter(id => takesSpace(id) && slotItem(id) === id);
+  const loose = ITEM_IDS.filter(id => takesSpace(id));
   const counts = (bag: Items, slots: Slots, item: ItemId) => stacksIn(bag, slots, item).map(stack => stack.count).sort((a, b) => b - a);
   it('takes something new for as long as a slot of the bar is free, and every slot and space holds one stack at most', () => {
     let seed = 7; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
@@ -225,7 +225,7 @@ describe('a slot kept for one item', () => {
 describe('a bag from when the bar had nine slots', () => {
   it('keeps every single thing, also far more than fits now, for each of several people, and only never gets fuller', () => {
     const wild = new WildSave(db, WORLDS.gear), open = () => { room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 }); };
-    const kinds = ITEM_IDS.filter(id => takesSpace(id) && stackOf(id) > 1 && slotItem(id) === id), names = ['Ada', 'Ben', 'Cleo'], sizes = [40, 27, 7];
+    const kinds = ITEM_IDS.filter(id => takesSpace(id) && stackOf(id) > 1), names = ['Ada', 'Ben', 'Cleo'], sizes = [40, 27, 7];
     const had = names.map((_, i): Items => Object.fromEntries(kinds.slice(0, sizes[i]).map((id, n) => [id, 1 + n])));
     names.forEach((name, i) => {
       for (const [id, n] of listItems(had[i]!)) db.run('INSERT INTO adventure_bags (player, item, count) VALUES (?, ?, ?)', name.toLowerCase(), id, n);

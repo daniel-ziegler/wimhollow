@@ -1,6 +1,7 @@
 // Brings a sound about in the real fight, by pressing the same keys as a person would.
 import type { App } from '../features/screen';
 import { fightOf } from '../../fight';
+import { dreadAnew, FIERCE, NICKS, useDread } from '../../../rules/features/kinds/dread';
 import type { Scene } from './list';
 
 const KEY = { combo: 'Period', right: 'Comma', shift: 'ShiftLeft', dash: 'Space' } as const;
@@ -19,7 +20,10 @@ export class Stage {
 
   play(scene: Scene, key: string, ends: (heard: boolean) => void) {
     this.stop();
-    const { app } = this, feel = JSON.stringify(scene.feel), me = app.game.position, fight = fightOf(app.game);
+    useDread(!!scene.dread);
+    // They nearly kill whoever is alone, and here somebody has to live long enough to hear them.
+    if (scene.dread) { for (const tier of Object.keys(FIERCE) as (keyof typeof FIERCE)[]) FIERCE[tier] = 0.12; NICKS.much = 0.1; dreadAnew(); }
+    const { app } = this, meet = `${scene.meet}${scene.dread ? ' dread' : ''}`, feel = JSON.stringify(scene.feel), me = app.game.position, fight = fightOf(app.game);
     let wait = 60;
     // Shift and the right click are ready again with every change of gear.
     if (feel !== this.feel || scene.does === 'shift' || scene.does === 'right') { this.feel = feel; app.ask('testing', { feel: scene.feel, bare: [] }); wait = 450; }
@@ -27,7 +31,7 @@ export class Stage {
     // Whoever only waits for an attack waits for its next one: a boss takes seconds to come.
     const stays = scene.meet.endsWith('still') || (scene.does === 'wait' && !scene.fresh && (fight.boss !== null || [...fight.imps.values()].some(i => fight.standing(i))));
     if (stays && scene.walks && fight.boss) scene = { ...scene, walks: 0 };
-    if (scene.meet !== this.set || (far && scene.meet.endsWith('still')) || !stays) { this.set = scene.meet; app.ask('testing', { meet: scene.meet }); wait = scene.meet === 'none' ? 100 : 1300; }
+    if (meet !== this.set || (far && scene.meet.endsWith('still')) || !stays) { this.set = meet; app.ask('testing', { meet: scene.meet }); wait = scene.meet === 'none' ? 100 : 1300; }
     const now = performance.now();
     this.now = { scene, key, from: now + wait + (scene.walks ?? 0), pressed: false, at: 0, heardAt: null, since: now, ends };
   }

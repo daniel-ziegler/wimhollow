@@ -8,7 +8,7 @@ import { near, PARTS, TURNS, type Body, type PartOf } from './body';
 /** Everyone in the game swings this way since 28 December 2026. on: off only to compare it with the swings from before. much: how far apart the parts of the body are in time, how far the arm drags the blade, and how high the loops go. 1 is the usual, 0 has none of it. */
 export const WHIP = { on: true, much: 1, /** How long the weapon hangs back behind the body and the arm, as a share of the usual. */ lag: 1 };
 /** Who has it so far. The others follow one by one. */
-export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'nightglass_halberd', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'moonwood_lantern', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield']);
+export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfang', 'nightglass_halberd', 'harvest_sickle', 'thorn_sword', 'greatsword', 'cloud_staff', 'moonwood_lantern', 'acorn_maul', 'bellringer', 'acorn_shield', 'silver_shield', 'nightglass_shield']);
 
 /** When a strike sets off, how long it is on its way, how long it stays where it ended, and when it comes to rest, in milliseconds. */
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
@@ -88,8 +88,18 @@ const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === '
 /** How fast it is as a strike sets off, for the whole way there. The longer that takes, the more it gathers first. */
 const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
 
+/** The same poses, with the last two kept: every part of a body asks for the same moment, one after the other. Nobody may change what it gives. */
+function asked(at: (ms: number) => Body): (ms: number) => Body {
+  let ms1 = NaN, ms2 = NaN, one: Body | null = null, two: Body | null = null;
+  return ms => {
+    if (ms === ms1) return one!;
+    if (ms === ms2) return two!;
+    ms2 = ms1; two = one; ms1 = ms; return one = at(ms);
+  };
+}
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
-export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries, carried }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+export function whipped({ cut, at: poseAt, rests, next: after1, sweeps, own, lofts, carries, carried }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+  const at = asked(poseAt), next = after1 && { ...after1, at: asked(after1.at) };
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;

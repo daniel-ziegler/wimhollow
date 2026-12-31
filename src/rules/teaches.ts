@@ -34,6 +34,7 @@ export const MOMENTS = {
   pail: 'You learn it when you cook your first dish.',
   pick_amber: 'You learn it when you mine your first Amber.',
   rain_chain: 'You learn it when you put down your first garden plot.',
+  golden_thread: 'You learn it at the highest level.',
   spirit_salt: 'You learn it when your cooking fire is upgraded for the first time.',
 } as const satisfies { readonly [R in RecipeId]?: string };
 /** Whoever knows the first also knows the others. Branches from light wood come with the first recipe after the first tree. A yard with a lantern is for the nights, which are dangerous from then on (features/night.ts). So no puzzle teaches the others by themselves. */
@@ -41,9 +42,9 @@ export const COMES_WITH: { readonly [R in RecipeId]?: readonly RecipeId[] } = { 
 /** Only Ondalo teaches these, for a price (features/trader.ts). */
 export const FROM_TRADER = ['spirit_lamp'] as const satisfies readonly RecipeId[];
 /** Only the puzzle at the end of its map teaches this (weapon-maps.ts), so in a world without maps nothing does. */
-export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs'];
+export const FROM_MAPS: readonly RecipeId[] = ['rose_binding', 'ember_clogs', 'emberwood_crossbow'];
 /** The endgame weapons, which only the late bosses teach, each on someone's first win. No puzzle does. */
-export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern'];
+export const FROM_BOSSES: readonly RecipeId[] = ['nightglass_daggers', 'nightglass_halberd', 'moonwood_lantern', 'nightglass_shield'];
 /** These come once the way to the mountain is open: they take something that only the mountain has, and the Clover Boots are too good to have before. */
 export const LATE: readonly RecipeId[] = ['clover_boots', 'magpie_nest', 'queen_bee', 'gem_heart', 'frostfang', 'bellringer', 'ramhorn_bow', 'cloud_staff', 'edelweiss_spear', 'storm_staff', 'silver_shield'];
 

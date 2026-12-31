@@ -3,6 +3,7 @@ import { snapOf } from './snaps';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { aiming, CROSSBOW_READY } from './crossbow-pose';
 import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
 import { tuned } from '../../tune';
 import { isSheathed, SHEATHING } from '../moves/sheath';
@@ -331,7 +332,7 @@ function punching(move: number, ms: number, from: Stance): Stance {
 }
 
 const otherOf = (a: NonNullable<Blade['other']>, b: NonNullable<Blade['other']>, t: number): NonNullable<Blade['other']> => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), hands: { yaw: mix(a.hands.yaw, b.hands.yaw, t), elev: mix(a.hands.elev, b.hands.elev, t) } });
-const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t), ...((a.relaxed || b.relaxed) && { relaxed: mix(a.relaxed ?? 0, b.relaxed ?? 0, t) }), ...((a.slide || b.slide) && { slide: mix(a.slide ?? 0, b.slide ?? 0, t) }), ...((a.other ?? b.other) && { other: otherOf((a.other ?? b.other)!, (b.other ?? a.other)!, t) }), ...((a.hands ?? b.hands) && { hands: { yaw: mix((a.hands ?? a).yaw, (b.hands ?? b).yaw, t), elev: mix((a.hands ?? a).elev, (b.hands ?? b).elev, t) } }) });
+const blend = (a: Blade, b: Blade, t: number): Blade => ({ yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t), ...((a.relaxed || b.relaxed) && { relaxed: mix(a.relaxed ?? 0, b.relaxed ?? 0, t) }), ...((a.second || b.second) && { second: { at: mix((a.second ?? b.second)!.at, (b.second ?? a.second)!.at, t), firm: mix(a.second?.firm ?? 0, b.second?.firm ?? 0, t) } }), ...((a.slide || b.slide) && { slide: mix(a.slide ?? 0, b.slide ?? 0, t) }), ...((a.other ?? b.other) && { other: otherOf((a.other ?? b.other)!, (b.other ?? a.other)!, t) }), ...((a.hands ?? b.hands) && { hands: { yaw: mix((a.hands ?? a).yaw, (b.hands ?? b).yaw, t), elev: mix((a.hands ?? a).elev, (b.hands ?? b).elev, t) } }) });
 /** The sword in hand between two cuts, with the free hand in front. */
 const READY: Stance = [-0.4, 0.06, 1, 0.45, 0, 0, 0.7, -0.1], READY_BLADE: Blade = { ...CARRY, yaw: -0.9, roll: -0.4 };
 /** How a one-handed sword is held between two cuts: the hand beside the hip and out from it, the blade pointing ahead and nearly level. */
@@ -532,10 +533,12 @@ const WHIRLED: readonly [Cut, Cut, Cut] = [{ ...TWIRL, body: [TWIRL.body[0], TWI
 const BASHES: Cut = { thrust: true, body: [[-1.45, -0.26, 2.4, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.05], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 222, for: 60, stays: 90, rest: 560, holds: 60, oomph: 1.7 };
 // The bash as it was, at the end of the combo.
 const BASHED: Cut = { ...BASHES, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], BASHES.body[1], BASHES.body[2]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), BASHES.blade[1], BASHES.blade[2]], from: 282, for: 60, rest: 740, oomph: 1.6 };
+/** The Nightglass Shield comes down flat on its face, with the whole body behind it. */
+const DROPPED: Omit<Cut, 'from' | 'for' | 'rest'> = { thrust: true, body: [[-0.35, -0.3, 0.4, -0.6, 0, 0, 0.9, 0.4, -0.45], [0.3, 0.4, 6.4, 1.3, 0, 0, 0.3, -0.9, 0.85], [0.1, 0.2, 4, 0.7, 0, 0, 0.5, -0.4, 0.35]], blade: [facing(0, [-0.3, 1.1], 1.1, -0.5), facing(0, [0.05, 0.14], 1.5, 1.45), facing(-0.2, [-0.4, 0.05], 1.15, 0.5)], holds: 170, oomph: 2.3 };
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
-const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'nightglass_daggers' ? { stance: DAGGERS_READY.stance, ready: DAGGERS_READY.blade, carry: DAGGERS_READY.blade } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_HELD, carry: SPEAR_HELD } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
+const HELD = (weapon: WeaponName): { stance: Stance; calm?: Stance; ready: Blade; carry: Blade } => weapon === 'emberwood_crossbow' ? { stance: CROSSBOW_READY.stance, ready: CROSSBOW_READY.blade, carry: CROSSBOW_READY.blade } : kinOf(weapon) === 'willow_bow' ? { stance: BOW_READY, ready: bowReady(weapon), carry: bowReady(weapon) } : weapon === 'nightglass_daggers' ? { stance: DAGGERS_READY.stance, ready: DAGGERS_READY.blade, carry: DAGGERS_READY.blade } : weapon === 'storm_staff' ? { stance: GREAT_READY, ready: STAFF_READY, carry: STAFF_CARRY } : kinOf(weapon) === 'greatsword' ? { stance: GREAT_READY, ready: GREAT_READY_BLADE, carry: GREAT_CARRY } : weapon === 'edelweiss_spear' ? { stance: SPEAR_READY, calm: SPEAR_CALM, ready: SPEAR_HELD, carry: SPEAR_HELD } : kinOf(weapon) === 'acorn_shield' ? { stance: SHIELD_READY, ready: SHIELD_READY_BLADE, carry: CARRY } : isSword(weapon) ? { stance: READY, ready: swordHeld(), carry: swordHeld() } : { stance: READY, ready: READY_BLADE, carry: CARRY };
 /** The maul's right click: it comes down further ahead, bites, and they throw their weight back to haul everything in. */
 const HOOKED: Cut = { ...STAMP, tracks: slams(330, 0.8), leaps: { high: 2.5, from: 235, to: 325 }, body: [STAMP.body[0], [0.45, 0.4, 4.8, 1.8, 0, 0, 0.2, -1, 0.7], [-0.85, -0.38, 3.6, -1.3, 0, 0, 0.9, 0.3, -0.35]], blade: [smashing(0), { ...smashing(1), far: 1.55 }, { ...smashing(1), far: 0.95 }], stays: 40, from: 225, for: 105, rest: 620, holds: 160, oomph: 1.5 };
 const WAYS: { readonly [W in Kin]?: readonly Cut[] } = { thorn_sword: CUTS, greatsword: GREAT, harvest_sickle: REAP, acorn_maul: [STAMP, STAMP, HOOKED] };
@@ -609,6 +612,15 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   silver_shield: [
     PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR, ...WHIRLED, HURL,
   ],
+  // Two heavy shoves with its whole face, from one side and from the other. Then they lift it over their head with both feet off the ground, and bring its face down flat on the ground in front of them.
+  nightglass_shield: [
+    // The hips and the knees push, and the back stays quieter than in the Acorn Shield's, so the head does too. The second comes from just as far on the other side.
+    { ...BASHES, body: [[-1.45, -0.14, 3.6, -1.6, 0, 0, 1, 0.35], [0.95, 0.34, 4, 2.4, 0, 0, 0.1, -1.1], [-0.4, 0.06, 2.6, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, 0.05], 1.05, -0.1), facing(0, [0.05, 0.08], 1.75, 0.12), facing(-0.3, [-0.95, -0.2], 0.95, 0.05)], from: 226, for: 54, rest: 560, oomph: 1.9 },
+    { ...BASHES, body: [[1.45, -0.12, 3.8, 1.6, 0, 0, 0.5, 0.2], [-0.85, 0.34, 4, -2.4, 0, 0, 0.9, 0.5], [-0.3, 0.06, 2.6, -0.2, 0, 0, 0.7, 0.1]], blade: [facing(0.95, [1.6, 0.05], 0.9, -0.1), facing(0, [-0.05, 0.08], 1.75, 0.12), facing(-0.2, [-0.6, -0.2], 0.95, 0.05)], from: 216, for: 54, rest: 580, oomph: 1.9 },
+    { ...DROPPED, leaps: { high: 6, from: 215, to: 398 }, from: 285, for: 115, stays: 170, rest: 820 },
+    // The right click: a high jump, with the shield under them as they come down.
+    { ...DROPPED, leaps: { high: 34, from: 120, to: 476 }, from: 345, for: 133, stays: 230, rest: 860, oomph: 2.7 },
+  ],
   storm_staff: [
     { flows: true, body: [[1, -0.06, 1.6, 0.9, 0, 0, 0, 0], [-0.6, 0.26, 4.2, -1.4, 0, 0, 0, 0], [-1.05, 0.2, 3.6, -1.5, 0, 0, 0, 0]], blade: [two(1.9, 0.9, [0.95, 0.5], 1.9), two(-1.2, -0.08, [-0.6, -0.12], 1.9), two(-2.2, 0, [-0.9, 0], 1.8)], from: 135, for: 90, rest: 420, holds: 130, oomph: 1.2 },
     // All others are in moves/storm-dance.ts. Here is only when they go.
@@ -627,9 +639,9 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   ],
   // They lob the light out of the lantern: from low at one side up and across, then back the other way, and for the last one they take it far over the shoulder and bring it down in front with the whole body.
   moonwood_lantern: [
-    { flows: true, body: [[-0.85, -0.02, 2, -0.7, 0, 0, 0.6, 0.3], [0.7, 0.18, 2.8, 1, 0, 0, 0.3, -0.45], [0.8, 0.1, 2.2, 0.8, 0, 0, 0.4, -0.2]], blade: [flat(-1.9, -0.1, 1.2), flat(1, 0.45, 1.45), beside(flat(1.5, 0.35, 1.3))], from: 140, for: 120, rest: 500, holds: 110, oomph: 1.1 },
-    { flows: true, body: [[0.85, -0.02, 2, 0.7, 0, 0, 0.6, -0.3], [-0.7, 0.18, 2.8, -0.9, 0, 0, 0.3, 0.45], [-0.8, 0.1, 2.2, -0.7, 0, 0, 0.4, 0.2]], blade: [flat(1.9, -0.1, 1.2), flat(-1, 0.45, 1.45), flat(-1.5, 0.35, 1.3)], from: 140, for: 120, rest: 500, holds: 110, oomph: 1.1 },
-    { glows: true, lofts: true, strains: [180, 345], body: [[1.4, -0.14, 3.6, 1, 0, 0, 0.5, -0.5, -0.25], [-0.6, 0.34, 3.4, -1, 0, 0, 0.8, 0.4, 0.25], READY], blade: [{ ...flat(2.2, 0.95, 1.15), hands: { yaw: 1.3, elev: 0.5 } }, flat(-0.6, 0.05, 1.65), READY_BLADE], pace: [0.25, 0.5], from: 340, for: 120, stays: 150, rest: 850, holds: 140, oomph: 1.9 },
+    { flows: true, body: [[-0.85, -0.02, 2, -0.7, 0, 0, 0.6, 0.3], [0.7, 0.18, 2.8, 1, 0, 0, 0.3, -0.45], [0.8, 0.1, 2.2, 0.8, 0, 0, 0.4, -0.2]], blade: [flat(-2.2, -0.1, 1.2), flat(1, 0.45, 1.6), beside(flat(1.5, 0.35, 1.3))], from: 168, for: 78, rest: 500, holds: 130, oomph: 1.35 },
+    { flows: true, body: [[0.85, -0.02, 2, 0.7, 0, 0, 0.6, -0.3], [-0.7, 0.18, 2.8, -0.9, 0, 0, 0.3, 0.45], [-0.8, 0.1, 2.2, -0.7, 0, 0, 0.4, 0.2]], blade: [flat(2.2, -0.1, 1.2), flat(-1, 0.45, 1.6), flat(-1.5, 0.35, 1.3)], from: 168, for: 78, rest: 500, holds: 130, oomph: 1.35 },
+    { glows: true, lofts: true, strains: [180, 345], body: [[1.6, -0.12, 5, 1.4, 0, 0, 0.5, -0.5, -0.25], [-0.75, 0.32, 4.6, -1.7, 0, 0, 0.8, 0.4, 0.25], READY], blade: [{ ...flat(2.4, 1, 1.15), hands: { yaw: 1.3, elev: 0.5 } }, flat(-0.7, 0.03, 1.8), READY_BLADE], pace: [0.25, 0.5], from: 362, for: 80, stays: 170, rest: 850, holds: 160, oomph: 2.4 },
     // The right click: they lift it high in front of them, for the friend to see.
     { thrust: true, glows: true, body: [[-0.3, 0.2, 4, 0.4, 0, 0, 0.6, 0.2, 0.35], [0.15, -0.12, -1.2, 0.9, 0, 0, 1.4, 0.7, -0.22], [0.1, -0.06, 0, 0.8, 0, 0, 1, 0.6, -0.12]], blade: [{ ...flat(-0.2, 0.5, 0.95), hands: { yaw: -0.2, elev: -0.3 } }, { ...flat(0, 1.35, 1.35), hands: { yaw: 0.1, elev: 0.9 } }, { ...flat(0, 1.3, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], from: 95, for: 75, stays: 130, rest: 540, holds: 110, oomph: 1.4 },
   ],
@@ -1052,7 +1064,7 @@ export function soloOf(weapon: WeaponName, which: number): Solo {
   const own = HELD(weapon), kin = kinOf(weapon), { length } = WEAPONS[weapon].moves, move = which % length, { contact } = moveIn(weapon, move);
   let held: Moved = { stance: own.stance, blade: own.ready, hop: 0, more: null }, before: { moves: (ms: number) => Moved; ms: number; move: number } | null = null, came = STILL, moves: (ms: number) => Moved;
   if (weapon === 'fists') { moves = ms => ({ ...held, stance: punching(move, ms, GUARD) }); return { contact, straight: true, pose: (ms, turn) => poseOf(moves(ms).stance, null, turn), wind: () => null }; }
-  if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade, move) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn, 0, 0, h.more ?? null); }, wind: () => null }; }
+  if (kin === 'willow_bow' || kin === 'bloom_staff') { const { stance, blade } = held; moves = ms => ({ ...(kin === 'bloom_staff' ? casting(ms, stance, blade, move) : weapon === 'emberwood_crossbow' ? aiming(move, ms, stance, blade) : drawing(weapon, move, ms, stance, blade)), hop: 0 }); return { contact, straight: true, pose: (ms, turn) => { const h = moves(ms); return poseOf(h.stance, h.blade, turn, 0, 0, h.more ?? null); }, wind: () => null }; }
   // Through the swings before it, but only where they end.
   for (let n = 0; ; n++) {
     moves = movesAfter(weapon, n, held, before, came);
@@ -1275,7 +1287,7 @@ class CombatScene implements Scene {
         if (swing.weapon !== 'fists') {
           // A heavy weapon takes longer to come over the shoulder, as there is more time until it hits.
           person.drawn = Math.min(1, person.drawn + seconds * 1000 / (slung?.out ?? Math.max(75, Math.min(TAKES_OUT, contact * 0.55))));
-          const { stance, blade, spin: turned = 0, hop: jumped = 0, more = null }: { stance: Stance; blade: Blade; spin?: number; hop?: number; more?: More | null } = held.moves ? held.moves(ms) : swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade, swing.move), spin: 0 } : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.fromMore), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
+          const { stance, blade, spin: turned = 0, hop: jumped = 0, more = null }: { stance: Stance; blade: Blade; spin?: number; hop?: number; more?: More | null } = held.moves ? held.moves(ms) : swing.weapon === 'bloom_staff' ? { ...casting(ms, held.from, held.fromBlade, swing.move), spin: 0 } : swing.weapon === 'emberwood_crossbow' ? aiming(swing.move, ms, held.from, held.fromBlade) : kinOf(swing.weapon) === 'willow_bow' ? { ...drawing(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.fromMore), spin: 0 } : swinging(swing.weapon, swing.move, ms, held.from, held.fromBlade, held.came);
           held.stance = stance; held.blade = swing.weapon === 'bellringer' ? grounded(stance, blade, casts(swing.move, ms) ? 0.2 : swing.move ? 0.33 : 0.2 + 0.13 * smooth(clamp(ms / 200)), jumped) : blade; held.spin = turned; held.flows = held.moves !== null; hop = jumped; held.more = more;
           // One that begins partway in takes over from the dash softly, or the picture would jump.
           const taken = swing.into ? clamp((now - beganAt(swing)) / TAKES) : 1;
@@ -1285,7 +1297,7 @@ class CombatScene implements Scene {
           if (!held.thrown && real >= (kinOf(swing.weapon) === 'willow_bow' ? looseAt(swing.weapon, swing.move) : contact)) {
             held.thrown = true; this.land(person.id, shown, swing, now);
             // The sound comes right with the string, and doesn't wait for the server's word of the arrows.
-            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : swing.move === 3 ? 'ray' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
+            if (kinOf(swing.weapon) === 'willow_bow') fight.note({ t: 'bow', does: swing.weapon === 'emberwood_crossbow' ? swing.move === 5 ? 'huge' : swing.move > 5 ? 'hops' : 'bolt' : swing.weapon === 'ramhorn_bow' ? (['quick', 'twin', 'ray', 'fan'] as const)[swing.move]! : swing.move === 3 ? 'ray' : swing.move === 2 ? 'fan' : 'quick', by: person.id, x: shown.x, z: shown.z, dir: swing.dir, n: 1 });
           }
         } else held.stance = punching(swing.move, ms, held.from);
         if (swing.weapon === 'fists' && !held.thrown && ms >= contact * 0.6) { 

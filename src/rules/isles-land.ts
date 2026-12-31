@@ -58,7 +58,7 @@ interface Ground {
 export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
-export type GameIsle = IsleId | 'barracks' | 'larder';
+export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen';
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
@@ -230,6 +230,8 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     dust: [[0, -30, 0, -29, 3], [-19, -13, -18, -13, 3], [19, 0, 20, 0, 3], [0, 34, 0, 34, 7]], bare: [[0, -46, 0, -38, 5], [0, 10, 0, 18, 5], [0, 34, 0, 34, 17]],
     stands: [[-7.4, -33, 'rock', 1.1], [7.6, -28, 'rock', 1.2], [4.6, -50.6, 'bush'], [-26.4, -11, 'rock', 1.1], [-14, -18.6, 'bush'], [26.6, 3, 'rock', 1.2], [15, 6.4, 'bush']],
   },
+  // A terrace high up on the mountain, whose ground and cliffs are painted, so this only says where the camp is.
+  frozen: { begins: [16, -19.4], ground: [[-9, 9, 9, 7, 7.5], [-9, -13, 9, -13, 7], [-9, -2, 9, -2, 8.5], [12, -15, 16, -19, 4]], paths: [], stands: [] },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */
@@ -253,7 +255,15 @@ export function away(r: number, u: number, a: At, b: At) {
   const dr = b[0] - a[0], du = b[1] - a[1], along = Math.max(0, Math.min(1, ((r - a[0]) * dr + (u - a[1]) * du) / (dr * dr + du * du || 1)));
   return Math.hypot(r - a[0] - dr * along, u - a[1] - du * along);
 }
-export const within = (strips: readonly Strip[], r: number, u: number) => Math.max(-99, ...strips.map(([ar, au, br, bu, wide]) => wide - away(r, u, [ar, au], [br, bu])));
+export function within(strips: readonly Strip[], r: number, u: number): number {
+  // As `away`, but without making anything on the way: every step of everybody asks for this.
+  let most = -99;
+  for (const s of strips) {
+    const dr = s[2] - s[0], du = s[3] - s[1], along = Math.max(0, Math.min(1, ((r - s[0]) * dr + (u - s[1]) * du) / (dr * dr + du * du || 1)));
+    most = Math.max(most, s[4] - Math.hypot(r - s[0] - dr * along, u - s[1] - du * along));
+  }
+  return most;
+}
 
 export function islesLand(): WorldMap {
   const land = meadow();

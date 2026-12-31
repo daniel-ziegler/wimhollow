@@ -50,8 +50,8 @@ export const RAM = {
  * `solo`: how much more health it has in a world of one's own, where it has the easier fight, so that it still prepares people for the bosses after it. */
 export const STORM = { hp: 1150, solo: 1.3, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
- * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
-export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5 };
+ * and a storm after every so many attacks (`every`), which it has to rest from. Below half of its health its blows do `last` of that, so that four average players with the gear of their level win about 1 fight in 3 instead of 1 in 10. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
+export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5, last: 0.72 };
 /** How long it is stunned. */
 export const ramLies = () => (FIERCE.on ? GUARD.stunned : BOSS.stunned);
 /** The storm: lightning strikes at everyone's feet again and again, every third time where they are running to, so they have to keep moving. Then thunder rolls over the whole clearing, and only a boulder or a long run saves you. All of its boulders come up again as it begins, and no blow can stun it until it is over, so that the pause always comes. No more than `most` people are struck at once. */
@@ -84,6 +84,8 @@ export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
+  /** A camp of its level gives 350 once a night, and the bosses after it 400. */
+  protected override readonly xp = 300;
   readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace: number = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
@@ -145,7 +147,7 @@ export class Bellwether extends Boss {
     };
   }
   protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : REMADE.on ? STORM.solo : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
   protected override get harder() { return FIERCE.on; }
   protected override get hurried() { return FIERCE.next !== null; }
   /** Its armor is off in the pause after its storm too. */
