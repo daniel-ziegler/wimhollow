@@ -24,7 +24,7 @@ import { wornBy } from './gear';
 import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
-import { isIntro, isOnOwn } from './guide-steps';
+import { isIntro, isOnOwn, ownStep } from './guide-steps';
 import { gainXp, XP } from './levels';
 import { outfitHearts } from './outfits';
 import { FIRST_HEALTH, HEART_KINDS, nextHealth } from './health';
@@ -252,12 +252,16 @@ export const HERO = {
   safe: 300, knock: 0.6,
   /** Out of combat (in-combat.ts), and `rest` after you last lost health, you get `heals` of your greatest health back every `heal`. */
   rest: COMBAT.lasts, heal: 1000, heals: 0.02,
+  /** Past the first trail, in worlds that have one, it comes `slower` times as slowly, because food is the way to get health back there (CALM_HEALS in food.ts). Tobias chose 6. It never stops, so nobody is stuck without food. */
+  slower: 6,
   /** Until then you still get `mends` health back every `mend`, but not in worlds with gear: there, only weapons, pendants and food heal in a fight. */
   mend: 2000, mends: 1,
   down: FALLS, safeAwake: REVIVE.land * 1000 + CALM,
   /** A combo goes on at least this soon after a dash, or longer if `chainOf` says so. */
   dashed: 350,
 } as const;
+/** Whether they need food to get health back soon. Not before the first trail is done: nothing to eat grows until then. */
+export const restsSlowly = (adventure: Adventure, player: Player) => adventure.intro && ownStep(adventure, player) === 'done';
 /** When a combo goes on, the same for every weapon. part: once the next hit could come, people have this part of the weapon's usual time between two hits to press. Whoever is slower begins the combo again. least: never less than this, in milliseconds. */
 export const COMBO = { part: 0.6, least: 230 };
 /** How long that is for this weapon, in milliseconds. quick: how fast they swing with all that they wear, but not what quickens a single swing, such as a dash. The browser decides by it, and the server allows for messages that come late. */
@@ -535,7 +539,7 @@ class Fight {
     const fights = inCombat(adventure, player);
     if (hero.health >= hero.most || (adventure.gear && (now < hero.healAt || fights))) hero.mendAt = now + HERO.mend;
     else if (now >= hero.healAt && !fights) {
-      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal; hero.mendAt = now + HERO.mend;
+      hero.health = Math.min(hero.most, hero.health + round(Math.ceil(hero.most * HERO.heals) * restOf(player) * (1 + (fedOf(player).mends ?? 0)))); hero.healAt = now + HERO.heal * (restsSlowly(adventure, player) ? HERO.slower : 1); hero.mendAt = now + HERO.mend;
       this.tell(player);
     } else if (now >= hero.mendAt) {
       hero.health = Math.min(hero.most, hero.health + HERO.mends); hero.mendAt = now + HERO.mend;

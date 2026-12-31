@@ -34,7 +34,7 @@ export const LEAF = (() => {
 const tints = new Map<string, Tint>();
 export const tinted = (air: readonly [light: number, shade: number]): Tint => { const key = air.join(); let own = tints.get(key); if (!own) tints.set(key, own = [new THREE.Color(air[0]), new THREE.Color(air[1])]); return own; };
 /** The air of a burst, and what it carries. */
-const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); const { wears, air } = POWERS[element ?? 'wind']; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
+const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); if (!element || element === 'wind') return tinted(CLEAR); const { wears, air } = POWERS[element]; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
 interface Load { things: readonly Light[]; many: number; drift: readonly [x: number, y: number, z: number]; sinks: number }
 const EARTH: Load = { things: [], many: 1, drift: [0.2, 0, 0.1], sinks: 1.2 };
 function loadOf({ element, body }: BurstOf): Load {
