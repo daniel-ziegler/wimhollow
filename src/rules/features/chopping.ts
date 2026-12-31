@@ -1,24 +1,29 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree } from '../chopping';
+import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
 import { countsFrom } from '../late';
 import { far } from '../numbers';
+import { KNACK, TREE_TEACHES, WELL_TEACHES } from '../professions';
 import { solidRadius } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
-import { fedOf, underMoon } from './fed';
+import { underMoon } from './fed';
+import { armsOf, eyeOf, found, haulOf, isBetter, luckOf, manyOfFind, struck, wideOf } from './found';
 import { wornBy } from './gear';
 import { gainXp, XP } from './levels';
 import { FLEETING, heldBack, lastsFor } from '../fleeting';
 import { nextSpot, rareTreeSpots } from './rare-trees';
+import { shock, WAVES } from './shockwave';
 import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
-export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null }
+export interface BlowNews { blow: number; by: number; axe: AxeId; grade: Grade; long: number; streak: number; work: number; /** How rare a find is, and what it is. */ find: Rarity | null; item: ItemId | null; /** How many of it, if it is more than one. */ many?: number; /** A Safety net made it perfect. */ saved?: boolean }
+/** A Shockwave hit a tree. */
+export type ShakenNews = { shaken: number } & Pick<BlowNews, 'by' | 'work' | 'find' | 'item' | 'many'>;
 /** A tree fell. helped: who gets something, whether they cut it well, and what they get. */
 export interface FellNews { fell: number; by: number; helped: [player: number, well: boolean, items: Items][] }
 /** How far along trees are, for someone who arrives, and 0 for one that nobody went on with. */
@@ -31,13 +36,15 @@ export interface FledNews { fled: number }
 export interface StumpNews { stump: number; by: number; axe: AxeId; left: number }
 /** The trees whose stump is gone too, for someone who arrives. */
 export interface BareNews { bare: number[] }
-export type ChoppingNews = BlowNews | FellNews | WorkNews | FadesNews | FledNews | StumpNews | BareNews;
+export type ChoppingNews = BlowNews | ShakenNews | FellNews | WorkNews | FadesNews | FledNews | StumpNews | BareNews;
 
 /** Pages made for trying can ask for something rare with the next blows. */
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A tree that nobody strikes for this long is whole again. */
 const HELPED = 0.12, HEALS = 90_000;
+/** A Shockwave hits a tree like a quick blow, whose light took this long. */
+const WAVE_LONG = 570;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Nothing grows back onto people, this far from the trunk, or where they built. */
@@ -60,13 +67,22 @@ const tell = (adventure: Adventure, news: ChoppingNews, player?: Player) => adve
 const short = (work: number) => Math.min(1, Math.round(work * 1000) / 1000);
 
 function strike(adventure: Adventure, player: Player, it: Tree, late: number, long: number) {
-  const { wood, id } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { trees, people, down } = stateOf(adventure);
+  const { wood } = it, axe = bestAxe(adventure.bag(player)), { now } = adventure, { people } = stateOf(adventure);
   if (!axe || !cuts(axe, wood) || isDown(adventure, player) || far(player, it) > reachOf(it) + SLACK || !adventure.land.reaches(player, it) || isHeld(adventure.land, it)) return;
   const last = people.get(player.id), since = last ? now - last.from : Infinity;
-  const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe), grade = since < soonest(long, said) ? 'early' : said;
+  const off = Math.max(-1000, Math.min(1000, late)), said = gradeOf(off, long, wood, axe, wideOf(adventure, player)), timed = since < soonest(long, said) ? 'early' : said;
   if (since < soonest(long, 'early')) return;
-  const before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0, work = workOf(grade, long, before, wood, axe);
-  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, grade), now) : now });
+  // timed is what they did, and grade what it counts as with a Safety net.
+  const { blow: grade, saved, wave } = struck(adventure, player, timed), before = last && now - last.at < HELD.rests ? last.streak : 0, streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0;
+  people.set(player.id, { streak, at: now, from: last ? countsFrom(last.from, soonest(long, timed), now) : now });
+  cut(adventure, player, it, axe, grade, workOf(grade, long, before, wood, axe) * armsOf(adventure, player), { long, streak, ...(saved && { saved }) });
+  if (wave) shock(adventure, player, it);
+}
+/** One rarity up, for One better. */
+const above = (find: Rarity): Rarity => RARITIES[Math.min(RARITIES.length - 1, RARITIES.indexOf(find) + 1)]!;
+/** What a blow or a Shockwave does to a tree, with all that comes out of it. how: the rest that everyone hears of a blow, or null for a Shockwave. */
+function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: Grade, work: number, how: Pick<BlowNews, 'long' | 'streak' | 'saved'> | null) {
+  const { wood, id } = it, { now } = adventure, { trees, down } = stateOf(adventure);
   const tree = trees.get(id) ?? { work: 0, at: now, began: now, lasts: isRare(wood) ? lastsFor(needsFor(wood)) : Infinity, parts: new Map<string, Part>() }, key = adventure.key(player), part = tree.parts.get(key) ?? { blows: 0, perfects: 0, work: 0 };
   // Only a perfect blow holds a rare tree back.
   if (id < 0 && grade === 'perfect') tree.began = heldBack(tree.began, now);
@@ -74,26 +90,35 @@ function strike(adventure: Adventure, player: Player, it: Tree, late: number, lo
   trees.set(id, tree); tree.parts.set(key, part);
   part.blows++; part.work += work; if (grade === 'perfect') part.perfects++;
   tree.work += work; tree.at = now;
-  const find = wish.find ?? roll(oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, 1 + (fedOf(player).luck ?? 0)), adventure.random());
-  const item = find && findOf(wood, find, adventure.random());
+  const odds = oddsOf(work, grade, wood, axe, wornBy(adventure, player).boots === LUCKY, luckOf(adventure, player)), fell = wish.find ?? roll({ ...odds, epic: odds.epic * eyeOf(adventure, player, Number(grade === 'perfect')) }, adventure.random());
+  const find = fell && isBetter(adventure, player) ? above(fell) : fell, item = find && findOf(wood, find, adventure.random()), many = item ? manyOfFind(adventure, player) : 0;
   // The news comes first, so that screens know of a find before it is in the bag.
-  tell(adventure, { blow: id, by: player.id, axe, grade, long, streak, work: short(tree.work), find, item });
-  if (item) adventure.give(player, { [item]: 1 });
+  const brings = { by: player.id, work: short(tree.work), find, item, ...(many > 1 && { many }) };
+  tell(adventure, how ? { blow: id, axe, grade, ...how, ...brings } : { shaken: id, ...brings });
+  if (item) adventure.give(player, { [item]: many });
   if (tree.work < DONE) return;
   trees.delete(id);
   // Everyone who stands close shares a rare tree, whether they helped or not.
   const helped = [...adventure.players.values()].flatMap(who => {
     const did = tree.parts.get(adventure.key(who)), near = isRare(wood) && !isDown(adventure, who) && far(who, it) < RARE_SHARES;
     if (!near && !(did && (who === player || did.work >= HELPED))) return [];
-    const well = did !== undefined && did.blows > 0 && did.perfects / did.blows >= WELL, own = bestAxe(adventure.bag(who)), items: Items = { ...underMoon(adventure, who, givesOf(wood, well)) }, main = WOODS[wood].wood;
+    const well = did !== undefined && did.blows > 0 && did.perfects / did.blows >= WELL, own = bestAxe(adventure.bag(who)), main = WOODS[wood].wood, all = givesOf(wood, well);
+    // What a rare tree always hides stays whole, and only its wood goes by the level.
+    const { [main]: logs, ...others } = all, items: Items = underMoon(adventure, who, isRare(wood) ? { ...others, ...haulOf(adventure, who, { [main]: logs! }, 'work', wood) } : haulOf(adventure, who, all, 'work', wood));
     if (own && AXES[own].more) items[main] = (items[main] ?? 0) + AXES[own].more;
     return [{ who, well, items }];
   });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well, h.items] as [number, boolean, Items]) });
   const thing = id < 0 ? adventure.things.get(-id) : undefined;
   if (thing && isRare(wood)) { adventure.remove(thing); expect(adventure, wood, thing, now + WOODS[wood].back); } else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
-  for (const { who, items } of helped) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); }
+  for (const { who, well, items } of helped) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0)); }
 }
+WAVES.push((adventure, player, isIn) => {
+  const axe = bestAxe(adventure.bag(player)), { land } = adventure, { trees } = stateOf(adventure); if (!axe) return;
+  const rares = [...trees.keys()].flatMap(id => (id < 0 ? treeBy(land, id) ?? [] : []));
+  // It never begins a rare tree, which would fade then. It goes on with one.
+  for (const it of [...treesOf(land).values(), ...rares]) if (isIn(it) && cuts(axe, it.wood) && !isCut(land, it.id) && !isHeld(land, it)) cut(adventure, player, it, axe, 'perfect', workOf('perfect', WAVE_LONG, 0, it.wood, axe) * KNACK.wave.hits * armsOf(adventure, player), null);
+});
 
 /** Those that people were too slow for are somewhere else now. */
 function flee(adventure: Adventure) {
@@ -193,7 +218,7 @@ export const chopping: Feature = {
     for (const [id, tree] of state.trees) if (now - tree.at > HEALS) { state.trees.delete(id); tell(adventure, { work: [[id, 0]] }); }
   },
   ask(adventure, player, { tree: id, stump, off, long }) {
-    const { land } = adventure, cut = typeof stump === 'number' && land.felled.has(stump) ? treesOf(land).get(stump) : undefined, tree = typeof id === 'number' ? treeBy(land, id) : undefined;
-    if (tree && !isCut(land, tree.id) && typeof off === 'number' && Number.isFinite(off) && isPace(long)) strike(adventure, player, tree, off, long); else if (cut) clear(adventure, player, cut);
+    const { land } = adventure, left = typeof stump === 'number' && land.felled.has(stump) ? treesOf(land).get(stump) : undefined, tree = typeof id === 'number' ? treeBy(land, id) : undefined;
+    if (tree && !isCut(land, tree.id) && typeof off === 'number' && Number.isFinite(off) && isPace(long)) strike(adventure, player, tree, off, long); else if (left) clear(adventure, player, left);
   },
 };

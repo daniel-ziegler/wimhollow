@@ -20,16 +20,16 @@ export interface WoodInfo {
   many: string; /** The axe that it takes at least, from 1 to 5. */ level: number;
   /** What everyone who helped gets, and how much more of its wood whoever cut it well. */ gives: Items; wood: ItemId; well: number;
   /** How much work it is. */ tough: number; /** How much time it leaves for a good or perfect blow. */ eases: number;
-  /** How often something falls out of it. */ hides: number; /** How long it takes until it is back, in milliseconds. */ back: number;
+  /** How often something falls out of it. */ hides: number; /** A Treasure map shows it. */ prized?: true; /** How long it takes until it is back, in milliseconds. */ back: number;
 }
 export const WOODS: Readonly<Record<Wood, WoodInfo>> = {
   birch: { name: 'Tree', many: 'green trees', level: 1, gives: { birch_wood: 3, branch: 5 }, wood: 'birch_wood', well: 1, tough: 0.7, eases: 1.15, hides: 0.7, back: 10 * 60_000 },
   oak: { name: 'Purple tree', many: 'the purple trees', level: 2, gives: { oak_wood: 3, branch: 4 }, wood: 'oak_wood', well: 1, tough: 1.2, eases: 1, hides: 1, back: 15 * 60_000 },
-  redwood: { name: 'Birch', many: 'the white birches', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.7, eases: 0.85, hides: 1.5, back: 20 * 60_000 },
+  redwood: { name: 'Birch', many: 'the white birches', level: 3, gives: { redwood: 3, branch: 4 }, wood: 'redwood', well: 1, tough: 1.7, eases: 0.85, hides: 1.5, prized: true, back: 20 * 60_000 },
   // Nothing here is luck: always the wood for tools, and the two finds that strong patches take.
-  golden: { name: 'Golden Tree', many: 'the Golden Trees', level: 3, gives: { golden_wood: 3, golden_leaf: 1, blue_egg: 1 }, wood: 'golden_wood', well: 1, tough: 2, eases: 0.85, hides: 0, back: 30 * 60_000 },
-  moon: { name: 'Moon Tree', many: 'the Moon Trees', level: 4, gives: { moon_wood: 3, silver_acorn: 1, glow_mushroom: 1 }, wood: 'moon_wood', well: 1, tough: 2.3, eases: 0.85, hides: 0, back: 30 * 60_000 },
-  ember: { name: 'Ember Pine', many: 'the Ember Pines', level: 4, gives: { ember_wood: 3, glowing_heartwood: 1, ember_feather: 1 }, wood: 'ember_wood', well: 1, tough: 2.3, eases: 0.85, hides: 0, back: 30 * 60_000 },
+  golden: { name: 'Golden Tree', many: 'the Golden Trees', level: 3, gives: { golden_wood: 3, golden_leaf: 1, blue_egg: 1 }, wood: 'golden_wood', well: 1, tough: 2, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
+  moon: { name: 'Moon Tree', many: 'the Moon Trees', level: 4, gives: { moon_wood: 3, silver_acorn: 1, glow_mushroom: 1 }, wood: 'moon_wood', well: 1, tough: 2.3, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
+  ember: { name: 'Ember Pine', many: 'the Ember Pines', level: 4, gives: { ember_wood: 3, glowing_heartwood: 1, ember_feather: 1 }, wood: 'ember_wood', well: 1, tough: 2.3, eases: 0.85, hides: 0, prized: true, back: 30 * 60_000 },
 };
 export const WOOD_IDS = Object.keys(WOODS) as Wood[];
 
@@ -110,15 +110,16 @@ export function newPace(last: number, random: () => number): number {
   let long: number; do long = mix(shortest, longest, random()); while (Math.abs(long - last) < PACE.apart);
   return long;
 }
-/** gold and right: how far beside the middle is still perfect, and good, in milliseconds, and never more than a share of the way from one time through the trunk to the next. */
+/** wider: how many times as wide the perfect part is for whoever strikes. It never goes past the good one.
+ * gold and right: how far beside the middle is still perfect, and good, in milliseconds, and never more than a share of the way from one time through the trunk to the next. */
 const TIME = { gold: 80, right: 180, goldShare: 0.2, rightShare: 0.36 } as const;
-export function windowsOf(long: number, wood: Wood, axe: AxeId) { const wide = WOODS[wood].eases * AXES[axe].steady; return { gold: Math.min(TIME.gold * wide, long * TIME.goldShare), right: Math.min(TIME.right * wide, long * TIME.rightShare) }; }
+export function windowsOf(long: number, wood: Wood, axe: AxeId, wider = 1) { const wide = WOODS[wood].eases * AXES[axe].steady, right = Math.min(TIME.right * wide, long * TIME.rightShare); return { gold: Math.min(right, Math.min(TIME.gold * wide, long * TIME.goldShare) * wider), right }; }
 
 // ---- a blow ----
 export type Grade = 'perfect' | 'good' | 'early' | 'late';
 export const isGood = (grade: Grade) => grade === 'perfect' || grade === 'good';
 /** off: how many milliseconds after the middle people struck, or less than 0 before it. */
-export function gradeOf(off: number, long: number, wood: Wood, axe: AxeId): Grade { const { gold, right } = windowsOf(long, wood, axe), far = Math.abs(off); return far <= gold ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
+export function gradeOf(off: number, long: number, wood: Wood, axe: AxeId, wider = 1): Grade { const { gold, right } = windowsOf(long, wood, axe, wider), far = Math.abs(off); return far <= gold ? 'perfect' : far <= right ? 'good' : off < 0 ? 'early' : 'late'; }
 /** Milliseconds. hit and miss: how long the light stands still where you struck. rests: after this long without a blow, a row of perfect ones is over. late: how much sooner than that a blow may reach the server. */
 export const HELD = { hit: 380, miss: 520, rests: 8000, late: 150 } as const;
 /** How soon after the last blow the next one of a grade can come: the light has to come back first, and it is closest after a blow that was off. */
