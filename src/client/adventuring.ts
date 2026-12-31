@@ -18,7 +18,7 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
-import { actor, others, ownerOf } from './others';
+import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -175,7 +175,7 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    others.you = this.game.you;
+    others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
     for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
     actor(null);
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
