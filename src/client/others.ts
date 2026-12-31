@@ -43,13 +43,14 @@ export function carry<A extends unknown[], R>(run: (...a: A) => R): (...a: A) =>
   return (...a) => { const was = quiet; quiet = true; try { return run(...a); } finally { quiet = was; } };
 }
 
+// The new name must not be one that the shaders know already, such as `all`: then nothing is drawn.
 /** How a paint gets fainter: by its last channel, or all four for one that is laid over with its light already in it. */
 type Fades = 'clear' | 'whole';
 function fader(how: Fades, much: IUniform<number>) {
   return (shader: WebGLProgramParametersWithUniforms) => {
     const { fragmentShader: code } = shader, out = /out\s+(?:highp\s+|mediump\s+)?vec4\s+(\w+)\s*;/.exec(code)?.[1] ?? 'gl_FragColor';
     shader.uniforms.uShare = much;
-    shader.fragmentShader = `${code.replace(/void\s+main\s*\(\s*(?:void)?\s*\)/, 'uniform float uShare;\nvoid all()')}\nvoid main() { all(); ${out}${how === 'clear' ? '.a' : ''} *= uShare; }`;
+    shader.fragmentShader = `${code.replace(/void\s+main\s*\(\s*(?:void)?\s*\)/, 'uniform float uShare;\nvoid ofItAll()')}\nvoid main() { ofItAll(); ${out}${how === 'clear' ? '.a' : ''} *= uShare; }`;
   };
 }
 /** Four functions and never more, because three.js makes a shader anew for every other one. */

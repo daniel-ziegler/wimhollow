@@ -36,7 +36,7 @@ async function open(link, before = did(CAMPS_DONE)) {
     if (!bar.trying) wrong.push('the bar only offers it, and nothing is set up');
     if (bar.bag && !FRESH.find(f => f.id === id)?.sews) wrong.push('the bag lies over the fight');
     if (bar.menu) wrong.push('the menu is open, so the world stands still');
-    return [...wrong, ...errors.splice(0)];
+    return [...wrong, ...errors.splice(0), ...it.unpainted.splice(0)];
   };
   const press = text => it.page.evaluate(t => { const b = [...document.querySelectorAll('#newer .bar button, .feel-side button')].find(b => b.textContent.trim() === t); if (!b || b.disabled) return false; b.click(); return true; }, text);
   const first = () => it.page.evaluate(() => window.feelWatch.entry());
@@ -95,7 +95,7 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
 if (parts.includes('rest')) {
   const all = FRESH_REST.filter(f => ALL || !f.old), rest = all.filter(f => !only || only.includes(f.id)), open = async (address, id, before = null) => {
     const it = await film(`${base}${address}`, { warm: 5, size: { width: 1280, height: 800 }, before }), wrong = [], f = FRESH_REST.find(f => f.id === id);
-    it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(1500);
+    it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(1500); wrong.push(...it.unpainted);
     const is = await it.page.evaluate(() => ({ title: document.querySelector('#newer .bar .title')?.textContent ?? '', trying: [...document.querySelectorAll('#newer .bar button')].some(b => b.textContent === 'Not yet'), craft: document.body.classList.contains('trying-feel'), menu: !!document.querySelector('#menu:not([hidden])'), address: location.search }));
     if (is.title !== f.name) wrong.push(`the bar says “${is.title}”, not “${f.name}”`);
     if (!is.trying) wrong.push('the bar only offers it');
