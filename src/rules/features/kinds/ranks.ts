@@ -46,11 +46,11 @@ interface Tier { name: string; power: Partial<Power> }
 /** The steps, from the lowest on. The drops, the honey and more ask for these names. A new one goes in anywhere, and everything after it moves up. */
 export const TIERS = {
   grunt: { name: 'Grunt', power: {} },
-  scrapper: { name: 'Scrapper', power: { health: 1.4, damage: 1.1, speed: 1.03, rest: 0.95, pushed: 0.95, chase: 1.05, size: 1.05, reach: 1.02, haste: 1.02, worth: 1.5, finds: 1, lucky: 0.02 } },
-  veteran: { name: 'Veteran', power: { health: 2.1, damage: 1.22, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, reach: 1.05, haste: 1.05, worth: 2.5, finds: 1, lucky: 0.05 } },
-  elite: { name: 'Elite', power: { health: 4, damage: 1.42, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.2, reach: 1.08, haste: 1.08, worth: 6, together: 1, leads: 0.15, flanks: 0.6, finds: 2, lucky: 0.15 } },
-  master: { name: 'Master', power: { health: 6.8, damage: 1.57, speed: 1.13, rest: 0.67, pushed: 0.65, dazed: 0.77, chase: 1.32, size: 1.29, reach: 1.09, haste: 1.09, worth: 10, together: 1, leads: 0.22, flanks: 0.7, finds: 3, lucky: 0.25 } },
-  champion: { name: 'Champion', power: { health: 10.5, damage: 1.7, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.56, reach: 1.1, haste: 1.1, worth: 16, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 4, lucky: 0.4 } },
+  scrapper: { name: 'Scrapper', power: { health: 1.4, damage: 1.1, speed: 1.03, rest: 0.95, pushed: 0.95, chase: 1.05, size: 1.05, reach: 1.02, haste: 1.02, worth: 1.5, lucky: 0.02 } },
+  veteran: { name: 'Veteran', power: { health: 2.1, damage: 1.22, speed: 1.05, rest: 0.9, pushed: 0.9, chase: 1.1, size: 1.1, reach: 1.05, haste: 1.05, worth: 2.5, lucky: 0.05 } },
+  elite: { name: 'Elite', power: { health: 4, damage: 1.42, speed: 1.1, rest: 0.75, pushed: 0.75, dazed: 0.85, chase: 1.25, size: 1.2, reach: 1.08, haste: 1.08, worth: 6, together: 1, leads: 0.15, flanks: 0.6, finds: 1, lucky: 0.15 } },
+  master: { name: 'Master', power: { health: 6.8, damage: 1.57, speed: 1.13, rest: 0.67, pushed: 0.65, dazed: 0.77, chase: 1.32, size: 1.29, reach: 1.09, haste: 1.09, worth: 10, together: 1, leads: 0.22, flanks: 0.7, finds: 1, lucky: 0.25 } },
+  champion: { name: 'Champion', power: { health: 10.5, damage: 1.7, speed: 1.15, rest: 0.6, pushed: 0.55, dazed: 0.7, chase: 1.4, size: 1.56, reach: 1.1, haste: 1.1, worth: 16, together: 1, leads: 0.28, flanks: 0.8, stubborn: 1, finds: 2, lucky: 0.4 } },
 } as const satisfies Record<string, Tier>;
 export type TierId = keyof typeof TIERS;
 export const TIER_IDS = Object.keys(TIERS) as TierId[];

@@ -176,9 +176,9 @@ export class Tip {
       if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
     // Where even that isn't enough room, the wheel scrolls it while Ctrl is held.
-    addEventListener('wheel', e => { if (this.on && explains() && !e.ctrlKey && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
+    addEventListener('wheel', e => { if (this.on && explains() && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
     onWhole(() => { if (this.on) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.fill(); } });
-    onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
+    onExplain(() => { if (this.stays && !explains()) { this.stays = false; this.settle(); return; } if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
     addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
     document.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !this.pin) this.show(null); }); // A finger leaves after each tap.
@@ -236,11 +236,14 @@ export class Tip {
   }
   /** The mouse didn't go to a word, or is done with it: on to whatever it is over now. */
   private settle() {
-    clearTimeout(this.reaching); this.reaching = 0; this.word = null;
-    this.over(document.elementFromPoint(this.mouse.x, this.mouse.y));
+    clearTimeout(this.reaching); this.reaching = 0;
+    const inside = this.word !== null; this.word = null;
+    this.over(document.elementFromPoint(this.mouse.x, this.mouse.y), false, inside);
   }
-  /** mouse: it only just got there, so it may be on its way to a word. */
-  private over(target: EventTarget | null, mouse = false) {
+  /** It would have gone, but Control is held. */
+  private stays = false;
+  /** mouse: it only just got there, so it may be on its way to a word. inside: it was on one until now. */
+  private over(target: EventTarget | null, mouse = false, inside = false) {
     if (this.pin) {
       // A word stays explained until the mouse is on another one, or off the card.
       const inside = target instanceof Node && this.card.contains(target), id = inside ? wordAt(target) ?? this.word : null;
@@ -259,6 +262,9 @@ export class Tip {
     }
     if (mouse && performance.now() < calm.until && Math.hypot(this.mouse.x - calm.x, this.mouse.y - calm.y) < 30) { this.show(null); return; }
     const at = target instanceof Element && this.within.contains(target) ? target.closest<HTMLElement>('[data-tip]') : null, on = at && this.quiet(at) ? null : at;
+    // While Control is held the tooltip stays until the mouse is on something else that has one. That way it gets to the words of one that stands further away.
+    if (!on && !at && this.on?.isConnected && explains() && !hands.touch) { if (!this.stays || inside) { this.stays = true; this.fill(); } return; }
+    this.stays = false;
     // The mouse on its way over the world doesn't end a short look.
     if (on ? on !== this.on || this.card.classList.contains('fades') : !this.timer) this.show(on);
     // Pointing at what only showed for a moment keeps it, with its button.
@@ -407,7 +413,7 @@ export class Tip {
     const { text, short, line } = this.textOf(item!);
     this.words = item!.startsWith('word-') ? [] : wordsIn(text);
     this.card.classList.toggle('pinned', this.pin !== null);
-    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);
+    this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord, !line);
     if (short) this.card.querySelector('p.words')?.remove();
     this.card.classList.toggle('brief', short);
     // In the bag and on the patchwork it has a color of its own, and begins with the picture of what it is about.

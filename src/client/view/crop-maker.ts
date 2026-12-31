@@ -7,8 +7,9 @@ import type { Garden } from '../../rules/features/puzzle-board';
 import type { OldGarden } from './features/old-garden';
 import type { Made, Packed, Wanted } from './crop-worker';
 import type { Shape } from './gem-plant';
+import { rooted } from './heap';
 
-const made = new Map<string, Shape>(), asked = new Set<string>(), keyOf = (wanted: Wanted) => ('hideaway' in wanted ? wanted.hideaway : 'garden' in wanted ? `garden ${wanted.garden.id}` : `${wanted.crop}/${wanted.stage}`);
+const made = new Map<string, Shape>(), asked = new Set<string>(), keyOf = (wanted: Wanted) => ('hideaway' in wanted ? wanted.hideaway : 'garden' in wanted ? `garden ${wanted.garden.id}` : `${wanted.crop}/${wanted.stage}${wanted.wild ? '/wild' : ''}`);
 /** Who waits for the shapes of an old puzzle. */
 const waiting = new Map<string, (made: OldGarden | null) => void>();
 /** Undefined until something is asked for, and null where there can't be one, as on the page of `npm run try`. */
@@ -37,8 +38,8 @@ function begin(): Worker | null {
   } catch { return null; }
 }
 /** Has it made ahead, if it isn't yet. */
-export function wantCrop(crop: CropId, stage: number) {
-  if (CROP_STAGES[crop][stage]) want({ crop, stage });
+export function wantCrop(crop: CropId, stage: number, wild = false) {
+  if (CROP_STAGES[crop][stage]) want({ crop, stage, wild });
 }
 function want(wanted: Wanted) {
   const key = keyOf(wanted);
@@ -59,10 +60,10 @@ export function wantHideaway(word: string): boolean | null {
 }
 export const hideawayShape = (word: string) => made.get(word)?.solid ?? hideaway(word);
 /** Its shape, or null while the worker still makes it. now: make it right here if it isn't there, for what has to be in the very next picture. */
-export function cropShape(crop: CropId, stage: number, now: boolean): Shape | null {
-  const key = keyOf({ crop, stage });
-  if (!now && !made.has(key)) { wantCrop(crop, stage); if (worker) return null; }
+export function cropShape(crop: CropId, stage: number, now: boolean, wild = false): Shape | null {
+  const key = keyOf({ crop, stage, wild });
+  if (!now && !made.has(key)) { wantCrop(crop, stage, wild); if (worker) return null; }
   let shape = made.get(key);
-  if (!shape) made.set(key, shape = CROP_STAGES[crop][stage]!());
+  if (!shape) made.set(key, shape = wild ? rooted(CROP_STAGES[crop][stage]!) : CROP_STAGES[crop][stage]!());
   return shape;
 }

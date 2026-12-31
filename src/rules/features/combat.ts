@@ -148,13 +148,19 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. The numbers are for each bolt. */
   emberwood_crossbow: { reach: 8.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 330, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1350, contact: 320, damage: 36, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
-  ], special: { time: 460, contact: 90, damage: 12, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 330, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1350, contact: 320, damage: 30, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
+  ], special: { time: 460, contact: 90, damage: 10, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+  /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
+  emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 1050, contact: 600, damage: 70, stagger: 30, push: 4, pull: 0, charges: true },
+  ], special: { time: 800, contact: 360, damage: 25, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
@@ -189,9 +195,9 @@ export const WEAPONS = {
   nightglass_daggers: { ...DAGGER_ROUNDS[2] },
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.2, most: 6, hearts: 0, from: 3.8, moves: [
-    { time: 600, contact: 280, damage: 10, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
-    { time: 620, contact: 270, damage: 10, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
-    { time: 860, contact: 385, damage: 15, stagger: 27, push: 7, pull: 0.95, reach: 1.6, arc: 1, charges: true },
+    { time: 600, contact: 280, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
+    { time: 620, contact: 270, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },
+    { time: 860, contact: 385, damage: 17, stagger: 27, push: 7, pull: 0.95, reach: 1.6, arc: 1, charges: true },
   ], special: { time: 520, contact: 250, damage: 12, stagger: 14, push: 2, pull: 0, reach: 4.2, line: 0.45, charges: true, throws: true } },
   /** Two quick slashes, a breath, two more, and then three whole turns with the shield held out, which carry you forward and hit all around. They follow each other by themselves, and stop in front of whoever is in the way. How it and the Acorn Shield fly with the right click is THROWS in shield.ts, and the next strike waits until they are caught. */
   silver_shield: { reach: 1.35, arc: 1.65, most: 8, hearts: 0, from: 4, pause: 670, moves: [
@@ -203,12 +209,15 @@ export const WEAPONS = {
     { time: 210, contact: 105, damage: 8, stagger: 7, push: 0.4, pull: 0.9, reach: 1.5, arc: Math.PI, charges: true, leads: true },
     { time: 640, contact: 105, damage: 12, stagger: 14, push: 3, pull: 0.9, reach: 1.6, arc: Math.PI, charges: true },
   ], special: { time: 640, contact: 350, damage: 16, stagger: 20, push: 0, pull: 0, reach: 7.5, line: 0.95, charges: true, throws: true } },
-  /** Two heavy shoves with all of its face, and then it comes down on the ground with everything that it has stored (nightglass-shield.ts). It begins heavily, like the Acorn Shield, and stays heavy. */
-  nightglass_shield: { reach: 1.4, arc: 1.2, most: 8, hearts: 0, from: 4, moves: [
-    { time: 600, contact: 280, damage: 13, stagger: 26, push: 1.5, pull: 0.5, reach: 1.5, arc: 1, charges: true },
-    { time: 620, contact: 270, damage: 13, stagger: 26, push: 1.5, pull: 0.5, reach: 1.5, arc: 1, charges: true },
-    { time: 860, contact: 400, damage: 14, stagger: 20, push: 0, pull: 0.4, reach: 1.7, arc: Math.PI, charges: true },
-  ], special: { time: 900, contact: 478, damage: 16, stagger: 20, push: 0, pull: 0, reach: 2.6, arc: Math.PI, charges: true } },
+  /** A slash up across, one back down across it, a quick bash through the middle of that cross, and then the whole body turns once with the shield held out, which lets out everything that it has stored (nightglass-shield.ts). The right click sends its ghost ahead, and `then` is the dash to it. */
+  nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
+    { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
+    { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
+    { time: 480, contact: 220, damage: 10, stagger: 18, push: 1, pull: 0.55, reach: 1.7, arc: 1, charges: true },
+    { time: 900, contact: 430, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
+  ], special: { time: 380, contact: 170, damage: 5, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
+    { time: 420, contact: 90, damage: 5, stagger: 10, push: 1.5, pull: 0, reach: 1.3, line: 0.9, behind: 0.6, steps: true, charges: true },
+  ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 1.95, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
     { time: 320, contact: 185, damage: 8, stagger: 7, push: 1.4, pull: 0.25, charges: true },
@@ -219,7 +228,7 @@ export const WEAPONS = {
   ], special: { time: 520, contact: 95, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', emberwood_crossbow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', emberwood_crossbow: 'willow_bow', emberwood_greatbow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;

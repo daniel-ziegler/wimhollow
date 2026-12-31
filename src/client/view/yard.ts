@@ -94,8 +94,8 @@ const flame = (wide: number, tall: number, at: Three, tones: Tones) => bare(put(
 /** How far it is turned, so that its open front faces whoever looks at the game. */
 const FRONT = 0.73;
 
-/** The lantern: two flat stones, four short branches around a flame, and slices of a trunk with a sprout as its roof. */
-export function logLantern(): { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
+/** The lantern: two flat stones, four short branches around a flame, and slices of a trunk with a sprout as its roof. Where it stands in the world its flame moves (view/world-fires.ts), so it has none of its own there. */
+export function logLantern(burns = true): { solid: THREE.BufferGeometry; glow: THREE.BufferGeometry } {
   const post = (x: number, z: number) => soft(tube([[x, 0.28, z], [x * 1.04 + 0.008, 0.565, z], [x, 0.85, z]], t => 0.036 - 0.004 * t, 6, 7), TONES.bark);
   const leaf = (long: number, at: Three, lean: number) => soft(put(petal({ long, wide: long * 0.56, thick: 0.015, bend: -0.5, cup: 0.18, tip: 1.7, sides: 8 }), at, [0.4, 0.2, lean]), TONES.leaf, veined);
   const base = [stone([0, 0.09, 0], [0.6, 0.22, 0.55], 12, false, 0.68), stone([0.01, 0.25, 0], [0.49, 0.15, 0.45], 3, false, 0.6)];
@@ -104,6 +104,6 @@ export function logLantern(): { solid: THREE.BufferGeometry; glow: THREE.BufferG
   return {
     solid: calm(front([...base, post(-0.19, 0.12), post(0.19, 0.12), post(-0.17, -0.15), post(0.17, -0.15), slice([0, 0.88, 0], 0.3, 0.12, 2, [0.05, 0, 0.03], true), slice([0.02, 0.99, -0.03], 0.18, 0.12, 5, [0.02, 0, -0.05]),
       soft(tube([[0.03, 1.03, -0.05], [0.04, 1.12, -0.05], [0.09, 1.19, -0.05]], t => 0.017 - 0.007 * t, 5, 6), TONES.bark), leaf(0.15, [0.08, 1.17, -0.05], -0.8), leaf(0.13, [0.07, 1.16, -0.05], 0.6)])),
-    glow: front([heart, flame(0.106, 0.36, [0, 0.33, 0.11], FLAME[0]!), flame(0.056, 0.19, [0, 0.34, 0.17], FLAME[1]!)]),
+    glow: front([heart, ...(burns ? [flame(0.106, 0.36, [0, 0.33, 0.11], FLAME[0]!), flame(0.056, 0.19, [0, 0.34, 0.17], FLAME[1]!)] : [])]),
   };
 }

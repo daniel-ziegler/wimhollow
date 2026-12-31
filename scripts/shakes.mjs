@@ -7,7 +7,7 @@ import { film } from './film.mjs';
 
 const given = process.argv.slice(2), has = name => { const at = given.indexOf(`--${name}`); return at >= 0 && !!given.splice(at, 1); }, take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const url = take('url'), out = take('out', '/tmp/shakes'), most = Number(take('lines', 6)), strict = has('strict'), again = has('again');
-const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow'];
+const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow', 'emberwood_greatbow'];
 const weapons = take('weapons', ALL.join(',')).split(','), acts = take('acts')?.split(','), more = take('with', '');
 if (given.length) { console.log('npm run shakes -- [--weapons moonsliver,willow_bow] [--acts "swings,walking"] [--with over=new] [--lines 6] [--strict] [--again] [--url address] [--out folder]'); process.exit(2); }
 mkdirSync(out, { recursive: true });

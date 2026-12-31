@@ -36,6 +36,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   bellringer: dashes('M4 38C5 20 12 9 21 8') + put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-13-7H13V7H-13Z', STEEL) + shape('M-13-7H-8V7H-13ZM8-7H13V7H8Z', GOLD, 2.6), 30, 25, 24, 0.95) + dashes('M15 43H42M9 34 13 37M44 34 41 37'),
   // Three arrows side by side, three times.
   willow_bow: [-26, 0, 26].map(a => put(arrow(), 24 + a * 0.52, 25 + Math.abs(a) * 0.12, a, 0.86)).join('') + dashes('M10 44H16M21 44H27M32 44H38'),
+  // One long arrow through a row, and what stood beside it comes in.
+  emberwood_greatbow: put(arrow(), 24, 24, 45, 1.25) + dashes('M7 20C9 26 13 29 18 29M28 41C28 36 27 33 25 30M18 29 13 24M18 29 11 31M25 30 21 35M25 30 31 33'),
   // Three bolts one way, and a hop the other way.
   emberwood_crossbow: put(arrow(NIGHT.pale), 33, 12, 62, 0.7) + put(arrow(NIGHT.pale), 35, 24, 90, 0.7) + put(arrow(NIGHT.pale), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32', NIGHT.dash),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
@@ -49,8 +51,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   // A shield that flies off, and the big one, inside its light, with the way back.
   acorn_shield: put(shield(WOOD), 14, 8, 24, 0.68) + dashes('M3 30H13M2 39H16M6 21H11'),
   silver_shield: `<circle cx="29" cy="20" r="18" fill="#c9f7ff" opacity=".85" stroke="#4fb0ae" stroke-width="2.4"/>` + put(shield(STEEL), 14, 4.5, 0, 0.64) + dashes('M34 42C24 46 13 43 7 34') + shape('M3 40 5 28 15 34Z', INK, 1),
-  // It comes down out of a jump, with its face on the ground, and light flies up on both sides.
-  nightglass_shield: dashes('M4 34C6 18 13 9 22 8') + put(shield(NIGHT.main), 15, 13, 0, 0.62) + shape('M8 44 3 33 13 39ZM40 44 45 33 35 39Z', NIGHT.edge, 2.4),
+  // Its ghost flies ahead, and the line shows the way to it.
+  nightglass_shield: put(shield(NIGHT.main), 25, 5, 28, 0.72) + dashes('M3 44 19 30M3 33 13 24M14 46 24 37'),
   storm_staff: shape('M29 3 9 27H21L17 45 39 19H26Z', GOLD, 3.4),
 };
 export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;

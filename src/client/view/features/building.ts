@@ -74,7 +74,7 @@ const shapes = {
     draw: look => { const post = postAt(look); return { solid: post ? put(pillar(), [post[0], 0, post[1]]) : stoneWall(Number(look[0]), Number(look[1]) as Form) }; },
   },
   stone_gate: { look: s => (s.open ? 'open' : 'shut'), draw: look => ({ solid: yardGate(look === 'open') }) },
-  lantern: { draw: logLantern },
+  lantern: { draw: () => logLantern(false) },
 } satisfies FeatureView['shapes'];
 
 // ---- the wand ----

@@ -278,10 +278,10 @@ export function feelPage(app: App) {
   const around = (f: Fresh | null, arrives = false) => {
     const when = f?.when ?? (arrives && query.get('when') === 'rain' ? 'rain' : undefined);
     if (when === 'night') keepTime(middleOf('night')); else if (when === 'rain') jumpTo(nextDay(moment(), true, middleOf('day'))); else if (set.when) startTime(middleOf('day'));
-    if (f?.props || set.props) app.ask('testing', { props: f?.props === true });
+    if (f?.props || set.props) app.ask('testing', { props: f?.props ?? false });
     // The page itself begins there. “Next” takes you along.
     if (!arrives && (f?.at || set.at)) { const [x, z] = (f?.at ?? '32,32').split(',').map(Number); app.ask('testing', { go: { x: x!, z: z! } }); }
-    set.at = f?.at !== undefined; set.when = when !== undefined; set.props = f?.props === true;
+    set.at = f?.at !== undefined; set.when = when !== undefined; set.props = !!f?.props;
   }, set = { at: false, when: false, props: false };
   /** Back to how the game is now, with every choice between now and before. They were made for another entry, and would hide what the next one is about. Sliders stay as they were moved. */
   const asNow = () => {
@@ -546,8 +546,8 @@ export function feelPage(app: App) {
   section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
   section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !about?.large); lastFrom.hidden = lastStarts.hidden = about?.large !== 'last'; });
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
-  const shifts = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { SHIFT.from = stage; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.from === stage && crowd.boss === 'knightshift'))).part;
-  section({ id: 'shift-starts', name: 'The Knightshift', side: 'left', after: 'todo', element: inside(shifts) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
+  const shifts = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { SHIFT.from = stage; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.from === stage && crowd.boss === 'knightshift'))).part, arms = row('His weapon', ...([null, 'sword', 'spear', 'bow', 'hammer', 'shield'] as const).map(weapon => pressed(button(weapon ? `Only the ${weapon}` : 'All, at random', () => { SHIFT.weapon = weapon; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.weapon === weapon && crowd.boss === 'knightshift'))).part;
+  section({ id: 'shift-starts', name: 'The Knightshift', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
   const nights = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { NIGHTFALL.from = stage; meet({ ...crowdOf('snufferer')! }); remember(); }), () => NIGHTFALL.from === stage && crowd.boss === 'snufferer'))).part;
   section({ id: 'night-starts', name: 'The Snufferer', side: 'left', after: 'todo', element: inside(nights) }); marks.push(() => hideSection('night-starts', about?.id !== 'snufferer'));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
