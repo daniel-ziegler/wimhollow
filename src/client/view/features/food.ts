@@ -8,23 +8,39 @@ import { fightOf } from '../../fight';
 import { shareOf } from '../../others';
 import type { Game } from '../../game';
 import { buffsOf, LED } from '../../fed';
+import { PIECES, type Piece } from '../../makings/matter';
 import { HarvestMoon } from '../harvest-moon';
 import { aboveYou } from '../mountain/ground';
 import { BUFFS, GLOWS } from '../../../rules/food';
 import { Guide, Shimmer } from '../food-lights';
+import { shapeOfItem } from '../items';
 import { LAMPLIGHT, type Lamp } from '../sky';
+import { Bits } from './bits';
 import type { FeatureView, Scene } from './scene';
 
 /** In milliseconds: the hand on its way up or down, and one bite. */
 const RAISES = 260, BITE = 420;
+/** Where in each bite the crumbs fall, as a share of it, and where the mouth is: ahead of the feet and up, in tiles. */
+const CRUMBS = { at: 0.25, many: 5, ahead: 0.24, high: 0.8 };
+const CRUMB = { ...PIECES.chip, size: [0.024, 0.04], shape: [1, 0.8, 1.2], up: [0.7, 1.5] } satisfies Piece;
+const crumbs = new Map<FoodId, readonly number[]>();
+/** A few colors of the food itself, from all over it. */
+function crumbsOf(food: FoodId): readonly number[] {
+  let found = crumbs.get(food);
+  if (!found) {
+    const { solid, glow } = shapeOfItem(food), colors = (solid ?? glow)?.getAttribute('color'), one = new THREE.Color();
+    crumbs.set(food, found = colors ? Array.from({ length: 8 }, (_, i) => one.fromBufferAttribute(colors, Math.floor((i + 0.5) / 8 * colors.count)).getHex()) : [0xf0d2a0]);
+  }
+  return found;
+}
 /** Of the harvest moon: how much of it shows in a fight, and how far it lights up the ground at night, in tiles. */
 const MOON = { fight: 0.35, wide: 3.4 };
 
 function live(game: Game): Scene {
-  const eating = new Map<number, { food: FoodId; at: number }>(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
+  const eating = new Map<number, { food: FoodId; at: number; bitten: number }>(), bits = new Bits(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
   const shimmer = new Shimmer(), guide = new Guide(() => LED.add(game));
   const moons = new Map<number, HarvestMoon>(), dropMoon = (id: number) => { const moon = moons.get(id); if (moon) { group.remove(moon.mesh); moon.dispose(); moons.delete(id); } }; let calm = 1;
-  group.add(...shimmer.meshes, guide.mesh);
+  group.add(...shimmer.meshes, guide.mesh, bits.mesh);
   /** It is for gathering, so in a fight only a little of it is left. */
   function moonsUp(now: number, passed: number) {
     calm += ((fight.inCombat ? MOON.fight : 1) - calm) * (1 - Math.exp(-passed / 300));
@@ -42,7 +58,7 @@ function live(game: Game): Scene {
     news(news) {
       const { who, now: food, bites, stops, saved } = news as FoodNews, life = elementsOf(game).life;
       if (saved) life.push(fx => fx.lift('life', () => { const p = game.people.get(who)?.shown ?? { x: 0, z: 0 }; return { x: p.x, z: p.z }; }, 14, 1400));
-      if (bites) eating.set(who, { food: bites, at: performance.now() });
+      if (bites) eating.set(who, { food: bites, at: performance.now(), bitten: 0 });
       // The hand goes down again.
       if (stops || food) { const on = eating.get(who); if (on && performance.now() - on.at < RAISES) { eating.delete(who); const person = game.people.get(who); if (person) person.shows = null; } else if (on) on.at = Math.min(on.at, performance.now() - EATS.takes + RAISES); }
       if (!food) return;
@@ -55,13 +71,20 @@ function live(game: Game): Scene {
       for (const { id, shown } of game.people.values()) { const { glows = 0 } = buffsOf(game, id); if (glows) lamps.push({ x: shown.x, y: 0.7, z: shown.z, wide: glows * GLOWS * (1 + 0.03 * Math.sin(now / 420)), color: LAMPLIGHT.mint }); }
       shimmer.frame(game, now); guide.frame(game, now, Math.min(elapsed, 100), lamps);
       moonsUp(now, Math.min(100, elapsed));
-      for (const [who, { food, at }] of eating) {
+      bits.frame(Math.min(elapsed, 100) / 1000);
+      for (const [who, on] of eating) {
+        const { food, at } = on;
         const person = game.people.get(who), ms = now - at;
         if (!person || ms > EATS.takes) { eating.delete(who); if (person) person.shows = null; continue; }
         person.shows = food;
         if (fight.busy(who, now)) continue;
         const k = clamp(Math.min(ms, EATS.takes - ms) / RAISES), was = person.pose, bite = Math.max(0, Math.sin(ms / BITE * Math.PI * 2)) * k;
-        person.pose = { ...was, lean: (was?.lean ?? 0) + 0.06 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.32 * k - 0.07 * bite, out: 0 }] };
+        person.pose = { ...was, lean: (was?.lean ?? 0) + 0.05 * bite, bend: (was?.bend ?? 0) + 0.16 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.1 * k + 0.1 * bite, out: 0 }] };
+        const nth = Math.floor(ms / BITE - CRUMBS.at) + 1;
+        if (nth <= on.bitten || k < 1) continue;
+        on.bitten = nth;
+        const { x, z, facing } = person.shown;
+        bits.fling(CRUMB, CRUMBS.many, x + Math.sin(facing) * CRUMBS.ahead, z + Math.cos(facing) * CRUMBS.ahead, facing, 1.2, 0.8, crumbsOf(food), aboveYou(x, z) + CRUMBS.high);
       }
     },
   };

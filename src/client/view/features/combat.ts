@@ -251,10 +251,10 @@ class Foe {
     const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true; this.aloft = 0;
     if (flung?.around) {
-      // On the hook it hangs a little above the ground and leans away from whoever swings it.
+      // On the hook it goes up with the blade, leans away from whoever swings it, and is slammed down at the end.
       const q = clamp((now - flung.at) / flung.ms), by = this.game.people.get(flung.around.by)?.shown;
       if (q < 1) {
-        this.aloft = 0.42 * Math.sin(Math.PI * Math.min(1, q * 1.15)); matrix.makeTranslation(imp.x, this.aloft, imp.z);
+        this.aloft = 1.05 * smooth(clamp((q - 0.12) / 0.56)) * (1 - clamp((q - 0.76) / 0.24) ** 2); matrix.makeTranslation(imp.x, this.aloft, imp.z);
         if (by) tip(matrix, Math.atan2(imp.x - by.x, imp.z - by.z), 0.7 * Math.sin(Math.PI * q));
         matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z)); return;
       }
@@ -409,6 +409,8 @@ export interface Cut {
   rings?: true;
   /** How much more its trail, the shake and what it throws up are than usual. */
   oomph?: number;
+  /** Goes deep into whoever it hits: a larger mark, a harder kick of the picture, and dust off their feet, away from the blade. */
+  digs?: true;
 }
 /** The smash turns arm and blade around the shoulder in one flat circle, tipped sideways by `tip` so that it passes the head. The edge leads all the way. Angles go from ahead over the top to behind, in radians. */
 const SMASH = { back: 2.7, down: -0.36, tip: 0.55, far: [1.5, 1.35] } as const;
@@ -582,13 +584,28 @@ const STRUMMED: Cut['blade'] = [flat(0, 1.2, 1), flat(0.3, 1.2, 1.2), flat(0.3, 
 /** Those of the Nightglass Daggers. */
 const DAGGER_CUTS: readonly Cut[] = DANCE.cuts.map(([from, to], i): Cut => {
   const { rests, holds, oomph, trails } = DANCE, side = i % 2 ? 1 : -1;
-  return { flows: true, body: ACTED, blade: trails[i] ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
+  return { flows: true, body: ACTED, blade: trails[i] ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }), ...(DANCE.digs.includes(i) && { digs: true as const }) };
 });
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
 const CHOP = WEAPONS.nightglass_halberd.moves[5].contact;
+/** A blow from above that stays drawn back for longer, and then comes down in less time. It lands at the same moment. */
+const snapped = (tracks: Tracks, hits: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => { const q = (ms - hits * 0.5) / (hits * 0.5); return [q > 0 && q < 1 ? hits * (0.5 + 0.5 * q ** 0.72) : ms, v] as const; })]));
 /** The speeds with which its hook sets off and ends, so that the body turns exactly as `hookWay` says. */
-const HOOKS = [0.45, 1.55] as const;
+const HOOKS = [HOOK_IN.heavy, 2 - HOOK_IN.heavy] as const;
+/** When it goes in. */
+const HOOKED_AT = WEAPONS.nightglass_halberd.special.contact;
+/** They coil up low with the axe far behind them, and snap it into whoever is ahead. Then its weight pulls them around: low and leaning back at first, so that it scrapes along the grass, up over the side in a hop, and down in front with everything they have. ways: how far around the blade still has to go, beside the turn of the body. */
+const HOOKING: Tracks = (() => {
+  const at = (q: number) => HOOKED_AT + HOOK_IN.swings * q, ways = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(q => [at(q), hookWay(0) * (1 - (HOOK_IN.heavy * q + (1 - HOOK_IN.heavy) * q * q))] as const);
+  return {
+    yaw: [[25, -1.5], [120, -2.6], ...ways, [at(1) + 90, 0.6], [at(1) + 220, 0.8]], elev: [[25, 0.25], [110, 0.3], [at(0), -0.08], [at(0.35), -0.16], [at(0.72), 0.5], [at(0.86), 0.42], [at(1), -0.3], [at(1) + 160, -0.3]],
+    armYaw: [[25, -1.1], [105, -1.9], [at(0), -0.3], [at(0.5), -0.05], [at(1), 0.1], [at(1) + 90, 0.45], [at(1) + 220, 0.6]], armElev: [[25, -0.25], [110, -0.2], [at(0), -0.32], [at(0.35), -0.4], [at(0.74), 0.55], [at(1), -0.5], [at(1) + 160, -0.52]],
+    far: [[25, 1.15], [115, 1], [at(0), 1.9], [at(0.4), 1.6], [at(0.75), 1.35], [at(1), 1.6], [at(1) + 160, 1.35]],
+    twist: [[20, -0.9], [115, -1.75], [at(0) + 5, 0.15], [at(0.4), -0.45], [at(0.8), -0.2], [at(1), 0.75], [at(1) + 130, 1.05]], lean: [[20, 0.1], [115, 0.2], [at(0), 0.5], [at(0.3), -0.3], [at(0.65), -0.42], [at(1), 0.52], [at(1) + 120, 0.5]], bend: [[20, 0.1], [115, 0.3], [at(0), 0.2], [at(0.35), -0.3], [at(0.7), -0.55], [at(1), 0.65], [at(1) + 130, 0.6]],
+    drop: [[25, 3], [120, 6.8], [at(0), 4.8], [at(0.35), 5.6], [at(0.7), 0.5], [at(0.93), 1.5], [at(1) + 45, 7], [at(1) + 200, 5]], z: [[25, -1], [115, -3.2], [at(0), 3.6], [at(0.35), -1.5], [at(0.7), -1], [at(1), 4], [at(1) + 200, 2.6]],
+  };
+})();
 /** The second tier of weapons, each of which goes its own ways. */
 const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Their moves are in moves/dagger-dance.ts. Here is only when they cut, which way for whoever is hit, and how hard.
@@ -609,15 +626,15 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { tracks: SLAMS, via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 330, for: 150, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
   ],
-  // A short jab from the hip. Two flat sweeps at knee height, as if everyone were raked together. A deep jab with the whole body behind it, which stays in them, is torn back out over the right shoulder with the back bent far away from them, and goes on up and down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
+  // A short jab from the hip. Two flat sweeps at knee height, as if everyone were raked together. A deep jab with the whole body behind it, which stays in them, is torn back out over the right shoulder with the back bent far away from them, and goes on up and down on them. The last is the hook (HOOKING): it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
   nightglass_halberd: [
-    { thrust: true, body: [[-0.8, 0, 3.6, -0.9, 0, 0, 0, 0, 0.05], [0.2, 0.24, 3.8, 1.8, 0, 0, 0, 0, -0.1], [-0.4, 0.12, 3.6, 0.4, 0, 0, 0, 0, 0]], blade: [two(-0.02, 0.05, [-1.7, -0.55], 1.25), two(0, 0, [-0.05, -0.2], 1.85), two(-0.3, 0.02, [-0.7, -0.4], 1.35)], from: 118, for: 47, stays: 15, rest: 330, holds: 90, oomph: 1.15 },
-    { body: [[-1.7, 0.12, 4.6, -1, 0, 0, 0, 0, 0.2], [1.1, 0.34, 4.4, 1.3, 0, 0, 0, 0, 0.12], [1.35, 0.24, 3.8, 1.2, 0, 0, 0, 0, 0.1]], blade: [two(-2.5, 0.02, [-1.1, -0.35], 1.1), two(1.75, -0.16, [1.25, -0.5], 1.45), two(2.15, -0.1, [1.55, -0.45], 1.2)], pace: [0.25, 0.4], from: 318, for: 150, rest: 700, holds: 170, oomph: 1.5 },
-    { body: [[1.7, 0.12, 4.6, 1, 0, 0, 0, 0, 0.2], [-1.1, 0.34, 4.4, -1.3, 0, 0, 0, 0, 0.12], [-1.35, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.02, [1.8, -0.35], 1.1), two(-1.85, -0.16, [-0.5, -0.5], 1.45), two(-2.3, -0.06, [-0.65, -0.4], 1.2)], pace: [0.25, 0.4], from: 288, for: 150, rest: 670, holds: 170, oomph: 1.5 },
-    { thrust: true, body: [[-1.75, -0.16, 5.6, -2.5, 0, 0, 0, 0, 0.15], [0.3, 0.5, 5.8, 4, 0, 0, 0, 0, -0.25], [0.25, 0.5, 6, 3.9, 0, 0, 0, 0, -0.2]], blade: [two(-0.02, 0.05, [-2.4, -0.6], 1.2), two(0, 0, [0.02, -0.2], 2.2), two(0, -0.03, [0.02, -0.22], 2.15)], from: 236, for: 54, stays: 200, rest: 520, holds: 120, oomph: 2 },
-    { thrust: true, body: [[0.3, 0.52, 6.2, 4, 0, 0, 0, 0, -0.2], [-1.1, -0.34, 3.4, -2.6, 0, 0, 0, 0, -0.3], [-1.2, -0.4, 2.6, -2.8, 0, 0, 0, 0, -0.4]], blade: [two(0, -0.04, [0.02, -0.22], 2.15), two(-0.15, 0.5, [-1.7, -0.1], 1.15), two(-0.5, 1.1, [-1.5, 0.4], 1.15)], from: 34, for: 92, rest: 250, holds: 100, oomph: 1.8 },
-    { tracks: stretched(SLAMS, CHOP / 480), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 9, from: CHOP - 145, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 150, for: 150, stays: 280, rest: 1090, holds: 190, oomph: 2.7 },
-    { body: [[-0.5, 0.42, 5, 1.7, 0, 0, 0, 0, 0.35], [-0.15, -0.16, 3.4, 0.7, 0, 0, 0, 0, -0.25], [0.35, 0.3, 4.6, 1.2, 0, 0, 0, 0, 0.35]], blade: [two(hookWay(0), -0.02, [-0.35, -0.3], 1.55), two(0, 0, [0, -0.2], 1.5), two(0.5, -0.2, [0.4, -0.5], 1.25)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: WEAPONS.nightglass_halberd.special.contact, for: HOOK_IN.swings, rest: 1150, holds: 130, oomph: 1.8 },
+    { thrust: true, body: [[-1.1, -0.06, 4.2, -1.9, 0, 0, 0, 0, 0.1], [0.32, 0.3, 4.2, 2.5, 0, 0, 0, 0, -0.14], [-0.4, 0.12, 3.6, 0.4, 0, 0, 0, 0, 0]], blade: [two(-0.02, 0.05, [-2.05, -0.55], 1.15), two(0, 0, [-0.03, -0.2], 1.95), two(-0.3, 0.02, [-0.7, -0.4], 1.35)], from: 128, for: 34, stays: 18, rest: 330, holds: 90, oomph: 1.25 },
+    { body: [[-2.05, 0.06, 5.8, -1.9, 0, 0, 0, 0, 0.34], [1.35, 0.42, 4.6, 1.9, 0, 0, 0, 0, 0.18], [1.75, 0.28, 3.8, 1.5, 0, 0, 0, 0, 0.1]], blade: [two(-2.75, 0.06, [-1.3, -0.35], 1.05), two(2, -0.16, [1.4, -0.5], 1.5), two(2.7, -0.02, [1.85, -0.42], 1.2)], pace: [0.3, 0.55], from: 316, for: 98, rest: 700, holds: 170, oomph: 1.65 },
+    { body: [[2.05, 0.06, 5.8, 1.9, 0, 0, 0, 0, 0.34], [-1.35, 0.42, 4.6, -1.9, 0, 0, 0, 0, 0.18], [-1.75, 0.32, 3.6, -1.9, 0, 0, 0, 0, 0.05]], blade: [two(2.8, 0.06, [1.95, -0.35], 1.05), two(-2.1, -0.16, [-0.65, -0.5], 1.5), two(-2.7, -0.02, [-0.95, -0.4], 1.2)], pace: [0.3, 0.55], from: 306, for: 98, rest: 670, holds: 170, oomph: 1.65 },
+    { thrust: true, body: [[-2.05, -0.28, 6.6, -3.8, 0, 0, 0, 0, 0.2], [0.42, 0.56, 6.2, 5, 0, 0, 0, 0, -0.28], [0.32, 0.54, 6.4, 4.7, 0, 0, 0, 0, -0.22]], blade: [two(-0.02, 0.05, [-2.65, -0.6], 1.1), two(0, 0, [0.02, -0.2], 2.25), two(0, -0.03, [0.02, -0.22], 2.15)], from: 252, for: 38, stays: 200, rest: 520, holds: 120, oomph: 2.15 },
+    { thrust: true, body: [[0.36, 0.58, 6.6, 4.7, 0, 0, 0, 0, -0.2], [-1.3, -0.44, 3, -3.4, 0, 0, 0, 0, -0.38], [-1.4, -0.48, 2.4, -3.4, 0, 0, 0, 0, -0.45]], blade: [two(0, -0.04, [0.02, -0.22], 2.15), two(-0.15, 0.55, [-1.85, -0.05], 1.1), two(-0.5, 1.15, [-1.6, 0.45], 1.15)], from: 44, for: 58, rest: 250, holds: 100, oomph: 2 },
+    { tracks: snapped(stretched(SLAMS, CHOP / 480), CHOP), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 11, from: CHOP - 160, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 112, for: 112, stays: 280, rest: 1090, holds: 190, oomph: 2.9 },
+    { tracks: HOOKING, leaps: { high: 8, from: HOOKED_AT + HOOK_IN.swings * 0.5, to: HOOKED_AT + HOOK_IN.swings * 0.97 }, body: [[-1.5, 0.4, 6.2, -1.5, 0, 0, 0, 0, 0.35], [0.7, 0.5, 5.5, 3.6, 0, 0, 0, 0, 0.6], [0.8, 0.26, 4, 1.4, 0, 0, 0, 0, 0.25]], blade: [two(hookWay(0), -0.05, [-0.35, -0.3], 1.7), two(0, -0.3, [0.05, -0.5], 1.6), two(0.75, -0.2, [0.55, -0.5], 1.2)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: HOOKED_AT, for: HOOK_IN.swings, rest: WEAPONS.nightglass_halberd.special.time - 40, holds: 130, oomph: 2.3 },
   ],
   // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
   // All of its face, from the right and from the left. For the last one they sink behind it and charge.
@@ -850,7 +867,7 @@ const along = (cut: Cut, ms: number) => { const q = clamp((ms - cut.from) / cut.
 export const cutting = (weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade): { stance: Stance; blade: Blade; hop: number } => swinging(weapon, move, ms, from, fromBlade);
 export const cutOf = (weapon: WeaponName, move: number): Pick<Cut, 'from' | 'for'> => seen(cutAt(weapon, move)!);
 /** When its trail shows. What comes down from above sets off so slowly that there is nothing to see at first. */
-const seen = (cut: Cut) => (cut.tracks ? { from: cut.from + cut.for * 0.45, for: cut.for * 0.55 } : cut);
+const seen = (cut: Cut) => (cut.tracks && cut.arc ? { from: cut.from + cut.for * 0.45, for: cut.for * 0.55 } : cut);
 /** Where the body and the blade are `ms` into a cut that began from a stance. */
 function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, came: Going = STILL): { stance: Stance; blade: Blade; spin?: number; hop: number } {
   const cut = cutAt(weapon, move)!, held = swung(weapon, move, ms, from, fromBlade, came);
@@ -1555,9 +1572,10 @@ class CombatScene implements Scene {
     switch (h.t) {
       case 'shield-caught': this.gives(h.by, h.item === 'silver_shield' ? 1.5 : 1); bits.throw('dust', h.item === 'silver_shield' ? 6 : 3, h.x, h.z, h.dir, 0.8, 1.6, DUST); break;
       case 'hit': {
-        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, across = h.far ? 0 : acrossOf(h.weapon, move, this.fight.swings.get(h.by)?.turned), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(1.7, cutAt(h.weapon, move)?.oomph ?? 1)) * strong * (h.last ? 1.2 : 1);
+        const calm = elementsOf(this.game).calm(h.by), move = this.fight.swings.get(h.by)?.move ?? 0, digs = !h.far && h.by === this.game.you && cutAt(h.weapon, move)?.digs === true, across = h.far ? 0 : acrossOf(h.weapon, move, this.fight.swings.get(h.by)?.turned), heavy = across === null, strong = h.by === this.game.you && !h.far && this.fight.lent === 'stronger' ? 1.3 : 1, hard = (h.far && kinOf(h.weapon) !== 'bloom_staff' ? 1 : Math.min(digs ? 2.2 : 1.7, cutAt(h.weapon, move)?.oomph ?? 1)) * strong * (h.last ? 1.2 : 1);
         // The picture goes along with the blow, also to the side.
         if (h.by === this.game.you && !h.far) this.kicks(h.dir + (across ?? 0) * 0.6, (heavy ? 0.14 : 0.11) * hard, now);
+        if (digs) { const { x, z } = this.game.position; bits.throw('dust', 5, h.x, h.z, Math.atan2(h.x - x, h.z - z), 0.55, 3.4, DUST); }
         throwOff(bits, { ...h, turned: this.fight.swings.get(h.by)?.turned }, move, calm && !h.far && hitLook.now === 'star', h.far && kinOf(h.weapon) !== 'willow_bow' ? null : elementsOf(this.game).nth(h.by, move + 1));
         if (hitLook.now !== 'star') { this.struck(h, move, across, hard, now); break; }
         // What the element does shows by itself, and a star over it would be too much. A fireball brings its own sparks.

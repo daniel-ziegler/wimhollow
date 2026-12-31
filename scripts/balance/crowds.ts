@@ -15,7 +15,7 @@ for (const camp of Object.keys(CAMPS) as GameIsle[]) {
   const says = PEOPLE.split(',').map(many => {
     const roles = ROLES[many]!, runs = Array.from({ length: Number(RUNS) }, (_, n) => trial({ camp, members: roles.map((role, i) => of(role)[(n + i) % of(role).length]!), skill: SKILL as Skill, seed: n * 17 + 3 })), won = runs.filter(r => r.end === 'won'), mean = (all: readonly number[]) => all.reduce((a, b) => a + b, 0) / Math.max(1, all.length);
     const stuck = runs.filter(r => r.end === 'stuck').length;
-    return `${many}: won ${won.length}/${runs.length} in ${mean(won.map(r => r.seconds)).toFixed(0).padStart(3)} s${process.env.PAUSE ? ` (${mean(won.map(r => r.paused)).toFixed(0)} s of it resting)` : ''}, falls each ${mean(runs.map(r => mean(r.falls))).toFixed(1)}, left ${Math.round(mean(runs.map(r => r.left)) * 100)}%${stuck ? `, ${stuck} stuck` : ''}`;
+    return `${many}: won ${won.length}/${runs.length} in ${mean(won.map(r => r.seconds)).toFixed(0).padStart(3)} s${process.env.PAUSE ? ` (${mean(won.map(r => r.paused)).toFixed(0)} s of it resting, ${mean(won.map(r => r.berries)).toFixed(1)} berries each)` : ''}, falls each ${mean(runs.map(r => mean(r.falls))).toFixed(1)}, left ${Math.round(mean(runs.map(r => r.left)) * 100)}%${stuck ? `, ${stuck} stuck` : ''}`;
   });
   console.log(`${camp.padEnd(9)} level ${String(level).padEnd(2)} ${people.padEnd(22).slice(0, 22)} ${says.join('   |   ')}`);
 }
