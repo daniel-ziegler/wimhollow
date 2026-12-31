@@ -1,0 +1,60 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Controls: WASD/arrows or walk, E to take items, click to punch, I inventory, M map, P crafting/professions. Workbench needs 6 Branch, 3 Stone. Goal: Solve puzzle down the path (south/southeast toward blue glow on minimap). House icon is northwest.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 9 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 1500
+Turn 8. You thought: I'm still in the character creator! Let me pick the cute little cat-ear hood, maybe a green cloak, and hit Continue.
+   You did: click 755 355; wait 600; click 856 442; wait 600; click 723 868; wait 800; click 860 868; wait 4000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakFern" "SkinLilac" "HoodWide" "CloakMidnight" "ScarfFern"
+Turn 9. You thought: Oops, I accidentally clicked "Surprise me" right before Continue, so I'm lilac with a dark hood, actually pretty cute! Let's hop off this rock, see what the spirit wants, and try punching some sticks and stones or saying hi to that blue hedgehog.
+   You did: wait 3000; walk 595 495; click 595 495 x3; walk 638 518; click 638 518 x3; walk 748 463; click 748 463 x3; walk 760 635; wait 2000
+   Words that came up and went away again meanwhile: "ETake"
+Turn 10. You thought: Oh, you press E to pick things up off the ground! Let me grab some of these rocks and sticks, check out that journal icon with the little heart, and then head down the path toward the blue glowing spot on the minimap.
+   You did: walk 538 350; press e x2; walk 610 462; press e x2; walk 390 456; press e x2; press p; wait 2500; press p; walk 820 550
+   Words that came up and went away again meanwhile: "ETake" "Stone" "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "To begin with" "Workbench" "Tool" "You have 0" "Place it, then craft your recipes there" "What you need"
+Turn 11. You thought: Neat, I need 6 branches and 3 stones for a workbench, and I just got a goal to solve a puzzle down the path! Let's snag the stones and branch right around me first, then follow the sandy path south to see what the puzzle is.
+   You did: walk 575 478; press e x2; walk 468 352; press e x2; walk 480 610; walk 495 790; hold s 2500; wait 1500
+   Words that came up and went away again meanwhile: "Stone"
+
+It is your turn now.
