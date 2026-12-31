@@ -918,8 +918,8 @@ class Fight {
     }
     // A rare enemy has its rarer thing for sure.
     if (den?.rare && !parts.length) for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) { const item = RARE_DROPS[den.rare]; adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
-    // The last of a stronghold: the prize is for everyone who helped with any of them.
-    if (den && strong && !den.left && !parts.length) {
+    // The last of a stronghold: the prize is for everyone who helped with any of them. Those who guard a puzzle have none, because the recipe is there.
+    if (den && strong && !den.post && !den.left && !parts.length) {
       for (const p of adventure.players.values()) if (den.helped!.has(adventure.key(p))) for (const item of prizeOf(strong)) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); adventure.news('bag', { got: item }, p); }
       den.helped!.clear();
     }

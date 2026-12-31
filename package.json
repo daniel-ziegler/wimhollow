@@ -48,6 +48,7 @@
     "balance:strongholds": "node scripts/balance/run.mjs --strongholds",
     "balance:isles": "node scripts/balance/run.mjs --isles",
     "balance:lone": "node scripts/balance/run.mjs --lone",
+    "balance:guards": "node scripts/balance/run.mjs --guards",
     "balance:places": "node scripts/balance/run.mjs --places",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",
