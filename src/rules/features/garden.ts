@@ -6,7 +6,7 @@ import type { ItemId, Items } from '../items';
 import { HARVEST_TEACHES, harvestFrom, KNACK, quickFrom, starsFrom, waterFrom, type KnackId } from '../professions';
 import type { Thing } from '../things';
 import type { Named, Player } from '../world';
-import { hasKnack, learnedOf, teach } from './skills';
+import { hasKnack, learnedOf, teach, teachFirst } from './skills';
 
 const { farm } = KNACK, learned = (adventure: Adventure, who: Named) => learnedOf(adventure, who, 'farming'), hasOf = (adventure: Adventure, who: Named) => (id: KnackId) => hasKnack(adventure, who, id);
 /** Who planted what grows here, also while they are away. What was planted before there were levels has nobody. */
@@ -48,4 +48,6 @@ export function reaps(adventure: Adventure, player: Player, plants: readonly Thi
   if (hasKnack(adventure, player, 'twins')) for (const item of ['starlit_fruit', 'heirloom_seed'] as const) for (let i = got[item] ?? 0; i > 0; i--) if (adventure.random() < farm.twins) add(item);
   // One lesson for each kind, because each is a line saved and a message.
   for (const crop of new Set(real)) { const { grows, again = grows } = cropInfo(crop); teach(adventure, player, 'farming', crop, real.filter(other => other === crop).length * (again >= ROUND_MS ? HARVEST_TEACHES.slow : HARVEST_TEACHES.quick)); }
+  // Most people grow a gem plant first, so its first harvest begins their farming.
+  if (plants.some(plant => cropOf(plant) === 'gem')) teachFirst(adventure, player, 'farming', 'gem');
 }

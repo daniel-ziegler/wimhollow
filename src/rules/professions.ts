@@ -213,7 +213,7 @@ export const FIRST_OF_KIND = 5;
 export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3, golden: 4, moon: 5, ember: 5 } as const;
 export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3, rose_quartz: 4, nightglass: 5 } as const;
 export const WELL_TEACHES = 1;
-/** Points for each plant that people harvest at home: more for one that takes at least a day of the game. Gem plants are ready so fast that they teach nothing. */
+/** Points for each plant that people harvest at home: more for one that takes at least a day of the game. Gem plants are ready so fast that only someone's first one teaches, with FIRST_OF_KIND. */
 export const HARVEST_TEACHES = { quick: 1, slow: 2 } as const;
 /** Points for what people find in the wild. What lies around everywhere, such as branches and stones, teaches nothing. */
 export const FIND_TEACHES = { plant: 1, hideaway: 2, rare: 2, common: 1 } as const;

@@ -56,10 +56,12 @@ it('one pour with a Cloud in a pail reaches every dry planter, and the pail hold
   expect(adventure.recall(`farming:water:${adventure.key(ada)}`)).toBe(PAILS.pail - 1);
 });
 
-it('every 25th plant brings a Starlit Fruit, counted over all harvests, and gem plants neither count nor teach', () => {
+it('every 25th plant brings a Starlit Fruit, counted over all harvests, and gem plants don’t count and teach only once', () => {
   const { adventure, join, bed } = start(() => 0.99), ada = join('Ada', 7, ['star_harvest']), [one] = bed();
   const harvest = (crop: string) => { adventure.change(one!, { crop, stage: RIPE, lit: 0 }); adventure.receive(ada, { t: 'use', id: one!.id }); };
+  harvest('gem');
   const points = learnedOf(adventure, ada, 'farming');
+  expect(points).toBeGreaterThan(FROM.farming[6]!);
   for (let i = 0; i < 30; i++) harvest('gem');
   expect([adventure.bag(ada).starlit_fruit ?? 0, learnedOf(adventure, ada, 'farming')]).toEqual([0, points]);
   for (let i = 0; i < 24; i++) harvest('bellsquash');
