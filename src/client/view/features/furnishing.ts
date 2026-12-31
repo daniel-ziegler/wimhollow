@@ -137,7 +137,7 @@ class Furniture implements Scene {
   }
   frame(_now: number, elapsed: number, _near?: Near) {
     if (mine.out) for (const pack of mine.has.packs) void load(pack);
-    const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length;
+    const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
     if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lay(all); }
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
     this.held.visible = at !== null; this.mark.visible = under !== null;

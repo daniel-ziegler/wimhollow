@@ -35,7 +35,7 @@
 | On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Weapon Hit | For what counts: every 4th Weapon Hit. A hit of the weapon on any enemy, and one swing counts once. A number that counts always says what it counts |
 | Finisher | The last hit of a Combo |
-| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots), Shift (pendant) or Perfect Block (shield). Something that is only about some of these names them instead |
+| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots) or Shift (pendant). Something that is only about some of these names them instead |
 | On Trigger | The gear behind the patch used its Special, or another patch triggered it |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
