@@ -1,4 +1,5 @@
 // Where wild enemies live: evenly over the whole land, each kind in its own way, and away from what has a purpose.
+import { STRONGHOLD } from '../src/rules/features/hunts';
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
@@ -71,16 +72,18 @@ it('a stronghold gives its prize once, to everyone who helped with any of it, an
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1);
   const dens = densOf(adventure).finish(), home = dens.bigOnes()[0]!, many = dens.strong(home)!.length, [ada, ben, cat] = ['Ada', 'Ben', 'Cat'].map(name => { const p = made.join(name, 0); adventure.joined(p); return p; }) as [Player, Player, Player];
   const go = (away: number) => { for (const p of [ada, ben, cat]) adventure.moveTo(p, home.x + away, home.z); }, run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(adventure); } }, here = () => [...impsIn(adventure).values()].filter(i => i.troupe.band === home && i.state !== 'dead'), ranks = () => here().map(i => i.rank).sort((a, b) => a - b);
-  const beat = (by: Player, some: number) => { for (const imp of here().slice(0, some)) for (let i = 0; i < 500 && imp.state !== 'dead'; i++) harm(adventure, by, imp, 500); }, prizes = () => [ada, ben, cat].map(p => adventure.bag(p).violet_silk ?? 0);
+  // Something that no enemy ever drops stands for the prize, whatever it is at the moment.
+  STRONGHOLD.prize = STRONGHOLD.champion = ['golden_silk'];
+  const beat = (by: Player, some: number) => { for (const imp of here().slice(0, some)) for (let i = 0; i < 500 && imp.state !== 'dead'; i++) harm(adventure, by, imp, 500); }, prizes = () => [ada, ben, cat].map(p => adventure.bag(p).golden_silk ?? 0);
   go(20); run(1000); expect(here()).toHaveLength(many);
   const best = ranks().at(-1)!;
   // Ben beats the leader and one more, all leave, and what is left has no other leader.
   beat(ben, 2); expect(prizes()).toEqual([0, 0, 0]);
   go(200); run(30_000); go(20); run(1000); expect(here()).toHaveLength(many - 2); expect(ranks().at(-1)).toBeLessThan(best);
-  beat(ada, many); expect(prizes()).toEqual([3, 3, 0]);
+  beat(ada, many); expect(prizes()).toEqual([1, 1, 0]);
   // The day in between is skipped, to save time.
   go(200); run(1000); now += ROUND_MS; run(1000); go(20); run(1000); expect(here()).toHaveLength(many);
-  beat(cat, many); expect(prizes()).toEqual([3, 3, 3]);
+  beat(cat, many); expect(prizes()).toEqual([1, 1, 1]);
   // The world wakes up again before the night, with everyone's notes: it is still beaten.
   const again = new Adventure(new World(LANDS[WORLDS.divided]()), { ...NEW_ADVENTURE, notes: adventure.noted('stronghold:').map(id => [`stronghold:${id}`, adventure.recall(`stronghold:${id}`)!]) }, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true), woken = densOf(again).finish().all.filter(d => d.big && d.due > now);
   expect(woken).toHaveLength(1); expect(woken[0]!.region).toBe(home.region); expect(phaseAt(woken[0]!.due)).toMatchObject({ phase: 'night', passed: 0 });

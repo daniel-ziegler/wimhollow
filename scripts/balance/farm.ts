@@ -11,7 +11,7 @@ import { nextNight, ROUND_MS } from '../../src/rules/daytime';
 import { IMP_KIND_IDS, type ImpKind } from '../../src/rules/features/kinds';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { tierOf } from '../../src/rules/features/kinds/ranks';
-import { STRONGHOLD } from '../../src/rules/features/hunts';
+import { prizeOf, STRONGHOLD } from '../../src/rules/features/hunts';
 import { RARE_ODDS } from '../../src/rules/features/rarer';
 import { dangerOf } from '../../src/rules/features/tier-spread';
 import { silkOf } from '../../src/rules/features/silk';
@@ -67,7 +67,7 @@ for (let seed = 1; seed <= SEEDS; seed++) {
       if (!best || most <= 0) break;
       const { seconds, hurt: lost } = lasts(best.foes, people), counts = when > FROM * 60;
       health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - lost); t = when + seconds + PAUSE; at = best.den;
-      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : STRONGHOLD.prize.length); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
+      if (counts) { used.add(best.den); hurt += lost; rares += rareIn(best.den, kind); for (const f of best.foes) { if (f.kind === kind) kills++; silk += silkOf(tierOf(f.rank)) * (dens.strong(best.den) ? STRONGHOLD.silk : 1); } if (dens.strong(best.den)) { silk += VIOLET * (process.env.OLD ? 1 : prizeOf(dens.strong(best.den)!).reduce((n, item) => n + (item === 'violet_silk' ? 1 : 1 / 4), 0)); strongs++; } if (best.last >= 0) rounds.push(t - best.last); }
       best.last = t; best.due = process.env.OLD ? t + (dens.strong(best.den) ? 360 : best.den.hunt ? 60 : 180) : dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000; best.foes = fill(best.den);
     }
     const minutes = MINUTES - FROM, rare = rares;
