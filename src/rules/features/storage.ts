@@ -4,7 +4,7 @@
 // takeOut() first, or what is inside is lost.
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, versionsOf, type ItemId, type Items } from '../items';
+import { holds, isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, versionsOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
 import type { Land } from '../land';
 import type { Thing } from '../things';
@@ -53,9 +53,9 @@ export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most =
 }
 /** The same once what was on them is with whoever took them. */
 const lessIn = (adventure: Adventure, chest: Thing, item: ItemId, count: number) => adventure.change(chest, { [item]: Math.max(0, (contents(chest)[item] ?? 0) - count) });
-/** How far from a workbench a chest may stand for people to craft from it, in tiles. */
+/** How far from a workbench or a cooking station a chest may stand for people to use what is in it, in tiles. */
 export const NEARBY = 7;
-/** The chests that a workbench can use, the nearest first: those nearby with no wall or shut door between. Both sides ask it. */
+/** The chests that a workbench or a cooking station can use, the nearest first: those nearby with no wall or shut door between. Both sides ask it. */
 export const chestsBy = (land: Land, { x, z }: { x: number; z: number }): Thing[] => { const far = (t: Thing) => Math.hypot(t.x - x, t.z - z); return [...land.ofKind('storage_chest')].filter(t => far(t) <= NEARBY && land.reaches({ x, z }, t)).sort((a, b) => far(a) - far(b) || a.id - b.id); };
 /** All that lies in these together. */
 export function allIn(chests: readonly Thing[]): Items {
@@ -68,6 +68,15 @@ export function stockOf(bag: Readonly<Items>, chests: readonly Thing[]): Items {
   const all = { ...bag };
   for (const [item, count] of listItems(allIn(chests))) if (!toolSlotOf(item)) all[item] = (all[item] ?? 0) + count;
   return all;
+}
+/** Takes this out of their inventory first, and the rest from those chests, the first one first. All of it, or nothing and false. */
+export function takeWith(adventure: Adventure, player: Player, needs: Readonly<Items>, chests: readonly Thing[]): boolean {
+  const bag = adventure.bag(player);
+  if (!holds(stockOf(bag, chests), needs)) return false;
+  const own = Object.fromEntries(listItems(needs).map(([item, wanted]) => [item, Math.min(wanted, bag[item] ?? 0)]).filter(([, n]) => Number(n) > 0)) as Items;
+  if (listItems(own).length && !adventure.take(player, own)) return false;
+  for (const [item, wanted] of listItems(needs)) { let left = wanted - (own[item] ?? 0); for (const chest of chests) if (left > 0) left -= takeOut(adventure, chest, item, left); }
+  return true;
 }
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });

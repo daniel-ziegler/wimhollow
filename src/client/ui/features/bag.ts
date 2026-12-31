@@ -707,7 +707,7 @@ export const bag: StartScreen = app => {
   function benchDeeds(id: RecipeId, most: number) {
     const { makes } = RECIPES[id], n = times * givesFor(id), now = toPlace === makes ? itemInfo(makes).use ?? null : null;
     const amount = most > 1 ? `<div class="how-many"><button type="button" data-at="less" data-times="${times - 1}" aria-label="One less" ${times <= 1 ? 'disabled' : ''}>−</button><b>${times}</b><button type="button" data-at="more" data-times="${times + 1}" aria-label="One more" ${times >= most ? 'disabled' : ''}>+</button><button type="button" class="most" data-at="most" data-times="${most}" ${times >= most ? 'disabled' : ''}>All ${most}</button></div>` : '';
-    return `<div class="at-bench">${amount}<button type="button" class="craft" data-at="craft" data-craftnow="${id}" ${most ? '' : 'disabled'}>${picture('workbench')}<span>${most ? `Craft${n > 1 ? ` ${n}` : ''}` : 'Something is missing'}</span></button>${now ? `<button type="button" class="use-now" data-at="use-now" data-usenow="${makes}">${now} it now</button>` : ''}</div>`;
+    return `<div class="at-bench">${amount}<button type="button" class="craft" data-at="craft" data-craftnow="${id}" ${most ? '' : 'disabled aria-label="Craft. Something is missing"'}>${picture('workbench')}<span>Craft${most && n > 1 ? ` ${n}` : ''}</span></button>${now ? `<button type="button" class="use-now" data-at="use-now" data-usenow="${makes}">${now} it now</button>` : ''}</div>`;
   }
   function craftHere(id: RecipeId, many: number) {
     if (benchAt === null || performance.now() < crafting) return;
