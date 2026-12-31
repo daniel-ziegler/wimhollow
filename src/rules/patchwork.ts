@@ -197,7 +197,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   wooden_quiver: wear(two, 0),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2), ember_clogs: wear(two, 2),
   fire_pendant: { ...wear(one, 3, [[0, R]]), turns: 'fire' }, lightning_pendant: { ...wear(one, 3, [[0, R], [0, L]]), turns: 'lightning' }, life_pendant: { ...wear(one, 3, [[0, R], [0, U]]), turns: 'life' },
-  yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3), white_pendant: { ...wear(one, 3), takes: 1 },
+  yellow_pendant: { ...wear(one, 3), takes: 1 }, blue_pendant: { ...wear(one, 3), takes: 1 }, white_pendant: { ...wear(one, 3), takes: 1 },
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   greater_fire: greater('fire'), greater_lightning: greater('lightning'), greater_life: greater('life'), greater_wind: greater('wind'), greater_shadow: greater('shadow'), greater_radiance: greater('radiance'),
   clothespin: { cells: one, arrows: [[0, R]], charm: true, rooms: 1 },

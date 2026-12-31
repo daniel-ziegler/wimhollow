@@ -214,6 +214,7 @@ const SEWN = {
   runs_all: { name: 'My whole build is fire', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 1, 4, 0], ['greater_fire', 1, 3, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
   runs_two: { name: 'All fire, but a wind dash', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 2, 5, 0], ['greater_fire', 1, 3, 0], ['wind_patch', 2, 4, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['firecracker', 5, 3, 0]] },
   runs_little: { name: 'A little fire everywhere', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['fire_patch', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['firecracker', 4, 3, 0]] },
+  runs_rush: { name: 'Fire only in your Rush', open: true, pieces: [['moonsliver', 1, 1, 3], ['yellow_pendant', 2, 4, 0], ['leather_boots', 0, 6, 0], ['greater_fire', 3, 4, 0]] },
   runs_none: { name: 'No element', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['glass_bead', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['firecracker', 4, 3, 0]] },
   // Patches that go by what lies around them: one element close together, a Sunflower with two lesser patches, and four elements on a Fairy Ring.
   near_candle: { name: 'Fire around a Candle', pieces: [['moonsliver', 3, 1, 0], ['blue_pendant', 5, 5, 0], ['leather_boots', 0, 5, 0], ['candle', 2, 2, 0], ['fire_patch', 2, 1, 0], ['tinderbox', 1, 2, 0], ['greater_fire', 2, 3, 1]] },
@@ -229,7 +230,7 @@ export const NEAR_BOARDS = ['near_candle', 'near_sun', 'near_ring'] as const sat
 /** Those for the Simmering Pot. */
 export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for elements that run along. */
-export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
+export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_rush', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** What only these boards bring, since no other page has patches on trial. */
 const RUN_PATCHES: Items = { fire_patch: 2, greater_fire: 1, wind_patch: 2, greater_wind: 1, spirit_bolt: 2, firecracker: 2 };
 /** Those for the Daisy Chain. */
