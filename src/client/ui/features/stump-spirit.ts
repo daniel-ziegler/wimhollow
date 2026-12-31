@@ -1,13 +1,16 @@
-// The old spirit on its stump: a click or tap on it, or E next to it, wakes it, but only for whoever brings the cook's soup: anyone else reads that they can't yet. Whoever brings the cook's soup hears it out, sees the spirit deer and then its shop, which is the window of the weapon maps (weapon-maps.ts).
+// The old spirit on its stump: a click or tap on it, or E next to it, wakes it, but only for whoever brings the cook's soup: anyone else reads that they can't yet. Whoever brings the cook's soup hears it out, sees the Spirit Mount and then its shop, which is the window of the weapon maps (weapon-maps.ts).
 // The rules are in rules/features/stump-spirit.ts. The words of the scene are Becca's.
 import type { SpiritNews } from '../../../rules/features/stump-spirit';
 import { MOUNT_BY, SPIRIT_NAME } from '../../../rules/stump-spirit';
 import { fightOf } from '../../fight';
-import { ownsSteed, steed } from '../../steed/ride';
-import { hearSpirit, moodOf, setMood, spiritIn, spiritStageOf, stageName, type Mood } from '../../stump-spirit';
+import { STAGE } from '../../address';
+import { hands } from '../../hands';
+import { ownsSteed, steed, steedName } from '../../steed/ride';
+import { handOver, hearSpirit, moodOf, setMood, spiritIn, spiritStageOf, stageName, type Mood } from '../../stump-spirit';
 import { DRINKS_MS, SPIRIT, STARTLES_MS } from '../../view/stump-spirit';
 import { moments } from '../moments';
 import type { StartScreen } from './screen';
+import { mountName } from './mount-name';
 import { mapShop } from './weapon-maps';
 import { overWim } from './wim-bubble';
 import './wim.css';
@@ -25,7 +28,8 @@ const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 
 export const stumpSpirit: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
-  let beats: Beat[] = [], since = 0, greeted = false;
+  let beats: Beat[] = [], since = 0, greeted = false, begun = false;
+  const naming = mountName(app, name => { if (beats.length || !name || moodOf(game).mood === 'asleep') return; beats = [{ mood: 'awake', says: `${name}, hm? Suits it.` }, { mood: 'awake', says: hands.touch ? 'Off you go, then. Tap the whistle.' : 'Off you go, then. Press V to blow the whistle.' }]; begin(); });
   bubble.id = 'stump-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   document.getElementById('hud')!.append(bubble);
 
@@ -45,19 +49,27 @@ export const stumpSpirit: StartScreen = app => {
   }
   const shop = () => { calls(); mapShop.open(); };
   const WAKES: Beat[] = [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'angry', says: 'Huh? How dare you wake me from my slumber?', loud: true }];
+  /** The words of the scene up to the shop, from when it shows its mount. */
+  const PRIZE: Beat[] = [{ mood: 'calls', ms: 2600, does: calls }, { mood: 'calls', says: 'This mount here will allow you to ride quickly throughout the lands.' }, { mood: 'calls', says: 'This will cost you a pretty penny, though.' }, { mood: 'awake', ms: 0, does: shop }];
+  handOver.begin = () => {
+    mapShop.close();
+    beats = [{ mood: 'awake', says: 'All right, here you go. This whistle calls your mount, wherever you are.', does: () => moments.got('spirit_whistle', 'It calls your mount') }, { mood: 'awake', says: 'It has no name yet. What will you call it?' }, { mood: 'awake', ms: 0, does: () => naming.open() }];
+    begin();
+  };
+  handOver.renames = () => { mapShop.close(); naming.open(); };
   function talk() {
+    if (naming.isOpen) return;
     if (mapShop.isOpen) { mapShop.close(); return; }
     if (beats.length) { if (beats[0]!.says && performance.now() - since > 250) goOn(); return; }
     const stage = spiritStageOf(game);
-    beats = stage === 'done' ? (greeted ? [{ mood: 'awake', ms: 0, does: shop }] : [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'awake', says: ownsSteed(game) ? 'Hmph. You again. Is my deer well?' : 'Hmph. You again. Well, have a look.' }, { mood: 'awake', ms: 0, does: shop }])
+    beats = stage === 'done' ? (greeted ? [{ mood: 'awake', ms: 0, does: shop }] : [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'awake', says: ownsSteed(game) ? `Hmph. You again. Is ${steedName(game) ?? 'my mount'} well?` : 'Hmph. You again. Well, have a look.' }, { mood: 'awake', ms: 0, does: shop }])
       : stage === 'sent' ? [...WAKES, { mood: 'angry', says: 'Grumble, grumble.' }, { mood: 'looks', says: 'Oh, what’s this? You brought a gift from a friend?' },
-        { mood: 'drinks', ms: DRINKS_MS, does: () => app.ask('stumpSpirit', { gives: true }) }, { mood: 'awake', says: 'Okay, fine. This was pretty good.' }, { mood: 'awake', says: 'I have the finest things to be found in this world, you know.' }, { mood: 'awake', says: 'Oh, would you like to have a look at my prize?' },
-        { mood: 'calls', ms: 2600, does: calls }, { mood: 'calls', says: 'This mount here will allow you to ride quickly throughout the lands.' }, { mood: 'calls', says: 'This will cost you a pretty penny, though.' }, { mood: 'awake', ms: 0, does: shop }]
+        { mood: 'drinks', ms: DRINKS_MS, does: () => app.ask('stumpSpirit', { gives: true }) }, { mood: 'awake', says: 'Okay, fine. This was pretty good.' }, { mood: 'awake', says: 'I have the finest things to be found in this world, you know.' }, { mood: 'awake', says: 'Oh, would you like to have a look at my prize?' }, ...PRIZE]
       : [{ mood: 'asleep', says: 'You can’t wake him yet. He mutters something about soup.', tells: true }];
     if (stage === 'done') greeted = true;
     begin();
   }
-  function leave() { beats = []; greeted = false; app.pin(bubble, null); if (mapShop.at === 'spirit') mapShop.close(); setMood(game, 'asleep'); steed.hide(); }
+  function leave() { naming.close(); beats = []; greeted = false; app.pin(bubble, null); if (mapShop.at === 'spirit') mapShop.close(); setMood(game, 'asleep'); steed.hide(); }
   bubble.addEventListener('click', talk);
 
   /** A click on it, or anywhere on its stump. */
@@ -73,9 +85,12 @@ export const stumpSpirit: StartScreen = app => {
     frame(now) {
       const at = spiritIn(game);
       if (!at) return;
+      // The stage of the purchase begins with it.
+      if (STAGE === 'spirit-mount' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (!ownsSteed(game) && away() <= REACH) { beats = [...PRIZE]; begin(); } }
       const { mood } = moodOf(game);
       if ((mood !== 'asleep' || beats.length) && (away() > LEAVES || fight.isDown || steed.rides)) { leave(); return; }
-      if (ownsSteed(game)) steed.hide();
+      // It stays until it has its name and its new owner calls it.
+      if (ownsSteed(game) && !beats.length && !naming.isOpen) steed.hide();
       const [beat] = beats;
       if (!beat) return;
       // What it gives comes after what it says.
@@ -84,7 +99,7 @@ export const stumpSpirit: StartScreen = app => {
     },
     offer() {
       const at = spiritIn(game), far = away();
-      if (!at || far > REACH || isBusy() || (beats.length && !beats[0]!.says)) return null;
+      if (!at || far > REACH || isBusy() || naming.isOpen || (beats.length && !beats[0]!.says)) return null;
       const shuts = mapShop.isOpen;
       return { word: shuts ? 'Close' : moodOf(game).mood === 'asleep' ? 'Wake' : 'Talk', name: stageName(game), far: Math.max(0.1, far - SPIRIT.wide), at: { x: at.x, y: SPIRIT.tall + 0.25, z: at.z }, use: talk, ...(beats.length || shuts ? { sign: shuts ? mapShop.box! : bubble } : {}) };
     },

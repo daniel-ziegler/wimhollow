@@ -1,4 +1,4 @@
-// The shop of the old spirit on its stump (stump-spirit.ts opens it): the spirit deer, and the maps that lead to weapons. On the test page of the maps, E or a click on their board opens it. Every area that you have been to shows its weapon with all that it does, and what the map to its recipe costs.
+// The shop of the old spirit on its stump (stump-spirit.ts opens it): the Spirit Mount, and the maps that lead to weapons. On the test page of the maps, E or a click on their board opens it. Every area that you have been to shows its weapon with all that it does, and what the map to its recipe costs.
 // The rules are in rules/features/weapon-maps.ts, and which weapon belongs where is in rules/weapon-maps.ts. The signs on the map are in map-places.ts.
 import type { WeaponMapNews } from '../../../rules/features/weapon-maps';
 import { holds, itemInfo, listItems, RECIPES, wearOf, type ItemId, type Items } from '../../../rules/items';
@@ -7,9 +7,9 @@ import { fightOf } from '../../fight';
 import { HOME } from '../../home';
 import { standingOf } from '../../levels';
 import { STEED_PRICE } from '../../../rules/steed';
-import { ownsSteed } from '../../steed/ride';
+import { ownsSteed, steedName } from '../../steed/ride';
 import { hands } from '../../hands';
-import { spiritIn, spiritStageOf } from '../../stump-spirit';
+import { handOver, spiritIn, spiritStageOf } from '../../stump-spirit';
 import deer from './spirit-deer.webp';
 import { hearWeaponMaps, mapmakerIn, stepOf, type MapStep } from '../../weapon-maps';
 import { drawnIn } from '../drawn';
@@ -61,10 +61,10 @@ export const weaponMaps: StartScreen = app => {
     const step = stepOf(game, id), { biome, price, level } = WEAPON_MAPS[id], far = step === 'far';
     return `<button type="button" class="${step}" data-map="${id}" aria-pressed="${on}" ${far ? 'disabled' : ''}><i class="art">${picture(id, false, true)}${step === 'known' || step === 'made' ? `<b>${TICK}</b>` : ''}</i><span><small>${far ? 'Unknown area' : BIOMES[biome]}</small><strong>${far ? '? ? ?' : itemInfo(id).name}</strong>${SAYS[step] ? `<em>${SAYS[step]}</em>` : step === 'later' ? `<em>From level ${level}</em>` : holds(game.bag, price) ? '<em class="can">You can buy this map</em>' : ''}</span></button>`;
   };
-  const deerPocket = (on: boolean) => `<button type="button" class="deer ${ownsSteed(game) ? 'own' : 'sold'}" data-map="deer" aria-pressed="${on}"><i class="art"><img src="${deer}" alt="">${ownsSteed(game) ? `<b>${TICK}</b>` : ''}</i><span><small>His prize</small><strong>Spirit deer</strong>${ownsSteed(game) ? '<em>Yours</em>' : holds(game.bag, STEED_PRICE) ? '<em class="can">You can buy it</em>' : ''}</span></button>`;
+  const deerPocket = (on: boolean) => `<button type="button" class="deer ${ownsSteed(game) ? 'own' : 'sold'}" data-map="deer" aria-pressed="${on}"><i class="art"><img src="${deer}" alt="">${ownsSteed(game) ? `<b>${TICK}</b>` : ''}</i><span><small>${ownsSteed(game) && steedName(game) ? 'Spirit Mount' : 'His prize'}</small><strong>${(ownsSteed(game) && steedName(game)) || 'Spirit Mount'}</strong>${ownsSteed(game) ? '<em>Yours</em>' : holds(game.bag, STEED_PRICE) ? '<em class="can">You can buy it</em>' : ''}</span></button>`;
   function deerDetails() {
-    const own = ownsSteed(game), how = hands.touch ? 'Tap the round button with the deer' : 'Press V';
-    return `<button type="button" class="back" data-back aria-label="Back to the list">${ARROW}</button><div class="tells"><img class="deer" src="${deer}" alt="The spirit deer"><h3>Spirit deer</h3><div class="tip-text"><p>It comes out of the mist right under you and carries you fast, over ponds too. ${how} to call it and to get off.</p><p>It never tires and never gets lost. It stays away while you fight.</p></div></div><div class="foot">${own ? `<p>It is yours. ${how} to ride.</p>` : `<h4>What he wants for it</h4><ul>${rows(STEED_PRICE)}</ul><button type="button" class="buy" data-deer ${holds(game.bag, STEED_PRICE) ? '' : 'disabled'}>Buy the spirit deer</button>`}</div>`;
+    const own = ownsSteed(game), how = hands.touch ? 'Tap the whistle' : 'Press V', name = own ? steedName(game) : null;
+    return `<button type="button" class="back" data-back aria-label="Back to the list">${ARROW}</button><div class="tells mount"><img src="${deer}" alt=""><div><h3>${name ?? 'Spirit Mount'}</h3><p>Carries you fast, over ponds too. Comes with a whistle that calls it from anywhere. Stays away while you fight.</p></div></div><div class="foot">${own ? `<p>It is yours. ${how} to call it and to get off.</p><button type="button" class="buy" data-name>${name ? 'Change its name' : 'Give it a name'}</button>` : `<h4>What he wants for it</h4><ul class="pairs">${rows(STEED_PRICE)}</ul><button type="button" class="buy" data-deer ${holds(game.bag, STEED_PRICE) ? '' : 'disabled'}>Buy the Spirit Mount</button>`}</div>`;
   }
   const rows = (needs: Items) => listItems(needs).map(([item, of]) => {
     const has = game.bag[item] ?? 0, short = has < of, hint = short ? hintOf(item) : '';
@@ -91,6 +91,7 @@ export const weaponMaps: StartScreen = app => {
     const on = e.target as Element, id = on.closest<HTMLElement>('[data-map]')?.dataset.map, buy = on.closest<HTMLElement>('[data-buy]')?.dataset.buy;
     if (on.closest('.shut')) show(false);
     else if (on.closest('[data-deer]')) app.ask('steed', { buy: true });
+    else if (on.closest('[data-name]')) handOver.renames();
     else if (buy) { shown = buy as MapId; app.ask('weaponMaps', { buy }); }
     else if (on.closest('[data-look]')) { show(false); HOME.map(true); }
     else if (on.closest('[data-back]')) { shown = null; draw(); }
