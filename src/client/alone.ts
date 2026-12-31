@@ -47,7 +47,7 @@ import { GROUNDS, isIsle, onIsle, type IsleId } from '../rules/isles-land';
 import { tryNight } from '../rules/features/night-try';
 import { tryRaid } from '../rules/features/raid-try';
 import { beginStage, fallsAt, FIRST_STAGE, isStage } from '../rules/features/stages';
-import { Situation } from '../rules/features/situation';
+import { AGAIN_MS, Situation } from '../rules/features/situation';
 import { giveLight } from '../rules/features/mist';
 import { giveMoonPiece } from '../rules/features/market';
 import { DOOR, fromMarket } from './market-place';
@@ -382,7 +382,7 @@ export class Alone {
         else if (CHECKS_SPEED && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.fighters === 'number') this.fighters(m.ask.fighters);
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && typeof m.ask.friends === 'number') { if (this.helpers) { this.helpers.practice = m.ask.fights !== true; this.helpers.runs = m.ask.runs === true; this.helpers.set(Math.min(MOST_FRIENDS, Math.max(0, Math.floor(m.ask.friends)))); } }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'feel' in m.ask) { const feel = feelOf(m.ask.feel); if (this.adventure && feel) wearFeel(this.adventure, you, feel, Array.isArray(m.ask.bare) ? m.ask.bare.filter(isWearSlot) : []); }
-        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
+        else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'meet' in m.ask) { const crowd = crowdOf(m.ask.meet); if (crowd) this.endless?.stop(); if (this.situation) this.situation.rests = typeof m.ask.rests === 'number' ? m.ask.rests : AGAIN_MS; if (crowd) this.situation?.meet(crowd.foes, crowd.still, crowd.boss, crowd.apart ? 1.9 : 1, crowd.only, crowd.half); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && setsOff(m.ask.setsOff)) { if (this.adventure) setOff(this.adventure, you, m.ask.setsOff); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'aggro' in m.ask) { if (this.adventure) stageAggro(this.adventure, you, isAggro(m.ask.aggro) ? m.ask.aggro : null); }
         else if (FEEL && m.t === 'ask' && m.feature === 'testing' && 'spawn' in m.ask) { const comer = comerOf(m.ask.spawn); if (comer) this.situation?.add(comer); }
