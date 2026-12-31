@@ -16,14 +16,16 @@ export const SONG_LOOKS: readonly SongLook[] = [
 export const toneOf = (song: number, n: number): number => { const { base, tune } = SONG_LOOKS[song]!; return base * 2 ** (tune[n % tune.length]! / 12); };
 
 const line = (d: string) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-const noteArt = (song: number, at = '') => { const { note, pale } = SONG_LOOKS[song]!; return `<g transform="${at}"><path d="${note}" fill="${pale}" stroke="${INK}" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/></g>`; };
+const noteArt = (song: number, at = '') => { const { note, pale, color } = SONG_LOOKS[song]!; return `<g transform="${at}"><path d="${note}" fill="#fff" stroke="${pale}" stroke-width="2.5" stroke-linejoin="round" paint-order="stroke" style="filter:drop-shadow(0 0 5px ${color}) drop-shadow(0 0 2px ${color})"/></g>`; };
 const rays = Array.from({ length: 10 }, (_, i) => `<path d="M24 24 20 -1H28Z" transform="rotate(${i * 36} 24 24)"/>`).join('');
 /** The note of a song and what it does: lines of someone who runs, blades to both sides, or a shield behind it. ready: the next right click is the strong one. */
 export function songArt(song: number, ready = false): string {
-  const { color, deep } = SONG_LOOKS[song]!;
-  const back = ready ? `<g fill="${color}" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round">${rays}</g><circle cx="24" cy="24" r="16.5" fill="${deep}" stroke="${INK}" stroke-width="2.6"/>` : song === 2 ? `<path d="M24 2 44 8V24C44 36 34 43 24 47 14 43 4 36 4 24V8Z" fill="${color}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>` : `<circle cx="${song ? 24 : 28}" cy="24" r="19" fill="${color}" stroke="${INK}" stroke-width="3"/>`;
+  const { color, deep, pale } = SONG_LOOKS[song]!, fill = `url(#song-light-${song})`;
+  const back = ready ? `<g fill="${color}" stroke="${pale}" stroke-width="1.2" stroke-linejoin="round">${rays}</g><circle cx="24" cy="24" r="16.5" fill="${fill}" stroke="${pale}" stroke-width="1.8"/>` : song === 2 ? `<path d="M24 2 44 8V24C44 36 34 43 24 47 14 43 4 36 4 24V8Z" fill="${fill}" stroke="${pale}" stroke-width="2.2" stroke-linejoin="round"/>` : `<circle cx="${song ? 24 : 28}" cy="24" r="19" fill="${fill}" stroke="${pale}" stroke-width="2.2"/>`;
   const more = ready ? '' : song === 0 ? line('M1 14H11M-1 24H8M1 34H11') : song === 1 ? line('M2 12C-2 20-2 28 2 36M46 12C50 20 50 28 46 36') : '';
-  return back + more + noteArt(song, ready ? 'translate(9.6 9.6) scale(.6)' : song === 0 ? 'translate(12.5 8.5) scale(.62)' : 'translate(8.6 9) scale(.64)');
+  // A disc of night with the light of the song in it.
+  const light = `<defs><radialGradient id="song-light-${song}" cy=".42" r=".62"><stop offset="0" stop-color="${color}"/><stop offset=".55" stop-color="${deep}"/><stop offset="1" stop-color="${INK}"/></radialGradient></defs>`;
+  return light + `<g style="filter:drop-shadow(0 0 2.5px ${color})">${back}</g>` + more + noteArt(song, ready ? 'translate(9.6 9.6) scale(.6)' : song === 0 ? 'translate(12.5 8.5) scale(.62)' : 'translate(8.6 9) scale(.64)');
 }
 
 interface Playing { song: number; ready: boolean }

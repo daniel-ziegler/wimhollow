@@ -27,7 +27,7 @@ import { carriesOn, carrySteps, LUNGE, lungeOf, lungeSteps, stabLasts } from '..
 import { pullOf } from '../rules/features/gather';
 import { HOOK_IN, hookWay } from '../rules/features/halberd';
 import { DRAG, IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
-import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
+import { comesAlong, IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
 import { isRank } from '../rules/features/kinds/ranks';
 import type { Energy } from '../rules/spirit';
 import type { BossKind } from '../rules/features/bosses';
@@ -52,7 +52,7 @@ const MOST_BEHIND = 120;
 /** A press during a punch always counts: the next one begins as soon as this one is over. Longer than any punch. */
 const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
-const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], nightglass_daggers: [30, 60, 30, 70, 60, 80, 30, 150, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
+const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], /** Most where the two turns bite. */ nightglass_daggers: [40, 25, 25, 50, 220, 280, 30, 170, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
 const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 200, 560], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 112, 0, 62, 118] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
@@ -158,7 +158,7 @@ export type Happening =
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
   | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'shot' | 'lands' | 'charged' | 'pours' | 'cracks' | 'lets-out' | 'sends' | 'comes' | 'pops'; by: number; x: number; z: number; dir: number; n: number }
   /** The Moonwood Harp, see view/features/harp.ts: a note bounces on, somebody goes on to another song, or plays it for everyone. n: which one of the melody. */
-  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; n: number }
+  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; n: number; /** How often this note has bounced. */ hop?: number }
   /** Someone comes down with a Kettle Drum, see view/features/energy.ts. */
   | { t: 'drum'; by: number; x: number; z: number; reach: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
@@ -499,7 +499,7 @@ export class Fight {
     if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
     // Your own blow throws it at once. Everything else comes with the server's word, see flingAs.
     const left = pushLeft(imp.pushes, by, now, true), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
-    const pulls = gathers && by === this.game.you && !far && imp.hp > damage && kindOf(imp).thrown && !elementsOf(this.game).ethereal.has(by) ? pullOf(this.game.position, this.swings.get(by)?.dir ?? dir, gathers, imp, kindOf(imp).power?.pushed) : null;
+    const pulls = gathers && by === this.game.you && !far && imp.hp > damage && kindOf(imp).thrown && !elementsOf(this.game).ethereal.has(by) ? pullOf(this.game.position, this.swings.get(by)?.dir ?? dir, gathers, imp, comesAlong(imp)) : null;
     if (pulls) { if (imp.state !== 'stunned') this.fling(imp, endOf(this.game.land, imp, pulls.way, pulls.tiles), DRAG.ms, false, now, null); return; }
     if (!goes) return;
     const { tiles, ms, flies } = shorter(goes, left);
