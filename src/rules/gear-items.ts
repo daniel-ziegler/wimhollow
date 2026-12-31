@@ -103,18 +103,19 @@ export const GEAR_ITEMS = {
   yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
   blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
   // What goes on the patchwork board.
-  // One small patch for each element. Its arrow turns what it points at into that.
-  fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
-  // On trial, only on boards of the lab (LAB_ONLY in items.ts).
-  lesser_fire: { name: 'Lesser Fire Patch', group: 'weapons' }, greater_fire: { name: 'Greater Fire Patch', group: 'weapons' }, lesser_wind: { name: 'Lesser Wind Patch', group: 'weapons' }, greater_wind: { name: 'Greater Wind Patch', group: 'weapons' }, spirit_bolt: { name: 'Spirit Bolt', group: 'weapons' }, seed_pod: { name: 'Seed Pod', group: 'weapons' },
+  // One small patch for each element, which gives it to whatever touches it.
+  fire_patch: { name: 'Lesser Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lesser Lightning Patch', group: 'weapons' }, life_patch: { name: 'Lesser Life Patch', group: 'weapons' },
+  // The same, twice as strong. They also reach whatever is connected.
+  greater_fire: { name: 'Greater Fire Patch', group: 'weapons' }, greater_lightning: { name: 'Greater Lightning Patch', group: 'weapons' }, greater_life: { name: 'Greater Life Patch', group: 'weapons' }, greater_wind: { name: 'Greater Wind Patch', group: 'weapons' }, greater_shadow: { name: 'Greater Shadow Patch', group: 'weapons' }, greater_radiance: { name: 'Greater Radiance Patch', group: 'weapons' },
+  // Spells and other things that patches do. Without an element they are plain, and an element patch makes them its own.
+  spirit_bolt: { name: 'Spirit Bolt', group: 'weapons' },
   fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   whirlwind_patch: { name: 'Whirlwind', group: 'weapons' }, claw_patch: { name: 'Shadow Claw', group: 'weapons' }, sunbeam_patch: { name: 'Sunbeam', group: 'weapons' },
-  wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
+  wind_patch: { name: 'Lesser Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Lesser Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Lesser Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
-  friendship_braid: { name: 'Friendship Braid', group: 'weapons' },
   // These make room for more patches.
   clothespin: { name: 'Clothespin', group: 'weapons' }, clothesline: { name: 'Clothesline', group: 'weapons' },
-  acorn_cup: { name: 'Acorn Cup', group: 'weapons' }, honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
+  honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
   raindrop: { name: 'Raindrop', group: 'weapons' },
@@ -141,9 +142,9 @@ export const GEAR_ITEMS = {
   beehive: { name: 'Beehive', group: 'weapons' },
   hot_coal: { name: 'Hot Coal', group: 'weapons' },
   woodpecker: { name: 'Woodpecker', group: 'weapons' }, crow_feather: { name: 'Crow Feather', group: 'weapons' }, hedgehog: { name: 'Hedgehog', group: 'weapons' },
-  slingshot: { name: 'Slingshot', group: 'weapons' }, firecracker: { name: 'Firecracker', group: 'weapons' }, domino: { name: 'Domino', group: 'weapons' }, snowball: { name: 'Snowball', group: 'weapons' }, jam_jar: { name: 'Jam Jar', group: 'weapons' }, echo_shell: { name: 'Echo Shell', group: 'weapons' },
+  slingshot: { name: 'Slingshot', group: 'weapons' }, firecracker: { name: 'Seed Pod', group: 'weapons' }, domino: { name: 'Domino', group: 'weapons' }, snowball: { name: 'Snowball', group: 'weapons' }, jam_jar: { name: 'Jam Jar', group: 'weapons' }, echo_shell: { name: 'Echo Shell', group: 'weapons' },
   wind_chime: { name: 'Wind Chime', group: 'weapons' }, black_cat: { name: 'Black Cat', group: 'weapons' }, star_lantern: { name: 'Star Lantern', group: 'weapons' },
-  candle: { name: 'Candle', group: 'weapons' }, storm_kite: { name: 'Storm Kite', group: 'weapons' }, seedling: { name: 'Seedling', group: 'weapons' }, rainbow_ribbon: { name: 'Rainbow Ribbon', group: 'weapons' },
+  candle: { name: 'Candle', group: 'weapons' }, storm_kite: { name: 'Storm Kite', group: 'weapons' }, seedling: { name: 'Seedling', group: 'weapons' },
   mosquito: { name: 'Mosquito', group: 'weapons' },
   stag_beetle: { name: 'Stag Beetle', group: 'weapons' },
   lucky_penny: { name: 'Lucky Penny', group: 'weapons' },
@@ -440,6 +441,14 @@ export const GEAR_RECIPES = {
   wind_patch: { makes: 'wind_patch', needs: { pale_silk: 3, whirl_feather: 1, reed: 3 } },
   shadow_patch: { makes: 'shadow_patch', needs: { blue_silk: 3, moon_moss: 3, glowcap: 4, owl_feather: 1 } },
   radiance_patch: { makes: 'radiance_patch', needs: { blue_silk: 3, glow_gem: 4, amber: 3, blue_amber: 1 } },
+  // The greater ones are made from the lesser one, with what a boss or a rare rock brings.
+  greater_fire: { makes: 'greater_fire', needs: { fire_patch: 1, violet_silk: 2, ember: 1, amber: 3, red_resin: 1 } },
+  greater_lightning: { makes: 'greater_lightning', needs: { lightning_patch: 1, violet_silk: 2, storm_pearl: 1, amber: 3, star_iron: 1 } },
+  greater_life: { makes: 'greater_life', needs: { life_patch: 1, violet_silk: 2, living_thread: 1, glow_gem: 4, clover: 1 } },
+  greater_wind: { makes: 'greater_wind', needs: { wind_patch: 1, violet_silk: 2, whirl_eye: 1, whirl_feather: 4, owl_feather: 1 } },
+  greater_shadow: { makes: 'greater_shadow', needs: { shadow_patch: 1, violet_silk: 2, nightglass: 2, moon_moss: 4, black_opal: 1 } },
+  greater_radiance: { makes: 'greater_radiance', needs: { radiance_patch: 1, violet_silk: 2, rose_quartz: 2, amber: 4, sunstone: 1 } },
+  spirit_bolt: { makes: 'spirit_bolt', needs: { blue_silk: 3, glow_gem: 3, reed: 2, blue_amber: 1 } },
   // Spells. The first three take what a boss drops, so everyone can make one of each.
   healing_patch: { makes: 'healing_patch', needs: { blue_silk: 3, living_thread: 1, glow_gem: 1, reed: 2 } },
   fireball_patch: { makes: 'fireball_patch', needs: { blue_silk: 3, ember: 1, amber: 2, glowcap: 3 } },
@@ -455,8 +464,6 @@ export const GEAR_RECIPES = {
   bead_string: { makes: 'bead_string', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
-  friendship_braid: { makes: 'friendship_braid', needs: { golden_silk: 3, reed: 4, soft_fur: 2, golden_leaf: 1, star_sapphire: 1 } },
-  acorn_cup: { makes: 'acorn_cup', needs: { golden_silk: 3, birch_wood: 2, bark_curl: 1, silver_acorn: 1, golden_leaf: 1 } },
   honey_drop: { makes: 'honey_drop', needs: { violet_silk: 3, beeswax: 4, glow_gem: 2, red_resin: 1, glowing_heartwood: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { golden_silk: 3, birch_wood: 3, stone: 4, glow_mushroom: 1, sunstone: 1 } },
   night_owl: { makes: 'night_owl', needs: { violet_silk: 3, moon_moss: 3, whirl_feather: 2, owl_feather: 1, ember_feather: 1 } },
@@ -510,5 +517,4 @@ export const GEAR_RECIPES = {
   black_cat: { makes: 'black_cat', needs: { violet_silk: 3, soft_fur: 4, moon_moss: 2, star_iron: 1, black_opal: 1 } },
   star_lantern: { makes: 'star_lantern', needs: { violet_silk: 3, amber: 4, glow_gem: 3, blue_amber: 1, sunstone: 1 } },
   seedling: { makes: 'seedling', needs: { violet_silk: 3, glow_gem: 2, dewberry: 4, clover: 1, golden_leaf: 1 } },
-  rainbow_ribbon: { makes: 'rainbow_ribbon', needs: { golden_silk: 3, reed: 4, bell_petal: 1, sunstone: 1, star_sapphire: 1 } },
 } as const;

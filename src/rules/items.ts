@@ -98,7 +98,7 @@ export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id =>
 /** What there is only where gathering is on trial (gathers.ts). */
 const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack']);
 /** What there is only on the lab's boards (SEWN in features/feel-try.ts): elements that run along with spirit energy. Nobody can make or find them. */
-const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>(['lesser_fire', 'greater_fire', 'lesser_wind', 'greater_wind', 'spirit_bolt', 'seed_pod']);
+const LAB_ONLY: ReadonlySet<ItemId> = new Set<ItemId>();
 export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id) || LAB_ONLY.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;

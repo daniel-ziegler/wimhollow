@@ -67,8 +67,7 @@ const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
   const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy, each: 'trigger' }) : '';
   // Its name says which element it gives. What a stack of that does is what people want to know.
-  if (pieceOf(item)?.runs) return `${price}${firsts(all, 3)}`;
-  if (elementOf(item)) return `${price}${firsts(all.slice(1), 2)}`;
+  if (elementOf(item)) return `${price}${firsts(all, pieceOf(item)!.greater ? 3 : 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
   return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
 }
@@ -95,6 +94,7 @@ export function briefCard(html: string): string | null {
   page.innerHTML = html;
   const text = page.querySelector('.tip-text'), rows = text ? [...text.children].filter(e => !e.matches('h2, .kind, .why, .price')) : [];
   if (!text || rows.length < 4) return null;
-  for (const row of rows.slice(2)) row.remove();
+  // An element patch works for everything around it, and a spell can have an element of its own there, so they have a line more.
+  for (const row of rows.slice(/^(Element|Spell|Chain)/.test(text.querySelector('.kind')?.textContent ?? '') ? 3 : 2)) row.remove();
   return page.innerHTML;
 }
