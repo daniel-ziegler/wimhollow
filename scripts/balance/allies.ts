@@ -42,7 +42,7 @@ const GEAR_FIRST = process.env.GEAR === 'first';
 for (const part of (process.env.SET ?? '').split(',').filter(Boolean)) { const [name, value] = part.split('='), [whose, key] = name!.split('.'); (ram as unknown as Record<string, Record<string, unknown>>)[whose!.toUpperCase()]![key!] = Number(value); }
 ram.useFierce(!!process.env.FIERCE);
 // The same for the harder fights of the other two. Set chase.share, swings.bellwether.hurts and so on with BOSS=chase.share=0.4.
-mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
+mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.darts = !process.env.PLAIN && !process.env.UNDASHED; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
 for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone. */
 const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';

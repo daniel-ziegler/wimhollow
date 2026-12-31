@@ -21,6 +21,9 @@
 #hud.unfolds #hotbar .unfold { bottom: calc(100% + 8 * var(--p) + var(--up) - 5 * var(--p)); }
 /* The signs over the bar and the lines above it make room. */
 #hud.unfolds :is(#hotbar, #worn) .call { display: none; }
+/* These signs stand over the tab and not on its name. */
+#hud:has(.unfold) :is(#hotbar, #worn) .call { bottom: calc(100% + 2.5rem); }
+@media (min-width: 661px) { #hud:has(.unfold):not(.unfolds) #hint { margin-bottom: 1.5rem; } }
 #hud.unfolds :is(#hint, #gathered, #build) { margin-bottom: calc(var(--up) + 1.6rem); }
 @media (max-width: 660px) {
   /* The row above the hotbar leaves room for the button. */

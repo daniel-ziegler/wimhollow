@@ -8,21 +8,24 @@ import type { Game } from '../../game';
 import type { Burning } from '../../pack/ball-fire';
 import { ballFire } from '../../pack/edge';
 import { Fire } from '../fire';
-import { givesUp, grownIn, looseAt, offBlade, stillSwings, type Loose } from '../off-blade';
+import { goneIn, spotOf, upTo } from '../../flight';
+import { leaves, waitsForBlow, type Flight } from '../off-blade';
 import { Batch } from '../ink';
 import { shed, slivers, Sparks } from './fireball-looks';
 import type { FeatureView, Scene } from './scene';
 import { actor, share, small } from '../../others';
 
 const HIGH = 0.72;
-/** One that comes off a blade is where the server has it this far before the middle of whoever it goes for, in tiles. */
-const JOINS = 0.35;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 
-interface Ball { by: number; x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number; /** Where it came off a blade, next to where the server's is, in tiles. */ off: [number, number, number] | null; /** For how long it is on its way from there to where the server's is, in seconds. */ joins: number }
+interface Ball { by: number; x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number }
+/** One that a patch threw. since: when the server said so. to: where it was aimed. ends: where it bursts, once that is known. flies: null until the drawn blow lands. stood: how far it would have come while it waited inside somebody, and was: how far it was before, in tiles. */
+interface Flung { by: number; since: number; way: number; to: { x: number; z: number }; far: number; ends: { x: number; z: number } | null; flies: Flight | null; burns: Burning | null; stood: number; was: number }
 /** So long before it reaches somebody's body it begins to sink into them, in tiles. */
 const SINKS = 0.3;
+/** How far before the middle of whoever it was aimed at it bursts, in tiles. */
+const INTO = 0.15;
 /** The longest it waits inside somebody, in seconds. */
 const WAITS = 0.15;
 
@@ -47,16 +50,8 @@ function move(ball: Ball, far: number) {
   }
 }
 
-/** Where it is drawn. One from a blade flies in one straight line from there to whoever it goes for, while the server has it come from the middle of the person. So what is left between the two shrinks evenly on the way. */
-function seen({ x, z, way, age, off, joins }: Ball) {
-  if (!off || age >= joins) return { x, y: HIGH, z, way };
-  const left = 1 - age / joins;
-  return { x: x + off[0] * left, y: HIGH + off[1] * left, z: z + off[2] * left, way: Math.atan2(Math.sin(way) * FIREBALL.speed - off[0] / joins, Math.cos(way) * FIREBALL.speed - off[2] / joins) };
-}
-
 function live(game: Game): Scene {
-  /** Those that have come off a blade and aren't thrown yet. */
-  let soon: { by: number; until: number }[] = [], loose: { one: Loose; burns: Burning; was: { x: number; z: number } }[] = [];
+  const flung = new Map<number, Flung>();
   const group = new THREE.Group(), fire = new Fire(), balls = new Map<number, Ball>(), flames = ballFire(), mine = fireballsOf(game), fight = fightOf(game);
   const sparks = new Sparks(), pieces = slivers().map(shape => new Batch(shape, true));
   group.add(fire.mesh, flames.mesh, ...pieces.map(p => p.group));
@@ -73,20 +68,17 @@ function live(game: Game): Scene {
   };
   return {
     group, first() { const own = new Fire(); own.wink({ x: 0, y: 0.5, z: 0 }); own.update(0.016); return [own.mesh, ...flames.ready()]; },
-    welcome() { for (const id of [...balls.keys()]) drop(id); for (const l of loose) l.burns.out(); loose = []; soon = []; },
+    welcome() { for (const id of [...balls.keys()]) drop(id); for (const f of flung.values()) f.burns?.out(); flung.clear(); },
     news(message) {
       const m = message as FireballNews;
       if (m.t === 'ready') { mine.wait(m.ms, performance.now()); return; }
       if (m.t === 'ball') {
-        const now = performance.now(), i = (soon = soon.filter(s => s.by !== m.by), loose).findIndex(l => l.one.who === m.by), [waiting] = i < 0 ? [] : loose.splice(i, 1), one = waiting?.one ?? offBlade(game, m.by, m.way, 1, now), at = one && looseAt(game, one, now), sin = Math.sin(m.way), cos = Math.cos(m.way);
-        const goes = m.to ? Math.hypot(m.to[0] - m.x, m.to[1] - m.z) - JOINS : m.far, long = Math.max(0.5, goes), on = at ? (at.x - m.x) * sin + (at.z - m.z) * cos : 0, less = Math.min(0, long * 0.7 - on);
-        // Never so far ahead that it would have to come back.
-        const off: Ball['off'] = at ? [at.x - m.x + sin * less, at.y - HIGH, at.z - m.z + cos * less] : null;
-        balls.set(m.id, { by: m.by, x: m.x, z: m.z, way: m.way, age: 0, burns: waiting?.burns ?? flames.add(at?.x ?? m.x, at?.y ?? HIGH, at?.z ?? m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0, off, joins: long / FIREBALL.speed });
+        if (m.flung) { flung.set(m.id, { by: m.by, since: performance.now(), way: m.way, to: spot(m.to) ?? { x: m.x + Math.sin(m.way) * m.far, z: m.z + Math.cos(m.way) * m.far }, far: m.far, ends: null, flies: null, burns: null, stood: 0, was: 0 }); return; }
+        balls.set(m.id, { by: m.by, x: m.x, z: m.z, way: m.way, age: 0, burns: flames.add(m.x, HIGH, m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0 });
         if (m.by !== game.you) mine.cast(m.by, m.way, performance.now());
         return;
       }
-      if (m.t === 'soon') { soon.push({ by: m.by, until: performance.now() + m.ms }); return; }
+      const thrown = flung.get(m.id); if (thrown) { if (m.t === 'burst') thrown.ends = { x: m.x, z: m.z }; return; }
       const ball = balls.get(m.id);
       if (m.t === 'bend') {
         if (!ball) return;
@@ -99,15 +91,25 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
-      soon = soon.filter(s => {
-        if (stillSwings(game, s.by, now) && now < s.until) return true;
-        const one = offBlade(game, s.by, null, s.until - now, now), at = one && looseAt(game, one, now); if (at) loose.push({ one, burns: flames.add(at.x, at.y, at.z, one.dir), was: at }); return false;
-      });
-      loose = loose.filter(l => {
-        actor(l.one.who); const at = givesUp(l.one, now) ? null : looseAt(game, l.one, now); if (!at) { l.burns.out(); return false; }
-        const x = at.x - l.was.x, z = at.z - l.was.z, big = 0.35 + 0.65 * grownIn(l.one, now); l.was = at;
-        l.burns.to(at.x, at.y, at.z, Math.hypot(x, z) > 0.01 ? Math.atan2(x, z) : l.one.dir, big * small()); fire.glow(at, 0.6 * big * share()); return true;
-      });
+      for (const [id, one] of flung) {
+        actor(one.by);
+        if (!one.flies) {
+          if (waitsForBlow(game, one.by, one.since, now)) continue;
+          one.flies = leaves(game, one.by, one.to, one.way, FIREBALL.speed, now); if (!one.flies) { flung.delete(id); continue; }
+          const { x, y, z } = one.flies.from; one.burns = flames.add(x, y, z, one.flies.way);
+        }
+        const f = one.flies, burns = one.burns!, /* Into whoever it was aimed at, also where the server had it touch them a little sooner. */ ends = !one.ends ? Infinity : Math.max(upTo(f, one.ends), Math.hypot(one.ends.x - one.to.x, one.ends.z - one.to.z) < 0.9 ? f.aims - INTO : 0), alive = [...fight.imps.values()].filter(i => i.hp > 0); let far = goneIn(f, now) - one.stood;
+        // Inside somebody it waits for the server's word, so that nobody sees it come out behind them.
+        const next = spotOf(f, far); if (!one.ends && one.stood < WAITS * FIREBALL.speed && alive.some(i => upTo(f, i) <= far && Math.hypot(i.x - next.x, i.z - next.z) < kindOf(i).radius + FIREBALL.radius)) { one.stood += far - one.was; far = one.was; }
+        one.was = far;
+        if (far >= ends) { burst(spotOf(f, ends), f.way, one.by); burns.out(); flung.delete(id); continue; }
+        // Its explosion is on its way by then, unless the news got lost.
+        if (far > one.far + 4) { burns.out(); flung.delete(id); continue; }
+        const at = spotOf(f, far), near = Math.max(0, Math.min(1, ...alive.map(i => (Math.hypot(i.x - at.x, i.z - at.z) - kindOf(i).radius) / SINKS), ...[...game.land.bodies].map(b => (Math.hypot(b.x - at.x, b.z - at.z) - b.radius) / SINKS)));
+        // Right in front of somebody it would shrink away before anybody saw it.
+        burns.to(at.x, at.y, at.z, f.way, Math.max(far < 0.8 ? 0.75 : 0, near) * small()); fire.glow(at, (0.7 + 0.15 * Math.sin(now / 23)) * share());
+        if (far > 1.2) { const dir = { x: Math.sin(f.way), y: 0, z: Math.cos(f.way) }; shed(fire, { x: at.x - dir.x, y: at.y, z: at.z - dir.z }, dir, FIREBALL.speed, seconds, 0.5); }
+      }
       for (const [id, ball] of balls) {
         actor(ball.by); const long = FIREBALL.speed * seconds;
         // Its explosion is on its way by then, unless the news got lost.
@@ -117,9 +119,9 @@ function live(game: Game): Scene {
         if (inside) ball.waits += seconds;
         else if (ball.ends || ball.path.length || ball.age * FIREBALL.speed <= ball.far) move(ball, long);
         const near = Math.max(0, Math.min(1, ...alive.map(i => (Math.hypot(i.x - ball.x, i.z - ball.z) - kindOf(i).radius) / SINKS), ...[...game.land.bodies].map(b => (Math.hypot(b.x - ball.x, b.z - ball.z) - b.radius) / SINKS)));
-        const at = seen(ball); ball.burns.to(at.x, at.y, at.z, at.way, near * small()); fire.glow({ x: at.x, y: at.y, z: at.z }, (0.7 + 0.15 * Math.sin(now / 23)) * share());
+        const at = { x: ball.x, y: HIGH, z: ball.z }; ball.burns.to(at.x, at.y, at.z, ball.way, near * small()); fire.glow({ x: at.x, y: at.y, z: at.z }, (0.7 + 0.15 * Math.sin(now / 23)) * share());
         if (ball.ends && !ball.path.length) { burst(ball, ball.way, ball.by); drop(id); continue; }
-        if (ball.age > 0.1) { const dir = { x: Math.sin(at.way), y: 0, z: Math.cos(at.way) }; shed(fire, { x: at.x - dir.x, y: at.y, z: at.z - dir.z }, dir, FIREBALL.speed, seconds, 0.5); }
+        if (ball.age > 0.1) { const dir = { x: Math.sin(ball.way), y: 0, z: Math.cos(ball.way) }; shed(fire, { x: at.x - dir.x, y: at.y, z: at.z - dir.z }, dir, FIREBALL.speed, seconds, 0.5); }
       }
       actor(null);
       for (const [who, { at, dir }] of mine.casts) {

@@ -28,7 +28,7 @@ import { ahead } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
-import { bodyLight, lit } from './body-light';
+import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
 import { ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
@@ -716,6 +716,7 @@ export class PeopleView {
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.name !== people.get(id)!.name || captions.on !== !!figure.label || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
       figure.label?.remove(); figure.low?.remove(); figure.bar?.element.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.light.dispose(); if (figure.aura) { this.group.remove(figure.aura.mesh); figure.aura.dispose(); } figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
+    const bars: AllyBar[] = [];
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
       if (!figure) {
@@ -769,7 +770,7 @@ export class PeopleView {
       if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
       const shines = !this.studio && lit(figure.light, person.id, figure.up, figure.group.position.y);
       for (const mesh of figure.lights) mesh.visible = shines;
-      figure.light.uniforms.uTime!.value = this.time % 1000; figure.aura?.frame(shines && (bodyLight(person.id)?.guard ?? 0) > 0.01, figure.group.position, this.time);
+      figure.light.uniforms.uTime!.value = this.time % 1000; figure.aura?.frame(shines ? glowOf(person.id) : null, figure.group.position, this.time);
       this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
       this.letsFly(figure, person.id);
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
@@ -799,8 +800,8 @@ export class PeopleView {
       const barred = hurtSign.on && hurtSign.bar && person.id !== you && !this.studio;
       if (barred && !figure.bar) this.labels.append((figure.bar = new AllyBar()).element); else if (!barred && figure.bar) { figure.bar.element.remove(); figure.bar = null; }
       if (figure.bar) {
-        const { element } = figure.bar; element.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1; figure.bar.show(person.id, person.well);
-        element.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
+        const { bar } = figure; bar.element.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1; bar.show(person.id, person.well);
+        bar.x = (this.at.x + 1) / 2 * width; bar.y = (1 - this.at.y) / 2 * height; bars.push(bar);
       }
       if (figure.low) {
         figure.low.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1;
@@ -811,6 +812,7 @@ export class PeopleView {
         figure.label.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
       }
     }
+    if (bars.length) AllyBar.place(bars, seconds);
   }
   /** A weapon that is thrown is the same one as in the hand, only somewhere else, so whatever is on it comes along. */
   private letsFly({ held: thing }: Figure, id: number) {

@@ -5,8 +5,9 @@
 import { endOuting } from './found';
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, versionsOf, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, versionsOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
+import type { Land } from '../land';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
@@ -21,12 +22,14 @@ import { giveSeasons, lessSeasoned, putSeasons, takeSeasons } from './seasoned';
 import { isFood } from '../food';
 
 /** What the browser hears when you press Use on a chest, or what Wim says about it. */
-export type StorageNews = { open: number } | { says: WimLineId }
+export type StorageNews = { open: number } | { says: WimLineId } | { /** Something had no room, or fell beside them. */ full: true } | { /** How many stayed in the chest after "Take all", for want of room. */ left: number }
 
 /** How close you have to be to pick up what a thief dropped, in tiles. */
 const PICK_UP = 0.9;
+/** The same for what fell from their own full inventory. It lies a little apart, and comes back as soon as there is room. */
+const OWN = 1.7;
 /** How far from someone their things land, and how much room each has from others that lie there, in tiles. Within USE_REACH, so that E takes it back from where they stand. */
-const NEAREST = 0.7, FARTHEST = USE_REACH - 0.1, APART = 0.55;
+const NEAREST = 0.7, FARTHEST = USE_REACH - 0.1, APART = 0.75;
 /** Counts treetops as this much bigger, so that no part of an item is under their leaves. */
 const CROWN = 1.3;
 /** Which ways to try, from where someone aims, in radians. */
@@ -51,6 +54,22 @@ export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most =
 }
 /** The same once what was on them is with whoever took them. */
 const lessIn = (adventure: Adventure, chest: Thing, item: ItemId, count: number) => adventure.change(chest, { [item]: Math.max(0, (contents(chest)[item] ?? 0) - count) });
+/** How far from a workbench a chest may stand for people to craft from it, in tiles. */
+export const NEARBY = 7;
+/** The chests that a workbench can use, the nearest first: those nearby with no wall or shut door between. Both sides ask it. */
+export const chestsBy = (land: Land, { x, z }: { x: number; z: number }): Thing[] => { const far = (t: Thing) => Math.hypot(t.x - x, t.z - z); return [...land.ofKind('storage_chest')].filter(t => far(t) <= NEARBY && land.reaches({ x, z }, t)).sort((a, b) => far(a) - far(b) || a.id - b.id); };
+/** All that lies in these together. */
+export function allIn(chests: readonly Thing[]): Items {
+  const all: Items = {};
+  for (const chest of chests) for (const [item, count] of listItems(contents(chest))) all[item] = (all[item] ?? 0) + count;
+  return all;
+}
+/** What someone can craft from at a workbench: what they have, and what lies in those chests. Tools only count while people have them. */
+export function stockOf(bag: Readonly<Items>, chests: readonly Thing[]): Items {
+  const all = { ...bag };
+  for (const [item, count] of listItems(allIn(chests))) if (!toolSlotOf(item)) all[item] = (all[item] ?? 0) + count;
+  return all;
+}
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });
 
@@ -58,9 +77,9 @@ export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, c
  * Where something lands that a person drops toward a spot: that way, but only as far as nothing is between, so that it
  * never ends up behind a wall or in the water. It turns aside a little when treetops would hide it, or things lie there.
  */
-function landing({ land, things }: Adventure, player: Player, x: number, z: number) {
+function landing({ land, things }: Adventure, player: Player, x: number, z: number, least = NEAREST) {
   const dx = x - player.x, dz = z - player.z, far = Math.hypot(dx, dz), toward = far > 0.01 ? Math.atan2(dx, dz) : player.facing;
-  const most = Math.min(FARTHEST, Math.max(NEAREST, far)), pieces = Math.ceil(most / 0.1);
+  const most = Math.min(FARTHEST, Math.max(least, far)), pieces = Math.ceil(most / 0.1);
   const lying = [...things.values()].filter(t => t.kind === 'loot' || t.kind === 'pickup');
   const trees = land.map.scenery.filter(s => !land.felled.has(s.id) && Math.hypot(s.x - player.x, s.z - player.z) < 14).map(s => ({ ...s, kind: s.kind === 'hollowtree' ? 'oak' as const : s.kind, size: s.size * CROWN }));
   let best: { x: number; z: number } | null = null, good = -1, from = 0;
@@ -83,22 +102,23 @@ export function putDown(adventure: Adventure, player: Player, item: ItemId, x: n
   for (const [id, count] of listItems(items)) { const spot = landing(adventure, player, x, z); const pile = adventure.add('loot', spot.x, spot.z, { item: id, count, placed: true }); if (isFood(id)) putSeasons(adventure, pile, id, lessSeasoned(adventure, player, id)); }
   return true;
 }
-const FULL = 'Your inventory is full. Put things in a storage chest, or drop some.';
+const isFull = (adventure: Adventure, player: Player) => adventure.news('storage', { full: true } satisfies StorageNews, player);
 /** Whether at least one more of an item fits in someone's bag. If not, it tells them. */
 export function hasRoom(adventure: Adventure, player: Player, item: ItemId): boolean {
   if (roomOf(adventure, player, item) > 0) return true;
-  adventure.say(player, FULL);
+  isFull(adventure, player);
   return false;
 }
-/** Puts what didn't fit in someone's bag on the ground beside them, on a pile of the same that lies there already if there is one. */
+/** Puts what didn't fit in someone's bag on the ground around them, on their own pile of the same if there is one. It goes back to them by itself once they have room, and anyone else can take it with E. */
 export function leave(adventure: Adventure, player: Player, items: Items) {
+  const whose = adventure.key(player);
   for (const [item, count] of listItems(items)) {
-    const pile = adventure.thingsOf('loot').find(t => t.state.placed && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST && adventure.land.reaches(player, t));
+    const pile = adventure.thingsOf('loot').find(t => t.state.whose === whose && t.state.item === item && Math.hypot(t.x - player.x, t.z - player.z) <= FARTHEST && adventure.land.reaches(player, t));
     if (pile) { adventure.change(pile, { count: Number(pile.state.count) + count }); continue; }
-    const spot = landing(adventure, player, player.x, player.z);
-    adventure.add('loot', spot.x, spot.z, { item, count, placed: true });
+    const spot = landing(adventure, player, player.x, player.z, FARTHEST - 0.4);
+    adventure.add('loot', spot.x, spot.z, { item, count, placed: true, whose });
   }
-  adventure.say(player, `Your inventory is full. On the ground: ${listItems(items).map(([item, count]) => `${count} × ${ITEMS[item].name}`).join(', ')}.`);
+  isFull(adventure, player);
 }
 /** Someone takes as much of a pile as fits, and the rest stays. */
 function takePile(adventure: Adventure, player: Player, pile: Thing, item: ItemId) {
@@ -116,8 +136,8 @@ export const canStore = (item: ItemId) => canPutDown(item) && !isPatch(item);
  * What goes along when someone puts everything in that the chest already has some of: the count of each item. What they
  * have in the bar to use from there, such as seeds, stays. The browser asks too, to show whether there is anything.
  */
-export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[]): Items =>
-  Object.fromEntries(listItems(bag).filter(([item]) => versionsOf(item).some(id => Number(chest.state[id]) > 0) && canStore(item) && !isSeed(item) && !(itemInfo(item).use && bar.includes(item))));
+export const matching = (chest: Pick<Thing, 'state'>, bag: Readonly<Items>, bar: readonly (ItemId | null)[], seeds = false): Items =>
+  Object.fromEntries(listItems(bag).filter(([item]) => versionsOf(item).some(id => Number(chest.state[id]) > 0) && canStore(item) && (seeds || !isSeed(item)) && !(itemInfo(item).use && bar.includes(item))));
 
 /** Wim warns each person once, as they put their first things into a chest, for as long as raiders can still come. One vague line that doesn't name them: the rest is theirs to find out. */
 function warn(adventure: Adventure, player: Player, before: number) {
@@ -138,6 +158,9 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
   if (stored(chest) > before) warn(adventure, player, before);
 }
 
+/** Who heard already that a pile has no room in their inventory, by its id, until they walk off. */
+const hearers = new WeakMap<Adventure, Map<number, Set<number>>>();
+const toldOf = (adventure: Adventure) => { let told = hearers.get(adventure); if (!told) hearers.set(adventure, told = new Map()); return told; };
 /** Which chest each person has open, by their id. Not saved: a chest is shut unless someone is at it. */
 const lids = new WeakMap<Adventure, Map<number, number>>();
 const lidsOf = (adventure: Adventure) => { let open = lids.get(adventure); if (!open) lids.set(adventure, open = new Map()); return open; };
@@ -188,12 +211,20 @@ export const storage: Feature = {
       const player = adventure.players.get(id), chest = adventure.things.get(open);
       if (!player || !chest || !isNear(chest, player) || isDown(adventure, player)) hold(adventure, id, null);
     }
-    for (const loot of adventure.thingsOf('loot')) if (!loot.state.placed) for (const player of adventure.players.values()) {
-      if (Math.hypot(player.x - loot.x, player.z - loot.z) > PICK_UP || !adventure.land.reaches(player, loot)) continue;
-      const { item } = loot.state;
+    const told = toldOf(adventure);
+    for (const id of told.keys()) if (!adventure.things.has(id)) told.delete(id);
+    for (const loot of adventure.thingsOf('loot')) for (const player of adventure.players.values()) {
+      const { item, placed, whose } = loot.state, own = !!placed && whose === adventure.key(player);
+      if (placed && !own) continue;
+      const far = Math.hypot(player.x - loot.x, player.z - loot.z);
+      if (far > (own ? OWN : PICK_UP)) { if (far > OWN + 1) told.get(loot.id)?.delete(player.id); continue; }
+      if (!adventure.land.reaches(player, loot)) continue;
       if (!isItemId(item)) { adventure.remove(loot); break; }
-      // It lies there for whoever has room.
-      if (roomOf(adventure, player, item) <= 0) continue;
+      // It lies there for whoever has room, and says once to whoever doesn't why it stays.
+      if (roomOf(adventure, player, item) <= 0) {
+        if (!own && !told.get(loot.id)?.has(player.id)) { told.set(loot.id, (told.get(loot.id) ?? new Set()).add(player.id)); isFull(adventure, player); }
+        continue;
+      }
       takePile(adventure, player, loot, item);
       break;
     }
@@ -210,8 +241,8 @@ export const storage: Feature = {
     if (match === true) { store(adventure, player, chest, matching(chest, carried(adventure, player), slotsOf(adventure, player).bar)); return; }
     if (all === true) {
       const fits = listItems(contents(chest)).filter(([item]) => roomOf(adventure, player, item) > 0);
-      if (!fits.length) { if (stored(chest)) adventure.say(player, FULL); return; }
       for (const [item, most] of fits) { const some = Math.min(most, roomOf(adventure, player, item)); if (some < 1) continue; adventure.give(player, { [item]: some }); giveSeasons(adventure, player, chest, { [item]: some }); lessIn(adventure, chest, item, some); }
+      if (stored(chest)) adventure.news('storage', { left: stored(chest) } satisfies StorageNews, player);
       return;
     }
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return;

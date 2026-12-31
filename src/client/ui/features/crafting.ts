@@ -251,7 +251,8 @@ export const crafting: StartScreen = app => {
     changed: draw,
     news(news) {
       const said = news as CraftingNews;
-      if ('open' in said) { show(said.open); return; }
+      if ('open' in said) { if (!handOver.atBench(said.open)) show(said.open); return; }
+      if (handOver.crafted(said.made, said.count)) return;
       waiting = 0;
       if (!said.made) { draw(); return; }
       soundFiles.play('craft');
