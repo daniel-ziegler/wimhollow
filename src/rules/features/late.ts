@@ -40,7 +40,7 @@ export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) 
 export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
 
 /** How much harder the two behind the storm doors hit someone for each level that they are short of the highest. The goals send people there at that level, and whoever goes sooner feels it. */
-export const EARLY = { harder: 0.1 };
+export const EARLY = { harder: 0.18 };
 export function earlyHarm(adventure: Adventure, player: Player): number {
   const level = levelOf(adventure, player);
   // Pages for trying a boss have no levels, so nobody there is too early.
