@@ -186,8 +186,12 @@ export function withWiderField(land: WorldMap): WorldMap {
     if (coast.laid(x, z) > 0.1 || (landAt(x, z) < 1.4 && coast.sand(x, z) < 0) || shore(x, z) < -0.1) return 'water';
     return path(x, z) < 1 ? 'path' : 'grass';
   };
+  // The beach reaches past the western edge, and what lies there comes from the older land's tiles. Whoever has the build's file doesn't have those, so they are in a grid.
+  const WEST = 24, KINDS: readonly Tile[] = ['grass', 'path', 'water'], strip = new Uint8Array(WEST * size);
+  filled([strip], () => { for (let i = 0; i < strip.length; i++) strip[i] = KINDS.indexOf(tileNow((i % WEST) - WEST + 0.5, Math.floor(i / WEST) + 0.5)); });
+  const apron = (x: number, z: number): Tile => (x < 0 && x >= -WEST && z >= 0 && z < size ? KINDS[strip[Math.floor(z) * WEST + Math.floor(x) + WEST]!]! : tileNow(x, z));
   const wild: Wild = {
-    ...old, path, shore, woods: from(old.woods), scenery, coast, decks, apron: tileNow,
+    ...old, path, shore, woods: from(old.woods), scenery, coast, decks, apron,
     ...(old.hollow && { hollow: from(old.hollow) }), ...(old.stony && { stony: from(old.stony) }), ...(old.earthen && { earthen: tilesTo(old.earthen) }), ...(old.bare && { bare: from(old.bare) }), ...(old.area && { area: from(old.area) }), ...(old.deep && { deep: from(old.deep) }),
     ...(old.river && { river: flows(old.river) }), ...(old.also && { also: old.also.map(flows) }),
     ...(old.drops && { drops: old.drops.map(d => ({ ...d, rim: d.rim.map(([x, z]) => to(x, z)), stairs: d.stairs.map(s => { const [x, z] = to(s.x, s.z); return { ...s, x, z }; }) })) }),
