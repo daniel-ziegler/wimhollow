@@ -8,6 +8,7 @@ import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
 import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import { MARK_INK, MARKS, markAt, markShape, type Mark } from '../grades';
 import { chainText, countBlow, fliesNow, wider, trial } from '../skills';
@@ -456,7 +457,7 @@ export class Mining implements Scene {
     if (who === you) this.jolt(0, epic ? 0.2 : 0.12);
     if (!this.near(rock, 12)) return;
     // A label with its name would cover the next rock, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
-    if (who !== you) this.links?.panel.tell(itemInfo(item).name, epic ? 'Extremely rare!' : 'Rare!', rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, `Found by ${people.get(who)?.name ?? 'a friend'}`);
+    if (who !== you) this.links?.panel.tell(itemInfo(item).name, `${RARITY_WORDS[rarity]}!`, rarity, this.links.onScreen({ x: rock.x, y: epic ? 3.1 : 2.8, z: rock.z }), times.rises + times.stays, `Found by ${people.get(who)?.name ?? 'a friend'}`);
     this.sounds.near(who === you ? 1 : 0.6); if (epic) this.sounds.epic(); else this.sounds.star();
   }
   /** What is still up there goes into the bag. */

@@ -1,0 +1,82 @@
+// The maps that lead to weapons (rules/weapon-maps.ts), each person's own: which areas they have been to, which maps they have bought, and which of those weapons they have made since.
+// Whoever draws the maps isn't in the game yet, because Becca decides who that is and where they stand. Until then the thing `mapmaker` is only on the test page (weapon-maps-try.ts). Put one into the world in `open`, and everything here works.
+import type { Adventure } from '../adventure';
+import { RECIPES } from '../items';
+import { far } from '../numbers';
+import { biomeAt, hasWeaponMaps, isBiomeId, isMapId, MAP_IDS, WEAPON_MAPS, type BiomeId, type MapId } from '../weapon-maps';
+import type { Player } from '../world';
+import { isDown } from './combat';
+import type { Feature } from './feature';
+import { levelOf } from './levels';
+import { middleOfSquare, seenBy } from './map';
+
+/** To one person: all of theirs. */
+export interface WeaponMapNews { been: BiomeId[]; own: MapId[]; made: MapId[] }
+
+/** From how far away people can buy one, in tiles, with some room for a message that comes late. */
+const NEAR = 6;
+/** People are looked at this often, in milliseconds. */
+const LOOKS = 1000;
+/** Whoever saw this many squares of an area (features/map.ts) before the maps were there has been to it. Standing at its edge shows fewer. */
+const ENOUGH = 6;
+
+interface Mine { been: Set<BiomeId>; own: Set<MapId>; made: Set<MapId> }
+const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number }>();
+const worldOf = (adventure: Adventure) => { let of = all.get(adventure); if (!of) all.set(adventure, of = { people: new Map(), next: 0 }); return of; };
+const noteOf = (key: string) => `weapon-maps:${key}`;
+const list = <T>(value: unknown, is: (one: unknown) => one is T) => new Set(Array.isArray(value) ? value.filter(is) : []);
+
+function mineOf(adventure: Adventure, player: Player): Mine {
+  const { people } = worldOf(adventure), key = adventure.key(player);
+  let mine = people.get(key);
+  if (!mine) {
+    const saved = adventure.recall(noteOf(key)) as { been?: unknown; own?: unknown; made?: unknown } | null | undefined;
+    people.set(key, mine = { been: saved ? list(saved.been, isBiomeId) : seenBefore(adventure, player), own: list(saved?.own, isMapId), made: list(saved?.made, isMapId) });
+  }
+  return mine;
+}
+function seenBefore(adventure: Adventure, player: Player): Set<BiomeId> {
+  const many = new Map<BiomeId, number>();
+  for (const square of seenBy(player)) { const { x, z } = middleOfSquare(square), id = biomeAt(adventure.land, x, z); if (id) many.set(id, (many.get(id) ?? 0) + 1); }
+  return new Set([...many].filter(([, n]) => n >= ENOUGH).map(([id]) => id));
+}
+const tell = (adventure: Adventure, player: Player) => { const { been, own, made } = mineOf(adventure, player); adventure.news('weaponMaps', { been: [...been], own: [...own], made: [...made] } satisfies WeaponMapNews, player); };
+function save(adventure: Adventure, player: Player) {
+  const { been, own, made } = mineOf(adventure, player);
+  adventure.remember(noteOf(adventure.key(player)), { been: [...been], own: [...own], made: [...made] });
+  tell(adventure, player);
+}
+/** Whether this person is close enough to whoever draws the maps. */
+const besideMapmaker = (adventure: Adventure, player: Player) => adventure.thingsOf('mapmaker').some(at => far(at, player) <= NEAR);
+function buy(adventure: Adventure, player: Player, id: MapId) {
+  const { been, own } = mineOf(adventure, player), { biome, price, level } = WEAPON_MAPS[id];
+  // Whoever knows the recipe has no use for the way to it.
+  if (own.has(id) || !been.has(biome) || levelOf(adventure, player) < level || adventure.hasLearned(player, id) || !besideMapmaker(adventure, player) || !adventure.take(player, price)) return;
+  own.add(id);
+  save(adventure, player);
+}
+/** Puts these areas on someone's list, for trying things. */
+export function hasBeen(adventure: Adventure, player: Player, biomes: readonly BiomeId[]) { const { been } = mineOf(adventure, player); for (const id of biomes) been.add(id); save(adventure, player); }
+
+export const weaponMaps: Feature = {
+  gear: true,
+  joined(adventure, player) { if (hasWeaponMaps(adventure.land.map)) tell(adventure, player); },
+  left(adventure, player) { worldOf(adventure).people.delete(adventure.key(player)); },
+  step(adventure) {
+    const world = worldOf(adventure);
+    if (adventure.now < world.next) return;
+    world.next = adventure.now + LOOKS;
+    // Nothing is written down for a world where nobody sells any.
+    if (!hasWeaponMaps(adventure.land.map) || !adventure.thingsOf('mapmaker').length) return;
+    for (const player of adventure.players.values()) {
+      const { been, own, made } = mineOf(adventure, player), here = biomeAt(adventure.land, player.x, player.z), bag = adventure.bag(player);
+      const fresh = MAP_IDS.filter(id => own.has(id) && !made.has(id) && bag[RECIPES[id].makes]);
+      if (!fresh.length && (!here || been.has(here))) continue;
+      if (here) been.add(here);
+      for (const id of fresh) made.add(id);
+      save(adventure, player);
+    }
+  },
+  /** { buy }: the name of a map. */
+  ask(adventure, player, { buy: wants }) { if (isMapId(wants) && hasWeaponMaps(adventure.land.map) && !isDown(adventure, player)) buy(adventure, player, wants); },
+};

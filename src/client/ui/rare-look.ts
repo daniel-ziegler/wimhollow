@@ -2,7 +2,8 @@
 // Its color and its stone are those of the four steps in find-rank.ts, so a new find has them by itself. The stone has another shape for each step, so nobody needs the color to tell them apart.
 import type { ItemId } from '../../rules/items';
 import { TEST } from '../address';
-import { findTry, RANK_WORDS } from './find-rank';
+import { RARITY_WORDS } from '../../rules/rare';
+import { findTry } from './find-rank';
 import { gearTop } from './gear-top-on';
 import { kept } from './pane';
 import { rareLook, rareNow } from './rare-now';
@@ -18,7 +19,7 @@ const marks = () => { rareLook.on = gearTop.on && chosen !== 'star'; if (rareLoo
 marks();
 /** For the pocket or slot that holds it. */
 export const rareMark = (item: ItemId | null): string => { const rank = item && rareNow(item); return rank ? ` data-rare="${rank}"` : ''; };
-export const rareWords = (item: ItemId): string | null => { const rank = rareNow(item); return rank && RANK_WORDS[rank]; };
+export const rareWords = (item: ItemId): string | null => { const rank = rareNow(item); return rank && RARITY_WORDS[rank]; };
 
 /** The switch at the top of the page for trying it, which goes away with the choice. redraw: draws the bag, the chest and the hotbar again. */
 export function rareSwitch(redraw: () => void) {

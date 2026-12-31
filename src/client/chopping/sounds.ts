@@ -27,9 +27,7 @@ export class WoodSounds extends MiningSounds {
   }
   /** A tree gets away: a soft run of notes up into the air, `after` seconds from now. */
   flees(after: number) { const t = this.time; if (t !== null) { [0, 1, 2, 4, 5, 7].forEach((n, i) => this.bell(t + after + i * 0.06, NOTES[n]! * 2, 0.07, 0.9)); this.hiss(t + after, 0.6, 1800, 6500, 0.1, 0.1, 0.7); } }
-  /** It giggles. */
-  giggles() { const t = this.time; if (t !== null) [4, 6, 4, 6, 5, 7].forEach((n, i) => this.tone(t + 0.15 + i * 0.095, 0.075, NOTES[n]! * 1.05, NOTES[n]! * 1.3, 0.13, 'triangle')); }
-  /** It leaps out with what it gives. */
+  /** A rare tree is won. */
   gives() { const t = this.time; if (t !== null) [0, 2, 4, 5, 7].forEach((n, i) => this.bell(t + i * 0.08, NOTES[n]!, 0.15, 1.3)); }
   /** A find that is nice, but not yet rare. */
   nice() { const t = this.time; if (t !== null) [2, 4, 5].forEach((n, i) => this.bell(t + i * 0.07, NOTES[n]!, 0.14, 0.9)); }

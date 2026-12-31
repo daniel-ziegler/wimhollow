@@ -19,7 +19,7 @@ import { Charms, type Charm } from './charm';
 import { Wisps, wispTint, type Wisp, type WispTint } from './wisps';
 
 /** What each one's small light is made of: honey, thistles, the breath of a flower. A Bellstilt has none, and shoots a small petal full of light. */
-const LIGHTS: Record<string, WispTint> = { hive: wispTint(0xfffbd6, 0xffce5a, 0xb8691c), netter: wispTint(0xfbffe0, 0xb9dc74, 0x4f8a4c), oompaw: wispTint(0xfff4dc, 0xffa96a, 0xc04a3a) };
+const LIGHTS: Record<string, WispTint> = { netter: wispTint(0xfbffe0, 0xb9dc74, 0x4f8a4c), oompaw: wispTint(0xfff4dc, 0xffa96a, 0xc04a3a) };
 const BIG = 0.27, LONG = 0.95, CHEST = 0.8, SCRATCH = 230;
 interface Shot { /** Of a Bellstilt, on whose rim it hangs, beside her face, until it is flung off. */ rim?: number; x: number; y: number; z: number; who: number; at: number; lands: number; tint: WispTint | null; seed: number; side: number }
 interface Bite { by: number; who: number; at: number; told: boolean }
