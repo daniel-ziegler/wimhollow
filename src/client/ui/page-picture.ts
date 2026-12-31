@@ -32,6 +32,10 @@ export function pageNow(): (over: HTMLCanvasElement) => Promise<void> {
       if (from.id === 'view') return;
       // Its copy is empty, so what was on it goes behind that. It stays a canvas, because the page's own rules place it and cut it as one.
       try { to.style.background = `url("${from.toDataURL()}") 0 0 / 100% 100% no-repeat`; } catch { /* one that may not be read stays empty */ }
+    } else if (from instanceof HTMLImageElement && from.src.startsWith('blob:') && from.naturalWidth) {
+      // A portrait of whoever people point at. The page may show it but not fetch it (`connect-src`), so it is painted again.
+      const paper = document.createElement('canvas'); paper.width = from.naturalWidth; paper.height = from.naturalHeight;
+      paper.getContext('2d')!.drawImage(from, 0, 0); to.setAttribute('src', paper.toDataURL());
     } else if (from instanceof HTMLInputElement) { if (from.type !== 'password') to.setAttribute('value', from.value); to.toggleAttribute('checked', from.checked); }
     else if (from instanceof HTMLTextAreaElement) to.textContent = from.value;
     else if (from instanceof HTMLSelectElement) [...to.querySelectorAll('option')].forEach((o, n) => o.toggleAttribute('selected', n === from.selectedIndex));

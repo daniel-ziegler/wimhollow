@@ -1,5 +1,4 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
-import { setGathering } from '../src/rules/gathers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
@@ -119,14 +118,15 @@ describe('the board', () => {
 });
 
 describe('a wide swing that hits one after the other', () => {
-  const around = (dash: number | null) => {
+  const around = (dash: number | null, over = false) => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
     m.run(4000);
     // The third blow goes from behind them to behind them on the other side.
-    m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
-    const imps = [-1.7, 0, 1.7, 2.6].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
+    const punch = () => { m.ask(ada, 'combat', { punch: 0, seen: m.adventure.now, ...(over && { over }) }); };
+    punch(); m.run(620); punch(); m.run(620);
+    const imps = [-1.7, 0, 1.7, 2.6].map(way => over ? -way : way).map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
     const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
-    STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
+    STRUCK.push(struck); SWUNG.push(swung); punch();
     let ms = 0; m.run(1000, () => { ms += STEP_MS; if (ms === dash) ada.dashes++; imps.forEach((imp, i) => { if (imp.hp < 1000) at[i] ??= ms; }); });
     STRUCK.splice(STRUCK.indexOf(struck), 1); SWUNG.splice(SWUNG.indexOf(swung), 1);
     return { at, done, lost: imps.map(imp => 1000 - imp.hp) };
@@ -137,6 +137,9 @@ describe('a wide swing that hits one after the other', () => {
     expect(lost.every(much => much === lost[0] && much > 0), String(lost)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at); expect(at[3]! - at[0]!).toBeGreaterThanOrEqual(STEP_MS * 2);
     expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
+  });
+  it('does the same from the other side, when the round is turned around', () => {
+    expect(tried(() => around(null, true))).toEqual(tried(() => around(null)));
   });
   it('leaves out whoever the blade had not come to when they dashed away', () => {
     const { done, lost } = tried(() => around(650));
@@ -753,7 +756,7 @@ describe('cutting wood', () => {
     // Every so many blows are perfect, and the others only good.
     const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), good = (right + gold) / 2;
     const goes = (perfect: (nth: number) => boolean, many: number) => {
-      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      const m = meadow(); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
       for (let nth = 0; nth < 120 && m.adventure.things.has(tree.id); nth++) { m.run(950); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off: perfect(nth) ? 0 : good, long }); }
       return m.news('chopping').some(n => 'fell' in n);
     };

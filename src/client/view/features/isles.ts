@@ -12,6 +12,7 @@ import { zed } from './isle-shapes';
 import { campWay, leadsOn } from '../../camp-way';
 import { gateLight, lampBeams, lampLight } from './lamp-beams';
 import { lampBreaks } from './lamp-breaks';
+import { campBall } from './camp-ball';
 import { fillMark, landMark } from './land-marks';
 import type { FeatureView, Scene } from './scene';
 import { stretch, stripMesh } from './strip';
@@ -33,7 +34,7 @@ function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
   const letters = new Batch(join(zed()), true);
   const dust = dot(stones[3]), glows = { stonered: glowsOf(LIGHTS.stonered), stonegold: glowsOf(LIGHTS.stonegold), stoneteal: glowsOf(LIGHTS.stoneteal) };
-  const batches = [letters, dust], beams = lampBeams(), breaks = lampBreaks(), beyond = gateLight(); group.add(beams.group, breaks.group, beyond.group);
+  const batches = [letters, dust], beams = lampBeams(), breaks = lampBreaks(), beyond = gateLight(), ball = campBall(); group.add(beams.group, breaks.group, beyond.group, ball.group);
   group.add(...batches.map(b => b.group), ...Object.values(glows).flat());
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);
   const marks: { mark: Mark; safe: readonly { x: number; z: number }[]; lands: number; age: number; draw: (fill: number, show: number, age: number) => void; drop: () => void }[] = [];
@@ -47,7 +48,7 @@ function live(game: Game): Scene {
       marks.push({ mark, safe, lands, age: 0, draw: (fill, show, age) => stretch(mesh, mark.long, mark.wide, fill, show, { age, box: true }), drop: () => { group.remove(from); mesh.geometry.dispose(); mesh.material.dispose(); } });
     }
   }
-  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; breaks.clear(); };
+  const clear = () => { for (const m of marks) m.drop(); marks.length = 0; bursts = []; links = []; asleep = []; breaks.clear(); ball.set(null); };
   const spot = (x: number, y: number, z: number, size: number) => new THREE.Matrix4().makeScale(size, size, size).setPosition(x, heightAt(x, z) + y, z);
   return {
     group, grounded: true, lamps,
@@ -62,12 +63,13 @@ function live(game: Game): Scene {
         case 'sound': fight.note({ ...(m.what === 'gate' || m.what === 'storm' || m.what === 'cleared' || m.what === 'shatter' ? { t: 'scene' as const, sound: m.what } : { t: 'boss' as const, sound: SOUNDS[m.what] }), x: game.position.x, z: game.position.z }); break;
         case 'links': links = m.links; break;
         case 'lamps': breaks.set(m.lamps); break;
+        case 'ball': ball.set(m.ball); break;
         case 'heals': beams.heals(); break;
         case 'asleep': asleep = m.ids; break;
       }
     },
     frame(now, elapsed) {
-      lamps.length = 0; shown = now; breaks.frame(now, elapsed / 1000); beyond.frame(leadsOn(game.position), now, campWay.since);
+      lamps.length = 0; shown = now; breaks.frame(now, elapsed / 1000); ball.frame(elapsed / 1000); beyond.frame(leadsOn(game.position), now, campWay.since);
       if (!marks.length && !bursts.length && !links.length && !asleep.length) { if (!idle) { for (const b of batches) b.place([]); for (const g of Object.values(glows).flat()) g.visible = false; beams.frame(now, [], null); } idle = true; return; }
       idle = false;
       const seconds = elapsed / 1000, { imps } = fightOf(game);

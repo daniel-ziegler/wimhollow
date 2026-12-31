@@ -46,7 +46,8 @@ import { bestRank, gem, rankOf, RANKS } from '../find-rank';
 import { isPatch, kindOf, SLOT_ICONS } from '../kinds';
 import '../lacking.css';
 import { looksNow, overlay, picture, SATCHEL, showKinds } from '../pictures';
-import { WHAT_NOW, moments } from '../moments';
+import { moments } from '../moments';
+import { WHAT_NOW } from '../what-now';
 import { isAlone, RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
@@ -139,9 +140,9 @@ const LEAST_TIP = 220;
 const DASH_CALL = '<span class="call dash-call"><span class="keys">Hold <kbd>Space</kbd> to Dash</span><span class="fingers">Tap Dash to dash</span></span>';
 /** The sign over someone's first pendant of each kind, until they let its energy go. */
 const energyCall = (words: string) => `<span class="call dash-call energy-call"><span>${words}</span></span>`;
-const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click') };
+const ENERGY_CALLS: Record<Energy, string> = { yellow: energyCall('Press <kbd>Shift</kbd> to Rush'), blue: energyCall('Press <kbd>Shift</kbd>, then right click'), white: energyCall('Press <kbd>Shift</kbd>, then dash through enemies') };
 /** The same for fingers, beside the pendant's round button. */
-const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}` };
+const ENERGY_TAPS: Record<Energy, () => string> = { yellow: () => 'Tap to Rush', blue: () => `Tap this, then the one ${matchMedia('(max-width: 660px)').matches ? 'above' : 'beside it'}`, white: () => 'Tap, then dash through enemies' };
 /** How often to look whether the sign over something to put down should show, in milliseconds. It hides in combat. */
 const LOOKS_EVERY = 250;
 /** How long each sign over the bar shows, once in this browser, in milliseconds. */
@@ -496,7 +497,7 @@ export const bag: StartScreen = app => {
   /** Counts how long the sign that shows now was really in sight. After that it never comes back. */
   function countCall(ms: number) {
     if (busy() || gift.item !== null || card.open || document.body.classList.contains('picking') || document.getElementById('loading')) return;
-    const item = calls === -1 ? null : inSlot(calls), all = [item && callOf(item), dashCalls && 'dash', energyCalls].filter(name => typeof name === 'string');
+    const item = calls === -1 || (dashCalls && calls !== WAND) ? null : inSlot(calls), all = [item && callOf(item), dashCalls && 'dash', energyCalls].filter(name => typeof name === 'string');
     for (const name of all) {
       const seen = (callSeen.get(name) ?? 0) + Math.min(ms, 100);
       callSeen.set(name, seen);

@@ -124,7 +124,7 @@ const pinwheel = (): Shape[] => [
 const BELLS = [[0.34, 1.32, 0.16], [0.56, 1.08, 0.12], [-0.02, 1.3, 0.12]] as const;
 const bellflower = (): Shape[] => [
   part(tube([V(0, 0, 0), V(-0.12, 0.6, 0), V(-0.02, 1.35, 0), V(0.32, 1.58, 0), V(0.58, 1.3, 0)], 0.045, 16), teals[1]),
-  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[0, r * 1.5], [r * 0.55, r * 1.35], [r * 0.75, r * 0.7], [r * 0.85, r * 0.2], [r * 1.25, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
+  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[r * 1.25, 0], [r * 0.85, r * 0.2], [r * 0.75, r * 0.7], [r * 0.55, r * 1.35], [0, r * 1.5]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
   ...[0.2, 2.2, 4.1].map((a, i) => put(part(leaf(0.6, 0.2, 0.4), teals[i % 2 + 1]!), [0, 0.05, 0], [0.7, a, 0])),
 ];
 

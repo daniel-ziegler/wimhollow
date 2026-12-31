@@ -1,7 +1,7 @@
 // The six elements as they work from patches: what their stacks do while they are on an enemy, and how two elements on one enemy strengthen each other. Only descriptions and numbers.
 // features/stacks.ts has the one set of rules for all of them. Every number here can be changed by a patch, see Bend: how many stacks, how long, what they do, to whom, and how strongly two elements mix.
 // Lightning is the only one that uses its stacks up: at the most there can be, they go off all at once. The others stay, and a cash-out for them is meant to be something that people build on their patchwork, by a Bend that gives them `bursts` too.
-import { BONUS, stepOf, type Element, type Tag, type Tagged } from './patchwork';
+import { BONUS, stepOf, TAG_IDS, type Element, type Tag, type Tagged } from './patchwork';
 
 /** What stacks do. Each can be there or not, and a stack can do several. `part` is always for each stack, and of what a hit does, so slow and quick weapons are alike. A burn is a fixed amount instead, so whoever wants more of it has to strengthen the fire, not the weapon. Times in milliseconds, distances in tiles. */
 export interface Hold {
@@ -24,12 +24,12 @@ export interface Hold {
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 
 export const ELEMENTALS: Record<Element, Elemental> = {
-  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { rate: 2 } } },
-  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.06, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
-  life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.03, friends: 0, reach: 6 } } },
-  wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.07 } } },
-  shadow: { name: 'Shadow', stack: 'Shadow', most: 100, lasts: 6000, hold: { marks: { part: 0.01, each: 4, fades: 20, from: 10, copies: 0.2 } } },
-  radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.04, reach: 3 } } },
+  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { rate: 1.5 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.055, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
+  life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.04, friends: 0, reach: 6 } } },
+  wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.08 } } },
+  shadow: { name: 'Shadow', stack: 'Shadow', most: 100, lasts: 6000, hold: { marks: { part: 0.0045, each: 4, fades: 20, from: 10, copies: 0.12 } } },
+  radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.02, reach: 3 } } },
 };
 
 /** Changes numbers of a Hold by their names, such as 'burns.rate'. What isn't there stays away. */
@@ -64,14 +64,12 @@ const kindled = (by: number): Numbers => ({ 'burns.rate': by });
 export const STRENGTHENED: { readonly [E in Element]?: (by: number) => Numbers } = { fire: kindled };
 /** Everything that stacks do, this part stronger. */
 export const imbued = (by: number): Numbers => Object.fromEntries(['burns.rate', 'slows.part', 'bursts.part', 'heals.part', 'shines.part', 'marks.part', 'marks.copies'].map(path => [path, by]));
-/** What tags change about stacks: all bonuses of the newer elements, and the first one of fire. The others are in features/tags.ts. */
+/** What tags change about stacks: more of them for every element, and the second bonus of the newer ones. Those of the others are in features/tags.ts. */
 export function tagBends(tags: Readonly<Record<Tag, Tagged>>): Bend[] {
-  const { fire, wind, shadow, radiance } = BONUS, at = (tag: Tag, step: number, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= step ? [bend(tags[tag].much)] : []);
+  const { wind, shadow, radiance } = BONUS, last = (tag: Tag, bend: (much: number) => Bend) => (stepOf(tags[tag].count) >= 8 ? [bend(tags[tag].much)] : []);
   return [
-    ...at('fire', 2, n => ({ on: 'fire', more: kindled(fire.hotter * n) })),
-    ...at('wind', 2, n => ({ on: 'wind', mixes: wind.mixes * n })), ...at('wind', 4, () => ({ on: 'wind', most: wind.stacks })), ...at('wind', 8, n => ({ on: 'wind', mixes: wind.more * n })),
-    ...at('shadow', 2, n => ({ on: 'shadow', more: { 'marks.part': shadow.stronger * n } })), ...at('shadow', 4, () => ({ on: 'shadow', most: shadow.stacks })), ...at('shadow', 8, n => ({ on: 'shadow', more: { 'marks.part': shadow.more * n } })),
-    ...at('radiance', 2, n => ({ on: 'radiance', more: { 'shines.reach': radiance.further * n } })), ...at('radiance', 4, () => ({ on: 'radiance', most: radiance.stacks })), ...at('radiance', 8, n => ({ on: 'radiance', more: { 'shines.part': radiance.more * n } })),
+    ...TAG_IDS.filter(tag => stepOf(tags[tag].count)).map((on): Bend => ({ on, most: BONUS.stacks })),
+    ...last('wind', n => ({ on: 'wind', mixes: wind.more * n })), ...last('shadow', n => ({ on: 'shadow', more: { 'marks.part': shadow.more * n } })), ...last('radiance', n => ({ on: 'radiance', more: { 'shines.part': radiance.more * n } })),
   ];
 }
 /** The same Hold with other numbers. */

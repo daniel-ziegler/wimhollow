@@ -90,6 +90,8 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
       const at = { x: near.x, z: near.z }, dir = Math.atan2(at.x - p.x, at.z - p.z), off = bot.off * Math.min(2 * skill.aims, 0.55 / Math.max(1, gap)), aim = dir + off;
       const right = rightOf(weapon as ItemId), waits = ready.get(p.id) ?? {}, pendant = build.slots.pendant?.item;
       if (danger && !bot.dash && p.charge >= 1 && now > bot.dashAt && now - danger.since > 250 && gapTo(danger) < 4.5) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 1; bot.side = will() < 0.5 ? 1 : -1; }
+      // The dashes of a Flit go through the nearest enemy, between the swings.
+      else if (p.extra > 0 && !bot.dash && now > bot.dashAt && gap < 2) { bot.dash = 1; bot.dashAt = now + 650; bot.away = 0; }
       // Into the nearest enemy, to strike out of it. They keep a dash for later only if they have two.
       else if (!danger && !bot.dash && bot.habit.dash === 'into' && p.charge >= 1 && now > bot.dashAt && gap > 1 && gap < 4 && !stands) { bot.dash = 1; bot.dashAt = now + 900; bot.away = 0; }
       const dash = bot.dash;
@@ -103,7 +105,7 @@ export function arena(rows: readonly Row[], { foes, friend, team = 1, tough = 1 
       const reaches = gap < (stands ? info.reach * big : reach + body + 0.5), into = !!dash && !bot.away;
       if (pendant && !dash) {
         if ((waits.pendant ?? 0) <= now && bot.habit.right !== 'never' && gap < (stands ?? reach + 1)) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
-        else if (pendant === 'yellow_pendant' && (waits.pendant ?? 0) <= now && gap < reach + 1) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
+        else if ((pendant === 'yellow_pendant' || pendant === 'white_pendant') && (waits.pendant ?? 0) <= now && gap < reach + 1) { FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir: aim }); if ((ready.get(p.id)?.pendant ?? 0) > now) bot.shifts++; }
       }
       const out = sentBy(adventure, p);
       if (out?.item === 'nightglass_daggers' && now > goneAt(out) - 700 && !hero.blow && !danger) { const { x, z } = whereIs(out, now); FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir: aim, x, z, again: true }); continue; }

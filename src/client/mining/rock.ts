@@ -20,7 +20,7 @@ export const TINTS: Record<Ore, { deep: number; main: number; pale: number; ring
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x5f6276, 0x4d5064, 0x3d4053].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x5f6276, 0x4d5064, 0x3d4053].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), BLUE = [0x5fa3ab, 0x3f7a90].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
 
 /** What the outside of each is made of, and how many crystals show there: one for every so many corners, and at most so many. */
 const OUTSIDE: Record<Ore, { tones: readonly THREE.Color[]; every: number; most: number }> = {
@@ -45,8 +45,8 @@ export class RockKind {
   private readonly heart = new THREE.Vector3();
 
   /** Makes one in small parts, because all of it at once stopped the picture for up to 0.1 seconds. */
-  static *slowly(seed: number, ore: Ore, size: readonly [number, number, number]): Generator<void, RockKind> { const kind = new RockKind(seed, ore); yield* kind.make(size); return kind; }
-  private constructor(readonly seed: number, readonly ore: Ore) {}
+  static *slowly(seed: number, ore: Ore, size: readonly [number, number, number], blue = false): Generator<void, RockKind> { const kind = new RockKind(seed, ore, blue); yield* kind.make(size); return kind; }
+  private constructor(readonly seed: number, readonly ore: Ore, private readonly blue: boolean) {}
   private *make(size: readonly [number, number, number]): Generator<void> {
     const { seed } = this;
     const random = seeded(seed), shape = rockShape({ size, seed, turn: seed, chips: 7, ledges: 1, flat: 0.4 }, DETAIL), p = shape.getAttribute('position'), n = shape.getAttribute('normal'), index = shape.index!;
@@ -101,7 +101,7 @@ export class RockKind {
       const key = a.toArray().map(v => Math.round(v * 2)).join();
       if (!tones.has(key)) tones.set(key, OUTSIDE[this.ore].tones[Math.floor(random() * STONE.length)]!);
       const m = this.at[i]!, near = Math.hypot(m.x - moss.x, (m.y - moss.y) * 1.3, m.z - moss.z) + 0.05 * Math.sin(m.x * 23 + m.z * 31);
-      return near < wide ? MOSS[near < wide * 0.6 ? 0 : 1]! : tones.get(key)!;
+      return near < wide ? (this.blue ? BLUE : MOSS)[near < wide * 0.6 ? 0 : 1]! : tones.get(key)!;
     });
   }
   private inner(k: number, to = new THREE.Vector3()) { return to.copy(this.at[k]!).sub(this.heart).multiplyScalar(FAR_IN).add(this.heart); }

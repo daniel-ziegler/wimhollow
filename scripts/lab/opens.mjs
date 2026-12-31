@@ -12,7 +12,9 @@ const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')
 const { module: { FRESH } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh.ts', import.meta.url))), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_TONIGHT } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-tonight.ts', import.meta.url))), { module: { FRESH_SCREENS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-screens.ts', import.meta.url))), { module: { AHEAD, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
-const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
+/** What needs no answer right now (quiet.ts) leaves "Next", and its link has to go on working. */
+const shown = f => ALL || waits(f) || !!f.quiet;
+const offered = FRESH.filter((f, i) => shown(f) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
 /** What makes an entry's own link do something more than another's. */
 const sort = f => [f.ally, f.party && 'party', f.mix && 'mix', f.remade && 'remade', f.food && 'food', f.waves && 'waves', f.sews && 'sews', /board\./.test(f.feel) && 'board', /wartlock|seamantis|bellwether/.test(f.fight) && 'giant', /only\./.test(f.fight) && 'only'].filter(Boolean).join();
 const links = QUICK ? offered.filter((f, i) => offered.findIndex(o => sort(o) === sort(f)) === i) : offered;
@@ -101,7 +103,7 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
 }));
 // The second list opens a page of its own for each line. The bar has to ask about that line there, and the page has to be the one it opens.
 if (parts.includes('rest')) {
-  const all = FRESH_REST.filter(f => ALL || !f.old), rest = all.filter(f => !only || only.includes(f.id)), open = async (address, id, before = null) => {
+  const all = FRESH_REST.filter(f => ALL || !f.old), rest = FRESH_REST.filter(f => shown(f) && (!only || only.includes(f.id))), open = async (address, id, before = null) => {
     const it = await film(`${base}${address}`, { warm: 5, size: { width: 1280, height: 800 }, before }), wrong = [], f = FRESH_REST.find(f => f.id === id);
     it.page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await it.tick(1500); wrong.push(...it.unpainted);
     const is = await it.page.evaluate(() => ({ title: document.querySelector('#newer .bar .title')?.textContent ?? '', trying: [...document.querySelectorAll('#newer .bar button')].some(b => b.textContent === 'Not yet'), craft: document.body.classList.contains('trying-feel'), menu: !!document.querySelector('#menu:not([hidden])'), address: location.search }));
@@ -123,7 +125,7 @@ if (parts.includes('rest')) {
   }));
 }
 // The shorter lists work the same way. Whatever `open=` names has to be there, and a fight has all that its line of fresh.ts sets up.
-for (const [part, all] of [['screens', FRESH_SCREENS], ['tonight', FRESH_TONIGHT]]) if (parts.includes(part)) for (const f of all.filter(f => (ALL || !f.old) && (!only || only.includes(f.id))).filter((f, i) => only || !QUICK || i % 6 === 0)) jobs.push(() => run(`/?test=${part}&item=${f.id}`, async () => {
+for (const [part, all] of [['screens', FRESH_SCREENS], ['tonight', FRESH_TONIGHT]]) if (parts.includes(part)) for (const f of all.filter(f => shown(f) && (!only || only.includes(f.id))).filter((f, i) => only || !QUICK || i % 6 === 0)) jobs.push(() => run(`/?test=${part}&item=${f.id}`, async () => {
   const it = await film(`${base}/?test=${part}&item=${f.id}`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], opens = new URLSearchParams(f.opens).get('open');
   it.page.on('pageerror', e => wrong.push(`error: ${e.message}`));
   // Before friends have beaten anybody.

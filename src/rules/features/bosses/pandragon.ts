@@ -10,14 +10,14 @@ import { addFoe, removeFoe, type Foe } from '../combat';
 import { far, round } from '../../numbers';
 import { moveBy } from '../crag-moves';
 import { onlyOf } from '../one-attack';
-import { goOn, healthFor } from './alike';
+import { goOn, GUARD, healthFor } from './alike';
 import { BOSS, Boss, seconds, steps } from './boss';
 import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
 
 const TAU = Math.PI * 2;
 /** Everything to tune about its fight, in seconds and tiles. What has three numbers is for its three stages. */
 export const PANDA = {
-  health: 10500, radius: 1.7, body: 1.3, stagger: 1000,
+  health: 10500, radius: 1.7, body: 1.3, stagger: 1800,
   /** The share of its health at which the second and the third stage begin. */
   stages: [2 / 3, 1 / 3],
   walks: { speed: [2.9, 2.6, 3.4], far: 8, hurries: 5.2, rests: 0.35 },
@@ -108,7 +108,7 @@ export class Pandragon extends Boss {
   protected override get untouched() { return this.act === 'rears'; }
   /** What everybody has to dodge always comes, however fast people fill its bar. So does its meal. */
   protected override get steady() { return everyBig.has(this.act) || this.act === 'hungry' || this.act === 'rears'; }
-  protected override get lies() { return this.act === 'sulks' ? PANDA.sulks : super.lies; }
+  protected override get lies() { return this.act === 'sulks' ? PANDA.sulks : GUARD.stunned; }
   /** What fills a part of its bar, however long it is, does half of it, as with the other late ones. */
   protected override shake(part: number) { super.shake(part * 0.5); }
   protected override wakes() {

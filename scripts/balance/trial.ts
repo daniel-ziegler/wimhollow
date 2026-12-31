@@ -18,6 +18,7 @@ import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
 import { refill } from '../../src/rules/features/spirit';
 import { stagesOf } from '../../src/rules/features/camp-grounds';
+import { lift } from '../../src/rules/features/levels';
 import { CAMP_SITES, localTo, onSite } from '../../src/rules/camps-land';
 import { GROUNDS, islesLand, ISLE_IDS, onIsle as onLab, sideOf as sideLab, upOf as upLab, type At, type IsleId } from '../../src/rules/isles-land';
 import { LANDS, WORLDS } from '../../src/rules/lands';
@@ -36,10 +37,10 @@ const onIsle = (id: IsleId, at: At) => (IN_WORLD ? onSite(siteOf(id), at) : onLa
 for (const id of ['gathering', 'wildCrops', 'mining'] as const) { const feature = FEATURES[id] as Feature; delete feature.open; delete feature.step; }
 export const BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
 export const CAMP_IDS: readonly string[] = IN_WORLD ? CAMP_SITES.map(s => s.id) : ISLE_IDS;
-export interface Member { role: Role; rows: readonly Row[] }
+export interface Member { role: Role; rows: readonly Row[]; /** Who they are among the computer's allies. With `best` they keep that one's best gear, and only the first of their rows counts, to see who leads. */ place?: Place }
 export interface Foe { kind: ImpKind; rank: number; lasts: number }
 /** strength: how much more health everyone in the camp has than the game gives them. Their blows grow by its square root. 1 is the game. */
-export interface Setup { camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** These in place of a camp or stronghold, on open grass, such as everyone who lives in a home. */ foes?: readonly Foe[]; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
+export interface Setup { /** Everyone at level 10 in the best gear there is, for the late camps. */ best?: boolean; camp: string; members: readonly Member[]; skill: Skill; seed: number; strength?: number; /** For strongholds, see tier-spread.ts. */ danger?: number; /** These in place of a camp or stronghold, on open grass, such as everyone who lives in a home. */ foes?: readonly Foe[]; /** So many ranks higher everyone in a camp is than the game has them (HIGHER in isles/stage.ts). */ ranks?: number; say?: boolean }
 /** won: the camp is beaten. wiped: all lay on the ground at once. worn: they fell so often that people would have given up. late: the time ran out while they fought. stuck: they found no way, which says nothing about the camp. */
 export type End = 'won' | 'wiped' | 'worn' | 'late' | 'stuck';
 export interface Told { end: End; seconds: number; /** Of each member: how often they fell, what they lost and what they lost for each second that they stood, as parts of all their health. */ falls: number[]; lost: number[]; /** What they gave others and themselves back. */ healed: number[]; /** The part of all enemies' health that was left. */ left: number; /** Who hurt them how much, by kind and rank, as parts of one person's health. What no single one did, such as a cloud, is "other". */ by: Record<string, number> }
@@ -53,7 +54,7 @@ const MOST = Number(process.env.MOST ?? 480), LOST_FOR = 60_000;
 let heard: (adventure: Adventure, player: Player, foe?: number) => void = () => {};
 HURT.push((adventure, player, foe) => heard(adventure, player, foe));
 
-export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, ranks = 0, foes: given, say }: Setup): Told {
+export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35, ranks = 0, foes: given, best, say }: Setup): Told {
   const worn = members.length * WORN / 4, by: Record<string, number> = {};
   let blow = 0;
   let now = 1e12, party: Party | null = null;
@@ -69,14 +70,14 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   const players = members.map((_, i) => { const p = world.join(`P${i}`, 0, isle ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; });
   // Somebody with a blade leads the way, or else whoever deals damage, as in allies.ts.
   const near = (m: Member) => !/staff|bow/.test(String(m.rows[0]![0])), first = members.findIndex(m => m.role === 'damage' && near(m)), lead = first >= 0 ? first : Math.max(0, members.findIndex(m => m.role === 'damage')), leader = players[lead]!;
-  party = new Party(world, adventure, leader, { mine: members[lead]!.role, size: 4, skill, gear: 'first' }, !!isle, will);
+  party = new Party(world, adventure, leader, { mine: members[lead]!.role, size: 4, skill, gear: best ? 'best' : 'first' }, !!isle, will);
   const place = (role: Role): Place => ({ role, name: role, first: 'thorn_sword', later: 'keen' });
-  members.forEach(({ role, rows }, i) => {
-    const p = players[i]!; party!.add(p, place(role));
+  members.forEach(({ role, rows, place: own }, i) => {
+    const p = players[i]!; if (best) lift(adventure, p, 10); party!.add(p, own ?? place(role)); if (best) return;
     liftPockets(adventure, p, 40); lay(adventure, p, boardWith(rows)); calmDown(p);
   });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
-  if (isle && IN_WORLD) { const to = onIsle(isle, GROUNDS[isle].begins); players.forEach((p, i) => adventure.moveTo(p, to.x + (i % 2), to.z)); adventure.step(); }
+  if (isle && IN_WORLD) { adventure.remember('late:open', true); const to = onIsle(isle, GROUNDS[isle].begins); players.forEach((p, i) => adventure.moveTo(p, to.x + (i % 2), to.z)); adventure.step(); }
   else if (isle) enter(adventure, isle, ranks, true);
   else {
     const who: readonly Foe[] = given ?? strongholdAt(BIGS[camp]!, danger)!.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier), true) }));
@@ -110,6 +111,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       guide.leads = null;
       if (lives > 1 && via < ways.length) { const to = onIsle(isle, ways[via]!.go); guide.leads = to; if (gap(to) < 1.3 || now - viaSince > 8000) { via++; viaSince = now; } since = now; }
       else       if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
+      else if (at && 'push' in at) { if (!stage.ball) next(); else { guide.leads = { ...stage.ball, near: 2.2 }; since = now; } }
       else if (at && 'stay' in at) { const to = onIsle(isle, at.stay); guide.leads = to; if (stage.chests.size) next(); else since = now; }
       else if (at && 'hit' in at && !(at.calm && stage.foesHere.length > most)) { const spot = onIsle(isle, at.at), thing = isThere(at) ? [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3) : undefined; if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
       else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }
