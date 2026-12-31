@@ -263,6 +263,8 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     // A camp only shows from the mountain on, where people need the levels for the Tollstorm. Before that the story is one long way, and a second goal pulls them back from it.
     // Up there is nothing to do until the mist is gone. The market and its light come first, with goals of their own (`exploreGoal`, `mistGoal`).
     if (mistOf(game).waits || mistOf(game).carries) return old;
+    // For whoever joins friends who cleared it already, the way to the market still comes first.
+    if (!bag.sky_bell && (old.length || traderGoal(game, told).length || toMarket(game) || waitsToRemember(game))) return old;
     if (bag.sky_bell) return [...old, { ...(awake ? { text: 'Beat the Tollstorm' } : { text: 'Wake the Tollstorm with your Sky Bell, and beat it', names: byName(['sky_bell']) }), done: false, id: 'bellwether', story: true, reached: rang, about: 'now.bell', places: big(ram, true) }, ...camp];
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }, ...camp];
@@ -627,7 +629,9 @@ function marketGoal(game: Game): Goal[] {
   const to = toMarket(game);
   // The gate of the beach is only something on the way, so it is no goal of its own. Becca asked for that.
   if (to && goesBack(game)) return [{ text: 'Go back to the market with Wim', done: false, id: 'mending', quest: true, reached: () => mendStageOf(game) === 'done', about: to.gate ? 'now.gate' : 'now.mend', leads: 'mend.calls', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }];
-  return to && !to.open ? [{ text: 'Follow Wim', done: false, id: 'market', quest: true, reached: () => moonDoor(game)?.state.open === true, about: to.gate ? 'now.gate' : 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
+  // Whoever joins friends who are further finds the door open and the mist gone, so that `exploreGoal` never comes. Then this one leads all the way in.
+  const allTheWay = !mistOf(game).waits;
+  return to && (!to.open || allTheWay) ? [{ text: 'Follow Wim', done: false, id: 'market', quest: true, reached: () => (allTheWay ? toMarket(game) === null : moonDoor(game)?.state.open === true), about: to.gate ? 'now.gate' : 'now.market', places: () => [{ x: to.x, z: to.z, wide: 2.4, ...STARS }] }] : [];
 }
 /** From the end of the canoe ride until Ondalo has given you its gift, which comes after your first talk. If you walk away before that, Wim comes for you (`callsBack` in companion.ts). */
 function traderGoal(game: Game, told: GoalsNews): Goal[] {
