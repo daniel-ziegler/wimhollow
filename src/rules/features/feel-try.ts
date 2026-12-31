@@ -1,7 +1,7 @@
 // The playground for how fighting feels (?test=feel): a main hand, an off-hand, a pendant and patches between them, swapped while you fight. Only for a world that runs in one page.
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
-import { energyIn, listItems, recipesOf, takesBoth, type ItemId, type Items, type WearSlot } from '../items';
+import { energyIn, isOnTrial, listItems, recipesOf, takesBoth, type ItemId, type Items, type WearSlot } from '../items';
 import { linksOf, keyOf, pocketsIn, cellsOf, FIELD, fits, isPatch, MOST_POCKETS, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed } from '../patchwork';
 import { FROM_PARTS, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
@@ -213,6 +213,11 @@ const SEWN = {
   best_sword: { name: 'Level 10: sword that casts Fireballs', pieces: [['moonsliver', 1, 2, 0], ['leather_boots', 4, 2, 2], ['yellow_pendant', 5, 5, 1], ['woodpecker', 5, 3, 1], ['fireball_patch', 5, 4, 1], ['fire_patch', 2, 4, 2], ['life_patch', 4, 3, 3], ['lucky_penny', 2, 2, 2], ['bramble_thorn', 2, 3, 1], ['quilted_heart', 4, 4, 1], ['seedling', 5, 0, 1], ['acorn_cup', 2, 5, 3], ['candle', 0, 2, 0], ['pinwheel', 1, 6, 3]] },
   best_archer: { name: 'Level 10: archer with a ghost', pieces: [['ramhorn_bow', 1, 1, 2], ['leather_boots', 0, 4, 3], ['blue_pendant', 2, 6, 1], ['hand_mirror', 1, 4, 3], ['lightning_patch', 2, 2, 2], ['pinwheel', 2, 3, 2], ['fairy_ring', 3, 3, 0], ['quilted_heart', 3, 1, 0], ['puffcap', 1, 0, 0], ['quilted_heart', 3, 5, 0], ['gem_heart', 0, 6, 3], ['bluebell', 0, 1, 2]] },
   best_hammer: { name: 'Level 10: giant hammer', pieces: [['bellringer', 1, 4, 2], ['leather_boots', 5, 4, 1], ['blue_pendant', 0, 5, 0], ['prize_pumpkin', 3, 4, 2], ['life_patch', 1, 3, 1], ['gem_heart', 1, 6, 0], ['bluebell', 4, 3, 1], ['radiance_patch', 5, 6, 3], ['cloth_heart', 0, 4, 1], ['seedling', 6, 2, 0], ['bluebell', 4, 6, 2]] },
+  // On trial: an element runs along the line of energy (PieceInfo.runs), from a greater patch, with another one before the boots, from a lesser patch, and none.
+  runs_all: { name: 'My whole build is fire', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 1, 4, 0], ['greater_fire', 1, 3, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['seed_pod', 5, 3, 0]] },
+  runs_two: { name: 'All fire, but a wind dash', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 2, 5, 0], ['greater_fire', 1, 3, 0], ['lesser_wind', 2, 4, 0], ['woodpecker', 3, 3, 0], ['spirit_bolt', 4, 3, 0], ['seed_pod', 5, 3, 0]] },
+  runs_little: { name: 'A little fire everywhere', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['lesser_fire', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['seed_pod', 4, 3, 0]] },
+  runs_none: { name: 'No element', open: true, pieces: [['moonsliver', 1, 2, 3], ['blue_pendant', 0, 3, 0], ['leather_boots', 0, 4, 0], ['glass_bead', 1, 3, 0], ['woodpecker', 2, 3, 0], ['spirit_bolt', 3, 3, 0], ['seed_pod', 4, 3, 0]] },
   // As many pockets as anybody can have, 11, and 6 of them are empty.
   neighbors: { name: 'Gaps for patches that help their neighbors', pieces: [['moonsliver', 2, 3, 1], ['blue_pendant', 3, 1, 0], ['leather_boots', 3, 5, 0], ['fire_patch', 1, 3, 0], ['mosquito', 5, 3, 2], ['ladybird', 3, 4, 1], ['swallow', 5, 5, 2], ['hourglass', 2, 1, 0]], room: [[1, 2], [2, 2], [3, 2], [4, 2], [4, 1], [2, 4]] },
 } as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[]; open?: true }>;
@@ -220,6 +225,10 @@ const SEWN = {
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl'], ['dash_fire', 'dash_lightning', 'dash_life', 'dash_wind', 'dash_shadow', 'dash_radiance']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
 /** Those for the Simmering Pot. */
 export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
+/** Those for elements that run along. */
+export const RUN_BOARDS = ['runs_all', 'runs_two', 'runs_little', 'runs_none'] as const satisfies readonly (keyof typeof SEWN)[];
+/** What only these boards bring, since no other page has patches on trial. */
+const RUN_PATCHES: Items = { lesser_fire: 2, greater_fire: 1, lesser_wind: 2, greater_wind: 1, spirit_bolt: 2, seed_pod: 2 };
 /** Those for the Daisy Chain. */
 export const DAISY_BOARDS = ['daisies', 'daisies_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for areas. */
@@ -487,7 +496,7 @@ export function prepareFeel(adventure: Adventure, player: Player) {
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...choicesNow('weapon'), ...choicesNow('offhand'), ...choicesNow('pendant')])].filter(item => item !== null);
   // What these would teach by themselves, such as whetstones for a sickle, is known already, so that no scroll covers the fight.
   for (const recipe of has.flatMap(item => FROM_PARTS[item] ?? [])) adventure.learn(recipe);
-  const all = Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]) as Items, bagNow = adventure.bag(player), again = prepared.has(player);
+  const all = Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !isOnTrial(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]) as Items, bagNow = adventure.bag(player), again = prepared.has(player);
   prepared.add(player);
   // Whoever is dressed again, as with other friends beside them, only gets what they miss and have room for. All of it once more would lie on the ground.
   adventure.give(player, Object.fromEntries(listItems(all).map(([item, many]) => [item, many - (bagNow[item] ?? 0)] as const).filter(([item, many]) => many > 0 && (!again || roomOf(adventure, player, item) >= many))));
@@ -500,6 +509,7 @@ const begun = new WeakSet<Player>();
 export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare: readonly WearSlot[] = []) {
   const board = boardOfFeel(feel);
   if (!board) return;
+  if ((RUN_BOARDS as readonly (string | null | undefined)[]).includes(feel.board)) { const has = adventure.bag(player); adventure.give(player, Object.fromEntries(listItems(RUN_PATCHES).flatMap(([item, many]) => (many > (has[item] ?? 0) ? [[item, many - (has[item] ?? 0)]] : [])))); }
   // One of them is larger than any that people can have.
   // The first patch with energy is tried with as many pockets as people have when their first pendant comes, because all of them lie there by themselves.
   liftPockets(adventure, player, feel.board === 'first_energy' ? board.spaces.length : Math.max(MOST_POCKETS, board.spaces.length));
