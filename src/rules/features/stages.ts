@@ -17,7 +17,7 @@ import type { Player } from '../world';
 import { ARRIVES, DOOR, fromMarket, TOWER } from '../market';
 import { westBy } from '../moved';
 import type { WorldMap } from '../map';
-import { mountainOf } from '../mountain';
+import { fromMountain, mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
 import { densOf } from './combat';
 import type { RareKind } from './rares';
@@ -163,7 +163,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
   // Its page of riddles opens at once (client/ui/features/stump-spirit.ts).
   { id: 'riddles', name: 'What Burlwick knows', about: 'Trade Gem fruits for riddles about where things are found. You have been to some regions and not to others', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true, been: ['start', 'woods', 'giants', 'birches', 'hollow', 'foot'] },
-  { id: 'mount-bridge', name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
+  { id: 'new-map', name: 'A level that brings new maps', about: 'Level up at the shrine beside you, then ask Burlwick', at: () => ({ x: SPIRIT_AT.x + 9, z: SPIRIT_AT.z + 0.7 }), shrine: () => ({ x: SPIRIT_AT.x + 7.8, z: SPIRIT_AT.z - 0.6 }), cooks: true, xp: 600, maps: ['woods', 'giants', 'birches', 'caps', 'shelves', 'puffs', 'foot'] },
+  { id: 'mount-bridge', xp: 50, name: 'Riding over a bridge', about: 'The Spirit Mount is yours: call it with V and ride across the river', at: a => { const d = a.land.map.wild?.decks?.find(d => d.long > 0 && Math.hypot(d.x - 57.6, d.z - 274.9) < 1); return d ? { x: d.x - d.cos * 10, z: d.z + d.sin * 10 } : atCamp(); }, cooks: true, rides: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
     id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: Object.keys(MOMENTS) as RecipeId[],
@@ -224,6 +225,7 @@ export const STAGES: readonly Stage[] = [
   { id: 'after-bellwether', name: 'All bosses beaten', about: 'Explore, craft and solve the puzzles left', at: a => below(ram(a), 10), beats: 'bellwether', just: true },
   { id: 'ending', name: 'The end of the alpha', about: 'Go to the round gate in the market with Wim', at: a => (a.land.map.market === 'large' ? fromMarket(7.7, 19, westBy(a.land.map)) : fromMarket(TOWER.r - 1.6, TOWER.u + 2.6, westBy(a.land.map))), market: 'seen' },
   { id: 'later', part: 'After the story', name: 'After the end', about: 'The goals for whoever plays on. The Tollstorm is away for five minutes', at: a => below(ram(a), 18), beats: 'bellwether', just: true, market: 'seen', mended: true, level: 8, xp: 900, learns: ['gem_heart'], bag: { violet_silk: 5 } },
+  { id: 'high-mountain', name: 'The high mountain, after the storm', about: 'Harder enemies there, for levels 8 to 10. Best with friends', at: () => fromMountain(162.2, -147.4) },
   { id: 'last-maps', name: 'Burlwick’s last maps', about: 'He sells the way to the Queen Bee, the Ember Clogs and the Rose Quartz Binding', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), maps: ['flowers', 'glow', 'crystal'], bag: { reed: 9, bellsquash: 2, bell_petal: 2, edelweiss: 3, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   { id: 'top-level', name: 'The highest level', about: 'Level up at the shrine beside you, and every outfit is yours', at: () => below(CAMP, 5.6), shrine: () => below(CAMP, 4), level: 9, xp: 7200 },
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
