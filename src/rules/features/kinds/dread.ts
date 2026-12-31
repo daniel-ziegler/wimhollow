@@ -21,7 +21,6 @@ export const FIERCE: { [K in TierId]?: number } = { elite: 2, master: 1.9, champ
 export const HEAVY = { most: 105 };
 /** Whom all of this is about. */
 export const FEARED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt', 'imp', 'cub', 'thistlurk', 'hive', 'totter', 'whirl', 'fleecer', 'oompaw', 'moletain', 'netter']);
-export const isFeared = (kind: ImpKind) => FEARED.has(kind);
 export const sturdyOf = (kind: ImpKind, rank: number): number => (isDread(kind, rank) ? kind === 'bellstilt' ? BLOOM.sturdy[tierOf(rank)] ?? 1 : (SMALL.has(kind) ? STURDY_SMALL : STURDY)[tierOf(rank)] ?? 1 : 1);
 export const fierceOf = (kind: ImpKind, rank: number): number => (isDread(kind, rank) ? FIERCE[tierOf(rank)] ?? 1 : 1);
 export const mostOf = (kind: ImpKind, rank: number): number | undefined => (isDread(kind, rank) && FIERCE[tierOf(rank)] ? HEAVY.most : undefined);

@@ -172,8 +172,6 @@ export function pickedWith(id: KnackId, free: boolean, level: number, picked: re
   if (free) return { picked: [...picked.filter(other => other !== last), id], swaps: last !== undefined };
   return { picked: picked.map(other => (other === own ? id : other)), swaps: true };
 }
-/** What somebody keeps at a lower level. Only tests and the lab take levels away. */
-export const keptAt = (craft: Craft, level: number, picked: readonly KnackId[]): KnackId[] => { const last = level < topOf(craft) ? freeOf(craft, picked) : undefined; return picked.filter(id => KNACKS[id].craft !== craft || (atOf(id) <= level && id !== last)); };
 
 // ---- in words ----
 /** One thing that levels make better, and how much it is at a level. */
