@@ -93,3 +93,17 @@ export function lookAhead(adventure: Adventure) {
       if (!mine.open.includes(id) && mine.open.includes(after) && isUsed(mine, after) && (!when || when(adventure, player, mine))) openStep(adventure, player, id);
   }
 }
+/** For stages to begin at: everything opens that somebody with this level and these pendants would have come to by fighting on the way. */
+export function hasFought(adventure: Adventure, player: Player) {
+  const key = adventure.key(player), mine = mineOf(adventure, key), bag = adventure.bag(player);
+  if (!mine.open.length) return;
+  mine.pendants = PENDANTS.filter(id => bag[id] || mine.pendants.includes(id));
+  if (mine.pendants.length) mine.shifts = STEPPING.shifts;
+  for (const { id } of PATCH_STEPS) {
+    if (id === 'first') continue;
+    const { after, when } = OPENS[id];
+    if (!mine.open.includes(after) || (when && !when(adventure, player, mine))) break;
+    openStep(adventure, player, id);
+  }
+  save(adventure, key);
+}
