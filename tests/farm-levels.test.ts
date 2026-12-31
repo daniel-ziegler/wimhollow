@@ -7,7 +7,7 @@ import { keepPicked, learnedOf, setLearned } from '../src/rules/features/skills'
 import { contents } from '../src/rules/features/storage';
 import { LANDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
-import { FROM, KNACK, type KnackId } from '../src/rules/professions';
+import { FROM, HARVEST_TEACHES, KNACK, type KnackId } from '../src/rules/professions';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn, { grows } = CROPS.heartbeet;
@@ -56,14 +56,12 @@ it('one pour with a Cloud in a pail reaches every dry planter, and the pail hold
   expect(adventure.recall(`farming:water:${adventure.key(ada)}`)).toBe(PAILS.pail - 1);
 });
 
-it('every 25th plant brings a Starlit Fruit, counted over all harvests, and gem plants don’t count and teach only once', () => {
+it('every 25th plant brings a Starlit Fruit, counted over all harvests, and gem plants don’t count and teach only a little', () => {
   const { adventure, join, bed } = start(() => 0.99), ada = join('Ada', 7, ['star_harvest']), [one] = bed();
   const harvest = (crop: string) => { adventure.change(one!, { crop, stage: RIPE, lit: 0 }); adventure.receive(ada, { t: 'use', id: one!.id }); };
-  harvest('gem');
   const points = learnedOf(adventure, ada, 'farming');
-  expect(points).toBeGreaterThan(FROM.farming[6]!);
   for (let i = 0; i < 30; i++) harvest('gem');
-  expect([adventure.bag(ada).starlit_fruit ?? 0, learnedOf(adventure, ada, 'farming')]).toEqual([0, points]);
+  expect([adventure.bag(ada).starlit_fruit ?? 0, learnedOf(adventure, ada, 'farming')]).toEqual([0, points + 30 * HARVEST_TEACHES.gem]);
   for (let i = 0; i < 24; i++) harvest('bellsquash');
   expect(adventure.bag(ada).starlit_fruit ?? 0).toBe(0);
   harvest('bellsquash'); expect(adventure.bag(ada).starlit_fruit).toBe(1);

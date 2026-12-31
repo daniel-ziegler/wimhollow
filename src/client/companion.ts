@@ -12,6 +12,7 @@ import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
 import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
@@ -26,7 +27,7 @@ import { keepClear } from './keep-clear';
 import { RIGHT, UP } from './view/ruin/picture';
 import { swing, SWING, toward } from './wim-swing';
 import { inNewWords, wimRows, wimText } from './wim-lines';
-import { CALLS, GREETS_AGAIN, type Call } from './wim-voice';
+import { CALLS, FOLLOWS_AGAIN, GREETS_AGAIN, type Call } from './wim-voice';
 
 interface Spot { x: number; z: number }
 
@@ -80,6 +81,8 @@ const PACE = {
   /** The same for the old stones, where a single step counts. */
   steps: 100,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
+  /** Enemies this near, in tiles, and this many levels above you look scary to it, but it says so only after so long, in milliseconds. */
+  scary: { near: 11, above: 2, again: 4 * 60_000 },
   warns: [4, 7], strolls: 1,
   /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be away from there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
   outside: 20_000, late: 10_000,
@@ -95,6 +98,10 @@ const PACE = {
   north: 120_000, sees: 16,
   /** While it leads and is at least this far from you, in tiles, it calls you after a few seconds (`CALLS` in wim-voice.ts). It has gone on to a new spot once it is so far from the last one. */
   calls: 1.5, moved: 1.5,
+  /** It says "Follow!" only if the place is at least this far away, in tiles. */
+  invites: 7,
+  /** One call has ended after so long, in milliseconds. */
+  spoken: 1500,
   /** Whoever got away from it in a fight, or up to so long after one, in milliseconds, didn't mean to go another way. So it leads on, instead of giving them `patience` again. */
   fought: 10_000,
   /** With an angry enemy this near it keeps behind you. */
@@ -147,6 +154,8 @@ export class Companion {
   call: Call | null = null; private lingers = 0; private called = 0; private calls = 0; private readonly spot = { x: 0, z: 0 };
   /** It says hello as soon as it is there, when it did so last, and how often it has. */
   private hails = false; private hailed = -Infinity; private hellos = 0;
+  /** It is about to set off, the place that it last said "Follow!" for and when, how often it has, and when it last said "C'mon!". */
+  private setsOff = false; private invited: { to: Spot; at: number } | null = null; private invites = 0; private urged = -Infinity;
   private heading = 0; private last = { x: 0, z: 0 };
 
   constructor(private readonly game: Game) {}
@@ -340,6 +349,7 @@ export class Companion {
   warns(now: number, quiet: boolean, hidden: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
     if (me && now - this.lookedAt >= PACE.steps) { this.lookedAt = now; this.warnsAtStones(now, me, hidden); }
+    if (me) this.fears(now, me, quiet);
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
@@ -351,6 +361,23 @@ export class Companion {
       return line;
     }
     return null;
+  }
+
+  private fearedAt = -Infinity; private peeredAt = -Infinity; private fears_ = 0;
+  /** Says that enemies near you look scary, if they are much stronger than you and haven't seen you yet. */
+  private fears(now: number, me: Spot, quiet: boolean) {
+    if (now - this.peeredAt < PACE.looks) return;
+    this.peeredAt = now;
+    // What it says at the edge of a hard area is enough for a while.
+    if (this.words && (this.urgent || this.warnedAt === now)) this.fearedAt = Math.max(this.fearedAt, now - PACE.scary.again + 45_000);
+    if (quiet || this.words || !this.here || now - this.fearedAt < PACE.scary.again || this.isDanger(me)) return;
+    const { game } = this, { level } = standingOf(game), fight = fightOf(game);
+    for (const imp of fight.imps.values()) {
+      if (!fight.standing(imp) || apart(imp, me) > PACE.scary.near || levelOfFoe(game.land, imp) < level + PACE.scary.above) continue;
+      this.fearedAt = now;
+      this.murmur(wimText(this.fears_++ % 2 ? 'scary.tough' : 'scary.guys'));
+      return;
+    }
   }
 
   /** It has only just begun, so a click was meant for something else. */
@@ -410,7 +437,9 @@ export class Companion {
       this.beckons(me, ms, stays || hides);
       return;
     }
+    const led = this.leads;
     this.follow(me, dt, stays);
+    this.invite(me, led, stays || hides);
     // Whoever is still on Ondalo's beach sees where to go, and isn't called.
     this.beckons(me, ms, stays || hides || (this.next.id === TRADER && !this.strayed));
     const time = now / 1000, { holds } = this;
@@ -429,7 +458,18 @@ export class Companion {
     this.chirp(line); this.off = true;
   }
 
-  /** While it waits for you on the way, it calls you now and then, and wiggles. */
+  /** Says "Follow!" as it sets off for a place, once its loop and the flight ahead are done. Not for a few steps, and not again each time that it only came back for you. */
+  private invite(me: Spot, led: boolean, stays: boolean) {
+    const { next: { stop } } = this, now = performance.now(), last = this.invited;
+    if (!this.leads || stays || !stop) { this.setsOff = false; return; }
+    if (!led) this.setsOff = true;
+    if (!this.setsOff || this.swings || !this.here || (this.call && now - this.call.at < PACE.spoken)) return;
+    this.setsOff = false;
+    if (apart(stop, me) - stop.aside < PACE.invites || (last && now - last.at < (apart(last.to, stop) < 1 ? FOLLOWS_AGAIN.same : FOLLOWS_AGAIN.soon))) return;
+    this.invited = { to: { x: stop.x, z: stop.z }, at: now };
+    this.call = { kind: 'follow', take: this.invites++, at: now };
+  }
+  /** While it waits for you on the way, it calls you now and then, and wiggles: first "C'mon!", and then it sighs. */
   private beckons(me: Spot, ms: number, stays: boolean) {
     const { at, spot } = this;
     if (!this.leads || apart(at, spot) > PACE.moved) { spot.x = at.x; spot.z = at.z; this.lingers = this.called = 0; }
@@ -437,8 +477,10 @@ export class Companion {
     this.lingers += ms;
     const next = CALLS[this.called];
     if (!next || this.lingers < next) return;
+    const now = performance.now(), urges = this.called === 0 && now - this.urged > FOLLOWS_AGAIN.cmon;
     this.called++;
-    this.call = { kind: 'sigh', take: this.calls++, at: performance.now() };
+    if (urges) this.urged = now;
+    this.call = { kind: urges ? 'cmon' : 'sigh', take: this.calls++, at: now };
   }
 
   /** What comes next now. Something new gives you time again, and so does each thing that you gather while that is what it is about. */

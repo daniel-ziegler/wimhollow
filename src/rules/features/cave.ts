@@ -9,7 +9,7 @@ import { clearCave, makeWay, oldPuzzles, thingOfOld } from './cave-doors';
 import { isDown } from './combat';
 import { hasWon, isPathOpen } from './ending';
 import type { Feature } from './feature';
-import { changePuzzle, puzzleFor, shareOut } from './own-puzzles';
+import { allDone, changePuzzle, puzzleFor, shareOut } from './own-puzzles';
 import { clearFinds, isBuiltOn, isCairnPlace, puzzlesAt } from './puzzle-places';
 import { findInstead } from './puzzle-finds';
 import { sharedTeaching, teachOwn } from './teaching';
@@ -25,6 +25,8 @@ function waited(adventure: Adventure, id: string, what: Waits, ms: number): bool
   all.delete(id);
   return true;
 }
+/** How often to look whether everyone is through with a puzzle, in milliseconds. */
+const LOOKS = 2000, looked = new WeakMap<Adventure, number>();
 /** One puzzle as one person has it. */
 interface Mine { readonly key: string; readonly me: Player; readonly state: ThingState; change(state: ThingState): void }
 const mine = (adventure: Adventure, { id }: Old, thing: Thing, me: Player): Mine => ({ key: `${id} ${adventure.key(me)}`, me, state: puzzleFor(adventure, me, thing), change(state) { changePuzzle(adventure, me, thing, state); } });
@@ -80,7 +82,9 @@ export const cave: Feature = {
   step(adventure) {
     const all = oldPuzzles(adventure).flatMap(at => { const thing = thingOfOld(adventure, at); return thing ? [{ at, thing }] : []; });
     if (!all.length) return;
+    const looks = adventure.now - (looked.get(adventure) ?? -LOOKS) >= LOOKS; if (looks) looked.set(adventure, adventure.now);
     for (const { at, thing } of all) {
+      if (looks) { const free = allDone(adventure, thing); if (thing.state.free !== free) adventure.change(thing, { free }); }
       if (!at.cave.after) continue;
       const waits = !isPathOpen(adventure);
       if (thing.state.waits !== waits) adventure.change(thing, { waits });

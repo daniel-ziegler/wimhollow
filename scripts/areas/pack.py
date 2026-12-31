@@ -1,5 +1,6 @@
 """Cuts the painted sheets of scripts/areas/bake.ts into what the game loads: one picture and one map of depths for each area, sheets.json, and the circles of the ruins.
-python3 scripts/areas/pack.py <folder with the painted sheets>"""
+python3 scripts/areas/pack.py <folder with the painted sheets> [area ...]   Without names it takes all of them.
+With names the other areas and the circles of the ruins stay as they are."""
 import json, sys
 from pathlib import Path
 from PIL import Image
@@ -20,8 +21,9 @@ def trimmed(color, near, frame):
     k = (frame[2] - frame[0]) / color.width
     return color.crop((l, t, r, b)), near.crop((l // 2, t // 2, r // 2, b // 2)), [frame[0] + l * k, frame[3] - b * k, frame[0] + r * k, frame[3] - t * k]
 
-painted, sheets, feet = Path(sys.argv[1]), {}, {}
-for area in ['giants', 'birches', 'flowers', 'brook', 'caps', 'glow', 'shelves', 'puffs', 'blooms']:
+painted, only, feet = Path(sys.argv[1]), sys.argv[2:], {}
+sheets = json.loads((OUT / 'sheets.json').read_text()) if only else {}
+for area in only or ['giants', 'birches', 'flowers', 'brook', 'caps', 'glow', 'shelves', 'puffs', 'blooms']:
     info = json.loads((painted / f'{area}.json').read_text())
     sheet, nears = Image.open(painted / f'{area}-sheet.png').convert('RGBA'), Image.open(painted / f'{area}-near.png').convert('L')
     cards = []
@@ -59,4 +61,5 @@ for area in ['giants', 'birches', 'flowers', 'brook', 'caps', 'glow', 'shelves',
     color.save(OUT / f'{area}.webp', quality=88, method=5); near.save(OUT / f'{area}-near.webp', lossless=True, method=5)
     sheets[area] = {'size': [wide, high], 'cards': list_}
     print(area, wide, high, (OUT / f'{area}.webp').stat().st_size, (OUT / f'{area}-near.webp').stat().st_size)
-(OUT / 'sheets.json').write_text(json.dumps(sheets, separators=(',', ':')).replace('},"', '},\n"') + '\n'); FEET.write_text(json.dumps(feet, separators=(',', ':')).replace(']],"', ']],\n"') + '\n')
+(OUT / 'sheets.json').write_text(json.dumps(sheets, separators=(',', ':')).replace('},"', '},\n"') + '\n')
+if not only: FEET.write_text(json.dumps(feet, separators=(',', ':')).replace(']],"', ']],\n"') + '\n')

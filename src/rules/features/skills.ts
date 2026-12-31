@@ -25,8 +25,6 @@ export function teach(adventure: Adventure, player: Player, craft: Learning, kin
   const { learned, kinds } = knownOf(adventure, player, craft), first = !kinds.includes(kind);
   setLearned(adventure, player, craft, learned + points + (first ? FIRST_OF_KIND : 0), first ? { kinds: [...kinds, kind] } : {});
 }
-/** For what teaches only the first time, because it comes too fast to teach every time. */
-export function teachFirst(adventure: Adventure, player: Player, craft: Learning, kind: string) { if (!knownOf(adventure, player, craft).kinds.includes(kind)) teach(adventure, player, craft, kind, 0); }
 export const tellLearned = (adventure: Adventure, player: Player, craft: Learning) => adventure.news('knacks', { craft, learned: learnedOf(adventure, player, craft) }, player);
 
 // ---- knacks ----

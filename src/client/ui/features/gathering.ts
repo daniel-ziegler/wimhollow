@@ -1,11 +1,12 @@
 // A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear. A special find gets a larger one that stays longer (ui/find-rank.ts).
-import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
+import { ITEM_IDS, itemInfo, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { openedOf } from '../../opened';
 import { canSew } from '../../sewing';
 import { findLine, findTry, RANK_STAYS, rankOf } from '../find-rank';
 import { isPatch, kindWord } from '../kinds';
 import { moments } from '../moments';
+import { firstUseOf } from '../stats';
 import { soundFiles } from '../../sound-files';
 import { picture } from '../pictures';
 import { chestWindow } from './chest-window';
@@ -27,6 +28,8 @@ export const gathering: StartScreen = ({ game }) => {
   let before: Items = game.bag;
   /** Every tool you had since you came, because a better one is made from the old one, which is gone by then. */
   let tools: Items = game.bag;
+  /** What came since this page was opened. */
+  const met = new Set<ItemId>();
   /** What came already, but is still on its way on the screen. */
   const later = new Map<ItemId, number>();
 
@@ -38,8 +41,11 @@ export const gathering: StartScreen = ({ game }) => {
     const rank = game.gear && chestWindow.on === null ? rankOf(item) : null;
     if (!line) {
       const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
-      if (rank) { element.className = 'find'; element.dataset.rank = rank; element.innerHTML = findLine(rank, picture(item, false, true), ITEMS[item].name); }
-      else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${tag ? `<small>${tag}</small>` : ''}`;
+      // What it is for, until you have had it once.
+      const isNew = game.gear && !met.has(item) && !before[item], now = isNew && (rank || itemInfo(item).group === 'materials') ? firstUseOf(item, rank !== null) : '';
+      met.add(item);
+      if (rank) { element.className = 'find'; element.dataset.rank = rank; element.innerHTML = findLine(rank, picture(item, false, true), ITEMS[item].name, now); }
+      else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${now || tag ? `<small>${now || tag}</small>` : ''}`;
       list.append(element);
       lines.set(item, line = { element, count: 0, until: 0 });
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);
