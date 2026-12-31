@@ -21,7 +21,9 @@ import { worthOf } from '../rules/features/silk';
 import { threadCost, type ThreadId } from '../rules/golden-thread';
 import { nextThread, threadsUsed } from './threads';
 import { IMP_KINDS } from '../rules/features/kinds';
-import { BIOMES } from '../rules/weapon-maps';
+import { BIOMES, WEAPON_MAPS } from '../rules/weapon-maps';
+import { chosenGoals, colorOf, COLORS, SEVERAL, setChosen, WAY } from './tracking';
+import { BOSS_MAPS, mapGoal, markedOn, placeName, stepOf, weaponMapsOf } from './weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
 import { isPatch } from '../rules/patchwork';
 import { bestPick } from '../rules/mining';
@@ -457,10 +459,9 @@ export function toCraft(game: Game): ReadonlySet<RecipeId> {
 }
 /** What tells a goal apart from the others, also once its words have changed. */
 export const nameOf = (goal: Goal): string => goal.step ?? goal.id ?? goal.text;
-/** The goal that you clicked to follow, by its name. The list keeps it on this browser (ui/features/goals.ts). */
-let clicked: string | null = null;
-export const picked = (): string | null => clicked;
-export const pick = (name: string | null): void => { clicked = name; };
+/** The goal that you clicked to follow, by its name, or the first of them. The list keeps it on this browser (ui/features/goals.ts). */
+export const picked = (): string | null => chosenGoals()[0] ?? null;
+export const pick = (name: string | null): void => setChosen(name === null ? [] : [name]);
 /** Which goal each game followed last without anybody having clicked one. */
 const LAST = new WeakMap<Game, string>();
 /** The goal that both maps show and that is lit in the list: the one you clicked, and otherwise the first that sends you somewhere. While a boss is awake its goal has no place, and is still the one. */
@@ -488,6 +489,35 @@ export function whereNext(game: Game): Place | null {
   if (!goal) return null;
   const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z), near = (nameOf(goal) === picked() && goal.onMap ? goal.onMap() : goal.places()).sort((a, b) => far(a) - far(b))[0], at = near ? null : goal.hover?.(null);
   return near ?? (at ? { x: at.x, z: at.z, wide: 1.6, ...STARS } : null);
+}
+
+/** One of the goals that you follow, for the list and both maps. */
+export interface Tracked { readonly name: string; readonly goal: Goal; readonly color: string }
+/** All goals that you follow, the first one of them above. Without any of your own it is the one that the game would send you to. */
+export function trackedGoals(game: Game): Tracked[] {
+  const told = TOLD.get(game), first = told ? followed(game, told) : null;
+  if (!told || !first) return [];
+  const all: Tracked[] = [{ name: nameOf(first), goal: first, color: SEVERAL && picked() !== null ? colorOf(nameOf(first)) : COLORS[0] }], goals = SEVERAL || WAY === 'near' ? goalsOf(game, told).filter(goal => !goal.done) : [];
+  const add = (goal: Goal | undefined, color: string) => { if (goal && !all.some(one => one.name === nameOf(goal))) all.push({ name: nameOf(goal), goal, color }); };
+  if (SEVERAL) for (const name of chosenGoals()) add(goals.find(goal => nameOf(goal) === name), colorOf(name));
+  if (WAY === 'near') { const next = markedOn(game).find(m => m.next); if (next) add(goals.find(goal => nameOf(goal) === mapGoal(next.id)), COLORS[1]); }
+  return all;
+}
+/** Where the goals beside the first one are, each at its closest place. */
+export function alsoNext(game: Game): { readonly x: number; readonly z: number; readonly color: string; readonly name: string }[] {
+  const far = (p: Place) => Math.hypot(p.x - game.position.x, p.z - game.position.z);
+  return trackedGoals(game).slice(1).flatMap(({ goal, color }) => { const at = (goal.onMap?.() ?? goal.places()).sort((a, b) => far(a) - far(b))[0]; return at ? [{ x: at.x, z: at.z, color, name: goal.text }] : []; });
+}
+/** Without a choice of several, only the newest map stands in the list, and the one that you follow. More would reach down to the buttons on a phone. */
+const NEWEST = 1;
+/** Each weapon map that you have bought, until you know its recipe. Its place shows on the maps for whoever follows it, and never sends anyone there by itself. */
+function mapGoals(game: Game): Goal[] {
+  const waits = markedOn(game).filter(m => m.step === 'own'), order = [...weaponMapsOf(game).own].map(mapGoal), is = picked();
+  const newest = waits.sort((a, b) => order.indexOf(mapGoal(b.id)) - order.indexOf(mapGoal(a.id))), shown = SEVERAL ? newest : WAY === 'near' ? newest.filter(m => m.next) : newest.filter((m, i) => i < NEWEST || mapGoal(m.id) === is);
+  return shown.map(({ id, all, x, z }): Goal => {
+    const { boss } = WEAPON_MAPS[id], weapons = listed(all.map(one => itemInfo(one).name)), count = WAY === 'near' && waits.length > 1 ? { count: `${waits.length} maps` } : {};
+    return { text: boss ? `Learn the ${weapons}: ${BOSS_MAPS[boss].task.split(' to learn')[0]!.replace('Beat', 'beat')}` : `Learn the ${weapons}: solve the puzzle in ${placeName(id).replace(/^The /, 'the ')}`, short: `Learn the ${weapons}`, names: byName(all), ...count, done: false, id: mapGoal(id), aside: true, reached: () => stepOf(game, id) !== 'own', places: () => [], onMap: () => [{ x, z, wide: 2.4, ...STARS }] };
+  });
 }
 
 /** Where Wim hovers, and how far from its middle. */
@@ -546,8 +576,8 @@ export function isOnOwn(game: Game): boolean {
 export const isStory = (goal: Goal): boolean => goal.quest ?? (goal.step ? goal.step !== 'sew' : goal.story === true);
 /** The list as people see it: the story at the top, because Becca asked for that, and otherwise in the order they had. */
 export const storyFirst = (goals: readonly Goal[]): Goal[] => [...goals.filter(isStory), ...goals.filter(goal => !isStory(goal))];
-/** The same, with the goal that you clicked above all of them. */
-export const asListed = (goals: readonly Goal[]): Goal[] => { const all = storyFirst(goals), own = all.find(goal => nameOf(goal) === picked()); return own ? [own, ...all.filter(goal => goal !== own)] : all; };
+/** The same, with the goal that you clicked above all of them. Where people choose several, each stays in its place. */
+export const asListed = (goals: readonly Goal[]): Goal[] => { const all = storyFirst(goals), own = SEVERAL ? undefined : all.find(goal => nameOf(goal) === picked()); return own ? [own, ...all.filter(goal => goal !== own)] : all; };
 /** The goals that you still have, for Wim to talk about. */
 export const goalsLeft = (game: Game): Goal[] => { const told = TOLD.get(game); return told ? storyFirst(goalsOf(game, told)).filter(goal => !goal.done) : []; };
 const awake = new WeakMap<Game, number>();
@@ -660,7 +690,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told), ...mapGoals(game)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];
