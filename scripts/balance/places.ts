@@ -24,7 +24,7 @@ const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
   drill: [{ go: [-3, -28] }, { go: [4, -20] }, { clear: true }, { go: [2, -11] }, { go: [-2, -6.6] }, { clear: true }, { go: [-1, 3] }, { go: [1, 8] }, { go: [0, 13] }, { clear: true }, { open: [3.6, 23.4] }],
   tower: [{ go: [0, -23] }, { go: [0, -17] }, { go: [-7, -9] }, { go: [-3.4, -1] }, { go: [0, 5] }, { clear: true }, { open: [0, 25] }],
   band: [{ go: [2, -14] }, { go: [1, -8] }, { clear: true }, { open: [-3.6, 11] }],
-  flock: [{ go: [15, -16] }, { go: [9, -8] }, { clear: true }, { open: [-8, 8.4] }],
+  flock: [{ go: [19, -17] }, { go: [13, -16] }, { clear: true }, { open: [-8, 8.4] }],
   pass: [{ go: [-26, -2] }, { go: [-12, 0] }, { clear: true }, { open: [31, 13.6] }],
   quarry: [{ go: [-20, -5] }, { go: [-13, -2] }, { clear: true }, { open: [6.4, 9.8] }],
   puffball: [{ go: [0, -23] }],

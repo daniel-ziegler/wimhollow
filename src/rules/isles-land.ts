@@ -272,7 +272,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   // A terrace high up on the mountain, whose ground and cliffs are painted, so this only says where the camp is.
   // On the mountain as it is, in front of the puzzles of four weapons. Only how far each reaches.
   band: { begins: [2, -14], ground: [[2, -14, 1, -8, 4.5], [0, -3, 0, -2, 8], [-3, 6, -3, 7, 7]], paths: [], stands: [] },
-  flock: { begins: [15, -16], ground: [[15, -16, 13, -12, 5], [8, -4, 9, -3, 8], [-7, 5, -5, 5, 8]], paths: [], stands: [] },
+  flock: { begins: [19, -17], ground: [[19, -17, 17, -16, 5], [8, -16, 9, -15, 7], [-7, 5, -5, 5, 8]], paths: [], stands: [] },
   pass: { begins: [-26, -2], ground: [[-26, -2, -20, -1, 5], [-8, 1, -4, 1, 9], [12, 2, 16, 2, 6], [16, 3, 26, 10, 4], [31, 13, 32, 14, 5]], paths: [], stands: [] },
   quarry: { begins: [-20, -5], ground: [[-20, -5, -17, -4, 5], [-9, -2, -8, -2, 8], [3, 6, 4, 6, 9]], paths: [], stands: [] },
   frozen: { begins: [16, -19.4], ground: [[-9, 9, 9, 7, 7.5], [-9, -13, 9, -13, 7], [-9, -2, 9, -2, 8.5], [12, -15, 16, -19, 4]], paths: [], stands: [] },
