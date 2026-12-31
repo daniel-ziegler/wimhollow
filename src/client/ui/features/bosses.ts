@@ -8,12 +8,17 @@ import { bodiesOf, BOSS, BOSS_KINDS, type BossKind, type BossNews } from '../../
 import { RAM } from '../../../rules/features/bosses/bellwether';
 import { REMADE } from '../../../rules/features/kinds/remade';
 import { MANTIS } from '../../../rules/features/bosses/seamantis';
+import { DOLLS, LAST } from '../../../rules/features/bosses/last';
 import { stormFell } from '../../shard';
 import { showVictory } from '../victory';
 import { side, type StartScreen } from './screen';
 
 /** A page made for trying one of them. */
 const TRYING = BOSS_KINDS.some(kind => TRY.includes(`show=${kind}`));
+/** The Seamantis of the last fight has a name of her own. */
+const nameOf = (kind: BossKind, last: boolean) => (last ? 'The Midnight Seamantis' : NAMES[kind]);
+/** The first time that the paper dolls close around you. */
+const RING = 'The paper dolls are closing in! Break one of them to get out.', RINGED = 'met-dolls';
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
 const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; } };
@@ -41,19 +46,22 @@ export const bosses: StartScreen = app => {
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
   /** Whether you are tied right now. */
-  let bound = false, shadowed = false;
+  let bound = false, shadowed = false, ringed = false, isLast = false;
   /** Whose health the bar shows. */
   let shown: BossKind | null = null, rising = false, named = 0, before = 0, calming = false, since = 0;
   const hide = (kind: BossKind) => { if (shown !== kind) return; shown = null; bar.hidden = true; storm.classList.remove('on'); calm(); };
   const calm = () => { if (rising) app.look(null); rising = false; title.hidden = true; clearTimeout(named); };
 
   // Who is tied can only go so far from the other end, here as on the server.
-  const tied = (tie: Tie | null | undefined) => {
+  const tied = (tie: Tie | null | undefined, ring: { x: number; z: number; r: number; who: number[] } | null | undefined) => {
     const { land: { tethers }, position: me, you, people } = app.game;
     tethers.clear();
     const was = bound;
     bound = !!tie && (tie.a === you || tie.b === you);
-    if (!tie || !bound) return;
+    const closed = !!ring?.who.includes(you);
+    if (closed) { tethers.set(me, { x: ring!.x, z: ring!.z, long: ring!.r - DOLLS.room }); if (!ringed && (kept.read<number>(RINGED) ?? 0) < 3) { kept.write(RINGED, (kept.read<number>(RINGED) ?? 0) + 1); app.say(RING); } }
+    ringed = closed;
+    if (!tie || !bound || closed) return;
     if (!was && !kept.read<boolean>(JAMMED)) app.say(TIED);
     const other = tie.b ? people.get(tie.a === you ? tie.b : tie.a)?.samples.at(-1) : { x: tie.button![0], z: tie.button![1] };
     if (other) tethers.set(me, { x: other.x, z: other.z, long: MANTIS.tie.long });
@@ -74,16 +82,16 @@ export const bosses: StartScreen = app => {
         bossIs(`boss-${kind}`, m.act !== 'home' && m.act !== 'beaten', m, app.game.position);
         // The browser walks you by the same rules as the server, so it has to know what is in the way.
         const rocks = ((m.more.boulders ?? []) as [number, number, number][]).map(([, x, z]) => ({ x, z, radius: RAM.boulders.radius }));
-        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body }])]);
+        app.game.land.setBodies(bodiesOf(kind), [...rocks, ...((m.act === 'beaten' && !(kind === 'seamantis' && m.age < MANTIS.farewell.stands)) || m.more.runs === true || m.more.air ? [] : [{ x: m.x, z: m.z, radius: (kind === 'bellwether' ? RAM : MANTIS).body * (m.more.last ? LAST.size : 1) }])]);
         if (kind === 'seamantis' && m.act === 'beaten') yields ??= { x: m.x, z: m.z, at: performance.now() - m.age * 1000 };
-        if (kind === 'seamantis') { const mine = (m.more.shade as { of: number } | null | undefined)?.of === app.game.you, met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
-        if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined);
+        if (kind === 'seamantis') { isLast = m.more.last === true; const mine = ((m.more.shades ?? []) as { of: number }[]).some(s => s.of === app.game.you), met = kept.read<number>(SHADOWS) ?? 0; if (mine && !shadowed && met < 3) { kept.write(SHADOWS, met + 1); app.say(SHADOW); } shadowed = mine; }
+        if (kind === 'seamantis') tied(m.more.thread as Tie | null | undefined, m.more.ring as Parameters<typeof tied>[1]);
         const near = Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < NEAR;
         if (!near) { hide(kind); return; }
         shown = kind;
         if (m.act === 'rise' && !rising && m.age < 1) {
           rising = true; since = 0;
-          title.querySelector('strong')!.textContent = NAMES[kind];
+          title.querySelector('strong')!.textContent = nameOf(kind, m.more.last === true);
           app.look({ x: m.x - 0.6, z: m.z - 0.6, wide: 11, deep: 9 });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
@@ -91,7 +99,7 @@ export const bosses: StartScreen = app => {
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.stunned ? 'Stunned!' : NAMES[kind];
+        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
         // It only goes down by itself when nobody has hit it for a while.
         calming = !m.stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)); before = m.stagger;
         bar.classList.toggle('calming', calming); bar.classList.toggle('dizzy', m.stunned);
@@ -104,7 +112,7 @@ export const bosses: StartScreen = app => {
       } else if (m.t === 'beaten') {
         if (kind === 'bellwether') stormFell(app.game, m);
         // Everyone this near gets a share.
-        if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(NAMES[kind], kind === 'seamantis' ? AFTER : undefined);
+        if (Math.hypot(m.x - app.game.position.x, m.z - app.game.position.z) < BOSS.shares) showVictory(nameOf(kind, kind === 'seamantis' && isLast), kind === 'seamantis' ? AFTER : undefined);
         if (TRYING && kind !== 'seamantis') app.say(`You beat ${NAMES[kind].replace('The', 'the')} in ${Math.round((performance.now() - since) / 1000)} seconds!`);
       } else if (m.t === 'gone') { bossGone(`boss-${kind}`); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { app.game.land.tethers.clear(); yields = null; app.pin(says, null); } hide(kind); }
     },

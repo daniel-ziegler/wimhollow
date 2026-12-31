@@ -34,7 +34,8 @@ import { crowdFor as groupFor, crowdKnobs, crowdMoved, crowdTextOf, crowdWords, 
 import { DREAD, useDread } from '../../../rules/features/kinds/dread';
 import { CHARM, CHARMS } from '../../view/features/charm';
 import { ELITES, dreadFor, dreadKnobs, dreadMoved, dreadText, dreadWords, readDread } from './dread-knobs';
-import { LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
+import { LAST } from '../../../rules/features/bosses/last';
+import { LAST_STARTS, LARGE_STARTS, largeFor, largeKnobs, largeMoved, largeText, largeWords, readLarge } from './large-knobs';
 import { readThread, threadKnobs, threadMoved, threadMoves, threadWords } from './thread-knobs';
 import { readSpread, spreadKnobs, spreadMoved, spreadMoves, spreadWords } from './spread-knobs';
 import { rankKnobs, rankKnobsMoved, rankMoves, rankMoved, readRankMoves } from './rank-knobs';
@@ -454,8 +455,10 @@ export function feelPage(app: App) {
   const howTold = row('How ordinary attacks show', ...([['Only by the swing', true], ['Marked red: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useTells(on); mark(); remember(); meet({ ...crowd }); }), () => TELLS.on === on))).part;
   const howFast = row('How fast they fight', ...SPEEDS.map(([says, pace]) => pressed(button(says, () => { PACE.now = pace; mark(); remember(); meet({ ...crowd }); }), () => PACE.now === pace))).part;
   harder.element.addEventListener('change', () => meet({ ...crowd }));
-  const howLarge = () => row('How she fights', ...([['With large attacks', true, false], ['And she chases you', true, true], ['As in the game now', false, false]] as const).map(([says, on, chases]) => pressed(button(says, () => { LARGE.on = on; LARGE.chases = LARGE.darts = chases; meet({ ...crowdOf('seamantis')! }); }), () => LARGE.on === on && LARGE.chases === chases && crowd.boss === 'seamantis'))).part;
+  const howLarge = () => row('How she fights', ...([['With large attacks', true, false], ['And she chases you', true, true], ['As in the game now', false, false]] as const).map(([says, on, chases]) => pressed(button(says, () => { LARGE.on = on; LARGE.chases = LARGE.darts = chases; LAST.on = false; meet({ ...crowdOf('seamantis')! }); }), () => !LAST.on && LARGE.on === on && LARGE.chases === chases && crowd.boss === 'seamantis'))).part;
   const largeStarts = row('Start one now', ...LARGE_STARTS.map(([says, act]) => button(says, () => { if (!LARGE.on || crowd.boss !== 'seamantis') { LARGE.on = true; meet({ ...crowdOf('seamantis')! }); } if (act === 'chase') LARGE.chases = true; LARGE.next = act; mark(); }))).part;
+  const lastFrom = row('The last fight', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { LARGE.on = LARGE.chases = LARGE.darts = LAST.on = true; LAST.from = stage; meet({ ...crowdOf('seamantis')! }); }), () => LAST.on && LAST.from === stage && crowd.boss === 'seamantis'))).part;
+  const lastStarts = row('Only in the last fight', ...LAST_STARTS.map(([says, act]) => button(says, () => { if (!LAST.on || crowd.boss !== 'seamantis') { LARGE.on = LARGE.chases = LARGE.darts = LAST.on = true; meet({ ...crowdOf('seamantis')! }); } LARGE.next = act; mark(); }))).part;
   fights.append(largeKnobs(remember, howLarge()), guardKnobs(remember));
   const howFierce = () => row('In which world', ...([['Multiplayer: harder', true], ['Solo: as in the game now', false]] as const).map(([says, on]) => pressed(button(says, () => { useFierce(on); meet({ ...crowdOf('bellwether')! }); }), () => FIERCE.on === on && crowd.boss === 'bellwether'))).part;
   const fierceStarts = row('Start one now', ...FIERCE_STARTS.map(([says, act]) => button(says, () => { if (!FIERCE.on || crowd.boss !== 'bellwether') { useFierce(true); meet({ ...crowdOf('bellwether')! }); } FIERCE.next = act; }))).part;
@@ -510,7 +513,7 @@ export function feelPage(app: App) {
   setInterval(lastsNow, 300);
   slows.append(sliderLine(slow, remember), ...rhythm.map(k => sliderLine(k, remember)), lasts, more('How every weapon swings', ...[whip, lag, hangs, leap, head].map(k => sliderLine(k, remember))));
   section({ id: 'starts', name: 'The Wartlock', side: 'left', after: 'todo', element: inside(howCrowd(), starts) }); marks.push(() => hideSection('starts', !about?.crowd));
-  section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(howLarge(), largeStarts) }); marks.push(() => hideSection('large-starts', !about?.large));
+  section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !about?.large); lastFrom.hidden = lastStarts.hidden = about?.large !== 'last'; });
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));

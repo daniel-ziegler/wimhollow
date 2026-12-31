@@ -276,6 +276,8 @@ export class Fight {
   private spring: { left: number; at: number } = { left: PULL.most, at: 0 };
 
   /** What else can be hit and has no health of its own: where the thread of the Seamantis can be broken. Its drawing keeps this up to date. */
+  /** Hostile shadows of people that echoes.ts draws, in the last fight. swing: from 0 to 1 until it strikes, on to 2 as it swings through, or -1. */
+  shades: { id: number; of: number; x: number; z: number; facing: number; age: number; swing: number; hurt: number }[] = [];
   readonly knots: { x: number; z: number; radius: number }[] = [];
   /** The boss, while there is one. Its own drawing keeps this up to date. */
   boss: { name: 'wartlock' | BossKind; x: number; z: number; radius: number; /** Whether it sits in its shell, before the fight. */ resting: boolean } | null = null;

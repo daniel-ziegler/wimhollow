@@ -4,6 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { STEP_MS } from '../../src/rules/config';
 import { HERO, impsIn, spawnFoe, mindsIn, stun, WARDS } from '../../src/rules/features/combat';
 import { Bellwether, useFierce } from '../../src/rules/features/bosses/bellwether';
+import { LAST, LastSeamantis, SHADOWS } from '../../src/rules/features/bosses/last';
 import { LARGE, Seamantis } from '../../src/rules/features/bosses/seamantis';
 import { CROWD, toadOf, wakeToad } from '../../src/rules/features/toad';
 import { DREAD } from '../../src/rules/features/kinds/dread';
@@ -58,16 +59,17 @@ function enemy(kind: ImpKind, rank: number) {
 }
 
 type Any = { act: string; stagger: number; health: number; full: number; x: number; z: number; tick?: () => void };
-function boss(name: 'seamantis' | 'bellwether' | 'wartlock', hard: boolean) {
+function boss(name: 'seamantis' | 'bellwether' | 'wartlock' | 'last', hard: boolean) {
   LARGE.on = LARGE.chases = LARGE.darts = CROWD.on = hard; useFierce(hard);
   const f = place(5), seen: Seen[] = [], soon: Seen[] = [], next = new Map<string, number>(); let stuns = 0, at = 0, state = '', inside = false, down = false, over = -1e9, wait = false;
-  const own = name === 'wartlock' ? null : new ({ seamantis: Seamantis, bellwether: Bellwether }[name])(f.adventure, { x: spawn.x, z: spawn.z });
+  const own = name === 'wartlock' ? null : new ({ seamantis: Seamantis, bellwether: Bellwether, last: LastSeamantis }[name])(f.adventure, { x: spawn.x, z: spawn.z });
   if (own) { own.arrive(); own.rouse(); } else wakeToad(f.adventure, spawn, true);
   const b = (own ?? toadOf(f.adventure)!) as unknown as Any, lies = () => (own ? own.stunned : b.act === 'dizzy');
   for (let i = 0; i < 400 && !mindsIn(f.adventure).length; i++) { f.step(); own?.tick(); }
   const mind = mindsIn(f.adventure)[0]!.mind, full = () => (own ? own.full : (b as unknown as { alone: number }).alone);
   const put = (within: boolean) => { if (lies()) return; const old = b.act; mind.shake(1); if (!lies()) return; stuns++; at = f.now(); state = old; inside = within; down = true; };
-  heard = () => { if (lies()) seen.push({ by: origin(), state, from: b.act, ms: f.now() - at, inside }); else { if (f.now() - over < SOON) soon.push({ by: origin(), state, from: b.act, ms: f.now() - over, inside }); if (f.random() < 0.3) put(true); } };
+  // Wild enemies that wander in don't count.
+  heard = foe => { if (foe !== undefined) return; if (lies()) seen.push({ by: origin(), state, from: b.act, ms: f.now() - at, inside }); else { if (f.now() - over < SOON) soon.push({ by: origin(), state, from: b.act, ms: f.now() - over, inside }); if (f.random() < 0.3) put(true); } };
   for (let t = 0; t < FOR * 3000; t += STEP_MS) {
     f.step(); own?.tick();
     b.health = full() * (t < FOR * 1000 ? 0.95 : 0.3);
@@ -84,6 +86,8 @@ function boss(name: 'seamantis' | 'bellwether' | 'wartlock', hard: boolean) {
 
 const asked = process.argv.slice(2);
 for (const name of ['seamantis', 'bellwether', 'wartlock'] as const) if (!asked.length || asked.includes(name)) for (const hard of [false, true]) boss(name, hard);
+// The last fight, once for each stage. People's shadows are left out, because they go on by themselves.
+if (!asked.length || asked.includes('last')) { SHADOWS.most = 0; for (const stage of [1, 2, 3]) { LAST.from = stage; console.log(`stage ${stage}`); boss('last', true); } }
 LARGE.on = LARGE.chases = LARGE.darts = CROWD.on = false; useFierce(false);
 for (const kind of IMP_KIND_IDS) if (!asked.length || asked.includes(kind)) for (const rank of [0, 3, 5]) { DREAD.on = rank > 2; enemy(kind, rank); }
 process.exit(0);
