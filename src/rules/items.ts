@@ -107,32 +107,15 @@ export const isSeed = (id: ItemId) => id.endsWith('_seed');
 export const SEED_POCKETS = 30;
 /** Whether it needs a slot of the inventory, one for each stack. Free are the tools, which have places of their own, the seed bag, what always stays with someone, and patches, which are only on the Patchwork page. What someone wears is free too (carriedOf). */
 export const takesSpace = (id: ItemId) => !isSeed(id) && !isKeepsake(id) && !toolSlotOf(id) && (isLoose(id) || itemInfo(id).group !== 'weapons' || wearOf(id) !== undefined);
-/** The item whose slot this lies in. Every item has its own, each quality of a dish too: Tobias's exquisite dish once hid behind the plain ones. */
-export const slotItem = (item: ItemId): ItemId => item;
-/** All that lie in the same slot, the commonest first, which is also the one that people eat, drop or put away first. */
-export const versionsOf = (item: ItemId): readonly ItemId[] => [item];
-/** Which of them is next. */
-export const nextOf = (bag: Readonly<Items>, item: ItemId): ItemId => versionsOf(item).find(id => bag[id]) ?? slotItem(item);
-/** So many of what lies in one slot, as the items that they really are. */
-export function outOf(bag: Readonly<Items>, item: ItemId, count: number): Items {
-  const out: Items = {};
-  for (const id of versionsOf(item)) { const some = Math.min(count, bag[id] ?? 0); if (some > 0) { out[id] = some; count -= some; } }
-  return out;
-}
-/** These items as they lie in slots. The same object if that changes nothing. */
-export function bySlot(bag: Readonly<Items>): Readonly<Items> {
-  if (!listItems(bag).some(([id]) => slotItem(id) !== id)) return bag;
-  const all: Items = {};
-  for (const [id, count] of listItems(bag)) { const at = slotItem(id); all[at] = (all[at] ?? 0) + count; }
-  return all;
-}
+/** So many of an item, but never more than there are. */
+export const outOf = (bag: Readonly<Items>, item: ItemId, count: number): Items => { const some = Math.min(count, bag[item] ?? 0); return some > 0 ? { [item]: some } : {}; };
 /** How many times as many gathered things fit in one stack, on the inventory of whoever carries it (stacksFrom in professions.ts). It is no item, so nothing that lists, saves or sends items sees it, and a copy with { ...bag } keeps it. */
 const GROWS = Symbol('grows');
 type Grown = Readonly<Items> & { readonly [GROWS]?: number };
-/** What of a bag lies in the inventory: all but the one of each that someone wears, by slot. Everything about slots counts with this. grows: how large their stacks of gathered things are, next to the usual. */
+/** What of a bag lies in the inventory: all but the one of each that someone wears. Everything about slots counts with this. grows: how large their stacks of gathered things are, next to the usual. */
 export function carriedOf(bag: Readonly<Items>, worn: Worn, grows = 1): Readonly<Items> {
   const on = new Set(WEAR_SLOTS.flatMap(slot => (worn[slot] && bag[worn[slot]] ? [worn[slot]] : [])));
-  const is: Readonly<Items> = on.size ? Object.fromEntries(listItems(bySlot(bag)).flatMap(([id, count]) => (on.has(id) ? count > 1 ? [[id, count - 1]] : [] : [[id, count]]))) : bySlot(bag);
+  const is: Readonly<Items> = on.size ? Object.fromEntries(listItems(bag).flatMap(([id, count]) => (on.has(id) ? count > 1 ? [[id, count - 1]] : [] : [[id, count]]))) : bag;
   return grows === 1 ? is : { ...is, [GROWS]: grows } as Grown;
 }
 
@@ -200,9 +183,7 @@ export function changesWell(bag: Readonly<Items>, bar: InBar, was: Worn, worn: W
 /** A slot of the bar that something new can have: an empty one, or else one whose stack ran out. -1 for none. */
 export const freeSlot = (bag: Items, bar: InBar) => { const empty = bar.indexOf(null); return empty >= 0 ? empty : bar.findIndex((item, i) => slotted(bar.slice(0, i), item!) >= stacksOf(item!, bag[item!] ?? 0, bag)); };
 /** How many more of an item fit in a bag and its bar. When the bag is full, what has no slot yet moves into the free ones (settle in slots.ts), so something new fits for as long as one is free. */
-/** bag: by slot. */
-export function roomFor(bag: Items, some: ItemId, bar: InBar): number {
-  const item = slotItem(some);
+export function roomFor(bag: Items, item: ItemId, bar: InBar): number {
   if (!takesSpace(item)) return Infinity;
   const has = bag[item] ?? 0, stacks = listItems(bag).reduce((sum, [id, count]) => sum + (takesSpace(id) ? stacksOf(id, count, bag) : 0), 0), size = stackOf(item, bag);
   // Seeds and the like in the bar leave no room there.

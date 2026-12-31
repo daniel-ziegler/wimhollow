@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { slotsOf } from '../src/rules/features/bag';
 import { contents, stored } from '../src/rules/features/storage';
 import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
-import { inUse, itemInfo, ITEM_IDS, slotItem, slotsIn, stackOf, takesSpace, wearOf, type Items } from '../src/rules/items';
+import { inUse, itemInfo, ITEM_IDS, slotsIn, stackOf, takesSpace, wearOf, type Items } from '../src/rules/items';
 import type { WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -142,7 +142,7 @@ describe('dropping things out of the bar', () => {
   it('never takes more kinds from the ground than there are slots', () => {
     const { adventure, ada, piles } = two();
     adventure.joined(ada);
-    const all: Items = Object.fromEntries(ITEM_IDS.filter(id => takesSpace(id) && id !== 'canoe' && !wearOf(id) && !itemInfo(id).own && !slotItem(id).includes('_backpack')).slice(0, 60).map(id => [id, 1]));
+    const all: Items = Object.fromEntries(ITEM_IDS.filter(id => takesSpace(id) && id !== 'canoe' && !wearOf(id) && !itemInfo(id).own && !id.includes('_backpack')).slice(0, 60).map(id => [id, 1]));
     adventure.give(ada, all); for (let i = 0; i < 80; i++) adventure.step();
     const bag = adventure.bag(ada), { bar } = slotsOf(adventure, ada);
     expect(inUse(bag, bar)).toBeLessThanOrEqual(slotsIn(bag, bar)); expect(piles().length).toBeGreaterThan(0);
