@@ -1,13 +1,14 @@
 // Pictures of the items for bags and menus. A file in items/ is found by its name: `<item id>.webp`, and `<item id>-line.webp`
 // for the white outline that an unmade recipe shows.
 import { isWire } from './wire';
+import { threadLevel } from '../../rules/golden-thread';
 import { ITEMS, type ItemId } from '../../rules/items';
 import { isDelicious, isExquisite, isShining } from '../../rules/dishes';
 import { isPatch, layers } from './kinds';
 
 const FILES = import.meta.glob('./items/*.webp', { eager: true, import: 'default' });
 /** A better dish has the picture of the plain one, and a shine over it. */
-const file = (name: string) => FILES[`./items/${name.replace(/^(shining|delicious|exquisite)_/, '')}.webp`] as string | undefined;
+const file = (name: string) => FILES[`./items/${name.replace(/^(shining|delicious|exquisite)_/, '').replace(/^golden_thread_\d+/, 'golden_thread')}.webp`] as string | undefined;
 
 /** Whether pictures show what kind of thing an item is. Only in worlds with gear. */
 let kinds = false;
@@ -17,7 +18,7 @@ const NOTHING = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' vi
 /** What an item looks like right now, for one that changes, such as a pail with water: another file, and what lies over its picture on the bar and in the bag. A feature says so here. */
 export const NOW_LOOKS: { [I in ItemId]?: () => { file: string; over: string } } = {};
 /** What lies over an item's picture where people keep it. */
-export const overlay = (item: ItemId): string => (isShining(item) || isDelicious(item) || isExquisite(item) ? `<i class="dish-shine ${isExquisite(item) ? 'finest' : isDelicious(item) ? 'best' : ''}" aria-hidden="true"></i>` : NOW_LOOKS[item]?.().over ?? '');
+export const overlay = (item: ItemId): string => (isShining(item) || isDelicious(item) || isExquisite(item) ? `<i class="dish-shine ${isExquisite(item) ? 'finest' : isDelicious(item) ? 'best' : ''}" aria-hidden="true"></i>` : threadLevel(item) ? `<i class="thread-level" aria-hidden="true">Lv ${threadLevel(item)}</i>` : NOW_LOOKS[item]?.().over ?? '');
 /** Changes when any of them looks different. */
 export const looksNow = (): string => Object.values(NOW_LOOKS).map(look => { const { file, over } = look(); return file + over; }).join();
 

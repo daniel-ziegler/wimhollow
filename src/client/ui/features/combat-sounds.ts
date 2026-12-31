@@ -253,8 +253,8 @@ export class FightSounds {
       s.buffer = sound; s.playbackRate.value = pitch * tune.pitch; g.gain.setValueAtTime(volume, when); g.gain.setValueAtTime(volume, when + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       s.connect(g).connect(out); s.start(when); s.stop(when + length + 0.02);
     };
-    /** Each crack in the shield is a little higher than the last, but far too little for a tune. */
-    const climbs = h.t === 'cracks' ? 1 + 0.02 * Math.min(4, h.n - 1) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    /** Each crack in the shield is a little higher than the last, but far too little for a tune. Only the turns of a Golden Thread go up a scale. */
+    const climbs = h.t === 'scene' && h.n ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, h.n - 1)]! / 12) : h.t === 'cracks' ? 1 + 0.02 * Math.min(4, h.n - 1) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
     const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';

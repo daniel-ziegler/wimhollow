@@ -8,6 +8,7 @@ import { soonAt, follow } from './aim';
 import { prowlers } from './cub';
 import type { Kind, KindStep } from './kind';
 import { isFrom, tierOf, type TierId } from './ranks';
+import { longer, LONGER } from './tells';
 
 /** Distances are in tiles, times in milliseconds, speeds in tiles per second. A walk is 4.4. Four numbers are for its four sizes. */
 export const HUFF = {
@@ -27,6 +28,9 @@ export const HUFF = {
 };
 /** `form` holds its size in the last two bits, from 0 to 3, and how far it leaps in the others, so that everyone sees where it lands. */
 export const sizeOf = (form: number) => form & 3;
+/** How long each sting after the first draws back, and how long it rests once it has stung so often. */
+export const nextOf = () => HUFF.sting.next + longer('huffball', LONGER.huffball.next);
+const restsFor = (stings: number) => HUFF.rest - Math.min(longer('huffball', LONGER.huffball.most), longer('huffball', LONGER.huffball.next) * Math.max(0, stings - 1));
 const STEP = 0.2;
 export const leapOf = (form: number) => (form >> 2) * STEP;
 const formOf = (size: number, leap: number) => size | Math.round(leap / STEP) << 2;
@@ -80,7 +84,7 @@ function acts(imp: Imp, step: KindStep): boolean {
       return true;
     // Its stings: `wind` is before the first and `peek` before each one after it.
     case 'wind': case 'peek': {
-      const long = imp.state === 'wind' ? S.wind : S.next;
+      const long = imp.state === 'wind' ? S.wind : nextOf();
       slow(imp.state === 'wind' ? 10 : 5);
       if (who && t < long - S.lock) imp.dir = isFrom('elite', imp.rank) ? soonAt(imp, who, S.lock + 60).dir : to(who);
       imp.facing = imp.dir;
@@ -113,7 +117,7 @@ function acts(imp: Imp, step: KindStep): boolean {
       if (t >= L.flight + 140) { memory.stung = 0; if (isFrom('elite', imp.rank) && who && far(who) < S.from + 1) { imp.dir = to(who); set('peek'); } else set('tired'); }
       return true;
     }
-    case 'tired': slow(9); if (t >= HUFF.rest) set('chase'); return true;
+    case 'tired': slow(9); if (t >= restsFor(memory.stung ?? 0)) set('chase'); return true;
     case 'chase': {
       if (!who) {
         if (imp.target !== null || memory.reaches) { imp.target = null; memory.reaches = 0; if (!goal) set('idle'); return true; }

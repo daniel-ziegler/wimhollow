@@ -7,7 +7,7 @@ import { mixOf } from './mix';
 import { BODIES, MATERIALS, type Foe, type PieceSort, type Way } from './matter';
 
 /** Short sounds, which are only ever played as they are: a stretched blow turns to mush. */
-export const STRIKES = ['thump', 'deep', 'chop', 'punch', 'poof', 'tick', 'leaf', 'cloth', 'drop', 'ring', 'slice', 'blade', 'swish', 'silver', 'plate', 'chink', 'nick', 'clang', 'plank', 'knock', 'clack', 'whump', 'rustle', 'crash', 'crackle', 'rumble', 'string', 'glimmer',
+export const STRIKES = ['thump', 'deep', 'chop', 'punch', 'poof', 'tick', 'leaf', 'cloth', 'drop', 'ring', 'slice', 'blade', 'swish', 'silver', 'plate', 'chink', 'nick', 'clang', 'plank', 'knock', 'clack', 'whump', 'rustle', 'crash', 'crackle', 'rumble', 'string', 'glimmer', 'taut', 'warmth',
   // Creatures, and what they do.
   'growl', 'croak', 'burble', 'snuffle', 'yap', 'chatter', 'bleat', 'squish', 'clatter', 'boing', 'twang', 'buzz', 'gust', 'twig', 'scrape', 'glug', 'toot', 'snarl', 'moan', 'tweet', 'fizz', 'plop', 'pound', 'chime', 'gasp', 'flame', 'whoof', 'roar', 'pant', 'flap', 'creak', 'snip'] as const;
 export type Strike = (typeof STRIKES)[number];

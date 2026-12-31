@@ -8,8 +8,8 @@ import type { ImpKind } from './index';
 import { FORGET } from './ranks';
 
 /** The kinds that all of this is about so far, and those of them that have it in the game. */
-const TOLD: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter']);
-const SETTLED: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter']);
+const TOLD: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter', 'huffball', 'barkguard']);
+const SETTLED: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter', 'huffball', 'barkguard']);
 /** game: only SETTLED. swing: all of TOLD. marked: none, as it was before. The last two are for the lab. */
 export type Shows = 'game' | 'swing' | 'marked';
 export const TELLS: { shows: Shows } = { shows: 'game' };
@@ -20,7 +20,8 @@ export const tells = (kind: ImpKind): boolean => (TELLS.shows === 'game' ? SETTL
  * cub: `wind` for a plain slash. An Elite's draws back longer as it is (`drawn` in place of it). `rend` for its last, big one, of which it stands still for `lock` longer.
  * totter: a slam after the first comes at least so late (`least`), however strong the tower is. `sweep` for the big one all around it. One that slams three times rests for `rests` less. */
 // (thistlurk: it draws back for `wind` longer, stands still and doesn't turn for `lock` more of that, and rests that much less. rock: how much longer a Snare imp holds its rock up.)
-export const LONGER = { thistlurk: { wind: 130, lock: 40 }, rock: { wind: 120 }, imp: { again: 100, lock: 60 }, cub: { wind: 170, drawn: 60, rend: 150, lock: 60 }, totter: { least: 430, sweep: 200, rests: 300 } };
+// (huffball: each sting after the first draws back for `next` longer, and it rests that much less, but never less by more than `most`.)
+export const LONGER = { huffball: { next: 170, most: 400 }, thistlurk: { wind: 130, lock: 40 }, rock: { wind: 120 }, imp: { again: 100, lock: 60 }, cub: { wind: 170, drawn: 60, rend: 150, lock: 60 }, totter: { least: 430, sweep: 200, rests: 300 } };
 export function useTells(shows: Shows) { if (TELLS.shows !== shows) { TELLS.shows = shows; for (const forget of FORGET) forget(); } }
 /** `ms` for a kind whose swings announce themselves, and nothing for the others. */
 export const longer = (kind: ImpKind, ms: number): number => (tells(kind) ? ms : 0);
@@ -38,13 +39,15 @@ export type PaceId = keyof typeof PACES;
 export const isPace = (id: string | undefined): id is PaceId => id !== undefined && Object.hasOwn(PACES, id);
 /** null: as in the game, where SETTLED fight a little slower. The lab gives all of TOLD one pace. */
 export const PACE: { now: PaceId | null } = { now: null };
-export const tempoOf = (kind: ImpKind) => PACES[TOLD.has(kind) ? PACE.now ?? (SETTLED.has(kind) ? 'slower' : 'today') : 'today'];
+const paceIn = (kind: ImpKind) => PACES[TOLD.has(kind) ? PACE.now ?? (SETTLED.has(kind) ? 'slower' : 'today') : 'today'];
+/** The Barkguard draws back for long enough as it is, and turns as it does: any longer, and nobody alone gets behind it. When it comes more slowly, it runs people over more often. So it only rests for longer. */
+export const tempoOf = (kind: ImpKind) => (kind === 'barkguard' ? { ...PACES.today, rests: paceIn(kind).rests } : paceIn(kind));
 /** The `form` of the cub's big slash, REND in thistle-cub.ts. */
 const TEARS = 1;
 /** A slam takes a lot as it is, so it gains only this part of `hits`. */
 const SLAMS = 0.5;
-/** Attacks that keep their mark, of the kinds that have both: a whirl of an Elite's, which comes back, one from far away, and the charge under the ground. */
-const isBig = (imp: Imp) => (imp.kind === 'thistlurk' && (isScary(imp) || !!imp.memory.closing)) || (imp.kind === 'moletain' && imp.state === 'spring');
+/** Attacks that keep their mark, of the kinds that have both: a whirl of an Elite's, which comes back, one from far away, a charge, and a leap. */
+const isBig = (imp: Imp) => (imp.kind === 'thistlurk' && (isScary(imp) || !!imp.memory.closing)) || ((imp.kind === 'moletain' || imp.kind === 'huffball') && imp.state === 'spring');
 /** So many times as much for what it hits with right now. */
 export const weightOf = (imp: Imp): number => (isBig(imp) || (imp.kind === 'cub' && imp.form === TEARS) || (imp.kind === 'totter' && isScary(imp) && (imp.memory.slams ?? 0) > 1) ? 1 : 1 + (tempoOf(imp.kind).hits - 1) * (imp.kind === 'totter' ? SLAMS : 1));
 /** Whether the round that it is in ends with its big attack. Call `rounds` once as each begins. */

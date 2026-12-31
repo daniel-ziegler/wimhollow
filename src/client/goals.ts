@@ -15,8 +15,8 @@ import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { MOST_LEVEL } from '../rules/features/levels';
 import { worthOf } from '../rules/features/silk';
-import { THREAD } from '../rules/golden-thread';
-import { canThread, threadsUsed } from './threads';
+import { threadCost, type ThreadId } from '../rules/golden-thread';
+import { nextThread, threadsUsed } from './threads';
 import { IMP_KINDS } from '../rules/features/kinds';
 import { BIOMES } from '../rules/weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
@@ -276,7 +276,7 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   // One thing to work towards until they are strong enough. What makes them stronger is the goal below it, from `laterGoal`.
   if (level < MOST_LEVEL) return [{ text: 'Grow stronger on the high mountain, for the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
-  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
+  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon, behind the storm door in the far south', 'now.lamps']] as const)
     .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
   if (doors.length) return doors;
   return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
@@ -308,16 +308,17 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
     return [{ text: `Collect Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
   }
   // The best patches are sewn, or nobody knows one yet: Golden Threads, one after the other.
-  if (level >= MOST_LEVEL && canThread() && game.recipes.has('golden_thread')) return threadGoal(game);
+  const thread = nextThread();
+  if (level >= MOST_LEVEL && thread && game.recipes.has(thread)) return threadGoal(game, thread);
   // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];
 }
-/** Craft or use the next Golden Thread. */
-function threadGoal(game: Game): Goal[] {
-  const used = threadsUsed(), count = `${used}/${THREAD.most}`, reached = () => threadsUsed() > used, silk = inViolet(game), of = (RECIPES.golden_thread.needs.golden_silk ?? 0) * worthOf('golden_silk');
-  if (game.bag.golden_thread) return [{ text: 'Take the Golden Thread in hand and use it, to grow stronger', names: byName(['golden_thread']), count, done: false, id: `thread${used}`, reached, places: () => [] }];
-  if (silk >= of) return [{ ...craftGoal(game, 'golden_thread'), done: false, id: `thread${used}`, reached }];
-  return [{ text: 'Collect Violet silk, to craft a Golden Thread', names: byName(['violet_silk', 'golden_thread']), count: `${silk}/${of}`, done: false, id: `thread${used}`, reached, places: () => [] }];
+/** Craft or use the Golden Thread of your next level. */
+function threadGoal(game: Game, thread: ThreadId): Goal[] {
+  const used = threadsUsed(), reached = () => threadsUsed() > used, silk = inViolet(game), of = threadCost(used + 1) * worthOf('golden_silk'), id = `thread${used}`;
+  if (game.bag[thread]) return [{ text: `Take the ${itemInfo(thread).name} in hand and sew it into you`, names: byName([thread]), done: false, id, reached, places: () => [] }];
+  if (silk >= of) return [{ ...craftGoal(game, thread), done: false, id, reached }];
+  return [{ text: `Collect Violet silk, to craft a ${itemInfo(thread).name}`, names: byName(['violet_silk', thread]), count: `${silk.toLocaleString('en')}/${of.toLocaleString('en')}`, done: false, id, reached, places: () => [] }];
 }
 /** What you do for each step of farming and cooking (rules/features/farm-steps.ts), in short, for when it is done. */
 const FARMED: Readonly<Record<FarmStep, string>> = { pick: 'Pick a plant that grows wild', plant: 'Plant your new seed', water: 'Water your plant', harvest: 'Harvest your plant', book: 'Read the recipe book', cook: 'Cook your first dish', grow: 'Upgrade your cooking fire', kitchen: `Build a ${STATION[2]!.name}`, oven: `Build a ${STATION[3]!.name}` };
