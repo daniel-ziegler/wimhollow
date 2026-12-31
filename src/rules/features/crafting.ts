@@ -11,7 +11,7 @@ import { spotFor, type Spot } from '../spots';
 import { farToUse, thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
-import { hasPlaced, justMade } from './bag';
+import { hasPlaced, justMade, madeOnGround } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
@@ -127,7 +127,7 @@ function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: nu
   const chests = [...new Set(hand ? [] : benchesOf(adventure, player).flatMap(bench => chestsBy(adventure.land, bench)))];
   if (!pay(adventure, player, recipe, count, chests)) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
-  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
+  if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes); else madeOnGround(adventure, player, RECIPES[recipe].makes);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.
@@ -151,8 +151,12 @@ export const crafting: Feature = {
   },
   step(adventure) {
     // With gear everyone knows the workbench from the start, and gets theirs along with the first thing to make at it.
-    // On the longer first trail it comes with the first puzzle that they solve, whichever that is.
-    for (const player of adventure.players.values()) if (adventure.intro ? hasOwnReached(adventure, player, 'bench') || adventure.hasLearned(player, 'planter') || adventure.hasLearned(player, 'thorn_sword') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench')) firstBench(adventure, player);
+    // On the longer first trail it comes with the first puzzle that they solve, whichever that is, and its recipe too: before that people gathered for one and walked away from the puzzle.
+    for (const player of adventure.players.values()) {
+      if (!(adventure.intro ? hasOwnReached(adventure, player, 'bench') || adventure.hasLearned(player, 'planter') || adventure.hasLearned(player, 'thorn_sword') : adventure.knows(adventure.gear ? 'thorn_sword' : 'workbench'))) continue;
+      if (adventure.intro) adventure.learnFor(player, 'workbench');
+      firstBench(adventure, player);
+    }
   },
   useItem: {
     workbench: (adventure, player, at) => putStand(adventure, player, 'workbench', at),

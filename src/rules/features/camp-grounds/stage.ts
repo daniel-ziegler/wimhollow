@@ -369,7 +369,13 @@ export class Stage {
 
   /** What each person here has read of it already. */
   private readonly read = new Map<number, string>();
-  private hear(player: Player) { if (this.read.get(player.id) === this.says || !this.says) return; this.read.set(player.id, this.says); this.adventure.say(player, this.says); }
+  private hear(player: Player) {
+    if (this.read.get(player.id) === this.says || !this.says) return;
+    const says = this.read.has(player.id) || this.done ? this.says : this.says + this.warning;
+    this.read.set(player.id, this.says); this.adventure.say(player, says);
+  }
+  /** Whoever comes alone to a camp for several people reads so first, since a single Elite there can knock them out in seconds. */
+  private get warning(): string { const people = this.camp.people.split(',')[0]!.toLowerCase(); return this.here.length > 1 || this.camp.people.toLowerCase().includes('one') ? '' : ` This camp is meant for ${people} people.`; }
 
   step() {
     const { adventure } = this;

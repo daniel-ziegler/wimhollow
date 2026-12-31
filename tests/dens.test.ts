@@ -10,6 +10,7 @@ import { toGrove } from '../src/rules/features/grove';
 import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { nextNight, phaseAt, ROUND_MS } from '../src/rules/daytime';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
+import { CAMP_SITES } from '../src/rules/camps-land';
 import { LANDS, WORLDS, STAYED } from '../src/rules/lands';
 import { stormAt } from '../src/rules/features/tier-spread';
 import { fromMountain } from '../src/rules/mountain';
@@ -158,6 +159,8 @@ it('the high mountain grows harder only for those who have beaten the Tollstorm,
   expect(stormAt(adventure, peak)).toBe(0);
   adventure.give(ada, { storm_pearl: 1 });
   expect([stormAt(adventure, peak), stormAt(adventure, foot)]).toEqual([3, 0]);
+  // A camp up there has its own strength and XP, so its enemies don't count as wild ones.
+  const camp = CAMP_SITES.find(c => c.id === 'frozen')!; expect(made.land.map.camps).toContain(camp); expect(stormAt(adventure, camp)).toBe(0);
   const ben = made.join('Ben', 1, { ...peak, facing: 0 }); adventure.joined(ben);
   expect(stormAt(adventure, peak)).toBe(0);
 });
