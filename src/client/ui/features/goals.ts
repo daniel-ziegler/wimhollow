@@ -194,7 +194,7 @@ export const goals: StartScreen = app => {
     mark.hidden = !isNew && !isDone;
     const words = isNew ? 'New' : isDone ? 'Done' : '';
     if (mark.textContent !== words) mark.textContent = words;
-    button.setAttribute('aria-expanded', String(!folded)); button.title = folded ? 'Show your goals' : 'Fold your goals';
+    const says = folded ? 'Show your goals' : 'Fold your goals'; if (button.title !== says) { button.title = says; button.setAttribute('aria-expanded', String(!folded)); }
     button.querySelector('.tiny')!.classList.toggle('plus', folded);
     for (const row of rows) write(row);
     const now_ = rows.map(row => row.li);
