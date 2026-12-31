@@ -13,7 +13,7 @@ import { ahead, isIn, wayTo, type Rock, type Spot } from './marks';
 
 /** Everything to tune about his fight, in seconds and tiles. */
 export const WATCH = {
-  health: 3000, radius: 0.75, body: 0.5, pace: 0.8, stagger: 160,
+  health: 8000, radius: 0.75, body: 0.5, pace: 0.8, stagger: 270,
   /** Three cuts, each with a step toward you. The third is held high for longer than anybody expects, and is the heavy one.
    * lands: when each lands. still: for how long before each he no longer turns. steps: how far he comes closer before each. */
   cuts: { lands: [0.65, 1.1, 2.15], still: 0.15, steps: [1.1, 1.1, 1.8], radius: [3, 3, 3.6], arc: [1.2, 1.2, 0.75], hurts: [24, 24, 42], ends: 0.7 },
@@ -26,13 +26,13 @@ export const WATCH = {
   /** How long one stride of a lunge or an answer takes. */
   stride: 0.16,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
-  harder: [1, 1.15, 1.3], group: [1, 1.3, 1.6, 2],
+  harder: [1, 1.15, 1.3], group: [1, 1.4, 1.9, 2.8],
 
   /** He falls, and it is quiet until `lies`. Then his watchmen come, and his health comes back until they are beaten, or until it is all there after `fills` more. least: this share he has in any case.
    * turns: when he changes, after he began to get up. */
   back: { lies: 1.8, fills: 24, least: 0.45, turns: 0.7, rises: 1.7 },
   /** One of the two watchmen, with a straight spear. They aim, thrust and rest. health: for someone alone. */
-  man: { health: 150, radius: 0.5, apart: 2.3, comes: 0.8, speed: 2.7, sees: 2.8, aims: 0.75, rests: 1.1, long: 3.4, wide: 0.45, hurts: 22 },
+  man: { health: 300, radius: 0.5, apart: 2.3, comes: 0.8, speed: 2.7, sees: 2.8, aims: 0.75, rests: 1.1, long: 3.4, wide: 0.45, hurts: 22 },
 
   /** Stage 2: four quick cuts, left and right in turn, and then both swords at once. */
   flurry: { lands: [0.6, 0.92, 1.24, 1.56, 2.45], steps: [0.9, 0.7, 0.7, 0.7, 1.6], radius: [3, 3, 3, 3, 3.7], arc: [1.15, 1.15, 1.15, 1.15, 1.5], hurts: [17, 17, 17, 17, 44], still: 0.13, ends: 0.75 },
