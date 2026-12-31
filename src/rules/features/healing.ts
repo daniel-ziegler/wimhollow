@@ -44,13 +44,13 @@ export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 1.2 };
 /** How long one takes for all of its way, in milliseconds, and how far its front is after so many of them. The browser draws it by the same two, so what you see is what hits. */
 export const lightTakes = (far: number): number => { const { speed, brakes } = LIGHT_GOES; return far / speed * 1000 * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1); };
 export const lightAt = (far: number, ms: number): number => { const from = Math.min(LIGHT_GOES.from, far); return from + (far - from) * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes); };
-/** The Moonwood Lantern's light, see lantern.ts. throws: what one hop heals or hurts, for each throw of the combo, and hops: whom it reaches in all. self: what part of it whoever holds the lantern gets. hop: how far it goes from one to the next, in tiles. speed: in tiles a second, and least: the shortest hop, in milliseconds. aside: how far beside the way they look it finds somebody, in radians, and near: or this close to the mouse. */
-export const LANTERN = {
+/** The Moonwood Harp's notes, see harp.ts. throws: what one bounce heals or hurts, for each swing of the combo, and hops: whom it reaches in all. self: what part of it whoever holds the harp gets. hop: how far it goes from one to the next, in tiles. speed: in tiles a second, and least: the shortest hop, in milliseconds. aside: how far beside the way they look it finds somebody, in radians, and near: or this close to the mouse. */
+export const HARP = {
   throws: WEAPONS.moonwood_lantern.moves.map(({ damage }, i) => ({ damage, heals: 2.6, hops: i === 2 ? 8 : 4 })),
   self: 0.5, hop: 5, speed: 17, least: 130, aside: 0.6, near: 1.5,
 };
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
-export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : item === 'moonwood_lantern' ? { pulses: LANTERN.throws } : null);
+export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : item === 'moonwood_lantern' ? { pulses: HARP.throws } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */
 export const isLast = (adventure: Adventure, player: Player, move: number): boolean => { const name = weaponOf(wornBy(adventure, player)); return move === (staffOf(name)?.pulses.length ?? WEAPONS[name].moves.length) - 1; };
 /** Whether this is a weapon that heals friends: a staff or the sickle. */
