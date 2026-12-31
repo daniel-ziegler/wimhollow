@@ -86,6 +86,7 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
+import { ownShake } from '../../shaking';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -1165,7 +1166,7 @@ class CombatScene implements Scene {
   private readonly held = new Map<number, Held>();
   /** Moves the picture for a moment when you hit or are hit. */
   readonly nudge = { x: 0, z: 0 };
-  private kick = { x: 0, z: 0, at: -1e9 };
+  private kick = { x: 0, z: 0, at: -1e9, full: 0 };
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly game: Game) {
@@ -1451,12 +1452,12 @@ class CombatScene implements Scene {
     const kin = kinOf(this.fight.weapon);
     // Nor in a spin, which cuts someone all the time.
     if (this.fight.swings.get(this.game.you)?.turns) return;
-    if (kin === 'willow_bow' || kin === 'bloom_staff' || (now - this.kick.at < 180 && tiles <= Math.hypot(this.kick.x, this.kick.z) * 1.5)) return;
-    this.jolt(dir, tiles, now);
+    if (kin === 'willow_bow' || kin === 'bloom_staff' || (now - this.kick.at < 180 && tiles <= this.kick.full * 1.5)) return;
+    this.jolt(dir, ownShake(tiles, now), now, tiles);
   }
-  private jolt(dir: number, much: number, now: number) {
+  private jolt(dir: number, much: number, now: number, /** Before `ownShake`. */ full = much) {
     const tiles = much * share();
-    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now };
+    if (!this.calm.matches) this.kick = { x: Math.sin(dir) * tiles, z: Math.cos(dir) * tiles, at: now, full: full * share() };
   }
 
   /** onFoe: it stands for a hit on an enemy, so another look of hits shows that in its own way. */
@@ -1550,7 +1551,7 @@ class CombatScene implements Scene {
         for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
         this.stir.ring(h.x, h.z, h.reach + 1.2, 1.6, now); bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 5, DUST, 0.08, 0.6);
         if (mine) this.fight.halt(75);
-        if (away < 6) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
+        if (away < 6 && moves(h.by)) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);
         break;
       }
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
