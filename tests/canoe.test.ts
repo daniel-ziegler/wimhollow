@@ -94,10 +94,10 @@ it('always comes into a full bar, with one extra space in a full bag that is gon
   const full = { ...adventure.bag(ada) }, put = () => adventure.receive(ada, { t: 'useItem', item: 'canoe', x: canoe()?.x ?? ada.x, z: canoe()?.z ?? ada.z });
   expect([stacks(), over(), bar().includes(null)]).toEqual([23, 0, false]);
   // Taken off the river, with the last slot in hand: that one stays.
-  const last = bar()[8]!;
-  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 8 } });
+  const last = bar()[4]!;
+  adventure.receive(ada, { t: 'ask', feature: 'bag', ask: { hand: last, at: 4 } });
   adventure.receive(ada, { t: 'ask', feature: 'placing', ask: { remove: canoe()!.id } }); step();
-  expect(bar()[7]).toBe('canoe'); expect(bar()[8]).toBe(last);
+  expect(bar()[3]).toBe('canoe'); expect(bar()[4]).toBe(last);
   expect(adventure.bag(ada)).toEqual({ ...full, canoe: 1 }); expect(over()).toBe(1);
   // It is still so when they come back, and nothing more fits.
   adventure.left(ada); adventure.joined(ada);
