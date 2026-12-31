@@ -79,7 +79,9 @@ const mantisAt = (spot: { x: number; z: number }, land: WorldMap): WorldMap => (
 /** The same land with the start on a plateau of its own, more room behind it, and rivers, rocks and steps between the areas. */
 const divided = (deeper = false, drawn = false, up = withMountain) => mantisAt(FURTHER_IN, withBridgesDry(withCoast(withDivides(withMoreRoom(withGlade(withIntroTrail(beforeCoast(CALM_DIRT, up)), NEAR_GLADE)), deeper, drawn), dividedOutline(RIVER_WEST, drawn, up === withClimb))));
 
-const dividedWhole = () => withWholePonds(withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large')))));
+/** The Whirls' area, south of where it was, because the mushroom cook moved in there and Becca wants no enemies near it. Only where they live changes, no ground, tree or rock. */
+const whirlsFurther = (land: WorldMap): WorldMap => (land.places ? { ...land, places: { ...land.places, regions: land.places.regions.map(r => (r.id === 'spin' ? { ...r, x: 272, z: 334 } : r)) } } : land);
+const dividedWhole = () => whirlsFurther(withWholePonds(withTraderBeach(withApron(withClimbPuzzles(withMarket(divided(true, true, withClimb), 'large'))))));
 
 /** A saved world remembers its land by name, so never change what a name makes once people have been there. Add a new name. */
 export const LANDS = {
