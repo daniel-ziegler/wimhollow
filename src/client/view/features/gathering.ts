@@ -14,7 +14,7 @@ import { soilAt } from '../forest/soil';
 import { SILK_STARS } from '../gear/silk';
 import { shapeOfItem } from '../items';
 import { COLORS } from '../palette';
-import { asPulled, mound, roots } from '../pulled';
+import { asPulled, roots } from '../pulled';
 import { bare, join, part, put } from '../shapes';
 import type { FeatureView, Scene } from './scene';
 
@@ -29,8 +29,8 @@ export const LIES: { readonly [I in ItemId]?: readonly [back: number, roll: numb
 const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
 const SPARKLING: readonly ItemId[] = ['gem_seed', 'stone', 'reed', 'brook_flax', 'amber', 'edelweiss', 'golden_acorn'];
-/** How wide the earth is around what grows. The rest are 1. */
-const HEAPS: Readonly<Partial<Record<string, number>>> = { glowcap: 1.35, reed: 1.15, brook_flax: 1.05, edelweiss: 0.8 };
+/** How far the foot of what grows is in the ground, in tiles. */
+const STANDS_IN = 0.03;
 /** Used again in every picture, because hundreds of new ones each time make the browser stop to clean up. */
 const PLACES: THREE.Matrix4[] = [], TURN = new THREE.Euler(), WIDE = new THREE.Vector3(), UPRIGHT = [0, 0] as const;
 let used = 0;
@@ -84,8 +84,8 @@ const pop = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.7 * (t - 1) ** 3 + 1
 export const sparkle = (color: number = COLORS.golds[3]) => join([[1, 0.16, 0.16], [0.16, 1, 0.16], [0.16, 0.16, 1]].map(([x, y, z]) => bare(part(put(new THREE.OctahedronGeometry(0.1), [0, 0, 0], [0, 0, 0], [x!, y!, z!]), color))));
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), stars = new Batch(sparkle(), true), pulls = pullsOf(game), mounds = new Batch(mound()), hanging = new Batch(roots());
-  const drawn = new Map<ItemId, { batches: Batch[]; bright: boolean }>(), rising = new Map<ItemId, { stars: Batch; places: THREE.Matrix4[] }>();
+  const group = new THREE.Group(), stars = new Batch(sparkle(), true), pulls = pullsOf(game), hanging = new Batch(roots());
+  const drawn = new Map<ItemId, { batches: Batch[]; bright: boolean; tall: number }>(), rising = new Map<ItemId, { stars: Batch; places: THREE.Matrix4[] }>();
   /** By the number of the thing: whether it was gone, and when that changed. */
   const seen = new Map<number, { gone: boolean; since: number; round: number }>();
   /** Counts the pictures, to notice what is no longer there. */
@@ -95,7 +95,7 @@ function live(game: Game): Scene {
   let turns = new Map<number, number>(), turnedAll = false;
   /** What grew in the last picture, for whatever is gone for good once somebody pulled it out. */
   let grew = new Map<number, Pile>();
-  group.add(stars.group, mounds.group, hanging.group);
+  group.add(stars.group, hanging.group);
   /** One that someone dropped comes and goes, so no other branch looks at it. */
   const turned = (item: ItemId, id: number) => {
     if (item !== 'branch') return turnOf(item, id);
@@ -107,7 +107,7 @@ function live(game: Game): Scene {
     let it = drawn.get(item);
     if (!it) {
       const { solid, glow } = shapeOfItem(item);
-      it = { batches: [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])], bright: glow !== undefined || item in SILK_STARS };
+      it = { batches: [...(solid ? [new Batch(solid)] : []), ...(glow ? [new Batch(glow, true)] : [])], bright: glow !== undefined || item in SILK_STARS, tall: Math.max(...[solid, glow].map(part => { part?.computeBoundingBox(); return part?.boundingBox?.max.y ?? 0; })) };
       const own = SILK_STARS[item];
       if (own) { const it = { stars: new Batch(sparkle(own.color), true), places: [] }; rising.set(item, it); group.add(it.stars.group); }
       group.add(...it.batches.map(b => b.group));
@@ -116,8 +116,6 @@ function live(game: Game): Scene {
     return it;
   };
 
-  /** The earth sinks away once the plant is out. */
-  const hole = (x: number, z: number, id: number, item: ItemId, s: number) => place(x, heightAt(x, z) + soilAt(game.land.map, x, z) - 0.05 * s, z, id * 2.4, (HEAPS[item] ?? 1) * (1.25 - 0.9 * s * s));
   return {
     group, grounded: true, // they stay in place, also while you walk up or down on the mountain
     welcome() { seen.clear(); piles = null; taken = []; turns = new Map(); turnedAll = false; grew = new Map(); },
@@ -126,7 +124,7 @@ function live(game: Game): Scene {
       if (!turnedAll) { turnedAll = true; turnBranches([...game.land.ofKind('pickup')].filter(t => t.state.item === 'branch'), turns); }
       used = 0; round++;
       let there = 0;
-      const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], lie = new Map<number, Pile>(), earth: THREE.Matrix4[] = [], under: THREE.Matrix4[] = [], grow = new Map<number, Pile>();
+      const lying = new Map<ItemId, THREE.Matrix4[]>(), ids = new Map<ItemId, number[]>(), shining: THREE.Matrix4[] = [], lie = new Map<number, Pile>(), under: THREE.Matrix4[] = [], grow = new Map<number, Pile>();
       const placesOf = (item: ItemId) => { batchesOf(item); let places = lying.get(item); if (!places) { lying.set(item, places = []); ids.set(item, []); } return places; };
       for (const kind of LYING) for (const thing of game.land.ofKind(kind)) {
         const { id, x, z, state } = thing;
@@ -144,16 +142,16 @@ function live(game: Game): Scene {
         const t = now - mine.since, turn = turned(state.item, id), rooted = pulls.takes(thing), lies = rooted ? UPRIGHT : LIES[state.item];
         if (rooted && !gone) grow.set(id, { id, item: state.item, x, z });
         if (gone) {
-          if (t < HOP_MS) { const at = hop(game, x, z, t / HOP_MS, turn, size, lies, pulls.handOn(id)); places.push(at); if (rooted) { under.push(at); earth.push(hole(x, z, id, state.item, t / HOP_MS)); } }
+          if (t < HOP_MS) { const at = hop(game, x, z, t / HOP_MS, turn, size, lies, pulls.handOn(id)); places.push(at); if (rooted) under.push(at); }
           continue;
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size, lies)); continue; }
         if (rooted) {
-          // It sits in a little heap of earth and holds still, until somebody pulls.
-          const high = heightAt(x, z) + soilAt(game.land.map, x, z), at = place(x, high + 0.015, z, turn, size * pop(t / GROW_MS), lies), pull = pulls.stateOf(id);
+          // It stands right in the ground and holds still, until somebody pulls.
+          const high = heightAt(x, z) + soilAt(game.land.map, x, z), at = place(x, high - STANDS_IN, z, turn, size * pop(t / GROW_MS), lies), pull = pulls.stateOf(id);
           if (state.item === 'reed') sway(at, now, game);
-          if (pull) { asPulled(at, pull); under.push(at); }
-          places.push(at); earth.push(place(x, high, z, id * 2.4, (HEAPS[state.item] ?? 1) * pop(t / GROW_MS) * (1 + 0.25 * (pull?.done ?? 0))));
+          if (pull) { pulls.tall.set(id, batchesOf(state.item).tall * size); asPulled(at, pull); under.push(at); }
+          places.push(at);
         }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
         const floor = floorAt(game.land, { x, z }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
@@ -172,10 +170,10 @@ function live(game: Game): Scene {
       for (const [id, one] of grew) if (!game.land.things.has(id) && pulls.handOn(id) !== undefined) taken.push({ ...one, since: now, by: pulls.handOn(id) });
       grew = grow;
       taken = taken.filter(({ since }) => now - since < HOP_MS);
-      for (const { id, item, x, z, since, by } of taken) { const at = hop(game, x, z, (now - since) / HOP_MS, turned(item, id), SIZE[item] ?? 1, by === undefined ? LIES[item] : UPRIGHT, by); placesOf(item).push(at); if (by !== undefined) { under.push(at); earth.push(hole(x, z, id, item, (now - since) / HOP_MS)); } }
+      for (const { id, item, x, z, since, by } of taken) { const at = hop(game, x, z, (now - since) / HOP_MS, turned(item, id), SIZE[item] ?? 1, by === undefined ? LIES[item] : UPRIGHT, by); placesOf(item).push(at); if (by !== undefined) under.push(at); }
       for (const branch of lying.get('branch') ?? []) branch.multiply(layDown);
       if (!pulls.on) for (const reed of lying.get('reed') ?? []) sway(reed, now, game);
-      mounds.place(earth); hanging.place(under);
+      hanging.place(under);
       for (const [item, { batches }] of drawn) for (const b of batches) b.place(lying.get(item) ?? NONE, ids.get(item));
       stars.place(shining);
       for (const it of rising.values()) { it.stars.place(it.places); it.places.length = 0; }
