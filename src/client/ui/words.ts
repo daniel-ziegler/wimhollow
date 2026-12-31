@@ -4,7 +4,7 @@ import { menus } from './menus-on';
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
-import { GRUDGE } from '../../rules/features/grudges';
+import { FADED, GRUDGE } from '../../rules/features/grudges';
 import { COMBAT } from '../../rules/features/in-combat';
 import { KEEN } from '../../rules/features/keen';
 import { lessBy } from '../../rules/features/shield';
@@ -42,7 +42,7 @@ export const WORDS = {
   burn: { name: 'Burn', state: 'fire', find: 'burn(?:s|ing)?', get means() { return SPIRIT.on ? state('fire', '').means : rule(`More damage in ${FIRE.bites} parts over ${time(FIRE.bites * FIRE.every)}.`); } },
   charge: state('lightning', 'charge', true), life_spirit: state('life', 'life spirit'), gust: state('wind', 'gust', true), shadow: state('shadow', 'shadow(?! patch| tag)', true), glow: state('radiance', 'glow', true),
   stun: { name: 'Stun', find: 'stun(?:s|ned)?', means: rule('The enemy can’t move or attack.', 'Bosses: only once their stun bar is full.') },
-  grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.')}${lines(...GRUDGES)}` },
+  grudge: { name: 'Grudge', find: 'grudge', means: `${rule('An enemy attacks whoever it has the most Grudge against.', `Fades over ${time(FADED)}.`)}${lines(...GRUDGES)}` },
   taunt: { name: 'Taunt', find: 'taunt(?:s|ed)?', means: rule('The enemy attacks only you for a while, whatever its Grudge.', 'Bosses too.') },
   // What people have.
   energy: { name: 'Energy', find: 'energy', capital: true, means: rule('Held by your pendant. Refills by itself.') },
