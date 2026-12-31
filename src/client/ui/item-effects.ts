@@ -2,7 +2,7 @@
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
 import { THREAD } from '../../rules/golden-thread';
 import { HOOK_IN } from '../../rules/features/halberd';
-import { WARD } from '../../rules/features/lantern';
+import { SONG, SONGS } from '../../rules/songs';
 import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { vanishes, VANISH } from '../../rules/features/daggers';
 import { AXE_IDS, AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
@@ -28,7 +28,7 @@ import { DROPS, INGREDIENTS_OF, RARE_DROPS, TROPHIES } from '../../rules/feature
 import { LIFE, LIGHTNING, THROW as CAST } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
 import { TOSS } from '../../rules/features/greatsword';
-import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT, LANTERN } from '../../rules/features/healing';
+import { beamHeals, SICKLE, STAFF, sweepHeals, WAVES_OF_LIGHT, HARP } from '../../rules/features/healing';
 import { IMP_KIND_IDS, plainOf as kindNow } from '../../rules/features/kinds';
 import { GIANT_NAMES, type GiantId } from '../../rules/features/one-attack';
 import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rules/features/magic-bolt';
@@ -55,6 +55,9 @@ const stat = (what: Stat, by: number, flat = false): Does => ({ k: 'stat', stat:
 const damage = (much: number): Does => ({ k: 'damage', much });
 
 // ---- main hands ----
+
+/** What each song of the Moonwood Harp does to whoever feels it. */
+const songs = (how: 'much' | 'strong', more: Pick<Effect, 'to' | 'lasts'>): Effect[] => SONGS.map(song => ({ when: `song_${song.id}` as const, does: song.id === 'run' ? stat('walk', song[how]) : song.id === 'dance' ? stat('attack', song[how]) : stat('taken', -song[how]), ...more }));
 
 /** Whom a hit of this weapon reaches. Those that shoot or cast have no arc, so they are listed. */
 function shapeOf(name: WeaponName, move: number): Shape {
@@ -97,7 +100,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'ramhorn_bow': return [{ when: { hits: [2] }, does: { k: 'arrows', many: 2 } }, { when: finisher, does: { k: 'arrows', many: BOW.three.length } }, { when: finisher, does: { k: 'fewer', part: BOW.thirds } }];
       case 'bloom_staff': return [{ ...own, ...told, does: { k: 'blows', each: STAFF.pulses.map(p => p.heals * power * beamHeals()), heals: true }, to: 'friend' }, { with: life, when: 'nobody', does: { k: 'heal', part: STAFF.self / beamHeals(), of: 'that' } }, glow];
       case 'cloud_staff': return [{ ...own, ...told, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
-      case 'moonwood_lantern': return [{ does: { k: 'hops', many: LANTERN.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: LANTERN.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: LANTERN.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: LANTERN.self, of: 'that' }, to: 'you' }, glow];
+      case 'moonwood_lantern': return [{ does: { k: 'hops', many: HARP.throws[0]!.hops - 1 } }, { when: finisher, does: { k: 'hops', many: HARP.throws.at(-1)!.hops - 1 } }, { ...own, ...told, does: { k: 'blows', each: HARP.throws.map(t => t.heals * power), heals: true }, to: 'friends' }, { does: { k: 'heal', part: HARP.self, of: 'that' }, to: 'you' }, ...songs('much', { to: 'group', lasts: SONG.lasts * efficacy }), glow];
       case 'harvest_sickle': return [{ ...own, ...told, when: finisher, does: { k: 'heal', much: sweepHeals() * power }, to: 'weakest', within: SICKLE.reach, if: 'hits' }, { with: life, when: finisher, does: { k: 'heal', much: SICKLE.heals * power }, to: 'you', if: 'hits' }, glow];
       case 'nightglass_halberd': return [{ when: { hits: [2, 3, 5] }, does: { k: 'pull' }, to: 'hit' }];
       case 'acorn_shield': return [guards];
@@ -174,7 +177,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
     case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
-    case 'moonwood_lantern': return [{ does: { k: 'keeps', part: Math.min(1, WARD.saves * power) }, to: 'friend', within: WARD.reach * bigger, lasts: WARD.lasts * efficacy }, { when: 'saved', does: hit, to: 'all', within: reach }, { when: 'saved', does: { k: 'push' }, to: 'hit' }, { when: 'saved', does: { k: 'sooner', ms: -WARD.rests, of: 'right' } }];
+    case 'moonwood_lantern': return [{ does: { k: 'songs' } }, { when: 'sung', does: { k: 'heal', much: SONG.chorus.heals * power }, to: 'group', within: SONG.chorus.reach * bigger }, { when: 'sung', does: { k: 'louder', part: SONGS[0]!.strong }, to: 'group', within: SONG.chorus.reach * bigger, lasts: SONG.chorus.lasts * efficacy }];
     case 'edelweiss_spear': return [1, 2, 3].flatMap((many): Effect[] => {
       const when = many === 1 ? 'tap' as const : { held: RUSH.held[many - 2]! }, far = [LUNGE.one, LUNGE.two, LUNGE.three][many - 1]!;
       return [{ when, does: { k: 'move', far } }, { when, does: { k: 'blows', each: stabsOf(many).map(m => moveIn('edelweiss_spear', m).damage * power) }, to: 'line' }];

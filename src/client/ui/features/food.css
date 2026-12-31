@@ -45,7 +45,7 @@
 @keyframes fed-ends { to { transform: scale(.9); opacity: .65; } }
 @media (max-width: 740px), (max-height: 500px) { #tracks > #fed { --size: 3rem; gap: .4rem; } #fed i { width: 1.15rem; height: 1.15rem; } }
 /* On the pages for trying things, the panel at the right makes room for the signs. */
-@media (min-width: 741px) and (min-height: 501px) { .trying-feel:has(#fed:not([hidden])) #side .feel-side.right { translate: 0 3.7rem; max-height: calc(100dvh - 14rem); } }
+@media (min-width: 741px) and (min-height: 501px) { .trying-feel:has(#fed:not([hidden]), #songs:not([hidden])) #side .feel-side.right { translate: 0 3.7rem; max-height: calc(100dvh - 14rem); } }
 /* Beside the round buttons for fingers. */
 @media (max-width: 660px) { #ate { left: .8rem; translate: none; max-width: calc(100vw - 8.4rem); } #ate img { width: 2.6rem; height: 2.6rem; } }
 @media (prefers-reduced-motion: reduce) { #ate { transition: none; } #fed > span { animation: none; } }

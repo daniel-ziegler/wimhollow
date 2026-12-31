@@ -23,7 +23,7 @@ const { golds, stones, corals, teals } = COLORS;
 /** How long each of these shows, in seconds. */
 const LASTS = { dust: 0.7, fade: 0.2, bump: 0.35 }, /** The way that the camera looks, so that letters face it. */ FACING = 0.733;
 const SOUNDS = { horn: 'bleat', break: 'jam', coin: 'thread', out: 'shade' } as const;
-const LIGHTS = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
+const LIGHTS = { stonered: corals[2], stonegold: golds[1], stoneteal: teals[2] } as const;
 
 type GlowMesh = ReturnType<typeof lampLight>;
 /** On the ground at the lamp and at whoever it helps, and in the air around the lamp's flame. */
@@ -32,7 +32,7 @@ const glowsOf = (color: number): GlowMesh[] => [lampLight(color), lampLight(colo
 function live(game: Game): Scene {
   const group = new THREE.Group(), lamps: Lamp[] = [], dot = (color: number) => new Batch(join([bare(part(new THREE.SphereGeometry(1, 12, 9), color))]), true);
   const letters = new Batch(join(zed()), true);
-  const dust = dot(stones[3]), glows = { lampred: glowsOf(LIGHTS.lampred), lampgold: glowsOf(LIGHTS.lampgold), lampteal: glowsOf(LIGHTS.lampteal) };
+  const dust = dot(stones[3]), glows = { stonered: glowsOf(LIGHTS.stonered), stonegold: glowsOf(LIGHTS.stonegold), stoneteal: glowsOf(LIGHTS.stoneteal) };
   const batches = [letters, dust], beams = lampBeams(), breaks = lampBreaks(), beyond = gateLight(); group.add(beams.group, breaks.group, beyond.group);
   group.add(...batches.map(b => b.group), ...Object.values(glows).flat());
   const safe = new Batch(join([bare(part(new THREE.CircleGeometry(0.95, 28).rotateX(-Math.PI / 2), teals[3]))]), true); batches.push(safe); group.add(safe.group);

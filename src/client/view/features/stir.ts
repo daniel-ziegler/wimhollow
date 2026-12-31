@@ -41,6 +41,8 @@ const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
 const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', watcher: 'stone', leaner: 'stone', stump: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };
 const matterOf = ({ kind, state }: Thing): Matter | null => (kind === 'bramble' && state.open || state.gone ? null : kind === 'landmark' ? MARKS_OF[state.look as LandmarkLook] ?? null : THINGS_OF[kind] ?? null);
 const { woods, stones, plums, pinks } = COLORS, { leaves, hollow } = STYLE;
+/** A petal of a flower on the ground, no larger than those that grow there. */
+const PETAL = { ...PIECES.leaf, size: [0.04, 0.06] as const };
 const DUST = [0xe6d9ba], FRESH = [0xcfe07c, ...leaves.slice(0, 2)], CHIPS = [woods[3], woods[2], 0xf0d2a0], DARK_CHIPS = [0xd9a9a0, 0xa67bb6, 0x7f5a99], GRIT = [stones[2], stones[3], stones[1]], SNOW = [0xffffff, 0xe4ecf8], SPORES = [pinks[3], plums[3], 0xfff3c0];
 
 /** How hard each weapon strikes what stands around, how wide its wind is beyond its reach, in tiles, and how long your own swing halts in wood, in milliseconds. */
@@ -278,7 +280,7 @@ export class Stir {
     // An element tears off its own, which glow.
     if (es.length) return;
     const met = [...land.passed(at, { x: at.x + Math.sin(dir) * far, z: at.z + Math.cos(dir) * far }, 0.6)];
-    for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal } = met[Math.floor(Math.random() * met.length)]!; this.bits.throw('leaf', 1, px, pz, dir, 1.1, 2.6, petal === null ? FRESH : [petal], 0.5); }
+    for (let n = Math.min(met.length, CUT); n > 0; n--) { const { x: px, z: pz, petal, leaf } = met[Math.floor(Math.random() * met.length)]!; if (petal === null) land.clippings.cut({ x: px, z: pz, leaf }, dir, 1.1, 2.6, 0.5); else this.bits.fling(PETAL, 1, px, pz, dir, 1.1, 2.6, [petal], 0.5); }
   }
 
   /** A puddle here splashes. */
@@ -323,9 +325,9 @@ export class Stir {
       // Each spot feels it once, as they come past.
       return k > 0 && ahead > -long / 2 && ahead <= long / 2 ? [(x * 0.8 + z * Math.sign(aside) * 0.5) * k, (z * 0.8 - x * Math.sign(aside) * 0.5) * k] : null;
     });
-    for (const { x: px, z: pz, petal } of this.land?.passed(was, to, 0.6) ?? []) if (run.lost < most && Math.random() < (petal === null ? blades : petals)) {
+    for (const { x: px, z: pz, petal, leaf } of this.land?.passed(was, to, 0.6) ?? []) if (run.lost < most && Math.random() < (petal === null ? blades : petals)) {
       run.lost++;
-      this.bits.throw('leaf', 1, px, pz, way, 0.7, 2.4, petal === null ? FRESH : [petal], 0.75);
+      if (petal === null) this.land!.clippings.cut({ x: px, z: pz, leaf }, way, 0.7, 2.4, 0.75); else this.bits.fling(PETAL, 1, px, pz, way, 0.7, 2.4, [petal], 0.75);
     }
     for (const s of this.around(middle, long / 2 + near)) {
       const t = clamp(((s.x - was.x) * dx + (s.z - was.z) * dz) / long ** 2), by = { x: was.x + dx * t, z: was.z + dz * t };
