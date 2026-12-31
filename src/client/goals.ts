@@ -455,6 +455,12 @@ function followed(game: Game, told: GoalsNews): Goal | null {
 }
 /** The name of the goal that you follow, for the list. */
 export const followedName = (game: Game, told: GoalsNews): string | null => { const goal = followed(game, told); return goal && nameOf(goal); };
+/** What the goals that you still have speak of or need for crafting, with the goal that you follow first. */
+export function askedItems(game: Game): ItemId[] {
+  const told = TOLD.get(game);
+  if (!told) return [];
+  return [...new Set(asListed(goalsOf(game, told)).filter(goal => !goal.done).flatMap(goal => [...Object.values(goal.names ?? {}), ...(goal.crafts ?? []).flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item))]))].filter((item): item is ItemId => item !== 'patchwork');
+}
 /** Where to go now, for the maps: the closest place of the goal that you follow, or null while that is wherever you like. */
 export function whereNext(game: Game): Place | null {
   const told = TOLD.get(game), goal = told ? followed(game, told) : null;
