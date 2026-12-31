@@ -182,7 +182,7 @@ export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vi
 const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
 /** About how long ago people see enemies, for a hit that doesn't say it. */
-const SEEN_LATE = 130;
+export const SEEN_LATE = 130;
 /** Whether a hit still carries it along. */
 export const isThrown = (imp: Imp, now: number) => !!imp.thrown && now < imp.thrown.at + imp.thrown.ms;
 /** How near someone has to come to an imp for that, in tiles. */
