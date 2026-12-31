@@ -127,16 +127,12 @@ export class ThingsView {
     this.tall = this.walls.filter(isTall);
     const roofs = this.roofs = roofsOf(all.filter(t => t.kind === 'roof')), open = this.open = this.under && roofOver(roofs, this.under.x, this.under.z);
     this.shows = open ? new Set([...roofs].filter(at => !open.has(at))) : roofs;
-    // Where a floor goes on up to a slanting wall in a tile that has none, it looks like the one beside it.
-    const styles = new Map<string, string>();
-    for (const t of all) if (t.kind === 'floor') for (const [dx, dz] of formOf(t.state) ? [[0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]] as const : [[0, 0]] as const) styles.set(spot(t.x + dx, t.z + dz), styleOf(t.state));
-    const styleAt = (x: number, z: number) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => styles.get(spot(x + dx!, z + dz!))).find(style => style !== undefined) ?? '';
     const corners = new Map<string, WallEnd[]>();
     for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = spot(at.x, at.z), end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
     // Floors end at slanting and curved walls, and go on up to them.
     const parted = new Set<string>(), curved = new Set<string>();
     for (const piece of floorParts(all)) {
-      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${styleAt(x, z)}`;
+      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? styleOf(piece.from.state) : ''}`;
       let list = lists.get(key);
       if (!list) lists.set(key, list = { places: [], ids: [] });
       list.places.push(new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)); list.ids.push(piece.wall.id);
