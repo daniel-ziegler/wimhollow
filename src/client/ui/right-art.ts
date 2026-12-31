@@ -41,8 +41,6 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,
-  // Somebody in a shell of light.
-  moonwood_lantern: `<circle cx="24" cy="24" r="20" fill="#b9c6ff" stroke="${INK}" stroke-width="3"/><circle cx="24" cy="24" r="15.5" fill="#fff6cf"/>` + shape('M24 36C12 28 10 21 14 17 18 13.5 22 15.5 24 19 26 15.5 30 13.5 34 17 38 21 36 28 24 36Z', RED, 3),
   // Somebody made of dark, and both blades coming out on the other side of them.
   nightglass_daggers: `<circle cx="24" cy="24" r="11" fill="${NIGHT.glass}" stroke="${INK}" stroke-width="3"/>` + dashes('M3 38C8 40 12 38 15 34') + put(blade(NIGHT.pale), 33, 15, 58, 0.62) + put(blade(NIGHT.pale), 35, 32, 122, 0.62),
   edelweiss_spear: [[9, 0.72], [24, 1], [39, 0.72]].map(([x, s]) => put(shape('M-2-4H2V20H-2Z', WOOD, 2.6) + shape('M0-20 6.5-7 0-1-6.5-7Z', STEEL), x!, 24, 0, s!)).join(''),
@@ -53,4 +51,6 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   nightglass_shield: dashes('M4 34C6 18 13 9 22 8') + put(shield(NIGHT.main), 15, 13, 0, 0.62) + shape('M8 44 3 33 13 39ZM40 44 45 33 35 39Z', NIGHT.edge, 2.4),
   storm_staff: shape('M29 3 9 27H21L17 45 39 19H26Z', GOLD, 3.4),
 };
-export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;
+/** Those that change as you play, such as the song of a harp. Their feature puts them here. */
+export const LIVE_ART: { [I in ItemId]?: () => string } = {};
+export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${LIVE_ART[item]?.() ?? RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;

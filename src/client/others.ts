@@ -38,7 +38,7 @@ export const loudness = (happened: { readonly t: string }): number => { const pa
 /** In a fight four friends make about thirty sounds a second, and however quiet each is, together they are a constant rattle. So only one is heard now and then, on the whole and not for each friend.
  *  gap: from one to the next, in milliseconds. It varies, or it would tick like a clock. big: the same for what is worth hearing by itself. few: false plays all of them, as before. In the address: `&crowd=all`. */
 export const crowd = { few: true, gap: 380, big: 160 };
-const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum']);
+const BIG: ReadonlySet<string> = new Set(['beaten', 'release', 'blast', 'boom', 'toll', 'drum', 'chorus']);
 const next = { small: 0, big: 0 };
 /** Whether to play what happened. Yours, the enemies' and what `TELLS` always are. The more shows of others, the more of them sound, so outside a fight nearly all do. */
 export function isHeard(happened: { readonly t: string }, now: number): boolean {
@@ -110,7 +110,7 @@ export function fades<M extends Material>(paint: M, how: Fades = 'clear'): M {
 /** Whose doing a piece of news is, by the names that the features give it. */
 const OWNERS = ['by', 'who', 'owner', 'block', 'taunt', 'heal', 'beam', 'glow', 'garden', 'flowers', 'caster'] as const;
 /** The features whose news are about what people do. All others are the world's or the enemies'. */
-const PEOPLES: ReadonlySet<string> = new Set(['elements', 'stacks', 'tiers', 'bow', 'fireball', 'offhands', 'greatsword', 'rightClicks', 'moreRightClicks', 'release', 'spirit', 'energy', 'stars', 'bee', 'larder', 'shell', 'shieldThrow', 'healing', 'guard', 'echoes', 'between', 'chains', 'finale', 'buckle', 'food']);
+const PEOPLES: ReadonlySet<string> = new Set(['elements', 'stacks', 'tiers', 'bow', 'fireball', 'offhands', 'greatsword', 'rightClicks', 'moreRightClicks', 'release', 'spirit', 'energy', 'stars', 'bee', 'larder', 'shell', 'shieldThrow', 'healing', 'guard', 'echoes', 'between', 'chains', 'finale', 'buckle', 'food', 'harp']);
 /** In these, `to` says who gets it, and what you get is never fainter. */
 const GIVES: ReadonlySet<string> = new Set(['elements', 'healing', 'stacks', 'food', 'larder', 'guard', 'bee']);
 /** By feature and id: who let go of something that has news of its own later, such as a fireball that bursts. */
