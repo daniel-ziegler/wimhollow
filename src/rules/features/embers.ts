@@ -19,7 +19,10 @@ SWUNG.push((adventure, { player, move }) => {
 FOR_NOW.push((adventure, player, build) => {
   const { weapon } = build.slots, chain = laysFor(adventure, player);
   // A combo of one's own (blows.ts) says by itself which blows have the element.
-  if (chain && weapon?.elements.length) { const { elements, element } = weapon, on = burnsNow(adventure, player, chain); return { ...build, slots: { ...build.slots, weapon: { ...weapon, embers: elements, elements: on ? elements : [], element: on ? element : null } } }; }
+  if (chain && weapon) {
+    const all = [...new Set([...weapon.elements, ...weapon.embers ?? []])], on = all.length > 0 && burnsNow(adventure, player, chain);
+    return all.length ? { ...build, slots: { ...build.slots, weapon: { ...weapon, embers: all, elements: on ? all : [], element: on ? all[0]! : null } } } : build;
+  }
   if (!weapon?.embers || adventure.now >= (until.get(adventure)?.get(player) ?? 0)) return build;
   const elements = [...new Set([...weapon.elements, ...weapon.embers])];
   return { ...build, slots: { ...build.slots, weapon: { ...weapon, elements, element: elements[0]! } } };

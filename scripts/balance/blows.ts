@@ -17,7 +17,8 @@ const chains: (readonly Slot[] | null)[] = process.env.CHAINS ? process.env.CHAI
 if (!process.env.CHAINS) for (let n = 0; n < 3 ** long; n++) chains.push(Array.from({ length: long }, (_, i) => ({ blow: BLOW_IDS[Math.floor(n / 3 ** (long - 1 - i)) % 3]!, lit: false })));
 const fire = boardOfFeel({ weapon: 'moonsliver', offhand: null, pendant: 'yellow_pendant', boots: 'leather_boots', joints: {}, turns: ['fire.weapon'] } as never)!.pieces.map(({ item, x, y, turn }) => [item, x, y, turn] as Row).sort((a, b) => Number(b[0] === 'moonsliver') - Number(a[0] === 'moonsliver'));
 const rows = process.env.LIT ? fire : BARE;
-if (process.env.LIT && !buildFrom(boardWith(rows), wornOn(boardWith(rows))).slots.weapon!.elements.length) throw new Error('No Fire on the sword');
+const { elements, embers = [] } = buildFrom(boardWith(rows), wornOn(boardWith(rows))).slots.weapon!;
+if (process.env.LIT && !elements.length && !embers.length) throw new Error('No Fire on the sword');
 const out = chains.map(chain => { layBlows(chain); return { name: chain ? writeBlows(chain) : 'own', all: Object.values(FIGHTS).map(f => { const runs = Array.from({ length: +count }, (_, i) => arena(rows, f, habit, i + 1)); return { s: runs.reduce((n, r) => n + r.seconds, 0) / runs.length, lost: runs.reduce((n, r) => n + r.lost, 0) / runs.length }; }) }; });
 const best = Object.keys(FIGHTS).map((_, i) => Math.min(...out.map(o => o.all[i]!.s)));
 console.log(`           ${Object.keys(FIGHTS).map(f => f.padStart(14)).join('')}    worst of the three, next to the best there`);
