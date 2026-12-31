@@ -147,13 +147,19 @@ export const WEAPONS = {
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See crossbow.ts. Five quick bolts, then a huge one that kicks its owner back and bursts, and then it has to be wound again, which is most of the last move's time. You walk as fast as ever but for the huge one. The numbers are for each bolt. */
   emberwood_crossbow: { reach: 8.2, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 210, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 330, contact: 60, damage: 8, stagger: 3, push: 0, pull: 0, charges: true },
-    { time: 1350, contact: 320, damage: 36, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
-  ], special: { time: 460, contact: 90, damage: 12, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 210, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 330, contact: 60, damage: 7, stagger: 3, push: 0, pull: 0, charges: true },
+    { time: 1350, contact: 320, damage: 30, stagger: 26, push: 0, pull: 0, kicks: 1.1, charges: true },
+  ], special: { time: 460, contact: 90, damage: 10, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
+  /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
+  emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
+    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 660, contact: 350, damage: 35, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 1050, contact: 600, damage: 70, stagger: 30, push: 4, pull: 0, charges: true },
+  ], special: { time: 800, contact: 360, damage: 25, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
@@ -216,7 +222,7 @@ export const WEAPONS = {
   ], special: { time: 520, contact: 95, damage: 27, stagger: 8, push: 0, pull: 0, reach: 1, arc: 0.45, charges: true } },
 } as const satisfies Record<string, Weapon>;
 /** Which older weapon each of the second tier is like: how it is held, and how hard it strikes what stands around. */
-const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', emberwood_crossbow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
+const KIN = { moonsliver: 'thorn_sword', frostfang: 'greatsword', nightglass_halberd: 'greatsword', bellringer: 'acorn_maul', ramhorn_bow: 'willow_bow', emberwood_crossbow: 'willow_bow', emberwood_greatbow: 'willow_bow', cloud_staff: 'bloom_staff', moonwood_lantern: 'bloom_staff', storm_staff: 'greatsword', silver_shield: 'acorn_shield', nightglass_shield: 'acorn_shield' } as const satisfies { readonly [W in keyof typeof WEAPONS]?: keyof typeof WEAPONS };
 /** A weapon with ways of its own. */
 export type Kin = Exclude<WeaponName, keyof typeof KIN>;
 export function kinOf(name: WeaponName): Kin;

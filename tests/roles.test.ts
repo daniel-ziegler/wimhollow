@@ -790,6 +790,7 @@ describe('cutting wood', () => {
 });
 
 describe('a bow and its quiver', () => {
+  afterEach(() => { SPIRIT.on = false; });
   const hurt = (m: ReturnType<typeof meadow>, who: Player, foe = m.imp(who.x, who.z + 3)) => { m.punch(who, 0); m.run(900, () => { foe.x = who.x; foe.z = who.z + 3; }); return 1000 - foe.hp; };
   it('only shoots with one, and a new one goes on in place of a shield', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'willow_bow', 'acorn_shield'), foe = m.imp(X, Z + 3);
@@ -812,6 +813,20 @@ describe('a bow and its quiver', () => {
       return foe.target !== ada.id && Math.hypot(foe.x - ada.x, foe.z - ada.z) > was - 1;
     });
     expect(calm).toEqual([]);
+  });
+  it('goes through everybody with the greatbow, wakes nobody far away, and pulls a loose group into one line', () => {
+    const from = Z - 9, m = meadow(), ada = m.join('Ada', X, from, 'emberwood_greatbow', 'wooden_quiver'), foes = [3, 6, 9, 16, 24].map(z => m.imp(X, from + z)), [, , , asleep, fights] = foes;
+    const hold = () => foes.forEach((foe, i) => { foe.x = X; foe.z = from + [3, 6, 9, 16, 24][i]!; foe.state = 'hurt'; }), lost = () => foes.map(f => 1000 - f.hp);
+    asleep!.target = null; fights!.target = ada.id;
+    m.punch(ada, 0); m.run(1500, () => { hold(); asleep!.target = null; });
+    const [a, b, c, d, e] = lost() as [number, number, number, number, number];
+    expect(d).toBe(0); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b); expect(e).toBeGreaterThan(c);
+    SPIRIT.on = true;
+    const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
+    for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
+    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(800);
+    for (const foe of loose) expect(foe.hp).toBeLessThan(1000);
+    for (const foe of loose) expect(Math.abs(foe.x - X)).toBeLessThan(0.7);
   });
 });
 

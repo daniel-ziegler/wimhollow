@@ -93,6 +93,8 @@ const OWN: { readonly [W in WeaponName]?: { swing: readonly Take[]; hit: readonl
     hit: [hits('thock', 'Arrow bites into it', 0.22, 0.4, ['knock', 0.4, 1.15], ['slice', 0.28, 1.25, { below: 7000 }]), hits('thud', 'Arrow thuds', 0.7, 0.45, ['knock', 0.6, 0.95], ['punch', 0.4, 1.2])] },
   emberwood_crossbow: { swing: [swings('hand', 'Only cloth and a hand on wood', 0, ['cloth', 0.12, 1.1, { at: -0.05 }]), swings('hush', 'Hardly heard', 0.3)],
     hit: [hits('thunk', 'A short bolt punches in', 0.25, 0.4, ['knock', 0.5, 1.2], ['nick', 0.4, 1.25], ['chink', 0.07, 1.4, { fades: 0.12 }]), hits('thud', 'A dull bolt', 0.7, 0.45, ['punch', 0.45, 1.25], ['knock', 0.4, 1])] },
+  emberwood_greatbow: { swing: [swings('creak', 'Only cloth as it is drawn', 0, ['cloth', 0.14, 0.88, { at: -0.08 }]), swings('draw', 'Hardly heard', 0.3)],
+    hit: [hits('spear', 'A heavy arrow goes right through', 0.4, 0.5, ['knock', 0.6, 0.85], ['slice', 0.45, 0.95, { below: 7000 }], ['chink', 0.08, 1.1, { fades: 0.12 }]), hits('thud', 'A heavy thud', 0.8, 0.5, ['punch', 0.6, 0.95], ['knock', 0.6, 0.75])] },
   ramhorn_bow: { swing: [swings('creak', 'Only cloth as it is drawn', 0, ['cloth', 0.12, 0.95, { at: -0.08 }]), swings('draw', 'Hardly heard', 0.3)],
     hit: [hits('thock', 'Silver tip bites in', 0.25, 0.45, ['nick', 0.4, 1.1], ['slice', 0.28, 1.2, { below: 8000 }], ['silver', 0.1, 1.2, { fades: 0.1 }]), hits('thud', 'Arrow thuds', 0.8, 0.45, ['knock', 0.6, 0.9], ['punch', 0.45, 1.1])] },
 };

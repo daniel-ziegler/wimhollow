@@ -6,7 +6,7 @@ import { film } from './film.mjs';
 
 const given = process.argv.slice(2), take = (name, or) => { const at = given.indexOf(`--${name}`); return at < 0 ? or : given.splice(at, 2)[1]; };
 const url = take('url'), only = take('only')?.split(','), log = given.includes('--log');
-const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
+const ALL = ['thorn_sword', 'harvest_sickle', 'moonsliver', 'greatsword', 'frostfang', 'acorn_maul', 'bellringer', 'edelweiss_spear', 'storm_staff', 'bloom_staff', 'cloud_staff', 'moonwood_lantern', 'willow_bow', 'ramhorn_bow', 'acorn_shield', 'nightglass_shield', 'silver_shield', 'nightglass_halberd', 'emberwood_crossbow', 'emberwood_greatbow'], FEW = ['bloom_staff', 'cloud_staff', 'moonsliver', 'willow_bow'];
 /** How long after an interruption the next attack may begin at most, in milliseconds. A few pictures, because everything goes by those. */
 const SOON = 90;
 /** The two pairs of the Silver Shield have a long pause between them. */

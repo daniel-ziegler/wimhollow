@@ -79,7 +79,7 @@ const LEADS = 8, NEAR = 13;
 /** Their right click is held down until it is full: who hears of it, and for how long, in milliseconds. */
 const HELD: { readonly [weapon: string]: readonly ['storm' | 'spear' | 'rightClicks', number] } = { storm_staff: ['storm', 2200], edelweiss_spear: ['spear', 850], bellringer: ['rightClicks', 800] };
 /** How far away they stand with these. */
-const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, moonwood_lantern: 5.2, ramhorn_bow: 6, willow_bow: 6, emberwood_crossbow: 6 };
+const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, moonwood_lantern: 5.2, ramhorn_bow: 6, willow_bow: 6, emberwood_crossbow: 6, emberwood_greatbow: 7 };
 
 /** How much it is worth to be nearer to where they want to be. Far away it counts less than getting out of the way, but never nothing, or they would stand still in front of a long straight way. */
 const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4) * 0.9;

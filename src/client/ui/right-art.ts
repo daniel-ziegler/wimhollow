@@ -36,6 +36,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   bellringer: dashes('M4 38C5 20 12 9 21 8') + put(shape('M-3-20H3V-6H-3Z', WOOD, 2.6) + shape('M-13-7H13V7H-13Z', STEEL) + shape('M-13-7H-8V7H-13ZM8-7H13V7H8Z', GOLD, 2.6), 30, 25, 24, 0.95) + dashes('M15 43H42M9 34 13 37M44 34 41 37'),
   // Three arrows side by side, three times.
   willow_bow: [-26, 0, 26].map(a => put(arrow(), 24 + a * 0.52, 25 + Math.abs(a) * 0.12, a, 0.86)).join('') + dashes('M10 44H16M21 44H27M32 44H38'),
+  // One long arrow through a row, and what stood beside it comes in.
+  emberwood_greatbow: put(arrow(), 24, 24, 45, 1.25) + dashes('M7 20C9 26 13 29 18 29M28 41C28 36 27 33 25 30M18 29 13 24M18 29 11 31M25 30 21 35M25 30 31 33'),
   // Three bolts one way, and a hop the other way.
   emberwood_crossbow: put(arrow(NIGHT.pale), 33, 12, 62, 0.7) + put(arrow(NIGHT.pale), 35, 24, 90, 0.7) + put(arrow(NIGHT.pale), 33, 36, 118, 0.7) + dashes('M20 40C18 27 11 25 6 33M6 33 5 24M6 33 14 32', NIGHT.dash),
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
