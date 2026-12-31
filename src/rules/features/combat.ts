@@ -895,7 +895,7 @@ class Fight {
     for (const part of parts) for (const key of imp.hitBy) part.hitBy.add(key);
     for (const p of adventure.players.values()) if (imp.hitBy.has(adventure.key(p))) {
       this.reward(p, imp);
-      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.rank, ...(strong ? [STRONGHOLD.silk, STRONGHOLD.rare] as const : den?.rare ? [1, 0] as const : []))) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
+      if (adventure.gear && !parts.length) for (const item of dropsFor(adventure, p, imp.kind, imp.dropsAs ?? imp.rank, ...(strong ? [STRONGHOLD.silk, STRONGHOLD.rare] as const : den?.rare ? [1, 0] as const : []))) { adventure.give(p, { [item]: 1 }); this.won(p, imp, item); }
       if (adventure.gear && !parts.length) for (const heard of KILLED) heard(adventure, p, imp);
     }
     // A rare enemy has its rarer thing for sure.

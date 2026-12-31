@@ -114,6 +114,8 @@ export interface Imp {
   climbs?: boolean;
   /** It fell before and got up again, so it gives nothing any more. Otherwise a bed that grows back would be the best place to gather. */
   regrown?: boolean;
+  /** It drops what one of this rank does, where a camp's chest is the reward for how strong it is. */
+  dropsAs?: number;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */
