@@ -22,7 +22,7 @@ export const quiet: Camp = {
   idea: 'The alarm brings a horde. Beat them faster than they come.',
   name: 'The Too-Quiet Camp', people: 'Two or more', size: 'medium', group: 4, level: 5, kind: 'struggle',
   line: 'The soup is hot, the washing is out, a locked chest stands in the middle, and only one of them is up: the watchman, who has the key. Once he sees you he beats the drum, and the gate falls shut. For a minute and a half they come out of the huts one after the other, always equally fast, whatever you do. Beat them quickly and there are never many. Be slow, and they bury you.',
-  gives: { violet_silk: 2, blue_silk: 2, golden_acorn: 4, beeswax: 3, gem_seed: 3 },
+  gives: { blue_silk: 3, golden_acorn: 4, beeswax: 3, gem_seed: 3 },
   build(s: Stage) {
     s.palisade([-8.6, -16.4], [-1.6, -15]); s.palisade([1.6, -15], [8.6, -16.4]); s.put('gatearch', 0, -15, FRONT);
     // Everything looks as if they had left a moment ago.
