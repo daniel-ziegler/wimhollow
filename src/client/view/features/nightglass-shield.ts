@@ -1,5 +1,6 @@
 // The light in the Nightglass Shield: one crack for each hit its owner took, on the shield wherever it is drawn, and what happens as all of it comes out or as they land with it.
 // Its moves are in combat.ts, its shape in view/gear/nightglass-shield.ts, and the rules in rules/features/nightglass-shield.ts.
+import { NIGHT_LIGHT } from '../../makings/nightglass';
 import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { CRACKS, type NightglassNews } from '../../../rules/features/nightglass-shield';
@@ -18,7 +19,7 @@ import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('nightglass_shield', 'Light in the cracks', { strong: 0.62, wide: 2.6, flash: 260, beams: 1.5 }, { strong: ['Light around them', 0, 1], wide: ['Width of that light', 1, 5], flash: ['How long a new one flares, ms', 60, 800], beams: ['Height of the burst, tiles', 0.3, 3] });
 /** The light inside without an element: from its edge to its core. */
-const INSIDE = [0x7466dc, 0xb9a4ff, 0xfffbf0] as const;
+const INSIDE = NIGHT_LIGHT;
 const colorsOf = (e: Element | null): readonly [number, number, number] => { if (!e) return INSIDE; const [deep, middle, , core] = fourOf(e); return [deep, middle, core]; };
 
 /** The front of air that a shove pushes ahead: how far it gets, in tiles, and how long it is there. */
