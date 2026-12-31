@@ -31,9 +31,7 @@ export type TendNews =
   | { t: 'patch'; id: number; by: number; x: number; z: number; wide: number; pace: number; left: number }
   | { t: 'gone'; id: number }
   | { t: 'mend'; to: number[] }
-  | { t: 'strong'; imp: number; ms: number }
-  /** It hits softer for so long. */
-  | { t: 'weak'; imp: number; ms: number };
+  | { t: 'strong'; imp: number; ms: number };
 
 /** What its attacks show on the ground: a jet that then flows for `flows`, water that comes down from above, or a burst around itself. harm: about how much it hurts. */
 export type Shown = { x: number; z: number; wide: number; ms: number; harm: number } & ({ shape: 'lane'; way: number; long: number; flows: number } | { shape: 'fall' } | { shape: 'burst' });
