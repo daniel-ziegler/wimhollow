@@ -9,7 +9,7 @@ import { isSeason, isTrick, SPICE, spicesIn, type Season } from '../spices';
 import type { Player } from '../world';
 import { FOR_NOW, type Build } from './build';
 import { freeAt, heal, healthOf, isDown, SAVES } from './combat';
-import { spiceOn, useSpice } from './cooking';
+import { spiceOn, useSpice } from './seasoned';
 import type { Feature } from './feature';
 import { fedOf, setFed, setSpend, setSpices, setStops, stopEating } from './fed';
 import { ate } from './healing';
@@ -73,7 +73,7 @@ export function eat(adventure: Adventure, player: Player, food: FoodId): boolean
   if (!adventure.take(player, { [food]: 1 })) return false;
   useSpice(adventure, player, food);
   if (heals) fed.healing = { food, next: now + heals.each, left: heals.times, heals };
-  // The same dish can be eaten again every few seconds. Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
+  // Only one that isn't working yet heals at once, so that it is no endless potion in a fight.
   if (spicesIn(season).includes('dewberry') && !fed.eaten.some(e => e.food === food && e.until > now)) ate(adventure, player, heal(adventure, player, SPICE.juicy));
   if (eaten) change(adventure, player, eaten);
   work(adventure, player);

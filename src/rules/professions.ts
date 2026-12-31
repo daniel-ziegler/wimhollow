@@ -1,14 +1,14 @@
-// The levels of what people get better at by doing it. Gathering is wood, stone and all that grows or lies hidden in the wild. Farming and cooking are to follow in the same way.
+// The levels of what people get better at by doing it. Gathering is wood, stone and all that grows or lies hidden in the wild. Farming is to follow in the same way.
 // What each level brings takes turns in a fixed order, and every third one is a big jump, which costs more points and also lets people pick one knack. A level never closes anything.
 import { STACK, type ItemId } from './items';
 
-export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' } } as const;
+export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
 export type Craft = keyof typeof CRAFTS;
 export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];
 export const isCraft = (value: unknown): value is Craft => typeof value === 'string' && Object.hasOwn(CRAFTS, value);
 
 /** The points that each level begins at. Saves hold the points and not the level, so nobody's level may get lower. `npm run balance:professions` says how long each takes. */
-export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860] };
+export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], cooking: [0, 10, 25, 55, 75, 100, 140, 170, 200, 250, 285, 320, 370, 405, 440, 500] };
 export const topOf = (craft: Craft) => FROM[craft].length;
 /** From 1. */
 export const levelAt = (craft: Craft, learned: number) => FROM[craft].filter(from => learned >= from).length;
@@ -67,16 +67,29 @@ export function landed({ chain, net, beat }: Flow, blow: Blow, has: Has): { flow
   return { flow: { chain: perfect ? Math.min(KNACK.chain.most, chain + 1) : Math.floor(chain / 2), net: saved ? 0 : perfect ? Math.min(KNACK.net, net + 1) : net, beat: wave ? 0 : beats }, blow: perfect ? 'perfect' : blow, saved, wave: wave && has('shockwave') };
 }
 
+/** What every level of cooking brings. It only ever changes the dishes that someone makes, and never how food works on them: Tobias's rule. odds: how likely a dish comes out tasty or delicious at the best kitchen, at level 1 and with each of these levels. back: how likely one ingredient of a dish comes back. batch: how many more of a dish at once. quick: how much faster it is done. lasts: how much longer each dish works for whoever eats it, with every level. */
+export const COOK_GAINS = { odds: { tasty: { first: 0.2, each: 0.06 }, delicious: { first: 0.01, each: 0.008 }, at: [2, 5, 8, 11, 14] }, back: { each: 0.02, at: [3, 6, 9, 12, 15] }, batch: { each: 1, at: [4, 10, 16] }, quick: { each: 0.2, at: [7, 13] }, lasts: { each: 0.01 } } as const;
+export interface Cook { readonly tasty: number; readonly delicious: number; readonly back: number; readonly batch: number; readonly quick: number; /** In whole hundredths, because it is saved with each dish. */ readonly lasts: number }
+const cookAt = (level: number): Cook => {
+  const { odds: { tasty, delicious, at }, back, batch, quick, lasts } = COOK_GAINS, times = (some: readonly number[]) => some.filter(one => level >= one).length, better = times(at);
+  return { tasty: tasty.first + better * tasty.each, delicious: delicious.first + better * delicious.each, back: times(back.at) * back.each, batch: times(batch.at) * batch.each, quick: 1 + times(quick.at) * quick.each, lasts: Math.round((level - 1) * lasts.each * 100) };
+};
+/** What someone's cooking level does for their dishes. */
+export const cookOf = (learned: number) => cookAt(levelAt('cooking', learned));
+
 // ---- the picks ----
 /** Knacks: at each big jump people pick one, and later they can swap it for another.
- * chain: for each perfect blow in a row, how much likelier finds get, how many count at most, and how long the streak waits for the next blow, in milliseconds. net: how many perfect blows charge a Safety net. They needn't be in a row, or it would hardly ever save anything (`npm run balance:professions`). eye: how many times as likely a perfect blow brings the very rarest finds. wave: every how many perfect blows in a row, how far it goes, in tiles, and how hard it hits next to the blow itself. feet: how much faster people walk. double: how many finds are two. better: how many come one rarity higher. same: how much more the same kind again gives. bundles: how much more fits in a stack with each of the two, and how much more the second gives. arms: how many blows it saves. */
+ * chain: for each perfect blow in a row, how much likelier finds get, how many count at most, and how long the streak waits for the next blow, in milliseconds. net: how many perfect blows charge a Safety net. They needn't be in a row, or it would hardly ever save anything (`npm run balance:professions`). eye: how many times as likely a perfect blow brings the very rarest finds. wave: every how many perfect blows in a row, how far it goes, in tiles, and how hard it hits next to the blow itself. feet: how much faster people walk. double: how many finds are two. better: how many come one rarity higher. same: how much more the same kind again gives. bundles: how much more fits in a stack with each of the two, and how much more the second gives. arms: how many blows it saves. cook: how likely a dish brings another one, how much longer good ones last, how likely the spices come back, how much more honey and edelweiss do, how often a ghost cooks, in milliseconds, how close its chest is, and how many delicious dishes come out exquisite. */
 export const KNACK = {
   chain: { luck: 0.05, most: 20, waits: 120_000 }, net: 5, eye: 2, wave: { every: 5, reach: 6, hits: 2 },
   feet: 0.2, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
+  cook: { another: 0.2, slow: 0.15, saves: 0.5, strong: 0.25, every: 300_000, reach: 2.5, exquisite: 0.5 },
 } as const;
 /** What a swap costs. The first pick is free. */
 export const SWAP = { glow_gem: 1 } as const;
 const pc = (part: number) => `${Math.round(part * 100)}%`;
+/** A chance as people read it, with a half where that matters. */
+export const chance = (part: number) => `${part < 0.1 ? Math.round(part * 1000) / 10 : Math.round(part * 100)}%`;
 interface Knack { craft: Craft; at: Big; name: string; text: string; /** Its picture. */ item: ItemId }
 /** The ids are saved. */
 export const KNACKS = {
@@ -93,6 +106,15 @@ export const KNACKS = {
   shockwave: { craft: 'gathering', at: 13, name: 'Shockwave', text: `Every ${KNACK.wave.every}th perfect blow in a row also hits all trees and rocks around you, twice as hard`, item: 'pick_silver' },
   one_better: { craft: 'gathering', at: 13, name: 'One better', text: `${Math.round(KNACK.better * 100)} in 100 of your rare finds come one rarity higher`, item: 'silver_acorn' },
   strong_arms: { craft: 'gathering', at: 13, name: 'Strong arms', text: `Trees and rocks take ${pc(KNACK.arms)} fewer blows`, item: 'axe_silver' },
+  // Two ways to cook, for people to mix: cook more, or cook better. All of it is in the dish and works for whoever eats it.
+  another_one: { craft: 'cooking', at: 4, name: 'Second helping', text: '1 in 5 dishes you cook brings another one just like it', item: 'dewberry_compote' },
+  slow_cooking: { craft: 'cooking', at: 4, name: 'Slow cooking', text: `Tasty and delicious dishes you cook last ${pc(KNACK.cook.slow)} longer`, item: 'grumble_honey' },
+  saved_spices: { craft: 'cooking', at: 7, name: 'Saved spices', text: 'Half the time you get the spices and spirit salt of a dish back', item: 'spirit_salt' },
+  strong_spices: { craft: 'cooking', at: 7, name: 'Strong spices', text: `Honey and edelweiss do ${pc(KNACK.cook.strong)} more on dishes you cook`, item: 'edelweiss' },
+  ghost_cook: { craft: 'cooking', at: 10, name: 'Ghost cook', text: `A ghost makes the last dish you cooked again every ${KNACK.cook.every / 60_000} minutes, as well as you do. It takes everything from a chest beside your cooking station and puts the dish back in`, item: 'cooking_fire' },
+  two_tricks: { craft: 'cooking', at: 10, name: 'Two tricks', text: 'You can add two plants as spices to one dish', item: 'clover' },
+  third_helping: { craft: 'cooking', at: 13, name: 'Third helping', text: 'Another 1 in 5 dishes you cook brings one more just like it', item: 'gilded_porridge' },
+  exquisite: { craft: 'cooking', at: 13, name: 'Exquisite', text: 'Half of your delicious dishes come out exquisite instead: they last 125% longer and are 60% stronger than plain ones', item: 'star_sapphire' },
 } as const satisfies Record<string, Knack>;
 export type KnackId = keyof typeof KNACKS;
 export const KNACK_IDS = Object.keys(KNACKS) as KnackId[];
@@ -126,12 +148,21 @@ export const keptAt = (craft: Craft, level: number, picked: readonly KnackId[]):
 /** What the jump to this level brings, for players. */
 export function bringsAt(craft: Craft, level: number): string {
   const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : isFreeAt(craft, level) ? 'Pick any one more that you haven’t taken yet' : '';
+  if (craft === 'cooking') {
+    const was = cookAt(level - 1), now = cookAt(level);
+    const also = now.tasty > was.tasty ? `at the best kitchen ${chance(now.tasty)} come out tasty, not ${chance(was.tasty)}, and ${chance(now.delicious)} delicious, not ${chance(was.delicious)}` : now.back > was.back ? `you have ${pc(COOK_GAINS.back.each)} more chance to get an ingredient back` : now.batch > was.batch ? 'you can cook 1 more of a dish at once' : `you cook ${pc(COOK_GAINS.quick.each)} faster`;
+    return `${pick ? `${pick}. Also dishes` : 'Dishes'} you cook last ${pc(COOK_GAINS.lasts.each)} longer, and ${also}`;
+  }
   const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
   const also = gain && { luck: `rare finds are ${pc(GAINS.luck.each)} likelier`, gold: `you have ${pc(GAINS.gold.each)} more time for a perfect blow`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
   return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more wood and stone and ${pc(PLANTS_GROW / (topOf(craft) - 1))} more from wild plants, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
 }
 /** What the levels have brought so far, for players, or nothing yet. */
 export function smallsText(craft: Craft, level: number): string {
+  if (craft === 'cooking') {
+    const { tasty, delicious, back, batch, quick, lasts } = cookAt(level);
+    return [`At the best kitchen ${chance(tasty)} of your dishes come out tasty and ${chance(delicious)} delicious`, ...(lasts ? [`they last ${lasts}% longer`] : []), ...(back ? [`you have a ${pc(back)} chance to get an ingredient back`] : []), ...(batch ? [`you can cook ${batch} more of a dish at once`] : []), ...(quick > 1 ? [`you cook ${pc(quick - 1)} faster`] : [])].join(', ');
+  }
   if (level < 2) return '';
   const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
   return [`You gather ${pc((level - 1) * YIELD.more / YIELD.first)} more wood and stone than at level 1`, `wild plants give you ${pc(PLANTS_GROW * (level - 1) / (topOf(craft) - 1))} more`, `stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`, ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ');

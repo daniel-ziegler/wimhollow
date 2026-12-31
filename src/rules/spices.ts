@@ -56,14 +56,25 @@ export const SPICE_IDS: readonly SpiceId[] = ['grumble_honey', 'edelweiss', ...T
 export const isSpice = (value: unknown): value is SpiceId => typeof value === 'string' && Object.hasOwn(SPICES, value);
 export const isTrick = (id: SpiceId) => id !== 'grumble_honey' && id !== 'edelweiss';
 export const spiceText = (id: SpiceId) => `${SPICES[id].name}: ${SPICES[id].does}`;
-/** Whether these can go on one dish together: honey once, edelweiss once, and one plant for its trick. */
-export const goTogether = (all: readonly SpiceId[]) => all.every(id => SPICE_IDS.includes(id)) && new Set(all).size === all.length && all.filter(isTrick).length <= 1;
+/** How many plants can add their trick to one dish, and how many once a cook has learned more. */
+export const TRICKS = { first: 1, most: 2 } as const;
+/** Whether these can go on one dish together: honey once, edelweiss once, and a plant for its trick. */
+export const goTogether = (all: readonly SpiceId[], tricks: number = TRICKS.first) => all.every(id => SPICE_IDS.includes(id)) && new Set(all).size === all.length && all.filter(isTrick).length <= tricks;
 
-/** The spices on one dish as they are saved: their ids with a plus between them. Dishes from when only one fit on have just that one. */
+/** The spices on one dish as they are saved: their ids with a plus between them, `l12` if a good cook made it last 12% longer, and `x25` if honey and edelweiss do 25% more on it. Dishes from when only one fit on have just that one. */
 export type Season = string;
 export const spicesIn = (season: unknown): SpiceId[] => (typeof season === 'string' ? season.split('+').filter(isSpice) : []);
-export const seasonOf = (all: readonly SpiceId[]): Season | undefined => [...all].sort().join('+') || undefined;
-export const isSeason = (value: unknown): value is Season => spicesIn(value).length > 0;
-export const seasonText = (season: Season) => spicesIn(season).map(spiceText).join(' ');
+const MOST = 100, numberIn = (season: unknown, letter: 'l' | 'x') => (typeof season === 'string' ? Math.min(MOST, Number(season.split('+').find(part => part[0] === letter && /^\d+$/.test(part.slice(1)))?.slice(1) ?? 0)) : 0);
+/** How much longer it lasts because of its cook, in hundredths. */
+export const lastsIn = (season: unknown) => numberIn(season, 'l');
+/** How much more honey and edelweiss do on it because of its cook, in hundredths. */
+export const strongIn = (season: unknown) => numberIn(season, 'x');
+/** What is on a dish, or nothing. strong only matters with honey or edelweiss, so that other dishes stay alike. */
+export const seasonOf = (all: readonly SpiceId[], lasts = 0, strong = 0): Season | undefined => [...[...all].sort(), ...(lasts ? [`l${Math.round(lasts)}`] : []), ...(strong && all.some(id => !isTrick(id)) ? [`x${Math.round(strong)}`] : [])].join('+') || undefined;
+export const isSeason = (value: unknown): value is Season => spicesIn(value).length > 0 || lastsIn(value) > 0;
+const doesOn = (id: SpiceId, season: Season) => { const more = 1 + strongIn(season) / 100; return isTrick(id) || more === 1 ? spiceText(id) : `${SPICES[id].name}: The dish ${id === 'grumble_honey' ? `lasts ${Math.round(FIXED.longer * more * 100)}% longer` : `is ${Math.round(FIXED.stronger * more * 100)}% stronger`}.`; };
+/** What each spice does on this dish, and what its cook adds. */
+export const spiceLines = (season: Season): readonly { id: SpiceId; name: string; does: string }[] => spicesIn(season).map(id => ({ id, name: SPICES[id].name, does: doesOn(id, season).slice(SPICES[id].name.length + 2) }));
+export const seasonText = (season: Season) => [...spicesIn(season).map(id => doesOn(id, season)), ...(lastsIn(season) ? [`Lasts ${lastsIn(season)}% longer, because a good cook made it.`] : [])].join(' ');
 /** What went on the seasoned dishes in a bag, by dish, the one that is eaten next first. */
 export type Seasoned = { readonly [F in FoodId]?: readonly Season[] };
