@@ -30,7 +30,7 @@ const FLAT = -1.3, MIDDLE = 0.21, THICK = 0.09;
 /** These sparkle although nothing about them shines. */
 const SPARKLING: readonly ItemId[] = ['gem_seed', 'stone', 'reed', 'brook_flax', 'amber', 'edelweiss', 'golden_acorn'];
 /** How wide the earth is around what grows. The rest are 1. */
-const HEAPS: { readonly [I in ItemId]?: number } = { glowcap: 1.35, reed: 1.15, brook_flax: 1.05, edelweiss: 0.8 };
+const HEAPS: Readonly<Partial<Record<string, number>>> = { glowcap: 1.35, reed: 1.15, brook_flax: 1.05, edelweiss: 0.8 };
 /** Used again in every picture, because hundreds of new ones each time make the browser stop to clean up. */
 const PLACES: THREE.Matrix4[] = [], TURN = new THREE.Euler(), WIDE = new THREE.Vector3(), UPRIGHT = [0, 0] as const;
 let used = 0;
