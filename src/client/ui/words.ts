@@ -1,4 +1,4 @@
-// The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control there shows what they mean.
+// The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and pointing at one shows what it means. Holding Control explains them all in a tooltip that has no short version, and shows the whole of one that has (brief.ts).
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
@@ -84,28 +84,32 @@ export const explains = () => held;
 export const onExplain = (then: () => void) => { heard.push(then); };
 /** Whether an explanation is on the screen. */
 const shows = () => [...document.querySelectorAll<HTMLElement>('dl.words')].some(e => e.offsetWidth > 0);
-/** Browsers close the tab with Ctrl+W, and W is for walking. No page can stop that key, but it can have the browser ask first. */
-const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-/** C opens the whole tooltip, see brief.ts. */
+/** Whether someone reads something that the key changes: an explanation, or a tooltip with a short version. */
+const isRead = () => shows() || [...document.querySelectorAll<HTMLElement>('[data-whole]')].some(e => e.parentElement!.checkVisibility({ visibilityProperty: true }));
+/** Browsers close the tab with Ctrl+W, and W is for walking. No page in a window can stop that key, but it can have the browser ask first. In full screen Chrome and Edge leave W to the game (menu.ts). */
+const ask = (e: BeforeUnloadEvent) => { if (isRead()) e.preventDefault(); };
 const isKey = (e: KeyboardEvent) => e.key === 'Control';
-const down = new Set<string>();
 function hold(now: boolean) {
   if (now === held) return;
   held = now;
   for (const then of heard) then();
   if (now && shows()) learned();
-  if (down.has('Control') && shows()) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
+  // The tooltip may come only while the key is down already.
+  if (now) addEventListener('beforeunload', ask); else removeEventListener('beforeunload', ask);
 }
 addEventListener('keydown', e => {
+  // Also while the search has the keys, because the mouse can be on a patch then.
+  if (isKey(e)) { hold(true); return; }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  if (isKey(e)) { down.add(e.key === 'Control' ? 'Control' : e.code); hold(true); return; }
   // Nor should Ctrl+S, Ctrl+D or Ctrl+R do anything while someone reads. Copying still works.
-  if (e.ctrlKey && held && /^Key[^C]$/.test(e.code) && shows()) e.preventDefault();
+  if (e.ctrlKey && held && /^Key[^C]$/.test(e.code) && isRead()) e.preventDefault();
 }, true);
-addEventListener('keyup', e => { down.delete(e.key === 'Control' ? 'Control' : e.code); hold(down.size > 0); }, true);
-addEventListener('blur', () => { down.clear(); hold(false); });
+addEventListener('keyup', e => { if (isKey(e)) hold(false); }, true);
+addEventListener('blur', () => hold(false));
+// A question of the browser can swallow the moment when the key was let go.
+addEventListener('pointermove', e => { if (held && e.pointerType === 'mouse' && !e.ctrlKey) hold(false); }, { capture: true, passive: true });
 // Control and the wheel would make the whole page bigger or smaller.
-addEventListener('wheel', e => { if (e.ctrlKey && held && shows()) e.preventDefault(); }, { passive: false, capture: true });
+addEventListener('wheel', e => { if (e.ctrlKey && held && isRead()) e.preventDefault(); }, { passive: false, capture: true });
 
 /** Someone found out how, so no tooltip says it any more. */
 export function learned() { try { localStorage.setItem(KNOWN, 'yes'); } catch { /* private browsing */ } }
@@ -116,15 +120,15 @@ export const wordText = (id: WordId) => `<dt>${WORDS[id].name}</dt><dd>${WORDS[i
 export const wordsIn = (html: string): WordId[] => { const found = new Set<WordId>(); underlined(html, found); return [...found]; };
 const KIND = /(<p class="kind">[\s\S]*?<\/p>)/;
 /** A whole tooltip with its words underlined, and below it what they mean, or how to see that. open: someone tapped it, which explains them all. A single word: the mouse points at that one. tapped: the word under the finger, if there was one.
- * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. */
-export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null): string {
+ * All of them are those that say what it does. Words of an explanation aren't explained too, and those in the line below the name only when someone points at one or taps it. byKey: whether Control explains them all. Where it already shows the whole tooltip, that would be too much at once. */
+export function withWords(html: string, open: boolean | WordId = false, tapped: WordId | null = null, byKey = true): string {
   // The tooltip of an element patch says all about its stacks already.
   const told = (id: WordId) => { const { state: of }: Word = WORDS[id]; return !!of && html.includes(`data-state="${of}"`); };
   const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found, told)).join('');
   if (!found.size && !beside.size) return text;
-  const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
+  const wanted = held && byKey || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
   if (open) learned();
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = hands.touch;
-  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + 'Ctrl' + '</kbd> for all of them' : ''}.`}</p>`;
+  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size && byKey ? ', or hold <kbd>' + 'Ctrl' + '</kbd> for all of them' : ''}.`}</p>`;
 }
