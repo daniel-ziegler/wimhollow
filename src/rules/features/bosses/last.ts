@@ -1,5 +1,5 @@
 // The last boss of all: the Seamantis once more, in black, where people met her first. It is the same fight that they learned, only faster, wider and harder, with two false deaths in it.
-// Stage 1: she keeps cutting people's shadows loose. Stage 2: her own shadow does what she did from the other side. Stage 3 is short, and there is hardly a pause between two attacks.
+// Stage 1: she keeps cutting people's shadows loose. Stage 2: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Stage 3 is short, and there is hardly a pause between two attacks.
 import type { Player } from '../../world';
 import { addFoe, isDown, removeFoe, type Foe } from '../combat';
 import { far, round } from '../../numbers';
@@ -11,13 +11,15 @@ import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, typ
 
 /** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 1200, /** How much she takes until she is stunned, for each person. */ stagger: 200, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.2, two: 0.5, three: 0.8, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+export const LAST = { on: false, from: 1, health: 4000, /** How much she takes until she is stunned, for each person. */ stagger: 300, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 3, /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.2, two: 0.5, three: 0.8, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
 /** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
 export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
 export const SHADOWS = { every: 2.5, more: 3, most: 8, health: 40, fades: 40 };
-/** What her own shadow does comes so much later than what she did, in seconds. */
-export const TWIN = { after: 1, /** She and it turn around a spot at least this far from her, or they would stand in each other. */ near: 3.4, hurts: LIGHT * 1.4 };
+/** What her own shadow repeats comes so much later than what she did, in seconds, always the same, so that people can learn the beat. every: out of so many strikes that it could repeat (`REPEATS`), it repeats one. */
+export const TWIN = { after: 1, every: 2, /** After her slashes it stands across from her, around a spot at least this far away, or they would stand in each other. */ near: 3.4, hurts: LIGHT * 1.4 };
+/** The strikes that can come back: her slashes from the other side, her jumps and dashes in the very same place. */
+export const REPEATS: ReadonlySet<string> = new Set(['slash', 'pounce', 'dart']);
 /** One cut after another across the whole glade, each through somebody and turned by `turns` from the one before. first, every: when they land, in seconds. shows: how long each one shows before. */
 export const GREAT = { first: 1.5, every: 0.75, shows: 1.25, times: 3, more: 1, turns: 2.4, long: 28, wide: 1.1, ends: 0.7, hurts: HEAVY * 1.2 };
 /** A ring of paper dolls, hand in hand, closes around somebody. Whoever is in it only gets out once one of them is broken, or they are crushed. from, to: how far out they stand, in tiles. */
@@ -35,7 +37,7 @@ export const LAST_NUMS: Nums = {
 export const numsOf = (more: Record<string, unknown> | undefined): Nums => (more?.last ? LAST_NUMS : USUAL);
 type Options = { turns?: boolean; loose?: boolean; others?: boolean; look?: string; shows?: boolean; haste?: number };
 interface Ring { at: Spot; health: number[]; foes: Foe[]; held: Set<Player> }
-const CALM: ReadonlySet<string> = new Set(['home', 'rise', 'beaten', 'sewn']), NO_ATTACK: ReadonlySet<string> = new Set([...CALM, 'wait', 'walk', 'chase', 'swing', 'hop', 'shade', 'stunned', 'jammed']);
+const CALM: ReadonlySet<string> = new Set(['home', 'rise', 'beaten', 'sewn']);
 
 export class LastSeamantis extends Seamantis {
   override readonly name: string = 'The Midnight Seamantis';
@@ -48,12 +50,12 @@ export class LastSeamantis extends Seamantis {
   protected override get keeps() { return null; }
   protected override get longer() { return LAST.wider; }
   stage = 1;
-  /** Around this spot her shadow stands, across from her. */
-  private around: Spot | null = null;
+  /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */
+  private repeats = false; private around: Spot | null = null; private strikes = 0;
   private ring: Ring | null = null;
   private attacks = 0; private extra = 0; private sinceShade = 0; private crossed = 0;
 
-  protected override wakes() { super.wakes(); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.sinceShade = 0; this.attacks = 0; }
+  protected override wakes() { super.wakes(); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.repeats = false; this.strikes = 0; this.sinceShade = 0; this.attacks = 0; }
   private get haste() { return this.stunned || CALM.has(this.act) ? 1 : LAST.hastes[this.stage - 1]!; }
   /** She lives through more steps than everybody else. */
   override tick() {
@@ -82,23 +84,23 @@ export class LastSeamantis extends Seamantis {
   /** Down, but not beaten. */
   protected override revives() {
     if (this.stage >= 3) return false;
-    this.call(true); this.untie('untied'); this.stage++; this.around = null;
+    this.call(true); this.untie('untied'); this.stage++; this.around = null; this.repeats = false; this.strikes = 0;
     this.begin('sewn'); this.did('falls');
     return true;
   }
   protected override more() {
     const { ring, around, stage } = this;
-    return { ...super.more(), last: true, stage, haste: this.haste, twin: stage === 2 && around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
+    return { ...super.more(), last: true, stage, haste: this.haste, repeats: this.repeats, twin: around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
   }
 
   // ---- Her own shadow ----
-  private across<T extends Mark>(m: T): T { const a = this.around!; return { ...m, x: round(2 * a.x - m.x), z: round(2 * a.z - m.z), ...('way' in m && { way: round(m.way + Math.PI) }) }; }
+  private across<T extends Mark>(m: T): T { const a = this.around; return !a ? m : { ...m, x: round(2 * a.x - m.x), z: round(2 * a.z - m.z), ...('way' in m && { way: round(m.way + Math.PI) }) }; }
   protected override warn(mark: Mark, lands: number, then: (mark: Mark) => void, options: Options = {}) {
     const { others, look } = options, wide = mark.shape === 'wedge' && !others ? { ...mark, radius: mark.radius * LAST.wider } : mark, { haste } = this;
-    const doubled = this.stage === 2 && this.around && !others && (mark.shape === 'wedge' || (mark.shape === 'spot' && look === 'rip') || (mark.shape === 'lane' && look === 'stitch'));
+    const doubled = this.repeats && !others && (mark.shape === 'wedge' || (mark.shape === 'spot' && look === 'rip') || (mark.shape === 'lane' && look === 'stitch'));
     super.warn(wide, lands, !doubled ? then : at => {
       then(at);
-      if (!this.around || this.stunned) return;
+      if (!this.repeats || this.stunned) return;
       const there = this.across(at);
       // A stun takes this back as well, so it isn't one of the `others`.
       super.warn(there, TWIN.after, m => { this.hurtIn(m, TWIN.hurts, 0.6, m); this.did('twin', m, 'way' in m ? m.way : undefined); }, { loose: true, look: 'shade', haste });
@@ -106,7 +108,9 @@ export class LastSeamantis extends Seamantis {
   }
   protected override begins(act: string) {
     if (act !== 'dolls') this.open();
-    if (this.stage === 2 && this.target && !NO_ATTACK.has(act)) this.around = ahead(this, wayTo(this, this.target), Math.max(TWIN.near, far(this, this.target)));
+    this.repeats = this.stage === 2 && REPEATS.has(act) && this.strikes++ % TWIN.every === 0;
+    this.around = this.repeats && act === 'slash' && this.target ? ahead(this, wayTo(this, this.target), Math.max(TWIN.near, far(this, this.target))) : null;
+    if (this.repeats) this.did('flares', this);
     super.begins(act);
     if (act === 'great') this.crossed = this.target ? wayTo(this, this.target) + 0.8 : 0;
     if (act === 'dolls') this.joins();

@@ -37,6 +37,7 @@ import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
+import { BladeGlow } from './blade-glow';
 import { BladeTrail } from './blade-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
 import { fallenShape, KnightshiftFigure, spearShape, watchmanShape } from './knightshift-figure';
@@ -103,7 +104,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   group.add(marks.group, sparks.mesh);
   coresOf(game).bosses.push(() => (figure?.group.visible ? figure.core : silk?.group.visible ? silk.core : null));
   /** What her scissors, and those of her shadow, leave in the air. */
-  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null;
+  let cutter: BladeTrail | null = null, twinCutter: BladeTrail | null = null, glow: BladeGlow | null = null;
   let figure: BossFigure | null = null, silk: SilkFigure | null = null, open = false, news: Boss | null = null, heard = 0, at = { x: 0, z: 0, facing: 0 }, clock = 0, clocked = '';
   // News comes ten times a second. In between it goes from where it was said to be last to where it is now, at an even speed.
   let before = { x: 0, z: 0, facing: 0 }, gap = 100;
@@ -121,7 +122,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const shadesAt = new Map<number, Shade & { hurt: number }>();
   /** Her own shadow in the last fight, and what she did lately, which it does a moment later. */
   let twin: SeamantisFigure | null = null, twinAt: (Spot & { facing: number }) | null = null;
-  let lately: { at: number; x: number; z: number; facing: number; act: string; age: number; high: number; more: Record<string, unknown>; around: Spot }[] = [];
+  let lately: { at: number; x: number; z: number; facing: number; act: string; age: number; high: number; more: Record<string, unknown>; inside: boolean; around: Spot | null }[] = [];
   const nums = () => numsOf(news?.more), isLast = () => news?.more.last === true;
   /** The dolls: where they stand, how far out, and when each was last hit. */
   let chain: (Spot & { r: number }) | null = null, ringOut = 0;
@@ -210,7 +211,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
     if (twin) group.remove(twin.group);
-    twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
+    if (glow) { group.remove(glow.mesh); glow.mesh.geometry.dispose(); glow.mesh.material.dispose(); }
+    glow = null; twin = null; twinCutter = cutter = null; twinAt = null; lately = []; chain = null; shades = []; shadesAt.clear(); if (kind === 'seamantis') fight.shades = [];
     if (fight.boss?.name === kind) fight.boss = null;
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
@@ -388,7 +390,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         break;
       }
       // What her own shadow does after her.
-      case 'twin': note('swoosh'); shake(0.1); if (way) air.sweep({ x, z, y: 0.7, dir: way, arc: 1, far: 3.4, deep: 0.4, ms: 110, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); else gust('seamantis', x, z, nums().pounce.radius + 0.6, 0.26, 'shadow'); burst('dust', x, 0.2, z, 16, 3.4, 1.6); break;
+      case 'twin': note('swoosh'); shake(0.1); if (!way) gust('seamantis', x, z, nums().pounce.radius + 0.6, 0.26, 'shadow'); burst('dust', x, 0.2, z, 16, 3.4, 1.6); break;
+      // Her scissors flare up: what comes now comes twice.
+      case 'flares': note('shade'); break;
       case 'dolls': note('snips'); note('shade'); dollHurt.length = 0; break;
       case 'dollhit': { if (chain) { let best = 0, gap = 99; for (let i = 0; i < DOLLS.many; i++) { const d = far(ahead(chain, i / DOLLS.many * Math.PI * 2, chain.r), { x, z }); if (d < gap) { gap = d; best = i; } } dollHurt[best] = performance.now(); } note('soft'); sparks.throw(x, 0.7, z, Math.random() * 6, 10, 0.7, PALE); break; }
       // The chain falls apart into scraps of paper.
@@ -414,7 +418,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       const m = message as BossNews;
       switch (m.t) {
         case 'boss': {
-          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); twinCutter = new BladeTrail(twin, SCISSORED); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
+          if (!figure) { clear(); figure = SIZE[kind].make(m.more.last === true); group.add(figure.group); if (figure instanceof SeamantisFigure) cutter = new BladeTrail(figure, SCISSORED); if (m.more.last === true) { twin = new SeamantisFigure('shadow').fuse(); twinCutter = new BladeTrail(twin, SCISSORED); glow = new BladeGlow(); group.add(glow.mesh); twin.group.visible = false; group.add(twin.group); } at = { x: m.x, z: m.z, facing: m.facing }; before = { ...at }; gap = 100; } else if (news) { before = between(performance.now()); gap = Math.min(150, Math.max(60, gap + (performance.now() - heard - gap) * 0.2)); }
           news = m; heard = performance.now();
           if (m.act === 'home') { open = false; if (kind === 'seamantis' && !silk) { silk = new SilkFigure(); group.add(silk.group); } } else if (m.act !== 'rise') open = true;
           const list = (m.more.boulders ?? []) as [number, number, number][];
@@ -510,7 +514,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           shown = act;
         }
         figure.shine(elapsed); figure.wears(act === 'beaten' ? undefined : elementsOf(game).wears.get(0), now);
-        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis'), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
+        if (!fight.frozen) { const moved = Math.hypot(at.x - was.x, at.z - was.z); if (cutter) cutter.pose(airOf(game), tintOfBody('seamantis', news.more.repeats === true ? 'shadow' : undefined), act, age, moved, seconds, news.more, now); else figure.pose(act, age, moved, seconds, news.more); }
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.
           silk.group.position.set(at.x, 0, at.z); silk.group.rotation.y = at.facing; silk.shine(elapsed); silk.pose(act, age, 0, seconds, news.more);
@@ -539,27 +543,31 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           if (runs && REMADE.on && (dragged -= seconds) < 0) { dragged = 0.035; const side = (Math.random() - 0.5) * 2.2, x = at.x + Math.cos(at.facing) * side, z = at.z - Math.sin(at.facing) * side, end = ahead({ x, z }, at.facing, -2.2 - Math.random() * 1.6); lightning().spark(() => ({ x, y: 0.5, z }), () => ({ x: end.x, y: 0.08, z: end.z }), 1.7, 260, 0.1); }
         }
       }
-      // Her shadow: all that she did a moment ago, across from her.
+      // Her shadow: some of her strikes once more, a moment later. After her slashes it stands across from her.
       if (twin && news && figure) {
-        const around = news.more.twin as [number, number] | false | null | undefined, now_ = performance.now(), wait = news.more.stage === 3 ? 130 : TWIN.after / Number(news.more.haste ?? 1) * 1000;
+        const around = news.more.twin as [number, number] | null | undefined, now_ = performance.now();
         /** In the third stage it is in her again, and trails a little behind all that she does. */
-        const inside = news.more.stage === 3 && !['home', 'rise', 'beaten', 'sewn'].includes(news.act);
-        if ((around || inside) && seen && !fight.frozen) lately.push({ at: now_, x: at.x, z: at.z, facing: at.facing, act: news.act, age: clock, high: figure.group.position.y, more: news.more, around: around ? { x: around[0], z: around[1] } : { x: at.x, z: at.z } });
+        const inside = news.more.stage === 3 && !['home', 'rise', 'beaten', 'sewn'].includes(news.act), wait = inside ? 130 : TWIN.after / Number(news.more.haste ?? 1) * 1000;
+        if ((news.more.repeats === true || inside) && seen && !fight.frozen) lately.push({ at: now_, x: at.x, z: at.z, facing: at.facing, act: news.act, age: clock, high: figure.group.position.y, more: news.more, inside, around: around ? { x: around[0], z: around[1] } : null });
+        // A stun takes back what is still to come, and so does her end.
+        if (['stunned', 'jammed', 'sewn', 'beaten', 'home'].includes(news.act)) lately = [];
         while (lately.length > 1 && lately[1]!.at <= now_ - wait) lately.shift();
-        const then = (around || inside) && lately[0] && lately[0].at <= now_ - wait ? lately[0] : null, was = twin.group.visible;
+        if (lately.length === 1 && lately[0]!.at < now_ - wait - 150) lately = [];
+        const then = lately[0] && lately[0].at <= now_ - wait ? lately[0] : null, was = twin.group.visible;
         twin.group.visible = then !== null && seen;
-        if (!around && !inside) lately = [];
         if (then) {
-          const turned = inside ? 0 : Math.PI, to = inside ? { x: then.x, z: then.z } : { x: 2 * then.around.x - then.x, z: 2 * then.around.z - then.z };
-          // Between two attacks nothing of it counts, so it keeps out of her way.
-          const apart = far(to, at); if (!inside && apart < 5.5 && ['wait', 'walk', 'chase', 'swing', 'hop'].includes(then.act)) { const by = 5.5 / Math.max(0.1, apart); to.x = at.x + (to.x - at.x) * by; to.z = at.z + (to.z - at.z) * by; }
-          const share = was && twinAt ? 1 - Math.exp(-seconds * (inside ? 60 : 16)) : 1, old = twinAt ?? { ...to, facing: then.facing + turned };
-          twin.group.scale.setScalar(inside ? 0.97 : 1);
+          const { around: middle } = then, turned = middle ? Math.PI : 0, to = middle ? { x: 2 * middle.x - then.x, z: 2 * middle.z - then.z } : { x: then.x, z: then.z };
+          const share = was && twinAt ? 1 - Math.exp(-seconds * 60) : 1, old = share < 1 && twinAt ? twinAt : { ...to, facing: then.facing + turned };
+          twin.group.scale.setScalar(then.inside ? 0.97 : 1);
           twinAt = { x: old.x + (to.x - old.x) * share, z: old.z + (to.z - old.z) * share, facing: old.facing + nearest(then.facing + turned - old.facing) * share };
-          if (!was && !inside) burst('dust', to.x, 0.6, to.z, 26, 2.8, 1.8);
+          if (!was && !then.inside) burst('dust', to.x, 0.6, to.z, 26, 2.8, 1.8);
           twin.group.position.set(twinAt.x, then.high, twinAt.z); twin.group.rotation.y = twinAt.facing; twin.shine(elapsed);
           if (!fight.frozen) twinCutter?.pose(airOf(game), tintOfBody('seamantis', 'shadow'), then.act, then.age, Math.hypot(twinAt.x - old.x, twinAt.z - old.z), seconds, then.more, now);
         } else { if (was && twinAt) burst('dust', twinAt.x, 0.8, twinAt.z, 26, 2.8, 1.8); twinAt = null; }
+        if (glow && figure instanceof SeamantisFigure) {
+          const { stage, repeats } = news.more, burns = !seen || ['beaten', 'home', 'sewn'].includes(news.act) ? 0 : repeats === true ? 1 : stage === 2 ? 0.42 : stage === 3 ? 0.6 : 0, [pivot, left, right] = figure.edges();
+          glow.frame(pivot, [left, right], burns, now, seconds, repeats === true ? 1.5 : 1.15); if (!figure.group.visible) glow.mesh.visible = false;
+        }
       }
       {
         const bodies: THREE.Matrix4[] = [], hands: THREE.Matrix4[] = [];
