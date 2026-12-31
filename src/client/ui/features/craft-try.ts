@@ -12,6 +12,7 @@ import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isOnTrial, isRecipeId, isRecipeOnTrial, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
+import { treeSign } from '../../grades';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
 import { newPocket } from '../../new-pocket';
@@ -136,6 +137,7 @@ export function craftPage(app: App) {
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
+    row('The light at a tree', ...[true, false].map(good => pressed(button(good ? 'New, with teal for good' : 'As before', () => { treeSign.good = good; mark(); }), () => treeSign.good === good))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
     row('Slow motion', slowButtons()).part);
