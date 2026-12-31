@@ -1,4 +1,5 @@
 // Moving a saved world to newer land.
+import { isBloom } from '../src/rules/blooms';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cairnsSpot } from '../src/rules/features/cairns';
@@ -6,17 +7,19 @@ import { HOLLOW_FIRST, hollowness, NEAR, spotAt } from '../src/rules/hollow';
 import { FURTHER } from '../src/rules/hollow-further';
 import { WIDER_FIRST } from '../src/rules/hollow-wide';
 import { Land } from '../src/rules/land';
-import { LANDS, WORLDS, type LandName } from '../src/rules/lands';
+import { CAMP_SITES } from '../src/rules/camps-land';
+import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
 import { thingInfo, type Thing, type ThingKind, type ThingState } from '../src/rules/things';
 import { AdventureSave } from '../src/server/adventure-save';
-import { mayFollow, moveLand } from '../src/server/move-land';
+import { goesOn, mayFollow, moveLand } from '../src/server/move-land';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
 import { bringBack, keepCopy } from '../src/server/start-over';
 import { WildSave } from '../src/server/wild-save';
 
+const NAMES = Object.keys(LANDS) as LandName[];
 let sqlite: DatabaseSync, now: number;
 const db: Database = {
   run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[],
@@ -25,7 +28,7 @@ const db: Database = {
 /** Starts the world as host-cloudflare.ts does. */
 function start(land: LandName) {
   const wild = new WildSave(db, land), save = new Save(db), adventure = new AdventureSave(db);
-  moveLand(db, land, wild, save, adventure);
+  moveLand(db, goesOn(wild.land, land), wild, save, adventure);
   return { wild, save, adventure, room: new Room(LANDS[wild.land](), save, () => now, wild, { save: adventure, testing: true, random: () => 0.5 }) };
 }
 function welcome(room: Room, name: string) {
@@ -181,4 +184,37 @@ it('brings a base ashore in one piece where the land ends in the sea now, and le
   expect(at(9002)).toMatchObject({ x: 350 + by.x, z: 40.5 + by.z }); expect(at(9003)).toMatchObject({ x: 351.5 + by.x, z: 40.5 + by.z });
   expect(at(9004)).toMatchObject({ x: 480.5, z: 90.5 });
   for (const { x, z, kind } of next.adventure.load().things) if (x > 0 && z > 0) expect(land(x, z), kind).toBeGreaterThan(0);
+}, 60_000);
+
+it('a world from before the camps got land of their own stays as it is, with what people built where they are in new ones', () => {
+  expect(NAMES.filter(n => n.startsWith('divided-')).map(n => goesOn(n, WORLDS.divided))).toEqual(NAMES.filter(n => n.startsWith('divided-')).map(() => STAYED));
+  expect(goesOn(WORLDS.divided, WORLDS.divided)).toBe(WORLDS.divided);
+  const site = CAMP_SITES[0]!, first = start(STAYED);
+  first.adventure.thing({ id: 90_001, kind: 'workbench', x: site.x, z: site.z, state: {} });
+  const land = db.run('SELECT * FROM wild_land'), things = db.run('SELECT * FROM adventure_things ORDER BY 1');
+  const { wild } = start(WORLDS.divided);
+  expect(wild.land).toBe(STAYED); expect(db.run('SELECT * FROM wild_land')).toEqual(land);
+  const after = db.run('SELECT * FROM adventure_things ORDER BY 1');
+  for (const thing of things) expect(after).toContainEqual(thing);
+  expect(after).toHaveLength(things.length);
+}, 120_000);
+it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
+  const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
+  put(90_001, 'floor', 60.5, 162.5); put(90_002, 'wall', 60, 162.5, { turn: 1 }); put(90_003, 'storage_chest', 62.5, 163.5); put(90_004, 'floor', 480.5, 90.5);
+  save.putPlayer('ada', { name: 'Ada', look: 2, x: 60.5, z: 161.5, facing: 0 }, now); adventure.note('home:ada', { x: 60, z: 160 });
+  const next = start('divided-9'), { things, notes } = next.adventure.load(), at = (id: number) => things.find(t => t.id === id)!, map = LANDS['divided-9'](), by = { x: at(90_001).x - 60.5, z: at(90_001).z - 162.5 };
+  expect(Math.hypot(by.x, by.z)).toBeGreaterThan(20); expect([by.x % 1, by.z % 1].map(Math.abs)).toEqual([0, 0]);
+  expect(at(90_002)).toMatchObject({ x: 60 + by.x, z: 162.5 + by.z }); expect(at(90_003)).toMatchObject({ x: 62.5 + by.x, z: 163.5 + by.z }); expect(at(90_004)).toMatchObject({ x: 480.5, z: 90.5 });
+  const ada = next.save.player('ada')!, home = notes.find(([key]) => key === 'home:ada')![1] as { x: number; z: number };
+  for (const spot of [ada, home]) { expect(Math.hypot(spot.x - at(90_001).x, spot.z - at(90_001).z)).toBeLessThan(5); expect(map.wild!.coast!.land(spot.x, spot.z)).toBeGreaterThan(0); }
+}, 60_000);
+
+it('lets no wide flower grow into what people built between the tall ones, and leaves all of it where it was', () => {
+  const map = LANDS['divided-10'](), wide = map.scenery.find(s => isBloom(s) && s.id === 998_000)!, x = Math.floor(wide.x) + 0.5, z = Math.floor(wide.z) + 0.5;
+  const { adventure } = start('divided-9'), put = (id: number, kind: ThingKind, x: number, z: number) => adventure.thing({ id, kind, x, z, state: {} });
+  put(90_001, 'floor', x, z); put(90_002, 'storage_chest', x + 1, z);
+  const next = start('divided-10'), things = next.adventure.load().things, land = new Land(map, [], next.wild.changes());
+  expect(things.find(t => t.id === 90_001)).toMatchObject({ x, z }); expect(things.find(t => t.id === 90_002)).toMatchObject({ x: x + 1, z });
+  expect(land.isFree(x, z)).toBe(true);
+  expect(map.scenery.filter(s => isBloom(s) && land.felled.has(s.id)).length).toBeLessThan(5);
 }, 60_000);

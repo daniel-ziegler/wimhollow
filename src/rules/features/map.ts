@@ -25,6 +25,8 @@ const SIGHT = 14;
 const LOOKS = 4;
 /** at: where they were when that was last looked at. */
 const walks = new WeakMap<Player, { seen: Set<number>; at: string }>();
+/** The squares that are on someone's map. */
+export const seenBy = (player: Player): ReadonlySet<number> => walks.get(player)?.seen ?? new Set();
 /** Whether this spot is on someone's map. */
 export const hasSeen = (player: Player, { x, z }: { x: number; z: number }): boolean => walks.get(player)?.seen.has(squareAt(x, z)) ?? false;
 
@@ -33,6 +35,15 @@ function around(at: { x: number; z: number }, { size, mountain }: WorldMap): num
   const { x, z } = placeOf(squareAt(at.x, at.z)), first = mountain ? -pastOf(mountain) / SQUARE : 0, last = Math.ceil(size / SQUARE) - 1, found: number[] = [];
   for (let b = Math.max(first, z - 2); b <= Math.min(last, z + 2); b++) for (let a = Math.max(first, x - 2); a <= Math.min(last, x + 2); a++) if (Math.hypot((a + 0.5) * SQUARE - at.x, (b + 0.5) * SQUARE - at.z) < SIGHT) found.push(b * ROW + a);
   return found;
+}
+
+/** Puts all the land that fits on someone's map, for a stage. */
+export function hasWalked(adventure: Adventure, player: Player, fits: (x: number, z: number) => boolean) {
+  const { size, mountain } = adventure.land.map, first = mountain ? -pastOf(mountain) / SQUARE : 0, last = Math.ceil(size / SQUARE), seen = new Set(seenBy(player));
+  for (let z = first; z < last; z++) for (let x = first; x < last; x++) if (fits((x + 0.5) * SQUARE, (z + 0.5) * SQUARE)) seen.add(z * ROW + x);
+  const walk = walks.get(player);
+  if (walk) walk.seen = seen;
+  adventure.remember(note(adventure, player), [...seen]);
 }
 
 export const map: Feature = {

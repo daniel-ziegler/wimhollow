@@ -130,7 +130,9 @@ function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
 }
 
 // ---- the deep river around the start ----
-const DEEP = along(DEEP_RIVER, 8), HALF = 7.4, UNDER_BRIDGE = 5;
+/** Its course in small pieces. */
+export const DEEP = along(DEEP_RIVER, 8);
+const HALF = 7.4, UNDER_BRIDGE = 5;
 /** Its course in stretches of a few pieces, each with the box around it. Only the stretches that could be nearer than the best so far are looked at, because every step of every enemy asks. */
 const SOME = 8, REACHES = Array.from({ length: Math.ceil((DEEP.length - 1) / SOME) }, (_, n) => {
   const points = DEEP.slice(n * SOME, n * SOME + SOME + 1), xs = points.map(p => p[0]), zs = points.map(p => p[1]);
@@ -196,7 +198,7 @@ export function dividedOutline(outline: Outline, drawn = false, climb = false): 
 
 // ---- what parts the areas ----
 /** A step down in the land: its rim from one end to the other with the lower ground on the left, and the stairs that lead down it. */
-export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; readonly hollow?: true; /** Its stairs are things of their own, as in the camps. */ readonly own?: true }
+export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; readonly hollow?: true; /** Its stairs are things of their own, as in the camps. */ readonly own?: true; /** It is a bank of grass that people walk up and down anywhere, and not a rock face. */ readonly bank?: true }
 export interface Stairs { readonly x: number; readonly z: number; /** The way down. */ readonly dx: number; readonly dz: number }
 /** How far down the screen the foot of a rock face is seen from its rim, for each tile that it is high. */
 export const SEEN_DOWN = 1.19;
@@ -244,7 +246,16 @@ function besideStairs(s: Stairs, high: number, at: Spot): boolean {
   return Math.abs((b - down * share) * s.dx - (a - right * share) * s.dz) > STAIRS_WIDE + 0.6;
 }
 /** The few spots of rock beside slanting stairs that `stepDown` left open, so that people could walk into it. `Land` adds them, because a land that people live on never changes. */
-export const rockBesideStairs = ({ wild }: WorldMap): Solid[] => (wild?.drops ?? []).flatMap(({ rim, high, stairs }) => (stairs.length ? standing(evenly(rim, 0.5), high).filter(at => !stairs.every(s => isOff(s, at)) && stairs.every(s => isOff(s, at) || besideStairs(s, high, at))) : []));
+export const rockBesideStairs = ({ wild }: WorldMap): Solid[] => (wild?.drops ?? []).flatMap(({ rim, high, stairs, bank }) => (stairs.length && !bank ? standing(evenly(rim, 0.5), high).filter(at => !stairs.every(s => isOff(s, at)) && stairs.every(s => isOff(s, at) || besideStairs(s, high, at))) : []));
+/** What stops people on this land, without the rock that once stood along its banks. The land itself still has it, because one that people live on never changes, and what grows there went by it. */
+export function withoutBanks({ wild }: WorldMap, solids: readonly Solid[]): readonly Solid[] {
+  const banks = wild?.drops?.filter(d => d.bank) ?? [];
+  if (!banks.length) return solids;
+  // Where the land was moved later, rim and rock went along each by itself, so they are only nearly where they would be now.
+  const key = (x: number, z: number) => Math.floor(x) * 100_000 + Math.floor(z), there = new Map<number, Solid[]>(), NEAR = 0.6;
+  for (const { rim, high } of banks) for (const s of standing(evenly(rim, 0.5), high)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(s.x + a, s.z + b), all = there.get(k); if (all) all.push(s); else there.set(k, [s]); }
+  return solids.filter(s => s.of !== undefined || s.radius !== 0.5 || !there.get(key(s.x, s.z))?.some(t => length(t.x - s.x, t.z - s.z) < NEAR));
+}
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
 export function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
   const line = evenly(rim, 0.5), stairs: Stairs[] = [], crossing = line.map(([x, z]) => path(x, z));
@@ -306,8 +317,9 @@ export function withDivides(land: WorldMap, deeper = false, drawn = false): Worl
   const path = (x: number, z: number) => Math.min(gone(x, z) ? 99 : old.path(x, z), onLand(x, z, Math.min(laid(x, z), trodden(x, z))));
 
   // ---- steps down to the grove and into the Hollow ----
-  const steps = [stepDown(roughly(movedLine(GROVE_RIM), 991), GROVE_HIGH, [0.13, 0.42, 0.66, 0.86], path)];
-  if (basin) steps.push(stepDown(basin, HOLLOW_HIGH, [0.27, 0.42, 0.58, 0.74, 0.9], path));
+  const asBank = ({ drop, faces }: ReturnType<typeof stepDown>) => ({ drop: { ...drop, bank: true as const }, faces });
+  const steps = [asBank(stepDown(roughly(movedLine(GROVE_RIM), 991), GROVE_HIGH, [0.13, 0.42, 0.66, 0.86], path))];
+  if (basin) steps.push(asBank(stepDown(basin, HOLLOW_HIGH, [0.27, 0.42, 0.58, 0.74, 0.9], path)));
   const drops = steps.map(s => s.drop), faces = steps.flatMap(s => s.faces), stairs = drops.flatMap(d => d.stairs), toRim = toLines(drops.map(d => d.rim), 1);
 
   // ---- rows of rocks ----

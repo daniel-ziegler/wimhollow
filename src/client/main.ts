@@ -17,6 +17,7 @@ import { deleteWorld, listWorlds, makeWorld, NoSaving } from './solo/worlds';
 import { MOST_FRIENDS } from '../rules/friends';
 import { difficultyNote, type Difficulty } from '../rules/features/difficulty';
 import { Front } from './ui/front';
+import { askWho, mine, roomKey, TOGETHER } from './together';
 import { Connection, status, type Ending } from './connection';
 import { friends, remembers, type Friend } from './friends';
 import { cover } from './solo/words';
@@ -25,12 +26,14 @@ import { Game } from './game';
 import { understood } from './newer';
 import { Input } from './input';
 import { Adventuring } from './adventuring';
+import { legibleOf } from './legible';
+import { askedOf } from './others';
 import { Door } from './ui/door';
 import { DEV } from './ui/features/screen';
 import { Hud } from './ui/hud';
 import { menu } from './ui/menu';
 import { bossSong } from './boss-music';
-import { music, songAt } from './music';
+import { music, regionAt } from './music';
 import { Mouse } from './mouse';
 import { askWimLines } from './wim-lines';
 import { Hover } from './hover/hover';
@@ -39,8 +42,8 @@ import type { LookNews } from '../rules/features/look';
 import { hasWim } from '../rules/features/wim';
 import type { OutfitNews } from '../rules/features/outfits';
 import { Colors, type Kept as KeptLook } from './ui/colors';
-import { madeAhead } from './land-ahead';
 import { isWaiting, standStill, whileWaiting } from './waiting';
+import { madeAhead, playedOn } from './land-ahead';
 import { Lab } from './ui/lab';
 import { Notes, type Around } from './ui/notes';
 import { device, SpeedPanel } from './ui/speed';
@@ -85,6 +88,7 @@ const ENDINGS: Record<Exclude<Ending, 'fresh' | 'gone' | 'removed'>, string> = {
 };
 
 // The world everyone plays in, unless the address asks for another: ?world=forest. Pages made for trying begin in the smaller one, which most of them were made for. With ?alone it needs no server or code.
+askedOf(query); legibleOf(query);
 const world = WORLD, alone = world !== 'main' && query.has('alone');
 /** A world of one's own that this browser keeps (solo/). It runs in this page too, but it is a real one: it begins as the game does, and everything in it is saved. */
 let solo = KEEPS && FRIENDS === null;
@@ -120,7 +124,7 @@ let pointed: { x: number; z: number } | null = null, pointedAt: { x: number; z: 
 // full), then the screen for your look if you have none yet, then the world. Whatever takes long is made behind the loading screen, in steps, so that nothing stutters once it is gone.
 const loading = new Loading();
 fetchPictures();
-const ahead = madeAhead(world, alone || KEEPS);
+const ahead = madeAhead(world, alone || KEEPS, !alone);
 if (OURS && !TRY) void askWimLines();
 // Whoever comes back from the page /wim hears the new words right away.
 if (OURS && !TRY) { window.addEventListener('focus', () => void askWimLines()); document.addEventListener('visibilitychange', () => { if (!document.hidden) void askWimLines(); }); }
@@ -132,6 +136,8 @@ const failed = () => { if (!prepared) loading.say('Something went wrong while lo
 window.addEventListener('error', failed); window.addEventListener('unhandledrejection', failed);
 const door = alone || KEEPS ? null : new Door(name => { loading.say('Walking in…'); if (prepared) connect(name); else waiting = name; });
 void door?.open();
+/** On the page for fighting the camps together: who somebody is there, asked while the rest loads. */
+const comes = TOGETHER ? askWho() : null;
 /** Which of their worlds somebody plays. At the front screen they choose while the rest is made. */
 const chosen = FRONT ? new Promise<string | Friend>(go => {
   void new Front({
@@ -147,8 +153,8 @@ if (FRIENDS !== null && chosen === null) location.replace(START);
 const hot = window.claude?.hot, keptBefore = new Promise<unknown>(done => { if (alone && hot?.ready) hot.ready(done); else done(null); });
 
 await loading.step('Growing the forest…', 0.3, 1);
-const { map: landMade, begins } = await ahead;
-const game = new Game(WORLDS[world], message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
+const { name: landName, map: landMade, begins } = await ahead;
+const game = new Game(landName, message => connection?.send(message) ?? false, ADVENTURES[world]?.gear, ADVENTURES[world]?.intro, landMade);
 if (game.intro) ringed.around = game.land.map.mantis ?? null;
 await loading.step('Growing the forest…', 0.55, 1.5);
 const lost = new Lost(canvas, alone);
@@ -178,7 +184,7 @@ keepStates();
 if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
-menu.ways.pauses = alone || solo;
+menu.ways.pauses = (alone || solo) && !TOGETHER;
 /** Saves the world that this page is in and goes out of it. Says why if that didn't work. */
 let saveAndGo: () => Promise<string | null> = () => Promise.resolve(null), giveUp = () => {};
 if (KEEPS) menu.ways.leaves = { label: 'Save and exit to main menu', save: () => saveAndGo(), go: saved => { if (!saved) giveUp(); location.assign(AS_ALPHA ? START : MAIN_MENU); } };
@@ -217,7 +223,7 @@ if (REST === null && (STAGE !== null || (!TRY && OURS))) stagesMenu(STAGE === nu
 if (adventuring && OURS && REST === null && (STAGE !== null || !TRY)) goToMenu(game, go => connection?.send({ t: 'ask', feature: 'testing', ask: { go } }));
 if (adventuring) {
   noted = { game, view, world, alone: alone || solo, using: usingNow, say: text => hud.notice(text), pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null), ready: () => loaded && !lost.shown && !colors?.isOpen && game.me !== undefined };
-  notes.offer();
+  if (!TOGETHER) notes.offer();
 }
 /** In the alpha, and only for whoever ticked the box for it. */
 const plays = AS_ALPHA ? new PlayWatch(game, view.renderer.getContext() as WebGL2RenderingContext) : null;
@@ -234,7 +240,8 @@ if (view.forest) view.forest.hurried = true;
 view.blind = prepared = true;
 
 document.body.classList.toggle('testing-one', APART);
-if (alone) {
+if (comes) { hud.show(true); void comes.then(who => { loading.say('Walking in…'); connectTogether(who.name); }); }
+else if (alone) {
   hud.show(true);
   // When a new version of a tried-out page replaces this one, you stay where you were and keep the sliders you moved.
   type Kept = { at?: { x: number; z: number }; moved?: Partial<ForestSettings>; colors?: Partial<KeptLook> };
@@ -266,7 +273,7 @@ if (alone) {
 /** Opens a world that this browser keeps, by its id. '' is the one played last, or a first one. */
 function openSolo(id: string) {
   hud.show(true); loading.fill(1); loading.say('Walking in…');
-  const own = new Solo(id, game.land.map, WORLDS[world], {
+  const own = new Solo(id, game.land.map, landName, WORLDS[world], {
     message: receive, say: text => hud.notice(text),
     ended: () => { online = false; connection = null; colors?.shut(); recorder.link('ended'); liftPicture(); },
   }, begins);
@@ -324,6 +331,19 @@ function connect(name: string, friend?: Friend) {
   saveAndGo = async () => (await line.leave() ? null : 'The world can’t be reached right now, so the game can’t save where you are standing. All that you found and built is safe.');
 }
 
+/** The room for fighting the camps together. The server is the only one that keeps it. */
+function connectTogether(name: string) {
+  bossesFor(false);
+  connection = heard(new Connection(world, name, {
+    message: message => { receive(message); if (message.t === 'welcome' && mine.who) connection?.send({ t: 'ask', feature: 'testing', ask: { build: mine.who.build } }); },
+    waiting: () => { online = false; hud.notice('Lost the connection. Trying again…', true); },
+    ended: why => {
+      online = false; connection = null;
+      void askWho(why === 'elsewhere' ? 'Somebody else came in with this name. Choose another one.' : why === 'idle' ? 'You were away for a while. Come back in.' : 'The room is full or closed. Try again.').then(who => connectTogether(who.name));
+    },
+  }, () => null, null, roomKey()));
+}
+
 function receive(sent: ServerMessage) { startLap(); take(sent); lap(`message ${sent.t === 'news' ? sent.feature : sent.t}`); }
 function take(sent: ServerMessage) {
   const message = understood(sent);
@@ -333,6 +353,7 @@ function take(sent: ServerMessage) {
   // After an update the world can stand on land that this page is too old to know. Nothing works until the new page is here.
   if (message.t === 'welcome' && message.wild && !isLandName(message.wild.land)) void renew();
   if (renewing) return;
+  if (message.t === 'welcome' && message.wild && !alone) playedOn(world, message.wild.land);
   recorder.hear(message);
   plays?.hear(message);
   game.receive(message, performance.now());
@@ -446,7 +467,7 @@ function reveal() {
   loading.lift(document.getElementById('still') !== null || APART);
   liftPicture();
   // A page made for trying is one file, without the songs.
-  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? songAt(game.land, game.position.x, game.position.z, now) : now ?? 'calm-theme'); music.begin(); }
+  if (!TRY) { music.where = now => (game.me ? bossSong(game.position) ?? regionAt(game.land, game.position.x, game.position.z, now) : now ?? 'start'); music.begin(); }
   const reset = resetNotice();
   if (reset) hud.notice(reset);
   if (TRY ? query.get('show') === 'updated' : wasUpdated()) showUpdate();

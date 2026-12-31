@@ -29,17 +29,33 @@ In a fight, people look for these, in this order: attacks they must avoid, thems
 - **An effect that stays on a body leaves most of it bare**, and the face always, so that people see who it is and what it is about to do. A thin edge and something small now and then are enough. Sparks all over a body were too much.
 - **A few clear shapes** in place of many small ones. Take pieces away until it no longer says what it should, and put the last one back.
 
+## What is thrown or shot comes out of the movement
+
+Tobias has said this many times, and it holds for everything that leaves a hand, a weapon or an enemy: the swing throws it. It is never a swing, and then a separate thing.
+
+- **It is there before it leaves.** It gathers or lies in the hand, on the tip or in the wind of the blade, and leaves from exactly there.
+- **It leaves at the fastest moment**, in the middle of the swing and not at its end. No gap, no second start, nothing that appears in front of the body. Draw it from the swing in this browser, and don't wait for the server's answer, which comes some 50 ms later.
+- **It goes with the grain.** Its curve, its streaks and its spin run the way the arm went. A sweep from right to left throws something that bends and streams from right to left, and the next swing, from the other side, the mirror image. A stab throws something long and straight.
+- **As fast as the tip at first**, and it doesn't jump in size as it lets go.
+- **The body follows through** in the same direction.
+- **One hit is one thing.** What flies shows how often it hits: a blow that hits once sends one body with one front, as wide as what it hits, square to the way it goes. Streaks, light and leaves stay inside it or lie behind it on the ground. Loose strands that fly after it look like more shots (eight gusts for one hit, on the Silver Wand once).
+- **Air shoots out fast and slows down.** A gust that keeps its speed looks like a thing that somebody pushes. It leaves at its fastest, loses most of that in the first half of its time, and gets wider and thinner until it is gone. What is heavy, such as a ball, a knife or an arrow, keeps its speed. The hit goes along with the front, so the server and the drawing ask the same function (`lightAt` in `rules/features/healing.ts`, `brakes` of a `Flight`).
+
+Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
+
+What a patch throws leaves with the blow that sets it off (`flies` in `rules/features/chains.ts`: nothing on the way there takes time). It is aimed once, in front of the blow and a little ahead of whoever walks (`rules/features/flung.ts`), and flies straight on at full speed from its first picture (`client/flight.ts`). The drawing waits unseen until the drawn blow lands, and then lets it off the blade (`leaves` in `view/off-blade.ts`). Nothing may show and wait, creep, grow or turn: Tobias sent back a version that followed the swing, and one that went slowly until it was thrown, because both looked as if it appeared first and then went looking for an enemy. A new spell of a patch that flies needs a place in `FLIES` in `features/casts.ts`, `flungAt` for its way and `leaves` in its drawing. `tests/patch-throws.test.ts` tries all of them.
+
 ## The element itself, not a shape in its color
 
 The most common mistake, and people have said so many times: a crescent, a ball or a star is drawn once, painted orange for fire and green for Life, and pushed across the land. It looks like something a child drew in a paint program and pasted on.
 
 - **Ask what the real thing would do there, and draw that.** Fire burns, and its tongues stream back. Lightning finds its way over the ground in a jagged line. Life makes a meadow spring up. Wind takes leaves along. Shadow creeps in long arms. Radiance falls from above.
 - **It happens where it is, and the front runs through it.** A plant grows out of its own spot and stays there while the next ones come up. Nothing finished slides over the ground.
-- **Each element needs a form and a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors.
+- **Each element needs a movement of its own.** Paint them all gray in your head: if you can't tell them apart any more, it is still one shape in seven colors. But it stays the weapon's own attack: a wind blast is a wind blast with any element, which burns, runs or grows along its air.
 - **The world answers.** Grass bends, the ground lights up, leaves fly.
 - **It is never the same picture twice**, neither from one moment to the next nor from one shot to the next.
 
-`view/features/wand-waves.ts` is the example: the light of the Silver Wand with every element and without one. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
+The slash of the Silver Sword and the blasts of the Silver Wand are the examples (`pack/flying-slash.ts`). The moon of the Harvest Moon Crêpes is the example for a buff (`view/harvest-moon.ts`): it was a yellow crescent beside the head, and is now a moon that rises behind the person, shines on the ground and wanes as the buff is used up, so the picture itself says how much is left. The Shooting Star Pie (`view/little-stars.ts`) and the smell of the Picnic Skillet (`view/smell.ts`) go the same way: a streak of light instead of a flat star, and steam instead of dots, and both leave the face clear. Start from what the game has already: `airOf(game).slashes` for living flames, `airOf(game).ribbon` for anything that flows, `Bolt` for lightning.
 
 ## How it is drawn
 
@@ -51,7 +67,9 @@ The most common mistake, and people have said so many times: a crescent, a ball 
 
 ## Light on a person's body
 
-`view/body-light.ts` does that for everything that makes a person stronger. Call `lightUp(who)` and set how much there is of it in each picture. Its paint is `inkBody` in `view/ink.ts`, which stays inside the shape of the body and leaves the face clear. `power` is energy from the pendant (Shift, `features/release.ts`) and `guard` is protection (`features/healing.ts`). Something new of this kind goes there and not around the person.
+`view/body-light.ts` does that for everything that makes a person stronger. Call `lightUp(who)` and set how much there is of it in each picture. Its paint is `inkBody` in `view/ink.ts`, which stays inside the shape of the body and leaves the face clear. `power` is energy from the pendant (Shift, `features/release.ts`) and `guard` is protection (`features/healing.ts`), which also has a light around the whole figure (`view/aura.ts`). That light is worked out from how far each point of the picture is from the body, so it is smooth, as wide from every side, and can rise like power. It has two looks (`glowOf` in `view/body-light.ts`), which Tobias wants told apart at a glance: the soft one that rises is for a stronger hit that waits, and Protected is a shell, a thin coat with a clear edge close to the body where nothing rises. A light tinge on the clothes goes with it, because an outline alone looks stuck on. Don't build an edge like this from copies of the body that are pushed out a little more each time: the steps between them look like pixels. The ink line turns into light too, because beside a bright edge it breaks into dots. A rim worked out from which way the cloth faces breaks up in the same way as they turn. Something new of this kind goes there and not around the person.
+
+**What an element leaves on an enemy** (`pack/worn.ts`) must be clear at full stacks and still leave the enemy itself visible: its colors, its shape and its face. Fire once covered whole enemies in lava, and a large one was then only a lump. So the larger somebody is (`big`), the smaller the share of them that it covers. Look at a small one, a large one, the mushroom stack and a boss beside each other.
 
 ## Before you call it done
 
@@ -60,3 +78,7 @@ The most common mistake, and people have said so many times: a crescent, a ball 
 3. Look at it by day, at night, and as small as on a phone.
 4. Compare it with the pictures of the art style: does it look as if the same person drew it?
 5. People who ask their device for less movement get the light without the movement of the body.
+
+## What others do
+
+What other people do shows at `others.strength` of what you do: 0.3 while you are in a fight, so that a fight of four stays readable, and 0.85 outside, so that people can show each other what they can do (`settle`, by `fight.inCombat`). Name no function in a shader like one that GLSL has: a shader that doesn't compile draws nothing, and only the browser's console says so. All of it is in `client/others.ts`: say whose doing something is with `actor(who)` in every loop over people, and `actor(null)` after it. `share()`, `small()` and `fewer()` say how much of it to draw, `fades(paint)` makes a new paint fainter, and `carry` and `hush` keep it for things that are drawn later. News are sorted by `ownerOf` before your `news` runs. Enemies, their warnings and help for you belong to nobody, and always show in full. The slider is under “Busy fights” in `/?test=busy-fight`, and beside the camps. `&others=1` in the address shows it as before. A small heart shows over a friend with less than about a third of their health (`hurtSign`). An enemy or boss moves only under your own blows (`moves(by)`): what others do to it lights it up faintly, and no jolt, lean or squeeze shows. Where it really is stays the same for everybody, so a push by somebody else is there too, and only sets off softly. A stun and an attack that was broken off show for everyone. What is on an enemy, such as fire, ice or the light of its element, shows in full for three seconds after your own last hit, also when others burn it too, and otherwise as faintly as the rest (`onEnemy`). `&jolts=all` shows the jolts of everyone. Three more ways to keep a fight clear are on trial there and off in the game: a ring at your own feet and see-through honey (`client/legible.ts`), and room between enemies (`rules/features/elbow-room.ts`). In the address: `&ring=on`, `&honey=calm`, `&apart=1`.

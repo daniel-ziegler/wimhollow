@@ -8,7 +8,7 @@ import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { SlotBuild } from './build';
-import { alongLine, cutShort, enemiesNear, isDown, special, STRUCK, SWUNG, WEAPONS, weaponOf, zap, type Foe } from './combat';
+import { alongLine, cutShort, enemiesNear, isDown, special, STRUCK, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -74,7 +74,7 @@ const blast: Ability = {
       tellTier(adventure, { t: 'bolt', by: player.id, x: round(player.x), z: round(player.z), path: path.map(p => [round(p.x), round(p.z), 'kind' in p ? p.id : 0] as const), hits: !!first, power: round(charge) });
       met.forEach((who, i) => {
         const from = met[i - 1] ?? player, way = Math.atan2(who.x - from.x, who.z - from.z), each = round(damage * (i ? STORM.part : 1));
-        zap(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
+        wield(adventure, player, who, way, { damage: each, stagger, push: charge * 3, ...(!charge && { still: true }) });
         for (const heard of STRUCK) heard(adventure, { player, who, damage: each, dir: way, move: i ? 0 : LAST });
       });
       // The longer it was charged, the more Charges it leaves. The one of the hit itself comes last, at the end of this step.

@@ -107,12 +107,12 @@ export const TOAD = {
 export const SPLIT = { on: 1, anew: 0.25, warns: 0.6 };
 /** The circles of its fireballs begin at people's feet, and then follow them at this share of the speed of walking. So whoever dashes away before one stops is ahead of it. */
 export const CIRCLE = { follows: 0.9 };
-/** Its harder fight, for worlds of several people (bosses/worlds.ts), on trial in the lab (?test=wartlock-crowd) and off in the game. from: for so many people there at once. Tobias wants it to go by the world alone, so that is 1.
- * pause: how long it rests between attacks, compared with before. stuns: how much bigger its stun bar is. shields: and how much bigger still, because every swing that a shield stops fills it. harm: how much more its blows hurt. deadly: how much more on top of that for the large ones that everyone sees coming, its claw smash, the fire for everyone, the great fire and the rush. every: after so many other attacks comes one of these three. */
-export const CROWD: { on: boolean; from: number; pause: number; stuns: number; harm: number; deadly: number; shields: number; every: number; /** Set by a button of the lab: it does this one next, as soon as it is done with what it does. */ next: 'lob' | 'great' | 'hunt' | 'chase' | null } = { next: null, on: false, from: 1, pause: 0.6, stuns: 1.6, harm: 1.15, deadly: 1.4, shields: 2.2, every: 2 };
+/** Its harder fight, for worlds of several people (bosses/worlds.ts, which turns it on). from: for so many people there at once. Tobias wants it to go by the world alone, so that is 1.
+ * pause: how long it rests between attacks, compared with before. stuns: how much bigger its stun bar is. shields: and how much bigger still while it chases people, because a tank then stands beside it and strikes all the time. harm: how much more its blows hurt. deadly: how much more on top of that for the large ones that everyone sees coming, its claw smash, the fire for everyone, the great fire and the rush. every: after so many other attacks comes one of these three. */
+export const CROWD: { on: boolean; from: number; pause: number; stuns: number; /** How much of its usual health it has, 0.9 for 10% less. */ health: number; harm: number; deadly: number; shields: number; every: number; /** Set by a button of the lab: it does this one next, as soon as it is done with what it does. */ next: 'lob' | 'great' | 'hunt' | 'chase' | null } = { next: null, on: false, from: 1, pause: 0.6, stuns: 1.6, health: 0.9, harm: 1.035, deadly: 1.4, shields: 1.4, every: 2 };
 /** Fire for everyone: a circle follows each person, and stops when it `throws`. A fireball comes down in each after `falls`, and the ground burns for `burns`. So people have to stay apart, or they stand in each other's. It throws `times`, and `more` below half its health, with `again` between a landing and the next circles. Below half its health its staff also does it once by itself while the claw goes on, `alone` seconds after the last one. */
 export const LOB = { throws: 1.1, falls: 0.65, again: 0.3, times: 2, more: 1, ends: 0.6, radius: 2.2, damage: 22, burns: 2.5, alone: 6 };
-/** The great fire: it stands still, and a ball grows over it until it bursts at `lands`. It goes out early once people have dealt this share of its full health meanwhile (`needs`), and then the Wartlock is stunned. Whoever is within `radius` when it bursts is hurt, so running out of it or a dash at the right moment also saves people. Small fire falls every `spits` seconds meanwhile. It comes `first` seconds after the fight begins, and not again for `waits`. */
+/** The great fire: it stands still, and its staff glows more and more until all of it bursts at `lands`. It goes out early once people have dealt this share of its full health meanwhile (`needs`), and then the Wartlock is stunned. Whoever is within `radius` when it bursts is hurt, so running out of it or a dash at the right moment also saves people. Small fire falls every `spits` seconds meanwhile. It comes `first` seconds after the fight begins, and not again for `waits`. */
 export const GREAT = { starts: 0.6, lands: 6.5, ends: 1.1, radius: 7.5, damage: 55, needs: 0.08, spits: 0.7, first: 14, waits: 26 };
 /** It rushes at whoever healed the most, or else whoever is furthest away. Its lane follows them until `locks` before it runs. It runs straight, and the first person in its way takes the blow, so friends can step in with a shield. */
 export const HUNT = { aims: 1, locks: 0.35, speed: 13, long: 10, wide: 1.4, damage: 28 };
@@ -133,6 +133,8 @@ export type ToadNews =
   | { t: 'drop'; x: number; z: number; /** For a bigger one, how far it reaches and for how long the ground burns. */ r?: number; burns?: number }
   /** People put out the great fire. */
   | { t: 'quenched'; x: number; z: number }
+  /** It was stunned, so the fire that was still falling never lands. */
+  | { t: 'calm' }
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
   /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
@@ -193,8 +195,8 @@ function arena(adventure: Adventure, near: { x: number; z: number }) {
 
 /** How many players are near a point, also those who are knocked out. */
 const crowdAt = (adventure: Adventure, at: { x: number; z: number }, within: number = TOAD.sees) => countAt(adventure.players.values(), at, within);
-const healthOf = (alone: number, crowd: number) => healthFor(alone, crowd, TOAD.group.more);
-const fullHealth = (b: Boss) => healthOf(b.alone, b.crowd), staggerFor = (b: Boss, crowd: number) => TOAD.stagger * crowd * (CROWD.on && b.gear && crowd >= CROWD.from ? CROWD.stuns * (CHASE.on ? CROWD.shields : 1) : 1), fullStagger = (b: Boss) => staggerFor(b, b.crowd);
+const healthOf = (alone: number, crowd: number, gear: boolean) => Math.round(healthFor(alone, crowd, TOAD.group.more) * (CROWD.on && gear && crowd >= CROWD.from ? CROWD.health : 1));
+const fullHealth = (b: Boss) => healthOf(b.alone, b.crowd, b.gear), staggerFor = (b: Boss, crowd: number) => TOAD.stagger * crowd * (CROWD.on && b.gear && crowd >= CROWD.from ? CROWD.stuns * (CHASE.on ? CROWD.shields : 1) : 1), fullStagger = (b: Boss) => staggerFor(b, b.crowd);
 /** Whether this fight is a full one for a group. */
 const deadly = (b: Boss | null) => (b && chasesIn(b) ? CROWD.deadly : 1);
 const isGroup = (b: Boss) => CROWD.on && b.gear && b.crowd >= CROWD.from;
@@ -205,7 +207,7 @@ function fit(adventure: Adventure, b: Boss) {
   const { crowd, fewer } = crowdNow(b, crowdAt(adventure, b), Math.max(1, crowdAt(adventure, b, TOAD.chase.loses)), TOAD.group.gone);
   b.fewer = fewer;
   if (crowd === b.crowd) return;
-  b.health = round(b.health * healthOf(b.alone, crowd) / fullHealth(b)); b.stagger = round(b.stagger * staggerFor(b, crowd) / fullStagger(b));
+  b.health = round(b.health * healthOf(b.alone, crowd, b.gear) / fullHealth(b)); b.stagger = round(b.stagger * staggerFor(b, crowd) / fullStagger(b));
   b.crowd = crowd;
 }
 
@@ -218,7 +220,7 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
   const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
-  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, gear: adventure.gear, crowd, fewer: 0, health: healthOf(alone, crowd), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
+  fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, gear: adventure.gear, crowd, fewer: 0, health: healthOf(alone, crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
   fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
@@ -274,6 +276,7 @@ const fireAt = (b: Boss, target: { x: number; z: number }) => Math.min(TOAD.fire
 /** How far in front of it a fireball begins. */
 const START = 1.3;
 
+const isDizzy = (b: Boss) => b.act === 'dizzy';
 const isCasting = (act: ToadAct) => act === 'fire' || act === 'rain' || act === 'lob' || act === 'great';
 /** Its stun bar is full: it falls over, or once its fire is out. */
 const reel = (b: Boss) => { if (b.stagger >= fullStagger(b) && !isCasting(b.act)) begin(b, 'dizzy'); };
@@ -449,7 +452,7 @@ function rest(adventure: Adventure, b: Boss) {
   b.stagger = Math.max(0, b.stagger - fullStagger(b) / steps(heals));
   b.health = Math.min(fullHealth(b), round(b.health + fullHealth(b) / steps(heals)));
   // Rested, it is ready for whoever comes next.
-  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = b.alone; b.stagger = 0; b.hitBy.clear(); leavers.delete(b); }
+  if (b.health === fullHealth(b) && (b.crowd > 1 || b.hitBy.size)) { b.crowd = 1; b.fewer = 0; b.health = fullHealth(b); b.stagger = 0; b.hitBy.clear(); leavers.delete(b); }
 }
 
 function act(adventure: Adventure, fight: Fight, b: Boss) {
@@ -490,6 +493,8 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   }
   /** The attack is over, and it pauses. `spent` is how many seconds the attack took. */
   const done = (spent = seconds(b.step - b.began)) => {
+    // A shield that stopped this very blow has stunned it.
+    if (b.act === 'dizzy' && seconds(b.age) < toadLies()) return;
     if (chasesIn(b) && spent > 0) { b.rest = 0; b.chasing = chaseAfter(spent, SWINGS.wartlock); begin(b, 'chase'); reel(b); return; }
     b.rest = pauseAfter(spent, TOAD.rest, b.health * 2 < fullHealth(b), paceOf(adventure), () => adventure.random());
     if (isGroup(b)) b.rest = Math.round(b.rest * CROWD.pause);
@@ -637,7 +642,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
       tell(adventure, { t: 'land', act: ACTS.indexOf(b.act), x: round(b.aim.x), z: round(b.aim.z) });
       const under = people.filter(p => far(p, b.aim) < TOAD.smash.radius + EDGE);
       for (const p of under) hurt(adventure, p, move.damage * deadly(b), b, 1.4);
-      fight.shocks.push({ ...b.aim, radius: TOAD.smash.radius, spares: new Set(under.filter(p => !p.dodge).map(p => p.id)) });
+      if (!isDizzy(b)) fight.shocks.push({ ...b.aim, radius: TOAD.smash.radius, spares: new Set(under.filter(p => !p.dodge).map(p => p.id)) });
     }
   }
   // Once more, and it has seen where they went meanwhile.
@@ -798,6 +803,7 @@ export const toad: Feature = {
   },
   step(adventure) {
     const fight = fightOf(adventure), b = fight.boss;
+    if (b?.act === 'dizzy' && fight.drops.length) { fight.drops = []; tell(adventure, { t: 'calm' }); }
     if (fight.burns.length) burn(adventure, fight);
     if (fight.balls.length) fly(adventure, fight);
     if (fight.drops.length) fall(adventure, fight);

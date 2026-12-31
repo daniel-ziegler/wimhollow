@@ -21,7 +21,7 @@ import { isIsle, type IsleId } from '../../../rules/isles-land';
 import { deck } from './decks';
 import { ISLE_SHAPES, hoard } from './isle-shapes';
 
-const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
+const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const tube = (points: readonly THREE.Vector3[], thick: number, rows = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...points]), rows, thick, 7);
@@ -158,7 +158,7 @@ function warning(look: BorderLook): Shape[] {
   return [stone, ...tufts].map(s => put(s, [0, 0, 0], [0, STONE_TURN, 0]));
 }
 
-const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
+const DRAWN: { readonly [L in LandmarkLook]: (worn?: number) => { solid: Shape[]; glow?: Shape[] } } = {
   ...ISLE_SHAPES,
   tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
   thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
@@ -230,9 +230,9 @@ function live(game: Game): Scene {
 
 export const regions = {
   shapes: {
-    landmark: { look: ({ look, deck: at }) => (look === 'boards' && isIsle(at) ? `boards:${at}` : Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { if (look.startsWith('boards:')) return { solid: join(deck(look.slice(7) as IsleId)) }; const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { look: ({ look, deck: at, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) return { solid: join(deck(look.slice(7) as IsleId)) }; const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
-    camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
+    camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; return chestShape(look, true); } },
   },
   live,
 } satisfies FeatureView;

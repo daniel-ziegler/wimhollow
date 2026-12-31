@@ -90,6 +90,7 @@ export function keepIn(rows: Rows, fresh: LandName) {
     addObject: object => rows.set('object', object.id, object),
     deleteObject: id => rows.delete('object', id),
     player: key => rows.get<SavedPlayer>('player', key) ?? null,
+    playerKeys: () => rows.all('player').map(([key]) => key),
     playerCount: () => rows.all('player').length,
     putPlayer: (key, { name, look, x, z, facing }) => rows.set('player', key, { name, look: rows.get<SavedPlayer>('player', key)?.look ?? look, x, z, facing }),
   };

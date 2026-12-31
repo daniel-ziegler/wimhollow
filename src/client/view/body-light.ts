@@ -2,6 +2,8 @@
 // Those two say here how much of it there is, and people.ts draws it over the person with `inkBody` (ink.ts). docs/guide/effects.md says why it looks like this.
 import * as THREE from 'three';
 import type { Energy } from '../../rules/spirit';
+import type { Glow } from './aura';
+import { shareOf } from '../others';
 
 /** power, front, draw, flow, guard and covers are explained at `inkBody`. at: where the pendant hangs, in the world, which people.ts works out in each picture. */
 export interface BodyLight { kind: Energy; power: number; front: number; draw: number; flow: number; guard: number; covers: number; readonly at: THREE.Vector3; seen: boolean }
@@ -24,7 +26,16 @@ export function lit(paint: THREE.ShaderMaterial, who: number, up: THREE.Object3D
   if (own.power < 0.01 && own.guard < 0.01) return false;
   const u = paint.uniforms, tones = (name: string, colors: readonly string[]) => (u[name]!.value as THREE.Color[]).forEach((c, i) => c.set(colors[i]!));
   tones('uPowers', POWERS[own.kind]); tones('uGuards', GUARD_TONES); (u.uFrom!.value as THREE.Vector3).copy(own.at); (u.uFace!.value as THREE.Vector3).set(...FACE).applyMatrix4(up.matrixWorld);
-  u.uFoot!.value = foot; u.uPower!.value = own.power; u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow; u.uGuard!.value = own.guard; u.uCovers!.value = own.covers;
+  u.uFoot!.value = foot; u.uPower!.value = own.power * shareOf(who); u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow; u.uGuard!.value = own.guard * shareOf(who); u.uCovers!.value = own.covers;
   return true;
 }
+/** What shows around their body (aura.ts): the shell of a protection, or else the soft light of a stronger hit that waits for them. */
+export function glowOf(who: number): Glow | null {
+  const own = all.get(who); if (!own) return null;
+  if (own.guard > 0.01) return { colors: GUARD_TONES, shown: own.guard * shareOf(who), covers: own.covers, shell: 1 };
+  if (own.kind === 'blue' && own.power > 0.01) return { colors: POWERS.blue, shown: READY * Math.min(1, own.power / 0.3) * (1 - own.draw) * shareOf(who), covers: 9, shell: 0 };
+  return null;
+}
+/** How strong the soft light is. */
+const READY = 0.8;
 export const forgetLight = (who: number) => { all.delete(who); };

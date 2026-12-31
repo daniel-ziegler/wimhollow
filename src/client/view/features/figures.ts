@@ -1,9 +1,11 @@
 // How each kind of enemy looks. A kind draws itself in a file of its own, by its state, and has a line here.
+import { grownIn } from '../../../rules/features/kinds/drizzlepot-rage';
 import { APART, query } from '../../address';
 import type * as THREE from 'three';
 import { BODIES } from '../../makings/matter';
 import { kindOf, LAB_ONLY, type ImpKind } from '../../../rules/features/kinds';
 import { REMADE } from '../../../rules/features/kinds/remade';
+import type { TierId } from '../../../rules/features/kinds/ranks';
 import { windOf } from '../../../rules/features/imps';
 import { clamp } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
@@ -43,6 +45,8 @@ export interface Figure {
   readonly steps?: readonly Walker[];
   /** Its faces, which stay clear when something else covers the body. */
   readonly bare?: readonly THREE.Object3D[];
+  /** Told which step of the ladder it is on, for a figure that has tones of its own for each. */
+  coated?(tier: TierId): void;
   /** Where the looks of a step grow, once for each body. */
   readonly spots: readonly Spots[];
   /** Where arrows and knives stick. */
@@ -63,7 +67,7 @@ export const FIGURES: Readonly<Record<ImpKind, { make(): Figure; wide: number; t
   imp: { make: () => new ImpFigure(), wide: 0.42, tall: 1.3, lane: imp => closerStrip(imp) ?? (REMADE.on ? slashStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.imp.colors },
   netter: { make: () => new ImpFigure(true), wide: 0.42, tall: 1.3, lane: false, fluff: BODIES.netter.colors },
   mender: { make: () => (REMADE.on ? new MenderFigure() : new ImpFigure(false, true)), wide: 0.42, tall: 1.3, tallNow: () => (REMADE.on ? 2.05 : 1.3), lane: false, fluff: BODIES.mender.colors },
-  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, lane: false, fluff: BODIES.drizzlepot.colors },
+  drizzlepot: { make: () => new DrizzlepotFigure(), wide: 0.45, tall: 1.5, tallNow: imp => 1.5 * grownIn(imp.form), lane: false, fluff: BODIES.drizzlepot.colors },
   cub: { make: () => new CubFigure(REMADE.on), wide: 0.44, tall: 1.3, lane: imp => (REMADE.on ? pawStrip(imp) : imp.state === 'wind' || imp.state === 'pounce' ? jumpStrip(imp) : null), fluff: BODIES.cub.colors },
   thistlurk: { make: () => new ThistlurkFigure(), wide: 0.44, tall: 1.3, lane: imp => (closing(imp) ? closerStrip(imp) : whirlStrip(imp)), fluff: BODIES.thistlurk.colors },
   huffball: { make: () => new HuffballFigure(), wide: 0.5, tall: 1.3, tallNow: tallOfHuff, lane: huffStrip, fluff: BODIES.huffball.colors },

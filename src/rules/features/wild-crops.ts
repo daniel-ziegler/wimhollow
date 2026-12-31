@@ -7,6 +7,8 @@ import type { ItemId } from '../items';
 import type { Land } from '../land';
 import { fromMountain } from '../mountain';
 import { HOMES } from '../planters';
+import { FARM_ONLY, hasPlenty, PICKED } from '../plenty';
+import { FIND_TEACHES } from '../professions';
 import type { Thing } from '../things';
 import { far } from '../numbers';
 import type { Player } from '../world';
@@ -14,6 +16,7 @@ import { isIntro } from './guide-steps';
 import { justFound } from './bag';
 import { tellReap } from './farming';
 import { findPage } from './cooking';
+import { found, haulOf } from './found';
 import { anyoneCooks } from './cook-stage';
 import { farmStep } from './farm-steps';
 import type { Feature } from './feature';
@@ -21,10 +24,8 @@ import { behindGrand, closedWithGear, hides } from './gathering';
 import { AMOUNTS, placeOf, share } from './area-mix';
 import { isOut, upThere } from './gathering-wide';
 import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
-import { FIND_TEACHES } from '../professions';
-import { atLeast, bring, found, haulOf, hiddenIn } from './found';
-import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
+import { forgetDue, picked } from './sprouts';
 
 /** How often a page of a recipe lies beside a wild plant, until all pages of that place are found. */
 const PAGE = 0.08;
@@ -47,7 +48,7 @@ const PATCH = { path: 8, most: 3, near: 1.3, far: 2.1 } as const;
 /** And how many patches of the first crops are this close to the start. */
 const CLOSE = { near: { wild_dewberry: 8, wild_starberry: 4, wild_unicorn_carrot: 2 } as { readonly [K in WildKind]?: number }, from: 22, to: 85, apart: 20 } as const;
 /** Raise it after a change to where they grow: worlds that people play in then get them anew, also those that were picked for good. Saved as a note. */
-const PATCHES = 2, PATCHES_NOTE = 'farming:wild:patches';
+const PATCHES = 4, PATCHES_NOTE = 'farming:wild:patches';
 /** A plant with one or two more of its kind around it, unevenly. */
 function patch(middle: Spot, salt: number, clear: (s: Spot) => boolean): Spot[] {
   const all = [middle], many = PATCH.most - (chance(middle.x, middle.z, salt + 7) < 0.4 ? 1 : 0), turn = chance(middle.x, middle.z, salt + 8) * Math.PI * 2;
@@ -94,8 +95,11 @@ const SPOTS: Record<WildKind, (adventure: Adventure) => Slowly<Spot[]>> = {
 };
 /** Not where something else stands already, and a few steps from every other crop, so that no part of the land turns into a field. */
 const apart = (a: Adventure) => { const things = [...a.things.values()].map(t => ({ x: t.x, z: t.z, room: wildCrop(t) ? 6 : 1.2 })); return (s: Spot) => !things.some(t => Math.abs(t.x - s.x) < t.room && Math.abs(t.z - s.z) < t.room && Math.hypot(t.x - s.x, t.z - s.z) < t.room); };
+/** Whether none of this kind belongs anywhere on a wide land, so that nobody has to look over all of it for them. */
+const nowhere = ({ land }: Adventure, kind: keyof typeof AMOUNTS) => land.map.places !== undefined && !Object.keys(AMOUNTS[kind]).length;
 /** On open ground in the Mushroom Hollow. */
 function* hollow(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, most = MOST): Slowly<Spot[]> {
+  if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild } = land.map, free = open(land, closedWithGear(a), hides), covered = vineCovers(land);
   if (!wild?.hollow) return [];
   const spots = yield* scattered(land, salt, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && (!land.map.places || wild.path(s.x, s.z) < PATCH.path) && wild.shore(s.x, s.z) > 1);
@@ -103,6 +107,7 @@ function* hollow(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, most = 
 }
 /** On open grass in the forest, this far from a path. */
 function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: number, to: number, most = MOST): Slowly<Spot[]> {
+  if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild, spawn } = land.map, free = open(land, closedWithGear(a), (tree, x, z) => hides({ ...tree, size: tree.size * 1.35 }, x, z));
   if (!wild) return [];
   const fits = (s: Spot) => { const path = wild.path(s.x, s.z); return path > (land.map.places ? Math.min(from, 1.8) : from) && path < (land.map.places ? PATCH.path : to) && (land.map.places ? isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) < NEAR) && inHollow(land, s) === 0 && wild.shore(s.x, s.z) > 1.2; };
@@ -117,16 +122,15 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
   const crop = wildCrop(plant)!, { fruit, seed } = CROPS[crop], note = foundNote(adventure, player, crop), first = !adventure.recall(note);
   const sickle = bestSickle(adventure.bag(player)), { seed: extra, more } = sickle ? SICKLES[sickle] : { seed: 0, more: 0 };
   if (sickle) tellReap(adventure, player, sickle, plant, [plant], swung);
+  if (!extras.get(adventure)?.has(plant.id)) picked(adventure, plant);
   adventure.remove(plant);
   if (plant.kind === LAST) adventure.remember(LAST_NOTE, [[plant.x, plant.z], ...lastPicked(adventure)].slice(0, SPARE.many));
-  // The sickle and spices add whole pieces, whatever the level.
-  const usual = haulOf(adventure, player, underMoon(adventure, player, { [fruit]: WILD.fruit }), timesOf(adventure, player, 'plant', plant.id)), extras = more + Number(givesMore(adventure, player)), seeds = atLeast(adventure, player, seed, 1)[seed]! + Number(adventure.random() < extra);
-  adventure.give(player, { [fruit]: (usual[fruit] ?? 0) + extras, [seed]: seeds });
-  const hides = hiddenIn(adventure, player);
-  if (hides) bring(adventure, player, hides);
+  // On land with areas some give only their seed, and what a sickle adds is for the harvest at home.
+  const plenty = hasPlenty(adventure.land.map), bare = plenty && FARM_ONLY.includes(crop);
+  const fruits = bare ? {} : underMoon(adventure, player, haulOf(adventure, player, { [fruit]: (plenty ? PICKED.crop : WILD.fruit + more) + Number(givesMore(adventure, player)) }, 'plant', crop));
+  adventure.give(player, { ...fruits, [seed]: 1 + Number(adventure.random() < extra) });
   found(adventure, player, crop, FIND_TEACHES.plant);
-  hunted(adventure, player, 'plant', plant.id);
-  justFound(adventure, player, fruit);
+  justFound(adventure, player, bare ? seed : fruit);
   gainXp(adventure, player, XP.gather, 'gather');
   if (adventure.random() < PAGE && (!HOMES.mountain.loves.includes(crop) || !findPage(adventure, 'mountain', player))) findPage(adventure, inHollow(adventure.land, plant) === 1 ? 'hollow' : 'forest', player);
   if (!first) return;
@@ -136,6 +140,7 @@ export function pick(adventure: Adventure, player: Player, plant: Thing, swung =
 
 /** Worlds where some are still missing, and the kind whose places are being looked for. That goes over the whole land, which would stop the world for up to a second, so it goes on by a few rows in each step. */
 const missing = new WeakMap<Adventure, { kinds: WildKind[]; now: { kind: WildKind; work: Slowly<Spot[]> } | null }>(), ROWS = 6;
+const isWild = (what: string) => (WILD_KINDS as readonly string[]).includes(what);
 export const noteOf = (kind: WildKind) => `farming:wild:${kind.slice('wild_'.length)}`;
 function put(adventure: Adventure, kind: WildKind, spots: readonly Spot[]) {
   if (!spots.length) return;
@@ -178,6 +183,8 @@ export function sporeFrom(adventure: Adventure, player: Player, item: ItemId) {
 const LAST = 'wild_dewberry', LAST_NOTE = 'farming:wild:last', SPARE = { many: 3, rests: 2 * 60_000 } as const;
 const lastPicked = (adventure: Adventure) => (adventure.recall(LAST_NOTE) as [x: number, z: number][] | undefined) ?? [];
 const spared = new WeakMap<Adventure, number>();
+/** Those that came back this way. No other sprouts for them, or there would be more and more. */
+const extras = new WeakMap<Adventure, Set<number>>();
 function needsOne(adventure: Adventure, player: Player): boolean {
   const step = farmStep(adventure, player), bag = adventure.bag(player);
   return step === 'cook' ? (bag.dewberry ?? 0) < 3 : (step === 'pick' || step === 'plant') && !PLANTER_SEEDS.some(seed => bag[seed]);
@@ -191,7 +198,8 @@ function spareOne(adventure: Adventure) {
   for (let i = 0; i < 200; i++) for (const [midX, midZ] of spots) {
     const r = Math.sqrt(i) * 0.6, x = Math.round((midX + Math.sin(i * 2.4) * r) * 100) / 100, z = Math.round((midZ + Math.cos(i * 2.4) * r) * 100) / 100;
     if (!adventure.land.isFree(x, z, ROOM) || things.some(t => far(t, { x, z }) < PATCH.near)) continue;
-    adventure.clearGround(x, z); adventure.add(LAST, x, z);
+    adventure.clearGround(x, z);
+    extras.set(adventure, (extras.get(adventure) ?? new Set()).add(adventure.add(LAST, x, z).id));
     return;
   }
 }
@@ -212,6 +220,7 @@ export const wildCrops: Feature = {
       const lived = WILD_KINDS.some(kind => adventure.recall(noteOf(kind)));
       adventure.remember(PATCHES_NOTE, PATCHES);
       if (lived) {
+        forgetDue(adventure, isWild);
         for (const thing of [...adventure.things.values()]) if (wildCrop(thing)) adventure.remove(thing);
         for (const kind of WILD_KINDS) adventure.remember(noteOf(kind), false);
         missing.set(adventure, { kinds: [...WILD_KINDS], now: null });

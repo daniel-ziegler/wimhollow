@@ -11,7 +11,7 @@ import type { Feature } from './feature';
 import { hidden } from './gathering';
 
 /** Raise it after a change here or to where an area lies: worlds that people play in then get their stones anew. Saved as a note. */
-const ROUND = 1, NOTE = 'borders:round';
+const ROUND = 3, NOTE = 'borders:round';
 /** In tiles: how finely the edge is looked for, how far apart stones stand, how close to a path a pair stands, and how much further the next pair is. */
 const EDGE = { fine: 3, apart: 24, path: 1.2, pairs: 16 } as const;
 /** Under a bridge's stones nobody sees one, but it would still stop everyone who crosses. */
@@ -39,6 +39,13 @@ function plan(adventure: Adventure): (Spot & { look: LandmarkLook })[] {
     if (!one) continue;
     const across = near.find(o => (o.x - at.x) * (one.x - at.x) + (o.z - at.z) * (one.z - at.z) < -2.5);
     gates.push(at); stones.push({ ...one, look: 'watcher' }); if (across) stones.push({ ...across, look: 'leaner' });
+  }
+  // And at the far end of a bridge that no path leads to.
+  for (const { x, z, cos: c, sin: s, long } of wild!.decks ?? []) for (const side of [1, -1]) {
+    const end = (out: number, aside = 0): Spot => ({ x: Math.round((x + side * (long + out) * c + aside * s) * 100) / 100, z: Math.round((z - side * (long + out) * s + aside * c) * 100) / 100 }), at = end(2);
+    if (long <= 0 || hardness(hardGround(land, at.x, at.z)) <= hardness(hardGround(land, 2 * x - at.x, 2 * z - at.z)) || path(at.x, at.z) < 6) continue;
+    const [one, across] = [-1, 1].map(way => [2.2, 2.8, 3.4].flatMap(aside => [2, 2.8, 1.2, 3.6].map(out => end(out, way * aside))).find(fits));
+    if (one) stones.push({ ...one, look: 'watcher' }); if (across) stones.push({ ...across, look: 'leaner' });
   }
   // The rest at uneven distances, a little off the line.
   for (const at of edge) {

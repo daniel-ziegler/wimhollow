@@ -32,14 +32,17 @@ export type ClientMessage =
   /** They are going to the main menu. The answer is `safe`, once all of theirs is saved. */
   | { t: 'leave' };
 
-export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number }
+export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number; story?: number }
+
+/** story: how many floors up they are, if they are. */
+export type Moved = [id: number, x: number, z: number, facing: number, story?: number];
 
 export type ServerMessage =
   | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[]; wild?: Changes & { land: LandName }; adventure?: { things: Thing[]; bag: Items; recipes: RecipeId[] } }
   | { t: 'joined'; player: PlayerInfo }
   | { t: 'left'; id: number }
   /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
-  | { t: 'tick'; tick: number; moved: [id: number, x: number, z: number, facing: number][]; ack?: number }
+  | { t: 'tick'; tick: number; moved: Moved[]; ack?: number }
   | { t: 'placed'; object: PlacedObject }
   | { t: 'removed'; id: number }
   | { t: 'felled'; id: number }
@@ -96,10 +99,11 @@ export function parseClientMessage(text: unknown): ClientMessage | null {
       const moves: Move[] = [];
       for (const pair of m.moves) {
         if (typeof pair !== 'object' || pair === null || !unit(pair.dx) || !unit(pair.dz)) return null;
-        const { dx, dz, dash, pull } = pair;
+        const { dx, dz, dash, run, pull } = pair;
         if (dash !== undefined && !(whole(dash) && dash >= 1 && dash <= DASH.steps.length)) return null;
+        if (run !== undefined && (dash !== undefined || (run !== 1 && run !== 2))) return null;
         if (pull !== undefined && !(Array.isArray(pull) && pull.length === 2 && pull.every(n => typeof n === 'number' && Number.isFinite(n)) && Math.hypot(pull[0], pull[1]) <= PULL.step)) return null;
-        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
+        moves.push({ dx, dz, ...(dash !== undefined && { dash }), ...(run !== undefined && { run: run as 1 | 2 }), ...(pull !== undefined && { pull: [pull[0], pull[1]] as const }) });
       }
       return { t: 'walk', seq: m.seq, moves, ...(m.face !== undefined && { face: m.face }) };
     }

@@ -9,7 +9,7 @@ import { rankWays } from '../../view/features/rank-ways';
 import { clamp } from '../../../rules/numbers';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { elementsOf } from '../../elements';
-import { fightOf } from '../../fight';
+import { fightOf, type SeenImp } from '../../fight';
 import { tuned } from '../../tune';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
@@ -25,8 +25,10 @@ export const SHOWN = { on: true };
 const TILE = { least: 53, most: 84 };
 /** So much higher, in tiles, over the stars of a tier and over a "!". And how quickly they move there, in milliseconds. */
 const ROOM = { stars: 0.24, warns: 0.42, takes: 45 };
+/** How much room is taken above the health bar of this enemy, below the symbols. */
+export const roomOver = (imp: SeenImp) => (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kindOf(imp).power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0);
 /** Over the head of a boss, in tiles. Its health is at the top of the screen. */
-const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9 } as const;
+const BOSS = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9, knightshift: 2.5, snufferer: 5.6 } as const;
 /** They fade in the last moments of their stacks, in milliseconds. */
 const FADES = 500;
 /** Over the frame of the bar, in tiles. The view looks down at this angle, so a tile that stands up is shorter on the screen than one that lies across it. */
@@ -73,8 +75,7 @@ export class StackMarks {
   private over(id: number): { x: number; y: number; z: number; room: number; frame: number } | null {
     if (!id) { const { boss } = this.fight; return boss && { x: boss.x, y: BOSS[boss.name], z: boss.z, room: 0, frame: 0.065 }; }
     const imp = this.fight.imps.get(id); if (!imp || imp.hp <= 0 || imp.state === 'dead') return null;
-    const kind = kindOf(imp);
-    return { x: imp.x, y: barHeight(imp), z: imp.z, room: (rankWays.tier === 'body' || tierOf(imp.rank) === 'grunt' ? 0 : ROOM.stars + overStars(imp.kind, imp.rank, kind.power?.size ?? 1)) + (imp.warns ? ROOM.warns : 0), frame: rankWays.tier === 'body' ? frameOver(imp.rank) * largerOf(imp) : frameOver(0) };
+    return { x: imp.x, y: barHeight(imp), z: imp.z, room: roomOver(imp), frame: rankWays.tier === 'body' ? frameOver(imp.rank) * largerOf(imp) : frameOver(0) };
   }
   private row(id: number, { x, y, z, room }: { x: number; y: number; z: number; room: number }): Row {
     const pin = document.createElement('div'), row: Row = { pin, at: { x, y, z, free: true }, room, marks: new Map() };

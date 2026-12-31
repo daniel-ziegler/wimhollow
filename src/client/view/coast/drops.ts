@@ -10,7 +10,7 @@ import type { Look } from '../land';
 import type { Rim } from './line';
 import { boulder, face, KIND, Shapes } from './rock';
 
-const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
+export const DOWN = { x: 0.669, z: 0.743 }, EACH = 0.17, LONG = 110, SOON = 14;
 /** How far a face comes out at most. `stepDown` in divided-land.ts keeps people about this far off, and rock that came out further would cover them. Where it runs up the screen nothing of its height shows, only how far it comes out, so there it is wider. */
 const mostOf = ({ nx, nz }: Rim) => 1.05 - 0.33 * Math.max(0, nx * DOWN.x + nz * DOWN.z);
 /** Half the stairs, as wide as the gap in what stops people. */
@@ -37,29 +37,33 @@ export function endingAtRims(wild: Wild): Wild {
   return { ...wild, hollow: (x, z) => { const much = hollow(x, z); return much > 0 && near.get(key(x, z))?.above ? 0 : much; } };
 }
 
+/** Places close together along a rim, each with the way out from it. */
+export function rimsOf({ rim }: Drop): Rim[] {
+  const fine = along(rim, 4), spots: { x: number; z: number }[] = [];
+  let left = 0;
+  for (let i = 1; i < fine.length; i++) {
+    const [ax, az] = fine[i - 1]!, [bx, bz] = fine[i]!, long = Math.hypot(bx - ax, bz - az);
+    for (; left < long; left += EACH) spots.push({ x: ax + (bx - ax) * left / long, z: az + (bz - az) * left / long });
+    left -= long;
+  }
+  return spots.map(({ x, z }, i) => { const a = spots[Math.max(0, i - 3)]!, b = spots[Math.min(spots.length - 1, i + 3)]!, dx = b.x - a.x, dz = b.z - a.z, long = Math.hypot(dx, dz) || 1; return { s: 300 + i * EACH, x, z, nx: dz / long, nz: -dx / long }; });
+}
+
 export class Drops {
   readonly group = new THREE.Group();
   missing = 0;
   private readonly parts: Part[] = [];
   constructor(drops: readonly Drop[], private readonly coast: Coast | undefined, private readonly paint: THREE.Material) {
     for (const drop of drops) {
-      const rims = this.rimsOf(drop);
-      for (let from = 0; from < rims.length - 3; from += LONG) {
+      const rims = rimsOf(drop);
+      // A bank is painted into the grass, see bank.ts.
+      if (!drop.bank) for (let from = 0; from < rims.length - 3; from += LONG) {
         const some = rims.slice(Math.max(0, from - 1), from + LONG + 2), mid = some[some.length >> 1]!;
         this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop) });
       }
-      if (!drop.own) for (const [n, stairs] of drop.stairs.entries()) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n) });
+      // Where the rim runs on over the sea there is nothing to go down to.
+      if (!drop.own) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
     }
-  }
-  private rimsOf({ rim }: Drop): Rim[] {
-    const fine = along(rim, 4), spots: { x: number; z: number }[] = [];
-    let left = 0;
-    for (let i = 1; i < fine.length; i++) {
-      const [ax, az] = fine[i - 1]!, [bx, bz] = fine[i]!, long = Math.hypot(bx - ax, bz - az);
-      for (; left < long; left += EACH) spots.push({ x: ax + (bx - ax) * left / long, z: az + (bz - az) * left / long });
-      left -= long;
-    }
-    return spots.map(({ x, z }, i) => { const a = spots[Math.max(0, i - 3)]!, b = spots[Math.min(spots.length - 1, i + 3)]!, dx = b.x - a.x, dz = b.z - a.z, long = Math.hypot(dx, dz) || 1; return { s: 300 + i * EACH, x, z, nx: dz / long, nz: -dx / long }; });
   }
   private *build(rims: readonly Rim[], { high, stairs }: Drop): Generator<void> {
     const open = (r: Rim) => (this.coast && this.coast.land(r.x, r.z) < 0.6) || stairs.some(s => Math.abs((r.x - s.x) * s.dz - (r.z - s.z) * s.dx) < WIDE + 0.1 && Math.hypot(r.x - s.x, r.z - s.z) < 4);
@@ -95,7 +99,7 @@ export class Drops {
     const mesh = new THREE.Mesh(into.done(), this.paint); mesh.matrixAutoUpdate = false;
     mesh.matrix.setPosition(DOWN.x * by * SEEN_DOWN, by, DOWN.z * by * SEEN_DOWN); mesh.frustumCulled = by === 0; this.group.add(mesh);
   }
-  private *steps({ x, z, dx, dz }: Stairs, high: number, n: number): Generator<void> {
+  private *steps({ x, z, dx, dz }: Stairs, high: number, n: number, bank = false): Generator<void> {
     const into = new Shapes(() => -9), front = dx * DOWN.x + dz * DOWN.z, long = 1.3 + Math.max(0, -front) * (high * SEEN_DOWN + 1);
     /** A place on the stairs, laid on the ground right where the camera sees it. */
     const at = (out: number, aside: number, low: number, k: number) => { const by = low * SEEN_DOWN; return [x + dx * out - dz * aside + DOWN.x * by, 0.02 + (STEPS - k) * 0.004, z + dz * out + dx * aside + DOWN.z * by]; };
@@ -117,8 +121,8 @@ export class Drops {
       }
     }
     yield;
-    // Rocks hold them at both sides.
-    for (const side of [-1, 1]) for (const [k, out, low] of [[0, 0.1, 0.1], [1, long * 0.6, high * 0.6], [2, long + 0.1, high]] as const) {
+    // Rocks hold them at both sides. On a bank people walk past there, so nothing stands in their way.
+    if (!bank) for (const side of [-1, 1]) for (const [k, out, low] of [[0, 0.1, 0.1], [1, long * 0.6, high * 0.6], [2, long + 0.1, high]] as const) {
       const [a, , c] = at(out, side * (WIDE + 0.35), low, 0) as [number, number, number];
       yield* boulder(a, c, 0.36 + 0.2 * chance(n * 5 + side, k, 956), n * 13 + k + side * 3 + 40, () => 0, into);
     }

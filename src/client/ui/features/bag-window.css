@@ -159,10 +159,3 @@
 #hud #bag .seeds .pocket.none { border-color: #7d5738 !important; background: #96693f; box-shadow: inset 0 calc(15 * var(--p)) 0 #a07146, inset 0 calc(18 * var(--p)) 0 #7d5738; }
 #hud #bag .seeds .pocket > span:not(.no-picture) { letter-spacing: -.025em; }
 #hud #bag .seeds .pocket::after { border-color: #dcb27a; }
-/* The gatherer's bag: the same pouch in green cloth, with pockets as small as those of the seed bag. */
-#hud #bag .gather-bag { background: linear-gradient(#a9c490 2.15rem, var(--ink) 2.15rem, var(--ink) calc(2.15rem + 2px), #6f8f62 calc(2.15rem + 2px)); }
-#hud #bag .gather-bag > h3 > :is(img, .no-picture) { flex: none; width: 1.9rem; height: 1.9rem; }
-#hud #bag .gather-bag > h3 .n { font-size: .95rem; }
-#hud #bag .gather-bag > h3 .full { color: #a3341f; }
-#hud #bag .gathered { --p: calc(var(--pocket) * .84); display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(180 * var(--p)), 1fr)); gap: 6px; }
-#hud #bag .gathered .pocket { height: calc(190 * var(--p)); }

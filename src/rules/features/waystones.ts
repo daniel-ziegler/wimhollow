@@ -3,8 +3,9 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
-import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
-import { isRiding } from './canoe';
+import { nowAt } from '../moved';
+import { hasWaystones, isAmongCanoes, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
+import { isRiding, makeWay } from './canoe';
 import { isDown, keepSafe, mindsIn } from './combat';
 import { inCombat } from './in-combat';
 import type { Feature } from './feature';
@@ -79,7 +80,7 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   const { land } = adventure, big = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && t.kind !== 'bramble' && far(t, { x, z }) < ROOM + 3);
   for (let r = 0; r < ROOM; r += 1) for (let i = 0, n = Math.max(1, Math.round(r * 5)); i < n; i++) {
     const at = { x: x + Math.round(Math.sin(i / n * Math.PI * 2) * r), z: z + Math.round(Math.cos(i / n * Math.PI * 2) * r) };
-    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5)) return at;
+    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5 && !(t.kind === 'canoe' && isAmongCanoes(land.map, at)))) return at;
   }
   return null;
 }
@@ -87,6 +88,13 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   const mine = mineOf(adventure, player), { bought, lit } = mine;
   if (canGo(mine, id) || waystoneOf(id).free || !hasWaystones(adventure.land.map) || !besideTrader(adventure, player) || (waystoneOf(id).mountain && !worldOf(adventure).mountain)) return;
   if (!adventure.take(player, priceOf(id))) return;
+  bought.add(id); lit.add(id);
+  save(adventure, player, id);
+}
+/** Someone gives them one, such as the old spirit its own: from then on they can go there, without paying. */
+export function power(adventure: Adventure, player: Player, id: WaystoneId) {
+  const { bought, lit } = mineOf(adventure, player);
+  if (bought.has(id) || !hasWaystones(adventure.land.map)) return;
   bought.add(id); lit.add(id);
   save(adventure, player, id);
 }
@@ -122,14 +130,15 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, nowAt(adventure.land.map, waystoneOf(stone))) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
-      const at = there.has(id) ? null : roomFor(adventure, waystoneOf(id));
+      const at = there.has(id) ? null : roomFor(adventure, nowAt(adventure.land.map, waystoneOf(id)));
       if (!at) continue;
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
+      if (waystoneOf(id).amongCanoes) makeWay(adventure, at);
     }
     clearViews(adventure, waystoneGround(adventure));
   },

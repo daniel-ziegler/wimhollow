@@ -3,14 +3,14 @@
 import { Attempts, type AttemptKeep } from './attempts';
 import { USE_REACH, USE_SLACK } from './config';
 import { FEATURES, type Feature, type FeatureName } from './features';
-import { settled, slotsOf } from './features/bag';
+import { fitting } from './features/bag';
 import { isEachOwn } from './cave';
 import { isKeyOnOwn, isOnOwn } from './features/guide-steps';
 import { needsPlanter } from './features/farming';
 import { leave } from './features/storage';
 import type { GoneId } from './gone-items';
 import { isGathering } from './gathers';
-import { holds, isRecipeId, isRecipeOnTrial, listItems, isPast, RECIPES, roomFor, type ItemId, type Items, type RecipeId } from './items';
+import { grownBag, growsIn, holds, isRecipeId, isRecipeOnTrial, listItems, nextOf, isPast, RECIPES, type ItemId, type Items, type RecipeId } from './items';
 import type { Cleared, Land } from './land';
 import { isPatch } from './patchwork';
 import { nameKey, type ClientMessage, type ServerMessage } from './protocol';
@@ -18,7 +18,7 @@ import { spotFor, type Place } from './spots';
 import type { Think } from './talks';
 import { farToUse, thingInfo, useWord, type Thing, type ThingKind, type ThingState } from './things';
 import { INTRO_KEEPS, KNOWN } from './teaches';
-import type { Player, World } from './world';
+import type { Named, Player, World } from './world';
 
 export type Note = string | number | boolean | null | Note[] | { [key: string]: Note };
 /** Everything about the adventure that outlasts a restart. */
@@ -118,20 +118,17 @@ export class Adventure {
   /** The keys of everyone who has ever had anything here. */
   get known(): string[] { return [...new Set([...this.bags.keys(), ...[...this.notes.keys()].flatMap(note => (note.startsWith('crafting:bench:') ? note.slice('crafting:bench:'.length) : []))])]; }
   /** The same person next time too, unlike player.id. Use it in the key of a note about one person. */
-  key(player: Player) { return nameKey(player.name); }
+  key(player: Named) { return nameKey(player.name); }
 
   bag(player: Player): Readonly<Items> { return this.bags.get(this.key(player)) ?? {}; }
   /** What someone has in the save that is no longer in the game. Only for given-back.ts. */
   goneOf(player: Player): Readonly<Partial<Record<GoneId, number>>> { return this.gone.get(this.key(player)) ?? {}; }
+  /** How many times as many gathered things fit in one of someone's stacks. It isn't saved, so knacks.ts says it each time they arrive. */
+  grow(player: Player, grows: number) { if (growsIn(this.bag(player)) !== grows) this.bags.set(this.key(player), grownBag(this.bag(player), grows)); }
   /** With take(), the only way that a bag changes. What doesn't fit lands on the ground beside them, so nothing is lost. */
   give(player: Player, items: Items) {
-    const fits: Items = {}, rest: Items = {};
-    let bag = this.bag(player), slots = slotsOf(this, player);
-    for (const [item, count] of listItems(items)) {
-      const some = Math.min(count, roomFor(bag, item, slots.bar));
-      if (some > 0) { const next = { ...bag, [item]: (bag[item] ?? 0) + some }; fits[item] = some; slots = settled(this, next, slots, bag); bag = next; }
-      if (some < count) rest[item] = count - some;
-    }
+    const fits = fitting(this, player, items), rest: Items = {};
+    for (const [item, count] of listItems(items)) if (count > (fits[item] ?? 0)) rest[item] = count - (fits[item] ?? 0);
     this.changeBag(player, fits, 1);
     if (listItems(rest).length) leave(this, player, rest);
   }
@@ -328,9 +325,10 @@ export class Adventure {
         break;
       }
       case 'useItem': {
-        const { item, x, z } = message;
+        const { x, z } = message, item = this.bag(player)[message.item] ? message.item : nextOf(this.bag(player), message.item);
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));

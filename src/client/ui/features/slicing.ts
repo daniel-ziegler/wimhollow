@@ -1,8 +1,8 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
-import { eater } from '../../skills';
 import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
-import { FINE_SALAD, isShining, shining } from '../../../rules/dishes';
-import { LONGER, stepOf } from '../../../rules/station';
+import { chestsBy, stockOf } from '../../../rules/features/storage';
+import { VERSION_NAMES, versionOf } from '../../../rules/dishes';
+import { stepOf } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
 import { NEEDS, TABLE_REACH, type SlicingNews } from '../../../rules/features/slicing';
 import { shortOf } from '../item-effects';
@@ -36,8 +36,8 @@ export const slicing: StartScreen = app => {
   const says = get('.says'), beats = get('.beats'), again = get<HTMLButtonElement>('.again');
 
   let at: number | null = null, table: Table | null = null, won: Extract<SlicingNews, { done: unknown }>['done'] | null = null, cardAt = 0, cardFor = 0, level = 0;
-  const berries = () => game.bag.starberry ?? 0;
-  /** Asks for three berries out of the bag. The round starts when they come. */
+  const berries = () => { const thing = at === null ? undefined : game.land.things.get(at); return (thing ? stockOf(game.bag, chestsBy(game.land, thing)) : game.bag).starberry ?? 0; };
+  /** Asks for three berries, out of the bag or a chest nearby. The round starts when they come. */
   const begin = () => { if (at !== null && berries() >= NEED) app.ask('slicing', { begin: at }); };
 
   function draw() {
@@ -96,11 +96,11 @@ export const slicing: StartScreen = app => {
     app.ask('slicing', { stop: true });
     level = n; won = null; cardAt = 0; card.hidden = true; table.clear(); table.setLevel(n); view(); begin(); draw();
   }
-  function shows({ item, first, xp, second }: NonNullable<typeof won>) {
-    const rose = roseText(), boosted = isShining(item), fine = item === FINE_SALAD || item === shining(FINE_SALAD);
-    card.classList.toggle('fine', fine || boosted);
-    card.innerHTML = `${first || boosted ? `<b class="new">${boosted ? 'Boosted!' : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
-      <p>${shortOf(item)}</p><p class="soft">${boosted ? `Lasts ${LONGER * eater().glows} times as long.` : first ? 'It’s in your recipe book now.' : fine ? 'Your even beat made it better.' : 'An even beat makes it better.'}</p>${second ? '<p class="soft">Your cooking level brought 1 more.</p>' : ''}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
+  function shows({ item, first, xp }: NonNullable<typeof won>) {
+    const rose = roseText(), version = versionOf(item), boosted = version !== 'plain';
+    card.classList.toggle('fine', boosted); card.classList.toggle('delicious', version === 'delicious' || version === 'exquisite'); card.classList.toggle('exquisite', version === 'exquisite');
+    card.innerHTML = `${first || boosted ? `<b class="new">${boosted ? `${VERSION_NAMES[version]}!` : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
+      <p>${shortOf(item)}</p><p class="soft">${first ? 'It’s in your recipe book now.' : boosted ? '' : 'An even beat makes a tasty one more likely.'}</p>${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
     card.hidden = false; won = null; cardAt = 0; cardFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }

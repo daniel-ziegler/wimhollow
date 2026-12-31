@@ -2,14 +2,16 @@
 // The live game's address never does, whatever was merged to it: there the map shows only what you have seen. It changes only what this browser draws, so nobody counts as having been anywhere.
 import type { Coast } from '../../../rules/coast';
 import { noise } from '../../../rules/forest';
-import { marketOf } from '../../../rules/market';
+import { marketOf } from '../../market-place';
 import { middleOfSquare, pastOf, SQUARE, squareAt } from '../../../rules/features/map';
 import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, mountainOf, onMountain } from '../../../rules/mountain';
 import { OURS, query } from '../../address';
 
+/** The branch `dev`, where Tobias plays as a player does, so its map hides what nobody has seen. `?whole` shows all of it. */
+const ON_DEV = !__TRY__ && location.hostname.startsWith('dev-wimhollow.') && !query.has('whole');
 /** `?explore` in the address hides it there too, to try the map as players have it. */
-export const WHOLE = OURS && !query.has('explore');
+export const WHOLE = OURS && !query.has('explore') && !ON_DEV;
 
 /** In tiles: how far the clouds above the start show before anyone has been there, and how far they keep from the mountain. */
 const HINT = { deep: 26, clear: 7 } as const;

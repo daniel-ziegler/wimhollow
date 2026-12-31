@@ -20,7 +20,7 @@ export interface Crop {
   only?: HomeId;
 }
 const DAY = ROUND_MS;
-/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from half of one to one and a half, because more felt far too slow in two playtests. A better planter makes it faster still. */
+/** Never rename one, because planters are saved with it. The wheel for choosing a seed shows them in this order. The times are in days of the game, of 18 minutes each: from half of one to one and a half, because more felt far too slow in two playtests. Only glowcaps and edelweiss take two and three: Tobias wants rare things to be farmed slowly. A better planter makes it faster still. */
 export const CROPS = {
   dewberry: { seed: 'dewberry_seed', fruit: 'dewberry', grows: 0.75 * DAY, again: 0.5 * DAY, gives: [2, 4], back: 0.1 },
   bellsquash: { seed: 'bellsquash_seed', fruit: 'bellsquash', grows: 0.5 * DAY, gives: [3, 5], back: 1 },
@@ -36,14 +36,16 @@ export const CROPS = {
   buckwheat: { seed: 'buckwheat_seed', fruit: 'buckwheat', grows: 0.75 * DAY, gives: [3, 5], back: 1 },
   heartbeet: { seed: 'heartbeet_seed', fruit: 'heartbeet', grows: 1 * DAY, gives: [3, 5], back: 1 },
   // It lies in the Hollow anyway. Taking one there gives a spore, see features/gathering.ts.
-  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 0.5 * DAY, gives: [3, 5], back: 1 },
+  glowcap: { seed: 'glowcap_seed', fruit: 'glowcap', shade: true, grows: 2 * DAY, gives: [3, 5], back: 1 },
   /** From the mountain, and at home only in a Mountain Planter. Its seeds come as those spores do. */
-  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 1.5 * DAY, gives: [2, 3], back: 1 },
+  edelweiss: { seed: 'edelweiss_seed', fruit: 'edelweiss', only: 'mountain', grows: 3 * DAY, gives: [2, 3], back: 1 },
 } as const satisfies Record<string, Crop>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 /** What only goes into planters. A gem seed goes into the grass too. */
 export const PLANTER_SEEDS: readonly ItemId[] = CROP_IDS.filter(id => id !== 'gem').map(id => CROPS[id].seed);
+/** These have left the kitchen and the wild. Their seeds from before can still be planted. */
+export const OLD_CROPS: readonly CropId[] = ['moonmorel', 'elderberry', 'buckwheat'];
 export const isCropId = (value: unknown): value is CropId => typeof value === 'string' && Object.hasOwn(CROPS, value);
 export const cropInfo = (id: CropId): Crop => CROPS[id];
 /** What loves the dark grows so many times as fast in the nights of an open planter, the only time when it grows there. So it takes about half again as long as under a cover, and not three times. */
@@ -73,14 +75,14 @@ export const bestSickle = (bag: Readonly<Items>): SickleId | null => (bag.harves
 /** A plant that stays has only its leaves left: it goes back to this stage. */
 export const CUT_TO = 1;
 
-/** The crops that also grow wild, by the kind of thing. Three are named after plants that left the game: saved worlds have them, so something else grows there now. Picking one gives so much `fruit` and always a seed, and the plant is gone for good: Becca wants people to grow more at home instead of running around for it. */
+/** The crops that also grow wild, by the kind of thing. Some are named after plants that nobody cooks with any more: saved worlds have them, so something else grows there now. Picking one gives so much `fruit` and always a seed, and nothing grows in its place any more: Becca wants people to grow more at home instead of running around for it. On land with areas plenty.ts says what it gives, and a new one sprouts elsewhere. */
 export const WILD = { fruit: 2 } as const;
 /** Whether people can grow this at home, from this seed or as this plant. Whatever they can is gone from the wild once somebody has taken it, in worlds with planters. */
 export const isGrown = (item: ItemId): boolean => CROP_IDS.some(id => CROPS[id].seed === item || CROPS[id].fruit === item);
 export const WILD_CROPS = {
-  wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'moonmorel', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
-  wild_elderberry: 'elderberry', wild_lantern_gourd: 'acorn_squash', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
-  wild_bilberry: 'bilberry', wild_buckwheat: 'buckwheat', wild_button_squash: 'bellsquash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'moonmorel',
+  wild_dewberry: 'dewberry', wild_bellsquash: 'bellsquash', wild_moonmorel: 'bilberry', wild_cloudberry: 'cloudberry', wild_starberry: 'starberry',
+  wild_elderberry: 'unicorn_carrot', wild_lantern_gourd: 'acorn_squash', wild_acorn_squash: 'acorn_squash', wild_unicorn_carrot: 'unicorn_carrot',
+  wild_bilberry: 'bilberry', wild_buckwheat: 'bilberry', wild_button_squash: 'bellsquash', wild_heartbeet: 'heartbeet', wild_moon_truffle: 'bilberry',
 } as const satisfies Partial<Record<ThingKind, CropId>>;
 export type WildKind = keyof typeof WILD_CROPS;
 export const WILD_KINDS = Object.keys(WILD_CROPS) as WildKind[];
@@ -106,7 +108,7 @@ export interface Soil extends Wet { day: number; night: number }
 export const isWet = ({ state }: Thing, now: number) => Number(state.wet) > now;
 /** For what grows in a planter, or for a crop that would. */
 export function soilOf(planter: Thing, crop = cropOf(planter)): Soil {
-  const open = crop !== null && lovesShade(crop) && !isCovered(planter), usual = (1 + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
+  const open = crop !== null && lovesShade(crop) && !isCovered(planter), usual = (1 + (Number(planter.state.quick) || 0) + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
   return { wet: Number(planter.state.wet), days: Number(planter.state.days), day: open ? 0 : usual, night: usual * (open ? OPEN_NIGHT : 1) * (hangsOn(planter, 'moonlight') ? TRINKETS.moonlight.night : 1) };
 }
 export const isNightly = (soil: Soil) => soil.day === 0;

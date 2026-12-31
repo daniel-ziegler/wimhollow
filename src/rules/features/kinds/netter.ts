@@ -4,6 +4,7 @@
 import { castNet, castRock, isNetted, mayNet, mayRock, NET, ROCK } from '../nets';
 import { soonAt } from './aim';
 import { isScary, SIGNS } from './dread';
+import { LONGER, longer, weightOf } from './tells';
 import type { Player } from '../../world';
 import type { Imp } from '../imps';
 import { QUICK, type Kind, type KindStep } from './kind';
@@ -25,6 +26,8 @@ export const SNARE = {
 };
 /** How long its arm takes, once the net or the rock is out of its hands, and how long it stands there after a rock. */
 const THROWS = 300, STANDS = 450;
+/** How long it holds a rock up before it throws. */
+export const heaves = () => ROCK.wind + longer(LONGER.rock.wind);
 
 /** An Elite's nets are wider, and fly to where the one it goes for will be if they walk on. */
 function netAt(imp: Imp, { adventure, who, to, far, blow, reach }: KindStep, p: Player) {
@@ -86,10 +89,10 @@ export const NETTER: Kind = Object.defineProperties({
         slow(12);
         if (!who || far(who) > ROCK.far + 1.5 || (memory.rocks ? isNetted(adventure, who) : !mayRock(adventure, who))) { set('chase'); return true; }
         turn(to(who), 12); imp.dir = to(who);
-        if (t < ROCK.wind) return true;
+        if (t < heaves()) return true;
         memory.rock = now + ROCK.every / haste; memory.rest = STANDS;
-        castRock(adventure, imp, who, blow(ROCK.damage * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
-        if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < ROCK.far && !isNetted(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.netter.at - 1)) castRock(adventure, imp, p, blow(ROCK.damage * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
+        castRock(adventure, imp, who, blow(ROCK.damage * weightOf(imp) * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
+        if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < ROCK.far && !isNetted(adventure, p)).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.netter.at - 1)) castRock(adventure, imp, p, blow(ROCK.damage * weightOf(imp) * (isScary(imp) ? SIGNS.netter.hits : 1)), reach);
         set('snap');
         return true;
       case 'snap': case 'pounce':

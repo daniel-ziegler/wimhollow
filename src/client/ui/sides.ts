@@ -23,7 +23,7 @@ const CRAFT = TRY.includes('show=craft');
 export const sidesOn = () => CRAFT || TRY.includes('show=feel');
 /** Where everything stands at first. What isn't named here comes last on its side. */
 const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
-  : { left: ['todo', 'sources', 'starts', 'fierce-starts', 'comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };
+  : { left: ['todo', 'busy', 'aggro', 'sources', 'starts', 'fierce-starts', 'comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };
 /** Of these only one is open at a time, wherever they stand, picked at the top of the side. */
 const ONE: readonly string[] = HOME.right;
 /** Each page remembers its own. */
@@ -114,8 +114,8 @@ function openSide(at: SideName, open: boolean) {
   if (small.matches) { if (open) p[at === 'left' ? 'right' : 'left'].panel.hidden = true; } else kept.write(OPEN[at], open);
   show();
 }
-/** On a phone the fight begins with nothing in front of it. */
-export function clearView() { if (small.matches && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
+/** On a phone the fight begins with nothing in front of it. always: on any screen, for a trial that needs none of it. */
+export function clearView(always = false) { if ((always || small.matches) && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
 
 function dragging(made: Made) {
   const { head, box, id } = made;

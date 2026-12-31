@@ -2,18 +2,22 @@
 import { describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
+import { isLying } from '../src/client/revive';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { HERO, hurtPlayer, removeImp, spawnFoe, spawnImp, WEAPONS } from '../src/rules/features/combat';
+import { HERO, hurtPlayer, removeImp, spawnFoe, spawnImp, standUp, WEAPONS } from '../src/rules/features/combat';
 import { IMP, type Imp, type ImpOrders } from '../src/rules/features/imps';
+import { kindOf } from '../src/rules/features/kinds';
+import { fullHealth } from '../src/rules/features/kinds/strength';
 import { castNet, NET } from '../src/rules/features/nets';
 import { GARDENS, reachOf } from '../src/rules/features/puzzle-board';
 import type { WorldMap } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
+import { REVIVE } from '../src/rules/features/revive';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 60, MID = SIZE / 2;
-const FIST = WEAPONS.fists.moves[0].damage;
+const FIST = WEAPONS.fists.moves[0].damage, FULL = fullHealth(kindOf({ kind: 'imp' }), { form: 0 }, false);
 type News = Record<string, Note>;
 
 /** An empty meadow. luck is what random() gives. */
@@ -34,7 +38,9 @@ function meadow(luck = 0.99) {
   /** Punches until it is beaten. It is put back in reach each time, and can't bite. */
   const beat = (p: Player, foe: Imp) => { for (let i = 0; i < 40 && foe.hp > 0; i++) { foe.x = p.x + 0.8; foe.z = p.z; foe.state = 'tired'; foe.since = now; foe.trail.length = 0; punch(p, foe); run(500); } };
   const news = (key: string, to?: Player) => told.flatMap(({ message: m, to: who }) => (m.t === 'news' && m.feature === 'combat' && (!to || !who || who === to) && key in (m.news as News) ? [m.news as News] : []));
-  return { adventure, world, join, run, imp, anger, punch, beat, news, get now() { return now; } };
+  /** All that someone hears of fights, in order. */
+  const all = (to: Player) => told.flatMap(({ message: m, to: who }) => (m.t === 'news' && m.feature === 'combat' && (!who || who === to) ? [m.news as News] : []));
+  return { adventure, world, join, run, imp, anger, punch, beat, news, all, get now() { return now; } };
 }
 
 describe('a net', () => {
@@ -77,18 +83,18 @@ describe('punches', () => {
     const m = meadow(), ada = m.join('Ada'), ben = m.join('Ben', MID, MID + 8), foe = m.imp(MID + 1, MID);
     m.punch(ada, { x: MID - 1, z: MID });
     m.punch(ben, foe);
-    expect(foe.hp).toBe(IMP.hp);
+    expect(foe.hp).toBe(FULL);
     m.run(1000);
     foe.x = ada.x + 1; foe.z = ada.z; foe.trail.length = 0;
     m.punch(ada, foe); m.run(150);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
     expect(m.news('hit', ada)).toEqual(m.news('hit', ben));
-    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: IMP.hp - FIST }]);
+    expect(m.news('hit')).toMatchObject([{ hit: foe.id, by: ada.id, hp: FULL - FIST }]);
   });
   it('come no faster than the combo allows', () => {
     const m = meadow(), ada = m.join('Ada'), foe = m.imp(MID + 0.9, MID);
     for (let i = 0; i < 20; i++) m.punch(ada, foe);
-    expect(foe.hp).toBeGreaterThanOrEqual(IMP.hp - 2 * FIST);
+    expect(foe.hp).toBeGreaterThanOrEqual(FULL - 2 * FIST);
     m.run(3000);
     const before = m.news('swing').length;
     for (let i = 0; i < 40; i++) { m.punch(ada, foe); m.run(50); }
@@ -102,10 +108,10 @@ describe('punches', () => {
     // It leaps away right after her fist landed, and the news of that hasn't reached Ada.
     m.run(WEAPONS.fists.moves[0].contact + 50); foe.x += 2.5; m.run(100);
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
     foe.x = MID + 6; m.run(1000); foe.x = MID + 6;
     m.punch(ada, { x: MID + 1, z: MID }, seen);
-    expect(foe.hp).toBe(IMP.hp - FIST);
+    expect(foe.hp).toBe(FULL - FIST);
   });
   it('never keep an enemy from attacking, however many people hit it', () => {
     for (const kind of ['imp', 'cub'] as const) for (const count of [1, 2, 4]) {
@@ -137,6 +143,33 @@ describe('health', () => {
     m.adventure.give(ada, { thorn_sword: 1 }); m.run(100);
     m.adventure.joined(ada); m.run(100);
     expect(told()).toEqual({ health: 100, most: 120, down: false });
+  });
+  /** Ada falls, and `lies` is whether Ben sees her on the ground. */
+  function watched() {
+    const m = meadow(), ada = m.join('Ada', MID + 5, MID), ben = m.join('Ben'), game = new Game('valley-1', () => true), fight = fightOf(game);
+    game.receive({ t: 'welcome', you: ben.id, tick: 0, players: [ada, ben].map(({ id, name, look, x, z }) => ({ id, name, look, x, z, facing: 0 })), objects: [] } as unknown as ServerMessage, 0);
+    const person = game.people.get(ada.id)!; let heard = m.all(ben).length, sees = false;
+    const run = (ms: number, walks = false) => m.run(ms, () => {
+      const news = m.all(ben); for (const n of news.slice(heard)) fight.receive(n, m.now); heard = news.length;
+      person.walking = walks; sees = isLying(fight, person, m.now);
+    });
+    hurtPlayer(m.adventure, ada, 1000, 0); run(2000);
+    return { m, ada, run, lies: () => sees };
+  }
+  it('lost: friends see you lie, and stand as soon as you are up again, however that came', () => {
+    const { m, ada, run, lies } = watched();
+    expect(lies()).toBe(true);
+    standUp(m.adventure, ada); run(100); expect(lies()).toBe(false);
+    // And while Wim was still at it.
+    run(3000); hurtPlayer(m.adventure, ada, 1000, 0); run(HERO.down + 1500); expect(lies()).toBe(true);
+    standUp(m.adventure, ada); run(100); expect(lies()).toBe(false);
+  });
+  it('back with Wim: friends see you lie until you rise, but never while you walk', () => {
+    const { run, lies } = watched();
+    run(HERO.down - 2000 + 1500); expect(lies()).toBe(true);
+    run(100, true); expect(lies()).toBe(false);
+    run(100); expect(lies()).toBe(false);
+    const other = watched(); other.run(HERO.down - 2000 + REVIVE.land * 1000 + 200); expect(other.lies()).toBe(false);
   });
   it('run out: you wake up at the start with all your things', () => {
     const m = meadow(), ada = m.join('Ada', MID + 15, MID);

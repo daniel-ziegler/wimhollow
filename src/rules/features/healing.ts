@@ -6,15 +6,15 @@ import { HELPING } from '../helping';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
-import { BROKEN, CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, zap, type Foe, type Weapon, type WeaponName } from './combat';
+import { BROKEN, CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, wield, type Foe, type Weapon, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { isRaised } from './shield';
-import { far as gap } from '../numbers';
+import { braked, far as gap } from '../numbers';
+import { gently } from './simmer';
 import { dealsAs } from './sources';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
@@ -39,8 +39,11 @@ export const WAVES_OF_LIGHT = [
   { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
   { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
 ] as const;
-/** How fast they go, in tiles each second, and how far ahead of the staff they begin. */
-export const LIGHT_GOES = { speed: 15, from: 0.4 };
+/** They are air, so they shoot out fast and slow down. speed: how fast they leave, in tiles each second. brakes: how hard the air holds them, see `braked`. from: how far ahead of the staff they begin. */
+export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 0.4 };
+/** How long one takes for all of its way, in milliseconds, and how far it is after so many of them. The browser draws it by the same two. */
+export const lightTakes = (far: number): number => { const { speed, brakes } = LIGHT_GOES; return far / speed * 1000 * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1); };
+export const lightAt = (far: number, ms: number): number => far * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes);
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */
@@ -107,6 +110,11 @@ const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
 /** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
+  return OF_WEAPONS.has(from) ? gently(adventure, healer, to, piece, much, part => healNow(adventure, healer, to, part, from, piece)) : healNow(adventure, healer, to, much, from, piece);
+}
+/** What a Simmering Pot at the main hand slows down. */
+const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
+function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
   const given = tidy(much), got = giveHealth(adventure, to, given);
   if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
@@ -242,7 +250,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
-    dealsAs('swing', () => { zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
+    dealsAs('swing', () => { wield(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;
@@ -321,6 +329,8 @@ export const healing: Feature = {
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;
     for (const player of adventure.players.values()) if (glowLeft(adventure, player) && isDown(adventure, player)) { dimGlow(adventure, player); tell(adventure, { glow: player.id, ms: 0 }); }
+    // Whoever has something else in their hands has no beam.
+    for (const player of [...mine.kept.keys()]) if (weaponOf(wornBy(adventure, player)) !== 'bloom_staff') stop(adventure, player);
     for (const cast of [...mine.casts]) if (!holds(adventure, cast.player, cast) && !isDown(adventure, cast.player)) stop(adventure, cast.player, true);
     // Whoever began before anybody was near goes over to the first who is, without waiting for the next cast. So does whoever is on a friend with full health, once somebody needs it more.
     for (const cast of mine.casts) if (cast.to === cast.player || cast.spare) {
@@ -329,7 +339,7 @@ export const healing: Feature = {
     }
     mine.casts = mine.casts.filter(cast => {
       const { player } = cast;
-      if (isDown(adventure, player) || player.dashes > cast.dashes || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
+      if (isDown(adventure, player) || player.dashes > cast.dashes) { tell(adventure, { ends: player.id }); return false; }
       while (cast.pulses.length && cast.pulses[0]!.at <= now) pulse(adventure, cast, cast.pulses.shift()!);
       return cast.pulses.length > 0;
     });

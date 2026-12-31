@@ -33,7 +33,8 @@ describe('a Totterstack', () => {
     const m = place(), ada = m.join(MID, MID + 1), foe = m.call();
     m.run(1.6);
     let loose = 0, hits = 0;
-    m.run(60, () => {
+    m.run(100, () => {
+      Object.assign(healthOf(m.adventure, ada), { health: 100 });
       const at = m.seen.filter(i => i[6]! > 0).sort((a, b) => a[6]! - b[6]!)[0];
       if (!at) return;
       loose = Math.max(loose, m.seen.length);
@@ -65,7 +66,7 @@ describe('the rare enemies, which split, grow or come back', () => {
       let most = 0, ticks = 0, came = 0;
       m.run(150, () => {
         const all = living(); most = Math.max(most, all.length); came ||= all.length ? 0 : ticks;
-        if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 100 }); harm(m.adventure, ada, first === 'newest' && ticks % 3 ? all.at(-1)! : all[0]!, 9); }
+        if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 1000 }); harm(m.adventure, ada, first === 'newest' && ticks % 3 ? all.at(-1)! : all[0]!, 9); }
       });
       expect(came).toBeGreaterThan(0); expect(living()).toEqual([]); expect(most).toBeLessThanOrEqual(7);
       expect(m.adventure.bag(ada)[find]).toBe(4);

@@ -1,5 +1,6 @@
 // The goals as they stand for you, and the big places in the world that each one is about.
 // The list at the top right shows them (ui/features/goals.ts), and the places sparkle (view/features/goals.ts).
+import { menus } from './ui/menus-on';
 import { caveIn, isGiven, isUp, risesOn, signOf } from '../rules/cave';
 import { canoeSpot, towardsRiver, type Berth } from '../rules/features/canoe';
 import { DROPS } from '../rules/features/drops';
@@ -25,22 +26,22 @@ import { FENCINGS } from './fencing';
 import { fightOf } from './fight';
 import type { Game } from './game';
 import { buildGoals } from './builds';
+import { trailGoal } from './glow-trail';
 import { workGoals } from './next-patch';
-import { wishGoals } from './wanted';
 import { wayOffBeach } from './beach-gate';
 import { remembersSoon, waitsToRemember } from './memory';
-import { REMEMBERS_AT } from '../rules/market';
+import { LIGHT_AT, REMEMBERS_AT } from './market-place';
 import { goesBack, hasMoonPiece, moonDoor, toMarket } from './market';
 import { mendStageOf } from './mending';
 import { traderIn } from './trader';
 import { towerOf, towerStageOf } from './tower';
 import { mistOf } from './mist';
 import { oldOn, oldStates } from './old-puzzles';
-import { LIGHT_AT } from '../rules/market';
 import { mountainOf } from '../rules/mountain';
 import { LESSON, placeOfGarden } from '../rules/features/puzzle-places';
 import { GUIDE_STEPS, INTRO_STEPS, TUFTS, type GuideStep } from '../rules/features/guide-steps';
 import { AT_TABLET, fromRuin, ruinOf } from '../rules/features/ruin';
+import { spiritIn, spiritStageOf } from './stump-spirit';
 import { INTRO_SPOTS } from '../rules/intro-land';
 import { canSew, hasPocketFor, hasSewn } from './sewing';
 import { spiritOf } from './spirit';
@@ -149,10 +150,20 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   // With the coal in their bag, people meet the cook first and then wake the Wartlock.
   return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
+/** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
+const LEAVES_LEAD = 24;
+/** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). */
+function friendGoal(game: Game, cook: () => Place[]): Goal[] {
+  const at = spiritIn(game), stage = spiritStageOf(game);
+  if (!at || stage === 'done' || !cook().length) return [];
+  if (stage === null) return [{ text: 'Talk to the mushroom cook again', done: false, id: 'soup-again', reached: () => spiritStageOf(game) !== null, places: cook }];
+  return [{ text: 'Follow the yellow leaves to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => (Math.hypot(at.x - game.position.x, at.z - game.position.z) < LEAVES_LEAD ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []) }];
+}
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
   const at = cookIn(game), stage = cookStageOf(game), places = (): Place[] => (at ? [{ x: at.x, z: at.z, wide: 3.2, deep: 2.2, tall: 1.8, count: 7, front: 2 }] : []);
-  if (!at || stage === 'done') return [];
+  if (stage === 'done') return friendGoal(game, places);
+  if (!at) return [];
   if (stage === 'met') return [{ text: 'Put the right ingredients in the pot', done: false, id: 'soup-pot', story: true, quest: false, reached: () => cookStageOf(game) === 'done', about: 'now.pot', places }];
   return smellsSoup(game, told.won) ? [{ text: 'Follow the smell of soup', done: false, id: 'soup', story: true, quest: false, reached: () => cookStageOf(game) !== null, about: 'now.soup', leads: 'new.soup', places }] : [];
 }
@@ -473,7 +484,7 @@ function onIntro(game: Game, now: GuideStep): Goal[] {
 /** The first thing to make in the world with gear, in the bag itself. The others may have put one down already. */
 function benchGoal(game: Game, done: boolean): Goal {
   const needs = listItems(RECIPES.workbench.needs), all = needs.reduce((sum, [, of]) => sum + of, 0), have = needs.reduce((sum, [item, of]) => sum + Math.min(of, game.bag[item] ?? 0), 0);
-  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
+  const text = done ? 'Make a workbench' : game.bag.workbench ? 'Put your workbench down' : have === all ? menus.small ? `Craft a workbench: open Crafting` : 'Craft a workbench: open your bag, then Recipes' : `Gather ${needs.map(([item, of]) => `${of} ${item === 'branch' ? 'branches' : 'stones'}`).join(' and ')} for a workbench`;
   const names: Names = game.bag.workbench ? { workbench: 'workbench' } : have === all ? {} : { branches: 'branch', stones: 'stone' };
   return { text, done, id: 'bench', names, ...(!game.bag.workbench && game.recipes.has('workbench') && { crafts: ['workbench'] as const }), ...(done || game.bag.workbench || have === all ? {} : { count: `${have}/${all}` }), places: () => [] };
 }
@@ -508,7 +519,7 @@ function towerGoal(game: Game): Goal[] {
 /** With the light from the temple. */
 const mistGoal = (game: Game): Goal[] => (game.gear && mistOf(game).carries ? [{ text: mistOf(game).north ? 'Clear the mountain mist in the north' : 'Clear the mountain mist', done: false, id: 'mist', story: true, about: 'now.mist', places: () => [{ ...mountainOf(game.land.map).beforeVeil, wide: 2.4, ...STARS }] }] : []);
 /** The weapon and the Wartlock are your own, and on land where they lie in the ground the puzzles too. */
-export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...buildGoals(game), ...wishGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
+export const goalsOf = (game: Game, told: GoalsNews): Goal[] => [...trailGoal(game), ...buildGoals(game), ...workGoals(game), ...marketGoal(game), ...traderGoal(game, told), ...memoryGoal(game), ...exploreGoal(game), ...towerGoal(game), ...mistGoal(game), ...usualGoals(game, told)];
 function usualGoals(game: Game, told: GoalsNews): Goal[] {
   if (game.intro) {
     const step = ownStep(game, told.guide ?? 'done'), after = () => [...energyGoal(game).filter(goal => !goal.done), ...onward(game, told)];

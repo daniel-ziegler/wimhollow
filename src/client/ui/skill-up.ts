@@ -2,13 +2,11 @@
 import { bigsOf, bringsAt, CRAFTS, isBigJump, levelAt, titleOf } from '../../rules/professions';
 import type { SkillNews } from '../../rules/features/skills';
 import { learned } from '../skills';
-import { cookbook } from './cooking-page';
+import { cookbook, PICK_IT } from './cooking-page';
 import { moments } from './moments';
 import { picture } from './pictures';
 
-/** Where people pick. */
-export const PICK_IT = 'Open your bag and click the level at the top.';
-const TOOL = { farming: 'pail', gathering: 'golden_acorn' } as const;
+const TOOL = { gathering: 'golden_acorn', farming: 'heartbeet' } as const;
 export function hearSkill(now: SkillNews) {
   const { craft } = now, before = levelAt(craft, learned[craft]);
   learned[craft] = now.learned;

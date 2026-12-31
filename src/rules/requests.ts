@@ -1,6 +1,6 @@
 // What Ondalo asks people for, in worlds with gear: always one crop, one simple dish and one special dish. What it says about a dish hints at how that is made.
 // A request waits for as long as it takes. What happens with it is in features/requests.ts.
-import { DISHES, FINE_SALAD, isDishId, shining, type DishId } from './dishes';
+import { DISHES, FINE_SALAD, inVersion, isDishId, shining, versionOf, type DishId, type Version } from './dishes';
 import type { ItemId, Items } from './items';
 
 /** One request of each of these at a time, in this order. */
@@ -14,53 +14,32 @@ const simple = (wants: DishId, says: string, gives: Items): Wish => ({ place: 's
 const special = (wants: DishId, says: string, gives: Items): Wish => ({ place: 'special', wants, many: 1, says, gives });
 /** Everyone hears those of each place in this order first, the easy ones at the beginning, and after that at random. Saved by id, so never rename one. A dish needs a line here before Ondalo asks for it. */
 export const WISHES = {
-  carrots: garden('unicorn_carrot', 5, 'Four hands, and not one of them is any good at digging up carrots.', { elderberry_seed: 1, amber: 2 }),
+  carrots: garden('unicorn_carrot', 5, 'Four hands, and not one of them is any good at digging up carrots.', { heartbeet_seed: 1, amber: 2 }),
   gourds: garden('glowcap', 5, 'The road gets dark. A few of those mushrooms that glow would light my way.', { bilberry_seed: 2, amber: 2 }),
   dewberries: garden('dewberry', 6, 'All this salt in the air makes me thirsty. Something juicy would be lovely.', { cloudberry_seed: 2, beeswax: 1 }),
-  buckwheat: garden('buckwheat', 6, 'I’d like to bake flatbread on a hot stone. All I’m missing is the golden grain.', { moonmorel_seed: 1, amber: 2 }),
   squashes: garden('acorn_squash', 4, 'A thick shell, and it keeps for weeks. That’s what I call good luggage.', { heartbeet_seed: 2, reed_cloth: 1 }),
-  heartbeets: garden('heartbeet', 4, 'My robe has faded. Nothing makes a better red than heartbeets.', { elderberry_seed: 2, reed_cloth: 2 }),
-  elderberries: garden('elderberry', 4, 'Berries that glow at night! I want to see that from under my own blanket.', { edelweiss_seed: 1, amber: 2 }),
+  heartbeets: garden('heartbeet', 4, 'My robe has faded. Nothing makes a better red than heartbeets.', { bilberry_seed: 1, reed_cloth: 2 }),
   buttons: garden('bilberry', 4, 'They look just like buttons. My rucksack is missing four.', { golden_acorn: 1, reed_cloth: 1 }),
-  truffles: garden('moonmorel', 4, 'I can smell a moonmorel from here. I just never find one.', { edelweiss_seed: 2, reed_cloth: 1 }),
 
-  bowl: simple('dewberry_compote', 'The nights by the water are cold. I’d love a warm bowl of dewberries, and nothing else in it.', { moonmorel_seed: 2, beeswax: 2 }),
+  bowl: simple('dewberry_compote', 'The nights by the water are cold. I’d love a warm bowl of dewberries, and nothing else in it.', { glowcap_seed: 2, beeswax: 2 }),
   salad: simple('star_salad', 'No cooking, please, only something fresh. Star berries, cut up small, and plenty of them.', { bilberry_seed: 2, beeswax: 2 }),
-  carrots_fried: simple('glazed_carrots', 'Carrots out of a hot pan, three at a time. Only carrots, please. I’ve had enough soup on boats.', { bilberry_seed: 1, amber: 2 }),
-  porridge: simple('gilded_porridge', 'A long road begins with porridge. The golden kind, and the pot full of nothing but grain.', { unicorn_carrot_seed: 2, beeswax: 2 }),
-  broth: simple('glowcap_broth', 'I’ve heard of a broth that shines in the bowl. They say it’s glowcaps all the way through.', { moonmorel_seed: 1, amber: 2 }),
-  roast: simple('roasted_squash', 'I can’t stop thinking about bellsquash with a brown crust. It takes a hot pan and a full one.', { cloudberry_seed: 2, amber: 3 }),
-  acorns: simple('baked_acorn_squash', 'Three acorn squashes, one hot oven, and some patience. I can bring the patience.', { bellsquash_seed: 2, amber: 2 }),
-  beets: simple('heartbeet_soup', 'Somebody told me about a soup as red as my robe used to be. It’s heartbeets, from the first spoon to the last.', { acorn_squash_seed: 2, reed_cloth: 1 }),
-  skewers: simple('morel_skewers', 'Moonmorels on a stick, right out of the pan. I have a free hand for each.', { golden_acorn: 1, amber: 3 }),
-  bilberries: simple('bilberry_bowl', 'A bowl of the night sky, please. If you can’t reach that, bilberries will do, warm and by themselves.', { heartbeet_seed: 2, beeswax: 3 }),
+  beetsoup: simple('heartbeet_soup', 'I have to carry all this up a hill tomorrow. Heartbeets, a whole pot of them, and I’ll run!', { acorn_squash_seed: 2, amber: 2 }),
+  bilberries: simple('bilberry_bowl', 'My head is empty after so much counting. A bowl of bilberries clears it, just bilberries.', { cloudberry_seed: 2, amber: 2 }),
+  lantern: simple('lantern_soup', 'A soup so bright that you can read a map by it! Mostly glowcaps, and one bellsquash to make it thick.', { bellsquash_seed: 2, amber: 2 }),
+  glaze: simple('glazed_carrots', 'Unicorn carrots, hot and shiny from the pan. Maybe then I’ll find what I lost.', { cloudberry_seed: 2, amber: 3 }),
+  roast: simple('squash_roast', 'I can’t stop thinking about squash with a brown crust. Two acorn squashes and a bellsquash, in a hot pan.', { golden_acorn: 1, amber: 3 }),
   crumble: simple('cloudberry_crumble', 'Warm cloudberries, baked until the top cracks. I’d carry your bags for that.', { edelweiss_seed: 2, amber: 3 }),
   syrup: simple('elderberry_syrup', 'Pick elderberries, and then more elderberries, and let them simmer until they stick to the spoon.', { bilberry_seed: 2, amber: 3 }),
   tea: simple('edelweiss_tea', 'High up, they make tea from a white flower. Only the flower and hot water. I never got that far.', { golden_acorn: 1, amber: 3 }),
 
-  lantern: special('lantern_soup', 'A soup so bright that you can read a map by it! Mostly glowcaps, and one bellsquash to make it thick.', { starlit_fruit: 1, elderberry_seed: 1 }),
-  starstew: special('star_stew', 'A stew that is sweet first and crunchy after. Star berries twice, and one carrot from your own garden.', { starlit_fruit: 1, bilberry_seed: 1 }),
-  hash: special('foragers_hash', 'What do people eat who live off the forest floor? Two carrots and a moonmorel, I’ve heard, all in one pan.', { starlit_fruit: 1, heartbeet_seed: 1 }),
-  jam: special('berry_jam', 'Jam for the early morning! Mostly dewberries, and a single star berry, for the light.', { starlit_fruit: 1, cloudberry_seed: 1 }),
-  stew: special('wartlock_stew', 'There’s a stew named after the Wartlock. Two moonmorels for every glowcap, I was told.', { starlit_fruit: 1, golden_acorn: 1 }),
-  fritters: special('tiptoe_fritters', 'Fritters so light that nobody hears you coming. Bellsquash twice, honey once, and a hot pan.', { starlit_fruit: 1, acorn_squash_seed: 1 }),
-  carrotsoup: special('carrot_soup', 'Carrots make a fine soup, but it needs something juicy. Not much: two carrots to one berry full of dew.', { starlit_fruit: 1, buckwheat_seed: 2 }),
-  silk: special('silk_soup', 'It runs off the spoon like silk. Bellsquash twice, and then one berry that shines like a star.', { starlit_fruit: 1, moonmorel_seed: 1 }),
-  twosquash: special('squash_roast', 'Two kinds of squash in one pan. More of the one with the thick shell, and one shaped like a bell.', { starlit_fruit: 1, moonmorel_seed: 2 }),
-  wayfinder: special('wayfinder_soup', 'I get lost a lot. There’s a soup against that: two squashes with a shell like an acorn, and a bilberry as blue as the evening.', { starlit_fruit: 1, elderberry_seed: 1 }),
+  skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two dewberries.', { golden_acorn: 1, amber: 2 }),
+  omelet: special('whirly_omelet', 'The imps have stolen sausages again! Whirl one around in a hot pan with two heartbeets, please.', { edelweiss_seed: 1, amber: 2 }),
+  stubborn: special('stubborn_stew', 'I’m too stubborn to fall asleep on the road, and I want a stew that’s just as bad. One sausage, two star berries.', { starlit_fruit: 1, heartbeet_seed: 1 }),
+  wayfinder: special('wayfinder_soup', 'I have walked in circles since Tuesday. There’s a soup for that: two glowcaps, and a bilberry to point the way.', { starlit_fruit: 1, golden_acorn: 1 }),
   pudding: special('cloud_pudding', 'A pudding as light as the sky up there. Cloudberries, twice, and a star berry on top.', { starlit_fruit: 1, edelweiss_seed: 1 }),
-  cloudjam: special('cloud_jam', 'Jam again, but a softer one. Dewberries, twice, and then one berry that tastes like the mountains.', { starlit_fruit: 1, acorn_squash_seed: 2 }),
-  midnight: special('midnight_jam', 'A jam as dark as midnight. Two elderberries for the moon, and one bilberry for the stars.', { starlit_fruit: 1, moonmorel_seed: 1 }),
-  stubborn: special('stubborn_stew', 'This stew won’t let you give up. Heartbeets, twice over, and one sausage that the imps had already carried off.', { starlit_fruit: 1, edelweiss_seed: 1 }),
-  tart: special('meadow_tart', 'Something baked that tastes like a meadow. Star berries, and a single dewberry so that it isn’t dry.', { starlit_fruit: 1, cloudberry_seed: 2 }),
-  pie: special('three_berry_pie', 'One pie, three berries, and no two of them alike.', { starlit_fruit: 1, edelweiss_seed: 1 }),
-  nutshell: special('nutshell_pie', 'I’d like a pie as tough as a nut! Bake a Two-Squash Roast in golden grain, with a white flower from the Mountain on top.', { starlit_fruit: 1, heartbeet_seed: 2 }),
-  magpie: special('magpie_pie', 'A magpie stole my spoon, and I want to win it back. It loves Forager’s Hash in a golden crust, and a squash with a shell like an acorn.', { starlit_fruit: 1, elderberry_seed: 2 }),
-  stuffed: special('stuffed_squash', 'Hollow out a bellsquash. A mushroom goes in, something juicy goes in, and then all of it goes in the oven.', { starlit_fruit: 1, golden_acorn: 1 }),
-  glazed: special('honey_carrots', 'Carrots that shine with honey, two for every spoonful, hot from the pan! The honey is the hard part, because the Grumblehive guards it.', { edelweiss_seed: 1, amber: 2 }),
-  skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two acorn squashes.', { golden_acorn: 1, amber: 2 }),
-  omelet: special('whirly_omelet', 'The imps have stolen sausages again! Whirl one around in a hot pan with two bellsquashes, please.', { edelweiss_seed: 1, amber: 2 }),
-  fondue: special('cloud_fondue', 'Honey as soft as a cloud, melted in a pot, with two heartbeets to dip. Mind the Grumblehive.', { golden_acorn: 1, amber: 3 }),
+  shooting: special('shooting_star_pie', 'I saw a star fall, and now I’m hungry. Two bilberries as dark as the night, a cloudberry, and a hot oven.', { starlit_fruit: 1, edelweiss_seed: 1 }),
+  nutshell: special('nutshell_pie', 'I’d like a pie as tough as a nut! Bake a Two-Squash Roast with a heartbeet, and a cloudberry from the Mountain on top.', { starlit_fruit: 1, heartbeet_seed: 2 }),
+  magpie: special('magpie_pie', 'A magpie stole my spoon, and I want to win it back. It loves glazed carrots in a pie, with an acorn squash and a berry that shines like a star.', { starlit_fruit: 1, acorn_squash_seed: 2 }),
 } as const satisfies Record<string, Wish>;
 export type WishId = keyof typeof WISHES;
 export const WISH_IDS = Object.keys(WISHES) as WishId[];
@@ -69,18 +48,16 @@ export const wishInfo = (id: WishId): Wish => WISHES[id];
 
 /** After so many requests there is a gift on top: the page of a recipe, or an heirloom seed once Ondalo has no page left. */
 export const GIFT_EVERY = 3;
-/** So many times as much comes back for a boosted dish. */
-export const FOR_BOOSTED = 2;
+/** So many times as much comes back for a better version of a dish. */
+export const TIMES_FOR: Readonly<Record<Version, number>> = { plain: 1, tasty: 2, delicious: 4, exquisite: 5 };
 
-/** What someone would hand over for this, and whether it is boosted, or null while they don't have it. Plain dishes go first. */
-export function handsOver(bag: Readonly<Items>, { wants, many }: Wish): { item: ItemId; boosted: boolean } | null {
-  const plain: ItemId[] = [wants], boosted: ItemId[] = [];
-  if (isDishId(wants)) boosted.push(shining(wants));
-  if (wants === 'star_salad') { plain.push(FINE_SALAD); boosted.push(shining(FINE_SALAD)); }
-  const has = (item: ItemId) => (bag[item] ?? 0) >= many, item = plain.find(has), better = boosted.find(has);
-  return item ? { item, boosted: false } : better ? { item: better, boosted: true } : null;
+/** What someone would hand over for this, or null while they don't have it. Plain dishes go first, and the best ones last. */
+export function handsOver(bag: Readonly<Items>, { wants, many }: Wish): { item: ItemId; version: Version } | null {
+  const all: ItemId[] = !isDishId(wants) ? [wants] : [wants, ...(wants === 'star_salad' ? [FINE_SALAD] as const : []), inVersion(wants, 'tasty'), ...(wants === 'star_salad' ? [shining(FINE_SALAD)] : []), inVersion(wants, 'delicious'), inVersion(wants, 'exquisite')];
+  const item = all.find(one => (bag[one] ?? 0) >= many);
+  return item ? { item, version: versionOf(item) } : null;
 }
-export const paidFor = ({ gives }: Wish, boosted: boolean): Items => Object.fromEntries(Object.entries(gives).map(([item, many]) => [item, many * (boosted ? FOR_BOOSTED : 1)]));
+export const paidFor = ({ gives }: Wish, version: Version): Items => Object.fromEntries(Object.entries(gives).map(([item, many]) => [item, many * TIMES_FOR[version]]));
 /** What goes into a dish that is asked for: all of it for whoever knows the recipe, and else only the first part, with null for the rest. */
 export function clueOf(wants: ItemId, knows: boolean): (ItemId | null)[] {
   if (!isDishId(wants)) return [];

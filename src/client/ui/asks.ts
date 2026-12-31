@@ -1,8 +1,8 @@
 // What Ondalo asks you for, as its window and the Cooking page of the bag show it. The rules are in rules/requests.ts, and ui/features/trader.ts hears from the server.
-import { DISHES, isDishId, type DishId } from '../../rules/dishes';
+import { DISHES, isDishId, VERSION_NAMES, type DishId } from '../../rules/dishes';
 import type { RequestsNews } from '../../rules/features/requests';
 import { itemInfo, listItems, type ItemId, type Items } from '../../rules/items';
-import { clueOf, FOR_BOOSTED, GIFT_EVERY, handsOver, paidFor, PLACES_OF_WISHES, wishInfo, type Wish, type WishId, type WishPlace } from '../../rules/requests';
+import { clueOf, GIFT_EVERY, handsOver, paidFor, PLACES_OF_WISHES, wishInfo, TIMES_FOR, type Wish, type WishId, type WishPlace } from '../../rules/requests';
 import { MADE } from '../../rules/station';
 import { knowsDish } from './cooking-page';
 import { picture } from './pictures';
@@ -34,7 +34,7 @@ export function askCards(bag: Readonly<Items>, thanks: string): string {
     const found = open.find(o => o.place === place);
     if (!found) return '<article class="later"><p>Something new tomorrow morning</p></article>';
     const { wish } = found, { wants, many: of } = wish, hands = handsOver(bag, wish), name = itemInfo(wants).name;
-    return `<article><div class="art">${picture(wants, false, true)}${of > 1 ? `<b>${Math.min(of, bag[wants] ?? 0)}/${of}</b>` : ''}</div><div><h3>${name}</h3><p>“${wish.says}”</p>${clueRow(wants)}</div><div class="pay gives"><small>${hands?.boosted ? `Boosted: ${FOR_BOOSTED}× as much` : 'For it you get'}</small>${listItems(paidFor(wish, hands?.boosted ?? false)).map(([item, much]) => `<span title="${itemInfo(item).name}" aria-label="${much} ${itemInfo(item).name}">${picture(item, false, true)}${much}</span>`).join('')}<button type="button" data-bring="${place}" aria-label="Give ${name}" ${hands ? '' : 'disabled'}>Give</button></div></article>`;
+    return `<article><div class="art">${picture(wants, false, true)}${of > 1 ? `<b>${Math.min(of, bag[wants] ?? 0)}/${of}</b>` : ''}</div><div><h3>${name}</h3><p>“${wish.says}”</p>${clueRow(wants)}</div><div class="pay gives"><small>${hands && hands.version !== 'plain' ? `${VERSION_NAMES[hands.version]}: ${TIMES_FOR[hands.version]}× as much` : 'For it you get'}</small>${listItems(paidFor(wish, hands?.version ?? 'plain')).map(([item, much]) => `<span title="${itemInfo(item).name}" aria-label="${much} ${itemInfo(item).name}">${picture(item, false, true)}${much}</span>`).join('')}<button type="button" data-bring="${place}" aria-label="Give ${name}" ${hands ? '' : 'disabled'}>Give</button></div></article>`;
   }).join('');
   return `<p class="gift" role="status">${thanks ? `<strong>${thanks}</strong>` : ''}<i>${Array.from({ length: GIFT_EVERY }, (_, i) => `<u class="${i < GIFT_EVERY - left ? 'on' : ''}"></u>`).join('')}</i>${left === 1 ? 'The next one brings a gift on top' : `A gift on top after ${left} more`}</p><div class="all">${cards}</div>`;
 }

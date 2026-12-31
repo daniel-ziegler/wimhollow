@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
 import { GUIDE_NOTE, guideStep, isOnOwn, ownStep, ownStepNote, waitsFor } from '../src/rules/features/guide-steps';
 import { bossesOf } from '../src/rules/features/bosses';
+import { WARDS } from '../src/rules/features/combat';
 import { allFences, fenceText, holds } from '../src/rules/features/puzzle-board';
 import { gardensOf } from '../src/rules/features/puzzle-places';
 import { RECIPES, type Items } from '../src/rules/items';
@@ -127,6 +128,21 @@ it('lets nobody have what others solved or learned, until they beat the Seamanti
   expect([...cat.knows()].filter(id => isPatch(RECIPES[id].makes)).sort()).toEqual(['ladybird']);
 }, 240_000);
 
+it('ends her whole chain of slashes when a shield stuns her in the middle of it', () => {
+  const w = world(), ada = w.join('Ada');
+  ada.prepare(); ada.goToHer(); w.wait(4000);
+  const her = w.mantis as unknown as { begin(act: string): void; stun(): void; warned: unknown[]; stunned: boolean };
+  w.adventure.moveTo(ada.me, w.mantis.x, w.mantis.z + 1.5);
+  // Her first blow stuns her while it lands, as it does when it meets a raised shield.
+  let blows = 0; const ward = () => { blows++; if (!her.stunned) her.stun(); return true; }; WARDS.push(ward);
+  try {
+    her.begin('slash'); for (let t = 0; t < 3000 && !blows; t += 50) w.wait(50);
+    expect([blows, her.stunned, her.warned.length]).toEqual([1, true, 0]);
+    w.wait(1500);
+    expect([blows, her.stunned]).toEqual([1, true]);
+  } finally { WARDS.splice(WARDS.indexOf(ward), 1); }
+}, 60_000);
+
 it('lets whoever played before go on where the group was', () => {
   const w = world(), ada = w.join('Ada'); ada.give({ workbench: 1 });
   const { adventure } = w, dawn = adventure.thingsOf('garden').find(t => t.state.board === 'dawn')!;
@@ -167,7 +183,10 @@ it('shows everyone just what they get from a boss, also what comes by luck', () 
   w.adventure.random = () => ((lucky = !lucky) ? 0.001 : 0.999);
   w.wait(8000);
   const shown = ada.heard.flatMap(m => { const { t, to } = (m.t === 'news' ? m.news : {}) as { t?: string; to?: { items: string[] }[] }; return t === 'gives' ? to!.flatMap(one => one.items) : []; });
-  expect(shown).toContain('violet_silk');
+  expect(shown).toContain('pale_silk');
+  // One Violet silk is worth 16 Pale ones, far too much for the first hour.
+  expect(shown).not.toContain('violet_silk');
+  expect(w.adventure.bag(ada.me).violet_silk).toBeUndefined();
   expect(shown.includes('living_thread')).toBe(w.adventure.bag(ada.me).living_thread === 2);
 });
 

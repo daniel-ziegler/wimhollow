@@ -234,18 +234,18 @@ void main() { mat4 place = PLACE; vec3 n = mat3(place)*aOut; vec4 w = place*vec4
 export const inkFlash = (color: number) => {
   // uGone: how much of it has dissolved, in soft flakes that go from the feet up. The rims of what is left shine.
   const paint = make(/* glsl */`out vec3 vAt; void main() { vec4 w = PLACE*vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0004*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt; uniform vec3 uColor; uniform float uFlash, uGone, uFoot;
+    /* glsl */`in vec3 vAt; uniform vec3 uColor, uRim; uniform float uFlash, uGone, uFoot;
 float h(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float flakes(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
-void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(vec3(1.), c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
-  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 } };
+void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), vAt.y - uFoot, mod(vAt.z, 64.)); float left = flakes(q*9.)*.45 + clamp(q.y/1.5, 0., 1.)*.55 + .12 - uGone*1.2; if (left < 0.) discard; c = mix(uRim, c, smoothstep(.02, .09, left)); } o = vec4(screen(c), uFlash); }`, { transparent: true, depthWrite: false });
+  paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) } };
   return paint;
 };
-/** Light on somebody's own body, for what makes them stronger (body-light.ts). It never leaves their shape. Two kinds can be there at once:
- * `uPower` is energy out of the pendant: it runs out from there over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. `uGuard` is protection: a calm rim, after a line has gone down over them (`uCovers`). Flat steps, as everywhere. */
+/** Light on somebody's own body, for what makes them stronger (body-light.ts). It stays inside their shape, and only the light of protection goes around it (aura.ts). Two kinds can be there at once:
+ * `uPower` is energy out of the pendant: it runs out from there over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. `uGuard` is protection: a light tinge, after a line has gone down over them (`uCovers`), and around them the light of aura.ts. Flat steps, as everywhere. */
 export const inkBody = () => {
   const paint = make(/* glsl */`out vec3 vAt, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSeen = mat3(viewMatrix)*(mat3(place)*normal); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0003*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3], uGuards[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow, uGuard, uCovers;
+    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3], uGuards[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow, uGuard, uCovers, uTime;
 float cut(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(cut(i), cut(i + vec3(1,0,0)), f.x), mix(cut(i + vec3(0,1,0)), cut(i + vec3(1,1,0)), f.x), f.y), mix(mix(cut(i + vec3(0,0,1)), cut(i + vec3(1,0,1)), f.x), mix(cut(i + vec3(0,1,1)), cut(i + vec3(1,1,1)), f.x), f.y), f.z); }
 vec4 all = vec4(0.);
@@ -265,16 +265,14 @@ void main() {
     }
   }
   if (uGuard > .01) {
+    // A light tinge of its color lies on them, stronger toward their edges, as through glass. The shell around them is in aura.ts.
     float over = up - (1.5 - uCovers);
-    if (over > 0.) {
-      if (!face) lay(uGuards[2], .16*uGuard); float rim = edge - (1. - .66*uGuard); if (rim > 0. && (!face || rim > .3)) lay(rim > .3 ? uGuards[2] : uGuards[1], .95);
-      if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95);
-    }
+    if (over > 0.) { lay(uGuards[1], (face ? .1 : .18 + .45*smoothstep(.25, .95, edge))*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
   }
   if (all.a < .01) discard;
   o = vec4(screen(all.rgb), all.a); }`, { transparent: true, depthWrite: false });
   const flat = () => [new THREE.Color(), new THREE.Color(), new THREE.Color()];
-  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers'].map(name => [name, { value: 0 }])) };
+  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers', 'uTime'].map(name => [name, { value: 0 }])) };
   return paint;
 };
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.

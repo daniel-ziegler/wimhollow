@@ -16,7 +16,7 @@ export function placeOf({ map }: Land, at: Spot): Place {
 }
 
 type Amounts = { readonly [P in Place]?: number };
-/** How many of each thing there are in each place. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
+/** How many of each thing there are in each place. The old spirit has a riddle about each place (../riddles.ts), so change those too. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
 export const AMOUNTS = {
   branch: { meadow: 60, giants: 8, birches: 12, flowers: 3, brook: 4 },
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
@@ -27,25 +27,26 @@ export const AMOUNTS = {
   reed: { meadow: 14, brook: 22 },
   // For bags, and only here, close to Ondalo's beach: see gathering-wide.ts. Each further person in a group brings as many again (gathering-more.ts).
   brook_flax: { brook: 14 },
-  glowcap: { hollow: 24, caps: 4, glow: 14, shelves: 4, puffs: 4, 'region-caps': 3, 'region-bells': 5 },
+  // Glowcaps are in GLOWCAPS in plenty.ts.
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
   moon_moss: { hollow: 6, caps: 2, shelves: 12, 'region-bells': 1 },
   // Of the crops, each of these is a small patch. Raise PATCHES in wild-crops.ts after a change to them, not SPREAD.
-  // A few kinds grow all over the forest or the Hollow, and each of the eight large areas has one that grows only there.
+  // Tobias wants each to have one home where people know to look for it, and only the carrots also grow a little in the meadow, close to the start. What grows as each kind is in WILD_CROPS in crops.ts.
   wild_dewberry: { meadow: 24, brook: 7 },
-  wild_starberry: { meadow: 9, flowers: 2, birches: 3 },
-  wild_unicorn_carrot: { meadow: 4, giants: 7 },
+  wild_starberry: { meadow: 14 },
+  wild_unicorn_carrot: { meadow: 4 },
   wild_acorn_squash: { giants: 7 },
+  // These two are unicorn carrots and bilberries now.
   wild_elderberry: { birches: 8 },
   wild_bellsquash: { flowers: 9 },
-  wild_lantern_gourd: { brook: 7 },
-  wild_moonmorel: { hollow: 6, shelves: 3, glow: 2 },
-  wild_bilberry: { hollow: 5, puffs: 3, caps: 2 },
-  wild_button_squash: { caps: 7 },
+  wild_lantern_gourd: {},
+  wild_moonmorel: {},
+  wild_bilberry: { hollow: 3, puffs: 3 },
+  wild_button_squash: {},
   wild_buckwheat: { puffs: 7 },
   wild_heartbeet: { shelves: 7 },
-  wild_moon_truffle: { glow: 5 },
+  wild_moon_truffle: {},
 } as const satisfies { readonly [thing: string]: Amounts };
 /** Saved with a world, as the note `gathering:spread`: which round of the amounts it has. */
 export const SPREAD = 7;

@@ -48,7 +48,7 @@ export const RAM = {
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
 export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
-/** The Tollstorm's harder fight, which only the lab has for now (/?test=tollstorm-fierce): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
+/** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
 export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5 };
 /** How long it is stunned. */
@@ -61,7 +61,7 @@ export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 export const FLICK = { every: 1.3, lands: 0.65, radius: 1.25, leads: 0.4, hurts: 9, many: 2 };
 /** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
 export const SEWN = { full: 5, most: 10, worst: 6, health: 0.65, hurts: 0.4 };
-const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
+export const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
 /** Everyone reads RAM, the drawings too, so the harder fight changes the numbers there. A fight that is on keeps its pace. */
@@ -307,6 +307,8 @@ export class Bellwether extends Boss {
         this.met.add(p.id);
         this.hurt(p, this.does.charge, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
       }
+      // Somebody's shield stopped it.
+      if (this.stunned) return;
       if (this.run_ < long) return;
       this.run_ = long; this.age = steps(goes) + 1;
       if (into) { this.did('crash', into, way); this.stun('stuck'); return; }
@@ -385,7 +387,7 @@ export class Bellwether extends Boss {
         l.facing += Math.min(0.2, Math.max(-0.2, turnTo(l.facing, way)));
         if (far(l, p) < lamb.sees) {
           this.set(l, 'crouch', l.from, { x: p.x, z: p.z });
-          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, look: 'storm' });
+          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, others: true, look: 'storm' });
           return;
         }
         for (const o of [...this.lambs.filter(o => o !== l).map(o => ({ x: o.x, z: o.z, radius: 0.6 })), ...this.solids(), { x: this.x, z: this.z, radius: this.body }]) { const off = turnTo(way, wayTo(l, o)); if (far(l, o) < o.radius + 0.9 && Math.abs(off) < 1.4) way = wayTo(l, o) - Math.sign(off || 1) * 1.6; }

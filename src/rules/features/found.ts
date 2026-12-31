@@ -1,60 +1,46 @@
-// What every tree, rock, wild plant, hiding place and rare thing has in common: it teaches gathering, and the levels and knacks of a gatherer (rules/professions.ts) work for all of them alike: how much there is, and what people are in the middle of. All of it only where gathering is on trial (rules/gathers.ts). Elsewhere everything gives what it always gave.
+// What every tree, rock, wild plant, hiding place and rare thing has in common: it teaches gathering, and the levels and knacks of a gatherer (rules/professions.ts) work for all of them alike: how much there is, how likely rare finds are, and what people are in the middle of.
 import type { Adventure } from '../adventure';
 import type { Grade } from '../chopping';
-import { isGathering } from '../gathers';
-import { listItems, stackOf, type ItemId, type Items } from '../items';
-import { beatOf, chainAfter, flies, HIDES, KNACK, luckFrom, NO_FLOW, paceFrom, SURE, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
+import { listItems, type ItemId, type Items } from '../items';
+import { armsFrom, KNACK, landed, luckFrom, NO_FLOW, paceFrom, pickedShare, plantsFrom, stacksFrom, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
-import { placeOf } from './area-mix';
-import { heal, healthOf } from './combat';
 import { fedOf } from './fed';
-import { heartsFor } from './health';
 import { inCombat } from './in-combat';
-import { hasKnack, learnedOf, teachAll } from './skills';
+import { hasKnack, learnedOf, teach } from './skills';
 
+const learned = (adventure: Adventure, player: Player) => learnedOf(adventure, player, 'gathering');
 const hasOf = (adventure: Adventure, player: Player) => (id: KnackId) => hasKnack(adventure, player, id);
-
-/** last: when they last struck or gathered something. since: perfect blows in a row since the last one that brought a find. kinds: different kinds in a row. out: things gathered on this outing, which is saved. areas: how many of them in each area. owed: the parts of things that they haven't got yet. sure: how many sure finds at plants they had. It isn't saved. */
-interface Doing { chain: number; since: number; run: number; last: number; kinds: string[]; out: number; areas: Map<string, number>; owed: Map<ItemId, number>; sure: number }
-const all = new WeakMap<Adventure, Map<string, Doing>>(), outNote = (key: string) => `outing:${key}`;
+/** last: when they last struck something. kind: what they gathered last. owed: the parts of things that they haven't got yet. It isn't saved. */
+interface Doing { flow: Flow; last: number; kind: string | null; owed: Map<ItemId, number> }
+const all = new WeakMap<Adventure, Map<string, Doing>>();
 function doingOf(adventure: Adventure, player: Player): Doing {
-  const people = all.get(adventure) ?? new Map<string, Doing>(), key = adventure.key(player), doing = people.get(key) ?? { chain: 0, since: 0, run: 0, last: -Infinity, kinds: [], out: Number(adventure.recall(outNote(key))) || 0, areas: new Map(), owed: new Map(), sure: 0 };
+  const people = all.get(adventure) ?? new Map<string, Doing>(), key = adventure.key(player), doing = people.get(key) ?? { flow: NO_FLOW, last: -Infinity, kind: null, owed: new Map<ItemId, number>() };
   all.set(adventure, people); people.set(key, doing);
-  if (adventure.now - doing.last > KNACK.run.within) doing.run = 0;
-  if (adventure.now - doing.last > KNACK.chain.waits) doing.chain = doing.since = 0;
+  if (adventure.now - doing.last > KNACK.chain.waits && (doing.flow.chain || doing.flow.beat)) doing.flow = { ...NO_FLOW, net: doing.flow.net };
   return doing;
 }
-export function flowOf(adventure: Adventure, player: Player): Flow { if (!isGathering(adventure)) return NO_FLOW; const { chain, run, kinds, out } = doingOf(adventure, player); return { chain, run, kinds: kinds.length, out }; }
-/** They came home. */
-export function endOuting(adventure: Adventure, player: Player) {
-  if (!isGathering(adventure)) return;
-  const doing = doingOf(adventure, player); if (!doing.out) return;
-  doing.out = 0; doing.areas.clear(); adventure.remember(outNote(adventure.key(player)), 0);
-}
-/** Only for trying: as if they had gathered so many things on this outing. */
-export function setOuting(adventure: Adventure, player: Player, out: number) { doingOf(adventure, player).out = out; adventure.remember(outNote(adventure.key(player)), out); }
-const areaOf = (adventure: Adventure, player: Player) => placeOf(adventure.land, player);
-/** How many times as much something gives them, by their level and what they are in the middle of. */
-function shareOf(adventure: Adventure, player: Player): number {
-  const has = hasOf(adventure, player), { areas } = doingOf(adventure, player), { first, times, stack, stacks } = KNACK.out;
-  const full = has('full_pack') ? listItems(adventure.bag(player)).reduce((sum, [item, many]) => sum + Math.floor(many / stackOf(item)), 0) : 0;
-  return yieldFrom(learnedOf(adventure, player, 'gathering')) * (1 + Math.min(stacks, full) * stack) * (has('new_ground') && (areas.get(areaOf(adventure, player)) ?? 0) < first ? times : 1);
-}
+export const flowOf = (adventure: Adventure, player: Player): Flow => doingOf(adventure, player).flow;
 /** How many times as likely rare finds are for them right now, with what they ate. */
-export const luckOf = (adventure: Adventure, player: Player) => (1 + (fedOf(player).luck ?? 0)) * (isGathering(adventure) ? luckFrom(learnedOf(adventure, player, 'gathering'), hasOf(adventure, player), flowOf(adventure, player)) : 1);
-/** How many times as wide the gold part of their next blow is. */
-export const wideOf = (adventure: Adventure, player: Player) => (!isGathering(adventure) ? 1 : wideFrom(learnedOf(adventure, player, 'gathering'), hasOf(adventure, player), flowOf(adventure, player)));
-export const fliesNow = (adventure: Adventure, player: Player) => isGathering(adventure) && flies(hasOf(adventure, player), flowOf(adventure, player));
+export const luckOf = (adventure: Adventure, player: Player) => (1 + (fedOf(player).luck ?? 0)) * luckFrom(learned(adventure, player), hasOf(adventure, player), flowOf(adventure, player));
+/** How many times as wide the part of their blows is that counts as perfect. */
+export const wideOf = (adventure: Adventure, player: Player) => wideFrom(learned(adventure, player));
 /** How fast they walk right now, next to someone who has learned nothing. */
-export const paceOf = (adventure: Adventure, player: Player) => (!isGathering(adventure) || inCombat(adventure, player) ? 1 : paceFrom(learnedOf(adventure, player, 'gathering'), hasOf(adventure, player), flowOf(adventure, player)));
+export const paceOf = (adventure: Adventure, player: Player) => (inCombat(adventure, player) ? 1 : paceFrom(learned(adventure, player), hasOf(adventure, player)));
+/** How many times as many gathered things fit in one of their stacks. */
+export const growsOf = (adventure: Adventure, player: Player) => stacksFrom(learned(adventure, player), hasOf(adventure, player));
+/** How many times as hard they hit trees and rocks. */
+export const armsOf = (adventure: Adventure, player: Player) => armsFrom(hasOf(adventure, player));
 
+/** What they get of something for their level. from: a tree or rock gives a beginner half and more with each level, a wild plant all of it, and what just lies there never changes. */
+type From = 'work' | 'plant' | 'ground';
 /**
- * What they get of something, by their level. Not by chance: what doesn't make a whole piece counts toward the next one, so half of 3 is 2, 1, 2, 1. Something always comes out.
- * times: for what is marked. Call it once for each thing.
+ * Not by chance: what doesn't make a whole piece counts toward the next one, so half of 3 is 2, 1, 2, 1. Something always comes out.
+ * kind: what they gather, for whoever gets more from the same again, or null for what doesn't count as gathering. Call it once for each thing, before `found`.
  */
-export function haulOf(adventure: Adventure, player: Player, items: Readonly<Items>, times = 1): Items {
-  if (!isGathering(adventure)) return { ...items };
-  const { owed } = doingOf(adventure, player), share = shareOf(adventure, player) * times, got: Items = {};
+export function haulOf(adventure: Adventure, player: Player, items: Readonly<Items>, from: From, kind: string | null): Items {
+  if (!adventure.gear) return { ...items };
+  const doing = doingOf(adventure, player), { owed } = doing, points = learned(adventure, player), got: Items = {};
+  const share = (from === 'work' ? yieldFrom(points) : from === 'plant' ? plantsFrom(points) : 1) * pickedShare(hasOf(adventure, player), kind !== null && kind === doing.kind);
   for (const [item, many] of listItems(items)) {
     // The first half piece is rounded up, so that nobody begins with less than half.
     const sum = (owed.get(item) ?? 0.5) + many * share, whole = Math.floor(sum + 1e-6);
@@ -64,40 +50,19 @@ export function haulOf(adventure: Adventure, player: Player, items: Readonly<Ite
   if (first && !listItems(got).length) { got[first[0]] = 1; owed.set(first[0], owed.get(first[0])! - 1); }
   return got;
 }
-/** What lies around one by one is never less than that. */
-export const atLeast = (adventure: Adventure, player: Player, item: ItemId, many: number): Items => (!isGathering(adventure) || shareOf(adventure, player) <= 1 ? { [item]: many } : haulOf(adventure, player, { [item]: many }));
 
-/** Something rare that is no luck. Without an item it is the next of `SURE`. */
-export function bring(adventure: Adventure, player: Player, item: ItemId = SURE[doingOf(adventure, player).sure++ % SURE.length]!) {
-  adventure.give(player, { [item]: 1 });
-  adventure.news('bag', { got: item }, player);
+/** A blow at a tree or rock, before what it brings is rolled. Says what it counts as, and whether it sets off a Shockwave. */
+export function struck(adventure: Adventure, player: Player, blow: Grade): { blow: Grade; saved: boolean; wave: boolean } {
+  const doing = doingOf(adventure, player), { flow, ...is } = landed(doing.flow, blow, hasOf(adventure, player));
+  doing.flow = flow; doing.last = adventure.now;
+  return is;
 }
-/** A blow at a tree or rock, before what it brings is rolled. find: what a full chain brings there. Returns how many times as hard it hits. */
-export function struck(adventure: Adventure, player: Player, blow: Grade, find: ItemId): number {
-  if (!isGathering(adventure)) return 1;
-  const doing = doingOf(adventure, player), has = hasOf(adventure, player);
-  doing.chain = chainAfter(doing.chain, blow, has); doing.since = chainAfter(doing.since, blow, has); doing.last = adventure.now;
-  if (doing.since >= KNACK.chain.finds) { doing.since = 0; if (has('full_chain')) bring(adventure, player, find); }
-  return beatOf(doing.chain, blow, has);
-}
-/** What a wild plant hides, or null. */
-export function hiddenIn(adventure: Adventure, player: Player): ItemId | null {
-  if (!isGathering(adventure)) return null;
-  const luck = luckOf(adventure, player), star = HIDES.starlit_fruit * luck, chance = adventure.random();
-  return chance < star ? 'starlit_fruit' : chance < star + HIDES.heirloom_seed * luck ? 'heirloom_seed' : null;
-}
+/** perfect: the share of the blows behind a find that were perfect. How many times as likely the very rarest find gets. */
+export const eyeOf = (adventure: Adventure, player: Player, perfect: number) => (perfect > 0 && hasKnack(adventure, player, 'golden_eye') ? 1 + (KNACK.eye - 1) * perfect : 1);
+/** Whether this find comes one rarity higher. Chance is only asked for whoever has the knack. */
+export const isBetter = (adventure: Adventure, player: Player) => hasKnack(adventure, player, 'one_better') && adventure.random() < KNACK.better;
+/** How many of a rare find they get. */
+export const manyOfFind = (adventure: Adventure, player: Player) => (hasKnack(adventure, player, 'two_for_one') && adventure.random() < KNACK.double ? 2 : 1);
 
-/** One more is gathered. find: what it brings where a knack makes a find sure. */
-export function found(adventure: Adventure, player: Player, kind: string, points: number, find?: ItemId) {
-  if (!isGathering(adventure)) return;
-  const doing = doingOf(adventure, player), has = hasOf(adventure, player);
-  const area = areaOf(adventure, player), { heals, from, finds } = KNACK.out;
-  doing.out++; doing.areas.set(area, (doing.areas.get(area) ?? 0) + 1); adventure.remember(outNote(adventure.key(player)), doing.out);
-  if (doing.out % heals === 0 && has('trail_snack')) { const { most } = healthOf(adventure, player); heal(adventure, player, most / heartsFor(most).length); }
-  if (doing.out > from && (doing.out - from) % finds === 0 && has('grand_tour')) bring(adventure, player, find);
-  doing.run++; doing.last = adventure.now;
-  doing.kinds = doing.kinds.includes(kind) ? [kind] : [...doing.kinds, kind];
-  teachAll(adventure, player, 'gathering', [[kind, points]]);
-  if (doing.run % KNACK.run.finds === 0 && has('wind_walker')) bring(adventure, player, find);
-  if (doing.kinds.length >= KNACK.kinds) { doing.kinds = []; if (has('collector')) bring(adventure, player, find); }
-}
+/** One more is gathered. */
+export function found(adventure: Adventure, player: Player, kind: string, points: number) { if (!adventure.gear) return; doingOf(adventure, player).kind = kind; teach(adventure, player, 'gathering', kind, points); }

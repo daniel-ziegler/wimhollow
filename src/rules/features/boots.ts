@@ -1,5 +1,5 @@
 // What the board makes of a dash, in worlds with gear: how soon it is ready again, and with an element the ring where it ends. All boots and all elements have that same ring. Without an element they only dash.
-import { DASH } from '../config';
+import { DASH, RUN, STEP_MS } from '../config';
 import type { Adventure } from '../adventure';
 import { itemInfo, type Dashing, type ItemId } from '../items';
 import { shortestOf } from '../patchwork';
@@ -19,7 +19,8 @@ export const RING = { damage: 6, reach: 2 } as const;
 const WIDER: { readonly [I in ItemId]?: number } = { clover_boots: 3 };
 export const ringOf = (item: ItemId): number => WIDER[item] ?? RING.reach;
 
-interface Run { x: number; z: number; seen: number; going: boolean }
+/** runs: how many runs in place of a dash they had made, and until when the last one goes, or 0. */
+interface Run { x: number; z: number; seen: number; going: boolean; runs: number; until: number }
 interface Boots { runs: WeakMap<Player, Run>; told: WeakMap<Player, string> }
 const all = new WeakMap<Adventure, Boots>();
 const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(adventure, { runs: new WeakMap(), told: new WeakMap() }).get(adventure)!;
@@ -27,10 +28,10 @@ const bootsIn = (adventure: Adventure): Boots => all.get(adventure) ?? all.set(a
 /** What boots let someone do, with what the board adds. more: dashes in a row from food. */
 function dashWith(piece: SlotBuild | null, more = 0): Dashing | null {
   const plain = piece && itemInfo(piece.item).dash;
-  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0) + more, recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)) } : null;
+  return plain ? { ...plain, charges: plain.charges + (piece.twice ? 1 : 0) + more, recharge: Math.round(Math.max(shortestOf(plain.recharge, 'boots'), plain.recharge / piece.quicker)), ...(piece.simmers && { runs: piece.simmers }) } : null;
 }
 
-/** A dash is over. from: where it began. */
+/** A dash is over, or a run in its place. from: where it began. */
 function landed(adventure: Adventure, player: Player, from: { x: number; z: number }) {
   const piece = buildOf(adventure, player).slots.boots;
   if (!piece || isDown(adventure, player)) return;
@@ -53,17 +54,22 @@ function landed(adventure: Adventure, player: Player, from: { x: number; z: numb
 export const boots: Feature = {
   gear: true,
   joined(adventure, player) { bootsIn(adventure).told.delete(player); },
+  left(adventure, player) { adventure.land.runs.delete(player); },
   step(adventure) {
     const mine = bootsIn(adventure);
     for (const player of adventure.players.values()) {
       const dash = dashWith(buildOf(adventure, player).slots.boots, fedOf(player).leaps), text = JSON.stringify(dash);
       if (JSON.stringify(player.boots) !== text) player.boots = dash;
+      if (dash?.runs) adventure.land.runs.set(player, dash.runs); else adventure.land.runs.delete(player);
       if (mine.told.get(player) !== text) { mine.told.set(player, text); adventure.news('dash', { boots: dash && { ...dash } }, player); }
       let run = mine.runs.get(player);
-      if (!run) mine.runs.set(player, run = { x: player.x, z: player.z, seen: player.dashes, going: false });
+      if (!run) mine.runs.set(player, run = { x: player.x, z: player.z, seen: player.dashes, going: false, runs: player.run.count, until: 0 });
       if (run.seen !== player.dashes) { run.seen = player.dashes; run.going = true; }
       if (run.going && (player.dash === 0 || player.dash >= DASH.steps.length)) { run.going = false; landed(adventure, player, { x: run.x, z: run.z }); }
-      if (!run.going) { run.x = player.x; run.z = player.z; }
+      const again = run.runs !== player.run.count;
+      if (run.until && (again || adventure.now >= run.until)) { run.until = 0; landed(adventure, player, { x: run.x, z: run.z }); }
+      if (again) { run.runs = player.run.count; run.until = adventure.now + RUN.steps * STEP_MS; run.x = player.x; run.z = player.z; }
+      if (!run.going && !run.until) { run.x = player.x; run.z = player.z; }
     }
   },
 };

@@ -5,16 +5,16 @@ import { clamp } from '../../../rules/numbers';
 import type { Element } from '../../pack/look';
 import { tuned } from '../../tune';
 
-export const KINDLE = tuned('fire_patch', 'Plants that fire goes through', { light: 1, through: 1, lasts: 420, scorched: 0.75, heals: 3200, around: 1.1 }, {
+export const KINDLE = tuned('fire_patch', 'Plants that fire goes through', { light: 1, through: 1, lasts: 420, scorched: 0.75, heals: 1200, around: 1.1 }, {
   light: ['How brightly they glow', 0, 2.5], through: ['How far fire shows through them', 0, 1], lasts: ['How long they glow, ms', 80, 2500], scorched: ['How far they are scorched', 0, 1], heals: ['How long they stay scorched, ms', 0, 12000], around: ['How far past the blade, in tiles', 0, 2],
 });
 /** The sliders as the shaders get them: the light, how far things show through, and how far they are scorched. */
 export const kindles = { get x() { return KINDLE.light; }, get y() { return KINDLE.through; }, get z() { return KINDLE.scorched; } };
 /** As the shaders of plants count: like on the screen. */
 const seen = (hex: number) => new THREE.Color(hex).convertLinearToSRGB();
-/** The light of each element in a leaf, and how long it stays next to fire's. */
+/** The light of each element in a leaf, and how long it stays, as a part of `lasts`. */
 export const LIGHT: Record<Element, { color: THREE.Color; stays: number }> = {
-  fire: { color: seen(0xffb640), stays: 1 }, lightning: { color: seen(0x7fd0ff), stays: 0.45 }, frost: { color: seen(0x9fe4ff), stays: 1 }, wind: { color: seen(0x8fcfbb), stays: 0.5 },
+  fire: { color: seen(0xffb640), stays: 0.36 }, lightning: { color: seen(0x7fd0ff), stays: 0.45 }, frost: { color: seen(0x9fe4ff), stays: 1 }, wind: { color: seen(0x8fcfbb), stays: 0.5 },
   shadow: { color: seen(0x8a4fd0), stays: 1.1 }, radiance: { color: seen(0xffd45e), stays: 1.1 }, life: { color: seen(0x74e04a), stays: 1.3 },
 };
 const DOTS = 5, TILES = 64, SIDE = DOTS * TILES; // as in tread.ts
@@ -41,10 +41,10 @@ export class Kindle {
     if (this.sent) renderer.copyTextureToTexture(this.source, this.map, this.changed, this.changed.min);
     this.changed.makeEmpty();
   }
-  /** These elements go through the plants around a place. much: how strongly, from 0 to 1, from the place and how far that is. */
-  touch(es: readonly Element[], x: number, z: number, reach: number, much: (dx: number, dz: number, away: number) => number) {
+  /** These elements go through the plants around a place. much: how strongly, from 0 to 1, from the place and how far that is. scorches: whether fire leaves them brown. */
+  touch(es: readonly Element[], x: number, z: number, reach: number, much: (dx: number, dz: number, away: number) => number, scorches = true) {
     if (!es.length) return;
-    const n = es.length, light = { r: 0, g: 0, b: 0, stays: 0 }, burns = es.includes('fire');
+    const n = es.length, light = { r: 0, g: 0, b: 0, stays: 0 }, burns = scorches && es.includes('fire');
     for (const e of es) { const { color, stays } = LIGHT[e]; light.r += color.r / n; light.g += color.g / n; light.b += color.b / n; light.stays += stays / n; }
     for (let j = Math.floor((z - reach) * DOTS); j <= (z + reach) * DOTS; j++) for (let i = Math.floor((x - reach) * DOTS); i <= (x + reach) * DOTS; i++) {
       const dx = (i + 0.5) / DOTS - x, dz = (j + 0.5) / DOTS - z, away = Math.hypot(dx, dz), heat = away < reach ? clamp(much(dx, dz, away)) : 0;

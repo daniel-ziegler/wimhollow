@@ -1,9 +1,10 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import type { SickleId } from '../rules/crops';
 import { layGardens } from './fencing';
+import { standsOn } from './market-place';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
-import { itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
+import { grownBag, itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
 import type { Packed } from '../rules/features/bag';
 import { EMPTY_BAR, type Bar } from '../rules/slots';
 import type { GearNews } from '../rules/features/gear';
@@ -25,7 +26,7 @@ export interface Person { id: number; name: string; look: number; /** What they 
  * twist: the body turned at the hips, with the left shoulder forward. drop: how far they crouch. stride: the left foot set forward, or with less than 0 the right one.
  * blade: where a held thing points, see Blade. It takes over the first arm.
  * arms: the left and the right one. up: 1 holds the hand in front of them. out: 1 throws it forward, and less than 0 draws it back. */
-export interface Pose { /** How much of a blow this is, from 0 to 1. Only a blow may take a weapon into the ground. */ strikes?: number; /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** How far the head looks ahead of the body as they turn around, in radians. */ seeks?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number; /** How much of them has dissolved, from 0 to 1. Whatever is left is one light blue shape. */ gone?: number }
+export interface Pose { /** In which color they dissolve, if not into light. */ goneTo?: number; /** How much of a blow this is, from 0 to 1. Only a blow may take a weapon into the ground. */ strikes?: number; /** How much of `turn` is the body turning around in a swing, in radians. */ spin?: number; /** How far the head looks ahead of the body as they turn around, in radians. */ seeks?: number; /** Their eyes are closed. */ asleep?: boolean; turn?: number; lean?: number; lie?: number; twist?: number; drop?: number; /** How far they fold forward at the waist, and less than 0 arches the back, in radians. */ bend?: number; /** How high both feet are off the ground, in the figure's own units. */ hop?: number; /** How much their feet trail behind them in the air, from 0 to 1. */ flies?: number; stride?: number; arms?: readonly [Arm, Arm]; blade?: Blade; /** They hold what they carry in front of them with both hands, one on each side: how far ahead of their feet and how high, in the figure's own units, and how far it tips forward, in radians. much: 0 for arms that hang and 1 for hands on it. */ both?: { ahead: number; high: number; tip: number; much: number }; /** How far they step forward for as long as it lasts, in tiles. */ step?: number; more?: More; /** How high they float, in tiles. */ lift?: number; /** They are in a boat or on their way in or out: `lift` is then how high their feet are over the water, whatever ground or bridge is there. */ afloat?: boolean; /** How much they glow in Wim's light blue, from 0 to 1. */ glow?: number; /** How much of them has dissolved, from 0 to 1. Whatever is left is one light blue shape. */ gone?: number }
 export interface Arm { up: number; out: number }
 /** What the ways of moving on trial add to a pose (view/moves/). side: tipped to the side. x, z: how far the body is beside and ahead of the feet. give: how far it is pressed together, or stretched below 0. head: turned, leaning and tipped on top of the body.
  * free: where the other arm points, as for a blade, and how much it does. feet: the left and the right one, from where they usually stand: beside, up, ahead and turned. Lengths are in the figure's own units. */
@@ -42,6 +43,8 @@ export interface Blade { yaw: number; elev: number; wrist: number; roll: number;
   relaxed?: number;
   /** For an axe or a pickaxe: how far up its handle the other hand holds it, in tiles from the first one, and how firmly, from 0 to 1. */
   second?: { at: number; firm: number };
+  /** For two short blades: the one in the other hand, as seen from its own side of the body in the same angles. More than 0 is its own side. */
+  other?: { yaw: number; elev: number; roll: number; far: number; hands: { yaw: number; elev: number } };
   /** For a bow. straight: how far it points the way the person faces, wherever the arm goes, from 0 to 1. pull: how far the string is back, up to 1, and below 0 it swings through. fingers: how firmly the other hand holds the string, from 0 to 1. */
   straight?: number; pull?: number; /** How far the top of a bow is tipped forward by a shot, in radians. Otherwise it stands upright. */ kicks?: number; fingers?: number; /** Its elbow: how far it runs ahead of the hand on the way back, in tiles, how high it is, from 0 to 1, and how far it goes around behind the back. */ elbow?: readonly [ahead: number, high: number, behind?: number]; /** Where that hand is when it isn't on the string: tiles behind, above and beside the grip. */ hand?: readonly [number, number, number] }
 
@@ -66,7 +69,11 @@ export class Game {
   readonly people = new Map<number, Person>();
   you = 0;
   /** Yours. Only in worlds with the prototype's features, like the recipes that the group knows. */
-  bag: Readonly<Items> = {};
+  private carried: Readonly<Items> = {}; private larger = 1;
+  get bag() { return this.carried; }
+  set bag(bag: Readonly<Items>) { this.carried = grownBag(bag, this.larger); }
+  /** How many times as many gathered things fit in one of your stacks. */
+  set grows(times: number) { if (times === this.larger) return; this.larger = times; this.bag = this.carried; }
   /** What is in the slots of the bar, as the rules last said. */
   bar: Bar = EMPTY_BAR;
   /** What you wear, as the rules last said. */
@@ -80,8 +87,8 @@ export class Game {
   readonly foundBy = new Map<RecipeId, number>();
 
   /** Where your own steps have taken you, ahead of the server. */
-  private body: Body = { x: 0, z: 0, facing: 0 };
-  private before: Body = { x: 0, z: 0, facing: 0 };
+  private body: Body = { x: 0, z: 0, facing: 0, story: 0 };
+  private before: Body = { x: 0, z: 0, facing: 0, story: 0 };
   /** Leftover from a correction, faded out so you don't jump. */
   private slip = { x: 0, z: 0 };
   private pending: { seq: number; move: Move }[] = [];
@@ -107,7 +114,7 @@ export class Game {
 
   constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false, /** Whether it begins with the longer first trail. */ readonly intro = false, /** The land, if it was made ahead. */ made: WorldMap | null = null) {
     this.map = made ?? LANDS[landName]();
-    layGardens(this.map);
+    layGardens(this.map); standsOn(this.map);
     this.land = new Land(this.map);
   }
 
@@ -121,7 +128,7 @@ export class Game {
     switch (m.t) {
       case 'welcome':
         // An older world may stand on older land than new ones do.
-        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); }
+        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); standsOn(this.map); }
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {}; this.bar = EMPTY_BAR;
@@ -145,8 +152,8 @@ export class Game {
         // Follow late news slowly and early news quickly.
         this.clock += (guess - this.clock) * (guess > this.clock ? 0.3 : 0.02);
         this.behind.late((this.clock - guess) * STEP_MS);
-        for (const [id, x, z, facing] of m.moved) {
-          if (id === this.you) { this.correct(x, z, m.ack ?? 0); continue; }
+        for (const [id, x, z, facing, story = 0] of m.moved) {
+          if (id === this.you) { this.correct(x, z, story, m.ack ?? 0); continue; }
           const person = this.people.get(id);
           if (!person) continue;
           const last = person.samples.at(-1)!;
@@ -157,7 +164,7 @@ export class Game {
             if (walked && gap <= WALKS_ON) this.behind.late((gap - 1) * STEP_MS); else person.samples.push({ ...last, tick: m.tick - 1 });
           }
           person.aims ||= x === last.x && z === last.z && facing !== last.facing;
-          person.samples.push({ x, z, facing, tick: m.tick });
+          person.samples.push({ x, z, facing, story, tick: m.tick });
           if (person.samples.length > 40) person.samples.shift();
         }
         break;
@@ -186,22 +193,22 @@ export class Game {
   }
 
   private meet(p: PlayerInfo, tick: number) {
-    const at = { x: p.x, z: p.z, facing: p.facing };
+    const at = { x: p.x, z: p.z, facing: p.facing, story: p.story ?? 0 };
     this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
   }
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
-  /** How many times as fast you walk by what you have learned, as the server last said (features/knacks.ts). */
+  /** How much faster your boots make you. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return ((boots && itemInfo(boots).dash?.pace) || 1) * this.fleet; }
+  /** How many times as fast you walk by what you have learned, as the server last said. */
   fleet = 1;
-  /** With what your boots do on top. The server asks them too, see World. */
-  private get quick() { const { boots } = this.worn; return (boots ? itemInfo(boots).dash?.pace ?? 1 : 1) * this.fleet; }
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
-  private correct(x: number, z: number, ack: number) {
+  private correct(x: number, z: number, story: number, ack: number) {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
-    this.body.x = x; this.body.z = z;
+    this.body.x = x; this.body.z = z; this.body.story = story;
     for (const p of this.pending) this.land.stride(this.body, p.move, this.quick);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
@@ -244,6 +251,7 @@ export class Game {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
       facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
+      story: this.body.story ?? 0,
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     this.behind.frame(elapsedMs);
@@ -260,7 +268,7 @@ export class Game {
   }
 
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
-  carry(at: Body) { this.body = { ...at }; this.before = { ...at }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...at }; this.me.walking = false; } }
+  carry(at: Body) { this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
   /** An attack carries you along, by so much in each of the next steps. */
   pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
@@ -297,7 +305,7 @@ function show(person: Person, tick: number, elapsedMs: number) {
   // News of someone turning on the spot comes only now and then, so they turn softly.
   const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs) }; return; }
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs), story: from.story ?? 0 }; return; }
   const share = (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs) };
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs), story: (share < 0.5 ? from : to).story ?? 0 };
 }

@@ -3,6 +3,7 @@
 import type { ImpKind } from '../../../rules/features/kinds';
 import { reactsOf, type Reacts } from '../../../rules/features/reacts';
 import type { SeenImp } from '../../fight';
+import { shareOf } from '../../others';
 
 /** In tiles: up to a thistle imp's height, a body gives way as much as it can. */
 const LIGHT = 1.45;
@@ -14,9 +15,9 @@ export const restOf = (soft: number): number => 140 + 700 * (1 - soft);
 export const WHITE_RESTS = 150;
 
 /** The enemy as its figure sees it: a hit, being dazed and falling can take longer or shorter there. movedAt, litAt: the last blow that moved it and that made it white. */
-export function slower(imp: SeenImp, now: number, soft: number, movedAt: number, litAt: number): SeenImp {
+export function slower(imp: SeenImp, now: number, soft: number, movedAt: number, litAt: number, /** Whose blow made it white. */ litBy: number | undefined): SeenImp {
   const { lasts, dazed, fall } = reactsOf(imp.kind);
-  return { ...imp, soft, litAt, hitAt: now - (now - movedAt) / Math.max(0.1, lasts), t: imp.t / (imp.state === 'hurt' ? Math.max(0.1, dazed) : imp.state === 'dead' ? Math.max(0.1, fall) : 1) };
+  return { ...imp, soft, litAt, ...(litBy !== undefined && { hitBy: litBy }), hitAt: now - (now - movedAt) / Math.max(0.1, lasts), t: imp.t / (imp.state === 'hurt' ? Math.max(0.1, dazed) : imp.state === 'dead' ? Math.max(0.1, fall) : 1) };
 }
 /** How this very one responds to blows: as its kind does, and less the larger it is. Figures ask this and not reactsOf. */
 export function reactsFor({ kind, soft = 1 }: SeenImp): Readonly<Reacts> {
@@ -24,9 +25,9 @@ export function reactsFor({ kind, soft = 1 }: SeenImp): Readonly<Reacts> {
   return soft === 1 ? reacts : { ...reacts, bend: reacts.bend * soft, squash: reacts.squash * soft, jerk: reacts.jerk * soft };
 }
 /** How white an enemy is, from about 1.5 down to below 0. */
-export function whiteAt({ kind, hitAt, litAt = hitAt }: SeenImp, now: number, from = 1.6): number {
+export function whiteAt({ kind, hitAt, litAt = hitAt, hitBy }: SeenImp, now: number, from = 1.6): number {
   const { white } = reactsOf(kind);
-  return white > 0 ? from - ((now - litAt) / 1000 * 11) / white : -1;
+  return white > 0 ? from * shareOf(hitBy) - ((now - litAt) / 1000 * 11) / white : -1;
 }
 /** How much taller an enemy is for a moment, below 0 while it is squashed. much: how far a hit presses it together in the game, from 0 to 1. sinceHit: in seconds, as `slower` gives it. */
 export const springOf = (imp: SeenImp, sinceHit: number, much: number): number =>

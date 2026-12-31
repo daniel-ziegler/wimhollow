@@ -108,6 +108,14 @@ export const pilferedSausage = () => {
     ...[0, 1].flatMap(t => { const [x, y] = at(t), s = t ? 1 : -1; return [round(ball(12, 8), SKIN, [x + s * 0.018, y + 0.034, 0], O, 0.03), round(new THREE.TorusGeometry(0.02, 0.011, 7, 16), TONES.cream, [x + s * 0.005, y + 0.012, 0], [Math.PI / 2, s * 0.5, 0])]; }),
     round(tube([[at(1)[0], at(1)[1] + 0.02, 0.01], [0.3, 0.42, 0.03], [0.24, 0.47, 0.04], [0.32, 0.52, 0.02]], () => 0.009, 24, 6), TONES.cream), glint([-0.13, 0.245, 0.083], [0.04, 0.011, 0.008], [0, -0.3, -0.45]));
 };
+/** Pale crystals heaped up in a small stone bowl, with a faint light in them. */
+export const spiritSalt = (): Shape => {
+  const STONE: Tones = [0x5d5876, 0x9a93ac, 0xcfc8d4], SALT: Tones = [0xa79be0, 0xe4dcff, 0xffffff];
+  const grain = (x: number, y: number, z: number, size: number, turn: number) => cut(new THREE.BoxGeometry(size, size, size).applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(turn, turn * 1.7, turn * 0.6))).translate(x, y, z), SALT);
+  const ring = (n: number, r: number, y: number, size: number, from: number) => Array.from({ length: n }, (_, i) => { const a = (i + from) / n * TAU, own = (i * 0.618 + from) % 1; return grain(Math.sin(a) * r, y + own * 0.02, Math.cos(a) * r, size * (0.85 + own * 0.35), own * 3); });
+  return { solid: join([round(turned([[0, 0], [0.11, 0], [0.13, 0.03], [0.21, 0.1], [0.245, 0.19], [0.225, 0.205], [0.19, 0.17], [0, 0.15]], 26, 32), STONE)]),
+    glow: join([round(ball(24, 14), SALT, [0, 0.185, 0], O, [0.195, 0.1, 0.195]), ...ring(9, 0.165, 0.215, 0.075, 0), ...ring(6, 0.1, 0.275, 0.08, 0.4), grain(0.005, 0.345, 0.01, 0.105, 0.5), grain(0.27, 0.035, 0.11, 0.07, 0.4), grain(-0.22, 0.03, 0.17, 0.055, 1.1), glint([-0.05, 0.34, 0.09], [0.012, 0.022, 0.008], [0, -0.4, -0.4])]) };
+};
 /** Three round stones that don't quite balance. */
 export const wobbleStone = () => one(...([[0, 0.085, 0.17, 0.085, 0.03, [0x68617c, 0xa59aa8, 0xd8cec8]], [-0.035, 0.235, 0.13, 0.075, -0.14, [0x3f7f7c, 0x74bdaf, 0xb6e4cf]], [0.03, 0.365, 0.09, 0.06, 0.2, [0xb0683c, 0xe9ac66, 0xffd99c]]] as const).map(([x, y, w, h, lean, tones]) => round(ball(22, 16), tones, [x, y, 0], [0, 0, lean], [w, h, w * 0.86], c => times(c, 1 + 0.06 * Math.sin(c.p.x * 30 + y * 40) * Math.sin(c.p.y * 34)))));
 const WHIRL: Flat = [[0.1, 0.0], [0.17, 0.14], [0.14, 0.32], [-0.02, 0.41], [-0.16, 0.33], [-0.16, 0.2], [-0.05, 0.16], [0.0, 0.23]];

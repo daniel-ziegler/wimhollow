@@ -84,17 +84,16 @@ function sign(adventure: Adventure) {
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
-
 /** Who opens the chests of the camps with land of their own (isles/). */
 export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
-/** Who opens a chest first in a world that is only for trying (builds.ts). It returns false for one that it leaves to this file. */
+/** Who opens a chest first in a world that is only for trying (builds.ts, chest-try.ts). It returns false for one that it leaves to this file. */
 export const TRIED = new WeakMap<Adventure, (player: Player, chest: Thing) => boolean>();
 
 export const regions: Feature = {
   gear: true,
   open(adventure) {
     for (const region of areasOf(adventure)) {
-      const note = `regions:${region.id}`;
+      const isMoved = region.id === 'spin' && adventure.land.map.divided, note = `regions:${region.id}${isMoved ? ':south' : ''}`;
       if (adventure.recall(note)) continue;
       const village = VILLAGES[region.id];
       if (village) build(adventure, region, village); else furnish(adventure, region);

@@ -9,11 +9,37 @@
 #hud#hud .gear-top .pockets > h3 { font-size: 1.05rem; color: #c9efe4; white-space: nowrap; }
 #hud#hud .gear-top .pockets > h3:not(:first-child) { margin-top: .55rem; }
 #hud .gear-top h3 b { font: inherit; color: var(--t3); }
+#hud#hud #bag .gear-top .seed-bag h3 b { color: var(--ink); }
 #hud .gear-top h3 b.full { color: #ffd98a; }
-/* What is taken off stays where it lies in this list, so it needs no free pocket, which would push everything below it down. */
+/* Tools have their own places above, so nothing needs this free pocket. */
 #hud#hud #bag .gear-top [data-hole=gear] { display: none; }
+/* What you wear and your tools, and below them the slots: nine in a row everywhere, the bar first. So the number can be counted. The names are in the card, because nine in a row leave no room for them. */
+#hud#hud #bag .gear-top .pockets { container: list / inline-size; }
+#hud#hud #bag .gear-top .pockets > :is(.whole, .found) { grid-column: 1 / -1; min-width: 0; }
+#hud#hud #bag .gear-top .found { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170 * var(--p)), 1fr)); gap: calc(18 * var(--p)); }
+#hud#hud #bag .gear-top .found h3 { grid-column: 1 / -1; }
+#hud#hud #bag .gear-top .whole { --gap: clamp(3px, 1cqw, 8px); --one: calc((100cqw - 8 * var(--gap)) / 9); --p: calc(var(--one) / 150); container: none; }
+#hud#hud #bag .gear-top .whole .nine { display: grid; grid-template-columns: repeat(9, var(--one)); gap: var(--gap); }
+#hud#hud #bag .gear-top .whole .pocket { width: auto; height: var(--one); min-width: 0; }
+#hud#hud #bag .gear-top .whole .pocket > :is(img, .no-picture) { top: calc(22 * var(--p)); width: calc(108 * var(--p)); height: calc(108 * var(--p)); }
+#hud#hud #bag .gear-top .whole .pocket > span:not(.no-picture) { display: none; }
+#hud#hud #bag .gear-top .whole .pocket .count { right: calc(10 * var(--p)); bottom: calc(6 * var(--p)); font-size: max(calc(40 * var(--p)), .72rem); }
+#hud#hud #bag .gear-top .whole .pocket kbd { left: -4px; right: auto; top: -5px; min-width: 1.05rem; height: 1.05rem; padding: 0 .15rem; font-size: .68rem; background: var(--paper); }
+#hud#hud #bag .gear-top .whole h3 { display: flex; align-items: center; gap: .6em; margin: 0 0 .4rem; }
+#hud#hud #bag .gear-top .on-you { display: flex; justify-content: space-between; margin-bottom: .9rem; }
+#hud#hud #bag .gear-top .on-you .nine { grid-template-columns: repeat(4, var(--one)); }
+#hud#hud #bag .gear-top .whole > h3 { font-size: 1.35rem; color: var(--paper); }
+/* The bar is the first row, on the leather that it has below the world too. */
+#hud#hud #bag .gear-top .nine.bar { margin: 0 -6px 8px; padding: 6px; border-radius: 12px; background: var(--strap); box-shadow: 0 0 0 2px var(--ink); }
+#hud#hud #bag .gear-top .pocket.both > img { opacity: .4; }
 /* The line of a heading goes on up to its button. */
 #hud .gear-top h3 .tidy { order: 1; min-height: 1.7rem !important; font-size: .85rem !important; }
+/* There are no kinds beside the list here: Tobias found them confusing. One page shows everything, with a search and three ways to sort. */
+#hud#hud #bag .windowed .page:has(> .gear-top.with-gear) { padding-left: 22px; }
+#hud#hud #bag .gear-top .sort-by { display: flex; align-items: center; gap: .3rem; margin-left: auto; font: 800 .85rem/1 Nunito, ui-rounded, system-ui, sans-serif; color: var(--t3); }
+#hud#hud #bag .gear-top .sort-by button { min-height: 1.75rem; padding: 0 .75rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; cursor: pointer; }
+#hud#hud #bag .gear-top .sort-by button:first-of-type { margin-left: .2rem; }
+#hud#hud #bag .gear-top .sort-by button:hover { background: var(--button-top); }
 /* What you wear: the light beige of a button, and the word. */
 #hud#hud #bag .gear-top .pocket.wears:not(.other) { background: var(--button); box-shadow: inset 0 calc(15 * var(--p)) 0 var(--button-top), inset 0 calc(18 * var(--p)) 0 var(--ink); }
 #hud#hud #bag .gear-top .pocket.wears:not(.other) > span { color: var(--ink); text-shadow: none; -webkit-text-stroke: 0; }
@@ -21,8 +47,7 @@
 #hud#hud #bag .gear-top .pocket em.is-worn { left: auto; right: calc(-6 * var(--p)); background: var(--cream); }
 #hud#hud #bag .gear-top .pocket.picked { outline: 3px solid var(--cream); outline-offset: 1px; }
 #hud .gear-top .pocket.bare { display: grid; align-content: center; justify-items: center; gap: .2rem; color: var(--t3); }
-#hud .gear-top .pocket.bare svg { width: 45%; opacity: .7; }
-#hud#hud .gear-top .pocket.bare span { position: static; color: var(--t3); opacity: .85; }
+#hud .gear-top .pocket.bare svg { width: 50%; opacity: .7; }
 
 /* ---- the card ---- The words scroll, so that its button is always in the same place. */
 #hud#hud #bag .gear-top .telling { grid-area: 3 / 1; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; max-height: 46cqh; margin: .3rem .6rem .5rem 0; padding: .6rem .8rem .7rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--paper); color: var(--ink); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); }
@@ -65,6 +90,20 @@
   #hud#hud .telling footer p { display: none; }
   #hud .telling footer { margin-top: .4rem; }
 }
+/* The bar isn't above the page any more, so it begins right below the tabs. */
+#hud#hud #bag .windowed .page:has(> .gear-top.with-gear) { padding-top: 8px; }
+/* On a phone nine slots need the whole width to be large enough for a finger. */
+@container pane (max-width: 560px) {
+  #hud#hud #bag .page:has(> .gear-top.with-gear) { padding: 64px 0 34px; }
+  #hud#hud #bag .gear-top .whole > h3 { flex-wrap: wrap; gap: .3em .5em; }
+  #hud#hud #bag .gear-top .sort-by button { min-height: 2rem; padding: 0 .6rem; }
+  #hud#hud #bag .page > .gear-top.with-gear { padding: 0 0 0 10px; min-height: 0; }
+  #hud#hud #bag .gear-top .nine.bar { margin-inline: -3px; padding-inline: 3px; }
+  #hud#hud #bag .gear-top .whole .pocket .worn { display: none; }
+  #hud#hud #bag .gear-top .whole .pocket { border-radius: 8px 8px 12px 12px; }
+  #hud#hud #bag .gear-top .whole .pocket::after { display: none; }
+}
+:where(.by-touch) { #hud#hud #bag .gear-top .whole kbd { display: none; } }
 @container pane (min-width: 561px) and (min-aspect-ratio: 1/1) {
   #hud#hud #bag .gear-top.with-gear.neat { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 31cqw, 340px); }
   #hud#hud #bag .gear-top .telling, #hud#hud #bag .gear-top .telling.empty { grid-area: 2 / 2; display: flex; max-height: none; margin: 12px 14px 10px 0; padding: .8rem 1rem .9rem; }
@@ -76,7 +115,6 @@
 #hud#hud #bag .recipes.gear-top > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; padding-right: .9rem; }
 #hud#hud #bag .recipes.gear-top .pockets { margin-top: 0; padding: 12px 10px 8px 8px; }
 #hud#hud #bag .recipes.gear-top .pocket.told { outline: 3px solid var(--cream); outline-offset: 1px; }
-#hud#hud #bag .gear-top .pocket em.is-ready { left: auto; right: calc(-6 * var(--p)); top: calc(-9 * var(--p)); padding: 0 .4rem; background: var(--cream); font-size: .68rem; line-height: 1.3; }
 #hud#hud #bag .gear-top .showing { display: flex; align-items: center; gap: .7rem; color: #ffd98a; font-size: 1.35rem; white-space: nowrap; }
 #hud#hud #bag .gear-top > header :is(.change, .showing button) { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
 #hud#hud #bag .gear-top > header :is(.change, .showing button):hover { background: var(--button-top); }
@@ -137,3 +175,10 @@
 #hud#hud #bag .gear-top.with-gear.neat.by-chest { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
 #hud#hud #bag .gear-top.by-chest .pockets { grid-area: 2 / 1; }
 #hud#hud #bag > .telling.stands:not([hidden]) { position: fixed; box-sizing: border-box; display: grid; place-content: center; padding: 1rem; border: 3px solid var(--ink); border-radius: 1.2rem; background: var(--paper); box-shadow: 0 .3rem 0 rgb(29 24 48 / .4); color: #7a5130; font: 800 1rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; text-align: center; }
+/* What a recipe makes and what it needs scroll together, so that neither is squeezed to a line. What to press stays below them. */
+#hud#hud #bag .gear-top.recipes:not(.dishes) .makes { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; padding-bottom: 0; }
+#hud#hud #bag .gear-top.recipes:not(.dishes) .makes > * { flex: none; }
+#hud#hud #bag .gear-top.recipes:not(.dishes) .makes .tells { overflow: visible; min-height: 0; padding-bottom: 0; mask-image: none; }
+#hud#hud #bag .gear-top.recipes:not(.dishes) .makes > :is(.where, .deeds):last-child { position: sticky; z-index: 1; bottom: 0; margin: auto 0 0; padding: .5rem 0 .8rem; background: var(--l-card, var(--paper)); }
+/* How to see what a word means stays as small as in a tooltip. */
+#hud#hud #bag .gear-top .makes .tells .words { color: #7a5130; font-size: .78rem; line-height: 1.35; }

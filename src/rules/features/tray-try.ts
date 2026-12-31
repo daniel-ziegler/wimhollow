@@ -1,0 +1,46 @@
+// Only for a page made for trying the building tray (/?test=tray): beside the wooden house of furnish-try.ts, one of two stories with windows, stairs and a roof in a style of a pack, and a thatched cottage with its garden. A server never calls this.
+import type { Adventure } from '../adventure';
+import type { ThingState } from '../things';
+import type { Player } from '../world';
+import { hungOn, type PieceId } from '../furniture';
+import { openGround } from './raid-try';
+
+export function tryTray(adventure: Adventure, player: Player) {
+  adventure.give(player, { stone_wall: 60 });
+  const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
+  if (at) tryStone(adventure, at);
+  tryCottage(adventure, player);
+}
+function tryStone(adventure: Adventure, at: { x: number; z: number }) {
+  const { x, z } = at, style = 'stone';
+  for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
+  // Two stories: the stairs go up along the left wall, and the rest of the upper floor is a room.
+  for (const story of [0, 1]) {
+    const piece: ThingState = { style, ...(story && { story }) };
+    for (let i = -2; i <= 2; i++) {
+      adventure.add('wall', x + i, z - 2.5, { ...piece, turn: 0, pane: i === 0, ...(!i && { cut: 'twin' }) });
+      adventure.add(i === 0 && !story ? 'door' : 'wall', x + i, z + 2.5, { ...piece, turn: 0, ...(i || story ? { pane: i % 2 !== 0 || story === 1, cut: story ? (i ? 'tall' : 'round') : i % 2 ? 'shut' : '' } : { cut: 'dutch' }) });
+      adventure.add('wall', x - 2.5, z + i, { ...piece, turn: 1, pane: i === 2 }); adventure.add('wall', x + 2.5, z + i, { ...piece, turn: 1, pane: i % 2 !== 0, ...(i % 2 && { cut: 'wide' }) });
+      for (let j = -2; j <= 2; j++) {
+        if (!story || i > -2 || Math.abs(j) > 1) adventure.add('floor', x + i, z + j, piece);
+        if (story) adventure.add('roof', x + i, z + j, { ...piece, gable: true, turn: 0 });
+      }
+    }
+  }
+  adventure.add('stairs', x - 2, z, { turn: 0, style, tall: true });
+}
+/** Everything that the thatched cottage of the concept art needs. */
+function tryCottage(adventure: Adventure, player: Player) {
+  const at = [[9, 0], [8, -3], [9, 4], [10, 7], [11, -6], [0, 10], [-10, 5], [-11, -3]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 5));
+  if (!at) return;
+  const { x, z } = at, style = 'thatch', wall = (px: number, pz: number, turn: number, cut?: string) => adventure.add('wall', x + px, z + pz, { style, turn, ...(cut && { pane: true, cut }) });
+  for (let tz = -3; tz <= 4; tz += 2) for (let tx = -3; tx <= 3; tx += 2) adventure.clearGround(x + tx, z + tz);
+  for (let i = -2; i <= 2; i++) {
+    wall(i, -2.5, 0, i % 2 ? 'cottage' : undefined);
+    if (i) wall(i, 1.5, 0, i % 2 ? 'cottage' : undefined); else adventure.add('door', x, z + 1.5, { style, turn: 0, cut: 'arch' });
+    for (let j = -2; j <= 1; j++) { adventure.add('floor', x + i, z + j, { style }); adventure.add('roof', x + i, z + j, { style, gable: true, turn: 0, ...(j === 1 && Math.abs(i) === 1 ? { cut: 'dormer' } : j === -1 && i === 2 ? { cut: 'chimney' } : {}) }); }
+  }
+  for (let j = -2; j <= 1; j++) for (const side of [-2.5, 2.5]) wall(side, j, 1, j === 0 ? 'arched' : undefined);
+  for (const i of [-1, 1]) { const box = hungOn(adventure.land, 'oak_flowerbox', { x: x + i, z: z + 1.6 }, 0); if (box) adventure.add('furniture', box.x, box.z, { piece: box.piece, way: box.way, on: 0 }); }
+  for (const [px, pz, piece] of [[-0.75, 1.95, 'oak_pot'], [0.75, 1.95, 'cream_pot'], [2.1, 2, 'birch_trough'], [-2.2, 2, 'oak_barrel'], [2.95, 1.2, 'sage_shrub']] as const satisfies readonly (readonly [number, number, PieceId])[]) adventure.add('furniture', x + px, z + pz, { piece, way: 0, on: 0 });
+}

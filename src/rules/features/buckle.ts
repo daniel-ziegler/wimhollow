@@ -6,7 +6,7 @@ import type { BetweenNews } from './between';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
-import { BLOCKED, enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
+import { enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
 import { strike, type Through } from './echoes';
 import { addAll } from './elements';
 import type { Feature } from './feature';
@@ -26,6 +26,7 @@ export const LENT = {
     greatsword: { damage: 9, reach: 2.4, arc: 1.2, push: 2, stagger: 8 },
     acorn_maul: { damage: 8, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 8 },
     moonsliver: { damage: 10, reach: 1.9, arc: 1.2, push: 1.6, stagger: 8 },
+    nightglass_daggers: { damage: 10, reach: 1.7, arc: 1.2, push: 1.2, stagger: 7 },
     frostfang: { damage: 12, reach: 2.4, arc: 1.2, push: 2, stagger: 10 },
     bellringer: { damage: 10, reach: 2.2, arc: Math.PI, push: 3.5, stagger: 10 },
     ramhorn_bow: { damage: 8, reach: 4.4, arc: 0.3, push: 1.4, stagger: 5 },
@@ -137,6 +138,5 @@ export function borrow(adventure: Adventure, player: Player, slot: WearSlot, at:
 
 SWUNG.push((adventure, { player, dir, move }) => { if (move === WEAPONS[weaponOf(wornBy(adventure, player))].moves.length - 1) borrow(adventure, player, 'weapon', player, dir); });
 CAST.push((adventure, player, dir) => { borrow(adventure, player, 'weapon', player, dir); });
-BLOCKED.push((adventure, player, _foe, dir) => { borrow(adventure, player, 'offhand', player, dir + Math.PI); });
 
 export const buckle: Feature = { gear: true };
