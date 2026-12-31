@@ -22,7 +22,7 @@ const POP_MS = 650, LEAVE_MS = 260, SPARKLE_MS = 2300;
 const pop = (t: number, from: number) => (t >= 1 ? 1 : from + (1 - from) * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2));
 const tallOf = ({ solid, glow }: Shape) => Math.max(...[solid, glow].map(part => { part?.computeBoundingBox(); return part?.boundingBox?.max.y ?? 0; }));
 /** A plant to draw, standing at this height. */
-export interface Growing<K extends string> { id: number; crop: K; stage: number; x: number; y: number; z: number; /** It stands under a shade cover. */ dim?: boolean }
+export interface Growing<K extends string> { id: number; crop: K; stage: number; x: number; y: number; z: number; /** It stands under a shade cover. */ dim?: boolean; /** So many times as large as usual. */ big?: number }
 interface Seen<K extends string> extends Growing<K> { since: number; isNew: boolean }
 
 /** Draws plants that pop up when they grow, shrink away when they go, and sparkle when they are ready. */
@@ -51,14 +51,14 @@ export function growing<K extends CropId>(group: THREE.Group, rattle: Rattle) {
         let list = lists.get(key);
         if (!list) lists.set(key, list = { places: [], ids: [] });
         if (id !== undefined) list.ids.push(id);
-        list.places.push(place(plant, size * (sizes.get(key) ?? 1)));
+        list.places.push(place(plant, size * (sizes.get(key) ?? (plant.big ?? 1))));
       };
       for (const plant of plants) {
         const { id, crop, x, y, z } = plant, last = CROP_STAGES[crop].length - 1, stage = Math.min(last, Math.max(0, Math.floor(plant.stage) || 0)), was = seen.get(id), before = was?.crop === crop ? was : undefined;
         if (stage < last) wantCrop(crop, stage + 1);
         // Until the next stage can be drawn, it looks as it did.
         if (!batchesOf(plant, stage)) { if (before) { still.set(id, { ...before, y }); put(before, 1, id); } continue; }
-        const mine: Seen<K> = before?.stage === stage ? { ...before, y, dim: !!plant.dim } : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
+        const mine: Seen<K> = before?.stage === stage ? { ...before, y, dim: !!plant.dim, big: plant.big } : { ...plant, stage, since: arrived ? -1e9 : now, isNew: !before };
         still.set(id, mine);
         put(mine, pop((now - mine.since) / POP_MS, mine.isNew ? 0 : 0.72), id);
         if (stage < last) continue;
