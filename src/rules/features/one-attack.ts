@@ -8,7 +8,7 @@ import type { ToadAct } from './toad';
 
 export type GiantId = 'wartlock' | BossKind;
 export const GIANT_IDS: readonly GiantId[] = ['wartlock', 'seamantis', 'bellwether', 'knightshift', 'snufferer'];
-export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Snufferer' };
+export const GIANT_NAMES: Readonly<Record<GiantId, string>> = { wartlock: 'The Wartlock', seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Pandragon' };
 export const isGiant = (id: string): id is GiantId => (GIANT_IDS as readonly string[]).includes(id);
 export type FoeId = ImpKind | GiantId;
 
@@ -80,9 +80,11 @@ export const ATTACKS = {
     bashes: { name: 'Shield: two blows, then its edge', tip: 'Have room behind you, because it pushes you away.' }, charges: { name: 'Shield: charges', tip: 'Step to the side.' }, closes: { name: 'Shield: light over everything', tip: 'Shield up: run to him. Shield down: get away from him.' },
     pounds: { name: 'Hammer: left, right, and down', tip: 'It is for whoever he is after. Nobody else stands in front of him.' }, bounds: { name: 'Hammer: jumps on you', tip: 'Run out of the circle.' }, quakes: { name: 'Hammer: the ground breaks', tip: 'Run as far as you can, then step from one side to the other.' },
     shots: { name: 'Bow: arrows through everybody', tip: 'Nobody stands behind whoever he is after.' }, vaults: { name: 'Bow: jumps back and shoots a fan', tip: 'Stand between two lines.' }, rains: { name: 'Bow: it rains arrows', tip: 'Keep moving, always the same way.' } },
-  snufferer: { claws: { name: 'Two claws, then both at once', tip: 'The last one comes late.' }, scales: { name: 'Heavy dust falls on you', tip: 'Keep moving.' }, plunges: { name: 'Flies up and comes down on you', tip: 'Watch its shadow, and run out of it.' }, gapes: { name: 'Breathes in, and shuts on whoever is near', tip: 'Run away from it all the time, and dash at the end.' }, quakes: { name: 'The ground bursts, further out each time', tip: 'Step in behind the first ring.' }, calls: { name: 'Calls small moths with lamps', tip: 'Beat them, and they leave their lamps.' }, snuff: { name: 'Puts out the light', tip: 'Stand at a lamp on the ground before it is dark.' }, chase: { name: 'Goes after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
-    beats: { name: 'Stage 2: gusts from its wings', tip: 'Step aside.' }, swoops: { name: 'Stage 2: flies across the clearing', tip: 'Step aside, not back.' }, eyes: { name: 'Stage 2: light from the eyes on its wings', tip: 'Move around it, the way that the light turns.' },
-    sweeps: { name: 'Stage 3: a burning wing over one half, then the other', tip: 'Change sides each time.' }, embers: { name: 'Stage 3: fire out of its five lanterns', tip: 'Go between the circles.' } },
+  // The Pandragon, see bosses/pandragon.ts.
+  snufferer: { bats: { name: 'Two paws, then its tail behind it', tip: 'Stand at its side.' }, swipes: { name: 'Stage 2: two paws from high up, then both far out', tip: 'Stand at its side.' }, lunges: { name: 'Stage 3: its head shoots forward three times', tip: 'Nobody stands behind whoever it is after. Then run from its tail.' },
+    rolls: { name: 'Rolls over somebody', tip: 'Step to the side.' }, flops: { name: 'Stage 2: belly flop', tip: 'Run out, then go in to where it landed.' }, dives: { name: 'Stage 3: dives at one after another', tip: 'Step to the side, and stay away from where it lands.' },
+    sneezes: { name: 'Sneezes in all directions', tip: 'Go to where it has just sneezed.' }, sprouts: { name: 'Thorns under everybody', tip: 'Keep walking, away from each other.' }, stomps: { name: 'Stage 2: the ground bursts in rings', tip: 'The rings always come in the same order.' }, blooms: { name: 'Stage 3: thorns everywhere', tip: 'Stand in an open flower.' },
+    hungry: { name: 'Stage 2: small red pandas bring it snacks', tip: 'Beat them all before they get there.' } },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */
 export interface OneAttack { readonly of: FoeId; readonly attack: string }

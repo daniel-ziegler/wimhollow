@@ -2,7 +2,7 @@
 import { far } from '../../numbers';
 import { lateOpen } from '../late';
 import { stun, standUp } from '../combat';
-import { FRONT, type Camp, type LampLook, type Squad, type Stage, type Who } from './stage';
+import { FRONT, type Camp, type HoardLook, type Squad, type Stage, type Who } from './stage';
 
 /** A group that has to fall before the gate does: which of its five slabs has their light, and where they are, for the words at the gate. */
 type Keeper = readonly [slab: number, squad: Squad, where: string];
@@ -81,36 +81,36 @@ export const barracks: Camp = {
   },
 };
 
-/** A stolen lamp: how many blows free its light, whom that heals, and for how long it blinds those who stand near. */
-const LAMP = { hits: 5, near: 9, blinds: 2.6 } as const;
+/** A heap of food: how many blows bring it down, how near people have to be to eat of it, and for how long the enemies around it only pick up snacks. */
+const HOARD = { hits: 5, near: 9, busy: 2.6 } as const;
 export const larder: Camp = {
-  idea: 'Three stolen lamps. Freeing one heals you and blinds whoever guards it, once.',
-  name: 'Where the Lamps Went', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
-  line: 'Something carried the lamps of the old city here, one by one. Each hollow has one of them: hit it until it breaks, and its light heals everyone near and blinds the enemies around it, but only once, so wait for the right moment. When nobody is left, the way opens to whoever wanted all that light.',
+  idea: 'Three heaps of food. Knocking one over heals you and keeps whoever guards it busy, once.',
+  name: 'The Pandragon’s Pantry', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
+  line: 'Something enormous naps down here, and everybody brings it food so that it goes on napping. Each hollow has a heap of it: hit the heap until it falls over, and everyone near gets a bite and is healed, while the enemies dive after the snacks. That works only once, so wait for the right moment. When nobody is left, the way opens to whoever all of this is for.',
   gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 2 }, rare: true,
   build(s: Stage) {
     for (const [r, u] of [[-5.6, -37.4], [5.6, -37.4], [-25, -18.6], [-12.6, -16], [25.4, -5], [13.4, 1.8]] as const) s.put(r > 0 ? 'bigcap' : 'smallcaps', r, u, FRONT);
     for (const [r, u] of [[7.4, -33.6], [-7, -24.4], [-26, -9.4], [26, 5.4], [-4.4, 7]] as const) s.put('deadwood', r, u, FRONT + r);
-    const hollows: readonly { look: LampLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
-      { look: 'lampgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['thistlurk', 'veteran', -4, -27.4], ['thistlurk', 'veteran', 3.4, -31]], more: [[4, ['hive', 'veteran', 1, -25.4]]] },
-      { look: 'lampteal', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['thistlurk', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
-      { look: 'lampred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['thistlurk', 'elite', 17, 2.6]], [4, ['hive', 'elite', 23.6, -1.4]]] },
+    const hollows: readonly { look: HoardLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
+      { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['thistlurk', 'veteran', -4, -27.4], ['thistlurk', 'veteran', 3.4, -31]], more: [[4, ['hive', 'veteran', 1, -25.4]]] },
+      { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['thistlurk', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
+      { look: 'hoardred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['thistlurk', 'elite', 17, 2.6]], [4, ['hive', 'elite', 23.6, -1.4]]] },
     ];
     const squads = hollows.map(({ look, at, who, more }) => {
-      const lamp = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });
+      const heap = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });
       let hits = 0;
-      const off = s.target(lamp, 0.7, () => {
-        if (++hits < LAMP.hits) { s.adventure.change(lamp, { worn: Math.min(4, hits) }); return; }
-        off(); s.change(lamp, 'lampout'); s.news({ t: 'sound', what: 'out' }); s.news({ t: 'burst', x: lamp.x, z: lamp.z, radius: 3.4 });
-        for (const p of s.able) if (far(p, lamp) < LAMP.near) standUp(s.adventure, p);
-        for (const foe of s.foesHere) if (far(foe, lamp) < LAMP.near) stun(s.adventure, foe, LAMP.blinds);
-        s.says = 'Its light is free. It heals you and blinds them.';
+      const off = s.target(heap, 0.9, () => {
+        if (++hits < HOARD.hits) { s.adventure.change(heap, { worn: Math.min(4, hits) }); return; }
+        off(); s.change(heap, 'hoardout'); s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: heap.x, z: heap.z, radius: 3.4 });
+        for (const p of s.able) if (far(p, heap) < HOARD.near) standUp(s.adventure, p);
+        for (const foe of s.foesHere) if (far(foe, heap) < HOARD.near) stun(s.adventure, foe, HOARD.busy);
+        s.says = 'Snacks everywhere! A bite heals you, and they are busy picking them up.';
       });
       return squad;
     });
     s.lastChest(3.6, 8.8);
-    s.rest(-2.6, 10.4, squads, 'Nobody is left here. Rest before you go into the dark.');
-    s.says = 'Somebody has carried lamps here. Break one in a fight: its light heals you and blinds them, once. The gate at the top has a light for each hollow and opens when all are out.';
-    doors(s, 15, [[0, squads[1]!, 'in the hollow on the left'], [2, squads[0]!, 'in the first hollow'], [4, squads[2]!, 'in the hollow on the right']], 'something breathes in the dark behind it.');
+    s.rest(-2.6, 10.4, squads, 'Nobody is left here. Rest before you wake it.');
+    s.says = 'So much food! Knock a heap over in a fight: a bite heals you and keeps them busy, once. The gate at the top has a light for each hollow and opens when all are out.';
+    doors(s, 15, [[0, squads[1]!, 'in the hollow on the left'], [2, squads[0]!, 'in the first hollow'], [4, squads[2]!, 'in the hollow on the right']], 'something large snores behind it.');
   },
 };

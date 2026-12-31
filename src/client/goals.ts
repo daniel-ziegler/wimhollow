@@ -276,7 +276,7 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   // One thing to work towards until they are strong enough. What makes them stronger is the goal below it, from `laterGoal`.
   if (level < MOST_LEVEL) return [{ text: 'Grow stronger on the high mountain, for the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
-  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
+  const doors = ([['knightshift', 'Beat Brightbeard, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Pandragon, behind the storm door in the far south', 'now.lamps']] as const)
     .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
   if (doors.length) return doors;
   return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];

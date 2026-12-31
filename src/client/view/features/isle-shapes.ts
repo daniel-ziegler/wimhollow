@@ -66,6 +66,25 @@ function lamp(color: number | null, worn = 0): ReturnType<Drawn> {
   };
 }
 
+/** Food for the Pandragon in a round basket, heaped as high as a person: berries and apples, pumpkins and honey, or bamboo and buns. Each blow (`worn` from 0 to 4) knocks some of it down beside the basket. Once it has fallen over (`kind` null), the basket lies there and the rest is around it. */
+type Food = 'red' | 'gold' | 'green';
+const HEAP = Array.from({ length: 19 }, (_, i) => { const row = i < 9 ? 0 : i < 15 ? 1 : i < 18 ? 2 : 3, first = [0, 9, 15, 18][row]!, many = [9, 6, 3, 1][row]!, a = (i - first) / many * Math.PI * 2 + row * 0.5; return [Math.sin(a) * [0.52, 0.34, 0.17, 0][row]!, 0.66 + row * 0.24, Math.cos(a) * [0.52, 0.34, 0.17, 0][row]!, a] as const; });
+const food = (kind: Food, i: number): Shape[] => {
+  const stalk = part(new THREE.CylinderGeometry(0.018, 0.024, 0.1, 5), woods[1], 0, 0.2);
+  if (kind === 'red') return i % 3 ? [part(ball(0.19, 0.92), corals[i % 2 ? 1 : 2]), stalk, put(part(leaf(0.14, 0.06, 0.2), leaves[2]), [0, 0.19, 0], [0, i, 0])] : [[0, 0, 0.1], [0.12, 0, -0.07], [-0.12, 0, -0.07], [0, 0.14, 0]].map(([x, y, z]) => part(ball(0.11), violets[1], x, y, z));
+  if (kind === 'gold') return i % 3 ? [...[0, 1, 2, 3, 4].map(k => { const a = k / 5 * Math.PI * 2; return part(ball(0.12, 1.25), golds[k % 2 ? 1 : 0], Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1); }), stalk] : [part(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 12), woods[3]), part(torus(0.15, 0.035, 7, 14).rotateX(Math.PI / 2), golds[2], 0, 0.13), part(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 12), golds[1], 0, 0.13)];
+  return i % 3 ? [part(ball(0.2, 0.72), stones[4]), part(ball(0.05), pinks[2], 0, 0.15)] : [part(ball(0.17, 0.9), leaves[2]), ...[0, 2.1, 4.2].map(a => put(part(leaf(0.3, 0.13, 0.4), leaves[3]), [0, 0.02, 0], [0.5, a, 0]))];
+};
+const basket = (): Shape[] => [part(new THREE.LatheGeometry([[0, 0], [0.52, 0], [0.66, 0.3], [0.72, 0.62], [0.64, 0.62], [0.58, 0.4], [0, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20), woods[2]), part(torus(0.69, 0.06, 7, 24).rotateX(Math.PI / 2), woods[3], 0, 0.62), part(torus(0.63, 0.035, 6, 24).rotateX(Math.PI / 2), woods[1], 0, 0.24)];
+/** Tall stalks of bamboo that stand in the green basket, with their joints. */
+const bamboo = (gone: number): Shape[] => [0, 1, 2, 3].filter(i => i >= gone).flatMap(i => { const a = i * 1.5 + 2.2, from = V(Math.sin(a) * 0.34, 0.4, Math.cos(a) * 0.34), to = V(Math.sin(a) * 0.62, 2.15 - (i % 2) * 0.3, Math.cos(a) * 0.62); return [pole(from, to, 0.06, leaves[i % 2 ? 2 : 1]), ...[0.35, 0.65].map(t => { const m = from.clone().lerp(to, t); return part(ball(0.075, 0.5), leaves[3], m.x, m.y, m.z); }), ...[0.6, 2.4].map(b => put(part(leaf(0.4, 0.12, 0.3), leaves[3]), [to.x, to.y - 0.05, to.z], [0.7, a + b, 0]))]; });
+function foodHeap(kind: Food | null, worn = 0): ReturnType<Drawn> {
+  const beside = (kindOf: Food, many: number, out: number) => Array.from({ length: many }, (_, i) => { const a = i * 2.4 + 0.7, r = out + 0.3 * (i % 3) / 2; return food(kindOf, i).map(p => put(p, [Math.sin(a) * r, 0.16, Math.cos(a) * r], [0.5 * (i % 3), a, 0.4])); }).flat();
+  if (kind === null) return { solid: [...basket().map(p => put(p, [-0.35, 0.62, 0], [0, 0.4, -1.45])), ...(['red', 'gold', 'green'] as const).flatMap((k, i) => beside(k, 3, 0.8 + i * 0.12).map(p => put(p, [0.3, 0, 0], [0, i * 2, 0])))] };
+  // The top goes first.
+  return { solid: [...basket(), ...HEAP.slice(0, HEAP.length - worn * 3).flatMap(([x, y, z, a], i) => food(kind, i).map(p => put(p, [x, y, z], [0.15, a, 0]))), ...(kind === 'green' ? bamboo(worn) : []), ...beside(kind, worn * 2, 0.95)] };
+}
+
 /** An old stone as tall as a person with their arms up. Its gray shell has split open at the front, and its heart glows in a color: each of the five shards of the shell comes off with a blow (`worn` from 0 to 4), and the heart gets smaller. One that is broken (`tones` null) is a dull stump between its pieces. */
 const SHARDS = [[-0.36, 0.06, 1.5, 0.2, 0.3], [0.38, 0.02, 1.25, -0.24, 0.29], [-0.16, -0.34, 1.95, 0.05, 0.36], [0.24, -0.32, 1.7, -0.1, 0.32], [0.06, 0.4, 0.62, 0.04, 0.24]] as const;
 const LOSES = [4, 1, 0, 3] as const;
@@ -669,5 +688,6 @@ export const ISLE_SHAPES = {
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
+  hoardred: worn => foodHeap('red', worn), hoardgold: worn => foodHeap('gold', worn), hoardgreen: worn => foodHeap('green', worn), hoardout: () => foodHeap(null),
   stonered: worn => glowStone(corals, worn), stonegold: worn => glowStone(golds, worn), stoneteal: worn => glowStone(teals, worn), stoneout: () => glowStone(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };

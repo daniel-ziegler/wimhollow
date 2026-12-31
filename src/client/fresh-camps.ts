@@ -12,7 +12,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
 });
 /** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what is new today. */
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
-  { id: 'elements-run' }, { id: 'hit-stop' }, { id: 'daggers', round: 4 }, { id: 'knightshift', round: 6 }, { id: 'lantern', round: 2 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'crossbow', round: 2 }, { id: 'halberd', round: 2 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'busy-fight', round: 8 }, { id: 'mantis-last', round: 4 }, { id: 'ember-clogs', round: 2 }, { id: 'world-fires' }, { id: 'cursor' }, { id: 'wand-elements', round: 6 },
+  { id: 'elements-run' }, { id: 'pandragon', round: 1 }, { id: 'daggers', round: 4 }, { id: 'hit-stop' }, { id: 'knightshift', round: 6 }, { id: 'lantern', round: 2 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'crossbow', round: 2 }, { id: 'halberd', round: 2 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'busy-fight', round: 8 }, { id: 'mantis-last', round: 4 }, { id: 'ember-clogs', round: 2 }, { id: 'world-fires' }, { id: 'cursor' }, { id: 'wand-elements', round: 6 },
 ];
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   // It has no copy in the lab, so it opens where it stands in the world.
