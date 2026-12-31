@@ -31,7 +31,6 @@ export const ghostPace: { every: number } = { every: KNACK.cook.every };
 const nexts = new WeakMap<Adventure, Map<number, number>>();
 const nextsIn = (adventure: Adventure) => { let all = nexts.get(adventure); if (!all) nexts.set(adventure, all = new Map()); return all; };
 
-
 /** Somebody has just made this at a station. If they have a ghost, it goes there and makes the same from now on. */
 export function keepsGhost(adventure: Adventure, cook: Named, fire: Thing, recipe: Recipe) {
   if (!hasKnack(adventure, cook, 'ghost_cook')) return;
@@ -45,18 +44,20 @@ export function chestsBeside({ things }: Pick<Adventure, 'things'>, fire: Thing)
   const off = (chest: Thing) => { const at = nearestAlong(fire, stepOf(fire), chest); return Math.hypot(chest.x - at.x, chest.z - at.z); };
   return [...things.values()].filter(t => t.kind === 'storage_chest' && off(t) <= KNACK.cook.reach).sort((a, b) => off(a) - off(b));
 }
-/** What the browsers see of it in the state of its station: the dish, and what it waits for, if anything. */
-function show(adventure: Adventure, fire: Thing, dish: DishId | '', whose = '', waits: ItemId | '' = '') {
-  const { ghost = '', ghostOf = '', ghostWaits = '' } = fire.state;
-  if (ghost !== dish || ghostOf !== whose || ghostWaits !== waits) adventure.change(fire, { ghost: dish, ghostOf: whose, ghostWaits: waits });
+/** What the browsers see of it in the state of its station: the dish, what it waits for, if anything, when the next is done, how long one takes, and for how many the chests have enough. */
+function show(adventure: Adventure, fire: Thing, dish: DishId | '', whose = '', waits: ItemId | '' = '', next = 0, left = 0) {
+  const now = { ghost: dish, ghostOf: whose, ghostWaits: waits, ghostNext: next, ghostTakes: dish ? ghostPace.every : 0, ghostLeft: left }, { state } = fire;
+  if ((Object.keys(now) as (keyof typeof now)[]).some(key => (state[key] ?? (typeof now[key] === 'number' ? 0 : '')) !== now[key])) adventure.change(fire, now);
 }
+/** More than this many are lined up as this many, so that a full chest doesn't change the station each time. */
+const MANY = 99;
 
 function work(adventure: Adventure, ghost: Ghost, fire: Thing) {
   const chests = chestsBeside(adventure, fire), every = ghostPace.every, { dish, mix, spices, salt } = ghost, has = (item: ItemId) => chests.reduce((sum, chest) => sum + (contents(chest)[item] ?? 0), 0);
   const needs = itemsOf([...mix, ...spices, ...Array<Put>(salt).fill(SALT.item)]), missing = chests.length ? listItems(needs).find(([item, many]) => has(item) < many)?.[0] : 'storage_chest';
-  show(adventure, fire, dish, ghost.name, missing ?? '');
   const next = nextsIn(adventure), at = next.get(fire.id) ?? adventure.now + every;
   next.set(fire.id, at);
+  if (missing || adventure.now < at) show(adventure, fire, dish, ghost.name, missing ?? '', at, missing ? 0 : Math.min(MANY, ...listItems(needs).map(([item, many]) => Math.floor(has(item) / many))));
   if (missing || adventure.now < at) return;
   next.set(fire.id, adventure.now + every);
   const { came, items, seasons, back } = makes(adventure, ghost, fire, ghost), home = chests[0]!;

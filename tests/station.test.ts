@@ -132,7 +132,7 @@ it('lets a cook’s ghost make the last dish again out of the chest, never witho
   putIn(adventure, chest, 'heartbeet', 7); putIn(adventure, chest, 'grumble_honey', 1); putIn(adventure, chest, 'spirit_salt', 9);
   const waits = (ms: number) => { for (let t = 0; t < ms; t += 1000) { time.now += 1000; adventure.step(); } };
   s.send('cooking', { fire: fire().id, mix: ['heartbeet', 'heartbeet', 'heartbeet'], season: ['grumble_honey'], salt: 2 }); s.done();
-  waits(3000); expect(fire().state).toMatchObject({ ghost: 'heartbeet_soup', ghostWaits: '' });
+  waits(3000); expect(fire().state).toMatchObject({ ghost: 'heartbeet_soup', ghostWaits: '', ghostLeft: 1 });
   waits(ghostPace.every * 3);
   // One more, and then it waits for honey instead of making a worse one.
   expect([contents(chest), fire().state.ghostWaits]).toEqual([{ heartbeet: 4, spirit_salt: 7, heartbeet_soup: 1 }, 'grumble_honey']);

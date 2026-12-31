@@ -10,7 +10,7 @@ import { hands } from '../hands';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
 import { OLD_CROPS } from '../../rules/crops';
-import { FIXED, type SpiceId } from '../../rules/spices';
+import { FIXED, seasonOf, spiceLines, type SpiceId } from '../../rules/spices';
 import { LASTS, MADE, spicesAt, STATION } from '../../rules/station';
 import './dish-sorts.css';
 import { linesOfBuffs, linesOfFood } from './item-effects';
@@ -82,16 +82,22 @@ export const foundText = (): string => { const { book: { made }, ladle } = cookb
 
 const percent = (part: number) => Math.round(part * 100);
 /** How often a dish of yours comes out better than plain at a station of this step. */
-export function oddsText(step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
+function oddsParts(step: number, spices: readonly SpiceId[], dish: DishId | null, salt: number): string[] {
   const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt });
   const fine = hasKnack('exquisite') ? KNACK.cook.exquisite : 0;
-  return `${dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`}, ${chance(delicious * (1 - fine))} delicious${fine ? `, ${chance(delicious * fine)} exquisite` : ''}`;
+  return [dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`, `${chance(delicious * (1 - fine))} delicious`, ...(fine ? [`${chance(delicious * fine)} exquisite`] : [])];
 }
-/** Your cooking level with a bar that fills up toward the next one, and your chances for a better dish. step: at a station of this step, with these spices, or null for what your level brings anywhere. */
-export function cookSign(step: number | null, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
+export const oddsText = (step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string => oddsParts(step, spices, dish, salt).join(', ');
+/** What this dish could become, right under the button that makes it: your chances, and what each spice on it does. */
+export function outcomeText(step: number, spices: readonly SpiceId[], dish: DishId | null, salt: number, strong: number, room: boolean): string {
+  const season = spices.length ? seasonOf(spices, 0, strong) : undefined;
+  return `<ul class="adds">${season ? spiceLines(season).map(({ id, name, does }) => `<li>${picture(id, false, true)}<span><b>${name}</b> ${does}</span></li>`).join('') : room ? '<li class="none">Spices are extra, not needed.</li>' : ''}</ul><p class="chances"><small>Your chance</small>${oddsParts(step, spices, dish, salt).map(part => { const [much, what] = part.split(' '); return `<span class="${what}"><b>${much}</b> ${what}</span>`; }).join('')}</p>`;
+}
+/** Your cooking level with a bar that fills up toward the next one. hints: with a word about how it goes on. */
+export function cookSign(hints = true): string {
   const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1;
-  const says = step !== null ? oddsText(step, spices, dish, salt) : next ? 'Every new dish teaches you a lot' : 'The highest level';
-  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
+  const says = !hints ? '' : next ? 'Every new dish teaches you a lot' : 'The highest level';
+  return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i>${says && `<small>${says}</small>`}</div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
 export const CARD_MS = { plain: 3200, new: 5500 } as const;
@@ -143,5 +149,5 @@ export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, 
     return `<button type="button" class="pocket ${knows ? holds(bag, mixOf(id)) ? 'ready' : '' : 'unknown'} ${shown === id ? 'picked' : ''}" data-at="dish-${id}" data-dish="${id}" aria-pressed="${shown === id}">${picture(id)}<span>${knows || wantedDish(id) ? ITEMS[id].name : '?'}</span>${wantedDish(id) ? '<em>Wanted</em>' : ''}</button>`;
   };
   const how = `<article class="makes ${shown ? '' : 'beside'}">${shown ? `<button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>` : ''}<h3>How to grow and cook</h3><div class="tells">${howToCook()}</div></article>`;
-  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign(null)}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? details(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
+  return `<section class="recipes dishes whole-names ${shown ? 'opened' : ''}"><div class="top"><h2>Cooking</h2>${cookSign()}<div class="sorts">${sortBar()}</div></div><div class="pockets"><button type="button" class="pocket how ${shown === 'how' ? 'picked' : ''}" data-at="dish-how" data-dish="how" aria-pressed="${shown === 'how'}">${BOOK}<span>How to cook</span></button>${sortedDishes(ids, pocket)}</div>${shown && shown !== 'how' ? details(shown, bag, cross, tick) : (!shown && asksInShort(bag)) || how}</section>`;
 }
