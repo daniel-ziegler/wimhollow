@@ -21,6 +21,7 @@ import { rightKnown } from './right-known';
 import { picture } from './pictures';
 import { pieceNow, sews, statTable, stripOf, thanOf, usesOf } from './stats';
 import { explains, learned, onExplain, WORDS, withWords, wordsIn, wordText, type WordId } from './words';
+import { briefCard, briefOf, isWhole, moreLine, onWhole } from './brief';
 import { rareMark, rareWords } from './rare-look';
 import './tip.css';
 
@@ -65,6 +66,12 @@ export function tipBody(item: ItemId, kind = true): string {
   if (!isPatch(item)) return `${line}${aboutItem(item)}${makes}`;
   // A patch that someone finds before they have a needle only says that it needs one.
   return sews() ? `${line}${PICTURE.of?.(item) ?? ''}${patchLines(item)}${makes}` : `${line}${effectLines([{ does: { k: 'use', use: 'sewable' } }])}${makes}`;
+}
+/** The same in the version that this person has open, with the line that opens the other one. Something short has only one. more: what else holds right now. */
+export function bodyNow(item: ItemId, kind = true, more = ''): { html: string; short: boolean; line: string } {
+  const all = tipBody(item, kind), short = briefOf(item, all);
+  if (short === null || isWhole()) return { html: `${all}${more}`, short: false, line: short === null ? '' : moreLine() };
+  return { html: `${/^<p class="kind">[\s\S]*?<\/p>/.exec(all)?.[0] ?? ''}${short}${more}`, short: true, line: moreLine() };
 }
 /** Its name, where how well a dish came out is the first thing to see. */
 export function titleOf(item: ItemId): string {
@@ -168,8 +175,9 @@ export class Tip {
       // Not for what a press only brought up under the finger, and not over the buttons of a page for trying things.
       if ((e as PointerEvent).pointerType === 'mouse' || !(e.target as Element).closest('[data-tip]') || (e.target as Element).closest('.feel-side')) return; const { x, y } = e as PointerEvent; setTimeout(() => this.over(document.elementFromPoint(x, y)));
     });
-    // Where even that isn't enough room, the wheel scrolls it while C is held.
+    // Where even that isn't enough room, the wheel scrolls it while Ctrl is held.
     addEventListener('wheel', e => { if (this.on && explains() && !e.ctrlKey && this.card.classList.contains('long')) { e.preventDefault(); e.stopPropagation(); this.card.scrollTop += e.deltaY; } }, { passive: false, capture: true });
+    onWhole(() => { if (this.on) { clearTimeout(this.timer); this.timer = 0; this.card.classList.remove('fades'); this.fill(); } });
     onExplain(() => { if (this.on) { this.card.classList.remove('fades'); this.fill(); } });
     // Away while something is dragged, and when what it is about has gone.
     addEventListener('pointerdown', e => { if (!this.card.contains(e.target as Node) && !(this.pin && isAside(e.target))) { this.pin = null; this.show(null); } }, true);
@@ -381,16 +389,27 @@ export class Tip {
   }
   /** The words that it can explain. */
   private words: WordId[] = [];
+  private textOf(item: string): { text: string; short: boolean; line: string } {
+    const said = MORE_TIPS.get(item)?.();
+    if (said !== undefined) return { text: said, short: false, line: '' };
+    const id = item as ItemId, here = insteadOf(id), now = nowText(id);
+    // What a patch does right where it lies has its own short version. Gear has the same one everywhere, with the numbers of its patches in it.
+    if (here && isPatch(id)) { const brief = briefCard(here); return brief === null ? { text: here, short: false, line: '' } : { text: isWhole() ? here : brief, short: !isWhole(), line: moreLine() }; }
+    const { html, short, line } = bodyNow(id);
+    return { text: here && !short ? here : `<div class="tip-text"><h2>${titleOf(id)}</h2>${html}</div>${now}`, short, line };
+  }
   private fill() {
     const { on } = this, item = on?.dataset.tip;
     this.card.hidden = !on || !item || !(MORE_TIPS.has(item) || isItemId(item));
     if (this.card.isConnected) this.card.togglePopover(!this.card.hidden);
     if (this.card.hidden || !on) { this.tells(null); return; }
     this.card.classList.toggle('small', on.closest('#hotbar, #worn, #swaps') !== null);
-    const text = MORE_TIPS.get(item!)?.() ?? insteadOf(item as ItemId) ?? `${tipText(item as ItemId)}${nowText(item as ItemId)}`;
+    const { text, short, line } = this.textOf(item!);
     this.words = item!.startsWith('word-') ? [] : wordsIn(text);
     this.card.classList.toggle('pinned', this.pin !== null);
     this.card.innerHTML = item!.startsWith('word-') ? text : withWords(text, this.tapped || (this.word ?? false), this.tappedWord);
+    if (short) this.card.querySelector('p.words')?.remove();
+    this.card.classList.toggle('brief', short);
     // In the bag and on the patchwork it has a color of its own, and begins with the picture of what it is about.
     const inBag = document.querySelector('#bag:not([hidden])') !== null;
     this.card.classList.toggle('in-bag', inBag);
@@ -404,6 +423,7 @@ export class Tip {
     if (from) this.card.querySelector('.tip-text')?.insertAdjacentHTML('beforeend', `<p class="only">From ${from}</p>`);
     // Not in a short look that a key brought up, where a blow could land on it.
     const deed = this.timer && !coarse() && !this.pointed() ? null : this.deedOf(on);
+    this.card.insertAdjacentHTML('beforeend', line);
     if (deed) this.card.insertAdjacentHTML('beforeend', `<button type="button" class="tip-do" tabindex="-1">${POUCH}<span>${deed.text}</span><kbd>${deed.key}</kbd></button>`);
     if (this.docks(on)) return;
     this.fits(innerHeight - 16);
