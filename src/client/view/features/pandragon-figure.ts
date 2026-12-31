@@ -26,7 +26,7 @@ const coil = (turns: number, r0: number, r1: number, y0: number, y1: number, n: 
 /** Its curled body as a wheel around the middle, which is as high as it is wide. */
 const BALL = 2.25;
 const POSES = {
-  asleep: pose({ spine: [[0, 3.5, 0.7], [0.1, 3.1, 0], [0.5, 2.7, -0.7], ...coil(1.72, 1.35, 3.1, 2.4, 0.95, 22, Math.PI * 0.95)], head: [0, 0.35, 1.05, 0.3, 0, 0.1], paws: [...both(1.35, 2.35, 2.5, 0.25), ...both(0.9, 1.6, 1.2, 0)], wing: 0 }),
+  asleep: pose({ spine: [[0, 3.5, 0.7], [0.1, 3.1, 0], [0.5, 2.7, -0.7], ...coil(1.72, 1.35, 3.1, 2.4, 0.95, 22, Math.PI * 0.95)], head: [0, 0.35, 1.05, 0.3, 0, 0.1], paws: [[-1.3, 2.2, 3.05, 0.45], [1.3, 2.2, 2.95, 0.45], ...both(0.9, 1.6, 1.2, 0)], wing: 0 }),
   prowls: pose({ spine: [[0, 3.2, 2.9], [0, 2.75, 1.9], [0, 2.85, 0.6], [0, 3.05, -0.7], [0, 2.7, -1.9], [0.1, 2.35, -3], [0.5, 2.6, -4.2], [1, 3.7, -5], [1.1, 5, -5.1], [0.7, 6.2, -4.6], [0.2, 6.9, -3.6], [-0.1, 6.9, -2.5]], head: [0, 0.6, 0.85, -0.12, 0, 0], paws: [...both(1.35, 0.75, 2.4, 0), ...both(1.4, 0.75, -1.9, 0)] }),
   stands: pose({ spine: [[0, 5.7, 0.3], [0, 4.8, 0.1], [0, 3.6, 0.05], [0, 2.4, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.4, -0.08, 0, -0.06], paws: [...both(2.35, 3.6, 1.7, -0.6), ...both(1.5, 0.8, 1.2, 0)], puff: 0.6 }),
   looms: pose({ spine: [[0, 6.1, 0.1], [0, 5.1, -0.1], [0, 3.8, -0.05], [0, 2.5, -0.05], [0.1, 1.6, -0.9], [-0.9, 1.2, -2.3], [-2.8, 1.1, -2.9], [-4.2, 1.1, -1.7], [-4.4, 1.1, 0], [-4.2, 1.4, 1.5], [-4.6, 2.2, 2.6]], head: [0, 1.05, 0.3, -0.12, 0, 0], paws: [...both(2.9, 7.9, 0.9, -1.5), ...both(1.5, 0.8, 1.2, 0)], puff: 0.62, wing: 1 }),
@@ -79,7 +79,7 @@ export class PandragonFigure extends BossFigure {
     this.faces = { open: face('open'), cross: face('cross'), sleepy: face('sleepy'), shut: face('shut') };
     this.mouths = [mouthShut(), mouthOpen()].map(m => { const j = this.joint(big); this.add(j, join(m)); return j; }) as unknown as [THREE.Object3D, THREE.Object3D];
     this.wreath = this.joint(big); this.add(this.wreath, join(wreath()));
-    const limbs = [join(limb(0.62)), join(limb(0.55)), join(paw(0.8))] as const;
+    const limbs = [join(limb(0.62)), join(limb(0.55)), join(paw(0.7, 0.78))] as const;
     for (const leg of this.legs) { this.add(leg.upper, limbs[0]); this.add(leg.lower, limbs[1]); this.add(leg.paw, limbs[2]); }
     this.wings.forEach((w, i) => this.add(w, join(wing(i ? 1 : -1).map(p => put(p, [0, 0, 0], [0, 0, 0], 1.45)))));
     const kinds = [join(flower([0, 0, 0], [0, 1, 0], 0.85, ROSE, ROSE_PALE)), join(flower([0, 0, 0], [0, 1, 0], 0.75, ROSE_PALE, 0xffffff))];
