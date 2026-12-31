@@ -1,4 +1,5 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
+import { asUsual } from '../../../rules/features/blows';
 import { toneOf } from '../../songs';
 import { stringOf } from '../string-sound';
 import { elementsOf } from '../../elements';
@@ -165,7 +166,7 @@ export class FightSounds {
     // The recorded blow of a sword stands for everything but what the element adds.
     const recorded = !SOUND_LAB && !newSounds.on && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
     const all = parts(of), rest = recorded ? [] : all.filter(p => p.layer !== 'element');
-    this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${nth}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${nth}`, rest.filter(p => !p.foe), at, near, pace);
+    this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${asUsual(h.weapon, nth)}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${asUsual(h.weapon, nth)}`, rest.filter(p => !p.foe), at, near, pace);
     if (h.t !== 'swing') this.weaveAs(`body.${h.kind}`, rest.filter(p => p.foe), at, near, pace);
     made.forEach((element, i) => this.weaveAs(`element.${element}`, (i ? parts({ ...of, element }) : all).filter(p => p.layer === 'element').map(p => ({ ...p, loud: p.loud * share })), at, near, pace));
     return h.t !== 'beaten';
@@ -350,7 +351,7 @@ export class FightSounds {
           else if (h.move === 5) { tone(t + 0.08, 0.32, 90, 230, 0.14, 'triangle'); hiss(t + 0.29, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.415, 0.46, 112, 25, 1.5); hiss(t + 0.415, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.42, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
           else { hiss(t + 0.16, 0.11, 900 * p, 3600 * p, 0.5, 0.06); tone(t + 0.27, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.3, 0.6, 170 * p, 2300 * p, 0.85, 0.5); tone(t + 0.3, 0.6, 60 * p, 250 * p, 0.45, 'triangle'); }
         }
-        else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }
+        else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[asUsual(h.weapon, h.move)]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][asUsual(h.weapon, h.move)]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }
         // Big and slow: more air, and lower.
         else if (kinOf(h.weapon) === 'greatsword') {
