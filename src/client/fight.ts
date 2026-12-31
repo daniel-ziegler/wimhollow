@@ -115,6 +115,7 @@ export interface SeenImp extends Omit<Sample, 'at'> {
   /** A hit throws it, before the server's picture of that is here. off: how far it is drawn from where it should be, which goes away quickly. */ flung?: Flung | undefined; off?: { x: number; z: number }; /** Who else threw it lately, and how far: yours then goes less far (rules/features/kinds/shared-push.ts). */ pushes?: Push[];
   /** Whether this world has gear, where some kinds are stronger. */ gear?: boolean;
   /** When something other than a blow set it on someone. */ startledAt?: number;
+  /** When it gave up on people it can't get to, see rules/features/out-of-reach.ts. */ leavesAt?: number;
   /** Whether the "!" is over it, which nothing should hide. */ warns?: boolean; /** Whether its health bar shows right now. */ barred?: boolean; /** Somebody made it angry, so its bar shows (view/features/aggro-marks.ts). */ fought?: boolean;
   /** Where its bar is among others close by (view/features/bar-room.ts): how far it is moved up for them, in tiles, and its place in front of them, from 0 to 1, if it is after you. */ raised?: number; front?: number | undefined;
 }
@@ -437,6 +438,8 @@ export class Fight {
       if (!imp.hp) this.news_.push({ t: 'beaten', by: num(m.by), imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir: num(m.dir), weapon: this.weaponOf(num(m.by)) });
     } else if (Array.isArray(m.startled)) {
       for (const id of m.startled) { const imp = this.imps.get(num(id)); if (imp) imp.startledAt = now; }
+    } else if ('leaves' in m) {
+      const imp = this.imps.get(num(m.leaves)); if (imp) imp.leavesAt = now;
     } else if ('stung' in m) {
       const imp = this.imps.get(num(m.stung));
       if (imp) this.harm(imp.id, num(m.by), num(m.did), imp, true, true, sourceIn(m));
