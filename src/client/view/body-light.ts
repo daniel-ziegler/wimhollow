@@ -2,6 +2,7 @@
 // That file says here how much of it there is, and people.ts draws it over the person with `inkBody` (ink.ts).
 import * as THREE from 'three';
 import type { Energy } from '../../rules/spirit';
+import type { Glow } from './aura';
 
 /** power, front, draw and flow are explained at `inkBody`. at: where the pendant hangs, in the world, which people.ts works out in each picture. */
 export interface BodyLight { kind: Energy; power: number; front: number; draw: number; flow: number; readonly at: THREE.Vector3; seen: boolean }
@@ -24,5 +25,12 @@ export function lit(paint: THREE.ShaderMaterial, who: number, up: THREE.Object3D
   tones('uPowers', POWERS[own.kind]); (u.uFrom!.value as THREE.Vector3).copy(own.at); (u.uFace!.value as THREE.Vector3).set(...FACE).applyMatrix4(up.matrixWorld);
   u.uFoot!.value = foot; u.uPower!.value = own.power; u.uFront!.value = own.front; u.uDraw!.value = own.draw; u.uFlow!.value = own.flow;
   return true;
+}
+/** How strong the soft light around your own body is, and around somebody else's, so that a group isn't one large glow. */
+const READY = 0.8, FRIENDS = 0.3;
+/** What shows around their body (aura.ts): the soft light of a stronger hit that waits for them. */
+export function glowOf(who: number, yours: boolean): Glow | null {
+  const own = all.get(who); if (!own || own.kind !== 'blue' || own.power < 0.01) return null;
+  return { colors: POWERS.blue, shown: (yours ? READY : READY * FRIENDS) * Math.min(1, own.power / 0.3) * (1 - own.draw), covers: 9, shell: 0 };
 }
 export const forgetLight = (who: number) => { all.delete(who); };

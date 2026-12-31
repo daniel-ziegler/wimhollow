@@ -11,6 +11,7 @@ import { ITEMS, type ItemId, type Items } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { WorldMap } from '../src/rules/map';
 import { AT_HOME } from '../src/rules/planters';
+import { FARM_ONLY, hasPlenty, PICKED } from '../src/rules/plenty';
 import { World } from '../src/rules/world';
 
 const valley = LANDS['valley-1'](), OPEN: WorldMap = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] }, { x: X, z: Z } = OPEN.spawn;
@@ -134,8 +135,9 @@ describe('crops', () => {
       const { x, z, id } = plants[i]![0]!, { seed, fruit } = CROPS[WILD_CROPS[kind]];
       adventure.moveTo(ada, x + 0.6, z); adventure.receive(ada, { t: 'use', id });
       const seeds = adventure.bag(ada)[seed] ?? 0;
-      expect([kind, seeds > 0 || known.has(fruit), adventure.bag(ada)[fruit]]).toEqual([kind, true, 2]);
-      adventure.take(ada, { [seed]: seeds, [fruit]: 2 }); known.add(fruit);
+      const gives = !hasPlenty(adventure.land.map) ? WILD.fruit : FARM_ONLY.includes(WILD_CROPS[kind]) ? 0 : PICKED.crop;
+      expect([kind, seeds > 0 || known.has(fruit), adventure.bag(ada)[fruit] ?? 0]).toEqual([kind, true, gives]);
+      adventure.take(ada, { [seed]: seeds, ...(gives && { [fruit]: gives }) }); known.add(fruit);
     }
   }, 90_000); // Laying out the wide world takes a while on a busy machine.
 

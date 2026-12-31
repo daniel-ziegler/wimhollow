@@ -2,8 +2,6 @@
 import { chance } from '../forest';
 import type { Lying } from './gathering';
 import type { Land } from '../land';
-import { glowcapSpots } from '../hollow';
-import { partsOf } from '../hollow-wide';
 import { climbSpots } from '../climb';
 import { fromMountain } from '../mountain';
 import { far } from '../numbers';
@@ -114,7 +112,7 @@ function atStart(land: Land, salt: number): Spot[] {
   return spots.filter(s => tileAt(land.map, s.x, s.z) === 'grass');
 }
 /** On open ground in the Hollow, off its paths. */
-function purple(land: Land, salt: number): Spot[] {
+export function purple(land: Land, salt: number): Spot[] {
   const { wild, size } = land.map, spots: Spot[] = [];
   if (!wild?.hollow) return spots;
   for (let z = 0; z < size; z += 2) for (let x = 0; x < size; x += 2) {
@@ -154,11 +152,7 @@ export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, 
   gem_seed: (land, closed, hides) => outside(land, closed, hides, 'gem_seed', grass(land, 221).filter(s => far(s, land.map.spawn) < SEEDS_NEAR || placeOf(land, s) !== 'meadow'), 223),
   golden_acorn: (land, closed, hides) => outside(land, closed, hides, 'golden_acorn', [...underOaks(land), ...grassIn(land, 233, 'giants')], 231, 45),
   reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
-  glowcap: (land, closed, hides) => {
-    // Beside the mushroom families of the first part of the Hollow, and on open ground everywhere in it.
-    const families = partsOf(land.map.wild).flatMap(({ at, families }) => glowcapSpots(at, (x, z) => land.isFree(x, z, 0.35), families)), covered = vineCovers(land);
-    return outside(land, closed, hides, 'glowcap', [...families, ...purple(land, 261)], 263, 24, s => !covered(s));
-  },
+  // Glowcaps grow in groups, see sprouts.ts.
   rose_truffle: (land, closed, hides) => {
     // Beside the mushroom families, some of them close to the stone puzzle, because the crow there wants them.
     const old = truffleSpots(land, hides).filter(s => placeOf(land, s) !== 'caps');

@@ -71,10 +71,13 @@ export const toad: StartScreen = app => {
         if (again) again.hidden = true;
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         const stunned = actName(m.act) === 'dizzy';
-        stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = stunned ? 'Stunned!' : 'The Wartlock';
+        // While its great fire grows, the same bar is what is left to put out.
+        const burns = m.left !== undefined;
+        stagger.style.width = `${(m.left ?? m.stagger) * 100}%`;
+        name.textContent = stunned ? 'Stunned!' : burns ? 'Put out the fire!' : 'The Wartlock';
+        bar.classList.toggle('burns', burns);
         // It only goes down by itself when nobody has hit it for a while.
-        bar.classList.toggle('calming', !stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)));
+        bar.classList.toggle('calming', !stunned && !burns && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)));
         calming = bar.classList.contains('calming'); before = m.stagger;
         bar.classList.toggle('dizzy', stunned);
         if (m.health === m.full) since = 0;
