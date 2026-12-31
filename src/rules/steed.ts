@@ -1,4 +1,5 @@
 // Where the Spirit Mount can go: over ponds and low stones too, which people walk around. The browser asks it for every picture, and the rules (features/steed.ts) for every place that a rider says they are at.
+import { isOnBridge } from './brook';
 import { GATE, HEAPS, ruinOf, toRuin, WALLS } from './features/ruin';
 import type { Items } from './items';
 import type { Land } from './land';
@@ -20,15 +21,17 @@ function rubble(land: Land, stone: Thing) {
   if (Object.values(WALLS).some(on) || (abs(abs(x) - GATE.x) < 0.1 && abs(z - GATE.z) < 0.1) || (abs(x) < 0.8 && z > -0.45 && z < 0.2) || (x > 4 && z > -0.6 && z < 0.9)) return 0;
   const heap = HEAPS.find(h => hypot(h[0] - x, h[1] - z) < 0.1); return heap ? heap[3] : wide > 0.32 ? 0.5 : 0.28;
 }
+/** On the floor of a bridge, which goes over water that is otherwise closed to it. */
+export const onBridge = (land: Land, x: number, z: number) => isOnBridge(land.map.wild?.decks, x, z, 0);
 interface Low { x: number; z: number; radius: number; high: number }
 /** What is so near a place that it matters there: whether anything stops the deer, and the low stones that it goes over. */
 export function around(land: Land, x: number, z: number, reach = 0.3) {
-  const cx = Math.floor(x), cz = Math.floor(z), low: Low[] = [], rocks = new Map<number, number>(); let stops = false;
+  const cx = Math.floor(x), cz = Math.floor(z), side = onBridge(land, x, z) ? 0.5 : 1.5, low: Low[] = [], rocks = new Map<number, number>(); let stops = false;
   for (let tz = cz - 3; tz <= cz + 3; tz++) for (let tx = cx - 3; tx <= cx + 3; tx++) for (const s of land.standing(tx, tz)) if ((s.kind === 'rock' || s.kind === 'boulder') && s.size <= LOW) rocks.set(s.id, s.size * 0.7);
   for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
     for (const s of land.roundOn(tx, tz) as readonly { x: number; z: number; radius: number; id?: number; of?: number; rail?: object }[]) {
       const far = hypot(s.x - x, s.z - z), high = rocks.get(s.of ?? s.id ?? -1);
-      if (high !== undefined) { if (far < s.radius + reach) low.push({ x: s.x, z: s.z, radius: s.radius, high }); } else if (far < (s.rail ? 1.5 : s.radius + 0.3)) stops = true;
+      if (high !== undefined) { if (far < s.radius + reach) low.push({ x: s.x, z: s.z, radius: s.radius, high }); } else if (far < (s.rail ? side : s.radius + 0.3)) stops = true;
     }
     for (const thing of land.thingsOn(tx, tz)) {
       const wide = solidRadius(thing); if (wide <= 0) continue;
@@ -52,8 +55,8 @@ function pondsOf(map: Land['map']) {
   return all;
 }
 const pondAt = (map: Land['map'], x: number, z: number) => x >= 0 && z >= 0 && x < map.size && z < map.size && pondsOf(map)[Math.floor(z) * map.size + Math.floor(x)] === 1;
-/** On dry ground or on a pond. */
-const holds = (land: Land, x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-0.2, 0.2], [-0.2, -0.2]].every(([dx, dz]) => { const px = x + dx!, pz = z + dz!, tile = land.map.tiles[Math.floor(pz) * land.map.size + Math.floor(px)]; return tile !== undefined && (tile !== 'water' || pondAt(land.map, px, pz)); });
+/** On dry ground, on a pond or on a bridge. */
+const holds = (land: Land, x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-0.2, 0.2], [-0.2, -0.2]].every(([dx, dz]) => { const px = x + dx!, pz = z + dz!, tile = land.map.tiles[Math.floor(pz) * land.map.size + Math.floor(px)]; return tile !== undefined && (tile !== 'water' || pondAt(land.map, px, pz) || onBridge(land, px, pz)); });
 /** Whether it can have come from one place to the other in a moment: straight there, or around something in between. */
 export function crosses(land: Land, from: { x: number; z: number }, to: { x: number; z: number }) {
   const far = hypot(to.x - from.x, to.z - from.z), nx = far ? (to.z - from.z) / far : 0, nz = far ? (from.x - to.x) / far : 0;

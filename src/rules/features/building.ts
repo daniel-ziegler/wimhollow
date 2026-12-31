@@ -9,7 +9,7 @@ import { roofsFor, whyStay } from '../spots';
 import { finishFor, finishOf, isStyle, type Cut, type Finish } from '../house';
 import { isPack } from '../furniture';
 import { furnishedBy } from './furnishing';
-import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, planFor } from './building-plan';
+import { costOf, costOver, doorwayClear, inReach, isPiece, isStone, onRoofs, planFor } from './building-plan';
 import { turnsWith } from '../roofs';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
@@ -50,18 +50,20 @@ export const building: Feature = {
       const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       // A style comes with its pack of furniture.
       if (isPack(style) && !furnishedBy(adventure, player).packs.includes(style)) return;
-      const finish: Finish = finishFor(build, { style: isStyle(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true, cut: cut as Cut });
+      const asked: Finish = finishFor(build, { style: isStyle(style) ? style : '', pane: pane === true, up: up === true, gable: gable === true, cut: cut as Cut });
       const at = { x: Number(x), z: Number(z) };
       // They build on the story that they are on.
       const story = player.story ?? 0, land = adventure.land.on(story);
-      const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(land, adventure.players.values(), build, at.x, at.z, how, way, finish) : null;
+      const set = Math.hypot(at.x, at.z) < 1e5 ? onRoofs(land, build, at.x, at.z, how, way, asked) : null;
+      if (!set || typeof set === 'function') return;
+      const { finish } = set, plan = planFor(land, adventure.players.values(), build, set.x, set.z, set.form, set.turn, finish);
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
       const was = plan.instead && isPiece(plan.instead.kind) ? costOf(plan.instead.kind, formOf(plan.instead.state), finishOf(plan.instead.state)) : {};
       const { takes, gives } = costOver(costOf(build, plan.form, finish), was);
       if ((!plan.instead && countPieces(adventure) >= MOST_PIECES) || !adventure.take(player, takes)) return;
       // A roof turns as a whole.
       const old = plan.instead;
-      if (old && build === 'roof') for (const tile of turnsWith(adventure.thingsOf('roof'), old)) if (tile !== old) adventure.change(tile, { turn: plan.turn ?? 0, gable: finish.gable === true });
+      if (old && build === 'roof') for (const tile of turnsWith(adventure.thingsOf('roof'), old)) if (tile !== old && ((Number(tile.state.turn) || 0) !== (plan.turn ?? 0) || (tile.state.gable === true) !== (finish.gable === true))) adventure.change(tile, { turn: plan.turn ?? 0, gable: finish.gable === true });
       if (old) adventure.remove(old);
       // A floor or stairs over a room take the place of its roof.
       if (build === 'floor' || build === 'stairs') for (const roof of roofsFor(land, { kind: build, x: plan.x, z: plan.z, state: { turn: plan.turn ?? 0, form: plan.form ?? STRAIGHT } })) { adventure.remove(roof); adventure.give(player, costOf('roof', formOf(roof.state), finishOf(roof.state))); }
@@ -75,8 +77,10 @@ export const building: Feature = {
     } else if (typeof take === 'number') {
       const thing = adventure.things.get(take);
       if (!thing || !isPiece(thing.kind) || !(wand || isStone(thing.kind)) || !inReach(player, thing, USE_SLACK) || storyOf(thing) !== (player.story ?? 0) || whyStay(adventure.land, adventure.players.values(), thing)) return;
-      adventure.remove(thing);
-      adventure.give(player, costOf(thing.kind, formOf(thing.state), finishOf(thing.state)));
+      const finish = finishOf(thing.state), was = costOf(thing.kind, formOf(thing.state), finish);
+      // First what is on a roof, and then the roof.
+      if (thing.kind === 'roof' && finish.cut) { adventure.change(thing, { cut: '' }); adventure.give(player, costOver(was, costOf('roof', formOf(thing.state), { ...finish, cut: '' })).takes); }
+      else { adventure.remove(thing); adventure.give(player, was); }
       tell(adventure, { x: thing.x, z: thing.z, gone: true, ...(storyOf(thing) && { story: storyOf(thing) }) });
     }
   },

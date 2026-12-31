@@ -1,7 +1,7 @@
 // @ts-nocheck
-// Plain furniture for everyone: the same sixteen simple pieces in five woods and paints, each a little different in shape too: how legs, headboards, backs and doors are made.
+// Plain furniture for everyone: the same twenty-one simple pieces in five woods and paints, each a little different in shape too: how legs, headboards, backs and doors are made.
 import * as K from './kit';
-const { THREE, S, M, Bx, Ball, Ring, Turn, Rope, Leaf, Pad, range, rnd, T, times, tint, PI, O, S2, bare, board, put } = K;
+const { THREE, S, M, Bx, Ball, Ring, Turn, Rope, Leaf, Pad, range, rnd, T, times, tint, PI, O, S2, bare, board, put, move } = K;
 const WARM = [0xffd27a, 0xffe3a0, 0xfff3cc];
 /** legs: square, round, or thin at the foot. head: boards, bars, one round board, a panel, or a low rail. back: of a chair. cloth and accent: what lies on it. */
 const SETS = {
@@ -11,7 +11,18 @@ const SETS = {
   sage: { name: 'Sage', wood: [0x5e755a, 0x9db590, 0xc4d4b4], dark: [0x8a6f52, 0xc2a47c, 0xe0c8a2], cloth: [0xb0a088, 0xeee2ca, 0xfcf6e8], accent: [0xa86a70, 0xe0a4a0, 0xf4cabe], legs: 'square', head: 'bars', back: 'bars', front: 'panel' },
   cream: { name: 'Cream', wood: [0xb4a68e, 0xf0e8d6, 0xfffcf2], dark: [0x8f6238, 0xcf9c5e, 0xecc489], cloth: [0x4a5c80, 0x7f94b8, 0xaebfd8], accent: [0xb08a3c, 0xe8c468, 0xf8e09a], legs: 'thin', head: 'low', back: 'rungs', front: 'plain' },
 };
-const pieces = s => {
+const CLAYS = { oak: [0x9c4a34, 0xd9704e, 0xf2a07a], birch: [0xb0a088, 0xeee2ca, 0xfcf6e8], walnut: [0x3a4a6a, 0x66809e, 0x9ab2c8], sage: [0x4a6a52, 0x7fa283, 0xb2cbaa], cream: [0x1c5560, 0x35808a, 0x68b0aa] };
+/** The colors of the flowers with each wood. */
+const FLOWERS = { oak: [T.coral, T.butter, T.white], birch: [T.pink, T.white, T.lilac], walnut: [T.butter, T.white, T.coral], sage: [T.white, T.pink, T.butter], cream: [T.lilac, T.white, T.pink] };
+const pieces = (s, id) => {
+  /** Flowers all over a patch this wide, some higher, each of a dome of petals around a yellow middle, among leaves. */
+  const blooms = (x, z, n, seed, tall, at = 0, y = 0) => range(n).flatMap(i => {
+    const wide = x > z * 2, a = i * 2.4, r = Math.sqrt((i + 0.4) / n), px = wide ? ((i + 0.5) / n * 2 - 1) * x : Math.cos(a) * r * x, pz = at + (wide ? (rnd(i + seed) * 2 - 1) * z * 0.8 : Math.sin(a) * r * z), h = y + tall * (0.55 + 0.6 * rnd(i * 3 + seed)) * (wide ? 1 : 1.15 - 0.4 * r), of = FLOWERS[id][(i + (rnd(i) > 0.6 ? 1 : 0)) % 3], big = 0.047 + 0.014 * rnd(i + seed * 2), lean = [0.55 + 0.25 * rnd(i), 0.8 * px / x, 0];
+    return [...move([...range(5).map(k => S(new THREE.SphereGeometry(big * 0.62, 7, 5), of, [Math.cos(k * 1.257) * big * 0.62, 0, Math.sin(k * 1.257) * big * 0.62], O, [1, 0.55, 1])), S(new THREE.SphereGeometry(big * 0.4, 7, 5), T.gold, [0, big * 0.22, 0])], [px, h, pz], lean), ...range(2).map(k => S(petal({ long: 0.13, wide: 0.055, thick: 0.012, bend: 0.4, cup: 0.15, tip: 1.6, rows: 4, sides: 5 }), T.leaf, [px, Math.max(y, h - 0.1), pz], [0.7 + 0.5 * rnd(i + k), a + k * 2.6, 0]))];
+  });
+  const petal = K.petal, stones = K.stones;
+  /** A round bush cut to a ball, with small flowers. */
+  const bush = ([x, y, z], r) => [S(new THREE.IcosahedronGeometry(r * 0.94, 3), T.leaf, [x, y, z]), ...range(46).map(i => { const t = 1 - 2 * (i + 0.5) / 46, a = i * 2.4, q = Math.sqrt(1 - t * t); return put(S(petal({ long: 0.15, wide: 0.09, thick: 0.012, bend: 0.5, cup: 0.15, tip: 1.6, rows: 3, sides: 5 }), T.leaf, [0, 0, 0], [0.5 + 0.8 * Math.acos(t) / PI, 0, 0], 1, c => times(c, 0.86 + 0.3 * rnd(i))), [x + Math.cos(a) * q * r * 0.93, y + t * r * 0.93 + 0.02, z + Math.sin(a) * q * r * 0.93], [0, -a + PI / 2, 0]); }), ...range(9).map(i => { const t = 0.8 - i * 0.14, a = i * 2.4 + 0.6, q = Math.sqrt(1 - t * t); return S(new THREE.SphereGeometry(0.03, 8, 6), FLOWERS[id][i % 3], [x + Math.cos(a) * q * r * 1.06, y + t * r * 1.06, z + Math.sin(a) * q * r * 1.06]); })];
   const { wood, dark, cloth, accent, name } = s, round = s.legs === 'round', bx = (w, h, d, at, t = wood, turn = O, r = 0.02) => Bx(w, h, d, at, t, turn, r);
   const cyl = (r, h, at, t, r2 = r) => S(new THREE.CylinderGeometry(r, r2, h, 20), t, at);
   const leg = (x, z, h, w = 0.075, t = dark) => (round ? cyl(w * 0.52, h, [x, h / 2, z], t) : s.legs === 'thin' ? cyl(w * 0.56, h, [x, h / 2, z], t, w * 0.3) : bx(w, h, w, [x, h / 2, z], t, O, 0.012));
@@ -61,10 +72,16 @@ const pieces = s => {
     dresser: { name: `${name} Dresser`, make: () => ({ out: [...box(1.05, 0.6, 0.4, 0.12), slab(1.12, 0.05, 0.46, [0, 0.745, 0], dark), ...range(3).flatMap(i => S2.flatMap(a => (i === 0 || s.front !== 'plain' ? front(0.49, 0.185, [a * 0.25, 0.22 + i * 0.19, 0.205]) : a > 0 ? [] : front(0.99, 0.185, [0, 0.22 + i * 0.19, 0.205], [[-0.25, 0], [0.25, 0]]))))] }) },
     small: { name: `${name} Potted Plant`, make: () => ({ out: plant(O, 0.085) }) },
     rug: { name: `${name} Rug`, make: () => ({ out: [round || s.name === 'Cream' ? M(new THREE.LatheGeometry([[0, 0.025], [0.49, 0.025], [0.5, 0.025], [0.57, 0.025], [0.58, 0.025], [0.75, 0.025], [0.76, 0.025], [0.85, 0.025], [0.86, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 64), accent, O, O, 1, c => { const r = Math.hypot(c.p.x, c.p.z); tint(c, r > 0.755 || (r > 0.495 && r < 0.575) ? cloth : accent, 1); }) : M(new THREE.BoxGeometry(1.8, 0.025, 1.2, 72, 1, 48), accent, [0, 0.0125, 0], O, 1, c => { const x = Math.abs(c.p.x), z = Math.abs(c.p.z), stripe = s.name === 'Walnut' ? x > 0.66 && x < 0.76 || x > 0.5 && x < 0.55 : s.name === 'Sage' ? (Math.floor((c.p.x + 9) / 0.15) + Math.floor((c.p.z + 9) / 0.15)) % 2 === 0 && x < 0.76 && z < 0.46 : x > 0.8 || z > 0.51; tint(c, stripe ? cloth : accent, 1); })] }) },
+    // For outside: a box that hangs under a window, and pots with flowers.
+    flowerbox: { name: `${name} Flower Box`, wall: true, make: () => ({ out: [bx(0.78, 0.17, 0.2, [0, -0.095, 0.11], wood), bx(0.84, 0.035, 0.25, [0, -0.005, 0.115], dark), ...S2.map(a => bx(0.05, 0.13, 0.13, [a * 0.27, -0.2, 0.07], dark, [0.5, 0, 0])), bx(0.76, 0.03, 0.17, [0, 0.012, 0.11], T.moss), ...blooms(0.35, 0.08, 15, 1, 0.13, 0.11, 0.05), ...range(5).map(i => Leaf(0.2, 0.06, [(i - 2) * 0.16, 0.02, 0.2], [2.3 + 0.3 * rnd(i), 0.3 * (rnd(i + 5) - 0.5), 0]))] }) },
+    pot: { name: `${name} Flower Pot`, make: () => ({ out: [Turn([[0, 0], [0.12, 0], [0.17, 0.2], [0.195, 0.2], [0.2, 0.27], [0.165, 0.27], [0.16, 0.23], [0, 0.23]], CLAYS[id]), ...blooms(0.13, 0.13, 11, 2, 0.17, 0.0, 0.24)] }) },
+    shrub: { name: `${name} Round Shrub`, make: () => ({ out: [bx(0.36, 0.32, 0.36, [0, 0.2, 0], wood), ...S2.flatMap(a => S2.map(b => bx(0.06, 0.4, 0.06, [a * 0.17, 0.2, b * 0.17], dark))), bx(0.31, 0.03, 0.31, [0, 0.365, 0], T.bark), cyl(0.025, 0.3, [0, 0.5, 0], T.bark), ...bush([0, 0.82, 0], 0.26)] }) },
+    trough: { name: `${name} Flower Trough`, make: () => ({ out: [...(s.legs === 'thin' ? stones(1.2, 0.3, 0.36, [0, 0, 0], { rows: 2, each: 0.3 }) : [...range(2).map(i => bx(1.2, 0.13, 0.36, [0, 0.12 + i * 0.137, 0], wood)), ...S2.map(a => bx(0.07, 0.34, 0.4, [a * 0.48, 0.17, 0], dark))]), bx(1.08, 0.04, 0.27, [0, 0.31, 0], T.bark), ...blooms(0.5, 0.11, 21, 3, 0.2, 0, 0.32)] }) },
+    barrel: { name: `${name} Flower Barrel`, make: () => ({ out: [...range(14).map(i => put(S(board(0.118, 0.38, 0.05, 0.015), wood, [0, 0.19, 0.25], O, 1, c => times(c, 0.92 + 0.14 * rnd(i))), O, [0, i * PI / 7, 0])), ...[0.09, 0.29].map(y => Ring(0.268, 0.014, T.iron, [0, y, 0], [PI / 2, 0, 0], [1, 1, 1.6])), cyl(0.24, 0.03, [0, 0.33, 0], T.bark), ...blooms(0.19, 0.19, 17, 4, 0.2, 0, 0.35)] }) },
     deco: { name: `${name} Picture`, wall: true, make: () => { const w = 0.62, h = 0.46; return { out: [bx(w, h, 0.03, [0, 0, 0.005], T.cream, O, 0.006), ...S2.map(a => bx(w + 0.06, 0.055, 0.055, [0, a * h / 2, 0.015], wood, O, 0.01)), ...S2.map(a => bx(0.055, h + 0.05, 0.055, [a * w / 2, 0, 0.015], wood, O, 0.01)), bare(bx(w - 0.14, h - 0.14, 0.012, [0, 0, 0.022], [0xa8c8cc, 0xcfe4e0, 0xe8f4ec], O, 0.003)), ...[[-0.1, 0.11, cloth], [0.11, 0.08, T.leaf]].map(([x, r, t], i) => bare(S(new THREE.CylinderGeometry(r, r, 0.006, 24, 1, false, PI / 2, PI).rotateX(PI / 2), t, [x, -0.16, 0.03 + i * 0.004]))), bare(S(new THREE.CylinderGeometry(0.035, 0.035, 0.006, 20).rotateX(PI / 2), accent, [0.13, 0.08, 0.03]))] }; } },
   };
 };
 function rounded(w, d, r) { const s = new THREE.Shape(), x = w / 2, y = d / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, PI / 2, PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, PI, PI * 1.5); return s; }
 /** A board with a round upper edge. */
 function arched(w, straight, rise) { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, straight); s.absellipse(0, straight, w / 2, rise, 0, PI); s.lineTo(-w / 2, 0); return s; }
-export default Object.fromEntries(Object.entries(SETS).map(([id, s]) => [id, pieces(s)]));
+export default Object.fromEntries(Object.entries(SETS).map(([id, s]) => [id, pieces(s, id)]));

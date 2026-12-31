@@ -94,13 +94,13 @@ vec3 surf(vec3 c, vec2 p, vec2 q, float w, float beach, vec3 foam) {
 export const SEA_FRAGMENT = /* glsl */`in vec3 vAt, vRun; in vec2 vSea; uniform sampler2D uContact; uniform vec3 uSquare, uWater[10];${OPEN_SEA}${MOUTH}${SHINING_GLSL}
 void main() {
   // The sea lies a little lower than the river. Beside one it is painted as if it didn't, so that a streak goes on right where it was.
-  vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.35, .65, vSea.y);
+  vec2 p = vAt.xz + uUp.xz*(vAt.y*${LEVEL}*vRun.z), q = vec2(dot(p, uRight.xz), dot(p, uUp.xz)*1.55); float edge = coast(p), beach = smoothstep(.6, .95, vSea.x), hollow = smoothstep(.1, .9, vSea.y);
   // It goes on a little way under land that is higher above it, so that no gap shows in between.
   if (beach > .5 && edge > .2 + max(0., -.1 - vAt.y)*4.) discard;
   float w = max(0., -edge), rock = texture(uContact, (p - uSquare.xy)/uSquare.z).r*4.;
   // Where a river runs out, both depths add up, so that the shallows bend around the corner of the land into it. Right between the two, only the river's own is left, which the river goes by too.
-  // Further out the ground's map may not be filled in yet, and would say that all of it is a river.
-  float river = vRun.z > .01 ? 4. - ground(p).a*8. : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
+  // Further out the ground's map isn't filled in, and would say that all of it is a river. There no water is further into it than its middle allows.
+  float river = vRun.z > .01 ? min(4. - ground(p).a*8., mix(9., 3.9 - abs(vRun.y)/(1. + w*.15), smoothstep(.8, 3.5, w))) : -4., bed = max(0., river), near = min(DEEP, length(vec2(min(w, rock + .1), bed*1.25)));
   vec3 c = openSea(q, near, hollow);
   // The river goes on into the sea: it fans out, slows down and is lost.
   float left = vRun.z > .01 ? vRun.z*smoothstep(${REACH.toFixed(1)}, 3., w + (ns(q*.45 + 50.) - .5)*4.) : 0.;

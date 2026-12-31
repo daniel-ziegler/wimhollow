@@ -191,7 +191,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | The goals at the top right, for whoever has read the tablet. The first time, the box pops up once the tablet is closed (`SHOW=goals AT=56.3,62.4 npm run try` to see it after every reading) | `goals.ts` | `goals.ts`, the blue fireflies around what a goal is about | `goals.ts` |
 | Pointing at things with the mouse: a soft line around them and a small card at the top. New enemies, things and characters need a line in `info.ts` | | `client/hover/line.ts` | `client/hover/`, what the card says in `info.ts` |
 | The small map, and arrows to friends who are close | `map.ts` | | `map.ts`, its picture of the land in `map-picture.ts` |
-| Groups that people form (a right click or tap on a friend outside a fight, who has to say yes): whose health and arrows you see, and nothing else. The bars over friends, and the list under the map (`/?test=your-group`) | `groups.ts` | `client/ally-bars.ts`, placed by `people.ts` | `groups.ts`, `client/groups.ts` |
+| The health over a friend's head: a round green bar while they are hurt, and always while you hold something that heals | | `client/ally-bars.ts`, placed by `people.ts` | `aimBars` in `combat.ts` |
 | Mushroom Hollow | `hollow.ts` | `hollow.ts` | |
 | Thistlehogs, which are friendly, can be petted, and dig something up for a treat (`TREATS`, `/?test=hog-treats`) | `hogs.ts` | `hogs.ts` | `hogs.ts` |
 | Mist at the edge of the world, and waking up outside it | `mist.ts` | `mist.ts` | `mist.ts` |
@@ -210,6 +210,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Ghosts of you that do whatever acts for free (echoes, the Slingshot), only in the world `gear`. Call `strike()` for anything new of that kind | `echoes.ts` | `echoes.ts` | |
 | Tags: what 2, 4 and 8 of Fire, Lightning or Life on the patchwork bring, only in the world `gear` | `tags.ts`, counted in `../patchwork.ts` | | `ui/tags.ts`, and `ui/gains.ts` for all that a patchwork gives |
 | The Spinning Top: one more, bigger hit at the end of any weapon's combo, only in the world `gear` | `finale.ts`, `moveIn` in `combat.ts` | `finale.ts` | |
+| The Daisy Chain, only in worlds with gear (`/?test=daisy-chain`): when the patch behind it does something, whatever is in front is ready sooner | `hurry` in `between.ts`, `acted` in `build.ts`, `ACTS` in `../patchwork.ts` | `between.ts` | `between.ts` |
 | The Simmering Pot, only in worlds with gear (`/?test=simmer`, `simmer-run`, `simmer-heal`): a weapon's damage and healing come over 2 seconds, and a dash becomes a run | `simmer.ts`, the run in `boots.ts`, `Dashing.runs` and `../world.ts` | `simmer.ts`, the run in `dash.ts` | `simmer.ts` for its red numbers, `dash.ts`, `client/dash.ts` |
 | The Grasshopper, Hand Mirror and Prize Pumpkin: a finisher out of a dash, a ghost that strikes with you, a giant weapon, only in the world `gear` | `ways.ts`, `way-numbers.ts` | | |
 | Whom each click of a weapon is for (enemies, friends or both), and the protection from shields (`/?test=weapon-targets`) | `../clicks.ts` for the targets, `../helping.ts` for the numbers, `helping.ts`, `aid.ts`, `healing.ts` | `healing.ts` | sliders in `combat.ts` |

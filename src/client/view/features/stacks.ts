@@ -13,6 +13,7 @@ import type { Effects } from '../../pack/fx';
 import { tuned } from '../../tune';
 import { airOf } from '../wind/wind';
 import { middleOf } from './cores';
+import { bridgeHigh } from '../decks';
 import { aboveYou } from '../mountain/ground';
 import type { FeatureView, Scene } from './scene';
 import { carry, hush, onEnemy, share } from '../../others';
@@ -241,7 +242,7 @@ class StackScene implements Scene {
     for (const [id, own] of wears) {
       const one = this.on.get(id), { x, z } = (id ? this.fight.imps.get(id) : this.fight.boss) ?? own, ease = 1 - Math.exp(-Math.min(100, elapsedMs) / BODY.comes);
       own.much = (own.much ?? 0) + (this.muchOn(id, now) - (own.much ?? 0)) * ease;
-      own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : 0;
+      own.x = x; own.z = z; own.y = this.game.land.beyond(x, z) ? aboveYou(x, z) : bridgeHigh(x, z);
       ELEMENT_IDS.forEach((e, i) => {
         const marks = !!ELEMENTALS[e].hold.marks, h = marks && !one?.bonus ? undefined : one?.has.find(h => h.element === e), asked = h ? (marks ? WRAP.least + (WRAP.most - WRAP.least) * Math.min(1, h.many / h.most) : Math.min(1.35, h.many / fullOf(e))) * Math.min(1, Math.max(0, h.until - now) / BODY.goes) + BODY.pulse * Math.max(0, 1 - (now - h.came) / BODY.beats) : 0, to = marks && buildsNow.dark.has(id) ? Math.max(REGION, asked) : asked;
         own.has[i]! += (to - own.has[i]!) * ease;
@@ -270,7 +271,7 @@ class StackScene implements Scene {
       u.there += (there - u.there) * ease; if (h) u.full += (Math.min(1, h.many / h.most) - u.full) * ease;
       if (!at || !there && u.there < 0.02) { this.under.delete(id); continue; }
       if (n >= MOST_POOLS) continue;
-      const wide = (POOL.least + (POOL.most - POOL.least) * u.full) * (imp ? kindOf(imp).power?.size ?? 1 : 1.9) * (0.6 + 0.4 * u.there), y = this.game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : 0;
+      const wide = (POOL.least + (POOL.most - POOL.least) * u.full) * (imp ? kindOf(imp).power?.size ?? 1 : 1.9) * (0.6 + 0.4 * u.there), y = this.game.land.beyond(at.x, at.z) ? aboveYou(at.x, at.z) : bridgeHigh(at.x, at.z);
       mesh.setMatrixAt(n, AT.makeScale(wide * 1.25, 1, wide * 1.25).setPosition(at.x, y + 0.04, at.z)); own.setXYZ(n++, u.full, u.there, id % 13);
     }
     uniforms.uTime.value = now / 1000 % 1000; uniforms.uDark.value = POOL.dark; uniforms.uRim.value = POOL.rim;
@@ -281,7 +282,7 @@ class StackScene implements Scene {
     this.lights = this.lights.filter(l => now - l.at < runs(l)).slice(-MOST_CIRCLES);
     for (const [id, { until }] of this.rests) if (until < now) this.rests.delete(id);
     this.lights.forEach((l, i) => {
-      const { clear, net: web } = l.big ? BIG : CIRCLES, half = Math.max(l.reach + (l.big ? BIG.rays : CIRCLES.beams) + 0.7, l.reach * (l.big ? BIG.spills : 1)), y = this.game.land.beyond(l.x, l.z) ? aboveYou(l.x, l.z) : 0;
+      const { clear, net: web } = l.big ? BIG : CIRCLES, half = Math.max(l.reach + (l.big ? BIG.rays : CIRCLES.beams) + 0.7, l.reach * (l.big ? BIG.spills : 1)), y = this.game.land.beyond(l.x, l.z) ? aboveYou(l.x, l.z) : bridgeHigh(l.x, l.z);
       mesh.setMatrixAt(i, AT.makeScale(half, 1, half).setPosition(l.x, y + 0.045, l.z)); light.setXYZW(i, l.reach, Math.min(1, (now - l.at) / runs(l)), l.clear * clear, l.big ? 1 : 0); net.setXYZW(i, l.clear * web * Math.min(1, (l.many - 1) / (FULL - 1)), l.seed, l.web, l.many);
     });
     uniforms.uCell.value = CIRCLES.cell; uniforms.uSpills.value = BIG.spills; uniforms.uRays.value = BIG.rays; uniforms.uBeams.value = CIRCLES.beams; uniforms.uEnds.value = CIRCLES.ends; uniforms.uMess.value = CIRCLES.mess; uniforms.uCore.value.set(CIRCLES.core, CIRCLES.coreWide, CIRCLES.coreMs / CIRCLES.runs, CIRCLES.coreMs / BIG.runs);

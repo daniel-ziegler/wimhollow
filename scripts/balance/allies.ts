@@ -47,8 +47,9 @@ mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !
 // LAST=1 with FIERCE=1 is the Seamantis as the last boss of all, and LAST=2 begins with her second stage.
 finals.LAST.on = !!process.env.LAST; finals.LAST.from = Number(process.env.LAST ?? 1);
 for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
-/** GEAR=first lets them go with a weapon and boots alone. */
-const GEAR: GearStep = process.env.GEAR === 'first' ? 'first' : 'later';
+/** GEAR=first lets them go with a weapon and boots alone, and GEAR=best with whole boards of level 10, which the bosses after the Tollstorm are made for and get by themselves. */
+const GEAR = (['first', 'later', 'best'] as const).find(g => g === process.env.GEAR) ?? null;
+const gearFor = (fight: string): GearStep => GEAR ?? (fight === 'knightshift' || fight === 'snufferer' || (fight === 'seamantis' && process.env.LAST) ? 'best' : 'later');
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = islesLand();
 const four = placesFor(FIRST_GROUP), tank = four.find(p => p.role === 'tank')!, healer = four.find(p => p.role === 'healer')!, archer = four.find(p => p.role === 'damage')!, sword = placesFor({ ...FIRST_GROUP, mine: 'tank', size: 3 }).find(p => p.role === 'damage')!;
 /** Who goes. The first one leads the way. */
@@ -88,7 +89,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   };
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: luck, cleared: skip, tell, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip }, failed: (what: string, e: unknown) => { throw new Error(`${what}: ${(e as Error).stack}`); } } as never, true, true);
   const players = places.map((_, i) => { const p = world.join(`P${i}`, 0, camp ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; }), leader = players[0]!;
-  party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: GEAR }, !!camp, will);
+  party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: gearFor(fight) }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
   // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.
   if (process.env.GEAR === 'some') players.forEach((p, i) => { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free), few = new Set(sewn.slice(0, 3)); void i; lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); });
@@ -100,7 +101,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, TIMES * lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
-  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
+  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && gearFor(fight) === 'best' ? 720 : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;

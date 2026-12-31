@@ -7,6 +7,7 @@ import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
 import { far, round } from '../../numbers';
+import { moveBy } from '../crag-moves';
 import { onlyOf } from '../one-attack';
 import { CHASE, healthFor } from './alike';
 import { BOSS, Boss, seconds, steps } from './boss';
@@ -14,13 +15,19 @@ import { ahead, wayTo, type Rock, type Spot } from './marks';
 
 /** Everything to tune about its fight, in seconds and tiles. */
 export const SNUFF = {
-  health: 4200, radius: 1.6, body: 1.25, pace: 0.8, stagger: 190,
+  health: 8000, radius: 1.6, body: 1.25, pace: 0.9, stagger: 320,
   /** How much harder each stage hits, and how much harder it hits two, three, and four or more people. */
   harder: [1, 1.25, 1.5], group: [1, 1.3, 1.6, 2],
-  /** One claw, the other, and then both come down in front of it. */
-  claws: { lands: [0.8, 1.35, 2.45], steps: [1, 1, 1.4], still: 0.16, radius: 4.7, arc: 1.05, hurts: [24, 24, 44], slam: { ahead: 2.9, radius: 2.5 }, ends: 0.9 },
+  /** One claw, the other, and then both come down in front of it. Only the last shows on the ground: the first two are to be read from its arm. */
+  claws: { lands: [0.75, 1.3, 2.35], steps: [1.4, 1.4, 1.8], still: 0.16, radius: 5.8, arc: 1.15, hurts: [30, 30, 56], slam: { ahead: 3.2, radius: 3.6 }, ends: 0.8 },
   /** Heavy dust falls off it onto one person after another. */
-  scales: { first: 1.1, every: 0.45, shows: 1, times: 4, more: 1, radius: 1.5, hurts: 24, ends: 0.7, again: 8 },
+  scales: { first: 1, every: 0.38, shows: 0.95, times: 5, more: 1, radius: 2.1, hurts: 30, ends: 0.6, again: 12 },
+  /** It flies up out of sight and comes down on somebody. Nothing red shows where: only its shadow, which grows. up: when it takes off. In the third stage fire bursts out around it where it lands. */
+  plunges: { up: 0.65, flies: 1.25, every: 2.15, times: [1, 2, 3], radius: 4.3, most: 13, hurts: 52, push: 2, ends: 1, again: 13, fires: { count: 6, away: 6, radius: 1.8, after: 0.8 } },
+  /** It opens its cloak and breathes in, and each breath drags everybody closer. Then it shuts on whoever is still near. */
+  gapes: { breaths: [0.75, 1.25, 1.75], drags: 1.7, reach: 13, lands: 2.75, shows: 1.1, radius: 5.6, hurts: 74, ends: 1, again: 17 },
+  /** Both fists into the ground, and it bursts around it, further out each time: whoever steps in behind one is safe. From the second stage on it comes back in again. rings: how far out each reaches. */
+  quakes: { first: 1.15, every: 0.75, shows: 0.95, rings: [4.6, 8.6, 12.8], back: 2, hurts: 40, ends: 0.8, again: 13 },
 
   /** It calls small moths, and `dark` later it puts out the light. most: how many there are at once in each stage, and one more for every two people after the first. */
   calls: { comes: 0.9, ends: 1.5, most: [2, 2, 3], dark: 13, again: 22 },
@@ -31,17 +38,17 @@ export const SNUFF = {
   /** One small moth. It flutters up to people and shakes its dust at them. */
   moth: { health: 85, radius: 0.55, apart: 3.2, comes: 0.8, speed: 2.6, sees: 3.4, aims: 0.95, rests: 1.5, dust: 1.15, hurts: 14 },
 
-  /** Stage 2: it beats its wings at people, and each gust carries them off. */
-  beats: { first: 1.05, every: 0.95, shows: 0.9, times: [0, 3, 4], radius: 9, arc: 0.62, hurts: 24, push: 2.6, ends: 0.8, again: 8 },
+  /** Stage 2: it beats its wings at people, and each gust carries them off. Its wings alone say when. */
+  beats: { first: 1, every: 0.9, shows: 0.85, times: [0, 3, 5], radius: 10, arc: 0.7, hurts: 32, push: 2.6, ends: 0.8, again: 11 },
   /** It flies low across the clearing, over whoever is in the way. crosses: how long one flight takes. */
-  swoops: { first: 1.15, every: 1.35, still: 0.3, crosses: 0.42, times: [0, 2, 3], long: 12, wide: 1.5, hurts: 34, ends: 1, again: 10 },
+  swoops: { first: 1.15, every: 1.35, still: 0.3, crosses: 0.42, times: [0, 3, 4], long: 14, wide: 1.9, hurts: 42, ends: 0.9, again: 13 },
   /** The eyes on its wings open, and light comes out of all four, again and again, each time turned a little further. */
-  eyes: { first: 1.25, every: 0.75, times: [0, 4, 6], beams: 4, turns: 0.42, long: 11, wide: 0.6, hurts: 30, ends: 0.8, again: 11 },
+  eyes: { first: 1.25, every: 0.75, times: [0, 6, 8], beams: 4, turns: 0.42, long: 13, wide: 0.75, hurts: 36, ends: 0.8, again: 14 },
 
   /** Stage 3: a burning wing sweeps over one half of the ground, and then over the other. Whoever changes sides in time is safe. */
-  sweeps: { first: 1.35, every: 1, shows: 0.95, times: 4, radius: 8.5, hurts: 38, ends: 0.8, again: 11 },
-  /** Fire out of its five lanterns, all five at once. */
-  embers: { first: 1.25, every: 1.05, shows: 1, times: 3, lanterns: 5, apart: 4.2, radius: 1.7, hurts: 30, ends: 0.7, again: 10 },
+  sweeps: { first: 1.35, every: 1, shows: 0.95, times: 5, radius: 10.5, hurts: 48, ends: 0.8, again: 14 },
+  /** Fire out of its five lanterns, again and again. lanterns: how many places it falls on at once. */
+  embers: { first: 1.25, every: 1.05, shows: 1, times: 4, lanterns: 7, apart: 4.6, radius: 2.1, hurts: 36, ends: 0.7, again: 13 },
 
   /** It falls, and its lanterns grow dim until `lies`. Then small moths come, and its health comes back until they are beaten, or until it is all there after `fills` more. least: this share it has in any case.
    * turns: when it changes, after it began to get up. */
@@ -49,6 +56,8 @@ export const SNUFF = {
 } as const;
 /** from: the stage that the next fight begins with, for the buttons of the lab. */
 export const NIGHTFALL = { from: 1 };
+/** Which ring of `quakes` the nth burst is: outward, and then back in. */
+export const ringNow = (n: number) => { const last = SNUFF.quakes.rings.length - 1; return n <= last ? n : last * 2 - n; };
 /** The first stage in which it does something. */
 const STAGE_OF: Readonly<Record<string, number>> = { beats: 2, swoops: 2, eyes: 2, sweeps: 3, embers: 3 };
 
@@ -79,9 +88,12 @@ export class Snufferer extends Boss {
   /** It is the last time that it falls. */
   override dazes() { this.stage = 3; return super.dazes(); }
   protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * SNUFF.harder[this.stage - 1]! * SNUFF.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
-  protected override get light() { return this.crossing; }
+  protected override get light() { return this.crossing || this.away; }
   /** In the middle of a flight. */
   private get crossing() { const { first, every, crosses } = SNUFF.swoops, last = first + (this.begun - 1) * every; return this.act === 'swoops' && this.begun > 0 && this.now > last && this.now <= last + crosses; }
+
+  /** In the air it is over its goal early, and then only falls. */
+  protected override glide(t: number) { const q = Math.min(1, t / 0.68); return q * q * (3 - 2 * q); }
 
   protected choices(away: number): Record<string, number> {
     const { stage } = this;
@@ -90,7 +102,8 @@ export class Snufferer extends Boss {
     if (!this.darkAt && this.isReady('calls') && this.last) return { calls: 1 };
     const later = (act: string, much: number, from: number) => (stage >= from && this.isReady(act) ? much : 0);
     return {
-      claws: away < 5 ? 4 : 0, scales: stage < 3 && this.isReady('scales') ? 3 : 0,
+      claws: away < 6 ? 3 : 0, scales: stage < 3 && this.isReady('scales') ? 2 : 0,
+      plunges: later('plunges', 4, 1), gapes: away < 8 ? later('gapes', 4, 1) : 0, quakes: away < 8 ? later('quakes', 4, 1) : 0,
       beats: away < 8 ? later('beats', 4, 2) : 0, swoops: away > 2.5 ? later('swoops', 4, 2) : 0, eyes: away < 9 ? later('eyes', 4, 2) : 0,
       sweeps: away < 7.5 ? later('sweeps', 6, 3) : 0, embers: later('embers', 5, 3),
     };
@@ -101,7 +114,7 @@ export class Snufferer extends Boss {
     this.begun = 0;
     // Everybody else has to begin with its first stage.
     if (act === 'home') { this.stage = 1; this.lamps = []; }
-    if (act === 'scales' || act === 'beats' || act === 'eyes' || act === 'sweeps' || act === 'embers' || act === 'swoops') this.wait(act, SNUFF[act].again);
+    if (act === 'scales' || act === 'beats' || act === 'eyes' || act === 'sweeps' || act === 'embers' || act === 'swoops' || act === 'plunges' || act === 'gapes' || act === 'quakes') this.wait(act, SNUFF[act].again);
     if (act === 'calls') { this.wait(act, calls.again); this.darkAt = this.step + steps(calls.dark); }
     if (act === 'claws') this.claw(0);
     if (act === 'swoops') this.aims(swoops.first);
@@ -120,7 +133,7 @@ export class Snufferer extends Boss {
   private claw(n: number) {
     const { lands, radius, arc, hurts, slam } = SNUFF.claws, wait = lands[n]! - (lands[n - 1] ?? 0);
     if (n === 2) { this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: slam.ahead + slam.radius, arc: 0.62 }, wait, m => { this.hurtIn(m, hurts[2], 2); this.did('slam', ahead(this, this.facing, slam.ahead), this.facing); }, { turns: true }); return; }
-    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius, arc }, wait, m => { this.hurtIn(m, hurts[n]!, 0.5); this.did(`claw${n}`, this, this.facing); this.claw(n + 1); }, { turns: true });
+    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius, arc }, wait, m => { this.hurtIn(m, hurts[n]!, 0.5); this.did(`claw${n}`, this, this.facing); this.claw(n + 1); }, { turns: true, shows: false });
   }
   private aims(lands: number) {
     const { long, wide, hurts, crosses } = SNUFF.swoops;
@@ -128,6 +141,18 @@ export class Snufferer extends Boss {
       this.begun++; this.did('swoops', this, this.facing);
       this.warn(m, crosses * 0.5, there => this.hurtIn(there, hurts, 1.2), { shows: false });
     }, { turns: true, look: 'charge' });
+  }
+
+  /** It takes off, and its shadow goes to somebody. */
+  private plunge() {
+    const { flies, most, radius, hurts, push, fires } = SNUFF.plunges, to = this.fly(this.target ?? this, flies, most);
+    this.did('soars', to);
+    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius }, flies, m => {
+      this.hurtIn(m, hurts, push); this.did('lands', m);
+      if (this.stage < 3) return;
+      const turn = this.adventure.random() * Math.PI * 2;
+      for (let i = 0; i < fires.count; i++) this.warn({ shape: 'spot', ...ahead(m, turn + i / fires.count * Math.PI * 2, fires.away), radius: fires.radius }, fires.after, at => { this.hurtIn(at, SNUFF.embers.hurts, 0.4, at); this.did('ember', at); }, { loose: true });
+    }, { shows: false });
   }
 
   // ---- Lamps ----
@@ -141,9 +166,9 @@ export class Snufferer extends Boss {
   override get small(): readonly Rock[] { return this.moths.map(({ x, z }) => ({ x, z, radius: SNUFF.moth.radius })); }
   private moth(way: number, act: MothAct = 'comes') {
     const { adventure } = this, { health, radius, apart } = SNUFF.moth, beside = ahead(this, way, apart), spot = adventure.land.isFree(beside.x, beside.z, 0.4) ? beside : ahead(this, way, this.body + 0.6);
-    const moth: Moth = { id: this.next++, ...spot, facing: wayTo(spot, this), health: healthFor(health, this.crowd, BOSS.group.more), act, age: 0, foe: { get x() { return moth.x; }, get z() { return moth.z; }, radius, hit: (_player, damage, dir) => {
+    const moth: Moth = { id: this.next++, ...spot, facing: wayTo(spot, this), health: healthFor(health, this.crowd, BOSS.group.more), act, age: 0, foe: { get x() { return moth.x; }, get z() { return moth.z; }, radius, hit: (player, damage, dir) => {
       if (moth.act === 'comes' || !this.moths.includes(moth)) return;
-      moth.health = Math.max(0, moth.health - damage); this.did('mothhit', moth, dir);
+      moth.health = Math.max(0, moth.health - damage); this.did('mothhit', moth, dir, player);
       if (!moth.health) { this.falls(moth); this.leaves(moth); }
     } } };
     this.moths.push(moth); addFoe(adventure, moth.foe);
@@ -199,7 +224,7 @@ export class Snufferer extends Boss {
   }
 
   protected run(now: number) {
-    const { claws, scales, calls, snuff, beats, swoops, eyes, sweeps, embers, back } = SNUFF, stage = this.stage - 1;
+    const { claws, scales, plunges, gapes, quakes, calls, snuff, beats, swoops, eyes, sweeps, embers, back } = SNUFF, stage = this.stage - 1;
     /** Whether the next of several blows begins to show now, of which the first lands at `first`. */
     const next = (of: { first: number; every: number; shows: number }, times: number) => this.begun < times && this.at(of.first + this.begun * of.every - of.shows);
     const over = (of: { first: number; every: number; ends: number }, times: number) => { if (now >= of.first + (times - 1) * of.every + of.ends) this.done(); };
@@ -220,6 +245,30 @@ export class Snufferer extends Boss {
         over(scales, times);
         break;
       }
+      case 'plunges': {
+        const { up, flies, every, ends } = plunges, times = plunges.times[stage]!;
+        if (!this.flight) this.look(0.1);
+        if (this.begun < times && this.at(up + this.begun * every)) { if (this.begun) this.pick(); this.begun++; this.plunge(); }
+        if (now >= up + (times - 1) * every + flies + ends) this.done();
+        break;
+      }
+      case 'gapes': {
+        const { breaths, drags, reach, lands, shows, radius, hurts, ends } = gapes;
+        if (now < lands - shows) this.look(0.06);
+        for (const t of breaths) if (this.at(t)) { this.did('inhales'); for (const p of this.people) { const gap = far(p, this); if (gap < reach && gap > this.body + 1.2 && !p.dodge) moveBy(this.adventure, p, wayTo(p, this), Math.min(drags, gap - this.body - 1)); } }
+        if (this.at(lands - shows)) this.warn({ shape: 'spot', x: round(this.x), z: round(this.z), radius }, shows, m => { this.hurtIn(m, hurts, 2.4); this.did('shuts'); });
+        if (now >= lands + ends) this.done();
+        break;
+      }
+      case 'quakes': {
+        const { rings } = quakes, times = rings.length + (stage ? quakes.back : 0);
+        if (next(quakes, times)) {
+          const n = ringNow(this.begun++), at = { x: round(this.x), z: round(this.z) }, inner = rings[n - 1] ?? 0;
+          this.warn(inner ? { shape: 'ring', ...at, radius: rings[n]!, rocks: [], safe: [{ ...at, radius: inner }] } : { shape: 'spot', ...at, radius: rings[n]! }, quakes.shows, m => { this.hurtIn(m, quakes.hurts, 0.4); this.did(`quake${n}`); }, { shows: false });
+        }
+        over(quakes, times);
+        break;
+      }
       case 'calls':
         this.look(0.06);
         if (this.at(calls.comes)) {
@@ -233,7 +282,7 @@ export class Snufferer extends Boss {
         const times = beats.times[stage]!;
         if (next(beats, times)) {
           this.pick(); this.begun++;
-          this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: beats.radius, arc: beats.arc }, beats.shows, m => { this.hurtIn(m, beats.hurts, beats.push); this.did('gust', this, this.facing); }, { turns: true });
+          this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: beats.radius, arc: beats.arc }, beats.shows, m => { this.hurtIn(m, beats.hurts, beats.push); this.did('gust', this, this.facing); }, { turns: true, shows: false });
         }
         // It turns to whoever is next, and holds still just before.
         if ((now - beats.first + beats.every * 9) % beats.every < beats.every - 0.28) this.look(0.12);

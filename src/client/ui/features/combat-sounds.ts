@@ -1,7 +1,9 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
+import { BASH } from '../../acorn-before';
 import { kinOf, moveIn } from '../../../rules/features/combat';
+import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { openedOf } from '../../opened';
@@ -15,7 +17,7 @@ import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
-import { doerOf, shareOf } from '../../others';
+import { loudness } from '../../others';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
@@ -110,7 +112,7 @@ export class FightSounds {
   play(h: Happening, game: Game) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * Math.sqrt(shareOf(doerOf(h)));
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
     if (loud <= 0) return;
     const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
     if (weaving.on && this.weave(h, game, t, loud)) return;
@@ -172,12 +174,18 @@ export class FightSounds {
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, each spin whirls higher than the one before, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
-          if (h.move < (h.weapon === 'silver_shield' ? 4 : 2)) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
-          else if (h.weapon === 'acorn_shield' && h.move === 2) { tone(t + 0.04, 0.2, 130, 190, 0.12, 'triangle'); hiss(t + 0.24, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.26, 0.2, 95, 45, 0.6); }
+          if (h.weapon === 'silver_shield' ? h.move < 4 : !BASH.before ? h.move === 1 || h.move === 2 : h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          else if (h.weapon === 'acorn_shield' && h.move < 3) { const later = BASH.before ? 0.06 : 0; tone(t + 0.02, 0.16 + later, 130, 190, 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.2 + later, 0.2, 95, 45, 0.6); }
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
         // Short and high, each hand a little different, then two for the turn and one for the stab. The right click swallows the air, and comes out of it.
+        else if (h.weapon === 'nightglass_daggers' && DAGGERS.round === 2) {
+          // A snap of air for each cut, a longer breath for a turn, and for a stab a deeper one with a ring.
+          if (h.move < 6) { const up = 1 + h.move * 0.06, turns = h.move > 3; hiss(t + (turns ? 0.07 : 0.055), turns ? 0.12 : 0.06, 1500 * p * up, 6000 * p * up, turns ? 0.5 : 0.6, turns ? 0.04 : 0.015); }
+          else if (h.move < 8) { const at = h.move === 6 ? 0.1 : 0.06; hiss(t + at, 0.09, 1100 * p, 5600 * p, h.move === 6 ? 0.6 : 0.8, 0.02); tone(t + at + 0.03, 0.16, (h.move === 6 ? 1400 : 1560) * p, (h.move === 6 ? 1380 : 1540) * p, 0.08, 'triangle'); }
+          else { if (h.move === 8) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 8 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 8 ? 4600 : 6000) * p, 0.7, 0.05); }
+        }
         else if (h.weapon === 'nightglass_daggers') { if (h.move < 6) { const up = 1 + h.move * 0.07; hiss(t + 0.03, 0.09, 1300 * p * up, 5200 * p * up, 0.42, 0.03); if (h.move > 3) hiss(t + 0.09, 0.1, 900 * p, 4200 * p, 0.35, 0.04); } else if (h.move === 6) { hiss(t + 0.12, 0.12, 1100 * p, 5600 * p, 0.75, 0.05); tone(t + 0.16, 0.18, 1560 * p, 1540 * p, 0.09, 'triangle'); } else { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); hiss(t + 0.16, 0.1, 900 * p, 5200 * p, 0.75, 0.04); tone(t + 0.21, 0.2, 110, 42, 0.6); } }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }

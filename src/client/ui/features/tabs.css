@@ -36,7 +36,7 @@ html[data-look=satchel], html:is([data-look=linen], [data-look=cloth]) { --l-pag
 #hud#hud#hud#hud.small-bag #bag .gear-top .pocket > span:not(.no-picture) { padding-inline: 8px; overflow-wrap: normal; }
 @container pane (max-width: 900px) { #hud#hud#hud#hud.small-bag #bag .gear-top .pocket > span:not(.no-picture) { padding-inline: 5px; font-size: max(calc(21 * var(--p)), .66rem); } }
 /* Where there is little height, all of the card scrolls, so that its button can be reached. */
-@container pane (max-height: 520px) and (min-width: 641px) { #hud#hud#hud#hud.small-bag #bag .gear-top .makes { overflow: hidden auto; scrollbar-width: thin; } #hud#hud#hud#hud.small-bag #bag .gear-top .makes > * { flex: none; } }
+@container pane (max-height: 520px) and (min-width: 641px) { #hud#hud#hud#hud.small-bag #bag .gear-top .makes { overflow: hidden auto; scrollbar-width: thin; } #hud#hud#hud#hud.small-bag #bag .gear-top .makes > * { flex: none; } #hud#hud#hud#hud.small-bag #bag .gear-top .makes > .deeds:last-child { position: sticky; z-index: 1; bottom: -1px; padding: .4rem 0 .5rem; background: var(--l-card, var(--paper)); } }
 #hud#hud#hud#hud.small-bag #bag .recipes.gear-top > .pockets { padding-bottom: 1.6rem; mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent); }
 /* The corner that can be pulled is drawn in the color of the seam. */
 html[data-look] #hud .pane.windowed .edge[data-edge="se"]::after { border-color: var(--l-window-line); }

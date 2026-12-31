@@ -42,6 +42,13 @@ export const LIFE = {
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
+/** What the patches of Wind, Shadow and Radiance cast onto the nearest enemy. Each puts one stack on all that it hits. near: what everyone else within `reach` tiles of that enemy gets. */
+export const CALLS = {
+  whirlwind: { element: 'wind', damage: 9, near: 9, reach: 2.6 },
+  claw: { element: 'shadow', damage: 30, near: 0, reach: 0 },
+  sunbeam: { element: 'radiance', damage: 14, near: 10, reach: 2 },
+} as const satisfies Record<string, { element: Element; damage: number; near: number; reach: number }>;
+export type Call = keyof typeof CALLS;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
 export const TWICE = { after: 260, part: 0.5 } as const;
@@ -63,6 +70,8 @@ export type ElementNews =
   | { t: 'bloom'; by: number; at: Mark; to: number[] }
   /** A pendant's spell gets to the first, and from there to the others. */
   | { t: 'throw'; by: number; dir: number; path: Mark[] }
+  /** A spell of Wind, Shadow or Radiance comes down on `at`. */
+  | { t: 'call'; by: number; call: Call; dir: number; at: Mark }
   /** The Life Pendant's spell goes to somebody, or stays with whoever cast it. */
   | { t: 'mend'; by: number; to: number; dir: number };
 
@@ -229,6 +238,16 @@ export function cast(adventure: Adventure, player: Player, dir: number, part: nu
   jump(adventure, player, others, THROW.near * part, 0);
   tell(adventure, { t: 'throw', by: player.id, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)] });
   if (who) addAll(adventure, player, own.filter(e => e !== 'lightning'), [who], THROW.damage * part);
+}
+/** What a patch of Wind, Shadow or Radiance casts: onto the nearest enemy that it can see, and whoever stands around that one. */
+export function callElement(adventure: Adventure, player: Player, call: Call, power: number, own: readonly Element[]) {
+  const { element, damage, near, reach } = CALLS[call], much = power * glowOf(adventure, player), first = enemiesNear(adventure, player, THROW.range).find(o => adventure.land.canShoot(player, o, 0.05));
+  if (!first) return;
+  const dir = Math.atan2(first.x - player.x, first.z - player.z), at = { x: first.x, z: first.z }, others = reach ? enemiesNear(adventure, at, reach).filter(o => o !== first && adventure.land.canShoot(at, o, 0.05)) : [];
+  tell(adventure, { t: 'call', by: player.id, call, dir: round(dir), at: markOf(first) });
+  strike(adventure, player, first, damage * much, dir, element, THROW.stagger * power);
+  for (const who of others) strike(adventure, player, who, near * much, dir, element);
+  addAll(adventure, player, [...new Set<Element>([...own, element])], [first, ...others], near ? near * much : damage * much);
 }
 const isHurt = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return !isDown(adventure, who) && most - health >= 0.1; };
 /** What a patch heals: whoever near them needs it most. Null if nobody is hurt. */

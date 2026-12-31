@@ -48,8 +48,8 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
     return { was: { ...values }, is: tuned(weapon, name, values, words, () => apply()) };
   });
   // A combo in pairs: from one slash to the other, and from there to the next pair.
-  const first = own.moves.findIndex(move => move.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[first + 1]!.time };
-  const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 170, 450], between: ['Pause between the pairs, ms', 200, 1200] }, () => apply());
+  const first = own.moves.findIndex(move => move.leads), rests = own.moves.findIndex((move, i) => !move.leads && own.moves[i + 1]?.leads), pairs = first < 0 ? null : { within: rules[first]!.time, between: rules[rests]!.time };
+  const beat = pairs && tuned(weapon, 'Rhythm of the pairs', { ...pairs }, { within: ['From the first slash to the second, ms', 170, 450], between: [rests < first ? 'From the bash to the slashes, ms' : 'Pause between the pairs, ms', 200, 1200] }, () => apply());
   const longer = (i: number) => (!pairs || !beat ? 0 : own.moves[i]?.leads ? beat.within - pairs.within : own.moves[i + 1]?.leads ? beat.between - pairs.between : 0);
   // The same number for every weapon. It only says whether a tap goes on with the combo, and never makes a blow come sooner.
   if (own.moves.length > 1) knobsFor(weapon, 'Tapping', COMBO, { part: ['Time to go on with the combo, as a part of the time between two hits', 0, 2] });
