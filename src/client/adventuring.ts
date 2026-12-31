@@ -119,7 +119,10 @@ export class Adventuring implements App {
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   unsay(text: string) { this.links.unsay(text); }
-  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z }); }
+  /** What was said about where to put the thing in hand, and takes that away once it is put there or put back. */
+  private told = '';
+  private untell() { if (this.told) this.unsay(this.told); this.told = ''; }
   get pointer() { return this.links.pointer(); }
   get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }
   get pointedAt() { return this.links.pointedAt(); }
@@ -137,8 +140,8 @@ export class Adventuring implements App {
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
-    this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
+    this.aimed = item; this.untell();
+    if (item) { this.links.dropTool(); this.told = `${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`; this.say(this.told); }
     this.changed();
   }
 
