@@ -26,6 +26,10 @@
 @media (max-width: 1250px) { #newer .bar .when { display: none; } }
 #newer .bar .when.behind { color: #ffdf86; opacity: 1; }
 /* What is new, on a line of its own, so that the buttons stay where they are. */
+/* What to do, while the description is closed. */
+#newer .bar p.says { flex: 1 0 100%; margin: 0; padding-bottom: .2rem; max-width: 62rem; font-size: .92rem; font-weight: 600; line-height: 1.4; color: #fff; }
+#newer .bar p.says b { color: #8ff5df; }
+.in-menu #newer .bar p.says { display: none; }
 #newer .bar p.newly { flex: 1 0 100%; margin: 0; padding-bottom: .15rem; font-size: .82rem; line-height: 1.35; color: #8ff5df; }
 #newer a { color: inherit; text-decoration: underline; }
 #newer a.across { justify-self: start; margin: .3rem .5rem .2rem; font-size: .82rem; color: #8ff5df; }
@@ -113,3 +117,4 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
 
 /* What to do, at the top of the left side of the page for combat. */
 .feel-side .todo { font-size: .88rem; line-height: 1.4; }
+@media (max-width: 740px), (max-height: 500px) { #newer .bar p.says { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; padding-bottom: 0; font-size: .8rem; } }

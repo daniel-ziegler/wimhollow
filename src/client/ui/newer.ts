@@ -34,7 +34,7 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
-const doing = (f: ToTry) => f.line.replaceAll('PRESS', hands.touch ? 'Press the round button with your weapon' : 'Right click');
+const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press); };
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 /** What to do, at the top of the left side of the page for combat. */
@@ -156,12 +156,21 @@ export class Newer {
     const text = make('span', 'title', name.textContent ?? ''); text.addEventListener('click', act);
     name.replaceChildren(text, ' ', b);
   }
+  /** Whether the left side of the page for combat says what to do. */
+  private beside(f: ToTry) { return REST === null && sides() && todo.textContent === doing(f) && todo.checkVisibility(); }
+  /** What to do, right in the open while the description is closed. A closed one wasn't noticed. */
+  private says(f: ToTry) { const p = make('p', 'says'); p.append(make('b', '', 'Try this: '), doing(f));
+    // The left side comes a moment after the bar, and then it is said there.
+    if (REST === null && this.asksAgain !== f.id) { this.asksAgain = f.id; setTimeout(() => { if (this.now === f && this.beside(f)) this.show(); }, 2000); }
+    return p;
+  }
+  private asksAgain = '';
   private tell(f: ToTry) {
     const { about } = this, said = saidOf(f), comment = heard.get(f.id), part = (title: string, ...all: string[]) => { const p = make('section'); p.append(make('h3', '', title), ...all.map(t => make('div', '', t))); return p; };
     const day = (at: number) => new Date(at).toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
     about.replaceChildren(
-      ...(f.about ? [part('What this is', f.about)] : []),
       ...(f.line ? [part('Try this', doing(f))] : []),
+      ...(f.about ? [part('What this is', f.about)] : []),
       ...(said && said !== ALREADY || comment ? [part('Your last feedback', ...(comment ? [`“${comment.text}”`] : [`“${said}”`]), ...(comment?.answer ? [`Claude: ${comment.answer}`] : []))] : []),
       ...(f.news.length ? [part('What changed', ...f.news.slice(0, NEWS).map(n => `${n.title} (${day(n.at)})`))] : []),
       make('small', '', [f.tests && TESTS[f.tests], f.by && f.by !== HOST && `By ${f.by}`, f.where && WHERE[f.where], 'N writes a note about it'].filter(Boolean).join(' · ')));
@@ -223,14 +232,14 @@ export class Newer {
     more.setAttribute('aria-expanded', String(open)); more.append(make('i'));
     const hide = this.press('', 'Hide all of this and just play (L)', () => this.hide(true), 'plain hide'); hide.append(make('span', '', 'Hide'), make('kbd', '', 'L'));
     button.title = this.brings.join('\n'); this.tellWhen();
-    const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
-    if (told) this.tell(now);
-    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : [])]); if (told) this.about.scrollTop = far;
-    if (open) this.fill(left, trying ? now : null);
     // Beside the fight, where it stays: a notice goes as soon as something else is said.
     if (REST === null && sides()) { if (todo.textContent !== doing(now)) todo.textContent = doing(now); if (!todo.isConnected) section({ id: 'todo', name: 'Try this', side: 'left', element: todo }); hideSection('todo', !trying); }
-    // The list, the description or the left side says what to do already.
-    const notice = document.getElementById('notice'); if ((open || told || todo.checkVisibility()) && trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
+    const told = this.told && (trying || left.length > 0), far = this.about.scrollTop;
+    if (told) this.tell(now);
+    this.lay([name, ...(after ? [saved] : []), buttons], [more, hide, this.when, ...this.newly(), ...(told ? [this.about] : trying && now.line && !this.beside(now) ? [this.says(now)] : [])]); if (told) this.about.scrollTop = far;
+    if (open) this.fill(left, trying ? now : null);
+    // The bar, the description or the left side says what to do already.
+    const notice = document.getElementById('notice'); if (trying && notice && notice.textContent?.startsWith(doing(now))) notice.hidden = true;
   }
   private fill(left: readonly ToTry[], first: ToTry | null) {
     const { list, brings } = this, far = list.scrollTop, done = LIST.filter(f => f !== first && !left.includes(f));
