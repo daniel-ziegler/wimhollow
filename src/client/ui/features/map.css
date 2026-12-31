@@ -46,6 +46,9 @@
 /* Friends who are close, but not on the screen. */
 #friends { position: absolute; inset: 0; overflow: hidden; }
 #friends > div { position: absolute; left: 0; top: 0; display: grid; justify-items: center; }
+#friends .well { box-sizing: border-box; width: 2.3rem; height: .55rem; margin-top: -.1rem; padding: 1px; border: 2px solid #1d1830; border-radius: 1rem; background: #123b3c; overflow: hidden; }
+#friends .well i { display: block; width: 100%; height: 100%; border-radius: 1rem; background: #6fdc8c; transform: scaleX(var(--well, 1)); transform-origin: left; transition: transform .2s ease-out; }
+#friends .low .well i { background: #ff9a4d; }
 #friends svg { width: 2.9rem; height: 2.9rem; overflow: visible; }
 #friends path { fill: var(--cloak); stroke: #fff3c0; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 .8px #1d1830) drop-shadow(0 0 .8px #1d1830) drop-shadow(0 1px 0 #1d1830); }
 #friends b { max-width: 6.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .3rem; font: 800 .8rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #fff3c0; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }
