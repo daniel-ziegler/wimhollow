@@ -32,7 +32,7 @@ const edged = (points: readonly (readonly [number, number, number])[], thick: nu
 
 export function nightglassShield(): Shape {
   return { solid: join([
-    piece(flatOf(RIM, 0.05, -0.025), GLASS), piece(flatOf(PANE, 0.012, -0.036), DEEP), piece(facets(0), 0x6459cc), piece(facets(1), 0x7d72e2), piece(flatOf(PANE, 0.012, HIGH - 0.01), 0x5247b8),
+    piece(flatOf(RIM, 0.05, -0.025), GLASS), piece(flatOf(PANE, 0.012, -0.036), DEEP), piece(facets(0), GLASS), piece(facets(1), NIGHTGLASS.FACET), piece(flatOf(PANE, 0.012, HIGH - 0.01), GLASS),
     ...edged(line(RIM, 0.01), 0.026, GRIP), ...edged(line(PANE, HIGH), 0.006, EDGE).map(bare),
     // Studs where the frame has its corners, and the light that glass catches on one side.
     ...all(RIM).map(([x, y]) => piece(ball(10, 8), WRAP, [x, Y + y, 0.024], O, 0.026)),

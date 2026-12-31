@@ -1,5 +1,6 @@
 // What every combat effect is made from: what things are made of, what an element does to such things, and what each weapon is. Only descriptions and numbers, each said once.
 // mix.ts puts them together by rules, so no pair of them is designed by hand. A new material, element, weapon or enemy needs one line here, and docs/guide/makings.md says how.
+import { NIGHT_AIR, NIGHT_HIT } from './nightglass';
 import type { Element } from '../pack/look';
 import type { WeaponName } from '../../rules/features/combat';
 import type { BossKind } from '../../rules/features/bosses';
@@ -44,8 +45,8 @@ const stuff = (name: string, colors: Four, rough: boolean, sorts: readonly Sort[
 export const MATERIALS = {
   /** Cold and clean: fine bright splinters with a facet that catches the light as they turn. The colors are those of gear/dawnsilver.ts, a little deeper in the shade so that they show on grass. */
   silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }, [0xfbfdff, 0xaecbe6]),
-  /** Dark glass: a few long splinters, black violet with one bright edge. */
-  nightglass: stuff('Nightglass', [0x2a2563, 0x5a4fc4, 0x9d92f5, 0xe4e0ff], false, [{ shape: 'needle', part: 0.8, long: 0.17, wide: 0.04, fast: 8, falls: 7, drag: 3.6, life: 0.36 }], { hard: 0.9, shines: 0.7, glows: 0.6, leads: 0.4 }, [0xc9c0ff, 0x4a3f9e]),
+  /** Dark glass: a few long splinters, black with one bright edge. Its colors are in nightglass.ts. */
+  nightglass: stuff('Nightglass', NIGHT_HIT, false, [{ shape: 'needle', part: 0.8, long: 0.17, wide: 0.04, fast: 8, falls: 7, drag: 3.6, life: 0.36 }], { hard: 0.9, shines: 0.7, glows: 0.6, leads: 0.4 }, NIGHT_AIR),
   /** The pink rock of the Mushroom Hollow. Paler than the petals of Blossom, and it breaks along straight lines. */
   rose_quartz: stuff('Rose quartz', [0xa8527a, 0xe58fb0, 0xf9c9d8, 0xfff3f4], false, [{ shape: 'needle', part: 0.9, long: 0.17, wide: 0.05, fast: 7, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 0.9, glows: 0.7, leads: 0.5 }, [0xfff2f5, 0xf0b4c8]),
   /** From the Golden Tree, for bows. */
