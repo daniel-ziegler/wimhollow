@@ -137,6 +137,7 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
 // WORLD=divided SHOW=maps begins beside the board with weapon maps, with enough for all of them.
 // WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
+// WORLD=meadow SHOW=chests begins beside a full chest that fills again by itself, and an empty one.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, SHOW=hogs between several with carrots to give them, and SHOW=ending with a Wartlock that is almost beaten.

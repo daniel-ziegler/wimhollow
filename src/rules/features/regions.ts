@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import type { ItemId } from '../items';
 import { far } from '../numbers';
-import { LANDMARK_RADIUS, type LandmarkLook } from '../things';
+import { LANDMARK_RADIUS, type LandmarkLook, type Thing } from '../things';
 import type { Player } from '../world';
 import type { Region } from '../wide-map';
 import { areDensPlanned, densOf, impsIn, rouse } from './combat';
@@ -69,6 +69,8 @@ function sign(adventure: Adventure) {
   signs.set(adventure, { at, next: adventure.now + SIGNS });
   if (at.length !== (had?.at.length ?? 0)) adventure.news('regions', { big: at });
 }
+/** Who opens a chest first in a world that is only for trying (chest-try.ts). It returns false for one that it leaves to this file. */
+export const TRIED = new WeakMap<Adventure, (player: Player, chest: Thing) => boolean>();
 
 export const regions: Feature = {
   gear: true,
@@ -90,6 +92,7 @@ export const regions: Feature = {
   },
   use: {
     camp_chest(adventure, player, chest) {
+      if (TRIED.get(adventure)?.(player, chest)) return;
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));
