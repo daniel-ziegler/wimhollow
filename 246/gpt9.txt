@@ -1,0 +1,116 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Solved both fence puzzles and explored both caves. Have axe and pickaxe. Workbench southeast of first ruins. Planter needs 4 branches, 2 stones. Have 3 branches, 2 stones, 3 light wood. Check whether wood can be crafted into branches.
+
+WHAT YOU DID SO FAR (you have played for about 7 minutes 15 seconds)
+Turn 19. You thought: Of course I need a workbench first! Let's see if those five branches and stones are enough to build one.
+   You did: click 207 181; wait 1200; move 917 632; wait 1000; click 917 632; wait 2000
+Turn 20. You thought: One branch short, of course! I'll pin the workbench recipe and head north toward the puzzle, keeping an eye out for sticks.
+   You did: click 1062 632; click 1099 37; hold W 1600; press E; hold W+D 1000; press E; hold W 1800; press E; wait 1500
+   Words that came up and went away again meanwhile: "Gather for this" "Gathering" "Stop gathering for it"
+Turn 21. You thought: Okay, I've read that tablet three times now! I'll go around the ruins to the left and head for that glowing purple puzzle.
+   You did: click 65 37; hold S 700; hold A 2100; hold W 2900; hold D 600; press E; wait 2500
+   Words that came up and went away again meanwhile: "ERead" "Read"
+Turn 22. You thought: That glowing spiral looks like a pressure plate. I'll step right on it and see what happens.
+   You did: walk 790 447; wait 1500; press E; wait 2500; click 640 405; wait 2000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 23. You thought: Oh, it's a little fence puzzle! I'll try drawing a path from the bottom to the flag that keeps the mouse away from the seed.
+   You did: drag 648 542 to 648 452; drag 648 452 to 738 380; drag 738 380 to 658 300; drag 658 300 to 676 200; wait 2500
+Turn 24. You thought: Hey, the seed grew into a sunflower! I'll see what the little spirit says about that, then look for that last branch.
+   You did: wait 4000; wait 3000; walk 920 336; press E; wait 2500; walk 821 113; press E; press M
+   Words that came up and went away again meanwhile: "“Look inside the old cave.” That’s what it says up there."
+Turn 25. You thought: Oh wow, the puzzle opened a hidden cave! Forget the workbench for a minute, I want to see what's inside.
+   You did: press M; wait 1000; click 743 279; wait 2000; press E; wait 5000; wait 4000
+Turn 26. You thought: Ah, I'm standing beside the door, not in front of it! I'll walk right into that blue glow and try again.
+   You did: walk 746 423; walk 746 375; press E; wait 4000; hold W 1300; wait 3000; press E; wait 3000
+   Words that came up and went away again meanwhile: "“Look inside the old cave.” That’s what it says up there." "EOpen" "I’m only the company."
+Turn 27. You thought: Wait, did that crystal just give me a free workbench? I want to read that scroll on the right, then check what I actually got.
+   You did: wait 4000; walk 986 415; walk 1030 350; press E; wait 4000; press I; wait 2000
+   Words that came up and went away again meanwhile: "You got a" "Workbench!" "Place it on the ground" "New recipe!" "Stone Axe" "There’s something odd at the end of the dirt path."
+Turn 28. You thought: Oh, I actually have a whole workbench in my pocket! I'll try putting it down outside the cave and making that new stone axe.
+   You did: press I; walk 694 505; walk 640 615; hold S 1800; press E; wait 2500; hold S 1200; press 3; move 800 470; wait 1500
+   Words that came up and went away again meanwhile: "Place your workbench!" "ERead"
+Turn 29. You thought: Apparently the ruins need a lot of personal space. I'll put the bench on that clear patch of grass to the right and see if I can finally make my axe.
+   You did: move 949 500; click 949 500; wait 2000; walk 949 529; press E; wait 2000; press P; wait 1500
+   Words that came up and went away again meanwhile: "ERead" "EPlace" "Can’t go here: a treetop would hide it. Try open ground"
+Turn 30. You thought: I'm standing right next to the workbench and it still wants me to walk to one? Fine, let's try its button and finally get that axe.
+   You did: click 916 633; wait 2500; press E; wait 1500; click 210 179; click 915 633; wait 3500
+   Words that came up and went away again meanwhile: "Craft" "What do you think?" "Finish any of these. Skip the rest." "I liked" "I found" "confusing" "I wish" "Something broke when" "Anything else:" "Add a screenshot" "or paste one here" "We also get your place on the map (88, 77), the game’s version (local). Not your name. Please don’t write or show anything private." "Cancel" "Send"
+Turn 31. You thought: Oops, I opened the feedback form instead of crafting! I'll use E directly at the bench this time and see if I can finally chop down that tree.
+   You did: press E; wait 1500; click 226 181; click 918 633; wait 4000; press Escape; press 3; walk 634 311; click 640 320 x5; wait 2000
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "Tools" "Stone Axe" "Stone Pickaxe" "Things to place" "Gathering" "Other things" "Tool" "You have 0"
+Turn 32. You thought: Oh, there's a timing game for chopping! I got three good hits already, so let's see how many more it takes to fell this tree.
+   You did: wait 350; press E; wait 900; press E; wait 900; press E; wait 900; press E; wait 3000; press E
+   Words that came up and went away again meanwhile: "Perfect!" "4 in a row" "5 in a row"
+Turn 33. You thought: Five perfect hits and the tree's down! I'll clear the stump, then hunt for two more stones so I can make that pickaxe.
+   You did: hold E 3000; walk 538 641; press E; walk 906 650; press E; click 640 355 x3; walk 1028 321; press E; hold D 2200; press E
+   Words that came up and went away again meanwhile: "ECraft" "QHold: Pack up" "EMine" "You need a pickaxe. Craft one at a workbench." "EChop"
+Turn 34. You thought: Finally, four stones! I'll head back west through these trees and try to find my workbench again.
+   You did: walk 150 460; walk 66 592; hold A 1200; hold S+A 850; press E; wait 2000; press M
+   Words that came up and went away again meanwhile: "EChop" "ECraft" "QHold: Pack up"
+Turn 35. You thought: I walked right past my workbench again! It's just northeast of me, and I finally have enough stone for that pickaxe.
+   You did: press M; walk 829 345; press E; wait 1500; click 218 253; wait 1000; click 918 633; wait 3500
+   Words that came up and went away again meanwhile: "You have 0"
+Turn 36. You thought: Finally, a pickaxe! There was a big gray rock just southeast of the bench, so let's see if mining has the same rhythm as chopping.
+   You did: click 1100 37; walk 875 555; press E; wait 900; press E; wait 900; press E; wait 900; press E; wait 2000
+   Words that came up and went away again meanwhile: "Bonk, bonk, bonk."
+Turn 37. You thought: Ah, it says to hold and release, not just tap! I'll try holding the pickaxe for about a second per swing.
+   You did: click 650 431 for 900; wait 600; click 650 431 for 1000; wait 600; click 650 431 for 950; wait 600; click 650 431 for 950; wait 600; click 650 431 for 950; wait 2500
+   Words that came up and went away again meanwhile: "Rock" "Very hard. Who knows what’s inside?"
+Turn 38. You thought: Nice, gathering level two! I already have a workbench, so that pinned recipe is getting annoying. Let's see what else I can make now.
+   You did: walk 479 340; press E; wait 1500; move 236 330; wait 1500; move 235 420; wait 1500
+   Words that came up and went away again meanwhile: "Knock, knock." "Tool" "You have 0" "Place it, then craft your recipes there" "From 1 Light wood" "Water’s edge in the forest, rocks" "Craft"
+Turn 39. You thought: Nothing new to craft yet, but there's a Professions tab I haven't explored. I wonder what gathering level two actually does.
+   You did: click 224 302; click 1062 632; wait 1000; click 331 40; wait 2000; move 320 205; wait 1500
+   Words that came up and went away again meanwhile: "Tool" "You have 0" "Place it, then craft your recipes there" "From 1 Light wood" "Water’s edge in the forest, rocks" "Craft" "Stop gathering for it" "Gather for this"
+Turn 40. You thought: Walking 20% faster sounds lovely, but that's two levels away. The quest still says there's a puzzle up the path, so maybe there's another one I missed.
+   You did: click 1100 38; hold A 1500; hold S+A 1000; hold S 3200; press E; wait 1500; press M; wait 2000
+Turn 41. You thought: That blue glow northeast of the workbench is still unexplored. The cave scroll mentioned the end of the dirt path, so that's where I'm going.
+   You did: press M; hold W 1300; hold W+D 2400; hold W 3500; hold W+D 2200; hold W 2200; press E; wait 2500; press M
+   Words that came up and went away again meanwhile: "ECraft" "QHold: Pack up"
+Turn 42. You thought: There's another glowing spiral just to my right! I wonder if this one's another mouse puzzle or something completely different.
+   You did: press M; walk 1206 303; press E; wait 3000; click 640 400; wait 2500
+   Words that came up and went away again meanwhile: "Hmm, how is this solved?" "EWake"
+Turn 43. You thought: Three mice this time! I'll try looping around the left mouse and then cutting across under the top seed.
+   You did: drag 628 552 to 647 448; drag 647 448 to 514 402; drag 514 402 to 362 478; drag 362 478 to 391 269; drag 391 269 to 552 321; drag 552 321 to 692 285; drag 692 285 to 919 260; drag 919 260 to 658 159; wait 3500
+Turn 44. You thought: Both sunflowers bloomed! I wonder if this puzzle opens another cave or if that little blue spirit has something new to show me.
+   You did: wait 4000; wait 3000; walk 970 309; press E; wait 3500; hold W+D 1800; press E; wait 2000; press M
+   Words that came up and went away again meanwhile: "“Look inside the second cave.” That’s what it says up there." "I’m only the company."
+Turn 45. You thought: Another secret cave! I'm just to the left of the entrance again, so I'll line up with those glowing steps and head inside.
+   You did: press M; walk 744 433; walk 744 373; press E; wait 4000; hold W 1300; wait 2500; press E; wait 4000
+   Words that came up and went away again meanwhile: "EOpen" "New recipe!" "Planter" "Branch" "Stone"
+Turn 46. You thought: A planter! I'm one branch short again, but first I want to see what that scroll on the right says.
+   You did: walk 877 368; walk 926 350; press E; wait 4000; walk 766 488; walk 638 610; hold S 2000; wait 2000; press M; wait 1500
+   Words that came up and went away again meanwhile: "Sticks and stones! More, more, more."
+Turn 47. You thought: One branch short again! I'll follow the path southwest toward my workbench and look for loose sticks along the way.
+   You did: press M; hold W 1300; hold A 3200; press E; hold S+A 2600; press E; hold S 2800; press E; hold S+A 2200; press M
+   Words that came up and went away again meanwhile: "Pick, pick, pick." "EHold: Clear"
+Turn 48. You thought: Wait, I saw a recipe that uses one light wood at the workbench. Maybe I can just make that last branch instead of wandering around looking for it!
+   You did: press M; walk 947 578; press E; wait 1500; move 222 410; wait 1500; move 218 479; wait 1500
+   Words that came up and went away again meanwhile: "Garden" "Place it, then grow 1 plant in it" "Enemies ignore it"
+
+It is your turn now.
