@@ -7,6 +7,7 @@ Several people change this game at once, each with their own Claude. Keep change
 | Branch | Address | Who it is for |
 | --- | --- | --- |
 | `prototype` | The live game's address with `prototype-` in front: `prototype-wimhollow.….workers.dev` | Where new work comes together and is tried. It has worlds and saves of its own |
+| `dev` | The live game's address with `dev-` in front | Only what Tobias's Claudes finish, until Tobias has it merged into `prototype`. If you work for Tobias, read `docs/guide/dev-branch.md` first. Everyone else goes on with `prototype` as below |
 | The lab, named in `src/rules/lab.ts` | The prototype's address with `/?test=feel` and the other test pages | Things to try that aren't in the normal game yet. The one link for trying things, see `docs/guide/test-links.md` |
 | `alpha` | A Worker of its own, `wimhollow-play`, once it is set up (`docs/deploy.md`, "The alpha") | The free alpha for strangers. Only what someone in the project asks to release goes there |
 | `main` | `wimhollow.….workers.dev` | The live game, with the playthrough. It stands still until someone in the project asks to bring `prototype` over, see `docs/guide/live-game.md` |
@@ -40,6 +41,7 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `friends.md` | Worlds that people open for their friends with an invite code (`/?alpha`, "Play with friends"): who gets in, as whom, and what the host may do |
 | `stages.md` | Nothing: read it when you add a mission, a boss or an area, which then gets its stage in the menu of `/?stages`. Also to begin at any part of the game |
 | `music.md` | The music, or how loud it is |
+| `dev-branch.md` | Anything, if you work for Tobias: what they finish goes into `dev` |
 | `live-game.md` | Anything on `main` |
 
 New lines about one part go into its page, not here. If your branch is older than these pages and this file conflicts, move your lines to the page.

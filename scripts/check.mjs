@@ -15,7 +15,9 @@ function touchesSaves() {
 }
 
 const steps = ['types', 'build'];
-if (process.argv.includes('--all')) steps.push('test');
+// "--part 2/4" runs only that part of the tests, because GitHub runs all four beside each other.
+const part = process.argv.indexOf('--part');
+if (process.argv.includes('--all')) steps.push(part > 0 ? ['test', '--', `--shard=${process.argv[part + 1]}`] : 'test');
 else if (process.argv.includes('--saves') || touchesSaves()) steps.push('test:saves');
 const release = process.argv.indexOf('--release');
 if (release > 0) steps.push(['places', '--', '--with', process.argv[release + 1] ?? '']);
