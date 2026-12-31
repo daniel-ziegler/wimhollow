@@ -43,7 +43,7 @@ import { BladeGlow } from './blade-glow';
 import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
-import { fallenShape, KnightshiftFigure } from './knightshift-figure';
+import { fallenShape, KnightshiftFigure, thrownShape } from './knightshift-figure';
 import { mothShape, mothWingShape, smallLampShape, smallLightShape, SnuffererFigure } from './snufferer-figure';
 import { SilkFigure } from './seamantis-silk';
 import { ribbon, tail, web, WEB } from './seamantis-large';
@@ -82,7 +82,7 @@ function shadeShape() {
 /** Around its feet, and in a row on the ground from there to whom it belongs to. */
 const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { bounds: 5, vaults: 2.2, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
+const HIGH: Record<string, number> = { bounds: 5, leaps: 6.5, vaults: 2.2, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 /** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
@@ -168,6 +168,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const safeRing = () => bare(part(new THREE.TorusGeometry(SNUFF.lamp.radius, 0.05, 6, 56).rotateX(Math.PI / 2), 0xffe08a));
   /** Blades of the clock on their way down, and how long each has been there. */
   const falling: (Spot & { age: number })[] = [];
+  /** The Knightshift's spears of light on their way over the ground. */
+  const flights: (Spot & { way: number; age: number })[] = [];
   /** So that her claws come from one side and then from the other. */
   let slices = 0;
   let shreds = 0, forked = 0, armsWay = 0, armsOn = false, armsHeard = 0, sparked = 0, dragged = 0, refilled = 0;
@@ -353,7 +355,24 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'arrow': rays({ x, z }, [way], 1, WATCH.shots.long, 0.36); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
       case 'skyward': note('soars'); note('lit'); shake(0.08); break;
       case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
-      case 'draws hammer': case 'draws bow': note('lit'); window.setTimeout(() => { if (news?.act === 'draws') { note(what.endsWith('bow') ? 'thread' : 'clang'); gust('knightshift', at.x, at.z, 2.4, 0.35, 'radiance'); } }, 380); break;
+      // His sword: cuts, once around, dashes, and the hours of the clock.
+      case 'slice0': case 'slice1': case 'slice2': claw('knightshift', x, z, way, WATCH.slices.arc, WATCH.slices.radius, { y: 0.9, deep: 0.7, ms: 120, back: what === 'slice1' }); note('swoosh'); note('lit'); shake(0.1); break;
+      case 'slice3': claw('knightshift', x, z, way, Math.PI, WATCH.slices.spin, { y: 0.8, deep: 0.8, ms: 260 }); gust('knightshift', x, z, WATCH.slices.spin + 0.4, 0.35, 'radiance'); note('swoosh'); note('crash'); note('lit'); shake(0.36); burst('dust', x, 0.15, z, 34, 6, 1.9); break;
+      case 'dashed': rays({ x, z }, [way], 0.4, WATCH.dashes.long, 0.7); note('swoosh'); note('leap'); note('lit'); shake(0.26); burst('dust', x, 0.12, z, 20, 4, 1.7); break;
+      case 'hour': { const { radius, blades: hours } = WATCH.clock; claw('knightshift', x, z, way, Math.PI / hours, radius, { y: 0.5, deep: 0.85, ms: 70 }); rays({ x, z }, [way], 1, radius, 0.5); if (performance.now() - forked > 60) { forked = performance.now(); note('swoosh'); note('lit'); shake(0.12); } for (const d of [4, 7.5, 11]) { const c = ahead({ x, z }, way, d); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
+      // His spear: stabs, a wide sweep, a jump behind its point, and rows of spears that fly over everything.
+      case 'thrust': rays({ x, z }, [way], 1, WATCH.thrusts.long, 0.45); note('snap'); note('swoosh'); shake(0.1); break;
+      case 'sweeps': claw('knightshift', x, z, way, WATCH.thrusts.arc, WATCH.thrusts.radius, { y: 0.7, deep: 0.5, ms: 170 }); note('swoosh'); note('leap'); note('lit'); shake(0.24); burst('dust', x, 0.15, z, 22, 5, 1.7); break;
+      case 'pierces': pillar({ x, z }, 1.6); note('thud'); note('clang'); note('lit'); shake(0.45); ring('knightshift', x, z, WATCH.leaps.radius + 0.2, 0.3); burst('dust', x, 0.15, z, 36, 5, 2); burst('chunk', x, 0.2, z, 14, 4.6, 1); break;
+      case 'splits': { const { lines, long } = WATCH.leaps, many = lines[Number(news?.more.stage ?? 1) - 1]!, ways = Array.from({ length: many }, (_, i) => way + i * Math.PI * 2 / many); rays({ x, z }, ways, 0.6, long, 0.42); note('crash'); note('lit'); shake(0.32); for (const w of ways) for (const d of [3, 6]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.2, 0.8); } break; }
+      case 'flies': flights.push({ x, z, way, age: 0 }); if (performance.now() - forked > 60) { forked = performance.now(); note('soars'); note('lit'); shake(0.26); } break;
+      // His shield: blows, its edge, a charge, and the light that burns everything but the place below it.
+      case 'bash0': case 'bash1': { const e = ahead({ x, z }, way, 1.6); ring('knightshift', e.x, e.z, 2, 0.22); burst('dust', e.x, 0.15, e.z, 18, 4.4, 1.6); note('clang'); note('thud'); shake(0.26); break; }
+      case 'bash2': { const e = ahead({ x, z }, way, 2); pillar(e, 1.1); note('thud'); note('crash'); note('lit'); shake(0.4); burst('dust', e.x, 0.15, e.z, 28, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); rays({ x, z }, [way - 0.35, way, way + 0.35], 1.6, WATCH.bashes.radius[2], 0.4); break; }
+      case 'charged': rays({ x, z }, [way], 0.4, WATCH.charges.long, 1.05); note('leap'); note('rumble'); note('lit'); shake(0.4); burst('dust', x, 0.12, z, 34, 5, 2.1); break;
+      case 'burns': { const { radius, near } = WATCH.closes; note('blazes'); note('crash'); note('lit'); shake(0.6); gust('knightshift', x, z, radius, 0.5, 'radiance'); for (let i = 0; i < 14; i++) pillar(ahead({ x, z }, i * 2.4, near + 1.4 + (radius - near - 2) * (i % 3) / 2), 1.1); break; }
+      case 'bursts': pillar({ x, z }, 2); note('thud'); note('crash'); note('lit'); shake(0.5); ring('knightshift', x, z, WATCH.closes.bursts, 0.35); gust('knightshift', x, z, WATCH.closes.bursts + 0.4, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); break;
+      case 'draws hammer': case 'draws sword': case 'draws spear': case 'draws shield': case 'draws bow': note('lit'); window.setTimeout(() => { if (news?.act === 'draws') { note(what.endsWith('bow') ? 'thread' : 'clang'); gust('knightshift', at.x, at.z, 2.4, 0.35, 'radiance'); } }, 380); break;
       // The Snufferer
       case 'claw0': case 'claw1': claw('snufferer', x, z, way, SNUFF.claws.arc, SNUFF.claws.radius, { y: 1, deep: 0.6, ms: 130, back: what === 'claw1' }); note('swoosh'); shake(0.12); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 12, 3, 1.4); } break;
       case 'slam': shake(0.42); note('thud'); note('rumble'); burst('dust', x, 0.15, z, 40, 5.4, 2.2); burst('chunk', x, 0.2, z, 14, 4.4, 0.9); ring('snufferer', x, z, SNUFF.claws.slam.radius + 0.4); break;
@@ -679,6 +698,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i]!.age += seconds) > 0.6) falling.splice(i, 1);
       for (const b of [...coming, ...falling.map(f => ({ x: f.x, z: f.z, y: 0, size: 1 - over(f.age, 0.3, 0.6) }))]) blades.push(matrix(b.x, b.y, b.z, 0.8, [1.5 * b.size, 1.5, 1.5 * b.size]));
       place('fallen', fallenShape, blades, true);
+      const spearsNow: THREE.Matrix4[] = [];
+      for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i]!, t = (f.age += seconds) / 0.32; if (t > 1) { flights.splice(i, 1); continue; } const e = ahead(f, f.way, t * WATCH.rows.long); spearsNow.push(matrix(e.x, 0.75, e.z, f.way, [2.3, 2.3, 2.3])); }
+      place('thrown', thrownShape, spearsNow, true);
 
       // ---- Small moths, lamps, and the dark ----
       lights.length = 0;

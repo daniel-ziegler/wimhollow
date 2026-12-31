@@ -9,9 +9,9 @@ import { onlyOf } from '../one-attack';
 import { BOSS, Boss, steps } from './boss';
 import { ahead, isIn, wayTo, type Mark, type Spot } from './marks';
 
-export type KnightWeapon = 'hammer' | 'bow';
+export type KnightWeapon = 'sword' | 'spear' | 'bow' | 'hammer' | 'shield';
 /** What he does with each weapon: at his target, to move, and to everybody. */
-export const MOVES = { hammer: { hits: 'pounds', moves: 'bounds', big: 'quakes', reach: 3.6 }, bow: { hits: 'shots', moves: 'vaults', big: 'rains', reach: 11 } } as const satisfies Record<KnightWeapon, { hits: string; moves: string; big: string; /** From how near he begins to hit. */ reach: number }>;
+export const MOVES = { sword: { hits: 'slices', moves: 'dashes', big: 'clock', reach: 3.7 }, spear: { hits: 'thrusts', moves: 'leaps', big: 'rows', reach: 6 }, shield: { hits: 'bashes', moves: 'charges', big: 'closes', reach: 2.9 }, hammer: { hits: 'pounds', moves: 'bounds', big: 'quakes', reach: 3.6 }, bow: { hits: 'shots', moves: 'vaults', big: 'rains', reach: 11 } } as const satisfies Record<KnightWeapon, { hits: string; moves: string; big: string; /** From how near he begins to hit. */ reach: number }>;
 const WEAPONS = Object.keys(MOVES) as KnightWeapon[];
 
 /** Everything to tune about his fight, in seconds and tiles. What has three numbers is for his three stages. */
@@ -20,9 +20,11 @@ export const WATCH = {
   /** He walks slowly. Only his moves are fast. `far`: from this far away he hurries. */
   walks: { speed: 2.9, far: 8, hurries: 4.6, rests: 0.3 },
   /** From the end of one big attack to the next, and from one sudden move to the next. In between he hits whoever he is after. first: how long after he got up. */
-  big: { first: 7, every: [9.5, 8.5, 7.5] }, moves: { first: 3.5, every: [8.5, 7.5, 6.5] },
+  big: { first: 7, every: [7.5, 6.5, 5.5] }, moves: { first: 3.5, every: [7.5, 6.5, 5.5] },
   /** A new weapon after each big attack this often, and always after the second. lasts: how long he takes to draw it out of the light. */
   draws: { chance: 0.7, lasts: 0.95 },
+  /** How much more his hits at whoever he is after hurt than their numbers say. The tank and the healer have to hold that out. */
+  firm: 1.6,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
   harder: [1, 1.12, 1.25], group: [1, 1.45, 2.2, 2.5],
   /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
@@ -43,9 +45,31 @@ export const WATCH = {
   vaults: { crouch: 0.2, flies: 0.6, back: 6.5, aims: 0.85, again: 0.65, fans: 0.34, long: 15, wide: 0.45, hurts: 34, ends: 0.6 },
   /** He shoots up into the sky, and it rains arrows on everybody. shows: how long each shows before. more: how many come down beside people each time. */
   rains: { first: 1.9, every: 0.62, shows: 1.05, times: [5, 6, 8], radius: 1.9, more: 3, around: 6, hurts: 27, ends: 0.8 },
+
+  /** The sword at his target: three quick cuts in front of him, and then once all the way around, which is for everybody who stands close. */
+  slices: { lands: [0.6, 1.1, 1.65, 2.8], still: 0.1, steps: [1, 1, 1.2], radius: 4.6, arc: 1.1, spin: 4.5, hurts: [26, 26, 30, 48], ends: 0.65 },
+  /** One long dash after another, straight through somebody and everybody behind them. */
+  dashes: { aims: 0.8, runs: 0.2, every: 1.15, times: [1, 2, 3], long: 10, wide: 0.95, hurts: 38, ends: 0.6 },
+  /** The blade goes around him like the hand of a clock. Step through behind it: from his second stage on it stops after a round and comes back, and in the third there are two hands, across from each other. shows: how long each hour shows before. */
+  clock: { blades: 12, first: 1.6, every: [0.3, 0.27, 0.25], shows: 1.2, radius: 12, rounds: [1, 2, 2], hands: [1, 1, 2], turns: 0.75, hurts: 40, ends: 0.9 },
+
+  /** The spear at his target: three stabs that go far through them, and then a wide sweep at the length of its shaft. */
+  thrusts: { lands: [0.65, 1.05, 1.45, 2.6], still: 0.1, steps: [0.9, 0.7, 0.7], long: 8.5, wide: 0.5, radius: 6.4, arc: 1.4, hurts: [28, 28, 28, 44], ends: 0.65 },
+  /** High up, and down onto whoever is furthest away. Then the ground breaks in a cross from there. */
+  leaps: { crouch: 0.35, flies: 0.9, every: 2.6, times: [1, 1, 2], radius: 2.7, hurts: 40, shows: 0.8, lines: [4, 6, 8], long: 9, wide: 0.42, cracks: 28, ends: 0.6 },
+  /** Spears of light fly over the whole ground side by side. Step from where it is safe now to where they have just been. From the second stage on they come from the side too. apart: from one to the next. wide: to each side. */
+  rows: { first: 2, every: 1, waves: [3, 4, 6], many: 9, apart: 3.8, wide: 1.05, long: 32, hurts: 36, ends: 0.9 },
+
+  /** The shield at his target: two blows that push them away, and then its edge comes down. */
+  bashes: { lands: [0.8, 1.55, 2.75], still: 0.12, steps: [1.4, 1.4, 1.2], radius: [3.8, 3.8, 6], arc: [1.15, 1.15, 0.6], hurts: [32, 32, 56], push: [2.2, 2.2, 1], ends: 0.7 },
+  /** Behind his shield, straight on, and whoever is in the way flies. */
+  charges: { aims: 0.95, runs: 0.42, every: 1.75, times: [1, 1, 2], long: 11, wide: 1.35, hurts: 42, ends: 0.7 },
+  /** His light burns everything, but not whoever is close to him. Then it goes the other way around. true: close to him is safe. near: how far that reaches. */
+  closes: { first: 2.6, every: 1.35, turns: [[true, false], [true, false, true], [true, false, true, false]], radius: 14, near: 3.4, bursts: 4.4, hurts: 58, ends: 0.9 },
 } as const;
 /** from: the stage that the next fight begins with, and weapon: the only one that he uses, or all of them, for the buttons of the lab. */
 export const SHIFT: { from: number; weapon: KnightWeapon | null } = { from: 1, weapon: null };
+const TAU = Math.PI * 2;
 /** 1 to 3. */
 const stageNow = (stage: number) => Math.min(3, Math.max(1, Math.round(stage)));
 
@@ -72,7 +96,7 @@ export class Knightshift extends Boss {
   /** He goes after people in his own way, see `stalks`. */
   protected override get chases() { return false; }
   protected override get light() { return this.flight !== null; }
-  private of(all: readonly number[]) { return all[this.stage - 1]!; }
+  private of<T>(all: readonly T[]) { return all[this.stage - 1]!; }
 
   protected override wakes() {
     warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name);
@@ -80,7 +104,7 @@ export class Knightshift extends Boss {
   }
   /** It is the last time that he falls. */
   override dazes() { this.stage = 3; return super.dazes(); }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * earlyHarm(this.adventure, p) * this.of(WATCH.harder) * WATCH.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, Math.round(damage * earlyHarm(this.adventure, p) * (this.act === MOVES[this.weapon].hits ? WATCH.firm : 1) * this.of(WATCH.harder) * WATCH.group[Math.min(4, Math.max(1, this.crowd)) - 1]!), from, push); }
 
   /** Any weapon but this one. */
   private other(than: KnightWeapon | null): KnightWeapon {
@@ -108,6 +132,11 @@ export class Knightshift extends Boss {
     if (act === 'draws') { this.weapon = this.other(this.weapon); this.bigs = 0; this.swaps = false; this.did(`draws ${this.weapon}`); }
     if (act === 'pounds') this.pound(0);
     if (act === 'shots') this.shoot(0);
+    if (act === 'slices') this.slice(0);
+    if (act === 'thrusts') this.thrust(0);
+    if (act === 'bashes') this.bash(0);
+    if (act === 'clock') this.hand = { way: round((this.target ? wayTo(this, this.target) : this.facing) + Math.PI / 2), side: this.adventure.random() < 0.5 ? -1 : 1 };
+    if (act === 'rows') this.across = round(this.adventure.random() * Math.PI);
   }
 
   // ---- After somebody ----
@@ -176,6 +205,52 @@ export class Knightshift extends Boss {
     for (const s of kept) this.warn({ shape: 'spot', x: round(s.x), z: round(s.z), radius }, shows, m => { this.hurtIn(m, hurts, 0.3, m); this.did('drops', m); });
   }
 
+  // ---- The sword ----
+  /** Which way the first hour points, and which way around it goes. */
+  private hand = { way: 0, side: 1 };
+  private slice(n: number) {
+    const { lands, radius, arc, spin, hurts } = WATCH.slices, last = n === 3, mark: Mark = last ? { shape: 'spot', x: round(this.x), z: round(this.z), radius: spin } : { shape: 'wedge', x: 0, z: 0, way: 0, radius, arc };
+    this.warn(mark, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.4 : 0.3); this.did(`slice${n}`, this, this.facing); if (!last) this.slice(n + 1); }, { turns: !last, swing: !last });
+  }
+  private hour(n: number) {
+    const { blades, shows, radius, hurts, hands } = WATCH.clock, { way, side } = this.hand, at = n < blades ? n : 2 * blades - 1 - n, many = this.of(hands);
+    for (let i = 0; i < many; i++) this.warn({ shape: 'wedge', x: round(this.x), z: round(this.z), way: round(way + side * at * TAU / blades + i * Math.PI), radius, arc: Math.PI / blades }, shows, m => { this.hurtIn(m, hurts, 0.6); if ('way' in m) this.did('hour', this, m.way); });
+  }
+  /** Straight at somebody, whom nobody should stand behind: shows for `aims`, and then he is through. */
+  private straight(n: number, { aims, runs, every, long, wide, hurts }: { aims: number; runs: number; every: number; long: number; wide: number; hurts: number }, did: string, push: number) {
+    if (this.begun === n && this.at(n * every + 0.05)) {
+      this.begun++; this.pick(); if (this.target) this.facing = wayTo(this, this.target);
+      this.warn({ shape: 'lane', x: round(this.x), z: round(this.z), way: round(this.facing), long, wide }, aims + runs * 0.4 - 0.05, m => this.hurtIn(m, hurts, push), { look: 'slash' });
+    }
+    if (this.at(n * every + aims)) { this.did(did, this, this.facing); this.fly(ahead(this, this.facing, long - 1), runs, long - 1); }
+  }
+
+  // ---- The spear ----
+  /** Which way the first rows fly. */
+  private across = 0;
+  private thrust(n: number) {
+    const { lands, long, wide, radius, arc, hurts } = WATCH.thrusts, last = n === 3;
+    this.warn(last ? { shape: 'wedge', x: 0, z: 0, way: 0, radius, arc } : { shape: 'lane', x: 0, z: 0, way: 0, long, wide }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, last ? 1.2 : 0.3); this.did(last ? 'sweeps' : 'thrust', this, this.facing); if (!last) this.thrust(n + 1); }, { turns: true, swing: true, look: last ? '' : 'slash' });
+  }
+  /** Rows of spears over everything. The next ones fly where these don't, and after two of them from the side. */
+  private row(n: number, shows: number) {
+    const { many, apart, wide, long, hurts } = WATCH.rows, way = round(this.across + (this.stage > 1 ? Math.floor(n / 2) : 0) * Math.PI / 2), hit = new Set<Player>(), off = (n % 2) * apart / 2;
+    for (let i = 0; i < many; i++) {
+      const at = ahead(ahead(this, way + Math.PI / 2, (i - (many - 1) / 2) * apart + off - apart / 4), way, -long / 2);
+      this.warn({ shape: 'lane', x: round(at.x), z: round(at.z), way, long, wide }, shows, m => { for (const p of this.people) if (!hit.has(p) && isIn(m, p)) { hit.add(p); this.hurt(p, hurts, m, 0.4); } this.did('flies', m, way); }, { look: 'slash' });
+    }
+  }
+
+  // ---- The shield ----
+  private bash(n: number) {
+    const { lands, radius, arc, hurts, push } = WATCH.bashes;
+    this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: radius[n]!, arc: arc[n]! }, lands[n]! - (lands[n - 1] ?? 0), m => { this.hurtIn(m, hurts[n]!, push[n]!); this.did(`bash${n}`, this, this.facing); if (n < 2) this.bash(n + 1); }, { turns: true, swing: true });
+  }
+  private burn(inside: boolean, shows: number) {
+    const { radius, near, bursts, hurts } = WATCH.closes, at = { x: round(this.x), z: round(this.z) };
+    this.warn(inside ? { shape: 'ring', ...at, radius, rocks: [], safe: [{ ...at, radius: near }] } : { shape: 'spot', ...at, radius: bursts }, shows, m => { this.hurtIn(m, hurts, inside ? 0.4 : 1.6); this.did(inside ? 'burns' : 'bursts', this); }, { look: inside ? 'hole' : '' });
+  }
+
   // ---- Beaten, and what fun that was ----
   protected override revives() {
     if (this.stage >= 3) return false;
@@ -189,8 +264,9 @@ export class Knightshift extends Boss {
   protected override get untouched() { return this.act === 'kneels' || this.act === 'rises'; }
 
   protected run(now: number) {
-    const { back, draws, pounds, bounds, quakes, shots, vaults, rains } = WATCH;
-    switch (this.act) {
+    const { back, draws, pounds, bounds, quakes, shots, vaults, rains, slices, dashes, clock, thrusts, leaps, rows, bashes, charges, closes } = WATCH;
+    const { act } = this;
+    switch (act) {
       case 'stalks': this.stalks(now); break;
       case 'draws': this.look(0.1); if (now >= draws.lasts) this.done(); break;
       case 'kneels':
@@ -223,6 +299,51 @@ export class Knightshift extends Boss {
         if (now >= lands + first + (waves - 1) * every + quakes.ends) this.done();
         break;
       }
+      case 'slices': case 'thrusts': case 'bashes': {
+        const { lands, still, steps: walks, ends } = act === 'slices' ? slices : act === 'thrusts' ? thrusts : bashes, next = lands.findIndex(t => now < t), left = next < 0 ? 0 : lands[next]! - now;
+        // All the way around needs no aim.
+        if (next >= 0 && !(act === 'slices' && next === 3)) { if (left > still) this.look(0.26); this.stepIn(left, walks[next] ?? 0); }
+        if (now >= lands.at(-1)! + ends) this.done();
+        break;
+      }
+      case 'dashes': case 'charges': {
+        const all = act === 'dashes' ? dashes : charges, times = this.of(all.times);
+        for (let n = 0; n < times; n++) this.straight(n, all, act === 'dashes' ? 'dashed' : 'charged', act === 'dashes' ? 0.8 : 3);
+        if (now >= (times - 1) * all.every + all.aims + all.runs + all.ends) this.done();
+        break;
+      }
+      case 'clock': {
+        const { blades, first, every: all, shows, rounds, turns } = clock, every = this.of(all), strikes = blades * this.of(rounds), lands = (n: number) => first + n * every + (n < blades ? 0 : turns);
+        if (this.begun < strikes && this.at(Math.max(0.05, lands(this.begun) - shows))) this.hour(this.begun++);
+        if (now >= lands(strikes - 1) + clock.ends) this.done();
+        break;
+      }
+      case 'leaps': {
+        const { crouch, flies, every, radius, hurts, shows } = leaps, times = this.of(leaps.times), began = (this.begun - 1) * every;
+        if (this.begun < times && this.at(this.begun * every + 0.05)) {
+          const near = this.people.filter(p => far(p, this) < 13), at = near.reduce<Player | null>((a, b) => (a && far(a, this) > far(b, this) ? a : b), null) ?? this.target ?? this, spot: Mark = { shape: 'spot', x: round(at.x), z: round(at.z), radius }; this.begun++; this.lands = spot;
+          this.warn(spot, crouch + flies - 0.05, m => {
+            this.hurtIn(m, hurts, 1.4, m); this.did('pierces', m);
+            const { lines, long, wide, cracks } = leaps, many = this.of(lines), from = this.facing; this.lines(Array.from({ length: many }, (_, i) => from + i * TAU / many), { long, wide, hurts: cracks }, shows, () => this.did('splits', this, from));
+          });
+        }
+        if (this.begun && now < began + crouch) this.face(wayTo(this, this.lands), 0.4);
+        if (this.begun && this.at(began + crouch)) { this.did('springs'); this.fly(this.lands, flies, 13); }
+        if (now >= (times - 1) * every + crouch + flies + shows + leaps.ends) this.done();
+        break;
+      }
+      case 'rows': {
+        const { first, every } = rows, waves = this.of(rows.waves);
+        if (this.begun < waves && this.at(this.begun ? first + (this.begun - 1) * every + 0.05 : 0.05)) { const n = this.begun++; this.row(n, n ? every - 0.05 : first - 0.05); }
+        if (now >= first + (waves - 1) * every + rows.ends) this.done();
+        break;
+      }
+      case 'closes': {
+        const { first, every } = closes, turns = this.of(closes.turns);
+        if (this.begun < turns.length && this.at(this.begun ? first + (this.begun - 1) * every + 0.05 : 0.05)) { const n = this.begun++; this.burn(turns[n]!, n ? every - 0.05 : first - 0.05); }
+        if (now >= first + (turns.length - 1) * every + closes.ends) this.done();
+        break;
+      }
       case 'shots': {
         const next = shots.lands.findIndex(t => now < t);
         if (next >= 0 && shots.lands[next]! - now > shots.still) this.look(0.3);
@@ -250,5 +371,5 @@ export class Knightshift extends Boss {
   }
   /** Where he comes down. */
   private lands: Spot = { x: 0, z: 0 };
-  protected override more() { return { stage: this.stage, weapon: this.weapon, begun: this.begun }; }
+  protected override more() { return { stage: this.stage, weapon: this.weapon, begun: this.begun, ...(this.act === 'clock' && { hand: [round(this.hand.way - this.facing), this.hand.side] }) }; }
 }
