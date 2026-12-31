@@ -115,7 +115,6 @@
 #hud#hud #bag .recipes.gear-top > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .8rem; padding-right: .9rem; }
 #hud#hud #bag .recipes.gear-top .pockets { margin-top: 0; padding: 12px 10px 8px 8px; }
 #hud#hud #bag .recipes.gear-top .pocket.told { outline: 3px solid var(--cream); outline-offset: 1px; }
-#hud#hud #bag .gear-top .pocket em.is-ready { left: auto; right: calc(-6 * var(--p)); top: calc(-9 * var(--p)); padding: 0 .4rem; background: var(--cream); font-size: .68rem; line-height: 1.3; }
 #hud#hud #bag .gear-top .showing { display: flex; align-items: center; gap: .7rem; color: #ffd98a; font-size: 1.35rem; white-space: nowrap; }
 #hud#hud #bag .gear-top > header :is(.change, .showing button) { min-height: 2rem; padding: 0 1rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--button); color: var(--ink); font: 600 .95rem/1 Fredoka, sans-serif; }
 #hud#hud #bag .gear-top > header :is(.change, .showing button):hover { background: var(--button-top); }
@@ -180,7 +179,6 @@
 #hud#hud #bag .gear-top.recipes:not(.dishes) .makes { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; padding-bottom: 0; }
 #hud#hud #bag .gear-top.recipes:not(.dishes) .makes > * { flex: none; }
 #hud#hud #bag .gear-top.recipes:not(.dishes) .makes .tells { overflow: visible; min-height: 0; padding-bottom: 0; mask-image: none; }
-#hud#hud #bag .gear-top.recipes:not(.dishes) .makes > :is(.where, .deeds, .at-bench, [data-make]):last-child { position: sticky; z-index: 1; bottom: 0; margin: auto 0 0; padding: .5rem 0 .8rem; background: var(--l-card, var(--paper)); }
-#hud#hud #bag .gear-top.recipes:not(.dishes) .makes > [data-make]:last-child { bottom: .8rem; margin-bottom: .8rem; padding: .5rem .8rem; background: var(--button); }
+#hud#hud #bag .gear-top.recipes:not(.dishes) .makes > :is(.where, .deeds):last-child { position: sticky; z-index: 1; bottom: 0; margin: auto 0 0; padding: .5rem 0 .8rem; background: var(--l-card, var(--paper)); }
 /* How to see what a word means stays as small as in a tooltip. */
 #hud#hud #bag .gear-top .makes .tells .words { color: #7a5130; font-size: .78rem; line-height: 1.35; }

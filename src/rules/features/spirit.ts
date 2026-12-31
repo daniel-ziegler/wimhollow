@@ -17,6 +17,8 @@ export type SpiritNews = { kind: Energy; left: number; most: number; gains: numb
 /** at: when `left` was right. fights: whether they were in combat then. told: what the browser goes by. */
 interface Pool { kind: Energy; left: number; most: number; at: number; fights: boolean; told: string }
 const pools = new WeakMap<Player, Pool>();
+/** Energy that the pendant they wear now has no room for, from one that they took off in this fight. It comes back with a pendant that has. */
+const spare = new WeakMap<Player, number>();
 
 const kindOf = (adventure: Adventure, player: Player): Energy | null => (SPIRIT.on ? energyIn(wornBy(adventure, player).pendant) : null);
 /** What the board makes of a pendant: one that is quicker fills faster. */
@@ -25,12 +27,22 @@ const flowOf = (adventure: Adventure, player: Player, pool: Pool) => ENERGIES[po
 function poolOf(adventure: Adventure, player: Player): Pool | null {
   const kind = kindOf(adventure, player), { now } = adventure;
   let pool = pools.get(player);
-  if (!kind) { pools.delete(player); return null; }
+  const fights = inCombat(adventure, player);
+  if (!fights) spare.delete(player);
+  if (!kind) { if (pool && fights) spare.set(player, pool.left + (spare.get(player) ?? 0)); pools.delete(player); return null; }
   const most = holdsOf(kind, buildOf(adventure, player).slots.pendant?.holds);
-  // Another kind begins full, which is no trick because nobody changes gear in a fight.
-  if (pool?.kind !== kind) pools.set(player, pool = { kind, left: most, most, at: now, fights: inCombat(adventure, player), told: '' });
+  if (pool?.kind !== kind) {
+    // Another kind begins full, but in a fight it has only what is left of the one before. So nobody gets energy by changing, and nobody loses any.
+    const had = pool || spare.has(player) ? (pool?.left ?? 0) + (spare.get(player) ?? 0) : most, left = fights ? Math.min(most, had) : most;
+    if (fights) spare.set(player, had - left);
+    pools.set(player, pool = { kind, left, most, at: now, fights, told: '' });
+  } else if (fights && most !== pool.most) {
+    // A patch that changes how much it holds found no place with the new gear, or has one again.
+    const had = pool.left + (spare.get(player) ?? 0);
+    pool.left = Math.min(most, had); spare.set(player, had - pool.left);
+  }
   pool.most = most;
-  pool.left = Math.min(most, pool.left + flowOf(adventure, player, pool) * Math.max(0, now - pool.at) / 1000); pool.at = now; pool.fights = inCombat(adventure, player);
+  pool.left = Math.min(most, pool.left + flowOf(adventure, player, pool) * Math.max(0, now - pool.at) / 1000); pool.at = now; pool.fights = fights;
   return pool;
 }
 function tell(adventure: Adventure, player: Player, pool: Pool | null, short = false) {
@@ -72,7 +84,7 @@ export function refill(adventure: Adventure, player: Player, much: number) {
 export const spirit: Feature = {
   gear: true,
   joined(adventure, player) { if (SPIRIT.on) tell(adventure, player, poolOf(adventure, player)); },
-  left(_, player) { pools.delete(player); },
+  left(_, player) { pools.delete(player); spare.delete(player); },
   step(adventure) {
     if (!SPIRIT.on) return;
     for (const player of adventure.players.values()) {

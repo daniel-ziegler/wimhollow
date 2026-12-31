@@ -214,6 +214,8 @@ export class Fight {
   readonly flights = new Map<number, ShieldFlight>();
   /** When a swing that you cut short would have been over. */
   private rests = 0;
+  /** What you had in your hands in the last picture. */
+  private held_: WeaponName | null = null;
   /** When the first move of a combo may begin again, see `pause` in WEAPONS. The shield doesn't shorten it, but after a dash it may begin at once. */
   private again = -1e9;
   /** The way each person last punched. They go on facing it until they walk, or with a mouse until the blow is over. */
@@ -221,6 +223,8 @@ export class Fight {
   health: number = HERO.health;
   /** The most health you can have. */
   most: number = HERO.health;
+  /** All your armor right now, as a hit would count it: `armorOf` in rules/features/combat.ts. */
+  armor = 0;
   /** When each person was last hurt, and which way it pushed them. */
   readonly hurts = new Map<number, { at: number; dir: number }>();
   /** Whether you are in combat: an enemy is after you or a friend close by, or was until a moment ago. Only the server decides it (rules/features/in-combat.ts). */
@@ -347,6 +351,15 @@ export class Fight {
   }
   /** Whether a press still waits until you are free. */
   get waiting() { return this.wish !== null; }
+  /** You put on another weapon: whatever you did with the one before ends, and the new one waits for as long as that swing would have taken, as on the server (`lays` in rules/features/combat.ts). */
+  private lays(before: WeaponName, now: number) {
+    const { you } = this.game;
+    this.dropCharge?.(); this.kept = null; this.pairs = false;
+    const swing = this.swings.get(you);
+    if (!swing || swing.weapon === this.weapon) return;
+    this.cutShort(you, now); this.game.stopPull();
+    if (before === 'bloom_staff') this.rests = this.again = now;
+  }
   private cutShort(who: number, now: number) {
     const swing = this.swings.get(who);
     if (who === this.game.you) { if (swing) this.rests = swing.at + this.moveOf(swing).time; this.wish = null; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
@@ -362,7 +375,7 @@ export class Fight {
   get isDown() { return this.down.has(this.game.you); }
   get serverNow() { return this.now + (this.offset ?? 0); }
 
-  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
+  welcome() { this.lent = null; this.channel = false; this.charging.clear(); this.pouring.clear(); this.away.clear(); this.awaited.clear(); this.flurry = null; this.held = null; this.imps.clear(); this.swings.clear(); this.looks.clear(); this.down.clear(); this.fell.clear(); this.woke.clear(); this.flights.clear(); this.armed.clear(); this.built.clear(); this.inCombat = false; this.held_ = null; this.rests = 0; this.again = -1e9; this.hurts.clear(); this.offset = null; this.wish = null; this.kept = null; this.stop = null; this.slowed = this.lag = 0; this.answers = []; this.news_ = []; this.harm_ = []; for (const p of this.game.people.values()) p.pose = null; }
 
   receive(news: unknown, now: number) {
     if (typeof news !== 'object' || news === null) return;
@@ -422,6 +435,7 @@ export class Fight {
       this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
     else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('fights' in m) this.inCombat = m.fights === true;
+    else if ('armor' in m) this.armor = num(m.armor);
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
 
@@ -474,6 +488,7 @@ export class Fight {
   /** Call once per drawn frame, before drawing. */
   frame(now: number, elapsedMs: number) {
     this.now = now; this.behind.frame(elapsedMs);
+    if (this.held_ !== this.weapon) { if (this.held_ !== null) this.lays(this.held_, now); this.held_ = this.weapon; }
     if (this.stop) {
       const held = Math.min(elapsedMs, this.stop.left), mine = this.swings.get(this.game.you);
       const lost = held * (mine ? GOES_ON[mine.weapon]?.[mine.move] ?? 1 : 1);
