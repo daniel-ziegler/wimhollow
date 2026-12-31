@@ -504,7 +504,7 @@ export class PeopleView {
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
   /** How high the ground is that someone stands on. */
-  footing: (x: number, z: number) => number = () => 0;
+  footing: (x: number, z: number, story?: number) => number = () => 0;
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
@@ -681,7 +681,7 @@ export class PeopleView {
       figure.group.visible = there;
       if (!there) { figure.bar?.element.remove(); figure.bar = null; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms, inHands]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
-      const ground = person.pose?.afloat ? 0 : this.footing(x, z);
+      const ground = person.pose?.afloat ? 0 : this.footing(x, z, person.shown.story ?? 0);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.
       const high = this.perch(x, z), perch = high !== null, from = perch ? shadow : shadowOnRock, to = perch ? shadowOnRock : shadow;

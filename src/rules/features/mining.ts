@@ -16,7 +16,7 @@ import { closedWithGear, hides } from './gathering';
 import { wornBy } from './gear';
 import { hasMined } from './guide';
 import { gainXp, XP } from './levels';
-import { rockSpots } from './mining-spots';
+import { besideRoots, inRoots, rockSpots } from './mining-spots';
 import { builtOn, HOME } from './rare-trees';
 import { shock, WAVES } from './shockwave';
 
@@ -38,7 +38,7 @@ const HELPED = 0.12, HEALS = 90_000;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
-const LAID = 3;
+const LAID = 4;
 /** Nothing grows back onto people or what they built. */
 const CLEAR = 1.25;
 
@@ -106,10 +106,17 @@ export const mining: Feature = {
     // Amber moved further out once. A world from before that keeps its other rocks where they are.
     if (laid && Number(laid) < 2) for (const rock of adventure.thingsOf('ore_rock')) if (rock.state.ore === 'amber') adventure.remove(rock);
     const kept = [...adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 })), ...builtOn(adventure).map(({ x, z }) => ({ x, z, radius: HOME }))];
-    for (const [ore, spots] of Object.entries(rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides))) if (!laid || ore === 'amber' && Number(laid) < 2 || ore === 'rose_quartz' || ore === 'nightglass') spots.forEach(({ x, z }, i) => {
+    for (const [ore, spots] of Object.entries(rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides))) if (!laid || ore === 'amber' && Number(laid) < 2 || Number(laid) < 3 && (ore === 'rose_quartz' || ore === 'nightglass')) spots.forEach(({ x, z }, i) => {
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
       adventure.add('ore_rock', x, z, { ore, shape: i % 3 });
     });
+    // The roots of giant trunks are drawn further than they stop people, so some rocks stood in them. Those go to the closest open ground.
+    for (const rock of [...adventure.thingsOf('ore_rock')]) if (inRoots(adventure.land, rock)) {
+      adventure.remove(rock);
+      const built = builtOn(adventure).map(({ x, z }) => ({ x, z, radius: CLEAR })), spot = besideRoots(adventure.land, [...closedWithGear(adventure), ...built], hides, rock) ?? rock;
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(spot.x + dx, spot.z + dz);
+      adventure.add('ore_rock', spot.x, spot.z, { ...rock.state });
+    }
     adventure.remember('mining:rocks', LAID);
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).rocks].map(([id, r]) => [id, Math.round(r.work * 1000) / 1000]) }, player); },

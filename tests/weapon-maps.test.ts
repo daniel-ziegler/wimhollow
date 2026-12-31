@@ -52,7 +52,7 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
 });
 
-it('sells the spirit deer once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
+it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
   let now = 1e12;
   const skip = () => {}, world = new World(LANDS[WORLDS.divided]()), notes = new Map<string, Note>();
   const adventure = new Adventure(world, structuredClone(NEW_ADVENTURE), {

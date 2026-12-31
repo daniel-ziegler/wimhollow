@@ -15,7 +15,7 @@ import { amberWhetstone, silverWhetstone } from './gear/whetstones';
 import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
 import { canoe } from './canoe';
 import { moonPiece } from './market/moon-piece';
-import { cookingBook, deeperBackpack, homewardButton } from './luggage';
+import { cookingBook, deeperBackpack, homewardButton, spiritWhistle } from './luggage';
 import { GARDEN_ITEMS } from './planter-kinds';
 import { gardenPlot, lilyPail, pail, planter, planterRow, shadeCover } from './planter';
 import { rainChain } from './rain-chain';
@@ -51,7 +51,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   stone_wall: () => ({ solid: stoneWall(0).scale(0.6, 0.6, 0.6) }), lantern: () => { const { solid, glow } = logLantern(); return { solid: solid.scale(0.42, 0.42, 0.42), glow: glow.scale(0.42, 0.42, 0.42) }; },
   planter: () => ({ solid: planter().scale(0.6, 0.6, 0.6) }), shade_cover: () => ({ solid: shadeCover(1, 1, 0.95).translate(0.05, -0.2, 0.05).scale(0.6, 0.6, 0.6) }), garden_plot: () => ({ solid: gardenPlot().scale(0.34, 0.34, 0.34) }), planter_row: () => ({ solid: planterRow(3).translate(-1, 0, 0).scale(0.3, 0.3, 0.3) }), long_planter: () => ({ solid: planterRow(6).translate(-2.5, 0, 0).scale(0.17, 0.17, 0.17) }), pail: () => ({ solid: pail() }), pail_lily: () => ({ solid: lilyPail() }), rain_chain: () => ({ solid: rainChain(0).scale(0.36, 0.36, 0.36) }), cooking_fire: () => ({ solid: fireShape().scale(0.36, 0.36, 0.36) }), canoe: () => ({ solid: canoe().scale(0.36, 0.36, 0.36).translate(0, 0.03, 0) }),
   ...GARDEN_ITEMS,
-  recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack,
+  recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, spirit_whistle: spiritWhistle, deeper_backpack: deeperBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES,

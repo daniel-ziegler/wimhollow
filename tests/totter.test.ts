@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { spawnFoe } from '../src/rules/features/combat';
+import { healthOf, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
 import { fullHealth } from '../src/rules/features/kinds/strength';
 import type { WorldMap } from '../src/rules/map';
@@ -33,7 +33,8 @@ describe('a Totterstack', () => {
     const m = place(), ada = m.join(MID, MID + 1), foe = m.call();
     m.run(1.6);
     let loose = 0, hits = 0;
-    m.run(60, () => {
+    m.run(100, () => {
+      Object.assign(healthOf(m.adventure, ada), { health: 100 });
       const at = m.seen.filter(i => i[6]! > 0).sort((a, b) => a[6]! - b[6]!)[0];
       if (!at) return;
       loose = Math.max(loose, m.seen.length);

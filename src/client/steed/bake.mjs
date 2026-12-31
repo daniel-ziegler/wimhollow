@@ -1,4 +1,4 @@
-// Makes the spirit deer's body once: one smooth skin around all its parts, and which bones move each point of it. Run: node src/client/steed/bake.mjs
+// Makes the Spirit Mount's body once: one smooth skin around all its parts, and which bones move each point of it. Run: node src/client/steed/bake.mjs
 import { writeFileSync } from 'node:fs';
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), S2 = [-1, 1];

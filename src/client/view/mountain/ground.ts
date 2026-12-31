@@ -65,7 +65,8 @@ export const sunIn = (u: number, v: number) => (sunny ? read(sunny, u, v) / 255 
 
 const FOOT = 0.16; // evens out the steps of the stairs
 /** How high someone stands on what people built, or on the mountain or its bridges or in the ruined market, and 0 in the forest. */
-export const heightAt = (x: number, z: number) => discAt(x, z) || groundAt(x, z) + builtAt(x, z);
+/** story: of whom it is about, or left out for you and for what is on the ground. */
+export const heightAt = (x: number, z: number, story?: number) => (story ? 0 : discAt(x, z)) || groundAt(x, z) + builtAt(x, z, story);
 /** The same without the round stones of the puzzles. */
 export function groundAt(x: number, z: number) {
   const low = HIGHS.at(x, z);

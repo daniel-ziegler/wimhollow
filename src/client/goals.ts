@@ -144,12 +144,14 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   // With the coal in their bag, people meet the cook first and then wake the Wartlock.
   return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
+/** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
+const LEAVES_LEAD = 24;
 /** The soup for the cook's old friend, who sleeps on a stump (rules/features/stump-spirit.ts). */
 function friendGoal(game: Game, cook: () => Place[]): Goal[] {
   const at = spiritIn(game), stage = spiritStageOf(game);
   if (!at || stage === 'done' || !cook().length) return [];
   if (stage === null) return [{ text: 'Talk to the mushroom cook again', done: false, id: 'soup-again', reached: () => spiritStageOf(game) !== null, places: cook }];
-  return [{ text: 'Bring the soup to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] }];
+  return [{ text: 'Follow the yellow leaves to the cook’s old friend', done: false, id: 'soup-friend', story: true, quest: false, reached: () => spiritStageOf(game) === 'done', about: 'now.friend', places: () => (Math.hypot(at.x - game.position.x, at.z - game.position.z) < LEAVES_LEAD ? [{ x: at.x, z: at.z, wide: 4.2, deep: 2.8, tall: 2.4, count: 7, front: 2 }] : []) }];
 }
 /** The cook in the Mushroom Hollow: first the smell of its soup, and then its riddle. */
 function soupGoal(game: Game, told: GoalsNews): Goal[] {
