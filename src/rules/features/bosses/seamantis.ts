@@ -372,7 +372,7 @@ export class Seamantis extends Boss {
       this.wait('tie', MANTIS.tie.again); this.share();
     } };
   }
-  protected untie(why: string, where?: Spot) { if (!this.thread) return; const { a, b, foes } = this.thread, at = where ?? { x: a.x, z: a.z }; for (const foe of foes) removeFoe(this.adventure, foe); this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); }
+  protected untie(why: string, where?: Spot) { if (!this.thread) return; const { a, b, foes } = this.thread, at = where ?? { x: a.x, z: a.z }; for (const foe of foes) removeFoe(this.adventure, foe); this.adventure.land.tethers.delete(a); if (b) this.adventure.land.tethers.delete(b); this.thread = null; this.did(why, at); this.share(); }
   /** Tied people feel each other's hits. */
   protected override hurt(p: Player, damage: number, from: Spot, push: number) {
     const hit = super.hurt(p, this.gentle ? Math.round(damage * GENTLE.hits) : damage, from, push), { thread } = this;
