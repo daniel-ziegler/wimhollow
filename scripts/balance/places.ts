@@ -21,6 +21,8 @@ import { equip } from './fight';
 SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | /** Stays there until a chest has come up. */ { hold: At } | { clear: true };
 const PLANS: { readonly [I in GameIsle]: readonly Goal[] } = {
+  // With more care than here, trial.ts plays it (PLACE=world, WORLD_PLANS).
+  frozen: [{ go: [14, -16.4] }, { go: [10, -13] }, { clear: true }, { hit: 'icemole', at: [-5, -14] }, { clear: true }, { hit: 'icewolf', at: [8, 0] }, { clear: true }, { hit: 'icebark', at: [8, 11] }, { clear: true }, { hit: 'icehorn', at: [-13, 10] }, { clear: true }, { hit: 'icelarge', at: [-5, 9] }, { clear: true }, { open: [-1.4, 10.6] }],
   barracks: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-13, -20] }, { hit: 'drum', at: [-20.4, -10] }, { go: [-19, -12] }, { go: [0, -30] }, { go: [13, -20] }, { hit: 'drum', at: [20.4, -10] }, { go: [19, -12] }, { go: [8, 0] }, { clear: true }, { open: [3.4, 7.4] }],
   larder: [{ go: [0, -36] }, { go: [0, -30] }, { go: [-19, -13] }, { go: [0, -6] }, { go: [19, 0] }, { clear: true }, { go: [13, -2.6] }, { go: [11, 5] }, { go: [5, 8.4] }, { open: [3.6, 8.8] }],
   supper: [{ go: [0, -8] }, { go: [0, -1.6] }, { clear: true }, { open: [3.4, 3.4] }],

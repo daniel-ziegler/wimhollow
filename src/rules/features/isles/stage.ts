@@ -58,6 +58,8 @@ export class Stage {
     this.tell();
   }
 
+  /** In the lab nothing stays beaten once somebody has left. */
+  wasBeaten(_squad: Squad) { return false; }
   get now() { return this.adventure.now; }
   at(right: number, up: number) { const { x, z } = onIsle(this.id, [right, up]); return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; }
   news(news: IsleNews) { this.adventure.news('isles', news as never); }

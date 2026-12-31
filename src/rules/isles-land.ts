@@ -58,7 +58,7 @@ interface Ground {
 export const ISLE_IDS = ['watch', 'lamps', 'quiet', 'harbour', 'terraces', 'den', 'court', 'supper', 'pier', 'ring', 'lair', 'town', 'shields', 'well', 'brothers', 'beds'] as const;
 export type IsleId = (typeof ISLE_IDS)[number];
 /** Those that the land of the game may have. */
-export type GameIsle = IsleId | 'barracks' | 'larder';
+export type GameIsle = IsleId | 'barracks' | 'larder' | 'frozen';
 export const isIsle = (value: unknown): value is IsleId => ISLE_IDS.some(id => id === value);
 
 export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
@@ -230,6 +230,8 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     dust: [[0, -30, 0, -29, 3], [-19, -13, -18, -13, 3], [19, 0, 20, 0, 3], [0, 34, 0, 34, 7]], bare: [[0, -46, 0, -38, 5], [0, 10, 0, 18, 5], [0, 34, 0, 34, 17]],
     stands: [[-7.4, -33, 'rock', 1.1], [7.6, -28, 'rock', 1.2], [4.6, -50.6, 'bush'], [-26.4, -11, 'rock', 1.1], [-14, -18.6, 'bush'], [26.6, 3, 'rock', 1.2], [15, 6.4, 'bush']],
   },
+  // A terrace high up on the mountain, whose ground and cliffs are painted, so this only says where the camp is.
+  frozen: { begins: [16, -19.4], ground: [[-9, 9, 9, 7, 7.5], [-9, -13, 9, -13, 7], [-9, -2, 9, -2, 8.5], [12, -15, 16, -19, 4]], paths: [], stands: [] },
 };
 
 /** Which square each has. The cliff of the Watch needs the most room, so it lies in the middle, far from the mist at the edge. */

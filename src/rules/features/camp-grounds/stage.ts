@@ -39,6 +39,8 @@ export interface Camp {
   readonly kind: 'struggle' | 'hard' | 'deadly';
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
+  /** Its Elites go easy on somebody who has come alone, as in every camp for one or two. */
+  readonly eases?: true;
   readonly gives: Items;
   /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
   readonly xp?: number;
@@ -222,6 +224,8 @@ export class Stage {
     for (const one of who) this.foe(squad, one);
     return squad;
   }
+  /** Whether this squad fell already since the last night began, for whatever else belongs to it. */
+  wasBeaten(squad: Squad) { return this.beaten.squads.has(this.squads.indexOf(squad)); }
   /** One more for a squad, or nobody if they are beaten for today. goal: where it walks as long as nobody hits it. */
   foe(squad: Squad, [kind, tier, right, up, part = 1]: Who, { goal, lasts = part }: { goal?: { x: number; z: number }; lasts?: number } = {}): Imp | null {
     if (this.bare || this.done || (this.building && this.beaten.squads.has(this.squads.indexOf(squad)))) return null;
@@ -236,8 +240,9 @@ export class Stage {
     }
     return null;
   }
+  private get eases() { return this.camp.eases || this.camp.group <= 2; }
   /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
-  private suit(imp: Imp) { if (this.camp.group <= 2 && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
+  private suit(imp: Imp) { if (this.eases && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -361,7 +366,7 @@ export class Stage {
     const { adventure } = this;
     this.renew(); this.greet();
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
-    if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
+    if (this.eases) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) { this.tell(); return; }
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.noted.has(n)) { this.noted.add(n); this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }

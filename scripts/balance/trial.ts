@@ -25,7 +25,7 @@ import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
 import { World, type Player } from '../../src/rules/world';
 import { random } from './camp-fight';
-import { PLANS } from './isle-plans';
+import { PLANS, WORLD_PLANS } from './isle-plans';
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
@@ -85,7 +85,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   }
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
-  const stage = isle && (IN_WORLD ? stagesOf(adventure).get(isle)! : stageOf(adventure)), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
+  const stage = isle && (IN_WORLD ? stagesOf(adventure).get(isle)! : stageOf(adventure)), plan = isle ? PLANS[isle] ?? WORLD_PLANS[isle] ?? [] : [], most = Number(process.env.OUT ?? 0), guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   /** PULL=all: everyone who is in the camp from the start comes at once, as if people had run through it. Otherwise they come group by group. */
   let pulled = process.env.PULL !== 'all';
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead' && (!IN_WORLD || !isle || Math.hypot(sideOf(isle, i), upOf(isle, i)) < 60)), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
@@ -106,7 +106,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       guide.leads = null;
       if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
       else if (at && 'stay' in at) { const to = onIsle(isle, at.stay); guide.leads = to; if (stage.chests.size) next(); else since = now; }
-      else if (at && 'hit' in at) { const spot = onIsle(isle, at.at), thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
+      else if (at && 'hit' in at && !(at.calm && stage.foesHere.length > most)) { const spot = onIsle(isle, at.at), thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
       else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }
       else { const here = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)), foe = here[0]; if (here.length !== lefts) { lefts = here.length; since = now; } if (at && !here.length && now - since > 3000) next(); guide.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2.6) strikes(foe); }
     }

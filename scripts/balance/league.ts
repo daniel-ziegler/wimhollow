@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import type { Role, Skill } from '../../src/client/allies/roles';
 import { HARDER } from '../../src/rules/features/kinds/harder';
 import { CAMPS as ISLES_OF } from '../../src/rules/features/isles';
+import { CAMPS as WORLD_OF } from '../../src/rules/features/camp-grounds';
 import { setHarder } from '../../src/rules/features/kinds/ranks';
 import type { IsleId } from '../../src/rules/isles-land';
 import { STAGE_IDS, STAGES, type Build, type StageId } from './roster';
@@ -29,7 +30,7 @@ const even = new Map<string, { at: number; n: number }>();
 if (BEGIN) for (const s of (JSON.parse(readFileSync(BEGIN, 'utf8')) as { stages: { stage: string; camps: { camp: string; even: number }[] }[] }).stages) for (const c of s.camps) even.set(`${s.stage} ${c.camp}`, { at: Math.max(-2, Math.min(2.3, Math.log(c.even))), n: 4 });
 for (let n = 0; Date.now() < until; n++) {
   // Every camp at every stage in turn, so that none gets fewer fights because it takes longer.
-  const turns = AIMED && !STAGE ? 1 : stages.length, all = turns * camps.length, at = (n + Math.floor(part * all / parts)) % all, camp = camps[Math.floor(at / turns)]!, meant = AIMED ? ISLES_OF[camp as IsleId] : null, stage = meant && !STAGE ? MEANT[meant.level] : stages[at % turns]!, edge = rnd() < evens, skill: Skill = rnd() < 0.75 ? 'good' : 'average';
+  const turns = AIMED && !STAGE ? 1 : stages.length, all = turns * camps.length, at = (n + Math.floor(part * all / parts)) % all, camp = camps[Math.floor(at / turns)]!, meant = AIMED ? (process.env.PLACE === 'world' ? WORLD_OF[camp as IsleId] : ISLES_OF[camp as IsleId]) : null, stage = meant && !STAGE ? MEANT[meant.level] : stages[at % turns]!, edge = rnd() < evens, skill: Skill = rnd() < 0.75 ? 'good' : 'average';
   let draw = rnd(); const parties = SMALLER[Number(SIZE ?? meant?.group ?? 4)] ?? PARTIES, [, roles] = parties.find(([much]) => (draw -= much) < 0) ?? parties[0]!;
   const members = roles.map(role => { const mine = pool.filter(b => b.stage === stage && b.role === role), protos = mine.filter(b => b.kind === 'proto'), others = mine.filter(b => b.kind !== 'proto'); return pick(others.length && (!protos.length || rnd() < 0.45) ? others : protos); });
   const key = `${stage} ${camp}`, now = even.get(key) ?? { at: Math.log(HARDER.much ? 1.3 : 2.2), n: 0 }, strength = edge ? Math.round(Math.exp(now.at + (rnd() - 0.5) * 0.5) * 100) / 100 : 1;

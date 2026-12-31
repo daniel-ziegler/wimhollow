@@ -1,0 +1,57 @@
+// The camp of the mountain, high up among the peaks: five fierce ones stand frozen in ice, and people choose who comes out, when, and how many at once.
+import type { LandmarkLook } from '../../things';
+import { far } from '../../numbers';
+import { stun } from '../combat';
+import { FRONT, type Camp, type Stage, type Who } from './stage';
+
+/** A block of ice: how many blows open it, and how long it stays cracked without another one. Breaking ice blinds the enemies around it, except the one that comes out. */
+const ICE = { hits: 5, large: 7, mends: 7000, near: 10, blinds: 2.6 } as const;
+/** Who stands in which, and where. The last is the largest. */
+const FROZEN: readonly { readonly look: LandmarkLook; readonly who: Who; readonly large?: true }[] = [
+  { look: 'icemole', who: ['moletain', 'elite', -5, -14] },
+  { look: 'icewolf', who: ['fleecer', 'elite', 8, 0] },
+  { look: 'icehorn', who: ['oompaw', 'elite', -13, 10] },
+  { look: 'icebark', who: ['barkguard', 'elite', 8, 11] },
+  { look: 'icelarge', who: ['fleecer', 'champion', -5, 9], large: true },
+];
+/** What everyone finds in the chest on top, by how many of them were out at the same time. */
+const BRAVE = { 2: { blue_silk: 1 }, 3: { blue_silk: 2, dawnsilver: 2 } } as const;
+
+export const frozen: Camp = {
+  idea: 'Five enemies frozen in ice. You choose whom to free, and how many at once.',
+  name: 'The Frozen Five', people: 'Four, or one with patience', size: 'medium', group: 4, level: 7, kind: 'struggle', eases: true,
+  line: 'Five of the fiercest on the mountain froze here in the great storm. You see in the ice who they are. Break it and one of them comes out. The burst blinds every enemy around it, so the next block can also save you, but then you have one more to fight. The more of them are out at once, the more the chest gives.',
+  gives: { golden_acorn: 4, blue_silk: 3, dawnsilver: 2 }, rare: true, bonus: 'More blue silk and dawnsilver if two or three of the five are out at once',
+  build(s: Stage) {
+    // Imps found them and would like to thaw them out.
+    s.put('fire', 9.6, -13.4); s.put('crates', 13, -12.6, FRONT); s.put('logseat', 7, -11.4, FRONT + 0.3); s.put('banner', 14.6, -17.4);
+    s.squad([['imp', 'elite', 8.4, -14.8], ['imp', 'veteran', 11.4, -15], ['netter', 'veteran', 10.6, -11.6]], { near: 6.5 });
+    s.says = 'Five fierce ones are frozen here. Break the ice of one, and it comes out.';
+    let most = 0;
+    const blocks = FROZEN.map(({ look, who, large }) => {
+      // It stays empty until the ice breaks. One who fell stays beaten until the next night.
+      const squad = s.squad([], { near: 40 }), [, , right, up] = who, over = s.done || s.wasBeaten(squad), thing = s.put(over ? 'icebroken' : look, right, up, FRONT), block = { squad, whole: !over };
+      if (over) return block;
+      if (Number(thing.state.worn)) s.adventure.change(thing, { worn: 0 });
+      const needs = large ? ICE.large : ICE.hits;
+      let hits = 0, last = 0;
+      const off = s.target(thing, large ? 1.25 : 1, () => {
+        last = s.now;
+        if (++hits < needs) { s.adventure.change(thing, { worn: Math.ceil(hits / (needs - 1) * 4) }); return; }
+        off(); block.whole = false; s.change(thing, 'icebroken'); s.adventure.change(thing, { worn: 0 });
+        s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: thing.x, z: thing.z, radius: large ? 3 : 2.2 });
+        for (const foe of s.foesHere) if (far(foe, thing) < ICE.near) stun(s.adventure, foe, ICE.blinds);
+        s.foe(squad, who); s.send(squad);
+        const out = blocks.reduce((sum, b) => sum + b.squad.left, 0);
+        if (out > most) { most = out; if (most > 1) { s.extra = most > 2 ? BRAVE[3] : BRAVE[2]; s.says = most === 2 ? 'Two of them at once! The chest will give more.' : most === 3 ? 'Three at once! The chest gives the most now.' : `${most} at once! Hold on.`; return; } }
+        s.says = 'It is out! Breaking another block blinds everyone around it.';
+      });
+      s.each(() => { if (block.whole && hits && s.now - last > ICE.mends) { hits = 0; s.adventure.change(thing, { worn: 0 }); } });
+      return block;
+    });
+    const left = () => blocks.filter(b => b.whole || b.squad.left).length;
+    s.lastChest(-1.4, 10.6, false, () => ({ left: left(), near: 12, says: left() === 1 ? 'One of the five is left.' : `${left()} of the five are left.` }));
+    let told = left();
+    s.each(() => { const now = left(); if (now === told) return; told = now; s.says = now ? `${now === 1 ? 'One is' : `${now} are`} left. Rest first, or break the next ice right away.` : 'All five are beaten. Open the chest.'; });
+  },
+};

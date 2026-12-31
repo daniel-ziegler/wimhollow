@@ -110,6 +110,22 @@ it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, al
   go(adventure, ann, 'quiet', [0, -5.4]); w.run(3000); expect(stage().foesHere).toHaveLength(0); open(); expect(has()).toBe(got);
 }, 120_000);
 
+it('lets out whoever is in the ice only once it breaks, keeps the chest shut until all five are beaten, and leaves those who fell away until the next night', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), site = CAMP_SITES.find(s => s.id === 'frozen')!, stage = () => stagesOf(adventure).get('frozen')!;
+  openTrail(adventure, 'done');
+  const chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'frozen')!, ice = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'frozen' && /^ice(?!broken)/.test(String(t.state.look)));
+  const breakIt = (thing: Thing) => { for (let i = 0; i < 9 && ice().includes(thing); i++) { stage()['targets'].get(thing.id)?.hit(ann, 1, 0, 0 as never); w.run(200); } }, open = () => { adventure.moveTo(ann, chest.x + 0.8, chest.z + 1); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
+  go(adventure, ann, 'frozen', [4, -4]); w.run(300); stage().foesHere.forEach(beat); w.run(1500);
+  expect(ice()).toHaveLength(5); expect(stage().foesHere).toHaveLength(0); open(); expect(chest.state.open).toBe(false);
+  breakIt([...ice()][0]!); expect(stage().foesHere).toHaveLength(1); stage().foesHere.forEach(beat); w.run(1500); expect(ice()).toHaveLength(4);
+  // Freed, but not beaten: it is back in its ice once everyone has left.
+  breakIt([...ice()][0]!); expect(ice()).toHaveLength(3); adventure.moveTo(ann, FAR.x, FAR.z); w.run(500);
+  go(adventure, ann, 'frozen', [4, -4]); w.run(500); expect(ice()).toHaveLength(4); expect(stage().foesHere).toHaveLength(0);
+  for (const thing of [...ice()]) { breakIt(thing); heal(adventure, ann, 500); } expect(stage().foesHere).toHaveLength(4); open(); expect(chest.state.open).toBe(false);
+  const had = adventure.bag(ann).dawnsilver ?? 0; stage().foesHere.forEach(beat); w.run(1500); open(); expect(chest.state.open).toBe(true); expect(adventure.bag(ann).dawnsilver ?? 0).toBeGreaterThanOrEqual(had + 4);
+  expect(site.asIs).toBe(true);
+}, 120_000);
+
 it('has every camp within reach of the way that leads there, with no home of others in it', () => {
   const w = begin(), { adventure } = w, { land } = adventure;
   const reach = (site: (typeof CAMP_SITES)[number]) => {
