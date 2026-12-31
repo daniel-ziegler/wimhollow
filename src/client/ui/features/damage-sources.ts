@@ -40,8 +40,8 @@ const NEAR = 40, LEAST = 1, LARGEST = 2.2;
 const weight = (much: number, blow: boolean) => (blow ? Math.min(1.2, 0.9 + much / 50) : much <= 2 ? 0.8 : 1);
 /** In milliseconds: how long a number stays, how long before its end it begins to fade, and how quickly it is in its place. */
 const STAYS = 1000, FADES = 280, COMES = 120;
-/** In the version with places and paths: so long it stays where the blow landed, before it jumps to its place, and so long it is white, as the enemy is. Bites of a burn and the like go sooner than blows, and strong blows stay longer. */
-const BORN = 25, WHITE = 50, TICKS = 560, HEAVY = 1100, BURNS = 150;
+/** In the version with places and paths: so long it stays where the blow landed, before it jumps to its place, and so long it is white, as the enemy is. Bites of a burn and the like go sooner than blows, and strong blows, the golden ones, stay longest. In a crowd none of them goes sooner than `READ`. */
+const BORN = 25, WHITE = 50, BLOWS = 780, TICKS = 470, READ = 360, HEAVY = 1100, BURNS = 150;
 /** So long a number that this browser guessed waits for the server's word (Harm.guess), and it fades this quickly if none comes. */
 const UNSURE = 700, TAKEN_BACK = 120;
 /** How large it is in its first picture, next to how it stays. It is at its largest right away, because that is the moment to connect it with the blow. */
@@ -145,7 +145,7 @@ export class SourceNumbers {
     pin.className = 'damage'; word.className = `round from${strong || from === 'ability' ? ' strong' : ''}${from === 'ally' ? ' ally' : ''}`;
     if (!joined) word.innerHTML = `${shows}<span>${text}</span>${signs && from === 'ability' ? STROKE : ''}`;
     word.style.fontSize = `${px / 16}rem`; word.style.color = strong ? GOLD : color; pin.append(word);
-    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: (less?.stays ?? 1) * (from === 'ally' ? QUIET.stays : !joined ? STAYS : strong ? HEAVY : blow ? STAYS : TICKS), strong, px, much: h.much, guess: h.guess === true };
+    const n: Live = { who: h.who, from, pin, word, at: { x: h.x, y: 0, z: h.z, free: true }, part: 1, over: OVER, path: null!, began: now, w: (text.length * 0.62 + (shows ? 1.1 : 0)) * px + 5, h: px * (joined && (from === 'fire' || from === 'shadow' || from === 'radiance' || from === 'life') ? 1.3 : 1.05), follows: true, less, stays: Math.max(READ, (less?.stays ?? 1) * (from === 'ally' ? (joined ? QUIET.stays * 0.85 : QUIET.stays) : !joined ? STAYS : strong ? HEAVY : blow ? BLOWS : TICKS)), strong, px, much: h.much, guess: h.guess === true };
     if (joined) {
       const drawn = n.drawn = lettersFor(text, strong && from === 'swing' ? 'strong' : from), face = n.face = document.createElement('canvas');
       face.width = drawn.wide; face.height = drawn.high; face.style.width = `${drawn.wide / EM}em`; word.className = 'drawn'; word.append(face); this.paint(n, now);
