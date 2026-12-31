@@ -1,14 +1,14 @@
-// The levels of what people get better at by doing it. Gathering is wood, stone and all that grows or lies hidden in the wild. Farming is to follow in the same way.
+// The levels of what people get better at by doing it. Gathering is wood, stone and all that grows or lies hidden in the wild. Farming is what grows in planters.
 // What each level brings takes turns in a fixed order, and every third one is a big jump, which costs more points and also lets people pick one knack. A level never closes anything.
 import { STACK, type ItemId } from './items';
 
-export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
+export const CRAFTS = { gathering: { name: 'Gathering', who: 'gatherer' }, farming: { name: 'Farming', who: 'farmer' }, cooking: { name: 'Cooking', who: 'cook' } } as const;
 export type Craft = keyof typeof CRAFTS;
 export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];
 export const isCraft = (value: unknown): value is Craft => typeof value === 'string' && Object.hasOwn(CRAFTS, value);
 
 /** The points that each level begins at. Saves hold the points and not the level, so nobody's level may get lower. `npm run balance:professions` says how long each takes. */
-export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], cooking: [0, 10, 25, 55, 75, 100, 140, 170, 200, 250, 285, 320, 370, 405, 440, 500] };
+export const FROM: Readonly<Record<Craft, readonly number[]>> = { gathering: [0, 10, 25, 60, 90, 125, 190, 235, 280, 365, 420, 480, 580, 650, 725, 860], farming: [0, 10, 25, 55, 80, 110, 155, 190, 230, 290, 330, 370, 430, 475, 520, 590], cooking: [0, 10, 25, 55, 75, 100, 140, 170, 200, 250, 285, 320, 370, 405, 440, 500] };
 export const topOf = (craft: Craft) => FROM[craft].length;
 /** From 1. */
 export const levelAt = (craft: Craft, learned: number) => FROM[craft].filter(from => learned >= from).length;
@@ -77,13 +77,29 @@ const cookAt = (level: number): Cook => {
 /** What someone's cooking level does for their dishes. */
 export const cookOf = (learned: number) => cookAt(levelAt('cooking', learned));
 
+/** What every level of farming brings. more: how much more someone harvests, with every level, next to level 1. quick: how much faster grows what they plant. stars: how much likelier Starlit Fruits and heirloom seeds are in what they plant. water: how many more waterings fit in their pail. */
+export const FARM_GAINS = { more: { each: 0.07 }, quick: { each: 0.06, at: [2, 5, 8, 11, 14] }, stars: { each: 0.1, at: [3, 6, 9, 12, 15] }, water: { each: 1, at: [4, 7, 10, 13, 16] } } as const;
+interface Farmer { readonly more: number; readonly quick: number; readonly stars: number; readonly water: number }
+const farmerAt = (level: number): Farmer => { const sum = (gain: 'quick' | 'stars' | 'water') => FARM_GAINS[gain].at.filter(at => level >= at).length * FARM_GAINS[gain].each; return { more: (level - 1) * FARM_GAINS.more.each, quick: sum('quick'), stars: sum('stars'), water: sum('water') }; };
+const farmer = (learned: number) => farmerAt(levelAt('farming', learned));
+/** How much faster grows what they plant. It adds to what makes a planter faster. */
+export const quickFrom = (learned: number, has: Has) => farmer(learned).quick + sumIf(has, { good_soil: KNACK.farm.soil });
+/** How many times as likely Starlit Fruits and heirloom seeds are in what they plant. */
+export const starsFrom = (learned: number, has: Has) => 1 + farmer(learned).stars + sumIf(has, { lucky_garden: KNACK.farm.lucky });
+/** How many times as much they harvest. alike: from a plot or row with only one kind of plant. */
+export const harvestFrom = (learned: number, has: Has, alike: boolean) => 1 + farmer(learned).more + sumIf(has, { full_baskets: KNACK.farm.full, one_of_a_kind: alike ? KNACK.farm.alike : 0, fuller_baskets: KNACK.farm.fuller });
+/** How many more waterings fit in their pail. */
+export const waterFrom = (learned: number) => farmer(learned).water;
+
 // ---- the picks ----
 /** Knacks: at each big jump people pick one, and later they can swap it for another.
- * chain: for each perfect blow in a row, how much likelier finds get, how many count at most, and how long the streak waits for the next blow, in milliseconds. net: how many perfect blows charge a Safety net. They needn't be in a row, or it would hardly ever save anything (`npm run balance:professions`). eye: how many times as likely a perfect blow brings the very rarest finds. wave: every how many perfect blows in a row, how far it goes, in tiles, and how hard it hits next to the blow itself. feet: how much faster people walk. double: how many finds are two. better: how many come one rarity higher. same: how much more the same kind again gives. bundles: how much more fits in a stack with each of the two, and how much more the second gives. arms: how many blows it saves. cook: how likely a dish brings another one, how much longer good ones last, how likely the spices come back, how much more honey and edelweiss do, how often a ghost cooks, in milliseconds, how close its chest is, and how many delicious dishes come out exquisite. */
+ * chain: for each perfect blow in a row, how much likelier finds get, how many count at most, and how long the streak waits for the next blow, in milliseconds. net: how many perfect blows charge a Safety net. They needn't be in a row, or it would hardly ever save anything (`npm run balance:professions`). eye: how many times as likely a perfect blow brings the very rarest finds. wave: every how many perfect blows in a row, how far it goes, in tiles, and how hard it hits next to the blow itself. feet: how much faster people walk. double: how many finds are two. better: how many come one rarity higher. same: how much more the same kind again gives. bundles: how much more fits in a stack with each of the two, and how much more the second gives. arms: how many blows it saves. cook: how likely a dish brings another one, how much longer good ones last, how likely the spices come back, how much more honey and edelweiss do, how often a ghost cooks, in milliseconds, how close its chest is, and how many delicious dishes come out exquisite.
+ * farm: how far one watering goes, in tiles, how much more a harvest gives with each of three, how much likelier the garden's finds are, how much faster everything grows, every which plant brings a Starlit Fruit, how much of a harvest a ghost brings, how long it leaves ripe plants for people first, in milliseconds, and how far its chest can be, how many plants grow huge and how much those give, how many bring a find from the wild, how many are ripe again at once, and how many of the garden's finds are two. */
 export const KNACK = {
   chain: { luck: 0.05, most: 20, waits: 120_000 }, net: 5, eye: 2, wave: { every: 5, reach: 6, hits: 2 },
   feet: 0.2, double: 0.5, better: 0.05, same: 0.4, bundles: { stacks: 0.5, more: 0.2 }, arms: 0.4,
   cook: { another: 0.2, slow: 0.15, saves: 0.5, strong: 0.25, every: 300_000, reach: 2.5, exquisite: 0.5 },
+  farm: { pours: 6, full: 0.2, alike: 0.4, fuller: 0.5, lucky: 0.4, soil: 0.25, star: 25, ghost: 0.6, waits: 60_000, reach: 8, giant: 1 / 5, huge: 3, digs: 1 / 12, again: 1 / 5, twins: 0.5 },
 } as const;
 /** What a swap costs. The first pick is free. */
 export const SWAP = { glow_gem: 1 } as const;
@@ -106,6 +122,19 @@ export const KNACKS = {
   shockwave: { craft: 'gathering', at: 13, name: 'Shockwave', text: `Every ${KNACK.wave.every}th perfect blow in a row also hits all trees and rocks around you, twice as hard`, item: 'pick_silver' },
   one_better: { craft: 'gathering', at: 13, name: 'One better', text: `${Math.round(KNACK.better * 100)} in 100 of your rare finds come one rarity higher`, item: 'silver_acorn' },
   strong_arms: { craft: 'gathering', at: 13, name: 'Strong arms', text: `Trees and rocks take ${pc(KNACK.arms)} fewer blows`, item: 'axe_silver' },
+  // Three ways to farm, for people to mix: less work, more of everything, and the garden's finds. What a plant does while it grows goes by who planted it, and what a harvest gives by who harvests.
+  cloud_pail: { craft: 'farming', at: 4, name: 'Cloud in a pail', text: 'When you water, all planters around you get water', item: 'pail' },
+  full_baskets: { craft: 'farming', at: 4, name: 'Full baskets', text: `Everything you harvest gives ${pc(KNACK.farm.full)} more`, item: 'bellsquash' },
+  lucky_garden: { craft: 'farming', at: 4, name: 'Lucky garden', text: `Starlit Fruits and heirloom seeds are ${pc(KNACK.farm.lucky)} likelier in everything you plant`, item: 'heirloom_seed' },
+  good_soil: { craft: 'farming', at: 7, name: 'Good soil', text: `Everything you plant grows ${pc(KNACK.farm.soil)} faster`, item: 'planter' },
+  one_of_a_kind: { craft: 'farming', at: 7, name: 'One of a kind', text: `When you harvest a garden plot or row with only one kind of plant, it gives ${pc(KNACK.farm.alike)} more`, item: 'garden_plot' },
+  star_harvest: { craft: 'farming', at: 7, name: 'Star harvest', text: `Every ${KNACK.farm.star}th plant you harvest brings a Starlit Fruit. Gem plants don’t count`, item: 'starlit_fruit' },
+  ghost_gardener: { craft: 'farming', at: 10, name: 'Ghost gardener', text: `A ghost harvests what you planted once it’s ripe, and plants it again. It brings ${pc(KNACK.farm.ghost)} of what you would, into a chest nearby`, item: 'storage_chest' },
+  giants: { craft: 'farming', at: 10, name: 'Giants', text: '1 in 5 plants you plant grows huge and gives triple', item: 'giant_melon' },
+  in_the_soil: { craft: 'farming', at: 10, name: 'Something in the soil', text: '1 in 12 plants you harvest digs up a rare find from the wild. Gem plants don’t', item: 'golden_acorn' },
+  right_back: { craft: 'farming', at: 13, name: 'Right back', text: '1 in 5 plants you harvest is ripe again at once', item: 'unicorn_carrot' },
+  fuller_baskets: { craft: 'farming', at: 13, name: 'Fuller baskets', text: `Everything you harvest gives ${pc(KNACK.farm.fuller)} more`, item: 'acorn_squash' },
+  twins: { craft: 'farming', at: 13, name: 'Twins', text: 'Half of the Starlit Fruits and heirloom seeds you harvest come twice', item: 'falling_star' },
   // Two ways to cook, for people to mix: cook more, or cook better. All of it is in the dish and works for whoever eats it.
   another_one: { craft: 'cooking', at: 4, name: 'Second helping', text: '1 in 5 dishes you cook brings another one just like it', item: 'dewberry_compote' },
   slow_cooking: { craft: 'cooking', at: 4, name: 'Slow cooking', text: `Tasty and delicious dishes you cook last ${pc(KNACK.cook.slow)} longer`, item: 'grumble_honey' },
@@ -153,6 +182,11 @@ export function bringsAt(craft: Craft, level: number): string {
     const also = now.tasty > was.tasty ? `at the best kitchen ${chance(now.tasty)} come out tasty, not ${chance(was.tasty)}, and ${chance(now.delicious)} delicious, not ${chance(was.delicious)}` : now.back > was.back ? `you have ${pc(COOK_GAINS.back.each)} more chance to get an ingredient back` : now.batch > was.batch ? 'you can cook 1 more of a dish at once' : `you cook ${pc(COOK_GAINS.quick.each)} faster`;
     return `${pick ? `${pick}. Also dishes` : 'Dishes'} you cook last ${pc(COOK_GAINS.lasts.each)} longer, and ${also}`;
   }
+  if (craft === 'farming') {
+    const was = farmerAt(level - 1), now = farmerAt(level);
+    const also = now.quick > was.quick ? `everything you plant grows ${pc(FARM_GAINS.quick.each)} faster` : now.stars > was.stars ? `Starlit Fruits and heirloom seeds are ${pc(FARM_GAINS.stars.each)} likelier in what you plant` : 'your pail holds one more watering';
+    return `${pick ? `${pick}. Also you` : 'You'} harvest ${pc(FARM_GAINS.more.each)} more, and ${also}`;
+  }
   const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
   const also = gain && { luck: `rare finds are ${pc(GAINS.luck.each)} likelier`, gold: `you have ${pc(GAINS.gold.each)} more time for a perfect blow`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
   return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more wood and stone and ${pc(PLANTS_GROW / (topOf(craft) - 1))} more from wild plants, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
@@ -164,6 +198,10 @@ export function smallsText(craft: Craft, level: number): string {
     return [`At the best kitchen ${chance(tasty)} of your dishes come out tasty and ${chance(delicious)} delicious`, ...(lasts ? [`they last ${lasts}% longer`] : []), ...(back ? [`you have a ${pc(back)} chance to get an ingredient back`] : []), ...(batch ? [`you can cook ${batch} more of a dish at once`] : []), ...(quick > 1 ? [`you cook ${pc(quick - 1)} faster`] : [])].join(', ');
   }
   if (level < 2) return '';
+  if (craft === 'farming') {
+    const { more, quick, stars, water } = farmerAt(level);
+    return [`You harvest ${pc(more)} more than at level 1`, `everything you plant grows ${pc(quick)} faster`, ...(stars ? [`Starlit Fruits and heirloom seeds are ${pc(stars)} likelier in it`] : []), ...(water ? [`your pail holds ${water} more waterings`.replace('1 more waterings', '1 more watering')] : [])].join(', ');
+  }
   const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
   return [`You gather ${pc((level - 1) * YIELD.more / YIELD.first)} more wood and stone than at level 1`, `wild plants give you ${pc(PLANTS_GROW * (level - 1) / (topOf(craft) - 1))} more`, `stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`, ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ');
 }
@@ -175,5 +213,7 @@ export const FIRST_OF_KIND = 5;
 export const TREE_TEACHES = { birch: 1, oak: 2, redwood: 3, golden: 4, moon: 5, ember: 5 } as const;
 export const ROCK_TEACHES = { stone: 1, amber: 2, dawnsilver: 3, rose_quartz: 4, nightglass: 5 } as const;
 export const WELL_TEACHES = 1;
+/** Points for each plant that people harvest at home: more for one that takes at least a day of the game. Gem plants are ready so fast that they teach nothing. */
+export const HARVEST_TEACHES = { quick: 1, slow: 2 } as const;
 /** Points for what people find in the wild. What lies around everywhere, such as branches and stones, teaches nothing. */
 export const FIND_TEACHES = { plant: 1, hideaway: 2, rare: 2, common: 1 } as const;

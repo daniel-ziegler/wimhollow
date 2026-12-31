@@ -574,7 +574,7 @@ export class PeopleView {
     const { at, turn = [0, 0, 0], size = 1 } = gripOf(item), scale = IN_HAND * size / SIZE, key = `${item} ${water}`;
     let shapes = this.carried.get(key);
     if (!shapes) {
-      const { solid, glow } = water ? { solid: item === 'pail_lily' ? lilyPail(water / PAILS.pail_lily) : pail(water / PAILS.pail), glow: undefined } : ITEM_SHAPES[item]();
+      const { solid, glow } = water ? { solid: item === 'pail_lily' ? lilyPail(Math.min(1, water / PAILS.pail_lily)) : pail(Math.min(1, water / PAILS.pail)), glow: undefined } : ITEM_SHAPES[item]();
       shapes = [solid && { shape: solid, bright: false }, glow && { shape: glow, bright: true }].filter(s => !!s);
       for (const { shape } of shapes) shape.translate(-at[0], -at[1], -at[2]).scale(scale, scale, scale);
       this.carried.set(key, shapes);
