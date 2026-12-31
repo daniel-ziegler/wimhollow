@@ -1,6 +1,6 @@
 // Faults that nobody saw while trying gear, because only the damage or what a patch did was off: a right click, a Surge, a Full Moon, a Hand Mirror, a Rain Barrel and a glow do as much with every weapon.
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { cellsOf, inField, wornIn, work, type Board, type Placed } from '../src/rules/patchwork';
+import { cellsOf, inField, PIECES, wornIn, work, type Board, type Placed } from '../src/rules/patchwork';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CLICKS } from '../src/rules/clicks';
 import { STEP_MS } from '../src/rules/config';
@@ -67,7 +67,7 @@ it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says,
 });
 it.each(RIGHT)('a Full Moon counts for the right click of %s, although that takes energy', weapon => {
   const moon = sewn(weapon, 'blue_pendant', 'full_moon')!;
-  expect(right(moon) / right(sewn(weapon, 'blue_pendant')!)).toBeCloseTo(1.7, 1);
+  expect(right(moon) / right(sewn(weapon, 'blue_pendant')!)).toBeCloseTo(1 + PIECES.full_moon!.change!({} as never).brims!, 1);
 });
 it.each(RIGHT)('the right click of %s counts as one Finisher, also when it meets nobody', weapon => {
   const m = meadow(sewn(weapon, 'blue_pendant')!, 0), last = WEAPONS[weapon as keyof typeof WEAPONS].moves.length - 1;

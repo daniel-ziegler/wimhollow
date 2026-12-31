@@ -204,8 +204,8 @@ export const STAGES: readonly Stage[] = [
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
-    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['dragonfly', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
-    gets: { canoe: 1, fireball_patch: 1, dragonfly: 1 }, gone: ['ember'],
+    solves: ['hogs-small', 'hogs-mid', 'more-2'], learns: ['mosquito', 'bramble_thorn', 'stag_beetle', 'quick_feather', 'lucky_penny'],
+    gets: { canoe: 1, fireball_patch: 1, mosquito: 1 }, gone: ['ember'],
     sewn: { pockets: [[3, 3], [4, 3], [1, 2], [1, 3]], patches: [['fireball_patch', 3, 2, 0], ['ladybird', 3, 3, 0], ['fire_patch', 1, 2, 0], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 10, branch: 18, stone: 14, reed: 10, thistle_tuft: 8, glow_gem: 9, amber: 5, glowcap: 8, beeswax: 3, bark_curl: 2, starberry: 5 },
   },

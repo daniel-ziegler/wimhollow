@@ -1,7 +1,7 @@
 // "npm run balance:professions": how long it takes to get to each level of gathering, how long the first tools take, and what each pick is worth.
 // "Only this": minutes of doing nothing else on the land that everyone plays on, a tree, a rock and a find in turn. "On the side": hours of play in which a quarter of the time goes into it. Nobody has measured how people split their time, so the quarter is a guess. The blows, ways and amounts are the game's own.
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
-import { gradeOf, HELD, newPace, oddsOf as treeOdds, soonest, treesOf, WOODS, workOf, type AxeId, type Wood } from '../../src/rules/chopping';
+import { AXE_IDS, gradeOf, HELD, newPace, cuts, oddsOf as treeOdds, soonest, treesOf, WOOD_IDS, WOODS, workOf, type AxeId, type Wood } from '../../src/rules/chopping';
 import { WALK_SPEED } from '../../src/rules/config';
 import { ROUND_MS } from '../../src/rules/daytime';
 import '../../src/rules/features';
@@ -11,7 +11,7 @@ import { mining } from '../../src/rules/features/mining';
 import { wildCrops } from '../../src/rules/features/wild-crops';
 import { isItemId, listItems, type ItemId } from '../../src/rules/items';
 import { LANDS, WORLDS } from '../../src/rules/lands';
-import { BLOW, givesOf as givesOre, judge, oddsOf as rockOdds, ORES, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
+import { BLOW, breaks, givesOf as givesOre, judge, oddsOf as rockOdds, ORES, PICK_IDS, sweetFor, workOf as rockWork, type Ore, type PickId } from '../../src/rules/mining';
 import { armsFrom, FIND_TEACHES, FIRST_OF_KIND, FROM, KNACK, landed, levelAt, luckFrom, NO_FLOW, ROCK_TEACHES, TREE_TEACHES, WELL_TEACHES, wideFrom, yieldFrom, type KnackId } from '../../src/rules/professions';
 import { World } from '../../src/rules/world';
 import { quiet, random } from './camp-fight';
@@ -37,7 +37,13 @@ function smash(ore: Ore, pick: PickId) {
 }
 const mean = (does: () => { blows: number; seconds: number; points: number }) => { const all = Array.from({ length: 400 }, does), of = (key: 'blows' | 'seconds' | 'points') => all.reduce((s, a) => s + a[key], 0) / all.length; return { blows: of('blows'), seconds: of('seconds'), points: of('points') }; };
 
+// ---- how long each takes ----
+for (const wood of WOOD_IDS) console.log(`${wood}: ${AXE_IDS.map(axe => (cuts(axe, wood) ? `${mean(() => fell(wood, axe)).seconds.toFixed(0)} s` : 'bounces')).join(', ')}`);
+for (const ore of Object.keys(ORES) as Ore[]) console.log(`${ore}: ${PICK_IDS.map(pick => (breaks(pick, ore) ? `${mean(() => smash(ore, pick)).seconds.toFixed(0)} s` : 'bounces')).join(', ')}`);
+
 // ---- to Master ----
+/** The levels at which people have about got their next tools. */
+const TOOLS_AT = [1, 4, 7, 10, 13];
 interface Spot { of: 'tree' | 'rock' | 'find'; x: number; z: number; kind: string; points: number; back: number }
 const TURN = ['tree', 'find', 'rock'] as const, trees = [...treesOf(adventure.land).values()];
 const spots: Spot[] = [
@@ -49,10 +55,11 @@ const spots: Spot[] = [
 {
   const seen = new Set<string>(), until = new Map<Spot, number>(), reached: string[] = []; let at: { x: number; z: number } = land.spawn, now = 0, points = 0, times = 0;
   while (points < MASTER && times < 3000) {
+    const tool = TOOLS_AT.filter(from => levelAt('gathering', points) >= from).length - 1, axe = AXE_IDS[tool]!, pick = PICK_IDS[tool]!;
     let best: Spot | null = null, least = Infinity;
-    for (const s of spots) { if (s.of !== TURN[times % 3]) continue; const waits = Math.max(Math.hypot(s.x - at.x, s.z - at.z) * AROUND / WALK_SPEED, (until.get(s) ?? 0) - now); if (waits < least) { least = waits; best = s; } }
+    for (const s of spots) { if (s.of !== TURN[times % 3] || s.of === 'tree' && !cuts(axe, s.kind as Wood) || s.of === 'rock' && !breaks(pick, s.kind as Ore)) continue; const waits = Math.max(Math.hypot(s.x - at.x, s.z - at.z) * AROUND / WALK_SPEED, (until.get(s) ?? 0) - now); if (waits < least) { least = waits; best = s; } }
     if (!best) break;
-    const did = best.of === 'tree' ? fell(best.kind as Wood, 'axe_silver') : best.of === 'rock' ? smash(best.kind as Ore, 'pick_silver') : { seconds: 0.5, points: best.points }, was = levelAt('gathering', points);
+    const did = best.of === 'tree' ? fell(best.kind as Wood, axe) : best.of === 'rock' ? smash(best.kind as Ore, pick) : { seconds: 0.5, points: best.points }, was = levelAt('gathering', points);
     now += least + LOOKS + did.seconds; points += did.points + (seen.has(best.kind) ? 0 : FIRST_OF_KIND); times++;
     seen.add(best.kind); until.set(best, best.back ? now + best.back : Infinity); at = best;
     const level = levelAt('gathering', points); if (level > was && level % 3 === 1) reached.push(`level ${level}: ${times} things, ${(now / 60).toFixed(0)} minutes of only this, ${(now / 3600 / SHARE).toFixed(1)} hours on the side`);

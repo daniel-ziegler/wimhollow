@@ -8,7 +8,7 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews, ShakenNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, pickFor, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
@@ -20,18 +20,19 @@ import { fly, shardShape } from '../shards';
 import type { Clear } from '../keep-clear';
 import { RIGHT as ACROSS, UP as UPWARD } from '../view/ruin/picture';
 import { Bits } from '../view/features/bits';
-import { BlowSparks, PALE } from '../view/features/blow-sparks';
+import { BlowSparks, HOT, PALE } from '../view/features/blow-sparks';
 import type { Near, Scene } from '../view/features/scene';
 import type { ForestView } from '../view/forest/forest';
 import { Batch } from '../view/ink';
 import { shapeOfItem, soonShown } from '../view/items';
 import { hasGround, heightAt, yours } from '../view/mountain/ground';
 import { COLORS } from '../view/palette';
+import { aName } from '../ui/a-name';
 import type { Panel } from './panel';
 import { finished, gently } from '../view/ahead';
 import { Cracks, RockKind, TINTS, TO_CAMERA, type Shell } from './rock';
 import { MiningSounds } from './sounds';
-import { aimAt, biting, falling, raised, type Aim } from './swing';
+import { aimAt, biting, falling, flung, raised, type Aim } from './swing';
 
 /** The small boulders that lie everywhere, see rules/features/boulders.ts. */
 const LOOSE = [[0.7, 0.68, 0.64], [0.78, 0.76, 0.7], [0.88, 0.84, 0.78]] as const;
@@ -47,6 +48,7 @@ const FEEL = {
   /** On the way down. The point lands this long after people let go, when the pickaxe is up. */ fall: 78,
   /** How long it stays in the rock: after a blow at the wrong time, a good one, and the one that breaks it. */ holds: [190, 125, 150],
   /** Up again after a good blow, and after a bad one, where the pickaxe has to be pulled free. */ lift: 170, pulls: 420,
+  /** Off a rock that is too hard: how long it touches it, and how long it takes to be back at the side. */ touches: 34, flung: 620,
   /** A press shorter than this only gets people ready. */ tap: 150,
   /** Held this much too long, the pickaxe comes down by itself. */ tires: 420,
   /** How long the pickaxe stays up when nothing happens. */ waits: 1600,
@@ -87,9 +89,9 @@ interface Rock {
   /** The corner that glints, and since when. */ glint: { corner: number; at: number } | null;
   /** Light in the cracks after a good blow. */ shine: number;
 }
-interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; strain: number; /** Which way they looked before. */ turn: number }
+interface Blow { rock: Rock; corner: number; aim: Aim; quality: Quality; streak: number; /** How far the rock is after it. */ work: number; from: number; strain: number; /** Which way they looked before. */ turn: number; /** The rock is too hard for the pickaxe. */ bounces?: true }
 /** Someone with a pickaxe in their hands. */
-interface Miner { pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number } | null; rock: Rock | null; touched: number }
+interface Miner { pick: PickId; arm: { up: number; strain: number }; turn: number; blow: Blow | null; /** The last blow, while the pickaxe is still in the rock or on its way up. */ last: { aim: Aim; at: number; holds: number; lift: number; flung?: true } | null; rock: Rock | null; touched: number }
 interface Flying { shell: Shell; floor: number; at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; spin: number; age: number; life: number }
 interface Drop { item: ItemId; to: number; floor: number; size: number; at: THREE.Vector3; speed: THREE.Vector3; age: number; waits: number; landed: boolean; turn: number }
 
@@ -141,7 +143,7 @@ export class Mining implements Scene {
   /** Good blows in a row, and when the last blow was. */
   /** What stands under the word for your blow. */ private under = '';
   private streak = 0; private stroke = -1e9; private stamina = 1; private winded = -1e9;
-  private side: 1 | -1 = 1; private going: { rock: Rock; stuck: number; was: number; to: { x: number; z: number }; way: { x: number; z: number }; planned: number } | null = null;
+  private side: 1 | -1 = 1; private going: { rock: Rock; /** Only to try it once, because it is too hard. */ tries: boolean; stuck: number; was: number; to: { x: number; z: number }; way: { x: number; z: number }; planned: number } | null = null;
   /** Since when people hold, whether the pickaxe is going up, and how long that takes. */
   private press: { at: number; started: boolean; sweet: number } | null = null; private isDown = false;
   /** When the ring locked into the gold, for this press. */ private locked = -1e9;
@@ -281,7 +283,7 @@ export class Mining implements Scene {
     for (const rock of this.rocks.values()) { const d = Math.hypot(rock.x - x, rock.z - z); if (rock.stands && !rock.broken && rock.kind && d < far && this.game.land.reaches(this.game.position, rock)) { best = rock; far = d; } }
     return best && { rock: best, far };
   }
-  private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
+  private here() { const { rock } = this.mine; return rock && rock.stands && !rock.broken && rock.waits === null && this.breaks(rock) && this.near(rock) && this.rocks.get(rock.id) === rock ? rock : null; }
   /** Around the rock you mine, whose corners glint one after the other. Wim keeps clear of it (keep-clear.ts). */
   get clear(): Clear | null {
     const rock = this.here(); if (!rock?.kind) return null;
@@ -294,12 +296,31 @@ export class Mining implements Scene {
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
-    const { pick } = this; if (!pick || !breaks(pick, rock.ore)) return;
+    const { pick } = this; if (!pick) return;
+    if (!breaks(pick, rock.ore)) { this.mine.pick = pick; this.press = null; this.isDown = false; if (this.near(rock)) this.tries(rock); else this.go(rock, true); return; }
     this.mine.pick = pick; this.isDown = holds;
     if (!this.near(rock)) { this.go(rock); return; }
     this.adopt(rock);
     this.going = null; this.mine.touched = this.now;
     if (holds) this.hold();
+  }
+  /** One blow at a rock that is too hard. Nobody is told, because nothing comes of it: the server would say no as well. */
+  private tries(rock: Rock) {
+    const { me, mine } = this; this.going = null;
+    if (!me || mine.blow || mine.last?.flung && this.now < mine.last.at + FEEL.flung * 0.7) return;
+    this.start(me, mine, rock, 'early', 0, rock.work, 0); mine.blow!.bounces = true; mine.rock = null;
+    this.sounds.near(1); this.sounds.swing(PICKS[mine.pick].heavy);
+  }
+  /** It landed there: the pickaxe is thrown back, and the rock hardly moves. */
+  private bounced(m: Miner, { rock, corner, aim }: Blow) {
+    const { now } = this, target = this.world(rock, corner), y = target.y - rock.y, { x, z } = this.game.position, dir = Math.atan2(rock.x - x, rock.z - z), back = dir + Math.PI;
+    m.last = { aim, at: now, holds: FEEL.touches, lift: FEEL.flung, flung: true }; this.stroke = this.hardAt = now; this.on(rock);
+    rock.speed.x += Math.sin(dir) * 0.5; rock.speed.z += Math.cos(dir) * 0.5;
+    // Away from the rock, unlike every other blow.
+    this.jolt(back, 0.09);
+    this.sparks.throw(target.x, y, target.z, back, 9, 0.8, HOT, 4); this.bits.throw('dust', 2, target.x, target.z, back, 1.2, 1, DUST, y * 0.8);
+    this.sounds.near(1); this.sounds.clinks();
+    this.links?.panel.tooHard(aName(itemInfo(pickFor(rock.ore)).name), this.links.onScreen({ x: rock.x, y: y + 1.05, z: target.z }));
   }
   up() {
     const { press } = this, at = pressedAt();
@@ -329,7 +350,7 @@ export class Mining implements Scene {
     const at = rock.glint && rock.kind!.at[rock.glint.corner]!, who = { x: x - rock.x, z: z - rock.z };
     if (!at || towards(at, who) < NEARLY) this.nextGlint(rock, this.game.position, null, this.now);
   }
-  private go(rock: Rock) { this.press = null; this.going = { rock, stuck: 0, was: Infinity, to: this.standAt(rock), way: this.game.position, planned: 0 }; }
+  private go(rock: Rock, tries = false) { this.press = null; this.going = { rock, tries, stuck: 0, was: Infinity, to: this.standAt(rock), way: this.game.position, planned: 0 }; }
   /** The free place beside a rock that is closest to where people are. */
   private standAt(rock: Rock) {
     const { x, z } = this.game.position, dir = Math.atan2(x - rock.x, z - rock.z);
@@ -344,12 +365,14 @@ export class Mining implements Scene {
     const { rock, to } = going, far = Math.hypot(to.x - x, to.z - z);
     if (!rock.stands || rock.broken || far > WALKS + 4) { this.going = null; return null; }
     going.stuck = far < going.was - 0.02 ? 0 : going.stuck + 1; going.was = Math.min(far, going.was);
-    if (far < 0.16 || (going.stuck > 8 && this.near(rock))) { this.going = null; this.adopt(rock); this.mine.touched = this.now; if (this.isDown) this.hold(); return null; }
+    if (far < 0.16 || (going.stuck > 8 && this.near(rock))) { this.going = null; if (going.tries) { this.tries(rock); return null; } this.adopt(rock); this.mine.touched = this.now; if (this.isDown) this.hold(); return null; }
     if (going.stuck > 60) { this.letGoOfAll(); this.links?.say('You can’t get there from here.'); return null; }
     if (going.planned-- <= 0 || Math.hypot(going.way.x - x, going.way.z - z) < 0.25) { going.way = wayAround(this.game.land, { x, z }, to, WALKS); going.planned = 10; }
     const dx = going.way.x - x, dz = going.way.z - z, long = Math.hypot(dx, dz);
     return long < 0.01 ? null : { dx: Math.round(dx / long * 1000) / 1000, dz: Math.round(dz / long * 1000) / 1000 };
   }
+  /** While the words about a blow that bounced off are there, the button makes room for them. */
+  get tellsHard() { return this.now - this.hardAt < 1700; } private hardAt = -1e9;
   private get breathless() { return this.now < this.winded + STAMINA.winded; }
 
   // ---- blows ----
@@ -371,6 +394,7 @@ export class Mining implements Scene {
     rock.glint = { corner: from_[Math.floor(Math.random() * from_.length)]!, at };
   }
   private land(who: number, m: Miner, blow: Blow) {
+    if (blow.bounces) { m.blow = null; this.bounced(m, blow); return; }
     const { rock, corner, quality, aim, streak } = blow, { now } = this, person = this.game.people.get(who), own = who === this.game.you, kind = rock.kind!, tints = TINTS[rock.ore], pick = PICKS[m.pick], good = isGood(quality), perfect = quality === 'perfect';
     m.blow = null;
     const target = this.world(rock, corner), y = target.y - rock.y, at = person?.shown ?? this.game.position, dir = Math.atan2(rock.x - at.x, rock.z - at.z), back = dir + Math.PI;
@@ -511,7 +535,7 @@ export class Mining implements Scene {
   private act(seconds: number) {
     const { now, press, mine } = this, { blow, last } = mine;
     // Whoever walks up to a rock with a pickaxe has it in view before the first swing.
-    if (!this.going && !this.isDown && !blow && this.pick) { const next = this.closest?.rock; if (next && next !== this.here()) this.adopt(next); }
+    if (!this.going && !this.isDown && !blow && this.pick) { const next = this.closest?.rock; if (next && this.breaks(next) && next !== this.here()) this.adopt(next); }
     const rock = this.here();
     if (now - Math.max(this.stroke, mine.touched) > STAMINA.after || this.breathless) this.stamina = clamp(this.stamina + seconds * (this.breathless ? STAMINA.back * 1000 / STAMINA.winded : STAMINA.rests));
     if (!blow && rock && !this.breathless && !(last && now < last.at + last.holds)) {
@@ -547,10 +571,11 @@ export class Mining implements Scene {
       const t = clamp((now - blow.from) / FEEL.fall); lean = t;
       arm.up = 1; m.turn = blow.turn + wrap(blow.aim.turn - blow.turn) * smooth(t); who.pose = falling(t, blow.aim, blow.strain, m.turn);
     } else if (last && now < last.at + last.holds) { who.pose = biting(last.aim, (now - last.at) / last.holds); m.turn = last.aim.turn; lean = 1; arm.up = 1; }
+    else if (last?.flung && lifts < 1) { who.pose = flung(last.aim, lifts, m.turn); lean = 1 - 1.5 * out3(clamp(lifts / 0.3)) + 0.5 * smooth(clamp((lifts - 0.45) / 0.55)); arm.up = 0.02; }
     else if (last && lifts < 1 && !who.walking) { who.pose = raised(arm, m.turn, now, last.aim, lifts); lean = 1 - smooth(lifts); }
     else { who.pose = raised(arm, m.turn, now, null, 1); if (who.walking || lifts >= 1) m.last = null; }
     if (own && this.breathless) who.pose = { ...who.pose, asleep: true };
-    if (lunge && lean > 0) who.lunge = { x: lunge.x * lean, z: lunge.z * lean };
+    if (lunge && lean !== 0) who.lunge = { x: lunge.x * lean, z: lunge.z * lean };
   }
   /** What a rock does by itself: shudders, and breaks. */
   private tend(rock: Rock, seconds: number) {

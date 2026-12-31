@@ -115,7 +115,7 @@ export const GEAR_ITEMS = {
   wind_patch: { name: 'Lesser Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Lesser Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Lesser Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   // These make room for more patches.
-  clothespin: { name: 'Clothespin', group: 'weapons' }, clothesline: { name: 'Clothesline', group: 'weapons' },
+  clothespin: { name: 'Clothespin', group: 'weapons' },
   honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
@@ -154,8 +154,7 @@ export const GEAR_ITEMS = {
   hand_mirror: { name: 'Hand Mirror', group: 'weapons' },
   simmering_pot: { name: 'Simmering Pot', group: 'weapons' }, daisy_chain: { name: 'Daisy Chain', group: 'weapons' },
   prize_pumpkin: { name: 'Prize Pumpkin', group: 'weapons' },
-  dragonfly: { name: 'Dragonfly', group: 'weapons' },
-  pocket_watch: { name: 'Pocket Watch', group: 'weapons' }, hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
+  hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },
   quilted_heart: { name: 'Quilted Heart', group: 'weapons' },
   gem_heart: { name: 'Gem Heart', group: 'weapons' },
@@ -361,15 +360,15 @@ export const GEAR_RECIPES = {
   canoe: { makes: 'canoe', needs: { birch_wood: 10, reed: 6, beeswax: 3 } },
   pick_stone: { makes: 'pick_stone', needs: { branch: 3, stone: 4 } },
   pick_amber: { makes: 'pick_amber', needs: { pick_stone: 1, birch_wood: 2, amber: 6, bark_curl: 1 } },
-  pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 2, dawnsilver: 6, star_iron: 1, iron_nugget: 1 } },
-  // Each of the last two tools takes a new rock and the wood of a rare tree, so that people have somewhere to go for it.
-  pick_rose: { makes: 'pick_rose', needs: { pick_silver: 1, rose_quartz: 6, golden_wood: 2 } },
-  pick_night: { makes: 'pick_night', needs: { pick_rose: 1, nightglass: 6, ember_wood: 3 } },
+  // From here on each tool takes the new rock, the last wood and one small find, which is certain after a while (rules/sure.ts).
+  pick_silver: { makes: 'pick_silver', needs: { pick_amber: 1, oak_wood: 6, dawnsilver: 10, star_iron: 1 } },
+  pick_rose: { makes: 'pick_rose', needs: { pick_silver: 1, rose_quartz: 14, golden_wood: 3, moonstone: 1 } },
+  pick_night: { makes: 'pick_night', needs: { pick_rose: 1, nightglass: 16, ember_wood: 6, star_iron: 1 } },
   axe_stone: { makes: 'axe_stone', needs: { branch: 3, stone: 3 } },
   axe_amber: { makes: 'axe_amber', needs: { axe_stone: 1, birch_wood: 4, amber: 5, bark_curl: 1 } },
-  axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 8, dawnsilver: 6, horn_chip: 1 } },
-  axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 4, golden_wood: 4 } },
-  axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 4, moon_wood: 4 } },
+  axe_silver: { makes: 'axe_silver', needs: { axe_amber: 1, oak_wood: 14, dawnsilver: 8, horn_chip: 1 } },
+  axe_rose: { makes: 'axe_rose', needs: { axe_silver: 1, rose_quartz: 12, golden_wood: 6, moonstone: 1 } },
+  axe_night: { makes: 'axe_night', needs: { axe_rose: 1, nightglass: 14, moon_wood: 6, star_iron: 1 } },
   // What the rare rocks and trees are for in a fight. One binding makes any weapon better that nothing better comes after, so there is one recipe for all of them. The daggers are the first of the endgame weapons.
   golden_thread: { makes: 'golden_thread', needs: { golden_silk: threadCost(1) } }, ...THREAD_RECIPES,
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
@@ -462,7 +461,6 @@ export const GEAR_RECIPES = {
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { pale_silk: 3, glow_gem: 1, stone: 1 } },
   clothespin: { makes: 'clothespin', needs: { pale_silk: 3, birch_wood: 2, amber: 1 } },
-  clothesline: { makes: 'clothesline', needs: { violet_silk: 3, birch_wood: 4, reed: 4, red_resin: 1, silver_acorn: 1 } },
   bead_string: { makes: 'bead_string', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
@@ -488,11 +486,9 @@ export const GEAR_RECIPES = {
   mosquito: { makes: 'mosquito', needs: { pale_silk: 3, dewberry: 4, reed: 2 } },
   stag_beetle: { makes: 'stag_beetle', needs: { blue_silk: 3, birch_wood: 3, bark_curl: 2, golden_acorn: 1 } },
   lucky_penny: { makes: 'lucky_penny', needs: { blue_silk: 3, amber: 3, stone: 2, star_iron: 1 } },
-  dragonfly: { makes: 'dragonfly', needs: { blue_silk: 3, reed: 4, whirl_feather: 2, owl_feather: 1 } },
   hourglass: { makes: 'hourglass', needs: { violet_silk: 1, amber: 2, wobble_stone: 1, blue_amber: 1 } },
   daisy_chain: { makes: 'daisy_chain', needs: { violet_silk: 2, bell_petal: 2, reed: 3, owl_feather: 1 } },
   cuckoo_clock: { makes: 'cuckoo_clock', needs: { violet_silk: 1, birch_wood: 3, whirl_feather: 2, owl_feather: 1 } },
-  pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 2 } },
   grasshopper: { makes: 'grasshopper', needs: { violet_silk: 1, reed: 4, thistle_tuft: 3, owl_feather: 1 } },
   simmering_pot: { makes: 'simmering_pot', needs: { violet_silk: 2, amber: 3, stone: 4, thistle_tuft: 3 } },

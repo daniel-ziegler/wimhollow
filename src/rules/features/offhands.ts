@@ -5,6 +5,7 @@ import { far, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { borrow, LENDS, LENT } from './buckle';
 import { alongLine, enemiesNear, foesIn, harm, impsIn, isDown, STRUCK, type Foe } from './combat';
 import { addAll } from './elements';
@@ -48,7 +49,7 @@ const tenth = (n: number) => Math.round(n * 10) / 10;
 const wideOf = (who: Enemy) => ('kind' in who ? kindOf(who).target : who.radius);
 const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
 /** How much stronger its own damage is. A Twin Cherry makes it half as strong again, as with a main hand. */
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 
 /** Harm by an off-hand, with what its pendant does on top. */
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {

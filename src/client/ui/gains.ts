@@ -2,7 +2,7 @@
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
 import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
-import { TWICE } from '../../rules/features/elements';
+import { TWICE } from '../../rules/features/way-numbers';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { TOUGH } from '../../rules/features/tough';
@@ -54,7 +54,7 @@ export function gainsOf(board: Board): Gains {
   };
   const on = board.pieces.flatMap((p, id) => (does.off.has(id) ? [] : [{ id, info: pieceOf(p.item)!, much: does.much.get(id) ?? 1 }]));
   // A cooldown says only how long it is, and which patches that comes from.
-  const cools: Part[] = on.flatMap(({ id, info }) => (info.cools ? [{ from: id, name: nameOf(id), value: '' }] : [])), waits: { [S in WearSlot]?: Part[] } = {};
+  const waits: { [S in WearSlot]?: Part[] } = {};
 
   for (const slot of WEAR_SLOTS) {
     const core = cores[slot], piece = slots[slot];
@@ -69,8 +69,8 @@ export function gainsOf(board: Board): Gains {
     // A pendant with energy fills faster.
     else if (energyIn(core.item)) { add('holds', NAMES.energy, core.holds, signed(core.holds), slot, of('holds')); add('energy', NAMES.gains, core.quicker - 1, signed(core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: signed(PRICE.wait - 1) }))]); }
     // Everything else waits, so more Speed is a shorter cooldown.
-    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...cools, ...faster].map((p): Part => ({ ...p, value: '' })), true);
-    waits[slot] = [...of('quicker'), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...cools, ...faster].map((p): Part => ({ ...p, value: '' }));
+    else add('wait', NAMES.wait, 1 / core.quicker - 1, signed(1 / core.quicker - 1), slot, [...of('quicker'), ...pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' })), ...faster].map((p): Part => ({ ...p, value: '' })), true);
+    waits[slot] = [...of('quicker'), ...(slot === 'weapon' ? [] : pays.map((a): Part => ({ from: a.from, name: nameOf(a.from), value: '' }))), ...faster].map((p): Part => ({ ...p, value: '' }));
     add('bigger', NAMES.range, core.bigger - 1, signed(core.bigger - 1), slot, of('bigger'));
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, of('steals'));
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
