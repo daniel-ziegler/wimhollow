@@ -90,7 +90,7 @@ void main() {
 const FULL = 5;
 const fullOf = (element: Element) => ELEMENTALS[element].most;
 /** The dark pool under whoever takes more Shadow damage from you. It reaches further and gets darker with more stacks. */
-const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
+export const POOL = tuned('shadow_patch', 'Dark pool under whoever takes more', { least: 0.55, most: 1.15, dark: 0.85, rim: 0.8, comes: 160 }, { least: ['How wide with few stacks, in tiles', 0.2, 2], most: ['How wide when full, in tiles', 0.3, 3], dark: ['How dark it is', 0, 1], rim: ['How bright its edge is', 0, 1], comes: ['How fast it comes and goes, ms', 40, 600] });
 /** Air that closes around an enemy whose attack the wind holds back, so that people see why it takes longer: how often, how long each goes on, and how far out it begins, for each tile of a small enemy's width. A boss is only held back between its attacks, so around it the air goes by more slowly, all the time. In milliseconds and tiles. */
 const HOLDS = { every: 380, lasts: 420, from: 0.45, far: 1.15, boss: 2.1, seldom: 1000, air: 0.9, things: 0.35 };
 /** How far shadow takes the body of whoever takes more. Nobody else wears any: their stacks only show in the symbol over their head. */
@@ -99,7 +99,7 @@ const WRAP = tuned('shadow_patch', 'Shadow on whoever takes more', { least: 0.4,
 const REGION = 0.85;
 const MOST_POOLS = 24;
 /** One flat square for each. aPool: how full they are, how much of it is there, and a number of its own. */
-function pools() {
+export function pools(order = 1) {
   const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), own = new THREE.InstancedBufferAttribute(new Float32Array(MOST_POOLS * 3), 3), uniforms = { uTime: { value: 0 }, uDark: { value: 0 }, uRim: { value: 0 } };
   flat.setAttribute('aPool', own);
   const mesh = new THREE.InstancedMesh(flat, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms,
@@ -114,7 +114,7 @@ void main() { float r = length(vAt), t = uTime + vPool.z*7.; vec2 way = vAt/max(
   float d = r/(.62 + .62*n), there = 1. - smoothstep(.84, 1., d), pale = smoothstep(.58, .86, d), mid = smoothstep(.3, .72, d);
   vec3 c = mix(mix(vec3(.045, .02, .1), vec3(.4, .13, .62), mid), vec3(.93, .62, .95), pale*uRim);
   float o = there*mix(uDark, uDark*.75, pale)*(.75 + .25*vPool.x)*vPool.y; if (o < .004) discard; gl_FragColor = vec4(c, o); }` }), MOST_POOLS);
-  mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = 1;
+  mesh.frustumCulled = false; mesh.count = 0; mesh.visible = false; mesh.renderOrder = order;
   return { mesh, own, uniforms };
 }
 interface Has { element: Element; many: number; most: number; until: number; /** When the last one came. */ came: number }
