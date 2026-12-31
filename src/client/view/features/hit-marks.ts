@@ -7,6 +7,7 @@ import { acrossOf } from '../../makings/ways';
 import type { Element } from '../../pack/look';
 import { COLORS } from '../palette';
 import type { Bits } from './bits';
+import { small } from '../../others';
 
 const DUST = [0xe6d9ba];
 
@@ -15,8 +16,8 @@ export const drivenBy = (dir: number, across: ReturnType<typeof acrossOf>) => di
 
 /** The enemy's half of a hit. What it is made of is in BODIES (client/makings/matter.ts), and an element works on that: petals fly up as embers, honey breaks like ice.
  * few: only some, where the light of an element shows the rest. */
-export function throwOff(bits: Bits, h: { kind: Foe; x: number; z: number; dir: number; weapon: WeaponName; far?: boolean }, move: number, few: boolean, element: Element | null = null, high = 0.6, large = false) {
-  const across = h.far ? 0 : acrossOf(h.weapon, move), maul = kinOf(h.weapon) === 'acorn_maul', { body } = mixOf(h.weapon, element, h.kind);
+export function throwOff(bits: Bits, h: { kind: Foe; x: number; z: number; dir: number; weapon: WeaponName; far?: boolean; /** It came from the other side (rules/features/turned.ts). */ turned?: boolean | undefined }, move: number, few: boolean, element: Element | null = null, high = 0.6, large = false) {
+  const across = h.far ? 0 : acrossOf(h.weapon, move, h.turned), maul = kinOf(h.weapon) === 'acorn_maul', { body } = mixOf(h.weapon, element, h.kind);
   // A cut takes it along with the blade, a fist drives it straight back, and what comes down from above sends it out all around.
   const [way, spread, speed, much] = across === null ? [h.dir, maul ? Math.PI : 2, maul ? 3.4 : 4.2, 1.35] : across ? [h.dir + across * 0.8, 0.55, 5.4, 1] : [h.dir, 0.5, 5, 0.8];
   // Out to both sides along a large body: straight on it would vanish in it, and straight back behind whoever struck.
@@ -49,7 +50,7 @@ export class Gashes {
     right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     // A cut to the side runs a little downhill, as an arm does.
     if (across === null) way.set(0, -1, 0); else way.set(Math.cos(dir) * across, -0.25, -Math.sin(dir) * across);
-    mark.at = now; mark.size = size;
+    mark.at = now; mark.size = size * small();
     mark.mesh.position.set(x, y, z); mark.mesh.quaternion.copy(facing); mark.mesh.rotateZ(Math.atan2(way.dot(up), way.dot(right)));
   }
   frame(now: number) {

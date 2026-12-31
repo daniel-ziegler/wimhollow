@@ -1,5 +1,6 @@
 // The moment after a level-up, only for the person whose level it is: a small picture of their patchwork opens above the shrine, the new pocket is sewn on, and it goes into the bag.
 // ui/features/levels.ts starts it. It takes no click and no key, and a fight ends it at once: the pocket is on the patchwork and marked at the bag all the same.
+import { fightOf } from '../fight';
 import { LIGHT, newPocket } from '../new-pocket';
 import { boardPage } from './features/patchwork';
 import type { App } from './features/screen';
@@ -12,6 +13,8 @@ const CLOTH = { opens: LIGHT.there - 100, sews: LIGHT.there + 650, goes: LIGHT.t
 const OVER = 1.95;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
+/** Where a pocket belongs: the button that opens the patchwork, or the bag's where there is none. */
+const boardSign = () => [...document.querySelectorAll<HTMLElement>('#hud [data-menus]')].find(e => e.checkVisibility()) ?? document.getElementById('satchel');
 export class LevelUp {
   private readonly cloth = document.createElement('div');
   private now_: { level: number; at: { x: number; z: number }; since: number; opened: boolean; sewn: boolean; going: boolean } | null = null;
@@ -33,11 +36,11 @@ export class LevelUp {
   }
   stop() { newPocket.flies = false; this.now_ = null; this.app.pin(this.cloth, null); }
 
-  /** The bag has it. */
+  /** The button has it. */
   private lands() {
     this.stop();
     newPocket.mark(true); newPocket.changed(); newPocket.busyUntil = performance.now() + 500;
-    const bag = document.getElementById('satchel');
+    const bag = boardSign();
     if (bag && !calm.matches) bag.animate([{ scale: 1 }, { scale: 1.22, offset: 0.35 }, { scale: 0.96, offset: 0.7 }, { scale: 1 }], { duration: 480, easing: 'ease-out' });
   }
 
@@ -51,12 +54,12 @@ export class LevelUp {
   }
 
   private draw(up: NonNullable<typeof this.now_>, age: number) {
-    const { cloth, app } = this, page = boardPage(), bag = document.getElementById('satchel');
+    const { cloth, app } = this, page = boardPage(), bag = boardSign();
     if (!page || age < CLOTH.opens) return;
     if (!up.opened) {
       const picture = page.small(up.level);
       if (!picture) { if (age > CLOTH.opens + CLOTH.waits) this.lands(); return; }
-      up.opened = true; up.since += age - CLOTH.opens; newPocket.busyUntil += age - CLOTH.opens; age = CLOTH.opens;
+      up.opened = true; fightOf(app.game).note({ t: 'scene', sound: 'level', x: up.at.x, z: up.at.z }); up.since += age - CLOTH.opens; newPocket.busyUntil += age - CLOTH.opens; age = CLOTH.opens;
       cloth.innerHTML = `<div class="piece-of"><h2>Level ${up.level}!</h2>${picture}<p>+1 pocket<small>Room for one more patch</small></p></div>`;
     }
     const over = { x: up.at.x, y: OVER, z: up.at.z };
@@ -65,7 +68,7 @@ export class LevelUp {
     const { x, y } = app.onScreen(over), half = cloth.offsetWidth / 2;
     cloth.style.marginLeft = `${(Math.max(0, 8 + half - x) - Math.max(0, x + half + 8 - innerWidth)).toFixed(1)}px`;
     cloth.style.marginTop = `${Math.max(0, 8 + cloth.offsetHeight - y).toFixed(1)}px`;
-    if (!up.sewn && age >= CLOTH.sews) { up.sewn = true; cloth.firstElementChild!.classList.add('sewn'); }
+    if (!up.sewn && age >= CLOTH.sews) { up.sewn = true; fightOf(app.game).note({ t: 'scene', sound: 'sewn', x: up.at.x, z: up.at.z }); cloth.firstElementChild!.classList.add('sewn'); }
     const inner = cloth.firstElementChild as HTMLElement;
     if (!up.going && age >= CLOTH.goes) {
       up.going = true;

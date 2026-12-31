@@ -1,10 +1,10 @@
 // The health over a friend's head: a small round green bar, where enemies have an angular red one with marks and horns. It shows only while they are hurt, and always while you hold something that heals.
+import { hurtSign } from './others';
 
-/** below: with less than this part of their health somebody's bar turns orange and gets a heart. */
-export const hurtSign = { below: 0.35 };
-
-/** heals: you hold something that heals, so everyone's shows and is thicker. meant: whom your healing goes to right now. ui/features/groups.ts keeps both up to date. */
+/** heals: you hold something that heals, so everyone's shows and is thicker. meant: whom your healing goes to right now. aimBars in ui/features/combat.ts keeps both up to date. */
 export const allyBars = { heals: false, meant: null as number | null };
+/** How far it is over the place where names used to stand, in points of the screen, so that it stays clear of hoods. */
+const HIGHER = 6;
 /** From this part of their health on nobody counts as hurt. */
 const WELL = 0.985;
 
@@ -37,7 +37,7 @@ export class AllyBar {
       placed.push({ x: bar.x, y });
       bar.up += (bar.y - y - bar.up) * (1 - Math.exp(-seconds * 14));
     }
-    for (const bar of bars) bar.element.style.transform = `translate(-50%, -100%) translate(${bar.x.toFixed(1)}px, ${(bar.y - bar.up).toFixed(1)}px)`;
+    for (const bar of bars) bar.element.style.transform = `translate(-50%, -100%) translate(${bar.x.toFixed(1)}px, ${(bar.y - bar.up - HIGHER).toFixed(1)}px)`;
   }
 }
 /** How large one is with a little room around it, in points of the screen. Measured about once a second, because the size of the interface can change. */

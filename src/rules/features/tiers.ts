@@ -11,6 +11,7 @@ import type { Feature } from './feature';
 import { Imps, type Imp } from './imps';
 import { kindOf } from './kinds';
 import { tellTier } from './tier-news';
+import { dealsAs } from './sources';
 
 /** Distances in tiles, speeds in tiles for each second. past: so many tiles further it still hits, because its point runs on a little and bursts there. part: of the blow's damage, for everyone whom the blow itself didn't hit. wide: to each side. */
 export const FEATHER = { from: 0.9, far: 5.5, past: 0.6, wide: 0.55, speed: 28, part: 0.6 };
@@ -68,7 +69,7 @@ export const tiers: Feature = {
         }
         hit.add(who);
         if (dir === null) stun(adventure, who, TOLL.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
-        wield(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true });
+        dealsAs('swing', () => { wield(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true }); });
       }
       wave.at = to;
       if (to >= wave.far) all.splice(all.indexOf(wave), 1);

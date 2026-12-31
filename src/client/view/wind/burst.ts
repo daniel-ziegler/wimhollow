@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { BODIES, POWERS, type Foe, type Light } from '../../makings/matter';
 import type { Element } from '../../pack/look';
+import { fewer, share as shareNow } from '../../others';
 import { aboveYou } from '../mountain/ground';
 import { tintOfBody, type Tint } from './looks';
 import type { RibbonPoint, RingOf } from './wind';
@@ -33,7 +34,7 @@ export const LEAF = (() => {
 const tints = new Map<string, Tint>();
 export const tinted = (air: readonly [light: number, shade: number]): Tint => { const key = air.join(); let own = tints.get(key); if (!own) tints.set(key, own = [new THREE.Color(air[0]), new THREE.Color(air[1])]); return own; };
 /** The air of a burst, and what it carries. */
-const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); const { wears, air } = POWERS[element ?? 'wind']; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
+const airOf = ({ element, body }: BurstOf): Tint => { if (body) return tintOfBody(body, element); if (!element || element === 'wind') return tinted(CLEAR); const { wears, air } = POWERS[element]; return tinted(wears?.wisps?.air ?? air ?? CLEAR); };
 interface Load { things: readonly Light[]; many: number; drift: readonly [x: number, y: number, z: number]; sinks: number }
 const EARTH: Load = { things: [], many: 1, drift: [0.2, 0, 0.1], sinks: 1.2 };
 function loadOf({ element, body }: BurstOf): Load {
@@ -44,7 +45,7 @@ function loadOf({ element, body }: BurstOf): Load {
 /** One thing or ribbon on its way: which way it goes, how far, how high, how late it sets off and how it differs from the others. */
 interface One { a: number; far: number; high: number; late: number; own: number }
 interface Thing extends One { sort: Light; color: THREE.Color; drift: THREE.Vector3; lasts: number }
-interface Burst extends Omit<BurstOf, 'things'> { ribbons: One[]; things: Thing[]; tint: Tint; load: Load }
+interface Burst extends Omit<BurstOf, 'things'> { /** How strong its air is. */ strong: number; ribbons: One[]; things: Thing[]; tint: Tint; load: Load }
 
 const spot = new THREE.Object3D(), before = new THREE.Vector3(), pull = new THREE.Vector3();
 
@@ -59,8 +60,8 @@ export class Bursts {
     const some = (each: number, amount = 1) => amount && Math.max(3, Math.round(each * b.far * share * amount)), all = load.things.reduce((sum, s) => sum + s.part, 0);
     // Spread out evenly, but not like the spokes of a wheel.
     const one = (i: number, n: number): One => ({ a: dir + ((i + 0.5 + 0.8 * (Math.random() - 0.5)) / n * 2 - 1) * half, far: b.far * (0.6 + 0.4 * Math.random()), high: high * (0.3 + 1.5 * Math.random()), late: 0.3 * Math.random(), own: Math.random() });
-    const ribbons = some(BURST.ribbons, b.air), carried = all ? some(BURST.things * load.many, b.things) : 0;
-    this.all.push({ ...b, tint, load, ribbons: Array.from({ length: ribbons }, (_, i) => one(i, ribbons)), things: Array.from({ length: carried }, (_, i) => {
+    const ribbons = some(BURST.ribbons, b.air), carried = fewer(all ? some(BURST.things * load.many, b.things) : 0);
+    this.all.push({ ...b, strong: shareNow(), tint, load, ribbons: Array.from({ length: ribbons }, (_, i) => one(i, ribbons)), things: Array.from({ length: carried }, (_, i) => {
       let n = Math.random() * all; const sort = load.things.find(s => (n -= s.part) <= 0) ?? load.things[0]!;
       return { ...one(i, carried), sort, color: new THREE.Color(sort.colors[Math.floor(Math.random() * sort.colors.length)]), drift: new THREE.Vector3(), lasts: 650 + 750 * Math.random() };
     }) });
@@ -83,7 +84,7 @@ export class Bursts {
         if (t <= 0 || tail >= 1) continue;
         const points: RibbonPoint[] = [], parts = 16, over = b.inward ? 0 : clamp((t - 0.5) / 1); let gone = 0;
         for (let i = 0; i <= parts; i++) { const s = i / parts, p = this.place(b, o, mix(tail, head, s), new THREE.Vector3()); if (i) gone += before.distanceTo(p); before.copy(p); points.push({ p, gone, age: 0.25 + 0.7 * over, wide: wide * Math.sin(Math.PI * clamp(0.04 + 0.92 * s)) ** 0.7 * (0.6 + 0.7 * o.own) * (1 - 0.5 * over) }); }
-        this.wind.ribbon(points, (b.inward ? 0.55 : 0.8) * smooth(clamp(t * 8)), o.own, b.tint);
+        this.wind.ribbon(points, (b.inward ? 0.55 : 0.8) * b.strong * smooth(clamp(t * 8)), o.own, b.tint);
       }
       for (const o of b.things) {
         const age = now - b.at - o.late * takes, q = clamp(age / takes), free = b.inward ? 0 : clamp((q - 0.35) / 0.5), left = b.inward ? Math.min(1, q * 5, (1 - q) * 6) : clamp((o.lasts + takes - age) / 300);

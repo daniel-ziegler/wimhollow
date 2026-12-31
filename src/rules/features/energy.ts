@@ -5,7 +5,7 @@ import { ENERGY_PATCHES, rushWith, SPIRIT } from '../spirit';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS } from '../config';
 import type { Player } from '../world';
-import { buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
+import { acted, buildOf, FOR_NOW, type Build, type SlotBuild } from './build';
 import { enemiesNear, freeAt, isDown, KILLED, zap } from './combat';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
@@ -43,13 +43,14 @@ LET_GO.push((adventure, player, kind) => {
 });
 /** They come down wherever they have walked to meanwhile, and hit everyone around them there. */
 function comesDown(adventure: Adventure, player: Player, drums: number) {
+  acted(adventure, player, 'kettle_drum');
   const { damage, reach, stagger, push } = ENERGY_PATCHES.ring;
   for (const who of enemiesNear(adventure, player, reach)) zap(adventure, player, who, Math.atan2(who.x - player.x, who.z - player.z), { damage: Math.round(damage * drums * glowOf(adventure, player)), stagger, push });
 }
 // With yellow, the Kettle Drum keeps a Rush going.
 KILLED.push((adventure, player) => {
   const drums = SPIRIT.on && rushes(adventure, player) && buildOf(adventure, player).slots.pendant?.drums;
-  if (drums) prolong(adventure, player, ENERGY_PATCHES.longer * drums, ENERGY_PATCHES.longest);
+  if (drums) { prolong(adventure, player, ENERGY_PATCHES.longer * drums, ENERGY_PATCHES.longest); acted(adventure, player, 'kettle_drum'); }
 });
 
 /** The dash in which each Swallow last drank, and when. */
@@ -66,7 +67,7 @@ export const energy: Feature = {
       if (!player.dash || last?.dash === player.dashes || (last && adventure.now < last.at + ENERGY_PATCHES.rests) || isDown(adventure, player)) continue;
       const drinks = buildOf(adventure, player).slots.boots?.drinks;
       if (!drinks || !enemiesNear(adventure, player, 1.5).some(who => Math.hypot(who.x - player.x, who.z - player.z) < 0.6 + ('radius' in who ? who.radius : 0.3))) continue;
-      drank.set(player, { dash: player.dashes, at: adventure.now }); refill(adventure, player, drinks);
+      drank.set(player, { dash: player.dashes, at: adventure.now }); refill(adventure, player, drinks); acted(adventure, player, 'swallow');
     }
   },
 };

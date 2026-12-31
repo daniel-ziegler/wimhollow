@@ -3,14 +3,13 @@ import * as THREE from 'three';
 import type { Game } from '../../game';
 import { cookIn, showCook, smellSince, smellsSoup, tasteOf } from '../../cook';
 import { hasWonHere } from '../../goals';
-import { Field } from '../../pack/field';
-import { some } from '../flames';
 import { footingAt } from '../forest/soil';
 import { Batch } from '../ink';
 import { MushroomCook, POT, sample } from '../mushroom-cook';
 import { bare } from '../shapes';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import { soft, type Tones } from '../soft';
+import { underPot, WorldFires } from '../world-fires';
 import type { FeatureView, Near, Scene } from './scene';
 
 /** How close someone is when its shape begins to be made, in tiles, and for how many milliseconds of each picture. */
@@ -19,8 +18,6 @@ const COMES = 45, MAKES_MS = 4;
 const SIN = 0.6691, COS = 0.7431, FACING = Math.atan2(SIN, COS), REACH = 4;
 /** How much of the smell is drawn, in tiles, how far away people smell it, and how many puffs of it there are. */
 const SMELL = { long: 11, from: 3.5, far: 40, puffs: 18, grows: 0.22 } as const;
-/** As in features/cooking.ts: flames are drawn half a tile closer than they are, and this puts them back. */
-const AWAY = { x: 0.5125, y: 0.643, z: 0.569 }, BEHIND = 0.53;
 const puff = (tones: Tones) => bare(soft(new THREE.IcosahedronGeometry(1, 2), tones));
 
 class CookScene implements Scene {
@@ -29,13 +26,14 @@ class CookScene implements Scene {
   lamps: readonly Lamp[] = [];
   private readonly figure = new MushroomCook();
   private readonly steam = new Batch(puff([0xd9d3e4, 0xfffaf2, 0xffffff])); private readonly smell = new Batch(puff([0xf0b765, 0xffdc94, 0xfff1c9]), true);
-  private field: Field | null = null;
-  constructor(private readonly game: Game) { const { group } = this.figure; group.rotation.y = FACING; group.visible = false; this.group.add(group, this.steam.group, this.smell.group); showCook(game, group); }
+  private readonly fire = new WorldFires();
+  constructor(private readonly game: Game) { const { group } = this.figure; group.rotation.y = FACING; group.visible = false; this.group.add(group, this.steam.group, this.smell.group, this.fire.mesh); showCook(game, group); }
   first() { return sample(); }
-  frame(now: number, elapsedMs: number, near?: Near) {
+  frame(now: number, _elapsedMs: number, near?: Near) {
     const { game, figure } = this, at = cookIn(game), me = game.position, away = at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity;
     if (at && !figure.whole && away < COMES) figure.make(MAKES_MS);
     const shows = at !== null && figure.whole && (near?.(at.x, at.z, REACH) ?? true), steam: THREE.Matrix4[] = [], smell: THREE.Matrix4[] = [];
+    let burns: ReturnType<typeof underPot> = [];
     figure.group.visible = shows;
     this.lamps = [];
     if (at && figure.whole && away < SMELL.far) {
@@ -45,7 +43,7 @@ class CookScene implements Scene {
         figure.group.position.set(at.x, y, at.z);
         figure.frame(now, answer ? { right: answer.right, ms } : null);
         for (let i = 0; i < (glad ? 12 : 5); i++) { const t = (s * (glad ? 0.7 : 0.33) + i * 0.29) % 1, a = i * 2.1; steam.push(put(pot.x + Math.sin(a) * 0.2 + 0.1 * Math.sin(t * 5 + i), y + POT.soup + 0.15 + t * (glad ? 1.5 : 0.95), pot.z + Math.cos(a) * 0.2, (glad ? 0.11 : 0.075) * Math.sin(Math.PI * t) ** 0.7 * (1 + t * 0.4))); }
-        this.burn(pot, y, s, elapsedMs);
+        burns = underPot(pot.x, y + 0.03, pot.z, 0.42, 0.57, 0.5);
         this.lamps = [{ x: pot.x, y: 0.7, z: pot.z, wide: 3.4, color: LAMPLIGHT.gold }];
       }
       const since = smellSince(game);
@@ -58,17 +56,8 @@ class CookScene implements Scene {
         }
       }
     }
-    if (this.field) { this.field.mesh.visible = shows; this.field.update(Math.min(0.05, elapsedMs / 1000)); this.field.settle(); }
+    this.fire.place(burns, now);
     this.steam.place(steam); this.smell.place(smell);
-  }
-  private burn(pot: { x: number; z: number }, y: number, s: number, elapsedMs: number) {
-    if (!this.field) { this.field = new Field(); this.group.add(this.field.mesh); }
-    this.field.mesh.position.y = y - AWAY.y * BEHIND;
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.05 + 0.4, from = { x: pot.x - AWAY.x * BEHIND + Math.sin(a) * 0.36, y: 0.14, z: pot.z - AWAY.z * BEHIND + Math.cos(a) * 0.36 }, size = 0.5 + 0.1 * Math.sin(s * 2.3 + i * 2.1);
-      for (let n = some(60 * Math.min(0.05, elapsedMs / 1000)); n > 0; n--) this.field.jet(from, 0, 0.35, 0, size, size);
-    }
-    this.field.glow({ x: pot.x, y: 0.25, z: pot.z }, 0.22);
   }
 }
 

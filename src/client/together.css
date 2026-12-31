@@ -1,0 +1,11 @@
+#together { position: fixed; inset: 0; z-index: 60; margin: auto; width: min(46rem, calc(100vw - 1.5rem)); height: fit-content; max-height: calc(100dvh - 1.5rem); overflow: auto; box-sizing: border-box; padding: 1.1rem 1.3rem; border-radius: 1.1rem; background: #181c34f2; color: #fff8e4; font: 700 1rem/1.35 Nunito, sans-serif; }
+#together h1 { margin: 0; font: 800 1.5rem/1.3 Nunito, sans-serif; color: #8ff5df; }
+#together p { margin: .3rem 0 .8rem; }
+#together input { width: 100%; box-sizing: border-box; padding: .5rem .8rem; border-radius: .7rem; border: 2px solid #8ff5df88; background: #fff8e4; color: #181c34; font: inherit; }
+#together .builds { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: .5rem; margin: .8rem 0; }
+#together .builds button { display: block; text-align: left; padding: .5rem .7rem; height: auto; white-space: normal; border-radius: .8rem; }
+#together .builds b { display: block; font-size: 1.05rem; } #together .builds span { font-size: .82rem; font-weight: 600; line-height: 1.25; }
+#together button[aria-pressed='true'], .together-try button[aria-pressed='true'] { background: #8ff5df; color: #181c34; }
+#together .go { width: 100%; min-height: 2.8rem; font-size: 1.1rem; } #together .go:disabled { opacity: .45; }
+.together-try .builds { display: flex; flex-wrap: wrap; gap: .25rem; margin: .1rem 0 .35rem; } .together-try .builds span { display: none; }
+.together-try .who { margin: .15rem 0; }

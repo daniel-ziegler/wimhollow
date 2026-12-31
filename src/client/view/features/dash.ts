@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { DASH, RUN, STEP_MS } from '../../../rules/config';
 import type { Game } from '../../game';
 import { beganAt, fightOf } from '../../fight';
+import { shareOf } from '../../others';
 import { gaits, walkAll } from '../moves/gait';
 import { COLORS } from '../palette';
 import { tuned } from '../../tune';
@@ -26,7 +27,7 @@ export function ribbon(wide: number, color: number, order: number) {
 const SPRINT = { lasts: RUN.steps * STEP_MS, opens: 260, behind: 230, fades: 220, longest: 1.35, seen: 0.75, gold: 0.6 } as const;
 interface Sprint { at: number; tail: { x: number; z: number } | null; air: ReturnType<typeof ribbon>; gold: ReturnType<typeof ribbon> }
 
-interface Run { at: number; from: { x: number; z: number } | null; streak: THREE.Group }
+interface Run { /** The blade of a Flit (flit.ts) is there in place of the streak. */ flit: boolean; at: number; from: { x: number; z: number } | null; streak: THREE.Group }
 
 class DashScene implements Scene {
   readonly group = new THREE.Group();
@@ -55,21 +56,21 @@ class DashScene implements Scene {
     }
   }
 
-  private begin(who: number, at: number) {
+  private begin(who: number, at: number, flit = false) {
     let run = this.runs.get(who);
     if (!run) {
       const streak = new THREE.Group();
       streak.add(ribbon(0.3, COLORS.teals[2], 1), ribbon(0.17, COLORS.golds[3], 2));
       this.group.add(streak);
-      this.runs.set(who, run = { at, from: null, streak });
+      this.runs.set(who, run = { flit, at, from: null, streak });
     }
-    run.at = at; run.from = null;
+    run.at = at; run.from = null; run.flit = flit;
   }
 
   frame(now: number, elapsedMs: number) {
     const { you, people } = this.game;
     walkAll(people);
-    for (const h of fightOf(this.game).happened) if (h.t === 'dash') this.begin(h.who, h.who === you ? now : now + LATER); else if (h.t === 'run') this.sprint(h.who, h.who === you ? now : now + LATER);
+    for (const h of fightOf(this.game).happened) if (h.t === 'dash') this.begin(h.who, h.who === you ? now : now + LATER, h.flit); else if (h.t === 'run') this.sprint(h.who, h.who === you ? now : now + LATER);
     this.sprinting(now, elapsedMs);
     for (const [id, run] of this.runs) {
       const person = people.get(id), ms = now - run.at, over = Math.max(0, ms - LASTS) / LOOKS.fade;
@@ -80,7 +81,7 @@ class DashScene implements Scene {
       // Others are seen a moment late, but their blows at once. One that came out of this dash is already on its way, so they don't dive anymore.
       if (!run.from) { run.from = { x, z }; const swing = id === you ? null : fightOf(this.game).swings.get(id); if (!swing || beganAt(swing) < run.at - LATER) gaits.get(id)?.dash(); }
       const dx = x - run.from.x, dz = z - run.from.z, far = Math.min(LOOKS.longest, Math.hypot(dx, dz)) * (1 - over);
-      run.streak.visible = far > 0.1;
+      run.streak.visible = far > 0.1 && !run.flit; for (const mesh of run.streak.children as THREE.Mesh<THREE.ShapeGeometry, THREE.Material>[]) mesh.material.opacity = shareOf(id);
       run.streak.position.set(x, 0.5, z); run.streak.rotation.y = Math.atan2(dx, dz); run.streak.scale.set((1 - over * 0.6) * LOOKS.wide, 1, far);
       if (gaits.has(id)) continue;
       const k = Math.min(1, ms / 40) * (1 - over), was = person.pose;

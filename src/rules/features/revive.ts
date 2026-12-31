@@ -1,5 +1,7 @@
-// Wim brings back whoever lost their last heart: everything goes dark, and they lie beside the waystone of that area or the waterfall, where Wim's light wakes them.
+// Wim brings back whoever lost their last heart: everything goes dark, and they lie at the way into the camp, beside the waystone of that area or the waterfall, where Wim's light wakes them.
 // Being beaten itself is in combat.ts. This has only when each part comes and where they wake, which the server and the drawing share.
+import { campAt, onSite } from '../camps-land';
+import { GROUNDS } from '../isles-land';
 import { hasOwnReached, isOnOwn } from './guide-steps';
 import type { Adventure } from '../adventure';
 import { tileAt } from '../map';
@@ -35,9 +37,13 @@ function onTheWay(adventure: Adventure, player: Player): { x: number; z: number 
   }
   return near;
 }
-/** Where someone wakes up: at the waystone of the area where they fell, on land that has any, and otherwise beside the waterfall. */
+/** Whoever falls this close around a camp fell because of it, in tiles: its enemies run a few steps after people. */
+const AROUND = 8;
+/** Where someone wakes up: at the way into the camp where they fell, because the next waystone can be minutes away and their friends still fight. Elsewhere it is the waystone of that area, on land that has any, and otherwise beside the waterfall. */
 export function wakesAt(adventure: Adventure, player: Player): { x: number; z: number } {
-  const { land } = adventure, onTrail = isOnOwn(adventure, player), stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
+  const { land } = adventure, onTrail = isOnOwn(adventure, player), site = onTrail ? null : campAt(land.map, player.x, player.z, AROUND);
+  if (site) return besideStone(adventure, player, onSite(site, GROUNDS[site.id].begins));
+  const stone = !onTrail || hasOwnReached(adventure, player, 'mantis') ? stoneFor(land, player) : null;
   if (stone) return besideStone(adventure, player, stone);
   const near = onTheWay(adventure, player);
   return near ? land.nearestFree(near.x, near.z) : homeAt(adventure, player);

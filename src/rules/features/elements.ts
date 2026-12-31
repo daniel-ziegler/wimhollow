@@ -13,6 +13,8 @@ import type { Imp } from './imps';
 import { soak } from './stacks';
 import { SPIRIT } from '../spirit';
 import { far, round } from '../numbers';
+import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -41,9 +43,14 @@ export const LIFE = {
 } as const;
 /** What every pendant throws. `near` is for the others that it gets to. */
 export const THROW = { every: 4000, range: 9, radius: 0.3, damage: 14, near: 8, blast: 1.6, stagger: 10 } as const;
+/** What the patches of Wind, Shadow and Radiance cast onto the nearest enemy. Each puts one stack on all that it hits. near: what everyone else within `reach` tiles of that enemy gets. */
+export const CALLS = {
+  whirlwind: { element: 'wind', damage: 9, near: 9, reach: 2.6 },
+  claw: { element: 'shadow', damage: 30, near: 0, reach: 0 },
+  sunbeam: { element: 'radiance', damage: 14, near: 10, reach: 2 },
+} as const satisfies Record<string, { element: Element; damage: number; near: number; reach: number }>;
+export type Call = keyof typeof CALLS;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
-/** The second throw of a piece that does everything twice: how much later, and how strong. */
-export const TWICE = { after: 260, part: 0.5 } as const;
 
 /** An enemy or a place: its id, or 0 for a boss or for nobody, and where it was. */
 export type Mark = readonly [id: number, x: number, z: number];
@@ -62,6 +69,8 @@ export type ElementNews =
   | { t: 'bloom'; by: number; at: Mark; to: number[] }
   /** A pendant's spell gets to the first, and from there to the others. */
   | { t: 'throw'; by: number; dir: number; path: Mark[] }
+  /** A spell of Wind, Shadow or Radiance comes down on `at`. */
+  | { t: 'call'; by: number; call: Call; dir: number; at: Mark }
   /** The Life Pendant's spell goes to somebody, or stays with whoever cast it. */
   | { t: 'mend'; by: number; to: number; dir: number };
 
@@ -98,7 +107,7 @@ function chain(adventure: Adventure, from: Enemy, but: ReadonlySet<Enemy>): Enem
   return found;
 }
 function jump(adventure: Adventure, player: Player, path: readonly Enemy[], damage: number, wait: number) {
-  path.forEach((who, i) => worldOf(adventure).later.push({ at: adventure.now + wait + (i + 1) * LIGHTNING.gap, run: () => harm(adventure, player, who, tenth(damage)) }));
+  path.forEach((who, i) => worldOf(adventure).later.push({ at: adventure.now + wait + (i + 1) * LIGHTNING.gap, run: () => dealsAs('lightning', () => harm(adventure, player, who, tenth(damage))) }));
 }
 
 /** Until when each enemy burns. */
@@ -107,7 +116,7 @@ export const isBurning = (adventure: Adventure, who: Enemy) => (burning.get(who)
 /** A burn goes on for a moment after a blow. */
 function burn(adventure: Adventure, player: Player, who: Enemy, damage: number) {
   burning.set(who, adventure.now + (FIRE.bites + 1) * FIRE.every);
-  for (let i = 1; i <= FIRE.bites; i++) worldOf(adventure).later.push({ at: adventure.now + i * FIRE.every, run: () => harm(adventure, player, who, tenth(damage / FIRE.bites)) });
+  for (let i = 1; i <= FIRE.bites; i++) worldOf(adventure).later.push({ at: adventure.now + i * FIRE.every, run: () => dealsAs('fire', () => harm(adventure, player, who, tenth(damage / FIRE.bites))) });
 }
 /** The friend who is the closest to somebody. */
 const friendOf = (adventure: Adventure, player: Player): Player | null => {
@@ -132,14 +141,14 @@ const BLOWS: { readonly [E in Element]?: (adventure: Adventure, player: Player, 
   lightning(adventure, player, hit) {
     const { who, damage, move } = hit[0]!, third = isLast(adventure, player, move), next = chain(adventure, who, new Set(hit.map(o => o.who)));
     const wait = landsIn(adventure, player, move);
-    if (third) { harm(adventure, player, who, tenth(LIGHTNING.bolt * efficacyOf(adventure, player))); tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) }); }
+    if (third) { dealsAs('lightning', () => harm(adventure, player, who, tenth(LIGHTNING.bolt * efficacyOf(adventure, player)))); tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) }); }
     if (next.length) { jump(adventure, player, next, damage * LIGHTNING.part, wait); tell(adventure, { t: 'jump', by: player.id, path: [who, ...next].map(markOf) }); }
   },
   fire(adventure, player, hit) {
     const { who: first, move } = hit[0]!, third = isLast(adventure, player, move);
     for (const { who, damage: much } of hit) burn(adventure, player, who, much * FIRE.part);
     tell(adventure, { t: 'burn', by: player.id, who: hit.map(o => markOf(o.who)), big: third });
-    if (third) harm(adventure, player, first, tenth(FIRE.third * efficacyOf(adventure, player)));
+    if (third) dealsAs('fire', () => harm(adventure, player, first, tenth(FIRE.third * efficacyOf(adventure, player))));
   },
   life(adventure, player, hit) {
     // An ethereal blade gives and doesn't take.
@@ -171,7 +180,7 @@ export function ignite(adventure: Adventure, player: Player, hit: readonly { who
 export function callBolt(adventure: Adventure, player: Player, who: Enemy, damage: number, jumps: boolean) {
   tell(adventure, { t: 'bolt', by: player.id, at: markOf(who) });
   if (jumps) add(adventure, player, 'lightning', [who], damage);
-  harm(adventure, player, who, tenth(damage));
+  dealsAs('lightning', () => harm(adventure, player, who, tenth(damage)));
 }
 /** The small thing that an element does, for hits that aren't a weapon's own: a move that the Buckle lends, or the burst of the Clover Boots. The first is the nearest. */
 export function add(adventure: Adventure, player: Player, element: Element, hit: readonly Enemy[], damage: number, efficacy = 1) {
@@ -181,8 +190,8 @@ export function add(adventure: Adventure, player: Player, element: Element, hit:
   else { const to = [player, friendOf(adventure, player)].filter(o => o !== null); for (const o of to) grow(adventure, o, efficacy); tell(adventure, { t: 'bloom', by: player.id, at: markOf(first), to: to.map(o => o.id) }); }
 }
 /** The same for everything that something is made of. */
-export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1) {
-  if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage }))); return; }
+export function addAll(adventure: Adventure, player: Player, elements: readonly Element[], hit: readonly Enemy[], damage: number, efficacy = 1, might = 1) {
+  if (SPIRIT.on) { soak(adventure, player, elements, hit.map(who => ({ who, damage })), false, might); return; }
   if (hit.length) for (const element of elements) add(adventure, player, element, hit, damage, efficacy);
 }
 STRUCK.push((adventure, struck) => {
@@ -217,17 +226,27 @@ function along(adventure: Adventure, from: { x: number; z: number }, dir: number
 }
 
 /** Harm from a spell. It throws nobody back. A boss feels the first hit as it feels a fireball. */
-function strike(adventure: Adventure, player: Player, who: Enemy, damage: number, dir: number, stagger = 0) {
-  if ('kind' in who) harm(adventure, player, who, tenth(damage)); else who.hit(player, tenth(damage), dir, stagger, true);
+function strike(adventure: Adventure, player: Player, who: Enemy, damage: number, dir: number, by: Element, stagger = 0) {
+  dealsAs(by, () => { if ('kind' in who) harm(adventure, player, who, tenth(damage)); else who.hit(player, tenth(damage), dir, stagger, true); });
 }
 /** One throw of the Lightning Pendant, for this part of its damage. */
-export function cast(adventure: Adventure, player: Player, dir: number, part: number, bigger: number, own: readonly Element[] = NONE) {
+export function cast(adventure: Adventure, player: Player, dir: number, part: number, bigger: number, own: readonly Element[] = NONE, might = 1) {
   part *= glowOf(adventure, player);
   const first = along(adventure, player, dir, THROW.range * bigger, THROW.radius * bigger), { who } = first, others = who ? chain(adventure, who, new Set()) : [];
-  if (who) strike(adventure, player, who, THROW.damage * part, dir, THROW.stagger * part);
+  if (who) strike(adventure, player, who, THROW.damage * part, dir, 'lightning', THROW.stagger * part);
   jump(adventure, player, others, THROW.near * part, 0);
   tell(adventure, { t: 'throw', by: player.id, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)] });
-  if (who) addAll(adventure, player, own.filter(e => e !== 'lightning'), [who], THROW.damage * part);
+  if (who) addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'lightning'])] : own.filter(e => e !== 'lightning'), [who], THROW.damage * part, 1, might);
+}
+/** What a patch of Wind, Shadow or Radiance casts: onto the nearest enemy that it can see, and whoever stands around that one. */
+export function callElement(adventure: Adventure, player: Player, call: Call, power: number, own: readonly Element[], might = 1) {
+  const { element, damage, near, reach } = CALLS[call], much = power * glowOf(adventure, player), first = enemiesNear(adventure, player, THROW.range).find(o => adventure.land.canShoot(player, o, 0.05));
+  if (!first) return;
+  const dir = Math.atan2(first.x - player.x, first.z - player.z), at = { x: first.x, z: first.z }, others = reach ? enemiesNear(adventure, at, reach).filter(o => o !== first && adventure.land.canShoot(at, o, 0.05)) : [];
+  tell(adventure, { t: 'call', by: player.id, call, dir: round(dir), at: markOf(first) });
+  strike(adventure, player, first, damage * much, dir, element, THROW.stagger * power);
+  for (const who of others) strike(adventure, player, who, near * much, dir, element);
+  addAll(adventure, player, [...new Set<Element>([...own, element])], [first, ...others], near ? near * much : damage * much, 1, might);
 }
 const isHurt = (adventure: Adventure, who: Player) => { const { health, most } = healthOf(adventure, who); return !isDown(adventure, who) && most - health >= 0.1; };
 /** What a patch heals: whoever near them needs it most. Null if nobody is hurt. */
@@ -248,15 +267,15 @@ export function mend(adventure: Adventure, player: Player, to: Player, part: num
   } });
 }
 /** What the Fire Pendant's ball does where it bursts, in worlds with gear. It burns, and throws nobody back. first: what it hit. */
-export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1, own: readonly Element[] = NONE) {
+export function scorch(adventure: Adventure, player: Player, at: { x: number; z: number }, dir: number, first: Enemy | null, part = 1, own: readonly Element[] = NONE, might = 1) {
   // A pendant with energy has nothing to do with it.
   const { stronger = 1, bigger = 1 } = (!SPIRIT.on && buildOf(adventure, player).slots.pendant) || {}, others = enemiesNear(adventure, at, THROW.blast * bigger).filter(o => o !== first);
   const much = part * stronger * glowOf(adventure, player);
-  if (first) strike(adventure, player, first, THROW.damage * much, dir, THROW.stagger * part);
-  for (const who of others) strike(adventure, player, who, THROW.near * much, dir);
+  if (first) strike(adventure, player, first, THROW.damage * much, dir, 'fire', THROW.stagger * part);
+  for (const who of others) strike(adventure, player, who, THROW.near * much, dir, 'fire');
   const all = first ? [first, ...others] : others;
   if (all.length) tell(adventure, { t: 'burn', by: player.id, who: all.map(markOf), big: false });
-  addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'fire'])] : own.filter(e => e !== 'fire'), all, THROW.near * much);
+  addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'fire'])] : own.filter(e => e !== 'fire'), all, THROW.near * much, 1, might);
 }
 /** The second time of a piece that does everything twice. */
 const again = (adventure: Adventure, player: Player, run: () => void) => { worldOf(adventure).later.push({ at: adventure.now + TWICE.after, run: () => { if (adventure.players.has(player.id) && !isDown(adventure, player)) run(); } }); };

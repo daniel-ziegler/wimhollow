@@ -5,43 +5,60 @@ import { EATS, type FoodId } from '../../../rules/food';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
+import { shareOf } from '../../others';
 import type { Game } from '../../game';
 import { buffsOf, LED } from '../../fed';
-import { Batch } from '../ink';
-import { harvestMoon } from '../planter-kinds';
-import { Bits } from './bits';
+import { PIECES, type Piece } from '../../makings/matter';
+import { HarvestMoon } from '../harvest-moon';
+import { aboveYou } from '../mountain/ground';
 import { BUFFS, GLOWS } from '../../../rules/food';
 import { Guide, Shimmer } from '../food-lights';
+import { shapeOfItem } from '../items';
 import { LAMPLIGHT, type Lamp } from '../sky';
+import { Bits } from './bits';
 import type { FeatureView, Scene } from './scene';
 
-/** In milliseconds: how long something of the moon takes to rise, the hand on its way up or down, and one bite. */
-const RISES = 700, MOONLIGHT = [0xffe27a, 0xfff6cf, 0xffc24a], RAISES = 260, BITE = 420;
+/** In milliseconds: the hand on its way up or down, and one bite. */
+const RAISES = 260, BITE = 420;
+/** Where in each bite the crumbs fall, as a share of it, and where the mouth is: ahead of the feet and up, in tiles. */
+const CRUMBS = { at: 0.25, many: 5, ahead: 0.24, high: 0.8 };
+const CRUMB = { ...PIECES.chip, size: [0.024, 0.04], shape: [1, 0.8, 1.2], up: [0.7, 1.5] } satisfies Piece;
+const crumbs = new Map<FoodId, readonly number[]>();
+/** A few colors of the food itself, from all over it. */
+function crumbsOf(food: FoodId): readonly number[] {
+  let found = crumbs.get(food);
+  if (!found) {
+    const { solid, glow } = shapeOfItem(food), colors = (solid ?? glow)?.getAttribute('color'), one = new THREE.Color();
+    crumbs.set(food, found = colors ? Array.from({ length: 8 }, (_, i) => one.fromBufferAttribute(colors, Math.floor((i + 0.5) / 8 * colors.count)).getHex()) : [0xf0d2a0]);
+  }
+  return found;
+}
+/** Of the harvest moon: how much of it shows in a fight, and how far it lights up the ground at night, in tiles. */
+const MOON = { fight: 0.35, wide: 3.4 };
 
 function live(game: Game): Scene {
-  const eating = new Map<number, { food: FoodId; at: number }>(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
+  const eating = new Map<number, { food: FoodId; at: number; bitten: number }>(), bits = new Bits(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
   const shimmer = new Shimmer(), guide = new Guide(() => LED.add(game));
-  const moons = new Batch(harvestMoon(), true), bits = new Bits(), /** How often each person's harvest moon still works, and when that last changed. */ left = new Map<number, { many: number; at: number }>();
-  group.add(...shimmer.meshes, guide.mesh, moons.group, bits.mesh);
-  /** It hangs beside them, clear of their name, gets smaller with each harvest, and swells for a moment when it gives something. */
-  function moonsUp(now: number): THREE.Matrix4[] {
-    const places: THREE.Matrix4[] = [];
-    for (const { id, shown } of game.people.values()) {
-      const { bounty: many = 0 } = buffsOf(game, id), was = left.get(id);
-      if (many !== (was?.many ?? 0)) { left.set(id, { many, at: now }); if (was && many < was.many) bits.throw('spore', 16, shown.x, shown.z, 0, Math.PI, 2.2, MOONLIGHT, 1.2, 0.3); }
-      if (!many) continue;
-      const since = now - left.get(id)!.at, rises = many === BUFFS.bounty.raw ? clamp(since / RISES) : 1, size = (1.5 + 0.8 * many / BUFFS.bounty.raw) * (1 + 0.45 * Math.max(0, 1 - since / 450) * (many < BUFFS.bounty.raw ? 1 : 0)) * rises;
-      places.push(new THREE.Matrix4().compose(new THREE.Vector3(shown.x - 0.6, 0.7 + 0.6 * rises + 0.05 * Math.sin(now / 700), shown.z + 0.54), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.35, 0.733, 0.2 + 0.08 * Math.sin(now / 900), 'YXZ')), new THREE.Vector3(size, size, size)));
+  const moons = new Map<number, HarvestMoon>(), dropMoon = (id: number) => { const moon = moons.get(id); if (moon) { group.remove(moon.mesh); moon.dispose(); moons.delete(id); } }; let calm = 1;
+  group.add(...shimmer.meshes, guide.mesh, bits.mesh);
+  /** It is for gathering, so in a fight only a little of it is left. */
+  function moonsUp(now: number, passed: number) {
+    calm += ((fight.inCombat ? MOON.fight : 1) - calm) * (1 - Math.exp(-passed / 300));
+    for (const id of moons.keys()) if (!game.people.has(id)) dropMoon(id);
+    for (const { id, shown: { x, z } } of game.people.values()) {
+      const { bounty = 0 } = buffsOf(game, id); let moon = moons.get(id); if (!moon) { if (!bounty) continue; moons.set(id, moon = new HarvestMoon()); group.add(moon.mesh); }
+      const light = moon.frame(bounty, BUFFS.bounty.raw, { x, y: aboveYou(x, z), z }, calm * shareOf(id), now); if (light === null) { dropMoon(id); continue; }
+      lamps.push({ x, y: 1, z, wide: MOON.wide * light, color: LAMPLIGHT.gold });
     }
-    return places;
   }
   return {
     group, lamps, grounded: true, early: true,
-    welcome() { eating.clear(); left.clear(); guide.forget(); },
+    first() { return [new HarvestMoon().mesh]; },
+    welcome() { eating.clear(); [...moons.keys()].forEach(dropMoon); guide.forget(); },
     news(news) {
       const { who, now: food, bites, stops, saved } = news as FoodNews, life = elementsOf(game).life;
       if (saved) life.push(fx => fx.lift('life', () => { const p = game.people.get(who)?.shown ?? { x: 0, z: 0 }; return { x: p.x, z: p.z }; }, 14, 1400));
-      if (bites) eating.set(who, { food: bites, at: performance.now() });
+      if (bites) eating.set(who, { food: bites, at: performance.now(), bitten: 0 });
       // The hand goes down again.
       if (stops || food) { const on = eating.get(who); if (on && performance.now() - on.at < RAISES) { eating.delete(who); const person = game.people.get(who); if (person) person.shows = null; } else if (on) on.at = Math.min(on.at, performance.now() - EATS.takes + RAISES); }
       if (!food) return;
@@ -53,14 +70,21 @@ function live(game: Game): Scene {
       lamps.length = 0;
       for (const { id, shown } of game.people.values()) { const { glows = 0 } = buffsOf(game, id); if (glows) lamps.push({ x: shown.x, y: 0.7, z: shown.z, wide: glows * GLOWS * (1 + 0.03 * Math.sin(now / 420)), color: LAMPLIGHT.mint }); }
       shimmer.frame(game, now); guide.frame(game, now, Math.min(elapsed, 100), lamps);
-      moons.place(moonsUp(now)); bits.frame(Math.min(100, elapsed) / 1000);
-      for (const [who, { food, at }] of eating) {
+      moonsUp(now, Math.min(100, elapsed));
+      bits.frame(Math.min(elapsed, 100) / 1000);
+      for (const [who, on] of eating) {
+        const { food, at } = on;
         const person = game.people.get(who), ms = now - at;
         if (!person || ms > EATS.takes) { eating.delete(who); if (person) person.shows = null; continue; }
         person.shows = food;
         if (fight.busy(who, now)) continue;
         const k = clamp(Math.min(ms, EATS.takes - ms) / RAISES), was = person.pose, bite = Math.max(0, Math.sin(ms / BITE * Math.PI * 2)) * k;
-        person.pose = { ...was, lean: (was?.lean ?? 0) + 0.06 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.32 * k - 0.07 * bite, out: 0 }] };
+        person.pose = { ...was, lean: (was?.lean ?? 0) + 0.05 * bite, bend: (was?.bend ?? 0) + 0.16 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.1 * k + 0.1 * bite, out: 0 }] };
+        const nth = Math.floor(ms / BITE - CRUMBS.at) + 1;
+        if (nth <= on.bitten || k < 1) continue;
+        on.bitten = nth;
+        const { x, z, facing } = person.shown;
+        bits.fling(CRUMB, CRUMBS.many, x + Math.sin(facing) * CRUMBS.ahead, z + Math.cos(facing) * CRUMBS.ahead, facing, 1.2, 0.8, crumbsOf(food), aboveYou(x, z) + CRUMBS.high);
       }
     },
   };

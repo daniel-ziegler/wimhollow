@@ -2,7 +2,8 @@
 import type { Adventure } from '../adventure';
 import { RECIPES, roomFor, type ItemId, type Items } from '../items';
 import type { Player } from '../world';
-import { slotsOf } from './bag';
+import { carried, slotsNow } from './bag';
+import { openTo } from '../slots';
 import type { Feature } from './feature';
 import { levelOf, madeFirst } from './levels';
 
@@ -10,9 +11,9 @@ import { levelOf, madeFirst } from './levels';
 export const SILKS = ['pale_silk', 'blue_silk', 'violet_silk', 'golden_silk'] as const satisfies readonly ItemId[];
 export const isSilk = (item: ItemId): boolean => (SILKS as readonly ItemId[]).includes(item);
 
-/** By the step of an enemy, how often it has some and how much, counted in Pale silk: 4 is a Blue one. Tobias set those of the Grunt, Veteran, Elite and Champion. The steps between them are from the ladder of enemies, and a step that isn't here drops what a Grunt does. */
+/** By the step of an enemy, how often it has some and how much, counted in Pale silk: 4 is a Blue one. It was twice as much from a Veteran on, and Tobias found that far too much lay on the ground after a camp. A step that isn't here drops what a Grunt does. */
 const SILK: { readonly [tier: string]: { chance: number; worth: number } | undefined } = {
-  grunt: { chance: 0.1, worth: 1 }, scrapper: { chance: 0.25, worth: 1 }, veteran: { chance: 1, worth: 1 }, elite: { chance: 1, worth: 4 }, master: { chance: 1, worth: 6 }, champion: { chance: 1, worth: 8 },
+  grunt: { chance: 0.1, worth: 1 }, scrapper: { chance: 0.25, worth: 1 }, veteran: { chance: 0.5, worth: 1 }, elite: { chance: 0.5, worth: 4 }, master: { chance: 0.75, worth: 4 }, champion: { chance: 1, worth: 4 },
 };
 /** Each level above Champion 1 has this part more, as it has more health. */
 const ABOVE = 0.3;
@@ -55,12 +56,12 @@ export const silkSteps = (bag: Readonly<Items>, finer: Finer, up: boolean): numb
 
 /** Turns silk into the next finer or plainer one, wherever someone is. all: as much as they have and as fits. Whatever doesn't fit stays as it is, so that none of it falls on the ground. */
 function turnSilk(adventure: Adventure, player: Player, finer: Finer, up: boolean, all: boolean): void {
-  const { from, takes, to, gives } = stepOf(finer, up), bag = adventure.bag(player), { bar } = slotsOf(adventure, player), has = silkSteps(bag, finer, up);
+  const { from, takes, to, gives } = stepOf(finer, up), bag = carried(adventure, player), bar = openTo(slotsNow(adventure, player), to), has = silkSteps(bag, finer, up);
   const fits = (n: number) => roomFor({ ...bag, [from]: bag[from]! - n * takes }, to, bar) >= n * gives;
   if (has < 1) return;
   let some = all ? has : 1;
   while (some > 0 && !fits(some)) some--;
-  if (!some) { adventure.say(player, 'Your bag has no room for that silk.'); return; }
+  if (!some) { adventure.say(player, 'Your inventory has no room for that silk.'); return; }
   if (!adventure.take(player, { [from]: some * takes })) return;
   adventure.give(player, { [to]: some * gives });
   // The first of each counts as made, as it does at a workbench.

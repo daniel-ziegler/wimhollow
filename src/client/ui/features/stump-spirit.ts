@@ -1,5 +1,6 @@
 // The old spirit on its stump: a click or tap on it, or E next to it, wakes it, but only for whoever brings the cook's soup: anyone else reads that they can't yet. Whoever brings the cook's soup hears it out, sees the Spirit Mount and then its shop, which is the window of the weapon maps (weapon-maps.ts).
 // The rules are in rules/features/stump-spirit.ts. The words of the scene are Becca's.
+import { KEY } from '../../keys';
 import type { SpiritNews } from '../../../rules/features/stump-spirit';
 import { MOUNT_BY, SPIRIT_NAME } from '../../../rules/stump-spirit';
 import { fightOf } from '../../fight';
@@ -29,7 +30,7 @@ const UP = 0.8391, DOWN = { x: 0.6691, z: 0.7431 };
 export const stumpSpirit: StartScreen = app => {
   const { game } = app, fight = fightOf(game), bubble = document.createElement('div');
   let beats: Beat[] = [], since = 0, greeted = false, begun = false, sold = false;
-  const naming = mountName(app, name => { if (beats.length || moodOf(game).mood === 'asleep') return; if (!name) { beats = stone(); begin(); return; } beats = [{ mood: 'awake', says: `${name}, hm? Suits it.` }, ...stone(), { mood: 'awake', says: hands.touch ? 'Off you go, then. Tap the whistle.' : 'Off you go, then. Press V to blow the whistle.' }]; begin(); });
+  const naming = mountName(app, name => { if (beats.length || moodOf(game).mood === 'asleep') return; if (!name) { beats = stone(); begin(); return; } beats = [{ mood: 'awake', says: `${name}, hm? Suits it.` }, ...stone(), { mood: 'awake', says: hands.touch ? 'Off you go, then. Tap the whistle.' : `Off you go, then. Press ${KEY.mount} to blow the whistle.` }]; begin(); });
   bubble.id = 'stump-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   document.getElementById('hud')!.append(bubble);
 
@@ -93,7 +94,7 @@ export const stumpSpirit: StartScreen = app => {
       if (STAGE === 'burlwick-soup' && !begun && spiritStageOf(game) === 'sent' && !document.getElementById('loading')) { begun = true; if (away() <= REACH) { beats = [...GIFT]; begin(); } }
       // The stage of the purchase begins with it.
       if (STAGE === 'spirit-mount' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (!ownsSteed(game) && away() <= REACH) { beats = [...PRIZE]; begin(); } }
-      if (STAGE === 'riddles' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open('riddles'); } }
+      if ((STAGE === 'riddles' || STAGE === 'last-maps') && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open(STAGE === 'riddles' ? 'riddles' : 'things'); } }
       const { mood } = moodOf(game);
       if ((mood !== 'asleep' || beats.length) && (away() > LEAVES || fight.isDown || steed.rides)) { leave(); return; }
       if (mapShop.isOpen) sold = true;

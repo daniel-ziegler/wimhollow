@@ -7,6 +7,7 @@ import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, wield, type Blow, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -48,13 +49,13 @@ interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number;
 interface State { arcs: Arc[];  /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arcs: [], leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;
 
 /** Hits everyone within so many tiles of a spot, each its own way. counts: whether this is what counts as the end of a combo, which happens once for each press. swings: whether it is also what counts as the swing, which happens once too, even if it meets nobody. */
-function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, swings: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
+export function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, wide: number, counts: boolean, swings: boolean, how: (who: Enemy) => { dir: number; push: number; drag?: boolean }): Enemy[] {
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
     const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
@@ -127,7 +128,7 @@ const rain: Ability = {
   },
 };
 /** Everyone flies, heavy and angry ones too, and whoever is closest the furthest. */
-const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
+export const blownFrom = (from: Player, who: Enemy, wide: number) => ({ dir: wayTo(from, who), push: PETALS.throws * HOOK.tile * (1 - 0.35 * Math.min(1, gap(who, from) / wide)), drag: true });
 const petals: Ability = {
   wait: 600,
   use: (adventure, player, { dir }, piece) => special(adventure, player, dir, () => {

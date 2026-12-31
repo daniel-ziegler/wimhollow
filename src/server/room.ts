@@ -14,6 +14,7 @@ import { World, type Player } from '../rules/world';
 import type { AttemptSave } from './attempt-save';
 import type { AdventureSave } from './adventure-save';
 import type { Save } from './save';
+import type { Together } from '../client/allies/together';
 import type { WildSave } from './wild-save';
 
 /** What a save can do, whoever keeps it: a database here, the browser for a world of one's own (client/solo/keep.ts). */
@@ -36,6 +37,8 @@ interface Guest {
   allowanceAt: number;
   sentAck: number;
   unsaved: boolean;
+  /** Where they were when last saved. Waking up at a waystone and other moves that nobody walks aren't steps of theirs, and were lost if they left before the next one. */
+  savedAt?: string;
 }
 
 const HELLO_WITHIN = 10_000;
@@ -48,6 +51,7 @@ const BELIEVED_FOR = 30_000, BELIEVED_WITHIN = 1.3 * WALK_SPEED * SAVE_PLACES_EV
 const MESSAGES_PER_SECOND = 30, MESSAGE_BURST = 60;
 const LOOKS = 12;
 
+const spotOf = (p: Player) => `${p.x} ${p.z}`;
 const round = (n: number) => Math.round(n * 1000) / 1000;
 const info = (p: Player): PlayerInfo => ({ id: p.id, name: p.name, look: p.look, x: p.x, z: p.z, facing: round(p.facing), ...(p.story && { story: p.story }) });
 
@@ -55,6 +59,7 @@ export class Room {
   private readonly world: World;
   private readonly guests = new Set<Guest>();
   private readonly adventure: Adventure | null;
+  private readonly together: Together | null = null;
   private lastStep: number;
   private lastBeat: number;
   private lastSave: number;
@@ -68,23 +73,25 @@ export class Room {
 
   constructor(map: WorldMap, private readonly save: Kept<Save>, private readonly now: () => number, private readonly wild?: Kept<WildSave>,
     /** startOver: makes the whole world new, and calls end() here. bringBack: the same with the world from before the last reset. failed: hears of errors in one feature, which then stop nothing else. */
-    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number }) {
+    private readonly extra?: { save: Kept<AdventureSave>; testing: boolean; gear?: boolean; intro?: boolean; random: () => number; attempts?: AttemptSave; think?: Think; failed?: (what: string, error: unknown) => void; startOver?: () => void; /** Says why, if it can't. */ bringBack?: () => string | null; /** Only one person ever comes in, from the same page. They may rest as long as they like. */ solo?: boolean; /** The time of day, where it isn't everyone's. */ moment?: () => number; /** Where it runs in the page, see AdventureHost. */ watch?: () => number; /** How many can be in it at once, where it isn't MAX_PLAYERS. */ most?: number; /** Only on the page where several people fight the camps together. */ together?: (world: World, adventure: Adventure, tell: (message: ServerMessage) => void) => Together }) {
     this.enter();
     this.world = new World(map, save.objects(), save.nextObjectId(), wild?.changes());
     this.adventure = extra ? new Adventure(this.world, extra.save.load(), {
-      now, moment: extra.moment, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
+      now, moment: extra.moment, watch: extra.watch, random: extra.random, keep: extra.save, attempts: extra.attempts, think: extra.think, failed: extra.failed,
       cleared: chunks => this.shareCleared(chunks),
       felled: id => this.shareFelled(id),
       grown: ids => { for (const id of ids) this.wild?.regrow(id); this.sendAll({ t: 'grown', ids }); },
       tell: (message, to) => {
+        this.together?.hear(message);
         if (!to) { this.sendAll(message); return; }
         for (const guest of this.guests) if (guest.player === to) this.send(guest, message);
       },
     }, extra.testing, extra.gear, extra.intro) : null;
+    this.together = this.adventure && extra?.together ? extra.together(this.world, this.adventure, message => this.sendAll(message)) : null;
     this.lastStep = this.lastBeat = this.lastSave = this.startedAt = now();
   }
 
-  /** Several worlds can run in one process, and only those with gear have the newer kind (rules/spirit.ts). Which fight the Tollstorm has goes by the world too (rules/features/bosses/worlds.ts). So this comes first wherever something reaches the rules. */
+  /** Several worlds can run in one process, and only those with gear have the newer kind (rules/spirit.ts). Which fights the bosses have goes by the world too (rules/features/bosses/worlds.ts). So this comes first wherever something reaches the rules. */
   private enter() { SPIRIT.on = this.extra?.gear === true; bossesFor(this.extra?.solo === true); }
 
   get empty() { return this.guests.size === 0; }
@@ -108,6 +115,7 @@ export class Room {
   step() {
     this.enter();
     const now = this.now();
+    this.together?.step();
     const moved = this.world.step(now - this.lastStep);
     this.lastStep = now;
     this.adventure?.step();
@@ -197,6 +205,7 @@ export class Room {
           if (why) this.send(guest, { t: 'say', text: why });
           break;
         }
+        if (message.t === 'ask' && message.feature === 'testing' && this.together?.ask(player, message.ask)) break;
         this.adventure?.receive(player, message);
         break;
       case 'here':
@@ -238,6 +247,7 @@ export class Room {
     });
     this.sendAll({ t: 'joined', player: info(player) }, guest);
     this.adventure?.joined(player);
+    this.together?.joined(player);
   }
 
   /** For a world that was reset, or gave way to an earlier one. said: tells people which. Everyone comes back in, to the new one. Saves nothing but the attempts at puzzles, because that would land in the new world. */
@@ -260,9 +270,10 @@ export class Room {
   savePlaces() { for (const guest of this.guests) this.savePlace(guest); }
 
   private savePlace(guest: Guest) {
-    if (!guest.player || !guest.unsaved) return;
+    if (!guest.player || (!guest.unsaved && guest.savedAt === spotOf(guest.player))) return;
     this.save.putPlayer(nameKey(guest.player.name), guest.player, this.now());
     guest.unsaved = false;
+    guest.savedAt = spotOf(guest.player);
   }
 
   private drop(guest: Guest, code?: number, reason = '') {
@@ -273,6 +284,7 @@ export class Room {
     if (!player) return;
     this.world.leave(player.id);
     this.adventure?.left(player);
+    this.together?.left(player);
     // After that, because whoever goes while they are down is put where they would have woken up.
     guest.unsaved = true;
     this.savePlace(guest);

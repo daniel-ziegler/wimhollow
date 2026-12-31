@@ -1,7 +1,8 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
-import { QUICK } from '../address';
+import { APART as TESTING_ONE, QUICK } from '../address';
 import { lap } from '../laps';
 import { Backdrop } from './backdrop';
 import { Edges } from './edges';
@@ -11,7 +12,6 @@ import type { WorldMap } from '../../rules/map';
 import { isPerched, landingOn, perchHigh, revivedOn } from '../../rules/waterfall';
 import { companionOf } from '../companion';
 import { fightOf } from '../fight';
-import { timedNow } from '../keep-clear';
 import type { Game, Person } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
@@ -20,13 +20,14 @@ import { youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
-import { type Batch, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
+import { type Batch, bridgesNear, cullBatches, lightFrom, setLine, showLines, INK_VALUES } from './ink';
 import { ValleyView, type LandView, type Walker } from './land';
 import { shareOf } from './areas/flora';
 import { ObjectsView } from './objects';
 import { Outline } from './outline';
 import { Shaders } from './shaders';
 import { COLORS } from './palette';
+import { gently } from './ahead';
 import { PeopleView } from './people';
 import { PICTURE, FADE, LAMPLIGHT, lightLamps, moment, shine, weather, showMoons, type Lamp } from './sky';
 import { putInPlace } from './placing';
@@ -34,6 +35,8 @@ import { standOn } from './decks';
 import { ThingsView } from './things';
 import { rattleOf } from './rattle';
 
+/** This close, an enemy opens what hides it from you, in tiles. */
+const FOE_NEAR = 4;
 const DISTANCE = 60, SHADOW_REACH = 17;
 /** Tiles beyond the edge of the picture that still count as near: a few seconds of walking, and room for zooming out. */
 const SOON = 20;
@@ -53,6 +56,8 @@ export interface Pin { /** How wide it is, for one that stays inside the picture
 
 export class View {
   look: Look | null = null;
+  /** For something very tall that you fight: shows at least this many tiles of height, around a place `up` tiles further up the picture than you. Whoever has zoomed out further keeps that. */
+  room: { readonly tall: number; readonly up: number } | null = null;
   /** Works out each picture but doesn't draw it, for while something covers it and the ground still grows. */
   blind = false;
   /** Something covers the whole world, such as the open bag. Everything goes on, but the graphics chip doesn't draw what nobody sees. */
@@ -107,6 +112,7 @@ export class View {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(COLORS.sky);
     this.people = new PeopleView(labels);
+    if (!TESTING_ONE) gently(this.people.weapons(), () => {}, () => false);
     this.sun.castShadow = true;
     this.scene.matrixWorldAutoUpdate = false; // `draw` does it itself, before it leaves out what is off the picture
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -140,7 +146,7 @@ export class View {
     this.map = land.map;
     this.land = land.map.wild ? new ForestView(land) : new ValleyView(land.map);
     this.sun.castShadow = this.renderer.shadowMap.enabled = this.land.shadows;
-    lightFrom(this.forest?.sunMap ?? null);
+    lightFrom(this.forest?.sunMap ?? null, this.forest?.kindled ?? null);
     this.people.hollowAt = land.map.wild?.hollowAt;
     this.scene.add(this.land.group);
     if (this.forest) this.scene.add(this.backdrop.group); else this.scene.remove(this.backdrop.group);
@@ -200,6 +206,7 @@ export class View {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
     const until = performance.now() + most;
+    await this.shaders.catchUp(this.scene, this.camera, until);
     await this.shaders.rehearse(this.scene, this.camera, pause, until);
     this.scene.remove(all);
     if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);
@@ -269,6 +276,15 @@ export class View {
     return wim.here ? at : null;
   }
 
+  private turnOfFoe = 0;
+  /** An enemy near you that is after you, another each time. */
+  private foeNear(game: Game, me: { x: number; z: number }) {
+    const fight = fightOf(game);
+    if (!fight.inCombat) return null;
+    const near = [...fight.imps.values()].filter(imp => imp.hp > 0 && imp.after === game.you && Math.hypot(imp.x - me.x, imp.z - me.z) < FOE_NEAR);
+    return near[++this.turnOfFoe % near.length] ?? null;
+  }
+
   /** Where a point of the world is on the screen, in points from the top left. */
   onScreen({ x, y, z }: { x: number; y: number; z: number }) {
     const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
@@ -306,7 +322,7 @@ export class View {
     shine(forest ? moment() : null, this.inHollow, this.deeps);
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
-    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).sort((a, b) => far(a) - far(b));
+    const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
     lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
@@ -329,7 +345,9 @@ export class View {
     const me = game?.me;
     if (!this.blind && !this.covered) this.fitCanvas();
     if (me) {
-      const to = this.look ?? me.shown, away = this.look !== null || this.easing !== null, slow = away ? this.look?.pace ?? 260 : 110;
+      bridgesNear(this.map?.wild?.decks, this.focus.x, this.focus.z);
+      const { room } = this, l = room ? Math.hypot(this.land.lookFrom.x, this.land.lookFrom.z) : 1, to = this.look ?? (room ? { x: me.shown.x - this.land.lookFrom.x / l * room.up, z: me.shown.z - this.land.lookFrom.z / l * room.up } : me.shown);
+      const away = this.look !== null || (this.easing !== null && !room), slow = away ? this.look?.pace ?? 260 : 110;
       const far = Math.hypot(to.x - this.focus.x, to.z - this.focus.z) > (away ? 45 : 8);
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
@@ -338,13 +356,13 @@ export class View {
       this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
     }
-    const { tall } = this, { look } = this;
-    if (look || this.easing !== null) {
-      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : tall;
+    const { tall } = this, { look } = this, least = Math.max(tall, this.room?.tall ?? 0);
+    if (look || this.easing !== null || least > tall) {
+      const goal = look ? Math.max(look.deep * this.land.lookFrom.y + 0.6, look.wide * this.height / this.width) : least;
       this.easing = goal + ((this.easing ?? tall) - goal) * Math.exp(-elapsedMs / (look?.pace ?? 260));
       if (Math.abs(this.easing - goal) < 0.005) this.easing = goal; // Less than a point of the screen. While it changes at all, the backdrop has to be drawn whole each time.
       this.tall = this.easing;
-      if (!look && Math.abs(this.easing - tall) < 0.02) this.easing = null;
+      if (!look && least === tall && Math.abs(this.easing - tall) < 0.02) this.easing = null;
     }
     if (tour) { this.focus.set(tour.x, 0, tour.z); this.tall = tour.tall; }
     const usual = this.focus.clone();
@@ -384,9 +402,9 @@ export class View {
     });
     if (me) others.sort((a, b) => Math.hypot(a.x - me.shown.x, a.z - me.shown.z) - Math.hypot(b.x - me.shown.x, b.z - me.shown.z));
     this.light(tour ? [] : [...(me ? [me.shown] : []), ...others], elapsedMs);
-    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? revivedOn(this.map) : null; }
+    if (this.forest) { this.forest.halfway = this.backdrop.halfway; this.forest.beyond = this.backdrop.spare; this.forest.ahead = game && this.map && fightOf(game).down.has(game.you) ? fightOf(game).wakes ?? revivedOn(this.map) : null; }
     const stands = tour || !game || !me || this.look?.opens ? 0 : bigRootHigh(game.land.map, me.shown.x, me.shown.z) && footingAt(game.land.map, me.shown.x, me.shown.z);
-    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
+    this.land.frame({ high: stands, focus: middle, wide: (this.tall * this.width) / this.height, tall: this.tall, me: tour ? null : this.look?.opens ? this.look : mine ?? null, wim: tour || !game ? null : this.wimIn(game), fighting: !!game && fightOf(game).inCombat, foe: game && mine && !tour ? this.foeNear(game, mine) : null, people: others, beds, walkers: [...others.map(({ x, z }) => ({ x, z, r: PLAYER_RADIUS, person: true })), ...this.walkers], seconds: now / 1000, elapsed: elapsedMs / 1000 });
     lap('land');
     putInPlace(this.scene);
     this.outline.begin(elapsedMs);

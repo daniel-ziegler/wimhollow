@@ -60,7 +60,7 @@ function live(_game: Game): Scene {
   const near = new THREE.MeshBasicMaterial({ colorWrite: false }), paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthFunc: THREE.LessEqualDepth });
   const none = new THREE.BufferGeometry(), first = new THREE.Mesh(none, near), ghost = new THREE.Mesh(none, paint), veiled = inkGhost(COLORS.golds[2], {}), behind = new THREE.Mesh(none, veiled);
   const mark = new THREE.MeshBasicMaterial({ transparent: true, ...ON_GROUND }), ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2), mark);
-  const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
+  const plan = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: true, ...ON_GROUND }), later = new THREE.Mesh(laterGround(), plan); later.renderOrder = 1.9; later.visible = false; group.add(later);
   behind.renderOrder = 2; first.renderOrder = 3; ghost.renderOrder = 3.1; ring.renderOrder = 1.9;
   group.add(ring, behind, first, ghost); group.visible = false;
   const refused = new THREE.Color(COLORS.refused), white = new THREE.Color(0xffffff), gold = new THREE.Color(COLORS.golds[2]), light = new THREE.Color(COLORS.golds[3]);

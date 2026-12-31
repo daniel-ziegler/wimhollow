@@ -6,6 +6,7 @@ import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
 import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
+import { campAt } from '../camps-land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
@@ -13,7 +14,7 @@ import { FARM_ONLY, hasPlenty } from '../plenty';
 import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
-import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
+import { ON_WIDE_MOUNTAIN, peakAt, placeOf, shareSlowly, type Place } from './area-mix';
 import { findPage } from './cooking';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
@@ -104,13 +105,13 @@ function* lay(adventure: Adventure): Generator<void, void> {
   for (const [place, there] of spots) {
     yield;
     const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && !hidden(land, s.x, s.z) && free(s) && !behind(s) && all.every(t => Math.abs(t.x - s.x) > 2 || Math.abs(t.z - s.z) > 2);
-    take(place, share(land, there, { [place]: HOLDS[place]!.many }, 973, clear, 60));
+    take(place, yield* shareSlowly(land, there, { [place]: HOLDS[place]!.many }, 973, clear, 60));
   }
   yield;
   // Not in the way of the canoe, nor of the trader.
   const all = others(), clear = (s: Spot) => land.isFree(s.x, s.z, 1) && all.every(t => far(t, s) > 2);
   apart('beach', sand, s => clear(s) && !hidden(land, s.x, s.z) && all.every(t => (t.kind !== 'canoe' && t.kind !== 'trader') || far(t, s) > 6) && (wild!.river?.ride?.landing ?? []).every(([x, z]) => far(s, { x, z }) > 6) && !inCanoesWay(wild!.river, s.x, s.z, 3));
-  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, clear); }
+  for (const [where, there] of onPeaks(land)) { yield; apart(where, there, s => clear(s) && !campAt(land.map, s.x, s.z)); }
   for (const old of [...adventure.thingsOf('hideaway')]) adventure.remove(old);
   for (const { x, z, look } of chosen) { adventure.clearGround(x, z); adventure.add('hideaway', x, z, { look }); }
   adventure.remember(NOTE, roundOn(land));
@@ -140,7 +141,7 @@ export const finds: Feature = {
     if (!adventure.land.map.places || !adventure.land.map.wild?.area || adventure.recall(NOTE) === roundOn(adventure.land) || (isIntro(adventure) && !adventure.recall(EARLY))) return;
     const work = laying.get(adventure) ?? lay(adventure);
     laying.set(adventure, work);
-    if (work.next().done) laying.delete(adventure);
+    if (adventure.goOn(work).done) laying.delete(adventure);
   },
   use: {
     hideaway(adventure, player, thing) {

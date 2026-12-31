@@ -7,6 +7,8 @@ import { clamp, mix, out3, smooth } from '../../rules/numbers';
 import { AXE } from './items';
 
 const CALM: Stance = [0, 0, 0, 0, 0, 0, 0, 0], UP: Stance = [-0.7, -0.08, 0.6, -0.5, 0, 0, 1, 0.35], DOWN: Stance = [0.55, 0.16, 1.9, 0.9, 0, 0, 0.7, 0.6];
+/** Knocked back by a trunk that didn't give. */
+const KNOCKED: Stance = [-0.85, -0.42, -1.2, -0.8, 0, 0, 1, 0.3];
 /** Angles go from ahead around the side to behind, in radians. HIGH is how far the circle lies over to the side when the axe is up. */
 const RAISED = 2.05, HIGH = 0.25;
 /** How far the circle of a swing lies over when it comes from above or from below. */
@@ -49,6 +51,11 @@ export function ready(up: number, turn: number, now: number, from: Aim | null, l
   return poseOf(each(CALM, UP, t), between(SHOULDERED, arc(angle, 1.05, 0, HIGH), t), turn);
 }
 export function swinging(t: number, aim: Aim, turn: number): Pose { const fast = t * (0.35 + 0.65 * t); return poseOf(each(UP, DOWN, smooth(t)), arc(RAISED * (1 - fast), mix(1.05, aim.far, t), mix(0, aim.high, t), aim.tip, 1 - t), turn); }
+/** Off a trunk that is too hard: thrown back and trembling, the body with it, and then lowered. t: from 0 to 1. */
+export function flung(aim: Aim, t: number, turn: number): Pose {
+  const back = out3(clamp(t / 0.34)), lowers = smooth(clamp((t - 0.45) / 0.55)), rings = Math.sin(t * 95) * 0.11 * Math.exp(-t * 6);
+  return poseOf(each(each(DOWN, KNOCKED, back), CALM, lowers), between(arc((RAISED + 0.15) * back + rings, mix(aim.far, 1.05, back), mix(aim.high, 0, back), aim.tip, back), SHOULDERED, lowers), turn);
+}
 export const biting = (aim: Aim, t: number): Pose => poseOf(each(DOWN, [0.62, 0.2, 2.1, 0.9, 0, 0, 0.7, 0.6], out3(t)), arc(-0.03 * out3(t), aim.far, aim.high, aim.tip), aim.turn);
 
 // Swings in a row at a stump, one flowing into the next. They all pass through the same place at the top, so nothing jumps between two of them.

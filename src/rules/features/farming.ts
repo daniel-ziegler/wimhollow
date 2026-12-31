@@ -332,6 +332,11 @@ export const farming: Feature = {
       sharps.set(player, sharp);
       adventure.news('farming', { who: player.id, sharp } satisfies SharpNews);
     }
+    // Whoever comes with a full pail while the rain has watered everything has nothing left to pour on, and their goal would wait for a dry day.
+    for (const player of adventure.players.values()) if (waterOf(adventure, player) > 0 && !hasWatered(adventure, player)) {
+      const growing = [...adventure.thingsOf('planter')].filter(p => cropOf(p) && !isRipe(p));
+      if (growing.length && !isThirsty(growing, adventure.now)) adventure.remember(wateredNote(adventure, player), true);
+    }
     // First the rain chains, because their water may have come while something still grew.
     stepChains(adventure);
     for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);

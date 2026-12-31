@@ -2,6 +2,9 @@
 import type { LevelNews, LevelUpNews } from '../../../rules/features/levels';
 import type { Thing } from '../../../rules/things';
 import { fightOf } from '../../fight';
+import { nextCost, threadsGive, threadsUsed } from '../../threads';
+import { spelled } from '../spelled';
+import { THREAD, threadLevel } from '../../../rules/golden-thread';
 import { hasUsed, hearLevels, shrineFor, standingOf } from '../../levels';
 import { canSew } from '../../sewing';
 import { LevelUp } from '../level-up';
@@ -45,7 +48,7 @@ export const levels: StartScreen = app => {
   const later = () => (canSew(game) ? '' : ' It waits until you have a needle.');
   MORE_TIPS.set('level', () => {
     const { level, have, needs, ready, top } = standingOf(game), kind = top ? 'Highest level' : ready > 1 ? `${ready} levels ready` : `${have} of ${needs} XP`;
-    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? effectLines([{ does: { k: 'use', use: 'shrines' } }]) : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}${game.gear ? `<p class="kind"><span>Cooking level ${levelAt('cooking', learned.cooking)}</span></p>` : ''}</div>`;
+    return `<div class="tip-text"><h2>Level ${level}</h2><p class="kind"><span>${kind}</span></p>${top ? `${effectLines([{ does: { k: 'use', use: 'shrines' } }])}${THREAD.on && (threadsUsed() || [...game.recipes].some(threadLevel)) ? `<p class="fx"><i class="dot"></i><span>Golden Thread level ${threadsUsed()}: ${threadsGive()} health, damage and healing. Level ${threadsUsed() + 1} takes ${spelled(nextCost())} golden silk</span></p>` : ''}` : effectLines([{ does: { k: 'use', use: 'levels' } }, { does: { k: 'use', use: 'pocket', many: 1 } }])}${game.gear ? `<p class="kind"><span>Cooking level ${levelAt('cooking', learned.cooking)}</span></p>` : ''}</div>`;
   });
   const levelUp = () => { if (near) app.ask('levels', { shrine: near.id }); };
   button.addEventListener('click', () => { button.blur(); levelUp(); });
@@ -89,7 +92,7 @@ export const levels: StartScreen = app => {
     },
     frame(now) {
       face(!hides);
-      newer.frame(now, document.querySelector('#bag:not([hidden]), #bench:not([hidden])') !== null);
+      newer.frame(now, ['bag', 'bench'].some(id => document.getElementById(id)?.hidden === false));
       if (hides) { say(words, ''); near = null; app.pin(card, null); return; }
       // Below your face: what you just got, or where to go once it is full.
       say(words, now - gotAt < GOT ? `+${sum} XP` : standingOf(game).ready > 0 ? hint() : '');

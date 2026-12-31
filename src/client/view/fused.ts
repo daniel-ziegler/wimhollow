@@ -2,7 +2,8 @@
 // call to the graphics chip of its own: about 50 for one Totterstack. Fused, there is one call for all colors, one for all lines and one for all shadows.
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are. Those that never move by themselves leave it.
 import * as THREE from 'three';
-import { MOST_PARTS, paintForParts, shadow } from './ink';
+import { finished } from './ahead';
+import { fill, MOST_PARTS, paintForParts, shadow } from './ink';
 import { simpler } from './simpler';
 
 const simple = new WeakMap<THREE.BufferGeometry, Map<string, THREE.BufferGeometry>>();
@@ -183,6 +184,8 @@ export class Fused extends THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial
   constructor(private readonly places: Places, private readonly leads: boolean, private readonly whole: Whole, paint: THREE.ShaderMaterial, readonly boundingSphere: THREE.Sphere, private readonly only?: readonly boolean[]) {
     super(shapeOf(whole, places.nodes.map((_, i) => only?.[i] ?? true)), paint);
   }
+  /** The same parts once more, in another paint. */
+  again(paint: THREE.ShaderMaterial) { return new Fused(this.places, false, this.whole, paint, this.boundingSphere, this.only); }
   /** Three.js calls this once for each picture. This is the last thing in its figure, so every part is in its place by now. */
   override updateMatrixWorld(force?: boolean) {
     super.updateMatrixWorld(force);
@@ -214,7 +217,9 @@ export function cover(figure: THREE.Object3D, paint: THREE.ShaderMaterial, which
 }
 
 /** Fuses all parts of a finished figure that share a paint. Call it once, after everything is added. Parts whose shape changes while people play have to be in `except`. */
-export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []) {
+export const fuse = (figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []) => finished(fuseSlowly(figure, except));
+/** The same in small parts: it goes on after each shape that it had to make coarser. */
+export function* fuseSlowly(figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []): Generator<void> {
   figure.updateMatrixWorld(true);
   const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>(), toFigure = figure.matrixWorld.clone().invert(), known = new Map<string, Places>();
   figure.traverse(o => { if (!canFuse(o) || except.includes(o.geometry)) return; const key = `${o.material.id} ${o.renderOrder} ${o.frustumCulled}`; const list = kinds.get(key); if (list) list.push(o); else kinds.set(key, [o]); });
@@ -226,7 +231,11 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     // Parts reach further while the figure moves, jumps or swings.
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
-    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes = parts.map(p => (steps ? recolored.get(p.geometry)?.from ?? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis())));
+    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes: THREE.BufferGeometry[] = [];
+    for (const [k, p] of parts.entries()) {
+      if (steps) { const from = recolored.get(p.geometry)?.from ?? p.geometry; coarse(from, steps[k]!); shapes.push(from); } else shapes.push(simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()));
+      yield;
+    }
     const nodes = parts.map(p => (resting.has(p) ? p.parent! : p)), key = nodes.map(n => n.id).join(' '), had = known.get(key), places = had ?? new Places(figure, nodes);
     known.set(key, places);
     const whole = wholeOf(shapes, steps), fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);
@@ -236,4 +245,38 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     if (first.material instanceof THREE.MeshBasicMaterial) { const own = { flash: first.material, places, whole, around, culled: first.frustumCulled }, list = skins.get(figure); if (list) list.push(own); else skins.set(figure, [own]); }
     for (const part of parts) if (resting.has(part)) part.removeFromParent(); else part.layers.disableAll();
   }
+}
+
+/** Makes a fused figure see-through as one whole, over everything it hides, people and marks on the ground too. line: the paint of its ink line. much: 1 for solid. */
+export function veil(figure: THREE.Object3D, line: THREE.Material, much: number) {
+  const paints = [fill, line].map(paintForParts);
+  for (const part of figure.children.filter((o): o is Fused => o instanceof Fused && paints.includes(o.material))) {
+    // First only how near it is, so that none of its parts shows through another.
+    const like = (own: Partial<THREE.ShaderMaterial>) => { const paint = part.material.clone(); paint.uniforms = part.material.uniforms; paint.transparent = true; return Object.assign(paint, own); };
+    const near = part.again(like({ colorWrite: false }));
+    near.renderOrder = 3.4; near.frustumCulled = part.frustumCulled; figure.add(near);
+    part.material = like({ blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor, blendAlpha: much, depthWrite: false }); part.renderOrder = 3.5;
+  }
+}
+/** How much of it stays in the middle of the opening, and how far from you that begins to end and ends, in tiles. */
+const LOOK_IN = { stays: 0.2, clear: 1.1, solid: 2.7 } as const;
+/** The same for a figure that is solid and only opens softly around whoever stands behind it, such as a huge boss that hides you. Gives back what opens it, from 0 to 1, around a point `at`, seen along `from`, the way to the camera. Its parts that are drawn by themselves are part of it. */
+export function fading(figure: THREE.Object3D, line: THREE.Material): (open: number, at: THREE.Vector3, from: THREE.Vector3) => void {
+  const uIn = { value: new THREE.Vector4() }, uAway = { value: new THREE.Vector3(0, 1, 0) };
+  const paints: (THREE.Material | null)[] = [fill, line], fused = paints.map(p => paintForParts(p as THREE.Material)), parts: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
+  figure.traverse(o => { if (o instanceof THREE.Mesh && (o instanceof Fused ? fused.includes(o.material) : !resting.has(o) && o.layers.mask !== 0 && paints.includes(o.material as THREE.Material))) parts.push(o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>); });
+  const all = parts.map(part => {
+    const own = part.material as THREE.ShaderMaterial, like = (more: Partial<THREE.ShaderMaterial>) => { const paint = own.clone(); paint.uniforms = own.uniforms; paint.transparent = true; return Object.assign(paint, more); };
+    const only = like({ colorWrite: false }), near = part instanceof Fused ? part.again(only) : new THREE.Mesh(part.geometry, only), faint = like({ blending: THREE.NormalBlending, depthWrite: false });
+    faint.uniforms = { ...own.uniforms, uIn, uAway };
+    faint.fragmentShader = `uniform vec4 uIn; uniform vec3 uAway;\n${own.fragmentShader.replace('void main()', 'void inked()')}
+void main() { inked(); vec3 d = vAt - uIn.xyz; o.a = 1. - uIn.w*${(1 - LOOK_IN.stays).toFixed(2)}*(1. - smoothstep(${LOOK_IN.clear.toFixed(2)}, ${LOOK_IN.solid.toFixed(2)}, length(d - uAway*dot(d, uAway)))); }`;
+    near.renderOrder = 3.4; near.frustumCulled = part.frustumCulled; near.visible = false; if (near instanceof Fused) near.on = false;
+    (part instanceof Fused ? figure : part.parent!).add(near);
+    return { part, own, near, faint, order: part.renderOrder };
+  });
+  return (open, at, from) => {
+    const clear = open > 0.005; uIn.value.set(at.x, at.y, at.z, open); uAway.value.copy(from);
+    for (const { part, own, near, faint, order } of all) { if (near instanceof Fused) near.on = clear; else near.visible = clear; part.material = clear ? faint : own; part.renderOrder = clear ? 3.5 : order; }
+  };
 }

@@ -11,7 +11,7 @@ import { CHUNK, oakFoot } from './forest';
 import { marketOf, mendedMarket, type MarketGround } from './market';
 import { westBy } from './moved';
 import { mountainOf, type Mountains } from './mountain';
-import { deckAt } from './decks';
+import { deckAt, NEAR_DECK, type Deck } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
@@ -62,6 +62,8 @@ export class Land {
   private readonly thingsByKind = new Map<string, Set<Thing>>();
   private readonly sceneryByTile = new Map<number, Scenery[]>();
   private readonly solidsByTile = new Map<number, (Solid & { rail?: Rail })[]>();
+  /** The bridges that a tile is under or beside. */
+  private readonly bridgesByTile = new Map<number, readonly Deck[]>();
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
@@ -104,6 +106,10 @@ export class Land {
     for (const solid of [...bridgeSides(map, withoutBanks(map, solidsOf(map))), ...ruinSolidsOf(map), ...rockBesideStairs(map)]) {
       const key = this.key(Math.floor(solid.x), Math.floor(solid.z)), there = this.solidsByTile.get(key);
       if (there) there.push(solid); else this.solidsByTile.set(key, [solid]);
+    }
+    for (const deck of map.wild?.decks ?? []) if (deck.long > 0) {
+      const reach = Math.ceil(deck.long + NEAR_DECK.past + 1), cx = Math.floor(deck.x), cz = Math.floor(deck.z);
+      for (let tz = cz - reach; tz <= cz + reach; tz++) for (let tx = cx - reach; tx <= cx + reach; tx++) { const key = this.key(tx, tz); this.bridgesByTile.set(key, [...(this.bridgesByTile.get(key) ?? []), deck]); }
     }
     for (const object of objects) this.add(object);
     for (const id of changes?.felled ?? []) this.felled.add(id);
@@ -177,15 +183,17 @@ export class Land {
   ofKind(kind: Thing['kind']): Iterable<Thing> { return this.thingsByKind.get(kind) ?? []; }
 
   /** The closest thing that fits, less than `reach` away as `farToUse` measures it. It looks only at the tiles around, so it can be asked in every picture. */
-  nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean): Thing | null {
+  nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean, /** How much farther away something counts, in tiles. */ more: (thing: Thing) => number = () => 0): Thing | null {
     const { story = 0 } = from as Body;
-    if (story !== this.level) return this.on(story).nearestThing(from, reach, fits);
-    let best: Thing | null = null;
+    if (story !== this.level) return this.on(story).nearestThing(from, reach, fits, more);
+    let best: Thing | null = null, least = Infinity;
     // A thing can reach out of the tile that it is found by, as a canoe does.
     const wide = Math.ceil(reach) + 2, cx = Math.floor(from.x), cz = Math.floor(from.z);
     for (let tz = cz - wide; tz <= cz + wide; tz++) for (let tx = cx - wide; tx <= cx + wide; tx++) for (const thing of this.thingsOn(tx, tz)) {
       const far = farToUse(thing, from);
-      if (far < reach && fits(thing)) { best = thing; reach = far; }
+      if (far >= reach || far >= least) continue;
+      const counts = far + more(thing);
+      if (counts < least && fits(thing)) { best = thing; least = counts; }
     }
     return best;
   }
@@ -229,7 +237,7 @@ export class Land {
   clear(tx: number, tz: number): Cleared[] {
     const changed = new Set<Cleared>(), { size } = this.map;
     for (let z = Math.max(0, tz - 1); z <= Math.min(size - 1, tz + 1); z++) for (let x = Math.max(0, tx - 1); x <= Math.min(size - 1, tx + 1); x++) {
-      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass') continue;
+      if (this.isCleared(x, z) || this.map.tiles[z * size + x] !== 'grass' || this.map.wild?.ferns?.(x + 0.5, z + 0.5)) continue; // ferns are there to be tried, see meadow.ts
       const chunk = chunkAt(x, z), bit = bitAt(x, z), bits = this.cleared.get(chunk) ?? [chunk, 0, 0];
       const half = bit < 32 ? 1 : 2;
       bits[half] = (bits[half] | (1 << (bit % 32))) >>> 0;
@@ -237,6 +245,13 @@ export class Land {
       changed.add(bits);
     }
     return [...changed];
+  }
+
+  /** The sides of bridges that reach over a tile. */
+  railsOn(tx: number, tz: number): readonly Rail[] {
+    const found: Rail[] = [];
+    for (const { rail } of this.known(tx, tz) ? this.solidsByTile.get(this.key(tx, tz)) ?? [] : []) if (rail && !found.includes(rail)) found.push(rail);
+    return found;
   }
 
   /** Solid round things near a point. A wall and the side of a bridge count as a small circle at their nearest point. */
@@ -268,20 +283,42 @@ export class Land {
     return undefined;
   }
 
+  /**
+   * What a bridge makes of a spot: its floor, which carries people all the way across, the step off its end, or the deep water right beside it.
+   * Tiles can't say so: under the middle of most bridges they are water, and the dry ones reach out past the sides. Whoever stood on those stood in the river.
+   */
+  byBridge(x: number, z: number): 'floor' | 'end' | 'river' | null {
+    const near = this.level ? undefined : this.bridgesByTile.get(this.key(Math.floor(x), Math.floor(z)));
+    if (!near) return null;
+    let found: 'end' | 'river' | null = null;
+    for (const d of near) {
+      const dx = x - d.x, dz = z - d.z, along = Math.abs(dx * d.cos - dz * d.sin), across = Math.abs(dx * d.sin + dz * d.cos);
+      if (across < d.wide && along < d.long) return 'floor';
+      if (along >= d.long + NEAR_DECK.past) continue;
+      if (across < d.wide) found = 'end'; else if (across < d.wide + NEAR_DECK.aside) found ??= 'river';
+    }
+    return found === 'river' && this.wading(x, z) < 1 ? null : found;
+  }
+
   dry(x: number, z: number) {
     if (this.level) return this.floored(x, z);
+    const bridge = this.byBridge(x, z);
+    if (bridge === 'floor') return true;
+    if (bridge === 'river') return false;
     const r = PLAYER_RADIUS * 0.7;
-    for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
-      const tile = tileAt(this.map, x + dx, z + dz);
-      if (tile === undefined || tile === 'water') return false;
-    }
-    return true;
+    return this.tileDry(x + r, z + r) && this.tileDry(x + r, z - r) && this.tileDry(x - r, z + r) && this.tileDry(x - r, z - r);
   }
+
+  /** Right past the end of a bridge, where people step off it. The ground there is dry, also where it was laid over the water's edge. */
+  private isOffBridge(x: number, z: number) {
+    return this.bridgesByTile.get(this.key(Math.floor(x), Math.floor(z)))?.some(d => { const dx = x - d.x, dz = z - d.z; return Math.abs(dx * d.sin + dz * d.cos) < d.wide && Math.abs(dx * d.cos - dz * d.sin) < d.long + NEAR_DECK.past; }) === true && this.tileDry(x, z);
+  }
+  private tileDry(x: number, z: number) { const tile = tileAt(this.map, x, z); return tile !== undefined && tile !== 'water'; }
 
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return !this.level && wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
+    return !this.level && wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 && !this.isOffBridge(x, z) ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */
@@ -331,11 +368,11 @@ export class Land {
   }
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
-  stopsShot(x: number, z: number, radius: number): boolean {
+  stopsShot(x: number, z: number, radius: number, /** It goes through trees and rocks, and only walls, shut doors and cliffs stop it. */ through = false): boolean {
     if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : !this.level && (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
-      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      if (!through) for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
       for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && touches(s, s.radius)) return true;
       for (const thing of this.thingsOn(tx, tz)) {
         const wide = solidRadius(thing);
@@ -435,6 +472,9 @@ export class Land {
   /** Who is in a net, by the body that walks, and how much of their speed that leaves them, also in a dash. features/nets.ts keeps this up to date, on both sides. */
   readonly nets = new Map<object, number>();
 
+  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
+  readonly numb = new Map<object, number>();
+
   /** Whom honey doesn't slow down, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly sure = new Set<object>();
 
@@ -444,22 +484,23 @@ export class Land {
   /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
   readonly runs = new Map<object, number>();
 
+  /** How many times as fast people are who hear the Running Song, by the body that walks (features/harp.ts), but not in a dash. */
+  readonly hastes = new Map<object, number>();
+
+  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
+  readonly clung = new Map<object, number>();
+
   /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
   caves: readonly CaveWalls[] = [];
   /** The same for one person, by the body that walks, because on the first trail everyone solves the puzzles by themselves. features/cave.ts keeps both up to date, and client/ui/features/cave.ts in the browser. */
   readonly cavesOf = new Map<object, readonly CaveWalls[]>();
-
-  /** Whom a Blarebell zapped, by the body that walks, and how much of their speed that leaves them. They dash as ever. features/crags.ts keeps this up to date, on both sides. */
-  readonly numb = new Map<object, number>();
-
-  /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
-  readonly clung = new Map<object, number>();
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
     if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
+    quick *= this.hastes.get(body) ?? 1;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);

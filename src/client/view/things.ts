@@ -26,6 +26,8 @@ import { beside, CAIRNS } from '../../rules/features/cairns';
 import { SHINES } from '../../rules/homes';
 import { shrineLight } from './features/levels';
 
+/** The glowing stones of a camp, less with each blow. */
+const STONES = { stonered: LAMPLIGHT.rose, stonegold: LAMPLIGHT.gold, stoneteal: LAMPLIGHT.mint } as const;
 /** What shines around a thing when it is dark, if anything does. */
 function lampOf(thing: Thing): Lamp[] {
   const { kind, x, z, state } = thing;
@@ -42,7 +44,7 @@ function lampOf(thing: Thing): Lamp[] {
   // Dark for whoever has used it.
   if (kind === 'shrine') return [{ x, y: 0.9 + heightAt(x, z), z, wide: 3, color: shrineLight(thing.id) }];
   if (kind === 'waystone') return [{ x, y: 1.1 + heightAt(x, z), z, wide: 3, color: state.powered ? LAMPLIGHT.blue : LAMPLIGHT.gold }];
-  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : [];
+  if (kind === 'landmark') return state.look === 'fire' ? lamp(0.7, 4.6, 'gold') : state.look === 'cookpot' || state.look === 'restfire' ? lamp(0.7, 3.8, 'gold') : state.look === 'bellflower' ? lamp(1.1, 1.8, 'pale') : Object.hasOwn(STONES, String(state.look)) ? [{ x, y: 0.9, z, wide: 3.4 - 0.4 * Number(state.worn ?? 0), color: STONES[state.look as keyof typeof STONES] }] : [];
   if (kind === 'test_lamp') return state.lit ? lamp(0.6, 3.4, 'gold') : [];
   // What shines by itself lights the ground around it once it is ripe.
   const crop = wildCrop(thing) ?? (isRipe(thing) ? cropOf(thing) : null), color = crop && ({ gem: 'pink', moonmorel: 'pale', cloudberry: 'gold', elderberry: 'violet', glowcap: 'mint' } as Partial<Record<CropId, keyof typeof LAMPLIGHT>>)[crop];
@@ -56,6 +58,8 @@ interface Places { places: THREE.Matrix4[]; ids: number[] }
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** What can't be seen from here yet, in tiles, gets its shape later: one at a time, this many milliseconds apart. The 32 looks of the hiding places come into the world together, and all at once they stopped the picture for more than half a second. */
 const FAR = 32, APART = 120;
+/** What stands nearer than this can be in the picture, or is in a moment. */
+const CLOSE = 22;
 const spot = (x: number, z: number) => `${x},${z}`;
 /** Whether two lists put the same things in the same places. */
 const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!));
@@ -128,7 +132,7 @@ export class ThingsView {
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!this.looks.has(key) && !this.makes(list, hurried ? null : me)) { this.waits.add(key); continue; }
+      if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? this.makes(list, hurried ? null : me))) { this.waits.add(key); continue; }
       const late = this.waits.delete(key);
       if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key)) continue;
       this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)) } : list);
@@ -147,6 +151,11 @@ export class ThingsView {
     for (const t of over) if (isIn(room, t)) add(Math.floor(t.x), Math.floor(t.z));
     for (let at = todo.pop(); at; at = todo.pop()) around(...at);
     return found;
+  }
+  /** Whether a worker has made the shape for these. Null if it makes none of this kind. */
+  private beside(key: string, { places }: Places, me: Spot | null, hurried: boolean): boolean | null {
+    const cut = key.indexOf('/'), { later } = THING_SHAPES[key.slice(0, cut) as ThingKind];
+    return later?.(key.slice(cut + 1), !!me && places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < CLOSE), hurried) ?? null;
   }
   /** Whether to make a shape for these now. me: null for all of them. */
   private makes({ places }: Places, me: Spot | null): boolean {

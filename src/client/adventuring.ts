@@ -1,14 +1,15 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
-import { APART } from './address';
+import { APART, WORLD } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import { cropOf } from '../rules/crops';
 import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
-import { itemInfo, type ItemId } from '../rules/items';
+import { isItemId, itemInfo, type ItemId } from '../rules/items';
+import { roomLeft } from './room-left';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { farToUse, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
@@ -18,7 +19,9 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
+import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
+import { pullsOf } from './pulls';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
 import { hint, rest } from './ui/hints';
@@ -34,13 +37,18 @@ import { hands } from './hands';
 
 /** In tiles: how far the button floats over the top of a thing, and how close an angry or a peaceful enemy makes a click a blow. */
 const OVER = 0.25, FIGHTING = 5, IN_REACH = 1.8;
+/** Something right behind you counts as this much farther away for E than the same thing ahead, in tiles. */
+const ASIDE = 1.8;
 /** In tiles: with an angry enemy this close, a click on something to gather is a blow too, and never walks there. In milliseconds: also for a moment after the last one fell, because people go on clicking. */
 const IN_A_FIGHT = 8, CALMS = 700;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
 
-interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
+/** Something on the ground that no longer fits. E is for whatever else is near first, or piles that fell from a full inventory would keep people from opening the chest behind them. */
+const noRoomFor = ({ kind, state: { item } }: Thing) => (kind === 'loot' || kind === 'pickup') && isItemId(item) && !roomLeft.has(item);
+
+interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; unsay(text: string): void; say(text: string): void; dropTool(): void }
 
 export class Adventuring implements App {
   private readonly screens: [FeatureName, Screen][] = [];
@@ -48,8 +56,8 @@ export class Adventuring implements App {
   /** Over whatever E would use. */
   private readonly button = overButton(() => this.use(), () => {
     if (this.offer?.hold) { this.offer.hold(); return true; }
-    // Planting begins with the press, because it goes on while people hold it.
-    if (this.offer || this.target?.kind !== 'planter' || cropOf(this.target) !== null) return false;
+    // Planting and pulling begin with the press, because they go on while people hold it.
+    if (this.offer || !this.target || !(this.target.kind === 'planter' && cropOf(this.target) === null || pullsOf(this.game).takes(this.target))) return false;
     this.use(); return true;
   });
   private target: Thing | null = null;
@@ -68,10 +76,10 @@ export class Adventuring implements App {
   private fought = -Infinity;
 
   constructor(readonly game: Game, private readonly view: View, private readonly links: Links) {
-    this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
+    this.errand = new Errand(game, thing => this.useThing(thing), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
-      if (APART && ELSEWHERE.has(name)) continue;
+      if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
@@ -103,16 +111,25 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
-  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
+  foretell(feature: FeatureName, news: unknown) {
+    others.you = this.game.you;
+    for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) { actor(ownerOf(feature, news)); part.news?.(news); }
+    actor(null);
+  }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
-  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
+  unsay(text: string) { this.links.unsay(text); }
+  useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.untell(); this.links.send({ t: 'useItem', item, x, z }); }
+  /** What was said about where to put the thing in hand, and takes that away once it is put there or put back. */
+  private told = '';
+  private untell() { if (this.told) this.unsay(this.told); this.told = ''; }
   get pointer() { return this.links.pointer(); }
   get foe() { const on = this.links.pointing()?.target; return on?.side === 'foe' ? on : null; }
   get pointedAt() { return this.links.pointedAt(); }
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }
+  room(at: { tall: number; up: number } | null) { this.view.room = at; }
   get looking() { return this.view.look; }
   get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: Pin | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
@@ -123,8 +140,8 @@ export class Adventuring implements App {
   dropTool() { this.links.dropTool(); }
   aim(item: ItemId | null) {
     if (item && !itemInfo(item).use) return;
-    this.aimed = item;
-    if (item) { this.links.dropTool(); this.say(`${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`); }
+    this.aimed = item; this.untell();
+    if (item) { this.links.dropTool(); this.told = `${hands.touch ? 'Tap' : 'Click'} where to ${itemInfo(item).use!.toLowerCase()} it`; this.say(this.told); }
     this.changed();
   }
 
@@ -141,7 +158,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         this.foretell(message.feature, message.news);
-        if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
+        if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;
     }
@@ -154,12 +171,12 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor, this.aside) ?? this.nearest(this.game.position, USE_REACH, undefined, this.aside) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
-    let far = this.target ? farToUse(this.target, { x, z }) : Infinity;
-    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(); if (offer && offer.far < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = offer.far; } }
+    let far = this.target ? farToUse(this.target, { x, z }) + this.aside(this.target) : Infinity;
+    if (online) for (const [, screen] of this.screens) { const offer = screen.offer?.(), counts = offer?.far ? offer.far + this.aside(offer.at) : 0; if (offer && counts < far && (!offer.far || offer.through || this.game.land.reaches(this.game.position, offer.at))) { this.offer = offer; far = counts; } }
     if (this.offer) this.target = null;
     if (this.inFight(now)) this.fought = now;
     if (!online || this.still) this.errand.stop();
@@ -170,7 +187,9 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
+    others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
+    for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
+    actor(null);
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;
@@ -187,7 +206,7 @@ export class Adventuring implements App {
   private mark(elapsed: number) {
     const { offer, target, button, view: { outline } } = this, { x, z } = this.game.position;
     outline.point(this.view.portrait ? null : offer?.figure ? { figure: offer.figure } : offer?.thing !== undefined ? { thing: offer.thing } : target && { thing: target.id });
-    const use = offer ?? (target && useOf(target)), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
+    const use = offer ?? (target && { ...useOf(target), ...(pullsOf(this.game).takes(target) && { word: 'Pull' }) }), at = offer ? offer.at : target && outline.top !== null ? { x: target.x, y: outline.top + OVER, z: target.z } : null;
     if (use) label(button, use);
     const fight = fightOf(this.game);
     button.classList.toggle('fight', (fight.nearest(x, z, FIGHTING, true) ?? fight.nearest(x, z, IN_REACH)) !== null);
@@ -197,10 +216,15 @@ export class Adventuring implements App {
     const hidden = !offer && target && this.scenes.some(([, { hides }]) => hides === target.id);
     this.pin(button, offer?.sign || hidden || !shows ? null : at);
   }
-  /** The closest thing that can be used right now, with no wall between you and it. */
-  private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean): Thing | null {
-    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing));
+  /** The closest thing that can be used right now, with no wall between you and it. more: how much farther away something counts. */
+  private nearest(from: { x: number; z: number }, reach: number, leave?: (thing: Thing) => boolean, more?: (thing: Thing) => number): Thing | null {
+    return this.game.land.nearestThing(from, reach, thing => useWord(thing) !== null && !leave?.(thing) && this.game.land.reaches(this.game.position, thing), more);
   }
+  /** How much farther away something counts for E because you don't look at it, in tiles. With a fire, a workbench and a planter side by side, people got the neighbor of what they faced. */
+  private readonly aside = (at: { x: number; z: number }): number => {
+    const { x, z, facing } = this.game.position, dx = at.x - x, dz = at.z - z, far = Math.hypot(dx, dz);
+    return far < 0.3 ? 0 : ASIDE * (1 - (dx * Math.sin(facing) + dz * Math.cos(facing)) / far) / 2;
+  };
   /** Something to gather that the mouse is on. meant: only if the mouse was moved there. */
   private pointed(meant: boolean): Thing | null {
     const on = this.links.pointing();
@@ -217,12 +241,15 @@ export class Adventuring implements App {
   }
   private fighting(now: number) { return now - this.fought < CALMS; }
 
+  /** Everything that E, a click or a tap uses goes through here. */
+  useThing(thing: Thing) { if (this.screens.every(([, screen]) => screen.uses?.(thing) ?? true)) this.links.send({ t: 'use', id: thing.id }); }
+
   private use() {
     const goal = this.target && gathers(this.target) ? this.target : this.offer || this.target ? null : this.pointed(false);
     if (goal && !this.still) { this.errand.begin(goal); return; }
     const use = this.offer ?? (this.target && useOf(this.target));
     if (use?.optional) rest(use.name);
-    if (this.offer) this.offer.use(); else if (this.target) this.links.send({ t: 'use', id: this.target.id }); else for (const [, screen] of this.screens) screen.spare?.();
+    if (this.offer) this.offer.use(); else if (this.target) this.useThing(this.target); else for (const [, screen] of this.screens) screen.spare?.();
   }
 
   /** The step you asked for, slower while a screen slows you down. */
@@ -247,9 +274,9 @@ export class Adventuring implements App {
     if (this.aimed) return 'tap';
     const under = wand.out ? null : this.links.under(false), goal = this.toGather(under), fighting = this.fighting(performance.now()), near = this.usable(x, z);
     if (goal && !fighting && !this.still) { this.errand.begin(goal); return 'done'; }
-    // A click on an enemy, or in a fight, is a blow. In a fight it also takes what lies there in reach, so neither is lost.
+    // A click on an enemy, or in a fight, is a blow. In a fight it also takes what lies there in reach, so neither is lost. What has to be pulled out waits, because the blow would end that at once.
     const take = goal ?? (under?.side === 'foe' ? null : near);
-    if (take && fighting && !this.still && !wand.out && gathers(take) && useWord(take) && this.reaches(take)) this.links.send({ t: 'use', id: take.id });
+    if (take && fighting && !this.still && !wand.out && gathers(take) && useWord(take) && !pullsOf(this.game).takes(take) && this.reaches(take)) this.useThing(take);
     if (near && under?.side !== 'foe' && !(fighting && gathers(near))) return 'tap';
     return this.screens.some(([, screen]) => screen.press?.(x, z) ?? false) ? 'done' : 'tap';
   }
@@ -266,7 +293,8 @@ export class Adventuring implements App {
       // A finger out of reach walks there. A mouse puts it where the see-through one stands.
       const { position } = this.game, at = this.pointer && placing.ghost?.item === this.aimed ? placing.ghost : ghostAt(this.game, this.aimed, { x, z });
       if (!this.pointer && Math.hypot(x - position.x, z - position.z) > USE_REACH) return false;
-      this.useItem(this.aimed, at);
+      // The sign over it already says why it can't go there.
+      if (!(at === placing.ghost && placing.ghost.why && !placing.ghost.allowed)) this.useItem(this.aimed, at);
       return true;
     }
     const goal = this.pointer || wand.out || this.still || this.fighting(performance.now()) ? null : this.toGather(this.links.under(true));
@@ -274,7 +302,7 @@ export class Adventuring implements App {
     if (this.screens.some(([, screen]) => screen.tap?.(x, z) ?? false)) return true;
     const thing = this.usable(x, z);
     if (!thing) return false;
-    this.links.send({ t: 'use', id: thing.id });
+    this.useThing(thing);
     return true;
   }
 }

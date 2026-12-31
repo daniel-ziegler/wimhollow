@@ -13,14 +13,14 @@ export const flat = (color: number, opacity: number) => new THREE.MeshBasicMater
 /** A strip or a fan that is on the ground now. */
 interface Shown { mark: Extract<Mark, { shape: 'lane' | 'wedge' }>; group: THREE.Group; mesh: StripMesh; look: StripLook; side: 1 | -1; age: number; lands: number; turns: boolean; off: number }
 /** What each strip and wedge of theirs looks like. */
-const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'bolt', trick: 'bolt' };
+const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', charge: 'charge', '': 'bolt', trick: 'bolt' };
 const FADES = 0.22;
 
 export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
   /** Those that are drawn as what lands there (land-marks.ts). */
-  private readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
+  readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
   /** The bolts in the areas of the two big slams. */
   private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();
@@ -28,13 +28,20 @@ export class Marks {
   constructor(private readonly sweep = 0.5, private readonly calm: () => boolean = () => false) { this.group.add(this.volts.group); }
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1) {
-    if (mark.shape === 'ring' || mark.shape === 'spot' && look === 'stomp' || mark.shape === 'lane' && isZaps(look)) {
+    // A ring that is safe in its middle: Brightbeard's shield.
+    if (mark.shape === 'ring' && look === 'hole') {
+      const mesh = landMark('outer', mark.x, mark.z, mark.radius, { from: mark.safe?.[0]?.radius ?? 0, deep: 2.5 });
+      this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
+    }
+    /** All around, but for a circle in the middle, in the plain red of every warning. */
+    const hole = mark.shape === 'ring' && look === 'tide' ? mark.safe?.[0]?.radius ?? 0 : 0;
+    if (mark.shape === 'ring' && !hole || mark.shape === 'spot' && look === 'stomp' || mark.shape === 'lane' && isZaps(look)) {
       const bolts = new GroundLightning(mark.x, mark.z, way => (mark.shape === 'ring' ? reachOf(mark, way, mark.radius, mark.rocks) : mark.shape === 'spot' ? mark.radius : 0), this.calm, mark.shape === 'lane' ? mark : null);
       this.group.add(bolts.group); this.storms.set(id, { bolts, age: 0, lands, off: -1 });
     }
     if (isVolt(look)) { this.volts.add(id, mark, lands, look); return; }
     if (mark.shape === 'ring' || mark.shape === 'spot') {
-      const mesh = mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { deep: look === 'thunder' ? 1.8 : 1, reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
+      const mesh = hole ? landMark('plain', mark.x, mark.z, mark.radius, { hole }) : mark.shape === 'ring' ? landMark('bell', mark.x, mark.z, mark.radius, { deep: look === 'thunder' ? 1.8 : 1, reach: way => reachOf(mark, way, mark.radius, mark.rocks) }) : landMark('rip', mark.x, mark.z, mark.radius);
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
     }
     const strip = mark.shape === 'wedge' && !look ? 'slash' : WAYS[look] ?? 'bolt';

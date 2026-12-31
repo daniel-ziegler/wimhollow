@@ -1,7 +1,7 @@
 // Every tree of the land but the giants can be cut with an axe, in worlds with gear. All of it is timing: strike when the light is on the gold part. The numbers are in rules/chopping.ts.
 // Each blow can shake something rare loose, for whoever made it. Whoever helped gets everything that the tree gives.
 import type { Adventure } from '../adventure';
-import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree } from '../chopping';
+import { AXES, bestAxe, cuts, isCut, isRare, needsFor, RARE_SHARES, RARITIES, treeBy, DONE, findOf, givesOf, gradeOf, HELD, isGiant, isHeld, isPace, oddsOf, reachOf, roll, soonest, STUMP, treesOf, WELL, WOODS, workOf, type AxeId, type Grade, type RareWood, type Rarity, type Tree, type Wood } from '../chopping';
 import { LUCKY } from '../mining';
 import type { ItemId, Items } from '../items';
 import { countsFrom } from '../late';
@@ -18,6 +18,7 @@ import { gainXp, XP } from './levels';
 import { FLEETING, heldBack, lastsFor } from '../fleeting';
 import { nextSpot, rareTreeSpots } from './rare-trees';
 import { shock, WAVES } from './shockwave';
+import { comesDue, hadLuck } from './sure';
 import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
@@ -42,7 +43,7 @@ export type ChoppingNews = BlowNews | ShakenNews | FellNews | WorkNews | FadesNe
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A tree that nobody strikes for this long is whole again. */
-const HELPED = 0.12, HEALS = 90_000;
+const HELPED = 0.12, HEALS = 4 * 60_000;
 /** A Shockwave hits a tree like a quick blow, whose light took this long. */
 const WAVE_LONG = 570;
 /** Some more reach for a message that comes late. */
@@ -95,7 +96,7 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
   // The news comes first, so that screens know of a find before it is in the bag.
   const brings = { by: player.id, work: short(tree.work), find, item, ...(many > 1 && { many }) };
   tell(adventure, how ? { blow: id, axe, grade, ...how, ...brings } : { shaken: id, ...brings });
-  if (item) adventure.give(player, { [item]: many });
+  if (item) { hadLuck(adventure, player, item); adventure.give(player, { [item]: many }); }
   if (tree.work < DONE) return;
   trees.delete(id);
   // Everyone who stands close shares a rare tree, whether they helped or not.
@@ -106,13 +107,17 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
     // What a rare tree always hides stays whole, and only its wood goes by the level.
     const { [main]: logs, ...others } = all, items: Items = underMoon(adventure, who, isRare(wood) ? { ...others, ...haulOf(adventure, who, { [main]: logs! }, 'work', wood) } : haulOf(adventure, who, all, 'work', wood));
     if (own && AXES[own].more) items[main] = (items[main] ?? 0) + AXES[own].more;
+    const due = comesDue(adventure, who, wood); if (due) items[due] = (items[due] ?? 0) + 1;
     return [{ who, well, items }];
   });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well, h.items] as [number, boolean, Items]) });
+  for (const h of helped) for (const heard of FELLED) heard(adventure, h.who, wood);
   const thing = id < 0 ? adventure.things.get(-id) : undefined;
   if (thing && isRare(wood)) { adventure.remove(thing); expect(adventure, wood, thing, now + WOODS[wood].back); } else { down.set(id, now + WOODS[wood].back); adventure.remember(DOWN, [...down]); adventure.fell(id); }
   for (const { who, well, items } of helped) { adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, wood, TREE_TEACHES[wood] + (well ? WELL_TEACHES : 0)); }
 }
+/** Hears whoever gets something from one that is gone, before they have it. */
+export const FELLED: ((adventure: Adventure, player: Player, wood: Wood) => void)[] = [];
 WAVES.push((adventure, player, isIn) => {
   const axe = bestAxe(adventure.bag(player)), { land } = adventure, { trees } = stateOf(adventure); if (!axe) return;
   const rares = [...trees.keys()].flatMap(id => (id < 0 ? treeBy(land, id) ?? [] : []));

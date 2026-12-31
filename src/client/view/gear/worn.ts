@@ -142,6 +142,25 @@ export function cloverBoots(): Shape {
   })) };
 }
 
+/** A flame around 0 that faces +z, `size` wide to each side. */
+const flame = (size: number, color: number, front: number) => piece(slab(outline([[0, 0], [0.8, 0.25], [0.95, 0.95], [0.55, 1.35], [0.4, 1.1], [0.1, 2.1], [-0.35, 1.45], [-0.6, 1.6], [-0.95, 0.85], [-0.75, 0.2]], true), 0.3, 0.05, 8), color, [0, 0, front], O, size);
+/** Clogs carved out of ember wood, with toes that curl up, a flame on the side and a cuff of orange feathers. */
+export function emberClogs(): Shape {
+  const BARK = 0x6a3a38, WOOD = 0xa8472f, GLOW = 0xffb070, FLAME = 0xf0702a, long = [0.17, 0.155, 0.135];
+  return { solid: join([-1, 1].flatMap(s => {
+    const set = (g: THREE.BufferGeometry) => put(g, [s * 0.15, 0, 0], [0, s * 0.14, 0]);
+    return [
+      piece(ball(), WOOD, [0, 0.1, 0.08], O, [0.112, 0.1, 0.195]), rod([[0, 0.1, 0.2], [0, 0.13, 0.29], [0, 0.2, 0.315]], t => 0.062 - 0.042 * t, WOOD, 10, 10),
+      piece(new THREE.CylinderGeometry(0.1, 0.098, 0.2, 14), WOOD, [0, 0.2, -0.02]), piece(new THREE.CylinderGeometry(0.108, 0.104, 0.034, 16), BARK, [0, 0.262, -0.02]),
+      // The sole, on two carved bars.
+      piece(new THREE.CylinderGeometry(1, 1, 0.03, 18), BARK, [0, 0.03, 0.06], O, [0.116, 1, 0.215]), ...[-0.07, 0.16].map(z => piece(new THREE.BoxGeometry(0.17, 0.034, 0.06), BARK, [0, 0.012, z])),
+      ...Array.from({ length: 14 }, (_, i) => { const a = i / 14 * TAU; return piece(petal({ long: long[i % 3]!, wide: 0.075, thick: 0.016, bend: 0.5, cup: 0.25, belly: 0.55, tip: 1.2, rows: 5, sides: 6 }).rotateX(0.4), i % 3 === 1 ? GLOW : FLAME, [Math.sin(a) * 0.088, 0.262, Math.cos(a) * 0.088 - 0.02], [0, a, 0]); }),
+      // It still glows, as a flame on the side.
+      ...[flame(0.062, FLAME, 0), bare(flame(0.036, 0xffd35a, 0.018))].map(g => put(g, [-0.074, 0.135, 0.062], [0, -0.62, 0])),
+    ].map(set);
+  })) };
+}
+
 /** The outline of a pendant, `k` times its full size. */
 const drop = (k: number) => {
   const s = new THREE.Shape(), r = 0.215 * k, y = 0.225, tip = y + 0.32 * k;
@@ -165,13 +184,17 @@ export function lightningPendant(): Shape {
   const bolt = outline([[0.035, 0.36], [-0.085, 0.185], [-0.012, 0.185], [-0.045, 0.055], [0.09, 0.245], [0.012, 0.245], [0.07, 0.36]]);
   return pendant(0x24508a, 0x86d6fa, [piece(slab(bolt, 0.03, 0.006), 0xe0fcff, [0.004, -0.045, 0.02], O, [1.32, 1.3, 1])]);
 }
-/** The two that hold spirit energy (rules/spirit.ts): a quick spark, and a calm drop. */
+/** Those that hold spirit energy (rules/spirit.ts): a quick spark, a calm drop, and a feather. */
 export function yellowPendant(): Shape {
   const spark = outline([[0, 0.345], [0.035, 0.235], [0.125, 0.2], [0.035, 0.165], [0, 0.055], [-0.035, 0.165], [-0.125, 0.2], [-0.035, 0.235]]);
   return pendant(0x6b4a12, 0xffd23f, [piece(slab(spark, 0.03, 0.006), 0xffe06a, [0, -0.03, 0.02], O, [1.15, 1.15, 1])]);
 }
 export function bluePendant(): Shape {
   return pendant(0x17346e, 0x63b6ff, [piece(slab(drop(0.56), 0.03, 0.006), 0x6cc0ff, [0, 0.02, 0.02])]);
+}
+export function whitePendant(): Shape {
+  const plume = outline([[-0.1, 0.045], [-0.075, 0.13], [-0.1, 0.17], [-0.07, 0.235], [-0.085, 0.265], [-0.01, 0.345], [0.1, 0.39], [0.105, 0.29], [0.075, 0.275], [0.08, 0.215], [0.035, 0.195], [0.03, 0.14], [-0.045, 0.115]]);
+  return pendant(0x4a5a8c, 0xeef3ff, [piece(slab(plume, 0.03, 0.006), 0xf6f9ff, [0, -0.005, 0.02]), rod([[-0.1, 0.045, 0.045], [-0.03, 0.17, 0.05], [0.07, 0.33, 0.045]], 0.011, 0x8fa2d6, 8, 6)]);
 }
 export function lifePendant(): Shape {
   const side = (s: 1 | -1) => [flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, 1, 10), flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, -1, 10)].map((g, i) => piece(g, i ? 0x83ea3e : 0xcbff94, [0, 0, 0.03]));

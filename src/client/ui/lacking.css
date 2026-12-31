@@ -1,0 +1,4 @@
+/* How a recipe looks that you have learned but lack something for: its own picture in paler colors, which Tobias chose. It is between full color on a raised tile, which is what you can craft now, and the gray shapes of what isn't learned yet (unlearned.ts). */
+#hud .recipes .pocket.lacks > img { opacity: .48; filter: saturate(.8); }
+/* What you can craft right now stands up on a bright tile, and the rest lies flat in the page. So it also shows for things that are gray in full color. */
+html[data-look] #hud#hud#hud#hud#hud#hud#hud#hud#hud :is(#bag, #bench) .recipes .pocket:is(.lacks, .unknown):not(.picked, .chosen, :hover) { background: color-mix(in srgb, var(--l-text) 7%, transparent); border-color: color-mix(in srgb, var(--l-text) 22%, transparent) !important; box-shadow: none; }

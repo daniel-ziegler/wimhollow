@@ -1,4 +1,4 @@
-// A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear. A special find gets a larger one that stays longer (ui/find-rank.ts).
+// A small line for whatever comes into your bag, such as "+2 Gem fruit", in the middle above the hotbar, or above the inventory while it is open (pickups.css). A special find gets a larger one that stays longer (ui/find-rank.ts).
 import { ITEM_IDS, itemInfo, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
 import { openedOf } from '../../opened';
@@ -11,6 +11,7 @@ import { soundFiles } from '../../sound-files';
 import { picture } from '../pictures';
 import { chestWindow } from './chest-window';
 import './gathering.css';
+import './pickups.css';
 import type { StartScreen } from './screen';
 
 /** Milliseconds: how long a line stays after the last one of its item, and how long it takes to go. */
@@ -40,12 +41,12 @@ export const gathering: StartScreen = ({ game }) => {
     // What comes out of a chest was found before.
     const rank = game.gear && chestWindow.on === null ? rankOf(item) : null;
     if (!line) {
-      const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
+      const element = document.createElement('p'), old = game.gear ? replacedBy(tools, item) : null, special = (isPatch(item) && canSew(game)) || old, tag = isPatch(item) && canSew(game) ? 'Patchwork' : old ? `replaces ${ITEMS[old].name}` : game.gear ? kindWord(item) : '';
       // What it is for, until you have had it once.
       const isNew = game.gear && !met.has(item) && !before[item], now = isNew && (rank || itemInfo(item).group === 'materials') ? firstUseOf(item, rank !== null) : '';
       met.add(item);
       if (rank) { element.className = 'find'; element.dataset.rank = rank; element.innerHTML = findLine(rank, picture(item, false, true), ITEMS[item].name, now); }
-      else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${now || tag ? `<small>${now || tag}</small>` : ''}`;
+      else element.innerHTML = `${picture(item)}<b></b><span>${ITEMS[item].name}</span>${now || tag ? `<small${now || special ? '' : ' class="kind"'}>${now || tag}</small>` : ''}`;
       list.append(element);
       lines.set(item, line = { element, count: 0, until: 0 });
     } else line.element.querySelector('b')!.animate([{ transform: 'scale(1.45)' }, { transform: 'none' }], 220);

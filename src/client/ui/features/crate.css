@@ -1,0 +1,65 @@
+/* An open storage chest above the small inventory: the same nine slots in a row, in the same columns, in a box of its own that nobody takes for more inventory.
+   data-crate on the page says which look is on: "wood" is a box of planks with brass corners, "lid" has its lid open behind it, and "band" is the inventory's leather with brass corners. */
+#hud#hud#hud#hud#hud.small-bag #bag .crate {
+  --p: var(--bar); --brass: #e9b957; --brass-dark: #8a5a1f; --wood-line: #4a2c1a; --inside: #6d4327;
+  --planks: repeating-linear-gradient(180deg, transparent 0 calc(131 * var(--p)), rgb(60 32 14 / .6) 0 calc(134 * var(--p)), rgb(255 214 150 / .25) 0 calc(137 * var(--p))) 0 calc(-22 * var(--p)) / 100% calc(100% + 40 * var(--p)), linear-gradient(178deg, #b9793f, #9c5f2f);
+  position: absolute; inset: auto 0 0; max-height: 100%; box-sizing: border-box; display: flex; flex-direction: column; padding: calc(20 * var(--p)) calc(28 * var(--p)) calc(22 * var(--p));
+  border: max(6 * var(--p), 3px) solid var(--wood-line); border-radius: calc(26 * var(--p)); background: var(--planks); box-shadow: 0 4px 9px rgb(20 12 20 / .4); color: #fff3da;
+  > header { flex: none; position: relative; z-index: 1; display: flex; align-items: center; gap: .4rem; height: calc(86 * var(--p)); min-height: 2rem; margin-bottom: calc(12 * var(--p)); cursor: grab; }
+  > header > img { flex: none; width: calc(96 * var(--p)); height: calc(96 * var(--p)); margin: calc(-6 * var(--p)) 0; filter: drop-shadow(0 1px 0 #fff3da) drop-shadow(0 -1px 0 #fff3da) drop-shadow(1px 0 0 #fff3da) drop-shadow(-1px 0 0 #fff3da); }
+  > header h2 { flex: 1; min-width: 0; margin: 0 0 0 .2rem; font: 600 1.15rem/1 Fredoka, sans-serif; text-shadow: 0 2px 0 rgb(50 26 10 / .6); }
+  > header button { flex: none; height: 1.6rem; min-height: 0; padding: 0 .6rem; border: max(2.5 * var(--p), 1.5px) solid var(--l-ink, #1d1830); border-radius: 1rem; background: var(--l-button, #efdcb8); color: var(--l-ink, #1d1830); font: 600 .76rem/1 Fredoka, sans-serif; white-space: nowrap; }
+  > header button:hover:not(:disabled) { background: var(--l-button-top, #f8ead0); }
+  > header button:disabled { opacity: .5; }
+  > header .shut { position: static; width: 1.75rem; height: 1.75rem; margin-left: .2rem; padding: 0; border-radius: 50%; }
+  > header .shut svg { width: 52%; }
+  :is(.pockets, .pocket) { --p: var(--bar); }
+  .pockets { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(9, calc(124 * var(--p))); grid-auto-rows: calc(124 * var(--p)); justify-content: space-between; align-content: start; gap: calc(13 * var(--p)) 0; margin: -4px; padding: 4px; overflow: hidden auto; scrollbar-width: none; }
+  .pocket { position: relative; box-sizing: border-box; width: auto; height: auto; min-width: 0; min-height: 0; padding: 0; border: max(4 * var(--p), 2px) solid #d9b27c !important; border-radius: calc(34 * var(--p)); background: #f9edd5; box-shadow: none; }
+  .pocket::after { content: none; }
+  .pocket.none { border-color: transparent !important; background: rgb(48 24 10 / .3); box-shadow: inset 0 2px 3px rgb(40 18 6 / .35); }
+  .pocket > span:not(.no-picture) { display: none; }
+  .pocket > :is(img, .no-picture) { position: absolute; inset: calc(14 * var(--p)); width: auto; height: auto; max-width: none; max-height: none; width: calc(100% - 28 * var(--p)); height: calc(100% - 28 * var(--p)); translate: none; }
+  .pocket .count { right: calc(8 * var(--p)); bottom: calc(4 * var(--p)); font-size: max(36 * var(--p), .8rem); }
+  .wim-line { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: 10px; }
+  /* A brass corner at each end of the box, with a nail in it. */
+  > i { position: absolute; z-index: 0; width: calc(66 * var(--p)); height: calc(66 * var(--p)); box-sizing: border-box; border: max(4 * var(--p), 2px) solid var(--wood-line); background: radial-gradient(circle at 36% 36%, #fff1c4 0 calc(5 * var(--p)), var(--brass-dark) 0 calc(9 * var(--p)), transparent 0), linear-gradient(140deg, #f7d583, var(--brass) 60%, #c98f38); clip-path: polygon(0 0, 100% 0, 100% 42%, 42% 100%, 0 100%); border-radius: calc(26 * var(--p)) 0 0 0; pointer-events: none; }
+  > i:nth-of-type(1) { left: calc(-12 * var(--p)); top: calc(-12 * var(--p)); }
+  > i:nth-of-type(2) { right: calc(-12 * var(--p)); top: calc(-12 * var(--p)); scale: -1 1; }
+  > i:nth-of-type(3) { left: calc(-12 * var(--p)); bottom: calc(-12 * var(--p)); scale: 1 -1; }
+  > i:nth-of-type(4) { right: calc(-12 * var(--p)); bottom: calc(-12 * var(--p)); scale: -1; }
+  > u { display: none; }
+}
+/* With its lid open: the lid stands behind the box, and the slots lie in the dark inside. */
+#hud#hud#hud#hud#hud.small-bag #bag .crate[data-crate=lid] {
+  background: linear-gradient(#4f2e1b, #64402a 30%, #6d4327); border-width: max(12 * var(--p), 5px); border-color: #a9693a; box-shadow: 0 0 0 max(5 * var(--p), 2.5px) var(--wood-line), inset 0 calc(10 * var(--p)) calc(16 * var(--p)) rgb(20 8 2 / .6), 0 6px 10px rgb(20 12 20 / .4); padding: calc(14 * var(--p)) calc(22 * var(--p)) calc(16 * var(--p));
+  > i { display: none; }
+  > u { display: block; position: absolute; z-index: -1; left: calc(4 * var(--p)); right: calc(4 * var(--p)); bottom: calc(100% + 6 * var(--p)); height: calc(74 * var(--p)); border: max(5 * var(--p), 2.5px) solid var(--wood-line); border-bottom: 0; border-radius: calc(70 * var(--p)) calc(70 * var(--p)) 0 0 / calc(60 * var(--p)) calc(60 * var(--p)) 0 0; background: linear-gradient(90deg, transparent 12%, var(--wood-line) 0 12.4%, var(--brass) 0 15.6%, var(--wood-line) 0 16%, transparent 0 84%, var(--wood-line) 0 84.4%, var(--brass) 0 87.6%, var(--wood-line) 0 88%, transparent 0), linear-gradient(#c78748 30%, rgb(60 32 14 / .55) 0 33%, #a9693a 0 66%, rgb(60 32 14 / .55) 0 69%, #8f5529 0); }
+  > u::after { content: ""; position: absolute; left: 50%; bottom: calc(-22 * var(--p)); translate: -50% 0; width: calc(56 * var(--p)); height: calc(50 * var(--p)); border: max(4 * var(--p), 2px) solid var(--wood-line); border-radius: calc(10 * var(--p)) calc(10 * var(--p)) calc(26 * var(--p)) calc(26 * var(--p)); background: radial-gradient(circle at 50% 55%, var(--wood-line) 0 calc(7 * var(--p)), transparent 0), linear-gradient(#f7d583, #d39a40); }
+}
+/* The same leather as the inventory, only darker, with the corners. */
+#hud#hud#hud#hud#hud.small-bag #bag .crate[data-crate=band] {
+  border-width: max(3 * var(--p), 2px); border-color: var(--l-window-line, #5a3823); border-radius: calc(44 * var(--p)); background: var(--l-tab, var(--inside));
+  .pocket.none { background: rgb(255 225 175 / .13); box-shadow: none; }
+}
+/* The pane is only the place for it. */
+#hud#hud#hud#hud#hud.small-bag #bag .pane.chest:has(.crate) { container: none; overflow: visible; border: 0; background: none; box-shadow: none; pointer-events: none; .crate { pointer-events: auto; } }
+#hud#hud#hud#hud#hud.small-bag #bag .chest:has(.crate)::before { content: none; }
+#hud#hud#hud#hud#hud.small-bag #bag .chest:has(.crate) > .edge { display: none; }
+@media (max-width: 660px) {
+  #hud#hud#hud#hud#hud.small-bag #bag .crate { left: calc(50% - 642 * var(--bar)); right: calc(50% - 642 * var(--bar)); bottom: 6px; max-height: calc(100% - 40px); }
+  #hud#hud#hud#hud#hud.small-bag #bag .crate { > header button:not(.shut) { height: 2rem; padding-inline: .5rem; } > header { gap: .25rem; } > header h2 { font-size: 1rem; } > header h2 span { display: none; } > header h2::first-letter { text-transform: uppercase; } > header .shut { width: 2.1rem; height: 2.1rem; } }
+}
+/* What a button just did, over the lowest slots for a moment. */
+#hud .crate-note { position: absolute; z-index: 3; left: 50%; bottom: 10px; translate: -50% 0; margin: 0; padding: .4rem .9rem .45rem; border: 2px solid var(--l-ink, #1d1830); border-radius: 1rem; background: var(--l-card, #fdf5e6); color: var(--l-card-text, #3a2a20); font: 600 .9rem/1.15 Fredoka, sans-serif; text-align: center; width: max-content; max-width: calc(100% - 24px); pointer-events: none; }
+#hud .stored { position: relative; }
+/* How many of a stack, right at its slot: no dark behind it, and nothing of the chest or the inventory is covered but the row above. */
+#split.at-slot { background: none; }
+#split.at-slot .card { position: fixed; left: var(--x); top: var(--y); width: 16.5rem; box-sizing: border-box; gap: .55rem; padding: .65rem .75rem .75rem; border-radius: 1.1rem; box-shadow: 0 5px 12px rgb(20 12 20 / .45); }
+#split.at-slot .card::after { content: ""; position: absolute; left: clamp(1.2rem, var(--tail), 100% - 1.2rem); bottom: -.62rem; width: 1rem; height: 1rem; box-sizing: border-box; translate: -50% 0; rotate: 45deg; border: solid var(--l-line, var(--ink)); border-width: 0 3px 3px 0; background: inherit; }
+#split.at-slot .card.below::after { bottom: auto; top: -.62rem; rotate: 225deg; }
+#split.at-slot :is(.shut, header) { display: none; }
+#split.at-slot :is(.less, .more) { width: 2.1rem; height: 2.1rem; border-width: 2.5px; font-size: 1.3rem; }
+#split.at-slot .amount { gap: .45rem; }
+#split.at-slot input { height: 2.1rem; }
+#split.at-slot .go { min-height: 2.4rem; border-width: 2.5px; font-size: 1.1rem; }

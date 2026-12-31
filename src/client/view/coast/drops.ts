@@ -17,13 +17,13 @@ const mostOf = ({ nx, nz }: Rim) => 1.05 - 0.33 * Math.max(0, nx * DOWN.x + nz *
 const WIDE = 1.9, STEPS = 6;
 interface Part { readonly x: number; readonly z: number; readonly reach: number; job: Generator<void> | null }
 
-/** The same land for drawing, where the ground of the Mushroom Hollow ends at the rim above it. The rim is more even than the Hollow's edge, so patches of it would lie up on the meadow, cut off at the cliff. */
+/** The same land for drawing, where the ground of the Mushroom Hollow ends at the rim above it. The rim is more even than the Hollow's edge, so patches of it would lie up on the meadow, cut off at the cliff. The steps of the camps are the exception: they stand in the middle of an area, which goes on above them. */
 export function endingAtRims(wild: Wild): Wild {
   const { drops, hollow } = wild, AROUND = 7;
   if (!drops?.length || !hollow) return wild;
   /** For each tile near a rim, how far away the nearest piece of one is, and whether the tile lies above it. */
   const near = new Map<number, { far: number; above: boolean }>(), key = (x: number, z: number) => (Math.floor(z) + 500) * 4000 + Math.floor(x) + 500;
-  for (const { rim } of drops) for (let i = 1; i < rim.length; i++) {
+  for (const { rim, own } of drops) if (!own) for (let i = 1; i < rim.length; i++) {
     const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, dx = bx - ax, dz = bz - az, long = Math.hypot(dx, dz);
     if (!long) continue;
     for (let z = Math.floor(Math.min(az, bz) - AROUND) + 0.5; z < Math.max(az, bz) + AROUND; z++) for (let x = Math.floor(Math.min(ax, bx) - AROUND) + 0.5; x < Math.max(ax, bx) + AROUND; x++) {
@@ -62,7 +62,7 @@ export class Drops {
         this.parts.push({ x: mid.x, z: mid.z, reach: LONG * EACH / 2 + 4, job: this.build(some, drop) });
       }
       // Where the rim runs on over the sea there is nothing to go down to.
-      for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
+      if (!drop.own) for (const [n, stairs] of drop.stairs.entries()) if (!coast || coast.land(stairs.x, stairs.z) > 1) this.parts.push({ x: stairs.x, z: stairs.z, reach: 6, job: this.steps(stairs, drop.high, n, drop.bank) });
     }
   }
   private *build(rims: readonly Rim[], { high, stairs }: Drop): Generator<void> {

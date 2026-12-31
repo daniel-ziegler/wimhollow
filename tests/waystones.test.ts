@@ -45,6 +45,9 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   run(500); expect(notes.get(`waystones:${adventure.key(you)}`)).toMatchObject({ bought: ['beach'] });
   // Behind the mist until that is gone.
   ask({ buy: 'storm' }); ask({ buy: 'constructor' }); expect(adventure.bag(you).glow_gem).toBe(before);
+  // Only once they have been there.
+  ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before);
+  const beside = { x: you.x, z: you.z }; adventure.moveTo(you, stone('hollow').x + 2, stone('hollow').z); run(600); adventure.moveTo(you, beside.x, beside.z); run(600);
   ask({ buy: 'hollow' }); ask({ buy: 'hollow' }); expect(adventure.bag(you).glow_gem).toBe(before - 3);
   ask({ go: 'hollow' }); expect(near('hollow')).toBe(false); run(1500); expect(near('hollow')).toBe(true);
   run(4000);
@@ -52,7 +55,7 @@ it('takes people only to waystones they have bought, and wakes them at the one o
   ask({ go: 'hollow' }); run(1500); expect(near('hollow')).toBe(false);
 
   const falls = (x: number, z: number) => { run(9000); adventure.moveTo(you, x, z); drainPlayer(adventure, you, 1000); expect(isDown(adventure, you)).toBe(true); run(3000); };
-  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['foot', -230, -60], ['giants', 128, 480], ['silk', 160, 118]];
+  const wakes: [WaystoneId, number, number][] = [['hollow', 310, 279], ['storm', -190, -168], ['foot', -168, 7], ['foot', -230, -60], ['giants', 128, 480], ['beach', 38.7, 317.7], ['silk', 160, 118]];
   for (const [id, x, z] of wakes) { falls(x, z); expect(near(id), id).toBe(true); }
 
   // Even an enemy right beside the stone leaves whoever wakes there alone, and goes for them anywhere else.

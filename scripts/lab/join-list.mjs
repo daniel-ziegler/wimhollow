@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ENTRY = /^ {2}\{ id: '([^']+)'/, roundOf = line => Number(/[{,] round: (\d+)/.exec(line)?.[1] ?? 0), HERE = '//@entries@';
+const ENTRY = /^ {2}\{ id: '([^']+)'/, roundOf = line => Number(/[{,] round: (\d+)/.exec(line)?.[1] ?? 0), HERE = '//@entries@', isAnswered = line => /, old: true\b/.test(line);
 /** The entries by their id, the first of each, and the rest of the file with one mark where they were. A remark above an entry belongs to it. */
 function read(text) {
   const entries = new Map(), rest = [];
@@ -30,6 +30,9 @@ export function joinLists(before, ours, theirs) {
       // Taken out here and unchanged there: it stays out.
       if (old === line) continue;
       place(id); all.set(id, line);
+    } else if (isAnswered(mine) && !isAnswered(line) && roundOf(line) <= roundOf(mine)) {
+      // Answered here already, which the other side doesn't know: only a new round asks again.
+      continue;
     } else if (mine !== line && line !== old && (mine === old || roundOf(line) >= roundOf(mine))) {
       all.set(id, line);
       // Asked about again there, so it was put among the newest.

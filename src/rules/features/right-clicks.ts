@@ -1,13 +1,13 @@
 // What the right mouse button does with weapons that had nothing there before every main hand got both (SPIRIT in rules/spirit.ts). Only that switch lets anyone reach them.
-// The Wooden Sickle is thrown and comes back to the hand by itself, in a slight curve. The Silver Hammer jumps forward and comes down with a slam, right away or whenever the button is let go. The Wooden Bow is drawn for one heavy arrow through everybody.
-// Their blows are `special` in WEAPONS (combat.ts), and the arrow itself is in bow.ts. None has an element of its own: whatever is on the weapon works here as on its other hits, because all of it goes through wield() and STRUCK.
+// The Wooden Sickle is thrown and comes back to the hand by itself, in a slight curve. The Silver Hammer jumps forward and comes down with a slam, right away or whenever the button is let go. That of the Wooden Bow is in bow.ts.
+// Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here as on its other hits, because all of it goes through wield() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { clamp, far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
-import { shootHeavy } from './bow';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { cutShort, EMPTY_HANDED, enemiesNear, isDown, special, STRUCK, stun, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -54,14 +54,10 @@ export function flyOn(one: Hurled, to: { x: number; z: number }, ms: number, blo
 export const SLAM = { wait: 700, near: 0.8, far: 4.5, ahead: 1.4, wide: 2.3, ring: 5, stuns: 1300, part: 0.5, full: 800, more: { damage: 1.3, ring: 1.15 }, further: 1, steps: [0, 0, 0.03, 0.12, 0.2, 0.22, 0.2, 0.15, 0.08] };
 /** How far they jump so that the hammer comes down on a spot that is this many tiles away. much: how far it was charged, from 0 to 1. */
 export const jumpTo = (away: number, much: number) => Math.round(Math.min(SLAM.far + SLAM.further * much, Math.max(SLAM.near, away - SLAM.ahead)) * 100) / 100;
-/** full: how long until the Wooden Bow is drawn all the way. From a tap to a full draw: damage as a part of the blow's own, and how far it throws whoever it goes through. */
-export const HEAVY = { wait: 500, full: 900, damage: [0.45, 1.5], push: [2, 8], reach: [8, 17] } as { wait: number; full: number; damage: [number, number]; push: [number, number]; /** In tiles. */ reach: [number, number] };
-/** How far it flies when it was drawn this far, from 0 to 1. */
-export const heavyReach = (much: number) => between(HEAVY.reach, much);
-export type Held = 'bellringer' | 'willow_bow';
+export type Held = 'bellringer';
 /** How far one of them is charged after so many milliseconds, from 0 to 1. */
-export const heldFor = (weapon: Held, ms: number) => clamp(ms / (weapon === 'bellringer' ? SLAM : HEAVY).full);
-export const isHeld = (weapon: string | null): weapon is Held => weapon === 'bellringer' || weapon === 'willow_bow';
+export const heldFor = (_: Held, ms: number) => clamp(ms / SLAM.full);
+export const isHeld = (weapon: string | null): weapon is Held => weapon === 'bellringer';
 const between = ([a, b]: readonly [number, number], t: number) => a + (b - a) * t;
 
 export type RightNews =
@@ -80,7 +76,7 @@ interface Thrown { by: Player; piece: SlotBuild; flies: Hurled; hit: Set<Imp | F
 interface State { thrown: Map<Player, Thrown>; cuts: Cuts[]; holding: Map<Player, number>; /** How far someone's browser says that they jump. */ jumps: Map<Player, number> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { thrown: new Map(), cuts: [], holding: new Map(), jumps: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const wideOf = (who: Imp | Foe) => ('radius' in who ? who.radius : 0.3);
 /** A right click counts as the last blow of the combo, once for each press. */
 const lastOf = (weapon: 'harvest_sickle' | 'bellringer') => WEAPONS[weapon].moves.length - 1;
@@ -183,16 +179,7 @@ const slam: Ability = {
     return true;
   },
 };
-const drawn: Ability = {
-  wait: HEAVY.wait,
-  use(adventure, player, { dir }, piece) {
-    const much = release(adventure, player, 'willow_bow');
-    return special(adventure, player, dir, () => {
-      shootHeavy(adventure, player, dir, { damage: tenth(WEAPONS.willow_bow.special.damage * between(HEAVY.damage, much) * might(adventure, player, piece)), push: between(HEAVY.push, much), reach: heavyReach(much) * piece.bigger, element: piece.element });
-    });
-  },
-};
-Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { harvest_sickle: throwIt, bellringer: slam, willow_bow: drawn });
+Object.assign(ABILITIES as { [I in ItemId]?: Ability }, { harvest_sickle: throwIt, bellringer: slam });
 
 // Nobody swings and goes on charging. A blow that was on its way already may still land.
 SWUNG.push((adventure, { player }) => { if (adventure.now - (stateOf(adventure).holding.get(player) ?? Infinity) > 400) letGo(adventure, player); });

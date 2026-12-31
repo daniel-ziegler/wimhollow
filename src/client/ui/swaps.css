@@ -1,9 +1,13 @@
-/* What else goes into a slot of what you wear, in a row over it. --at is where that slot is. */
-#swaps { position: fixed; z-index: 5; display: flex; flex-wrap: wrap; box-sizing: border-box; width: max-content; max-width: min(calc(1010 * var(--p)), calc(100vw - 16px)); gap: calc(12 * var(--p)); padding: calc(16 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(38 * var(--p)); background: var(--deep); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); pointer-events: auto; }
+/* What else goes into a slot of what you wear, in a row over it. --at is where that slot is. It is a small piece of the same leather bar, with the same round places. */
+#swaps { position: fixed; z-index: 5; display: flex; flex-wrap: wrap; box-sizing: border-box; width: max-content; max-width: min(calc(1010 * var(--p)), calc(100vw - 16px)); gap: calc(12 * var(--p)); padding: calc(18 * var(--p)); border: max(3 * var(--p), 2px) solid var(--l-window-line, var(--ink)); border-radius: calc(44 * var(--p)); background: var(--l-window, var(--deep)); box-shadow: 0 4px 9px rgb(20 12 20 / .4); outline: 1.5px dashed var(--l-stitch, transparent); outline-offset: calc(-9 * var(--p)); pointer-events: auto; }
 #swaps[hidden] { display: none; }
 #swaps.resting { visibility: hidden; pointer-events: none; }
-#swaps::after { content: ""; position: absolute; left: var(--at); top: 100%; width: 0; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; translate: -50% 0; }
-#swaps .slot { cursor: pointer; }
-:where(:root:not(.by-touch)) #hud #swaps .slot:hover { background: #3b9294; }
+#swaps::after { content: ""; position: absolute; left: var(--at); top: calc(100% + 1px); width: 0; border: 7px solid transparent; border-top-color: var(--l-window-line, var(--ink)); border-bottom: 0; translate: -50% 0; }
+#hud#hud#hud#hud #swaps .slot { box-sizing: border-box; width: calc(112 * var(--p)); height: calc(112 * var(--p)); border: max(4 * var(--p), 2px) solid #d6a565 !important; border-radius: 50%; box-shadow: none; cursor: pointer; }
+#hud#hud#hud #swaps .slot:not([data-rare]) { background: #f3e0ba; }
+#hud#hud#hud #swaps .slot::after { content: none; }
+#hud#hud#hud #swaps .slot > :is(img, .no-picture) { left: calc(15 * var(--p)); top: calc(15 * var(--p)); width: calc(76 * var(--p)) !important; height: calc(76 * var(--p)) !important; }
+:where(:root:not(.by-touch)) #hud#hud#hud #swaps .slot:hover { background: #fffdf5; }
+#hud#hud#hud #swaps .slot.on { outline: 3px solid var(--l-pick, var(--button-top)); outline-offset: 1px; }
 /* Big enough for a finger. */
 .by-touch #swaps { --p: max(var(--bar), .4px); }

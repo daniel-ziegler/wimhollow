@@ -36,11 +36,8 @@ export { blowOf, fullHealth } from './strength';
 export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, huffball: HUFFBALL, prismhorn: PRISMHORN, drizzlepot: DRIZZLEPOT_KIND, barkguard: BARKGUARD } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
-/** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
-export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['huffball', 'prismhorn', 'barkguard']);
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
-export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */
@@ -85,3 +82,10 @@ function ranked(id: ImpKind, rank: number): Kind {
 }
 /** How hard one is to beat, for whoever picks enemies up to a limit. A plain imp is 1. */
 export const threatOf = (imp: { readonly kind: ImpKind; readonly rank?: number }, gear: boolean): number => threat(kindOf(imp), THREAT[imp.kind], gear);
+
+/** Whoever is large stays on the ground: nothing throws it through the air, it only staggers for a moment, and what drags others along hardly moves it. target and radius: from this size on, in tiles. pushed: or whatever a blow moves so little. comes: the most of a pull that moves it. staggers: for how long, in milliseconds. */
+export const LARGE = { target: 0.85, radius: 0.8, pushed: 0.3, comes: 0.35, staggers: 500 };
+type Sized = Parameters<typeof kindOf>[0];
+export const isLarge = (imp: Sized): boolean => { const { target, radius, power } = kindOf(imp); return target >= LARGE.target || radius >= LARGE.radius || (power?.pushed ?? 1) < LARGE.pushed; };
+/** How much of a pull moves it. The browser asks too. */
+export const comesAlong = (imp: Sized): number => Math.min(kindOf(imp).power?.pushed ?? 1, isLarge(imp) ? LARGE.comes : Infinity);

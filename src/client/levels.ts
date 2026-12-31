@@ -1,5 +1,6 @@
 // Your XP and level, and which shrines you have used, as the rules last told this browser.
 // view/features/levels.ts draws the shrines, ui/features/levels.ts has the bar and the words, and the small map shows their signs.
+import { levelThere } from '../rules/hard-places';
 import { MOST_LEVEL, xpFor, xpUpTo, type LevelNews } from '../rules/features/levels';
 import type { Thing } from '../rules/things';
 import { isExplored } from './explored';
@@ -11,6 +12,12 @@ export const hearLevels = (game: Game, { xp, used }: LevelNews) => { all.set(gam
 const told = (game: Game) => all.get(game) ?? NOTHING;
 
 export const hasUsed = (game: Game, shrine: Thing) => told(game).used.has(String(shrine.state.name));
+/** How far someone is from a shrine, and more where it stands among enemies too strong for their level: as if each level past the next one were this many tiles. */
+const TOO_HARD = 150;
+function farTo(game: Game, shrine: Thing): number {
+  const { land, position } = game, there = levelThere(land, shrine.x, shrine.z) ?? 1;
+  return Math.hypot(shrine.x - position.x, shrine.z - position.z) + TOO_HARD * Math.max(0, there - standingOf(game).level - 1);
+}
 /** While you can level up: the closest shrine on your map that you haven't used, or 'unseen' while you have to find one first. One across the bridge to the mountain only when your map has none on this side. */
 export function shrineFor(game: Game): Thing | 'unseen' | null {
   if (!standingOf(game).ready) return null;
@@ -18,7 +25,7 @@ export function shrineFor(game: Game): Thing | 'unseen' | null {
   let best: Thing | 'unseen' = 'unseen', least = Infinity;
   for (const thing of land.things.values()) {
     if (thing.kind !== 'shrine' || hasUsed(game, thing) || !isExplored(game, thing)) continue;
-    const far = Math.hypot(thing.x - position.x, thing.z - position.z) + (land.beyond(thing.x, thing.z) === side ? 0 : 1e6);
+    const far = farTo(game, thing) + (land.beyond(thing.x, thing.z) === side ? 0 : 1e6);
     if (far < least) { best = thing; least = far; }
   }
   return best;
@@ -30,7 +37,7 @@ export function openShrine(game: Game): Thing | null {
   let best: Thing | null = null, least = Infinity;
   for (const thing of land.things.values()) {
     if (thing.kind !== 'shrine' || hasUsed(game, thing) || land.beyond(thing.x, thing.z) !== side) continue;
-    const far = Math.hypot(thing.x - position.x, thing.z - position.z);
+    const far = farTo(game, thing);
     if (far < least) { best = thing; least = far; }
   }
   return best;

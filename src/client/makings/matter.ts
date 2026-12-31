@@ -1,5 +1,6 @@
 // What every combat effect is made from: what things are made of, what an element does to such things, and what each weapon is. Only descriptions and numbers, each said once.
 // mix.ts puts them together by rules, so no pair of them is designed by hand. A new material, element, weapon or enemy needs one line here, and docs/guide/makings.md says how.
+import { NIGHT_AIR, NIGHT_HIT } from './nightglass';
 import type { Element } from '../pack/look';
 import type { WeaponName } from '../../rules/features/combat';
 import type { BossKind } from '../../rules/features/bosses';
@@ -44,6 +45,12 @@ const stuff = (name: string, colors: Four, rough: boolean, sorts: readonly Sort[
 export const MATERIALS = {
   /** Cold and clean: fine bright splinters with a facet that catches the light as they turn. The colors are those of gear/dawnsilver.ts, a little deeper in the shade so that they show on grass. */
   silver: stuff('Silver', [0x4a5878, 0xa3b1c8, 0xd9e3ee, 0xfafdff], false, [{ shape: 'needle', part: 1, long: 0.2, wide: 0.045, fast: 7.5, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 1, glows: 1, leads: 1 }, [0xfbfdff, 0xaecbe6]),
+  /** Dark glass: a few long splinters, black with one bright edge. Its colors are in nightglass.ts. */
+  nightglass: stuff('Nightglass', NIGHT_HIT, false, [{ shape: 'needle', part: 0.8, long: 0.17, wide: 0.04, fast: 8, falls: 7, drag: 3.6, life: 0.36 }], { hard: 0.9, shines: 0.7, glows: 0.6, leads: 0.4 }, NIGHT_AIR),
+  /** The pink rock of the Mushroom Hollow. Paler than the petals of Blossom, and it breaks along straight lines. */
+  rose_quartz: stuff('Rose quartz', [0xa8527a, 0xe58fb0, 0xf9c9d8, 0xfff3f4], false, [{ shape: 'needle', part: 0.9, long: 0.17, wide: 0.05, fast: 7, falls: 9, drag: 3.4, life: 0.42 }], { hard: 0.9, shines: 0.9, glows: 0.7, leads: 0.5 }, [0xfff2f5, 0xf0b4c8]),
+  /** From the Golden Tree, for bows. */
+  golden_wood: stuff('Golden wood', [0xa8702a, 0xe0a63a, 0xf7d57e, 0xfff4cc], false, [{ shape: 'spine', part: 1.9, long: 0.155, wide: 0.044, fast: 7, falls: 8, drag: 3.2, life: 0.3 }], { hard: 0.45, burns: 0.9, leads: 0.1, lives: 0.7 }, PLAIN),
   /** Green spines that shoot out straight, and purple down that hangs in the air after them. */
   thistle: stuff('Thistle', [0x2f5a3c, 0x5f9a4e, 0xb583d6, 0xf0d3f5], true, [{ shape: 'spine', part: 0.55, long: 0.15, wide: 0.036, fast: 7, falls: 10, drag: 3.6, life: 0.4 }, { shape: 'fluff', part: 0.45, long: 0.13, wide: 0.13, fast: 4.4, falls: 0.8, drag: 4.6, life: 0.8 }], { hard: 0.25, burns: 1, leads: 0.35, lives: 1, wet: 0.15 }, PLAIN),
   /** Bark outside and pale where it is carved, as in view/thorn-sword.ts: flat chips that tumble, and long splinters. It tears along its grain, so it isn't rough. */
@@ -66,9 +73,9 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   imp: matter('Thistle and leaves', [0xe27fa6, 0xeda0bd, 0xc94f86, 0x8b78d8], [['petal', 9], ['leaf', 4]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   netter: matter('Thistle and vines', [0x3f9d8f, 0x8fdcc0, 0xe6f2b0, 0x7c5a3a], [['petal', 7], ['leaf', 7]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
   mender: matter('Camomile', [0xfffaf0, 0xf6ecd4, 0xf2b63d, 0xd9a86a], [['petal', 10], ['leaf', 4]], { burns: 0.9, leads: 0.4, lives: 1, wet: 0.2 }),
+  drizzlepot: matter('Wet leaves', [0x7fb24f, 0x94c45a, 0xd9527a, 0x6fd0e0], [['leaf', 8], ['drop', 5, [0x6fd0e0, 0xdff8fa]]], { burns: 0.4, leads: 0.8, lives: 1, wet: 0.9 }),
   cub: matter('Thistle down', [0xffc93f, 0xffeb94, 0xf0962f, 0xd4682a], [['petal', 7], ['wool', 5]], { burns: 1, leads: 0.4, lives: 0.8 }),
   thistlurk: matter('Golden petals', [0xffc93f, 0xf0962f, 0x5f9a4c, 0x4b8643], [['petal', 10], ['leaf', 4]], { burns: 1, leads: 0.4, lives: 1 }),
-  drizzlepot: matter('Wet leaves', [0x7fb24f, 0x94c45a, 0xd9527a, 0x6fd0e0], [['leaf', 8], ['drop', 5, [0x6fd0e0, 0xdff8fa]]], { burns: 0.4, leads: 0.8, lives: 1, wet: 0.9 }),
   huffball: matter('Puffball', [0xf0dfc2, 0xd9b98c, 0xb98a62, 0x9a6fb0], [['spore', 12], ['chip', 2]], { burns: 0.8, leads: 0.5, lives: 0.7, wet: 0.3 }),
   barkguard: matter('Bark and soft wood', [0x8a5f42, 0xf0d2a0, 0x6a4632, 0xf2703f], [['chip', 10], ['petal', 3, [0xe0a03a, 0xf2703f]]], { burns: 1, hard: 0.6, leads: 0.2 }),
   prismhorn: matter('Stone and crystal', [0xa183ea, 0xe2d4ff, 0x7a5fd0, 0x8b90a6], [['chip', 10], ['drop', 4, [0xb06fe0, 0xe7b6ff]]], { hard: 0.9, shines: 0.6, glows: 0.4, leads: 0.4 }),
@@ -83,6 +90,8 @@ export const BODIES: Readonly<Record<Foe, Matter>> = {
   wartlock: matter('Toad and shell', [0x6d4a8f, 0x8f6bb0, 0xb596d0, 0x8a5240], [['spore', 9, [0x6d4a8f, 0x8f6bb0, 0xb596d0]], ['chip', 6, [0x8a5240, 0xb0714a]]], { hard: 0.4, burns: 0.3, leads: 0.6, lives: 0.6, wet: 0.7 }),
   seamantis: matter('Petals and thread', [0xd3759d, 0xe898b6, 0xf4c6d2, 0xfffaf0], [['petal', 11, [0xf4c6d2, 0xe898b6, 0xd3759d]], ['wool', 5, [0xf8e6d6, 0xfffaf0]]], { burns: 0.9, leads: 0.3, lives: 0.9, wet: 0.1 }),
   bellwether: matter('Storm wool', [0x7f5f9e, 0x9b78b4, 0xb593c6, 0xcbb0d8], [['wool', 16, [0xcbb0d8, 0xb593c6, 0x9b78b4]]], { burns: 0.8, leads: 0.9, lives: 0.3, wet: 0.3 }),
+  knightshift: matter('Light and old cloth', [0x4d5296, 0xffc93f, 0xfff3bd, 0x373b75], [['petal', 9, [0x4d5296, 0x373b75]], ['spore', 6, [0xffc93f, 0xfff3bd]]], { burns: 0.5, leads: 0.5, lives: 0.1, glows: 0.4 }),
+  snufferer: matter('Red fur and petals', [0xb94c2d, 0xd96a3c, 0xf6c794, 0xffb9cf], [['wool', 9, [0xd96a3c, 0xe9874f, 0xfff1dc]], ['petal', 7, [0xf07fa8, 0xffb9cf]]], { burns: 0.9, leads: 0.4, lives: 1 }),
 };
 
 /** What an element does to pieces of something. tint: how far their colors become its own, 1 is all the way. bright: how much more it shines, or less. The rest changes the numbers of a Piece: those with `x` multiply, the others are added. */
@@ -114,8 +123,8 @@ export const POWERS: Readonly<Record<Element, Power>> = {
   frost: { name: 'Frost', always: { tint: 0.5, bright: 0.2, sways: -0.3, xLong: 1.15, falls: 2 }, on: { wet: { tint: 0.4, xMany: 1.5, xSize: 1.2, falls: 3 }, hard: { tint: 0.2, xMany: 1.3, xLong: 1.2 }, lives: { tint: 0.2 } }, stays: { wet: 0.6 }, after: { how: 'grows', ms: 700, size: 0.7 },
     // Cold air is heavy: it runs down from the blade, with ice that glitters in it.
     wears: { many: 0.8, drift: [0.2, -0.75, 0.15], sinks: 1.5, shines: true, wisps: { many: 4, lasts: 620, wide: 0.12, strong: 0.7, air: [0xf6fdff, 0xa9d2f2] }, things: [{ part: 3, size: 0.07, shape: [0.55, 1.2], colors: [0xffffff, 0xd4eeff, 0x9fd0f5] }, { part: 2, size: 0.05, shape: [1, 1], colors: [0xffffff, 0xe6f6ff] }] } },
-  // It carries off what is light and leaves the color as it is.
-  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, after: { how: 'carries', ms: 800, size: 0.17 },
+  // It carries off what is light and leaves the color as it is. Only its swings are teal, because those without an element are white already. Its bursts stay clear (view/wind/burst.ts).
+  wind: { name: 'Wind', always: { tint: 0.12, xFast: 1.35, xLife: 1.35, falls: -3, sways: 0.35 }, on: { lives: { xMany: 1.3, sways: 0.3 }, hard: { tint: 0.15, falls: 1.5, sways: -0.3 } }, stays: { lives: 0.4 }, air: [0xeafff6, 0x4fc4ae], after: { how: 'carries', ms: 800, size: 0.17 },
     wears: { many: 1, drift: [0.95, 0.3, 0.3], sinks: 0.55, wisps: { many: 3, lasts: 520, wide: 0.1, strong: 0.8 }, things: [{ part: 5, size: 0.12, shape: [0.85, 1.15], colors: [0x82bc5c, 0xa3c763, 0xcfe07c, 0x5f9f55] }, { part: 2, size: 0.09, shape: [1.1, 0.9], colors: [0xf2b5c4, 0xf8d3da] }, { part: 3, size: 0.07, shape: [0.4, 1.2], colors: [0xfff8e2, 0xf3e6c0] }] } },
   // Slow and dark, and it eats the light of whatever shines.
   shadow: { name: 'Shadow', always: { tint: 0.65, bright: -0.35, xFast: 0.75, xLife: 1.4, falls: -7, sways: 0.25, floats: 0.5 }, on: { shines: { tint: 0.2, bright: -0.2 }, lives: { xSize: 0.8, xLife: 0.85 } }, stays: { lives: 0.4 }, air: [0xa06cc8, 0x3c1762], after: { how: 'clings', ms: 900, size: 0.55 },
@@ -137,5 +146,5 @@ export interface Making { way: Way; material: Material; /** Something else on it
 export const MAKINGS: Readonly<Record<WeaponName, Making>> = {
   fists: { way: 'blunt', material: 'skin' },
   thorn_sword: { way: 'cut', material: 'wood' }, greatsword: { way: 'cut', material: 'wood' }, harvest_sickle: { way: 'cut', material: 'wood' }, acorn_maul: { way: 'blunt', material: 'thistle', hint: 'wood' }, willow_bow: { way: 'arrow', material: 'wood' }, bloom_staff: { way: 'magic', material: 'wood' },
-  moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, storm_staff: { way: 'blunt', material: 'silver' }, acorn_shield: { way: 'cut', material: 'wood' }, silver_shield: { way: 'cut', material: 'silver' },
+  nightglass_daggers: { way: 'cut', material: 'nightglass' }, nightglass_halberd: { way: 'cut', material: 'nightglass' }, moonsliver: { way: 'cut', material: 'silver' }, frostfang: { way: 'cut', material: 'silver' }, edelweiss_spear: { way: 'stab', material: 'silver' }, bellringer: { way: 'blunt', material: 'silver' }, ramhorn_bow: { way: 'arrow', material: 'wood' }, emberwood_crossbow: { way: 'arrow', material: 'silver', hint: 'wood' }, emberwood_greatbow: { way: 'arrow', material: 'nightglass', hint: 'wood' }, cloud_staff: { way: 'magic', material: 'silver' }, moonwood_lantern: { way: 'magic', material: 'nightglass' }, storm_staff: { way: 'blunt', material: 'silver' }, acorn_shield: { way: 'cut', material: 'wood' }, silver_shield: { way: 'cut', material: 'silver' }, nightglass_shield: { way: 'blunt', material: 'nightglass' },
 };

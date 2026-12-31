@@ -23,14 +23,16 @@ const before = (whose: string) => `olderGear:before:${whose}`;
 /** Keeps the first state only: what comes later is already partly exchanged. */
 function keep(adventure: Adventure, whose: string, was: Note) { if (adventure.recall(before(whose)) === undefined) adventure.remember(before(whose), was); }
 
-/** Where a patch with this element points at the main hand, if there is such a place. */
+/** What a main hand has, also where only its Finisher has it. */
+const onHand = (board: Board): readonly Element[] => { const core = work(board).cores.weapon; return core ? [...core.elements, ...(core.embers ?? [])] : []; };
+/** Where a patch with this element touches the main hand, if there is such a place. */
 function spotOf(board: Board, element: Element): Board | null {
   const item = `${element}_patch` as ItemId;
   for (let turn = 0; turn < 4; turn++) for (let y = 0; y < FIELD; y++) for (let x = 0; x < FIELD; x++) {
     const placed = { item, x, y, turn };
     if (!fits(board, placed)) continue;
     const next = { ...board, pieces: [...board.pieces, placed] };
-    if (work(next).cores.weapon?.elements.includes(element)) return next;
+    if (onHand(next).includes(element)) return next;
   }
   return null;
 }
@@ -66,8 +68,8 @@ function lostElement(adventure: Adventure, player: Player): string | null {
   const was = adventure.recall(before(adventure.key(player))) as { gear?: { pendant?: unknown } | null } | undefined, element = ELEMENT_IDS.find(e => was?.gear?.pendant === `${e}_pendant`);
   if (!element || !adventure.bag(player).needle) return null;
   const patch = `${element}_patch` as ItemId, board = boardOf(adventure, player), weapon = board.pieces.find(p => wearOf(p.item) === 'weapon')?.item;
-  if (!weapon || !adventure.bag(player)[patch] || board.pieces.some(p => p.item === patch) || work(board).cores.weapon?.elements.length) return null;
-  return `Your ${ITEMS[weapon].name} has no element, because every pocket beside it is full. Your ${ITEMS[patch].name} is in your bag: free a pocket on your Patchwork and point the patch at the ${ITEMS[weapon].name}.`;
+  if (!weapon || !adventure.bag(player)[patch] || board.pieces.some(p => p.item === patch) || onHand(board).length) return null;
+  return `Your ${ITEMS[weapon].name} has no element, because every pocket beside it is full. Your ${ITEMS[patch].name} is in your bag: free a pocket on your Patchwork and lay the patch beside the ${ITEMS[weapon].name}.`;
 }
 
 export const olderGear: Feature = {

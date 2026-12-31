@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { COLORS } from '../palette';
 import { bare, boulder, crystal, join, part, put } from '../shapes';
-import { faceted, soft } from '../soft';
+import { faceted, soft, tube, type Tones } from '../soft';
 import { DAWN, NIGHT, ROSE } from './dawnsilver';
+import { NIGHTGLASS } from '../../makings/nightglass';
 
 const { woods, golds, teals } = COLORS;
 
@@ -44,9 +45,26 @@ const cluster = (rock: number, { deep, main, pale }: { deep: number; main: numbe
   glow: join(fingers.map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide, tall), [0, 0, 0], [0, i, lean]), [x, 0.09, 0.03 * (i % 2)])), [deep, main, pale]))),
 });
 export const roseQuartz = () => cluster(0xc49dab, ROSE, [[0, 0.42, 0.04, 0.075], [-0.09, 0.29, 0.45, 0.06], [0.1, 0.31, -0.42, 0.062], [0.03, 0.2, -0.95, 0.045]]);
-export const nightglass = () => cluster(0x57517d, NIGHT, [[-0.02, 0.5, -0.08, 0.062], [0.08, 0.38, -0.36, 0.052], [-0.1, 0.33, 0.4, 0.05], [0.13, 0.2, -0.9, 0.04]]);
+export const nightglass = () => cluster(0x4d5064, NIGHT, [[-0.02, 0.5, -0.08, 0.062], [0.08, 0.38, -0.36, 0.052], [-0.1, 0.33, 0.4, 0.05], [0.13, 0.2, -0.9, 0.04]]);
+/** A wooden spool, wound full of golden thread, whose end shines and curls away. */
+export const goldenThread = () => {
+  const tones: Tones = [0xb87018, 0xfcc038, 0xffe88c], plate = (y: number) => soft(put(new THREE.CylinderGeometry(0.155, 0.155, 0.05, 24), [0, y, 0]), [woods[0], woods[1], woods[2]]);
+  return {
+    solid: join([plate(0.06), plate(0.44), soft(put(new THREE.CylinderGeometry(0.045, 0.045, 0.5, 12), [0, 0.25, 0]), [woods[0], woods[1], woods[2]]),
+      ...Array.from({ length: 6 }, (_, i) => soft(put(new THREE.TorusGeometry(0.085 + 0.018 * Math.sin((i + 0.5) / 6 * Math.PI), 0.034, 9, 26), [0, 0.11 + i * 0.056, 0], [Math.PI / 2, 0, 0]), tones))]),
+    glow: soft(tube(Array.from({ length: 25 }, (_, i) => { const t = i / 24, a = Math.PI * (0.1 + 0.55 * t); return [0.1 + 0.27 * t, 0.36 - 0.33 * t + 0.09 * Math.sin(t * Math.PI * 2), 0.12 * Math.sin(a)] as const; }), t => 0.022 * Math.min(1, 0.4 + 4 * (1 - t)), 40, 8), [0xe09020, 0xfff0a0, 0xffffff]),
+  };
+};
+/** A ring of golden wood with rose quartz bound to it, to put on a weapon. */
+export const roseBinding = () => ({
+  solid: join([
+    soft(put(new THREE.TorusGeometry(0.2, 0.042, 10, 28), [0, 0.26, 0]), [0xa8702a, 0xf2b63d, 0xfff3c0]),
+    ...[2.2, 4.08].map(a => part(put(new THREE.TorusGeometry(0.05, 0.02, 7, 12), [Math.cos(a) * 0.2, 0.26 + Math.sin(a) * 0.2, 0], [Math.PI / 2, a, 0]), teals[1])),
+  ]),
+  glow: join([[0, 0.3, 0, 0.07], [-0.09, 0.2, 0.5, 0.05], [0.09, 0.2, -0.5, 0.05]].map(([x, tall, lean, wide], i) => soft(faceted(put(put(crystal(wide!, tall!), [0, 0, 0], [0, i, lean!]), [x!, 0.38, 0.03])), [ROSE.deep, ROSE.main, ROSE.pale]))),
+});
 export const rosePick = () => ({ solid: pick(ROSE.main, ROSE.deep, 0x8a5240, 1.24) });
-export const nightPick = () => ({ solid: pick(0x8d80f0, NIGHT.deep, 0x4a3f72, 1.32) });
+export const nightPick = () => ({ solid: pick(NIGHT.main, NIGHT.deep, NIGHTGLASS.GRIP, 1.32) });
 export const stonePick = () => ({ solid: pick(0xc9bda6, 0x8d8497, woods[1], 1) });
 export const amberPick = () => ({ solid: pick(0xffcf62, 0xe08a2a, woods[1], 1.08) });
 export const silverPick = () => ({ solid: pick(DAWN.light, DAWN.shade, 0x6d4f86, 1.18) });

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import type { Game } from '../../game';
+import { LOCK_SHOWS, rattleAt, refusedOf } from '../../refused';
 import { heightAt } from '../mountain/ground';
 import { Batch } from '../ink';
 import { COLORS, INK } from '../palette';
@@ -17,6 +18,9 @@ import { clamp } from '../../../rules/numbers';
 import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
+import { isIsle, type IsleId } from '../../../rules/isles-land';
+import { deck } from './decks';
+import { ISLE_SHAPES, hoard } from './isle-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -120,7 +124,7 @@ const pinwheel = (): Shape[] => [
 const BELLS = [[0.34, 1.32, 0.16], [0.56, 1.08, 0.12], [-0.02, 1.3, 0.12]] as const;
 const bellflower = (): Shape[] => [
   part(tube([V(0, 0, 0), V(-0.12, 0.6, 0), V(-0.02, 1.35, 0), V(0.32, 1.58, 0), V(0.58, 1.3, 0)], 0.045, 16), teals[1]),
-  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[0, r * 1.5], [r * 0.55, r * 1.35], [r * 0.75, r * 0.7], [r * 0.85, r * 0.2], [r * 1.25, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
+  ...BELLS.map(([x, y, r]) => part(new THREE.LatheGeometry([[r * 1.25, 0], [r * 0.85, r * 0.2], [r * 0.75, r * 0.7], [r * 0.55, r * 1.35], [0, r * 1.5]].map(([a, b]) => new THREE.Vector2(a, b)), 16), teals[3], x, y - r * 0.6)),
   ...[0.2, 2.2, 4.1].map((a, i) => put(part(leaf(0.6, 0.2, 0.4), teals[i % 2 + 1]!), [0, 0.05, 0], [0.7, a, 0])),
 ];
 
@@ -155,7 +159,8 @@ function warning(look: BorderLook): Shape[] {
   return [stone, ...tufts].map(s => put(s, [0, 0, 0], [0, STONE_TURN, 0]));
 }
 
-const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
+const DRAWN: { readonly [L in LandmarkLook]: (worn?: number) => { solid: Shape[]; glow?: Shape[] } } = {
+  ...ISLE_SHAPES,
   tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
   thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
   honeypot: () => ({ solid: honeypot() }), skep: () => ({ solid: skep() }), caps: () => ({ solid: caps([0.55, 0.47, 0.38, 0.27]) }), smallcaps: () => ({ solid: caps([0.36, 0.26]) }),
@@ -164,39 +169,36 @@ const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shap
   bellflower: () => ({ solid: bellflower().map(s => put(s, [0, 0, 0], [0, 0.6, 0], 1.45)), glow: BELLS.map(([x, y, r]) => put(part(ball(r * 0.4), golds[2], x, y - r * 0.55), [0, 0, 0], [0, 0.6, 0], 1.45)) }),
 };
 
-/** One flame of the campfire, which the picture below stretches and sways. */
-const flame = (r: number, tall: number, color: number) => part(new THREE.LatheGeometry([[0, 0], [r * 0.7, tall * 0.08], [r, tall * 0.28], [r * 0.7, tall * 0.55], [r * 0.25, tall * 0.85], [0, tall]].map(([x, y]) => new THREE.Vector2(x, y)), 12), color);
-const TONGUES = [[0, 0, 1], [-0.17, 0.08, 0.72], [0.16, 0.05, 0.64], [0.02, -0.16, 0.8]] as const;
 /** The padlock on a guarded chest: its body and the bow that goes into it. */
 const padlock = () => join([part(block(0.3, 0.24, 0.1), golds[1]), part(new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI), stones[3], 0, 0.12)]);
 const keyhole = () => join([bare(part(new THREE.CircleGeometry(0.036, 14), INK, 0, 0.02, 0.058)), bare(part(new THREE.PlaneGeometry(0.03, 0.08), INK, 0, -0.03, 0.058))]);
-/** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `shake` and `opens` are how long it rattles when someone tries the chest and takes to spring off, in milliseconds. */
-const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, shake: 600, opens: 700, facing: 0.733 } as const;
+/** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `opens` is how long it takes to spring off, in milliseconds. It rattles with its chest (client/refused.ts). */
+const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, opens: 700, facing: 0.733 } as const;
 function live(game: Game): Scene {
-  const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
-  group.add(...burns.map(b => b.group));
+  const group = new THREE.Group();
   const eyes = new BorderGlow(game, warningEye), lamps: Lamp[] = [];
   const spirits = new NightSpirits(game);
   group.add(eyes.group, spirits.mesh);
   const signs = new Batch(join(bigSign()));
   group.add(signs.group);
-  let drawn = false;
-  const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when it last changed or was tried. */ kept = new Map<number, { guarded: boolean; freed: number; tried: number }>();
+  const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when that last changed. */ kept = new Map<number, { guarded: boolean; freed: number }>(), refused = refusedOf(game);
   group.add(...lock.map(b => b.group));
   /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
   function locks(now: number) {
     const places: THREE.Matrix4[] = [], you = game.position;
     for (const { id, x, z, state } of game.land.ofKind('camp_chest')) {
-      if (state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
+      if (state.open || state.wild || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
       let one = kept.get(id);
-      if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
-      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }));
+      if (!one) kept.set(id, one = { guarded: false, freed: -1e9 });
+      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }, Number(state.near) || undefined));
       if (one.guarded && !guarded) one.freed = now;
       one.guarded = guarded;
-      const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - one.tried, shake = t < LOCK.shake ? Math.sin(t / 22) * (1 - t / LOCK.shake) : 0;
-      if (off >= 1) continue;
-      places.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, LOCK.facing + off * 5, shake * 0.35 + off * 0.8, 'YXZ')).scale(V(1, 1, 1).multiplyScalar(LOCK.size * (1 + Math.abs(shake) * 0.25) * (1 - off ** 3)))
-        .setPosition(x + Math.sin(LOCK.facing) * LOCK.out + Math.cos(LOCK.facing) * shake * 0.08, heightAt(x, z) + LOCK.high + off * 0.9, z + Math.cos(LOCK.facing) * LOCK.out - Math.sin(LOCK.facing) * shake * 0.08));
+      const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - (refused.get(id) ?? -1e9), { shake } = rattleAt(t);
+      // Something else than guards keeps it shut, such as what is still to be done in its camp: then the lock only shows for a moment.
+      const only = off >= 1, there = only ? Math.min(clamp(t / 90), clamp((LOCK_SHOWS - t) / 200)) : 1 - off ** 3, sprung = only ? 0 : off;
+      if (there <= 0) continue;
+      places.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, LOCK.facing + sprung * 5, shake * 0.35 + sprung * 0.8, 'YXZ')).scale(V(1, 1, 1).multiplyScalar(LOCK.size * (1 + Math.abs(shake) * 0.25) * there))
+        .setPosition(x + Math.sin(LOCK.facing) * LOCK.out + Math.cos(LOCK.facing) * shake * 0.08, heightAt(x, z) + LOCK.high + sprung * 0.9, z + Math.cos(LOCK.facing) * LOCK.out - Math.sin(LOCK.facing) * shake * 0.08));
     }
     for (const b of lock) b.place(places);
   }
@@ -205,30 +207,21 @@ function live(game: Game): Scene {
     first: () => [eyes.sample(), spirits.sample()],
     welcome() { kept.clear(); eyes.forget(); signs.place([]); },
     news(news) {
-      const { shut, big } = news as { shut?: number; big?: readonly { x: number; z: number }[] }, one = kept.get(Number(shut));
-      if (one) one.tried = performance.now();
+      const { big } = news as { big?: readonly { x: number; z: number }[] };
       if (big) signs.place(big.map(({ x, z }) => new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)));
     },
     frame(now, _elapsed, near) {
       locks(now);
       lamps.length = 0; eyes.frame(now, lamps); spirits.frame(near, lamps);
-      const fires = [...game.land.ofKind('landmark')].filter(t => t.state.look === 'fire' && (!near || near(t.x, t.z, 2)));
-      if (!fires.length && !drawn) return;
-      drawn = fires.length > 0;
-      burns.forEach((batch, layer) => batch.place(fires.flatMap(({ x, z }) => TONGUES.map(([dx, dz, size], i) => {
-        const beat = now / 1000 * (5 + i) + i * 2 + x, tall = size * (1 + 0.16 * Math.sin(beat) + 0.09 * Math.sin(beat * 2.3)), sway = 0.12 * Math.sin(beat * 0.6);
-        // The paler ones stand a little nearer to the camera.
-        return new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, 0, sway)).scale(V(size, tall, size)).setPosition(x + dx + layer * 0.07, heightAt(x, z) + 0.12, z + dz + layer * 0.08);
-      }))));
     },
   };
 }
 
 export const regions = {
   shapes: {
-    landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { look: ({ look, deck: at, meets, dock, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}:${typeof meets === 'string' ? meets : ''}` : dock && look === 'stairhigh' ? `stairhigh:${Number(dock)}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) { const [, id, meets] = look.split(':'), [r, u] = (meets ?? '').split(',').map(Number); return { solid: join(deck(id as IsleId, u === undefined ? undefined : [r!, u])) }; } const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
-    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => chestShape(look, true) },
+    camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; return chestShape(look, true); } },
   },
   live,
 } satisfies FeatureView;

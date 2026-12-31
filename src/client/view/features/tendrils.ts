@@ -54,7 +54,8 @@ function live(game: Game): Scene {
         const arm: Arm = was && !was.back ? was : { tier: 'grunt', by: m.by, who: m.who, age: 1, ms: 1, holds: true, sips: m.sips, drank: 9, back: 0, from: { x: 0, z: 0 }, to: { x: 0, z: 0 } };
         Object.assign(arm, { holds: true, sips: m.sips }, m.sip && { drank: 0 });
         arms.set(key, arm);
-      } else if (was) { was.back = 0.001; was.holds = false; if (m.t === 'loose' && m.torn) bits.throw('petal', 14, was.to.x, was.to.z, 0, Math.PI, 3, [SKIN, SUCKER, DRINK], 0.4, 0.5); }
+        const drunk = m.sip && placeOf(m.who); if (drunk) fightOf(game).note({ t: 'scene', sound: 'sip', by: m.who, x: drunk.x, z: drunk.z });
+      } else if (was) { if (m.t === 'loose' && m.torn) fightOf(game).note({ t: 'scene', sound: 'torn', by: m.who, x: was.to.x, z: was.to.z }); was.back = 0.001; was.holds = false; if (m.t === 'loose' && m.torn) bits.throw('petal', 14, was.to.x, was.to.z, 0, Math.PI, 3, [SKIN, SUCKER, DRINK], 0.4, 0.5); }
     },
     frame(now, elapsed) {
       const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), time = now / 1000, places = new Map<TierId, Record<'shots' | 'straight' | 'coils', THREE.Matrix4[]>>(), gulps: THREE.Matrix4[] = [], downs: THREE.Matrix4[] = [], weak = new Map<number, number>(), points: THREE.Matrix4[] = [];

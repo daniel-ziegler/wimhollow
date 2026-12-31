@@ -114,11 +114,25 @@ function insideOf({ corners, clouds }: Outline, size: number) {
   };
 }
 
+interface Sand { readonly x: number; readonly z: number; readonly wide: number }
+/** How wide a square is that knows which sand is near, in tiles. */
+const BLOCK = 16;
 export function coastOf(size: number, outline?: Outline): Coast {
   const misty = outline?.clouds ? below : beside, close = outline?.close;
   const beaches = outline?.beaches ?? BEACHES, drawn = outline && insideOf(outline, size);
   const half = size / 2, sands = outline?.sands ?? [], gorge = outline?.gorge, mouths = outline?.mouths ?? [], clouds = outline?.clouds;
-  const nearBeach = (x: number, z: number, all = true) => { let near = 99; for (const b of beaches) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); if (all) for (const b of sands) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
+  const nearest = (sand: readonly Sand[], x: number, z: number) => { let near = 99; for (const b of sand) near = Math.min(near, length(x - b.x, z - b.z) - b.wide); return near; };
+  // The divided land has very many, and every dot of the ground asks. So each square of the land knows once which of them can be the nearest anywhere in it.
+  const every: readonly Sand[] = [...beaches, ...sands], closest = [new Map<number, readonly Sand[]>(), new Map<number, readonly Sand[]>()] as const;
+  const nearBeach = (x: number, z: number, all = true) => {
+    const a = Math.floor(x / BLOCK), b = Math.floor(z / BLOCK), key = (b + 500) * 10_000 + a + 500, known = closest[all ? 1 : 0];
+    let some = known.get(key);
+    if (!some) {
+      const from = all ? every : beaches, u = (a + 0.5) * BLOCK, v = (b + 0.5) * BLOCK, most = nearest(from, u, v) + BLOCK * 1.5;
+      known.set(key, some = from.filter(s => length(u - s.x, v - s.z) - s.wide <= most));
+    }
+    return nearest(some, x, z);
+  };
   /** How much further the water reaches beside a river's mouth, the sea and the river alike, so that they meet in a bend and not in a corner. */
   const rounded = (x: number, z: number) => {
     let most = 0;

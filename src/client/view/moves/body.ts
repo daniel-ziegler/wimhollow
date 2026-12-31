@@ -22,8 +22,9 @@ export interface Holds { stance: Stance; blade: Blade; more: More | null }
 /** How far apart `stride` sets the feet. */
 const STRIDE = 4.5;
 
+const AHEAD = [0, 0, 0] as const, STANDS = [0, 0, 0, 0] as const;
 export function bodyOf({ stance: [twist, lean, drop, stride, , , , , bend = 0], blade, more }: Holds): Body {
-  const [headYaw, headLean, headSide] = more?.head ?? [0, 0, 0], [l, r] = more?.feet ?? [[0, 0, 0, 0], [0, 0, 0, 0]], free = more?.free;
+  const [headYaw, headLean, headSide] = more?.head ?? AHEAD, l = more?.feet[0] ?? STANDS, r = more?.feet[1] ?? STANDS, free = more?.free;
   return {
     twist, lean, drop, bend, side: more?.side ?? 0, x: more?.x ?? 0, z: more?.z ?? 0, give: more?.give ?? 0, headYaw, headLean, headSide,
     yaw: blade.yaw, elev: blade.elev + blade.wrist, roll: blade.roll, far: blade.far, armYaw: blade.hands?.yaw ?? blade.yaw, armElev: blade.hands?.elev ?? blade.elev,

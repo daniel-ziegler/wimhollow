@@ -13,7 +13,7 @@ import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, O, onFace, part, past, put, TAU, type P } from './beast';
 import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
-import { TELLS } from '../../../rules/features/kinds/tells';
+import { tells } from '../../../rules/features/kinds/tells';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
 import { reactsFor, whiteAt } from './reacts';
 
@@ -77,10 +77,10 @@ export class ThistlurkFigure extends Beast {
         const still = opensFor() - stillFor(), e = out3(clamp(t / still)), held = t > still;
         spread = 1.05 * e; tilt = mix(-0.4, -Math.PI / 2 + 0.12, smooth(e)); high = STANDS - 0.12 * e; spin = -1.6 * e; look = 'cross'; hot = held ? 0.45 : 0.12 * e; roll = held ? 0 : Math.sin(t * 0.05) * 0.04; rush = 22;
         // Without a mark it dips first, and then rears up high above its roots and leans back from where it will go, wide open.
-        if (TELLS.on) { const dip = Math.sin(clamp(t / DIPS) * Math.PI), up = out3(clamp((t - DIPS * 0.6) / RISES)); high = STANDS - 0.12 * dip + REARS.high * up; back = REARS.back * up; grown = 1 + (REARS.grown - 1) * up; tilt = mix(-0.4, REARS.tilt, up); hot = held ? 0.2 : 0; }
+        if (tells('thistlurk')) { const dip = Math.sin(clamp(t / DIPS) * Math.PI), up = out3(clamp((t - DIPS * 0.6) / RISES)); high = STANDS - 0.12 * dip + REARS.high * up; back = REARS.back * up; grown = 1 + (REARS.grown - 1) * up; tilt = mix(-0.4, REARS.tilt, up); hot = held ? 0.2 : 0; }
         break;
       }
-      case 'slash': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.06 + 0.1 * hump(t / LURK.whirl); spin = -1.6 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; if (TELLS.on) { back = -0.18; grown = 1.12; } break;
+      case 'slash': spread = 1.08; tilt = -Math.PI / 2 + 0.12; high = STANDS - 0.06 + 0.1 * hump(t / LURK.whirl); spin = -1.6 + t * 0.045; look = 'cross'; hot = 0.15; rush = 40; if (tells('thistlurk')) { back = -0.18; grown = 1.12; } break;
       // For whoever shoots at it, the same from much further away: it winds itself up for long, tighter and tighter, and then it is a blur.
       case 'crouch': {
         const C = CLOSERS.thistlurk, q = clamp(t / (C.wind - C.lock)), e = out3(clamp(q * 1.6)), held = q >= 1;
@@ -111,7 +111,7 @@ export class ThistlurkFigure extends Beast {
 /** The way that it whirls along. */
 export function whirlStrip(imp: SeenImp): Strip | null {
   const reach = kindOf(imp).power?.reach ?? 1, strip = { long: leapOf(imp, reach), wide: LURK.wide * reach, look: 'whirl' as const };
-  if (TELLS.on && !isScary(imp)) return null;
+  if (tells('thistlurk') && !isScary(imp)) return null;
   if (imp.state === 'peek') return { ...strip, fill: clamp(imp.t / (opensFor() - 60)), show: clamp(imp.t / 110), aims: true };
   return imp.state === 'slash' ? { ...strip, fill: 1, show: isScary(imp) && imp.form !== BACK ? 1 : 1 - clamp(imp.t / LURK.whirl), aims: false } : null;
 }

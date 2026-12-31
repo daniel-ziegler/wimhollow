@@ -2,7 +2,10 @@
 // This browser remembers where each was. On a phone there is no room for windows, so each fills the screen there.
 import './pane.css';
 
-interface Box { x: number; y: number; w: number; h: number }
+/** `moved` is a window that was only moved: it keeps the usual size of its page, with the middle of its top where it was put. */
+interface Box { x: number; y: number; w: number; h: number; moved?: boolean }
+/** How much of a window's top stays on the screen, wherever someone drags it: across, and down. */
+const HOLD = 220, TOP = 56;
 const SMALL = matchMedia('(max-width: 899px), (max-height: 559px)');
 /** Whether there is room for windows. */
 export const windowed = () => !SMALL.matches;
@@ -30,7 +33,9 @@ const EDGES = ['n', 'e', 's', 'w', 'ne', 'se', 'sw', 'nw'], GAP = 8;
 /** The part of the screen that windows may cover: the bar below them always shows. */
 export function room(): Box {
   const bar = document.getElementById('hotbar')?.getBoundingClientRect(), floor = bar?.height ? bar.top : innerHeight * 0.87;
-  return { x: GAP, y: GAP, w: innerWidth - GAP * 2, h: Math.max(300, floor - GAP * 2) };
+  // Only on /?test=screens, where the bar that asks about a window stands above it.
+  const asks = document.querySelector('.trying-screens #newer .bar')?.getBoundingClientRect(), top = asks?.height ? asks.bottom + GAP : GAP;
+  return { x: GAP, y: top, w: innerWidth - GAP * 2, h: Math.max(300, floor - top - GAP) };
 }
 const clamp = (n: number, least: number, most: number) => Math.max(least, Math.min(most, n));
 let highest = 4;
@@ -43,6 +48,8 @@ interface Options {
   least: { w: number; h: number };
   /** The size at which --p is one pixel, for a page that grows with its window. Without it, a bigger window shows more. */
   unit?: { w: number; h: number };
+  /** For something with a look of its own, which is a window only at times, such as the big map. `on` says whether it is one now, and only what fits `handle` moves it. It isn't raised above other windows. */
+  own?: { on(): boolean; handle: string };
 }
 
 export class Pane {
@@ -55,27 +62,44 @@ export class Pane {
   /** What is in it, for whoever draws that again and again. */
   readonly body = document.createElement('div');
   private held: { id: number; edge: string; x: number; y: number; from: Box } | null = null;
+  /** A tab that is pressed. It only moves the window once the pointer goes somewhere, and is a click until then. */
+  private tab: { id: number; x: number; y: number } | null = null;
+  private swallow = false;
 
   constructor(readonly element: HTMLElement, private readonly o: Options) {
     this.put = { large: kept.read<Box>(`window-${o.name}`), small: kept.read<Box>(`window-${o.name}-small`) };
-    element.classList.add('pane');
+    element.classList.add(o.own ? 'own-pane' : 'pane');
     this.body.className = 'body';
     element.append(this.body, ...EDGES.map(edge => { const e = document.createElement('i'); e.className = 'edge'; e.dataset.edge = edge; return e; }));
     element.addEventListener('pointerdown', e => {
-      this.raise();
-      if (e.button !== 0 || !windowed() || this.held) return;
+      if (!o.own) this.raise();
+      if (e.button !== 0 || !this.on() || this.held) return;
       const on = e.target as Element, edge = on.closest<HTMLElement>('[data-edge]')?.dataset.edge;
-      if (edge) this.grab(e, edge); else if (!on.closest('button, input, .patchwork') && (on === element || on.matches('.tabs, .lining') || e.clientY - element.getBoundingClientRect().top < 62)) this.grab(e, '');
+      if (edge) this.grab(e, edge); else if (o.own) { if (on.closest(o.own.handle)) this.grab(e, ''); } else if (on.closest('button, input')) { if (on.closest('.tabs button')) this.tab = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
+      else { const down = e.clientY - element.getBoundingClientRect().top; if (on === element || on.matches('.tabs, .lining') || down < (on.closest('.patchwork') ? 50 : 62)) this.grab(e, ''); }
     });
-    addEventListener('pointermove', e => { if (this.held?.id === e.pointerId) this.drag(e); });
+    // The end of a drag that began on a tab doesn't open that tab.
+    element.addEventListener('click', e => { if (this.swallow) { this.swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+    addEventListener('pointermove', e => {
+      const { tab } = this;
+      if (tab?.id === e.pointerId && Math.hypot(e.clientX - tab.x, e.clientY - tab.y) > 6) {
+        this.tab = null;
+        // The bag may have made the tab a window of its own by now, and holds that one.
+        if (!document.body.classList.contains('grabs')) { this.swallow = true; this.grab(e, ''); }
+      }
+      if (this.held?.id === e.pointerId) this.drag(e);
+    });
     for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => {
+      if (this.tab?.id === e.pointerId) this.tab = null;
       if (this.held?.id !== e.pointerId) return;
+      setTimeout(() => { this.swallow = false; });
       this.held = null; document.body.classList.remove('dragging', 'grabs', 'sizing');
       this.keep();
     });
     addEventListener('resize', () => this.place());
     onRoom(() => this.place());
   }
+  private on() { return windowed() && (this.o.own?.on() ?? true); }
   /** Another place for a while. Null gives the usual one back. */
   lend(place: ((within: Box) => Box) | null) { this.lent = place; }
   /** Back to its usual place, from where the person put it. */
@@ -90,20 +114,23 @@ export class Pane {
   }
   private drag(e: PointerEvent) {
     const { edge, x, y, from } = this.held!, dx = e.clientX - x, dy = e.clientY - y, { least } = this.o, box = { ...from }, all = room();
-    if (!edge) { box.x += dx; box.y += dy; }
+    if (edge) delete box.moved; else { const at = this.put[little() ? 'small' : 'large']; box.x += dx; box.y += dy; box.moved = !this.lent && (!at || !!at.moved); }
     if (edge.includes('e')) box.w = clamp(from.w + dx, least.w, all.x + all.w - from.x);
     if (edge.includes('s')) box.h = clamp(from.h + dy, least.h, all.y + all.h - from.y);
     if (edge.includes('w')) { box.w = clamp(from.w - dx, least.w, from.x + from.w - all.x); box.x = from.x + from.w - box.w; }
     if (edge.includes('n')) { box.h = clamp(from.h - dy, least.h, from.y + from.h - all.y); box.y = from.y + from.h - box.h; }
     this.place(box);
   }
-  /** Puts it there, or where it was, and always whole on the screen. */
+  /** Puts it there, or where it was, and always so that its top can be reached. */
   place(to: Box | null = null, remember = false) {
-    const { element: { style, classList }, o } = this, on = windowed();
+    const { element: { style, classList }, o } = this, on = this.on();
     classList.toggle('windowed', on);
     if (!on) { for (const what of ['left', 'top', 'width', 'height', '--p']) style.removeProperty(what); return; }
-    const all = room(), size = little() ? 'small' : 'large', { x, y, w, h } = to ?? this.lent?.(all) ?? this.put[size] ?? o.home(all), wide = clamp(w, Math.min(o.least.w, all.w), all.w), tall = clamp(h, Math.min(o.least.h, all.h), all.h);
-    this.box = { x: clamp(x, all.x, all.x + all.w - wide), y: clamp(y, all.y, all.y + all.h - tall), w: wide, h: tall };
+    const all = room(), size = little() ? 'small' : 'large', at = to ?? this.lent?.(all) ?? this.put[size] ?? o.home(all), usual = at.moved ? o.home(all) : at, { w, h } = usual, wide = clamp(w, Math.min(o.least.w, all.w), all.w), least = Math.min(o.least.h, all.h), top = clamp(at.y, all.y, all.y + all.h - TOP);
+    // Further down, one that was only moved gets lower, so that what stands at its bottom, such as Craft, isn't behind the bar.
+    const tall = clamp(at.moved ? Math.min(h, all.y + all.h - top) : h, least, all.h);
+    const x = at.moved ? at.x + (at.w - wide) / 2 : at.x, hold = Math.min(HOLD, wide);
+    this.box = { x: clamp(x, all.x + hold - wide, all.x + all.w - hold), y: top, w: wide, h: tall, ...at.moved && { moved: true } };
     const { box } = this;
     if (to) { if (this.lent) this.lent = () => box; else this.put[size] = box; }
     style.left = `${this.box.x}px`; style.top = `${this.box.y}px`; style.width = `${wide}px`; style.height = `${tall}px`;

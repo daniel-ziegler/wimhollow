@@ -7,6 +7,7 @@ import { fightOf } from '../../fight';
 import type { Game, More, Pose } from '../../game';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
+import { actor, fades } from '../../others';
 
 /** The body at some moments, in milliseconds from when they come down. Lengths are in the figure's own units (42 tall). give: pressed together, or stretched below 0. fist: how high the free arm points. free: how much that arm follows. wide: how far each foot goes out. blade: how much higher the weapon is. */
 const KEYS = [
@@ -47,7 +48,7 @@ interface Beat { at: number; x: number; z: number; reach: number; waves: Flat[];
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), beats: Beat[] = [], falls = new Map<number, { at: number; reach: number; hit: boolean }>();
-  const flat = (shape: THREE.BufferGeometry, color: string, x: number, z: number, high: number): Flat => { const m = new THREE.Mesh(shape.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false })); m.position.set(x, high, z); m.renderOrder = 3; m.visible = false; group.add(m); return m; };
+  const flat = (shape: THREE.BufferGeometry, color: string, x: number, z: number, high: number): Flat => { const m = new THREE.Mesh(shape.rotateX(-Math.PI / 2), fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))); m.position.set(x, high, z); m.renderOrder = 3; m.visible = false; group.add(m); return m; };
   const drop = ({ waves, skin }: Beat) => { for (const m of [...waves, skin]) { group.remove(m); m.geometry.dispose(); m.material.dispose(); } };
   /** They are down on the ground again. */
   function lands(by: number, { x, z }: { x: number; z: number }, reach: number, now: number) {
@@ -63,7 +64,7 @@ function live(game: Game): Scene {
       for (const [who, fall] of falls) {
         const person = game.people.get(who), k = person ? keyAt(now - fall.at) : null;
         if (!person || now - fall.at > ENDS || fight.down.has(who)) { falls.delete(who); continue; }
-        if (!fall.hit && now >= fall.at) { fall.hit = true; lands(who, person.shown, fall.reach, now); }
+        if (!fall.hit && now >= fall.at) { fall.hit = true; actor(who); lands(who, person.shown, fall.reach, now); actor(null); }
         if (k) person.pose = over(person.pose, k);
       }
       for (let i = beats.length - 1; i >= 0; i--) {

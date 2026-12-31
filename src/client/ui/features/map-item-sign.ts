@@ -4,7 +4,7 @@ import { pictureUrl } from '../pictures';
 
 type How = 'waits' | 'known' | 'made';
 /** How large each is, against a common icon of 24 points. */
-export const ITEM_SIGN: Readonly<Record<How, number>> = { waits: 1.7, known: 1.45, made: 0.85 };
+export const ITEM_SIGN: Readonly<Record<How, number>> = { waits: 1.25, known: 1.1, made: 0.75 };
 const INK = '#1d1830', BACK = '#2f7f83', EDGE: Readonly<Record<How, string>> = { waits: '#ffc93d', known: '#59b36a', made: '#a98a63' };
 const images = new Map<ItemId, HTMLCanvasElement | null>(), TICK = new Path2D('M-2.6 0.1L-0.8 1.9L2.8 -1.9'), SIZE = 96;
 /** The picture without the empty edge around it and with a light outline, because a thin bow can't be seen this small otherwise. */
