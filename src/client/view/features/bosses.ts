@@ -31,7 +31,7 @@ import { BossLightning, TOWARD } from './boss-lightning';
 import { flat, Marks } from './boss-marks';
 import { coresOf } from './cores';
 import { elementsOf } from '../../elements';
-import { actor, moves } from '../../others';
+import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -221,7 +221,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     if (!open) { silk?.hurt(0.8, 0, moves(m.by)); if (moves(m.by)) shove = { x: -Math.sin(way), z: -Math.cos(way), size: silk ? 0 : 0.12 }; burst(silk ? 'silk' : 'dust', x, high, z, 3, 1.6, 0.7); fight.note({ t: 'boss', sound: 'soft', x, z }); return; }
     if (m.blocked) { burst('dust', x, high, z, 5, 2.2, 0.8); if (!m.far) sparks.throw(x, high, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    figure?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : mine ? 1 : 0.25, moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
+    figure?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by), moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.45 : 0.28 };
     if (figure instanceof BellwetherFigure && moves(m.by)) figure.strike(heavy ? 0.5 : 0.25);
     if (hitLook.now === 'star') { burst(kind === 'seamantis' ? 'petal' : 'dust', x, high, z, heavy ? 10 : 5, 3, 1.1); burst('ember', x, high, z, heavy ? 8 : 4, 3.4, 1); if (!m.far) sparks.throw(x, high, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
     else hitsOf(game).onBoss(fight, m, { x, y: high, z }, way + Math.PI, heavy, elementsOf(game).edges.get(m.by), who);
@@ -231,7 +231,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const horns = () => ahead(at, at.facing, 1);
   /** A bolt from the sky onto one of its horns. */
   const charged = () => { const ram = figure; if (ram instanceof BellwetherFigure) lightning().onto(() => ram.horn(1)); };
-  const did = ({ what, x, z, way = 0, long = 1 }: Extract<BossNews, { t: 'did' }>) => {
+  const did = ({ what, x, z, way = 0, long = 1, by }: Extract<BossNews, { t: 'did' }>) => {
     const note = (sound: string) => fight.note({ t: 'boss', sound, x, z });
     switch (what) {
       // The Bellwether
@@ -295,7 +295,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'wheel': if (performance.now() - forked > 100) { forked = performance.now(); note('crackle'); shake(0.12); charged(); } break;
       case 'part': { charged(); note('bleat'); note('zap'); shake(0.12); gust('bellwether', x, z, 4.5, 0.5, 'lightning'); break; }
       case 'shed': note('baa'); burst('dust', x, 1.6, z, 26, 3.4, 1.9); break;
-      case 'lambhit': { note('soft'); sparks.throw(x, 0.6, z, way + Math.PI, 14, 0.8, HOT); let best: LambSeen | null = null; for (const l of lambs.values()) if (!best || far(l, { x, z }) < far(best, { x, z })) best = l; if (best) best.hurt = 0; break; }
+      case 'lambhit': { note('soft'); sparks.throw(x, 0.6, z, way + Math.PI, 14, 0.8, HOT); let best: LambSeen | null = null; for (const l of lambs.values()) if (!best || far(l, { x, z }) < far(best, { x, z })) best = l; if (best && moves(by)) best.hurt = 0; break; }
       case 'lambzap': lightning().strike(x, z, 0.8); note('zap'); break;
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
@@ -313,7 +313,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'scale': note('soft'); burst('dust', x, 0.2, z, 18, 2.6, 1.7); burst('wool', x, 0.6, z, 7, 1.8, 1.2); shake(0.05); break;
       case 'dark': note('thud'); note('gusts'); shake(0.4); gust('snufferer', x, z, 9, 0.5); burst('dust', x, 0.3, z, 36, 7, 2); burst('ember', x, 2.8, z, 30, 6, 1.4); break;
       case 'lampout': { note('lampout'); for (const l of lamps.values()) if (l.off < 0 && far(l, { x, z }) < 0.3) l.off = 0; burst('dust', x, 0.5, z, 8, 1.4, 1); break; }
-      case 'mothhit': { note('soft'); sparks.throw(x, 1, z, way + Math.PI, 14, 0.8, PALE); let best: MothSeen | null = null; for (const m of moths.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best) best.hurt = 0; break; }
+      case 'mothhit': { note('soft'); sparks.throw(x, 1, z, way + Math.PI, 14, 0.8, PALE); let best: MothSeen | null = null; for (const m of moths.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best && moves(by)) best.hurt = 0; break; }
       case 'mothgone': note('flutters'); burst('dust', x, 1, z, 14, 2.4, 1.4); burst('wool', x, 1, z, 7, 2, 1); break;
       case 'puffs': note('soft'); burst('dust', x, 0.4, z, 16, 2.2, 1.6); break;
       case 'feeds': note('flutters'); break;
@@ -331,7 +331,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'falls': note('thud'); shake(0.2); burst('dust', x, 0.15, z, 26, 3.2, 1.8); break;
       case 'calls': if (kind === 'snufferer') { note('flutters'); burst('wool', x, 2.6, z, 14, 3, 1.2); break; } note('hush'); for (const s of [-1, 1]) { const m = ahead({ x, z }, at.facing + s * 1.2, WATCH.man.apart); burst('dust', m.x, 0.5, m.z, 18, 2.2, 1.7); burst('silk', m.x, 0.7, m.z, 8, 2, 1); } break;
       case 'rises': window.setTimeout(() => { if (news?.act !== 'rises') return; note('draws'); note('crash'); shake(0.36); gust('knightshift', at.x, at.z, 5, 0.45); ring('knightshift', at.x, at.z, 4.2, 0.4); burst('dust', at.x, 0.15, at.z, 34, 5, 2); burst('silk', at.x, 1.6, at.z, 18, 3.4, 1.2); }, WATCH.back.turns * 1000); break;
-      case 'manhit': { note('soft'); sparks.throw(x, 0.8, z, way + Math.PI, 14, 0.8, PALE); let best: ManSeen | null = null; for (const m of men.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best) best.hurt = 0; break; }
+      case 'manhit': { note('soft'); sparks.throw(x, 0.8, z, way + Math.PI, 14, 0.8, PALE); let best: ManSeen | null = null; for (const m of men.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best && moves(by)) best.hurt = 0; break; }
       case 'mangone': burst('dust', x, 0.6, z, 20, 2.4, 1.6); burst('silk', x, 0.8, z, 8, 2.4, 1); note('untied'); break;
       case 'pokes': air.stab(new THREE.Vector3(x + Math.sin(way) * 0.6, aboveYou(x, z) + 0.6, z + Math.cos(way) * 0.6), new THREE.Vector3(x + Math.sin(way) * WATCH.man.long, aboveYou(x, z) + 0.6, z + Math.cos(way) * WATCH.man.long), 0.16, tintOfBody('knightshift'), performance.now()); note('swoosh'); break;
       // One hour of the clock.
@@ -376,7 +376,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'snap': note('snap'); shake(0.06); burst('silk', x, 0.7, z, 16, 3.2, 1.1); burst('ember', x, 0.7, z, 8, 2.8, 1); sparks.throw(x, 0.7, z, Math.random() * 6, 24, 1.1, HOT); break;
       case 'shade': note('shade'); burst('dust', x, 0.3, z, 14, 1.8, 1.3); break;
       case 'slash': air.sweep({ x, z, y: 0.6, dir: way, arc: MANTIS.shade.arc, far: MANTIS.shade.reach, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); note('swoosh'); break;
-      case 'shadehit': { let best: (Shade & { hurt: number }) | null = null; for (const s of shadesAt.values()) if (!best || far(s, { x, z }) < far(best, { x, z })) best = s; if (best) best.hurt = 0; } note('soft'); sparks.throw(x, 0.8, z, Math.random() * 6, 12, 0.7, PALE); break;
+      case 'shadehit': { let best: (Shade & { hurt: number }) | null = null; for (const s of shadesAt.values()) if (!best || far(s, { x, z }) < far(best, { x, z })) best = s; if (best && moves(by)) best.hurt = 0; } note('soft'); sparks.throw(x, 0.8, z, Math.random() * 6, 12, 0.7, PALE); break;
       // The last fight. One cut across the whole glade: a long line of air, and dust and petals all along it.
       case 'great': {
         shake(0.3); note('snip'); note('swoosh'); const high = aboveYou(at.x, at.z) + 0.5, end = ahead({ x, z }, way, long);
@@ -387,7 +387,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // What her own shadow does after her.
       case 'twin': note('swoosh'); shake(0.1); if (way) air.sweep({ x, z, y: 0.7, dir: way, arc: 1, far: 3.4, deep: 0.4, ms: 110, tint: tintOfBody('seamantis', 'shadow') }, performance.now()); else gust('seamantis', x, z, nums().pounce.radius + 0.6, 0.26, 'shadow'); burst('dust', x, 0.2, z, 16, 3.4, 1.6); break;
       case 'dolls': note('snips'); note('shade'); dollHurt.length = 0; break;
-      case 'dollhit': { if (chain) { let best = 0, gap = 99; for (let i = 0; i < DOLLS.many; i++) { const d = far(ahead(chain, i / DOLLS.many * Math.PI * 2, chain.r), { x, z }); if (d < gap) { gap = d; best = i; } } dollHurt[best] = performance.now(); } note('soft'); sparks.throw(x, 0.7, z, Math.random() * 6, 10, 0.7, PALE); break; }
+      case 'dollhit': { if (chain) { let best = 0, gap = 99; for (let i = 0; i < DOLLS.many; i++) { const d = far(ahead(chain, i / DOLLS.many * Math.PI * 2, chain.r), { x, z }); if (d < gap) { gap = d; best = i; } } if (moves(by)) dollHurt[best] = performance.now(); } note('soft'); sparks.throw(x, 0.7, z, Math.random() * 6, 10, 0.7, PALE); break; }
       // The chain falls apart into scraps of paper.
       case 'torn': note('snap'); shake(0.12); if (chain) for (let i = 0; i < DOLLS.many; i++) { const p = ahead(chain, i / DOLLS.many * Math.PI * 2, chain.r); burst('silk', p.x, 0.7, p.z, 4, 2.4, 1.1); } break;
       case 'crush': note('crash'); note('snip'); shake(0.35); burst('silk', x, 0.7, z, 26, 4, 1.3); burst('dust', x, 0.15, z, 26, 4, 1.8); break;
@@ -440,7 +440,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         case 'off': marks.off(m.ids); break;
         // It shows when the fist or blade gets there, which is a moment after the server decided.
         case 'hit': blows.push({ m, at: performance.now() + fight.untilContact(m.by, performance.now()) }); break;
-        case 'did': did(m); break;
+        case 'did': actor(m.by); did(m); actor(null); break;
         case 'gives': if (figure instanceof SeamantisFigure) { for (const { who, items } of m.to) items.forEach((item, i) => parcels.push({ who, item, age: 0, from: (figure as SeamantisFigure).tip(new THREE.Vector3()).sub(group.position), aside: i - (items.length - 1) / 2 })); fight.note({ t: 'boss', sound: 'thread', x: at.x, z: at.z }); } break;
         case 'beaten': fell = false; said = 0; sewnTo = null; for (const b of boulders.values()) if (b.broke < 0) b.broke = 0; break;
       }

@@ -141,9 +141,9 @@ export class Snufferer extends Boss {
   override get small(): readonly Rock[] { return this.moths.map(({ x, z }) => ({ x, z, radius: SNUFF.moth.radius })); }
   private moth(way: number, act: MothAct = 'comes') {
     const { adventure } = this, { health, radius, apart } = SNUFF.moth, beside = ahead(this, way, apart), spot = adventure.land.isFree(beside.x, beside.z, 0.4) ? beside : ahead(this, way, this.body + 0.6);
-    const moth: Moth = { id: this.next++, ...spot, facing: wayTo(spot, this), health: healthFor(health, this.crowd, BOSS.group.more), act, age: 0, foe: { get x() { return moth.x; }, get z() { return moth.z; }, radius, hit: (_player, damage, dir) => {
+    const moth: Moth = { id: this.next++, ...spot, facing: wayTo(spot, this), health: healthFor(health, this.crowd, BOSS.group.more), act, age: 0, foe: { get x() { return moth.x; }, get z() { return moth.z; }, radius, hit: (player, damage, dir) => {
       if (moth.act === 'comes' || !this.moths.includes(moth)) return;
-      moth.health = Math.max(0, moth.health - damage); this.did('mothhit', moth, dir);
+      moth.health = Math.max(0, moth.health - damage); this.did('mothhit', moth, dir, player);
       if (!moth.health) { this.falls(moth); this.leaves(moth); }
     } } };
     this.moths.push(moth); addFoe(adventure, moth.foe);

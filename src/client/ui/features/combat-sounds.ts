@@ -15,7 +15,7 @@ import { hitOf, strengthOf, swingOf, type Asked } from '../../makings/sounds';
 import type { Beat } from './low-health';
 import { PuddleSounds } from './puddle-sounds';
 import { codedSources, inSeconds, recordings, strikesFrom, weaving, Woven } from './woven';
-import { doerOf, shareOf } from '../../others';
+import { loudness } from '../../others';
 
 const FAR = 14;
 /** How high each kind's voice is, next to an imp's. */
@@ -110,7 +110,7 @@ export class FightSounds {
   play(h: Happening, game: Game) {
     const a = this.audio;
     if (!a || !this.on) return;
-    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * Math.sqrt(shareOf(doerOf(h)));
+    const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, loud = (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
     if (loud <= 0) return;
     const t = a.currentTime + 0.001, p = 0.94 + Math.random() * 0.12;
     if (weaving.on && this.weave(h, game, t, loud)) return;

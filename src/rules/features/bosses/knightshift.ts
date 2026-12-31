@@ -185,9 +185,9 @@ export class Knightshift extends Boss {
   override get small(): readonly Rock[] { return this.men.map(({ x, z }) => ({ x, z, radius: WATCH.man.radius })); }
   private man(side: number) {
     const { adventure } = this, { health, radius, apart } = WATCH.man, beside = ahead(this, this.facing + side * 1.2, apart), spot = adventure.land.isFree(beside.x, beside.z, 0.4) ? beside : ahead(this, this.facing, side);
-    const man: Man = { id: this.nextMan++, ...spot, facing: this.facing, health: healthFor(health, this.crowd, BOSS.group.more), act: 'comes', age: 0, foe: { get x() { return man.x; }, get z() { return man.z; }, radius, hit: (_player, damage, dir) => {
+    const man: Man = { id: this.nextMan++, ...spot, facing: this.facing, health: healthFor(health, this.crowd, BOSS.group.more), act: 'comes', age: 0, foe: { get x() { return man.x; }, get z() { return man.z; }, radius, hit: (player, damage, dir) => {
       if (man.act === 'comes' || !this.men.includes(man)) return;
-      man.health = Math.max(0, man.health - damage); this.did('manhit', man, dir);
+      man.health = Math.max(0, man.health - damage); this.did('manhit', man, dir, player);
       if (!man.health) this.falls(man);
     } } };
     this.men.push(man); addFoe(adventure, man.foe);
