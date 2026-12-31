@@ -5,10 +5,10 @@ import type { ItemId } from '../items';
 import { impsIn, isDown, mindsIn } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
-import { grudgesOf, type Aggro, type Line } from './grudges';
+import { grudgesOf, type Aggro } from './grudges';
 
-/** What everyone has in their off-hand, every red line, and who has aggro. Sent whenever any of it changes. */
-export interface GuardNews { offhand: [who: number, item: ItemId][]; lines: Line[]; /** Whom each enemy goes for, and who may be next. */ aggro: Aggro[] }
+/** What everyone has in their off-hand, and who has aggro. Sent whenever any of it changes. */
+export interface GuardNews { offhand: [who: number, item: ItemId][]; /** Whom each enemy goes for, and who may be next. */ aggro: Aggro[] }
 const told = new WeakMap<Adventure, string>();
 
 export const guard: Feature = {
@@ -23,7 +23,8 @@ export const guard: Feature = {
       if (item) offhand.push([player.id, item]);
       if (isDown(adventure, player)) grudges.forgive(player.id);
     }
-    const news = { offhand, lines: grudges.step(), aggro: grudges.aggro() } satisfies GuardNews, text = JSON.stringify(news);
+    grudges.step();
+    const news = { offhand, aggro: grudges.aggro() } satisfies GuardNews, text = JSON.stringify(news);
     if (told.get(adventure) === text) return;
     told.set(adventure, text);
     adventure.news('guard', news as unknown as Note);

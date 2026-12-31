@@ -57,6 +57,8 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 /** For each friend who is there at the end, everyone gets this much more of what a camp gives, for up to so many friends. From so many people on there is a rare find too, in every camp. */
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
+/** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
+const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
 const TOGETHER = 10;
 
@@ -140,6 +142,8 @@ export class Stage {
   upOf(at: Spot) { return localTo(this.site, at.x, at.z)[1]; }
   /** Everyone in this camp, also who is knocked out. */
   get here(): Player[] { return [...this.adventure.players.values()].filter(p => this.holds(p)); }
+  /** Whether only one person is around, also a little outside of the camp. Then a small camp may go easier on them. */
+  get alone() { return [...this.adventure.players.values()].filter(p => far(p, this.site) < ALONE).length < 2; }
   /** Those who can fight. */
   get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
   nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }

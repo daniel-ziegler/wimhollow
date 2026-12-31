@@ -36,10 +36,11 @@ export const pier: Camp = {
   },
 };
 
-/** The second and the third dance in the Fairy Ring. They come in between the mushrooms. */
-const DANCES: readonly { says: string; who: readonly Who[] }[] = [
-  { says: 'The second dance! Three more step into the ring.', who: [['whirl', 'elite', -5.6, 2.4, 0.75], ['whirl', 'grunt', 5.6, 2.4], ['whirl', 'grunt', 0, -5]] },
-  { says: 'The last dance! The oldest of them join in.', who: [['whirl', 'scrapper', 0, 5], ['totter', 'elite', -5.4, -1, 0.36], ['whirl', 'grunt', 5.4, -1]] },
+/** The dances of the Fairy Ring. From the second on they come in between the mushrooms. alone: who dances with somebody who has come without friends. The Ring lies close to the start, so it isn't to be a wall for them. */
+const DANCES: readonly { says: string; who: readonly Who[]; alone: readonly Who[] }[] = [
+  { says: 'They have left room for one more.', who: [['whirl', 'veteran', -2.6, 0.6], ['whirl', 'scrapper', 2.6, 0.4], ['totter', 'veteran', 0, 2.8]], alone: [['whirl', 'scrapper', -2.6, 0.6], ['totter', 'grunt', 0, 2.8]] },
+  { says: 'The second dance! More of them step into the ring.', who: [['whirl', 'elite', -5.6, 2.4, 0.75], ['whirl', 'grunt', 5.6, 2.4], ['whirl', 'grunt', 0, -5]], alone: [['whirl', 'scrapper', -5.6, 2.4], ['whirl', 'grunt', 5.6, 2.4]] },
+  { says: 'The last dance! The oldest of them join in.', who: [['whirl', 'scrapper', 0, 5], ['totter', 'elite', -5.4, -1, 0.36], ['whirl', 'grunt', 5.4, -1]], alone: [['whirl', 'grunt', 0, 5], ['totter', 'scrapper', -5.4, -1]] },
 ];
 
 export const ring: Camp = {
@@ -49,15 +50,19 @@ export const ring: Camp = {
   gives: { glowcap: 5, violet_silk: 1, golden_acorn: 1 },
   build(s: Stage) {
     s.put('dancering', 0, -0.6, FRONT); s.put('caplamp', -2.8, -7.8, FRONT); s.put('caplamp', 2.8, -7.8, FRONT); s.put('feasttable', -4.4, 7.2, FRONT); s.put('toadseat', -6, 5.8, FRONT); s.put('toadseat', -2.8, 6, FRONT); s.put('caplamp', 5, 6.2, FRONT); s.put('bellflower', 7.4, -1.4); s.put('bellflower', -7.4, -0.8);
-    let dance = s.squad([['whirl', 'veteran', -2.6, 0.6], ['whirl', 'scrapper', 2.6, 0.4], ['totter', 'veteran', 0, 2.8]], { near: 5.4 }), n = 0, waits = false, over = false;
-    s.says = 'They have left room for one more.';
+    const [first] = DANCES;
+    let few = s.alone, dance = s.squad(few ? first!.alone : first!.who, { near: 5.4 }), n = 1, waits = false, over = false;
+    s.says = first!.says;
     s.chest(1.6, 7.4, { shut: () => (over ? null : 'The dance isn’t over yet.'), opened: () => s.finish() });
     s.each(() => {
+      // A friend who comes before the first dance has begun brings the third partner in.
+      if (few && (dance.fights || !dance.left)) few = false;
+      else if (few && !s.alone) { few = false; s.foe(dance, first!.who[1]!); }
       if (over || waits || dance.left) return;
       const next = DANCES[n++];
       if (!next) { over = true; s.says = 'The dance is over. Open the chest.'; return; }
       waits = true;
-      s.later(1600, () => s.come(next.who, next.says, squad => { dance = squad; waits = false; }));
+      s.later(1600, () => s.come(s.alone ? next.alone : next.who, next.says, squad => { dance = squad; waits = false; }));
     });
   },
 };

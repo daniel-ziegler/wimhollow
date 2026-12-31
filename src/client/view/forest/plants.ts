@@ -116,7 +116,7 @@ const DOWN = { x: 0.669, z: 0.743 }; // down the screen
 /** How far past the rim of a step in the land a place in and around a chunk is, where its rock face is drawn in front of it, or 0 where there is none. */
 function rockFaces(wild: Wild, cx: number, cz: number): (x: number, z: number) => readonly [past: number, front: number] {
   const west = cx * CHUNK, north = cz * CHUNK, some: { ax: number; az: number; dx: number; dz: number; long: number; front: number; aside: number; high: number }[] = [];
-  for (const { rim, high: tall } of wild.drops ?? []) for (let i = 1; i < rim.length; i++) {
+  for (const { rim, high: tall, bank } of wild.drops ?? []) if (!bank) for (let i = 1; i < rim.length; i++) {
     const [ax, az] = rim[i - 1]!, [bx, bz] = rim[i]!, high = tall * SEEN_DOWN, long = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / long, dz = (bz - az) / long, front = dz * DOWN.x - dx * DOWN.z;
     // Where its front is turned away from the camera, nothing but the rim shows.
     if (long > 0 && front > -0.15 && Math.max(ax, bx) > west - high - 1 && Math.min(ax, bx) < west + CHUNK + 1 && Math.max(az, bz) > north - high - 1 && Math.min(az, bz) < north + CHUNK + 1) some.push({ ax, az, dx, dz, long, front, aside: dx * DOWN.x + dz * DOWN.z, high });

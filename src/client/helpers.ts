@@ -5,6 +5,7 @@ import { bossesOf } from '../rules/features/bosses';
 import { isIn, outOf } from '../rules/features/bosses/marks';
 import { wornBy } from '../rules/features/gear';
 import { chainOf, drainPlayer, healthOf, impsIn, isDown, WEAPONS, weaponOf } from '../rules/features/combat';
+import { befriend } from '../rules/features/groups';
 import { kindOf } from '../rules/features/kinds';
 import { isTucked, TOAD, toadOf, type ToadNews } from '../rules/features/toad';
 import type { ServerMessage } from '../rules/protocol';
@@ -45,6 +46,7 @@ export class Helpers {
       this.all.push({ player, seq: 0, freeAt: 0, blows: 0 });
       this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
       if (this.hunts) this.hunts(player); else this.adventure.joined(player);
+      befriend(this.adventure, this.leader, player);
     }
   }
 

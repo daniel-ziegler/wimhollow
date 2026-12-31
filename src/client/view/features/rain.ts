@@ -5,7 +5,7 @@ import type { Game } from '../../game';
 import { SEEN_GLSL } from '../coast/line';
 import { Batch, custom, ON_GROUND } from '../ink';
 import { heightAt, HEIGHTS_GLSL } from '../mountain/ground';
-import { Puddles, type Puddle } from '../puddles';
+import { pools, Puddles, type Puddle } from '../puddles';
 import { bare, part } from '../shapes';
 import { PICTURE, SKY } from '../sky';
 import type { FeatureView, Scene } from './scene';
@@ -85,6 +85,9 @@ void main() { float beat = uSeconds/.62 + aOwn.z*7., turn = floor(beat), wide = 
   /** How wide a ring gets, so that it ends about where the water does. */
   const reach = (pool: Puddle, x: number, z: number) => Math.max(0.12, pool.r * 0.92 - Math.hypot(x - pool.x, z - pool.z));
   const ring = (x: number, z: number, wide: number, lasts = 0.75, small = false) => growing.push({ small, x, y: heightAt(x, z) + 0.03, z, age: 0, lasts, wide });
+
+  // The land that is drawn last sets it, as with `under` in bits.ts.
+  pools.strike = (x, z, big) => { const pool = SKY.uWet.value > 0.35 ? puddles.at(x, z) : null; if (!pool) return false; splash(x, z, null, big); ring(x, z, reach(pool, x, z), 0.85); ring(x, z, reach(pool, x, z) * 0.6, 0.65); return true; };
 
   return {
     group, early: true, grounded: true,

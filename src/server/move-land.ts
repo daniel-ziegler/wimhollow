@@ -28,8 +28,8 @@ export function mayFollow(from: LandName, to: LandName) {
 }
 /** Where worlds stay whose land has a newer one that they may not go to: at the last of their own. */
 const STAYS: { readonly [From: string]: LandName } = { 'divided camped': STAYED };
-/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. */
-export const goesOn = (from: LandName, newest: LandName): LandName => STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest;
+/** The land that a save on this one stands on from now on, if new worlds begin on `newest`. Those with camps stay on just their own, because the camps stand elsewhere on each, where people may have built. */
+export const goesOn = (from: LandName, newest: LandName): LandName => (from.startsWith('camped-') ? from : STAYS[`${from.split('-')[0]} ${newest.split('-')[0]}`] ?? newest);
 const BRANCHES: { readonly [From in LandName]?: readonly LandName[] } = { 'forest-13': ['gear-1', 'gear-2'], 'wide-8': ['intro-1', 'intro-2', 'intro-3', 'intro-4'], 'wide-9': ['intro-2', 'intro-3', 'intro-4'], 'wide-10': ['intro-3', 'intro-4'] };
 const AROUND = 1.2; // tiles kept free of trees, bushes and rocks around what people built
 
@@ -70,6 +70,8 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const before = make(from);
       // First of all, so that everything below finds it where it belongs.
       const went = goAlong(before, map, save, adventure);
+      // The places where glowcaps grow in groups are other ones on other land, so they are laid anew (features/sprouts.ts).
+      adventure?.note('sprouts:glowcaps', false);
       const objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
       // Numbers that still mean the same tree, bush or rock.
       const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);

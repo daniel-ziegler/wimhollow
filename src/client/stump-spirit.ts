@@ -7,7 +7,10 @@ import type { Game } from './game';
 /** startles: it is woken. angry: it grumbles. looks: it has noticed what you carry. drinks: your soup. calls: the Spirit Mount. awake: anything else while you talk. */
 export type Mood = 'asleep' | 'startles' | 'angry' | 'looks' | 'drinks' | 'calls' | 'awake';
 const stages = new WeakMap<Game, SpiritStage | null>(), figures = new WeakMap<Game, Object3D>(), moods = new WeakMap<Game, { mood: Mood; since: number }>();
-export const hearSpirit = (game: Game, stage: SpiritStage | null) => { stages.set(game, stage); };
+const tolds = new WeakMap<Game, boolean>();
+export const hearSpirit = (game: Game, stage: SpiritStage | null, told = false) => { stages.set(game, stage); tolds.set(game, told); };
+/** Whether it has said that its waystone brings you back. */
+export const isStoneTold = (game: Game) => tolds.get(game) === true;
 export const spiritStageOf = (game: Game): SpiritStage | null => stages.get(game) ?? null;
 /** What people call it: its name once the cook has told them. */
 export const stageName = (game: Game) => (spiritStageOf(game) === null ? 'Old spirit' : SPIRIT_NAME);

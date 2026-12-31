@@ -46,13 +46,15 @@ export const CAMP_SITES: readonly CampSite[] = [
   // The large one: a bay with a town around it.
   { id: 'town', x: 538, z: 622, horn: [-14, -51.6], joins: [[561.3, 676.3], [565, 677.6], [569.4, 677]], ring: 'rocks', bay: [[3, -40, 3, -20, 13.5], [-5, -21, 12, -21, 9], [18, -36, 18, -34, 8]] },
   // Each about one thing that a group has to do together. They come last, because the numbers of what stands in a camp go by its place in this list, and saved worlds know them.
-  { id: 'beds', x: 519, z: 211, horn: [5.4, -28], joins: [[540.6, 232], [542.4, 231.6]] },
+  { id: 'beds', x: 448, z: 230, horn: [5.4, -28], joins: [[466.8, 248], [469, 251.4], [470, 252.6]] },
   { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
   { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true },
   { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, asDrawn: true },
 ];
 /** Those on 'camped-2' and 'camped-3'. */
 export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
+/** Those on 'camped-4', where the Watered Garden stood in the Near Woods, among people who came far too early for it. */
+export const CAMPS_BEFORE: readonly CampSite[] = CAMP_SITES.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
 const FIRST = 2_000_000, EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;

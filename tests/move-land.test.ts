@@ -7,7 +7,7 @@ import { HOLLOW_FIRST, hollowness, NEAR, spotAt } from '../src/rules/hollow';
 import { FURTHER } from '../src/rules/hollow-further';
 import { WIDER_FIRST } from '../src/rules/hollow-wide';
 import { Land } from '../src/rules/land';
-import { CAMP_SITES, FIRST_CAMPS } from '../src/rules/camps-land';
+import { CAMP_SITES } from '../src/rules/camps-land';
 import { LANDS, STAYED, WORLDS, type LandName } from '../src/rules/lands';
 import { tileAt } from '../src/rules/map';
 import type { ServerMessage } from '../src/rules/protocol';
@@ -198,23 +198,15 @@ it('a world from before the camps got land of their own stays as it is, with wha
   for (const thing of things) expect(after).toContainEqual(thing);
   expect(after).toHaveLength(things.length);
 }, 120_000);
-it('a world with the first eleven camps gets the other four, and keeps what people built, also where a new one comes', () => {
-  const site = CAMP_SITES.at(-1)!, elsewhere = { x: 480.5, z: 60.5 }, first = start('camped-3');
-  first.adventure.thing({ id: 90_001, kind: 'storage_chest', x: site.x + 0.5, z: site.z + 0.5, state: {} }); first.adventure.thing({ id: 90_002, kind: 'floor', ...elsewhere, state: {} });
-  for (const { id } of FIRST_CAMPS) first.adventure.note(`camp-built:${id}`, true);
-  first.save.putPlayer('ada', { name: 'Ada', look: 2, x: 480.5, z: 62.5, facing: 0 }, now);
-  const next = start(WORLDS.divided), { things } = next.adventure.load();
-  expect(next.wild.land).toBe(WORLDS.divided);
-  expect(things.find(t => t.id === 90_001)).toMatchObject({ kind: 'storage_chest' }); expect(things.find(t => t.id === 90_002)).toMatchObject(elsewhere);
-  expect(next.save.player('ada')).toMatchObject({ x: 480.5, z: 62.5 });
-  // No tree, bush or rock changes its number, because a felled one is remembered by it.
-  const [was, then] = (['camped-3', 'camped-4'] as const).map(name => new Map(LANDS[name]().scenery.map(s => [s.id, s])));
-  for (const [id, s] of then!) { const before = was!.get(id); if (before) expect([before.x, before.z], String(id)).toEqual([s.x, s.z]); }
-  const world = new Room(LANDS['camped-4'](), next.save, () => now, next.wild, { save: next.adventure, testing: true, gear: true, intro: true, random: () => 0.5 });
-  welcome(world, 'Ben');
-  const after = next.adventure.load().things;
-  for (const { id } of CAMP_SITES.slice(FIRST_CAMPS.length)) expect(after.filter(t => t.state.camp === id).length, id).toBeGreaterThan(3);
-  expect(after.find(t => t.id === 90_001)).toBeDefined();
+it('a world with camps stays on its own land, with what people built where newer ones have a camp', () => {
+  const site = CAMP_SITES.find(s => s.id === 'beds')!;
+  for (const name of ['camped-2', 'camped-3', 'camped-4'] as const) expect(goesOn(name, WORLDS.divided)).toBe(name);
+  const first = start('camped-4');
+  first.adventure.thing({ id: 90_001, kind: 'storage_chest', x: site.x, z: site.z, state: {} });
+  const next = start(goesOn('camped-4', WORLDS.divided));
+  expect(next.wild.land).toBe('camped-4'); expect(next.adventure.load().things.find(t => t.id === 90_001)).toMatchObject({ x: site.x, z: site.z });
+  // Each still has its own camps, and people get in.
+  for (const [name, camps] of [['camped-3', 11], ['camped-4', 15]] as const) { const map = LANDS[name](); expect(map.camps).toHaveLength(camps); if (name === 'camped-4') expect(map.camps!.find(s => s.id === 'beds')!.x).toBe(519); }
 }, 120_000);
 it('takes bases, puzzles, people and their homes along where the start plateau grew, and leaves what is elsewhere', () => {
   const { adventure, save } = start('divided-8'), put = (id: number, kind: ThingKind, x: number, z: number, state: ThingState = {}) => adventure.thing({ id, kind, x, z, state });
