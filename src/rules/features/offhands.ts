@@ -29,6 +29,8 @@ export type OffhandNews =
   | { t: 'back'; by: number; ids: readonly number[]; x: number; z: number }
   /** Free ones, which vanish where they are. */
   | { t: 'gone'; ids: readonly number[] }
+  /** A blow has set several off that come in so many milliseconds, only for how it looks. */
+  | { t: 'soon'; by: number; ms: number }
   /** Only for whoever has them. */
   | { t: 'knives'; left: number };
 

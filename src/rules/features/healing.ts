@@ -13,7 +13,6 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { isRaised } from './shield';
 import { far as gap } from '../numbers';
 import { dealsAs } from './sources';
 
@@ -329,7 +328,7 @@ export const healing: Feature = {
     }
     mine.casts = mine.casts.filter(cast => {
       const { player } = cast;
-      if (isDown(adventure, player) || player.dashes > cast.dashes || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
+      if (isDown(adventure, player) || player.dashes > cast.dashes) { tell(adventure, { ends: player.id }); return false; }
       while (cast.pulses.length && cast.pulses[0]!.at <= now) pulse(adventure, cast, cast.pulses.shift()!);
       return cast.pulses.length > 0;
     });

@@ -7,7 +7,7 @@ import './together.css';
 
 export const TOGETHER = query.has('together');
 export const BUILDS: Readonly<Record<BuildId, readonly [name: string, line: string]>> = {
-  tank: ['Tank', 'A shield and lots of health. Hold right click to block, and keep the enemies on you.'],
+  tank: ['Tank', 'A shield and lots of health. Throw it to pull the enemies to you, and keep them there.'],
   healer: ['Healer', 'A staff with Life. It heals friends and hurts enemies.'],
   damage: ['Heavy hitter', 'A greatsword or hammer. Slow, big swings that hit several enemies.'],
   archer: ['Archer', 'A bow. Stay far away and shoot.'],

@@ -23,7 +23,7 @@ import { chargeOf, halfOf, PRISM, sizeOf as prismSize } from '../../rules/featur
 import { digNow } from '../../rules/features/kinds/grumpeak';
 import { HUFF, landsAt, leapOf, stingOf } from '../../rules/features/kinds/huffball';
 import { QUICK } from '../../rules/features/kinds/kind';
-import { cutOf, IMPS } from '../../rules/features/kinds/lighter';
+import { againOf, stillOf, cutOf, IMPS } from '../../rules/features/kinds/lighter';
 import { CHASE, pawOf, warnOf } from '../../rules/features/kinds/thistle-cub';
 import { leapOf as whirlsOf, LURK } from '../../rules/features/kinds/thistlurk';
 import { SLAM, slamOf } from '../../rules/features/kinds/totter';
@@ -41,10 +41,10 @@ export interface Threat {
   mark: Mark;
   /** When it began to show, when it hurts, and until when. */
   shows: number; lands: number; until: number;
-  /** Whose blow it is, if a shield can stop it. */
+  /** Whose blow it is, if it is somebody's. */
   foe: number | null;
   /** About how much it hurts. */
-  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank holds the shield up even if that only halves it. */ swing?: boolean;
+  harm: number; /** One of a boss's swings as it runs after them: walking away doesn't help, so a tank takes it. */ swing?: boolean;
 }
 type Strike = Pick<Threat, 'mark' | 'lands' | 'harm'> & { until?: number };
 
@@ -70,9 +70,9 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
     case 'imp': {
       const { far, arc } = cutOf(size * reach);
       if (state === 'slash') return wedge(far, arc, imp.since + IMPS.lands);
-      const long = state === 'wind' ? IMPS.wind * (imp.mad ? QUICK : 1) : IMPS.again, lands = after(long) + IMPS.lands;
+      const long = state === 'wind' ? IMPS.wind * (imp.mad ? QUICK : 1) : againOf(), lands = after(long) + IMPS.lands;
       // It runs at people until shortly before.
-      return wedge(far + Math.min(1.2, Math.max(0, lands - now - IMPS.lock) / 1000 * IMPS.runs), arc, lands);
+      return wedge(far + Math.min(1.2, Math.max(0, lands - now - stillOf()) / 1000 * IMPS.runs), arc, lands);
     }
     case 'cub': { const { far, arc } = pawOf(size * reach, form); return state === 'peek' ? wedge(far, arc, after(warnOf(form)) + CHASE.lands) : state === 'slash' ? wedge(far, arc, imp.since + CHASE.lands) : null; }
     // Whoever hits it as it comes throws it back, so only its own way is dangerous.
@@ -144,7 +144,7 @@ export class Threats {
         else if (m.t === 'drop') this.add(spot(m.x, m.z, m.r ?? TOAD.rain.radius), TOAD.rain.falls * 1000, (TOAD.rain.falls + (m.burns ?? TOAD.rain.burns)) * 1000, TOAD.rain.damage * (m.r ? 2 : 1));
         break;
       }
-      case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), HONEY.flies, HONEY.flies + 100, HONEY.damage); break; }
+      case 'honey': { const m = message.news as unknown as HoneyNews; if (m.t === 'fling') this.add(spot(m.to[0], m.to[1], HONEY.splash * m.size), m.flies, m.flies + 100, HONEY.damage); break; }
       case 'nets': { const m = message.news as unknown as NetNews; if (m.t === 'cast') this.add(spot(m.to[0], m.to[1], m.wide), m.flies, m.flies + 100, m.rock ? 6 : 15); break; }
       case 'tendrils': {
         const m = message.news as unknown as TendrilNews;

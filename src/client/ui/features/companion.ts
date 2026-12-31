@@ -4,6 +4,7 @@ import { nearEnough } from '../../../rules/features/puzzle-board';
 import { USE_REACH } from '../../../rules/config';
 import { cropOf, isRipe } from '../../../rules/crops';
 import { FENCINGS } from '../../fencing';
+import { choppingOf } from '../../chopping/chopping';
 import { companionOf } from '../../companion';
 import { waitsToRemember } from '../../memory';
 import { mistOf } from '../../mist';
@@ -25,6 +26,8 @@ const OVER = 0.5;
 const STILL = 500;
 /** A thing that E could use is always closer than this. Also after food in hand (BEHIND in food.ts): it is always beside you, so E would never eat otherwise. */
 const LAST = 6;
+/** After a rare tree got away, in milliseconds: when it is out of sight, and when it is too late to say something about it. */
+const LOST = { gone: 1900, late: 15_000 } as const;
 /** From this much rain on your screen it counts as raining, from 0 to 1. */
 const RAINS = 0.3;
 /** Down the screen, along the ground, and how much of a tile up is seen as one. */
@@ -36,11 +39,13 @@ export const isCovered = () => showing.waits || isHiding();
 export const isHiding = () => document.querySelector('#loading:not(.gone)') !== null || document.body.classList.contains('reading') || ['unlocked', 'gift'].some(id => { const e = document.getElementById(id); return e && !e.hidden; }) || document.getElementById('waking') !== null || isVictory();
 
 export const wim: StartScreen = (app: App) => {
-  const { game } = app, mine = companionOf(game), fight = fightOf(game), bubble = document.createElement('div');
+  const { game } = app, mine = companionOf(game), trees = choppingOf(game), fight = fightOf(game), bubble = document.createElement('div');
   /** Whether it has said that you can go on without it, as the rules keep it. null: they haven't said. */
   let parted: boolean | null = null;
   /** The same for your first rain. */
   let rained: boolean | null = null;
+  /** The same for the first rare tree that got away from you. */
+  let sighed: boolean | null = null;
   /** The animals of the puzzles that it has pointed out, as the rules keep them. */
   let animals: NewAnimal[] | null = null;
   /** One that is new to you, in the fence puzzle that you are at. */
@@ -82,7 +87,7 @@ export const wim: StartScreen = (app: App) => {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
     changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean; north: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; mistOf(game).north = told.north; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean; tree: boolean; north: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; sighed = told.tree; mistOf(game).north = told.north; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;
@@ -99,6 +104,9 @@ export const wim: StartScreen = (app: App) => {
       const found = animals && !waits ? newAnimal() : undefined;
       if (found && mine.points(found)) { animals = [...animals!, found]; app.ask('wim', { animal: found }); }
       if (rained === false && mine.hums(elapsedMs, SKY.uRain.value > RAINS, waits)) { rained = true; app.ask('wim', { rained: true }); }
+      // Once it is out of sight, and not long after, or it would come out of nowhere.
+      const since = trees.lostFor;
+      if (since !== null && (sighed || since > LOST.late)) trees.forgets(); else if (since !== null && since > LOST.gone && sighed === false && mine.sighs(waits)) { trees.forgets(); sighed = true; app.ask('wim', { tree: true }); }
       if (mistOf(game).north === false && mine.pointsNorth(elapsedMs, waits)) { mistOf(game).north = true; app.ask('wim', { north: true }); }
       const warns = mine.warns(now, quiet || mine.telling, isHidden() || mine.telling);
       if (warns) app.ask('wim', { warned: warns });

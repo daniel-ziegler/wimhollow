@@ -8,16 +8,19 @@ import type { Game } from '../../game';
 import type { Burning } from '../../pack/ball-fire';
 import { ballFire } from '../../pack/edge';
 import { Fire } from '../fire';
+import { givesUp, grownIn, looseAt, offBlade, stillSwings, type Loose } from '../off-blade';
 import { Batch } from '../ink';
 import { shed, slivers, Sparks } from './fireball-looks';
 import type { FeatureView, Scene } from './scene';
 import { actor, share, small } from '../../others';
 
 const HIGH = 0.72;
+/** How long one that comes off a blade takes from there to where the server has it, in seconds. */
+const JOINS = 0.17;
 /** The throw: the free hand shoots out, stays there for a moment and comes back. In milliseconds. */
 const OUT = 70, HOLD = 210, OVER = 400;
 
-interface Ball { by: number; x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number }
+interface Ball { by: number; x: number; z: number; way: number; age: number; far: number; burns: Burning; /** Where the server says it goes next, one spot after the other. */ path: { x: number; z: number }[]; /** Where it flies after the last of them. */ goes: number; /** Whom it turns to by itself until the server says more. */ to: { x: number; z: number } | null; /** The last of them is where it bursts. */ ends: boolean; /** For how long it has waited inside somebody for that, in seconds. */ waits: number; /** Where it came off a blade, next to where the server's is: ahead, to the side and up, in tiles. */ off: [number, number, number] | null }
 /** So long before it reaches somebody's body it begins to sink into them, in tiles. */
 const SINKS = 0.3;
 /** The longest it waits inside somebody, in seconds. */
@@ -44,7 +47,18 @@ function move(ball: Ball, far: number) {
   }
 }
 
+/** Where it is drawn. One from a blade goes on the way that swung, and bends into its own way. */
+function seen({ x, z, way, age, off }: Ball) {
+  if (!off || age >= JOINS) return { x, y: HIGH, z, way };
+  const q = age / JOINS, left = (1 - q) ** 2, ahead = off[0] * left, side = off[1] * left, sin = Math.sin(way), cos = Math.cos(way);
+  // How fast it goes ahead and to the side there, for the way that its flames point.
+  const slows = 2 * (1 - q) / JOINS, on = FIREBALL.speed - off[0] * slows, over = -off[1] * slows;
+  return { x: x + sin * ahead + cos * side, y: HIGH + off[2] * left, z: z + cos * ahead - sin * side, way: way + Math.atan2(over, Math.max(on, FIREBALL.speed * 0.5)) };
+}
+
 function live(game: Game): Scene {
+  /** Those that have come off a blade and aren't thrown yet. */
+  let soon: { by: number; until: number }[] = [], loose: { one: Loose; burns: Burning; was: { x: number; z: number } }[] = [];
   const group = new THREE.Group(), fire = new Fire(), balls = new Map<number, Ball>(), flames = ballFire(), mine = fireballsOf(game), fight = fightOf(game);
   const sparks = new Sparks(), pieces = slivers().map(shape => new Batch(shape, true));
   group.add(fire.mesh, flames.mesh, ...pieces.map(p => p.group));
@@ -61,15 +75,18 @@ function live(game: Game): Scene {
   };
   return {
     group, first() { const own = new Fire(); own.wink({ x: 0, y: 0.5, z: 0 }); own.update(0.016); return [own.mesh, ...flames.ready()]; },
-    welcome() { for (const id of [...balls.keys()]) drop(id); },
+    welcome() { for (const id of [...balls.keys()]) drop(id); for (const l of loose) l.burns.out(); loose = []; soon = []; },
     news(message) {
       const m = message as FireballNews;
       if (m.t === 'ready') { mine.wait(m.ms, performance.now()); return; }
       if (m.t === 'ball') {
-        balls.set(m.id, { by: m.by, x: m.x, z: m.z, way: m.way, age: 0, burns: flames.add(m.x, HIGH, m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0 });
+        const now = performance.now(), i = (soon = soon.filter(s => s.by !== m.by), loose).findIndex(l => l.one.who === m.by), [waiting] = i < 0 ? [] : loose.splice(i, 1), one = waiting?.one ?? offBlade(game, m.by, m.way, 1, now), at = one && looseAt(game, one, now), sin = Math.sin(m.way), cos = Math.cos(m.way);
+        const off: Ball['off'] = at ? [(at.x - m.x) * sin + (at.z - m.z) * cos, (at.x - m.x) * cos - (at.z - m.z) * sin, at.y - HIGH] : null;
+        balls.set(m.id, { by: m.by, x: m.x, z: m.z, way: m.way, age: 0, burns: waiting?.burns ?? flames.add(at?.x ?? m.x, at?.y ?? HIGH, at?.z ?? m.z, m.way), far: m.far, path: [], goes: m.way, to: spot(m.to), ends: false, waits: 0, off });
         if (m.by !== game.you) mine.cast(m.by, m.way, performance.now());
         return;
       }
+      if (m.t === 'soon') { soon.push({ by: m.by, until: performance.now() + m.ms }); return; }
       const ball = balls.get(m.id);
       if (m.t === 'bend') {
         if (!ball) return;
@@ -82,6 +99,15 @@ function live(game: Game): Scene {
     },
     frame(now, elapsed) {
       const seconds = Math.min(elapsed, 100) / 1000;
+      soon = soon.filter(s => {
+        if (stillSwings(game, s.by, now) && now < s.until) return true;
+        const one = offBlade(game, s.by, null, s.until - now, now), at = one && looseAt(game, one, now); if (at) loose.push({ one, burns: flames.add(at.x, at.y, at.z, one.dir + one.goes * Math.PI / 2), was: at }); return false;
+      });
+      loose = loose.filter(l => {
+        actor(l.one.who); const at = givesUp(l.one, now) ? null : looseAt(game, l.one, now); if (!at) { l.burns.out(); return false; }
+        const x = at.x - l.was.x, z = at.z - l.was.z, big = 0.35 + 0.65 * grownIn(l.one, now); l.was = at;
+        l.burns.to(at.x, at.y, at.z, Math.hypot(x, z) > 0.01 ? Math.atan2(x, z) : l.one.dir, big * small()); fire.glow(at, 0.6 * big * share()); return true;
+      });
       for (const [id, ball] of balls) {
         actor(ball.by); const long = FIREBALL.speed * seconds;
         // Its explosion is on its way by then, unless the news got lost.
@@ -91,7 +117,7 @@ function live(game: Game): Scene {
         if (inside) ball.waits += seconds;
         else if (ball.ends || ball.path.length || ball.age * FIREBALL.speed <= ball.far) move(ball, long);
         const near = Math.max(0, Math.min(1, ...alive.map(i => (Math.hypot(i.x - ball.x, i.z - ball.z) - kindOf(i).radius) / SINKS), ...[...game.land.bodies].map(b => (Math.hypot(b.x - ball.x, b.z - ball.z) - b.radius) / SINKS)));
-        ball.burns.to(ball.x, HIGH, ball.z, ball.way, near * small()); fire.glow({ x: ball.x, y: HIGH, z: ball.z }, (0.7 + 0.15 * Math.sin(now / 23)) * share());
+        const at = seen(ball); ball.burns.to(at.x, at.y, at.z, at.way, near * small()); fire.glow({ x: at.x, y: at.y, z: at.z }, (0.7 + 0.15 * Math.sin(now / 23)) * share());
         if (ball.ends && !ball.path.length) { burst(ball, ball.way, ball.by); drop(id); continue; }
         if (ball.age > 0.1) { const dir = { x: Math.sin(ball.way), y: 0, z: Math.cos(ball.way) }; shed(fire, { x: ball.x - dir.x, y: HIGH, z: ball.z - dir.z }, dir, FIREBALL.speed, seconds, 0.5); }
       }

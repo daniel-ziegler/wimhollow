@@ -22,5 +22,5 @@ const MORE: typeof OVER = { totter: [0, 0.06, 0.1, 0.14, 0.18, 0.22], mender: [0
 /** Where its health bar is now, in tiles over the ground, whether it shows or not. */
 export function barHeight(imp: SeenImp): number {
   const { tall, tallNow } = FIGURES[imp.kind], step = rankWays.tier === 'stars' ? 0 : TIER_IDS.indexOf(tierOf(imp.rank));
-  return (tallNow ? tallNow(imp) + (MORE[imp.kind]?.[step] ?? 0) : OVER[imp.kind]?.[step] ?? tall) * (kindOf(imp).power?.size ?? 1);
+  return (tallNow ? tallNow(imp) + (MORE[imp.kind]?.[step] ?? 0) : OVER[imp.kind]?.[step] ?? tall) * (kindOf(imp).power?.size ?? 1) + (imp.raised ?? 0);
 }

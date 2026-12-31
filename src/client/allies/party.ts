@@ -2,7 +2,6 @@
 import type { Adventure } from '../../rules/adventure';
 import { isDown } from '../../rules/features/combat';
 import { prepareFeel, wearFeel } from '../../rules/features/feel-try';
-import type { GuardNews } from '../../rules/features/guard';
 import type { ServerMessage } from '../../rules/protocol';
 import type { Player, World } from '../../rules/world';
 import { Ally, foesIn, PLAYS, type Scene } from './brain';
@@ -30,7 +29,6 @@ export class Party {
 
   hear(message: ServerMessage) {
     this.heard.hear(message);
-    if (message.t === 'news' && message.feature === 'guard') { const m = message.news as unknown as GuardNews; if ('block' in m && m.clean) this.allies.find(a => a.player.id === m.block)?.parried(this.adventure.now); }
   }
 
   /** Call before each step of the world. */
