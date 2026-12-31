@@ -183,7 +183,10 @@ it('shows everyone just what they get from a boss, also what comes by luck', () 
   w.adventure.random = () => ((lucky = !lucky) ? 0.001 : 0.999);
   w.wait(8000);
   const shown = ada.heard.flatMap(m => { const { t, to } = (m.t === 'news' ? m.news : {}) as { t?: string; to?: { items: string[] }[] }; return t === 'gives' ? to!.flatMap(one => one.items) : []; });
-  expect(shown).toContain('violet_silk');
+  expect(shown).toContain('pale_silk');
+  // One Violet silk is worth 16 Pale ones, far too much for the first hour.
+  expect(shown).not.toContain('violet_silk');
+  expect(w.adventure.bag(ada.me).violet_silk).toBeUndefined();
   expect(shown.includes('living_thread')).toBe(w.adventure.bag(ada.me).living_thread === 2);
 });
 
