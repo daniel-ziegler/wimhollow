@@ -194,7 +194,8 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
   expect(here.map(p => (['nightglass_halberd', 'moonwood_lantern', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true, false], [true, true, false]]);
-  for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
+  // Straight into the glade, as by a waystone: nobody finds the usual one there.
+  for (const [away, long] of [[3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
   beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);
 }, 120_000);
