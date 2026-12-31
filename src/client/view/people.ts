@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { WeaponName } from '../../rules/features/combat';
 import { MAKINGS, MATERIALS, type Material } from '../makings/matter';
 import { swapped } from '../makings/mix';
+import { isRose, roseOf } from '../rose';
 import { remade } from './gear/remade';
 import { PAILS, type SickleId } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
@@ -522,9 +523,9 @@ export class PeopleView {
   private readonly blades = new Map<string, THREE.BufferGeometry>();
   /** Weapons as if they were made of something else, which only happens on ?test=feel. */
   private readonly others = new Map<string, THREE.BufferGeometry>();
-  private madeOf(item: ItemId, usual: THREE.BufferGeometry) {
-    const to = swapped.material, from = Object.hasOwn(MAKINGS, item) ? MAKINGS[item as WeaponName].material : null; if (!to || !from || to === from) return usual;
-    const key = `${item} ${to}`; let own = this.others.get(key); if (!own) this.others.set(key, own = remade(usual, from === 'silver', MATERIALS[to].colors)); return own;
+  private madeOf(item: ItemId, usual: THREE.BufferGeometry, to: Material | null) {
+    const from = Object.hasOwn(MAKINGS, item) ? MAKINGS[item as WeaponName].material : null; if (!to || !from || to === from) return usual;
+    const key = `${item} ${to} ${usual.uuid}`; let own = this.others.get(key); if (!own) this.others.set(key, own = remade(usual, from === 'silver', MATERIALS[to].colors, kinOf(item) === 'willow_bow')); return own;
   }
   private readonly glow = inkGlow(marks(PERSON | SOLID));
   private readonly carried = new Map<string, { shape: THREE.BufferGeometry; bright: boolean }[]>();
@@ -571,14 +572,15 @@ export class PeopleView {
   /** The light over a blade, which is made with the first weapon in a hand. */
   first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
   /** Puts a weapon on someone's back, or takes it away. */
-  private hold(figure: Figure, item: ItemId | null, ethereal: boolean, sharp: SickleId | null) {
-    if ((figure.held?.item ?? null) === item && (!item || figure.held?.sharp === sharp) && (!item || figure.held?.ethereal === ethereal && figure.held.of === swapped.material)) return;
+  private hold(figure: Figure, item: ItemId | null, ethereal: boolean, sharp: SickleId | null, rose: boolean) {
+    const of = swapped.material ?? (rose && item ? roseOf(item) : null);
+    if ((figure.held?.item ?? null) === item && (!item || figure.held?.sharp === sharp) && (!item || figure.held?.ethereal === ethereal && figure.held.of === of)) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); if (figure.held.twin) figure.up.remove(figure.held.twin); for (const paint of figure.held.paints) paint.dispose(); figure.held.limbs?.shape.dispose(); }
     figure.held = null;
-    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item)))), of = swapped.material;
+    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item))));
     if (!item || !usual) return;
     if (sharp) this.blades.set(key, usual); else this.items.set(item, usual);
-    const made = sharp ? usual : this.madeOf(item, usual);
+    const made = sharp && !rose ? usual : this.madeOf(item, usual, of);
     // Each bow bends by itself.
     const bends = kinOf(item) === 'willow_bow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
@@ -750,7 +752,7 @@ export class PeopleView {
       // While they dissolve, only that light shape of them shows. Layers, because what is visible changes for many other reasons.
       if (faded > 0 || figure.faint) { figure.faint = faded > 0; const { flashes } = figure; figure.group.traverse(o => { if (o instanceof THREE.Mesh && !flashes.includes(o)) o.layers.set(faded > 0 ? 31 : 0); }); }
       figure.lids.visible = person.pose?.asleep ?? false;
-      this.hold(figure, person.holds, !!person.ethereal, person.holds === 'harvest_sickle' && person.sharp !== 'harvest_sickle' ? person.sharp ?? null : null);
+      this.hold(figure, person.holds, !!person.ethereal, person.holds === 'harvest_sickle' && person.sharp !== 'harvest_sickle' ? person.sharp ?? null : null, !!person.holds && isRose(person.id, person.holds));
       const carries = person.shows ?? (person.hand && person.hand !== person.holds ? person.hand : person.off);
       this.carry(figure, carries, carries === 'pail' || carries === 'pail_lily' ? person.water ?? 0 : 0);
       this.sling(figure, person.quiver);
