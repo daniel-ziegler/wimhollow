@@ -172,10 +172,11 @@ export const WEAPONS = {
     { time: 160, contact: 100, damage: 14, stagger: 12, push: 1.8, pull: 0, reach: 3.5, line: 0.9, behind: 0.6, steps: true, charges: true },
     { time: 680, contact: 110, damage: 24, stagger: 24, push: 6, pull: 0, reach: 4.2, line: 1.05, behind: 0.6, steps: true, charges: true },
   ] },
-  /** It takes both hands, and reaches further than any sword. Two sweeps bring everyone together in front of whoever holds it, and the chop comes down on that heap. The chop hardly pushes, so that the next sweep still finds them there. What the hook does is in halberd.ts. */
+  /** It takes both hands, and reaches further than any sword. Two sweeps bring everyone together in front of whoever holds it, a jab goes straight into that heap, and the chop comes down on it. The chop hardly pushes, so that the next sweep still finds them there. What the hook does is in halberd.ts. */
   nightglass_halberd: { reach: 2.65, arc: 1.9, most: 12, hearts: 0, from: 5.4, moves: [
     { time: 790, contact: 400, damage: 17, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
     { time: 760, contact: 370, damage: 17, stagger: 13, push: 2.4, pull: 0.2, charges: true, gathers: 1.75 },
+    { time: 500, contact: 230, damage: 14, stagger: 12, push: 0.3, pull: 0.45, reach: 3.6, line: 0.65, charges: true },
     { time: 1160, contact: 530, damage: 40, stagger: 36, push: 1.4, pull: 0.35, reach: 3.1, line: 1.2, charges: true },
   ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
