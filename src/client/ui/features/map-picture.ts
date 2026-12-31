@@ -33,13 +33,15 @@ const TOPS: Partial<Record<SceneryKind, { colors: readonly [string, string]; wid
   oak: { colors: COLORS.oak, wide: 2.3 }, pine: { colors: COLORS.oak, wide: 1.6 }, hollowtree: { colors: COLORS.hollowtree, wide: 2.3 }, mushroom: { colors: COLORS.mushroom, wide: 1.3 },
 };
 
+type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+
 function canvas(size: number) {
   const made = document.createElement('canvas');
   made.width = made.height = size;
   return made;
 }
 /** Many round spots of one color. Some hundred in one go, because filling thousands stops the picture. */
-function* spots(pen: CanvasRenderingContext2D, color: string, all: readonly (readonly [x: number, z: number, radius: number])[]) {
+function* spots(pen: Pen, color: string, all: readonly (readonly [x: number, z: number, radius: number])[]) {
   for (let from = 0; from < all.length; from += 300) {
     if (from) yield;
     pen.fillStyle = color;
@@ -50,7 +52,7 @@ function* spots(pen: CanvasRenderingContext2D, color: string, all: readonly (rea
 }
 
 /** Snow, meadows, cliffs and the clouds below, from what the mountain's ground is like. */
-function* paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
+function* paintMountain(pen: Pen, map: WorldMap) {
   const fine = 0.5, { size } = map, shape = mountainOf(map), PAST = pastOf(map.mountain);
   // Points beside each other in the same color are drawn as one.
   let color: string | null = null, from = 0;
@@ -73,13 +75,13 @@ function* paintMountain(pen: CanvasRenderingContext2D, map: WorldMap) {
 }
 
 /** The trees on its areas. Dark below and light above, as those of the forest. */
-function* paintWoods(pen: CanvasRenderingContext2D, map: WorldMap) {
+function* paintWoods(pen: Pen, map: WorldMap) {
   for (const { area, trees } of woodsOn(map)) for (const layer of [0, 1] as const)
     yield* spots(pen, (WOODS[area] ?? COLORS.fir)[layer]!, trees.map(({ u, v, wide }) => { const { x, z } = fromMountain(u, v); return [x - layer * 0.35, z + layer * 0.1, wide * 0.36 * (layer ? 0.62 : 1)]; }));
 }
 
 /** The ruined market: the green tops of its cliffs, and the open ground between them. */
-function* paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
+function* paintMarket(pen: Pen, shape: MarketShape) {
   const { x, z } = fromMarket(0, 0), fine = 0.5, { has, room } = marketOf(shape), far = shape === 'large' ? 130 : 80;
   for (let b = z - far; b < z + far; b += fine) { yield; for (let a = x - far; a < x + far; a += fine) if (has(a, b)) { pen.fillStyle = room(a, b) > 0 ? COLORS.meadow : COLORS.cliffs; pen.fillRect(a, b, fine * 1.4, fine * 1.4); } }
   // Its trees are painted into its pictures, so where they stand was written down from the drawing (concept/market/README.md).
@@ -87,7 +89,7 @@ function* paintMarket(pen: CanvasRenderingContext2D, shape: MarketShape) {
 }
 
 /** The sea around an island, deeper further out, with its beaches, and the mist where the mountain begins. */
-function* paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
+function* paintSea(pen: Pen, map: WorldMap, coast: Coast) {
   const { size } = map, FINE = fineOf(map), fine = 1 / FINE, depths = [0.8, 3, 7], more = fine * 0.4, first = map.wild!.apron ? APRON : 0;
   let done = 0;
   for (let tz = first; tz < size; tz++) {
@@ -116,7 +118,7 @@ function* paintSea(pen: CanvasRenderingContext2D, map: WorldMap, coast: Coast) {
   }
 }
 /** Mist lies over everything that is under it. */
-function paintMist(pen: CanvasRenderingContext2D, map: WorldMap) {
+function paintMist(pen: Pen, map: WorldMap) {
   pen.fillStyle = COLORS.mist;
   // Uneven on both sides, as its billows are in the world.
   for (let z = -12; z < 110; z += 0.5) for (let x = -12; x < 180; x += 0.5) {
@@ -130,7 +132,7 @@ function paintMist(pen: CanvasRenderingContext2D, map: WorldMap) {
 /** How far the land goes on past the first edges of the map at most. */
 const APRON = -100;
 /** The ground that goes on past the first edges of the map, before anything that grows there. How far it goes differs from side to side, so all of the picture is looked at. */
-function* paintApron(pen: CanvasRenderingContext2D, map: WorldMap) {
+function* paintApron(pen: Pen, map: WorldMap) {
   const coast = map.wild!.coast!, fine = 0.5;
   pen.fillStyle = COLORS.grass;
   // Far from the coast, on land or in the sea, a few tiles are taken at once.
@@ -144,7 +146,7 @@ function* paintApron(pen: CanvasRenderingContext2D, map: WorldMap) {
   }
 }
 /** The clouds that its coast falls off into beside the mountain. */
-function* paintClouds(pen: CanvasRenderingContext2D, map: WorldMap) {
+function* paintClouds(pen: Pen, map: WorldMap) {
   const coast = map.wild!.coast!, fine = 0.5;
   pen.fillStyle = COLORS.cloud;
   for (let z = -before(map); z < 140; z += fine) {
@@ -162,8 +164,9 @@ function* paintClouds(pen: CanvasRenderingContext2D, map: WorldMap) {
 const before = (map: WorldMap) => (map.mountain ? pastOf(map.mountain) : 0);
 
 /** It stops after every small part, for whoever paints it while the game runs. */
-function* paint(map: WorldMap, pathed: boolean): Generator<void, HTMLCanvasElement> {
-  const { size, wild } = map, FINE = fineOf(map), picture = canvas((size + before(map)) * FINE), pen = picture.getContext('2d')!;
+/** The whole land. A worker has no page, and gives a picture of its own to paint on. */
+export function* paint<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanvasElement>(map: WorldMap, pathed: boolean, on = canvas as (size: number) => C): Generator<void, C> {
+  const { size, wild } = map, FINE = fineOf(map), picture = on((size + before(map)) * FINE), pen = picture.getContext('2d') as Pen;
   pen.scale(FINE, FINE);
   pen.translate(before(map), before(map));
   pen.fillStyle = COLORS.grass;
@@ -226,7 +229,7 @@ export class MapPicture {
   readonly start: number;
   /** Points for each tile. */
   readonly fine: number;
-  private readonly whole: HTMLCanvasElement;
+  private readonly whole: HTMLCanvasElement | ImageBitmap;
 
   /** Paints it in small parts, one for each time that it is asked to go on, and then shows these squares of it in the same way. */
   static *slowly(map: WorldMap, pathed: boolean, seen: () => readonly number[]): Generator<void, MapPicture> {
@@ -240,7 +243,7 @@ export class MapPicture {
       for (const square of next) done.add(square);
     }
   }
-  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement) {
+  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement | ImageBitmap) {
     if (!painted) { const painting = paint(map, pathed); let part = painting.next(); while (!part.done) part = painting.next(); painted = part.value; }
     this.fine = fineOf(map); this.whole = painted; this.start = -before(map);
     this.shown = canvas(this.whole.width);
