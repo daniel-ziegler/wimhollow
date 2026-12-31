@@ -3,7 +3,7 @@ import { toneOf } from '../../songs';
 import { stringOf } from '../string-sound';
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf, moveIn } from '../../../rules/features/combat';
+import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { openedOf } from '../../opened';
@@ -147,7 +147,7 @@ export class FightSounds {
   private weaveAs(key: string, parts: readonly Sounding[], at: number, near: number, pace: number) {
     if (!parts.length) return;
     this.heard?.(key, parts.map(p => p.source));
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const tune = this.tunes(key), take = tune.take ? takesOf(key).find(one => one.id === tune.take)?.parts : undefined;
     this.woven!.play(tuned(take ? take(parts) : parts, tune), at + tune.late / 1000 / pace, near, pace, { out: this.through(tune), pitch: tune.pitch, long: tune.long, vary: tune.vary });
   }
@@ -213,7 +213,7 @@ export class FightSounds {
     const a = this.audio;
     if (!a || !this.on) return;
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
-    if (close <= 0 || (!alone && !isHeard(h, performance.now()))) return;
+    if (close <= 0 || (!alone && !isHeard(h, performance.now(), h.t === 'swing' && h.move > 0 && h.move === WEAPONS[h.weapon].moves.length - 1))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
@@ -222,7 +222,7 @@ export class FightSounds {
     const more = Math.max(0, tune.vary - 1), other = (1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more)) * (tired < 1 || (newSounds.on && !alone && h.t === 'thud' && h.by !== game.you) ? 0.92 + Math.random() * 0.16 : 1), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
     if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const loud = close * tired * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
     const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
@@ -253,8 +253,8 @@ export class FightSounds {
       s.buffer = sound; s.playbackRate.value = pitch * tune.pitch; g.gain.setValueAtTime(volume, when); g.gain.setValueAtTime(volume, when + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       s.connect(g).connect(out); s.start(when); s.stop(when + length + 0.02);
     };
-    /** The cracks in the shield go up a scale, whatever they are made of. */
-    const climbs = h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    /** Each crack in the shield is a little higher than the last, but far too little for a tune. */
+    const climbs = h.t === 'cracks' ? 1 + 0.02 * Math.min(4, h.n - 1) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
     const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
@@ -316,12 +316,12 @@ export class FightSounds {
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
-        // Short and high, each hand a little different, then two for the turn and one for the stab. The right click swallows the air, and comes out of it.
+        // Short and high, each hand a little different, then two for the turn and one for the stab. The sound of the figure is under 'sends'. The dash to it swallows the air, and comes out of it.
         else if (h.weapon === 'nightglass_daggers') {
           // A snap of air for each cut, a longer breath for a turn, and for a stab a deeper one with a ring.
           if (h.move < 6) { const up = 1 + h.move * 0.06, turns = h.move > 3; hiss(t + (turns ? 0.07 : 0.055), turns ? 0.12 : 0.06, 1500 * p * up, 6000 * p * up, turns ? 0.5 : 0.6, turns ? 0.04 : 0.015); }
           else if (h.move < 8) { const at = h.move === 6 ? 0.1 : 0.06; hiss(t + at, 0.09, 1100 * p, 5600 * p, h.move === 6 ? 0.6 : 0.8, 0.02); tone(t + at + 0.03, 0.16, (h.move === 6 ? 1400 : 1560) * p, (h.move === 6 ? 1380 : 1540) * p, 0.08, 'triangle'); }
-          else { if (h.move === 8) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 8 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 8 ? 4600 : 6000) * p, 0.7, 0.05); }
+          else if (h.move > 8) { if (h.move === 9) { hiss(t, 0.13, 3200, 320, 0.6, 0.02); tone(t, 0.16, 240, 70, 0.3, 'triangle'); } hiss(t + (h.move === 9 ? 0.15 : 0.01), 0.14, 1000 * p, (h.move === 9 ? 4600 : 6000) * p, 0.7, 0.05); }
         }
         // One straight push through the air.
         else if (h.weapon === 'edelweiss_spear') { const [after, long, loud] = ([[0.06, 0.13, 0.55], [0.06, 0.13, 0.55], [0.14, 0.13, 0.65], [0.24, 0.18, 0.85], [0.03, 0.1, 0.65], [0.03, 0.1, 0.75], [0.05, 0.18, 0.95]] as const)[h.move]!; hiss(t + after, long, 900 * p, (h.move % 2 ? 4300 : 3800) * p, loud, long * 0.4); }

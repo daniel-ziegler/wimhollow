@@ -49,14 +49,16 @@ function meadow(sews: Board, foes = 1) {
     each(); world.step(STEP_MS); adventure.step(); for (const foe of all) lost += 1e6 - foe.hp;
   } };
   const press = (slot: 'offhand' | 'pendant') => { adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: slot, dir: 0, x: X, z: Z + 1.3 } } as never); };
+  const again = () => { adventure.receive(ada, { t: 'ask', feature: 'abilities', ask: { press: 'offhand', dir: 0, x: X, z: Z + 1.3, again: true } } as never); };
   const punch = () => { adventure.receive(ada, { t: 'ask', feature: 'combat', ask: { punch: 0, seen: now, at: [X, Z + 1.3] } } as never); };
   // A pendant fills up first.
   run(10_000);
-  return { adventure, ada, run, press, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
+  return { adventure, ada, run, press, again, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
 }
 const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
   const m = meadow(sews); before(m);
-  return m.harm(() => { m.press('offhand'); m.run(4000); });
+  // The figure of the daggers hurts nobody by itself. The blows come as they dash to it.
+  return m.harm(() => { m.press('offhand'); if (sews.pieces[0]!.item === 'nightglass_daggers') { m.run(600); m.again(); } m.run(4000); });
 };
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
