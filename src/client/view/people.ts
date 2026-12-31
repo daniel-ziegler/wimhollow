@@ -10,7 +10,7 @@ import { PAILS, type SickleId } from '../../rules/crops';
 import { ducking } from '../../rules/hollow';
 import { clamp } from '../../rules/numbers';
 import { BLOOM_BEAM } from './bloom-beam';
-import { kinOf } from '../../rules/features/combat';
+import { isWeapon, kinOf, WEAPONS } from '../../rules/features/combat';
 import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
@@ -24,7 +24,7 @@ import { slipped } from './moves/slips';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
-import { ahead } from './ahead';
+import { ahead, gently } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
@@ -317,6 +317,8 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
+/** What the hand in front holds of it. */
+const heldShape = (item: ItemId) => (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item));
 const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' || item === 'nightglass_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** A shield in the hand that strikes: bigger than on an arm, with the fist around the handle behind its middle. `out` is what brings that middle, 0.27 up the shape, to the hand. */
 const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075, nightglass_shield: 0.075 } } as const;
@@ -575,6 +577,8 @@ export class PeopleView {
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
+  private *weapons(): Generator<void, void> { for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) { const shape = heldShape(item); if (shape) this.items.set(item, shape); yield; } }
+
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
   /** A ring at your own feet, over everything else on the ground (`legible`). */
@@ -584,6 +588,8 @@ export class PeopleView {
     if (!studio) this.group.add(this.feet);
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
+    // Every weapon, so that no picture waits 10 milliseconds or more for the shape of one when a friend arrives with it or somebody changes theirs in a fight.
+    if (!studio && !TESTING_ONE) gently(this.weapons(), () => {}, () => false);
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
@@ -613,7 +619,7 @@ export class PeopleView {
     if ((figure.held?.item ?? null) === item && (!item || figure.held?.sharp === sharp) && (!item || figure.held?.ethereal === ethereal && figure.held.of === of)) return;
     if (figure.held) { figure.up.remove(figure.held.joint, figure.held.back); if (figure.held.twin) figure.up.remove(figure.held.twin); for (const paint of figure.held.paints) paint.dispose(); figure.held.limbs?.shape.dispose(); }
     figure.held = null;
-    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? (item === 'nightglass_daggers' ? fitted(nightglassDagger()) : fittedItem(item))));
+    const key = `${item} ${sharp ?? ''}`, usual = item && (this.blades.get(key) ?? (sharp ? fitted(harvestSickle(sharp).solid!) : this.items.get(item) ?? heldShape(item)));
     if (!item || !usual) return;
     if (sharp) this.blades.set(key, usual); else this.items.set(item, usual);
     const made = sharp && !rose ? usual : this.madeOf(item, usual, of);
