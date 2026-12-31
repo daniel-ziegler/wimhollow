@@ -130,9 +130,9 @@ export type Spell = 'fireball' | 'bolt' | 'heals' | 'knives';
 export interface Link extends ChainPart { from: number; item: ItemId; much: number; back: WearSlot | null; fronts: readonly WearSlot[]; next: readonly number[]; /** From element patches that point at it. */ elements: readonly Element[] }
 /** Milliseconds and tiles. step: from one patch to the next. What a chain costs is all that limits it, see COSTS in spirit.ts. grows, stored: the Efficacy that the rest of a chain gets from a Snowball and a full Jam Jar, and `most` is all it can pick up on its way. */
 export const CHAIN = {
-  step: 130, sees: 9, hits: 4, jar: 3, grows: 1, stored: 2, most: 3,
+  step: 130, sees: 9, hits: 4 as number, /** After every so many hits it waits at least this long, in milliseconds, before it counts again. 0: not at all. */ apart: 0 as number, jar: 3, grows: 1, stored: 2, most: 3,
   burst: { damage: 10, reach: 2.6 }, echo: { part: 0.5, lasts: 3000 },
-} as const;
+};
 /** How many steps most areas reach. */
 export const REACH = 2;
 /** Bonuses of one kind add up, and what goes over +100% counts half. Nothing gets more than twice as fast. What shortens a cooldown multiplies instead, so each takes its part off what the others left, and Speed is one of them. Together they never leave less than `shortest` of it, nor less than `dash` milliseconds for a dash, or people would never stop dashing. */
@@ -274,6 +274,8 @@ export const KINDS: { readonly [I in ItemId]?: Kind } = {
 export const stepOf = (count: number): 0 | (typeof TAG_STEPS)[number] => TAG_STEPS.findLast(s => count >= s) ?? 0;
 /** How many arrows can work on something that people wear. The largest weapons took as many as a main hand and an off-hand together. The newer gear has no off-hand, so there they take as many as the other big ones. */
 export const linksOf = (item: ItemId): number => { const links = PIECES[item]?.links ?? 0; return SPIRIT.on ? Math.min(links, 4) : links; };
+/** A weapon of rose quartz: so many more patches work on it, and this many at most, also with what makes room for more. */
+export const ROSE = { rooms: 1, most: 5 };
 export const pieceOf = (item: ItemId): PieceInfo | null => PIECES[item] ?? null;
 /** As many as people have. Only one Buckle works, though. */
 export const mostOf = (item: ItemId) => PIECES[item]?.most ?? Infinity;
@@ -284,7 +286,7 @@ export const roomOf = (item: ItemId) => { const piece = PIECES[item]; return !pi
 export const wornIn = (item: ItemId): WearSlot | null => wearOf(item) ?? null;
 
 export interface Spot { x: number; y: number; /** Quarter turns, clockwise. */ turn: number }
-export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true }
+export interface Placed extends Spot { item: ItemId; /** Turned over. */ over?: true; /** A weapon of rose quartz, which has room for one more patch. The server decides it (features/rose.ts). */ rose?: true }
 /** spaces: the pockets, all of which always lie on the board (withAllPockets). All are single ones, also the first two, which are only there from the start. */
 export interface Board { spaces: Cell[]; pieces: Placed[] }
 /** Two from the start, and one for each level after the first. */
@@ -528,7 +530,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     ids.flatMap(id => arrows(id).flatMap((a, nth) => follow(pointsAt(id, a), id, nth))).sort((a, b) => a.y - b.y || a.x - b.x || a.way - b.way);
 
   const cores = new Map<number, Core>(), shown = new Map<string, Shown>(), carries = new Map<number, string>();
-  pieces.forEach(({ item }, id) => { const links = linksOf(item); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
+  pieces.forEach(({ item, rose }, id) => { const links = linksOf(item) + (rose ? ROSE.rooms : 0); if (links) cores.set(id, { placed: id, item, links, used: 0, element: false, elements: [], efficacy: 1, stronger: 1, quicker: 1, bigger: 1, grudge: 1, twice: false, mends: false, steals: 0, crits: 0, finishes: 0, finales: 0, grander: 0, opens: false, mirrors: 0, giant: 0, holds: 0, drums: 0, drinks: 0, brims: 0, plates: 0, dares: 0, bleeds: false, hastens: 0, ticks: 0, simmers: 0, cools: 0, added: [] }); });
   /** Arrows that end at a patch: those of Sun Buttons. */
   const beams = new Set<string>();
   const show = (r: Reach, state: ArrowState, element: Element | null) => {
@@ -619,6 +621,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   const helpers = all.filter(id => !sewnOf(id) && !infos[id]!.chain && !infos[id]!.braids && !infos[id]!.rooms && !off.has(id) && !turnsOf(id) && (infos[id]!.charm || infos[id]!.copies));
   // What makes room for more patches comes before anything that needs the room. Only the patch itself does, not a Raindrop behind it.
   for (const id of all) { const { rooms, arrows } = infos[id]!; if (rooms && !off.has(id)) run(reaches([id], () => arrows), false, null, (core, from) => { if (core.placed === pendant) return false; core.links += rooms; core.added.push({ from, does: pieces[from]!.item, rooms }); return true; }); }
+  for (const core of cores.values()) if (pieces[core.placed]!.rose) core.links = Math.max(Math.min(core.links, ROSE.most), core.links - ROSE.rooms);
   // First the pendant's element, then the Buckle, and then the charms from top to bottom.
   let around = false;
   const turn = (core: Core, from: number, element: Element) => { if (core.elements.includes(element)) return false; core.added.push({ from, does: pieces[does(from)!]!.item, element: true }); core.elements.push(element); return core.element = true; };
@@ -819,10 +822,10 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
 
 // ---- as a message and in the save ----
 
-/** Short, because a message holds 1,024 characters at most: [item, x, y, turn], and 1 at the end of what is turned over. */
+/** Short, because a message holds 1,024 characters at most: [item, x, y, turn], and at the end 1 for what is turned over, or 2 for a weapon of rose quartz. */
 export type Packed = { spaces: number[][]; pieces: (string | number)[][] };
 export const pack = ({ spaces, pieces }: Board): Packed => ({
-  spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : [])]),
+  spaces: spaces.map(s => [...s]), pieces: pieces.map(p => [p.item, p.x, p.y, p.turn, ...(p.over ? [1] : p.rose ? [2] : [])]),
 });
 /** Reads what a browser or an older save says. In older saves the first two pockets were one strip, `patch`, and `spaces` were only the others. Null if it isn't a board. Items that this version doesn't know are left out. */
 export function unpack(value: unknown): Board | null {
@@ -834,7 +837,7 @@ export function unpack(value: unknown): Board | null {
   for (const p of pieces as unknown[]) {
     if (!Array.isArray(p) || !near(p[1]) || !near(p[2]) || !turn(p[3])) return null;
     const item: unknown = p[0];
-    if (isItemId(item) && PIECES[item]) board.pieces.push({ item, x: p[1], y: p[2], turn: p[3], ...(p[4] === 1 && PIECES[item].over && { over: true as const }) });
+    if (isItemId(item) && PIECES[item]) board.pieces.push({ item, x: p[1], y: p[2], turn: p[3], ...(p[4] === 1 && PIECES[item].over && { over: true as const }), ...(p[4] === 2 && wornIn(item) === 'weapon' && { rose: true as const }) });
   }
   return board;
 }

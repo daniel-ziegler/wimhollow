@@ -323,3 +323,8 @@ With the newer gear (`SPIRIT.on`), every hit puts a stack of each of its element
 - **A patch changes them with a `Bend`** (`bending()` in `rules/patchwork.ts`): more stacks, longer, other numbers, or something else entirely. A cash-out that people build themselves for another element is a `Bend` that gives it `bursts`.
 - **What people see of the stacks is on the enemy's body** (`client/pack/worn.ts`, one paint for all six): the more stacks, the more of the body the element takes. Nothing floats around an enemy to count them. `LOOSE` in `client/pack/look.ts` says how many small pieces each element throws, so use `few()` for new ones.
 - **To see and to tune:** `/?test=stoked`, and the section Elements there. `&stacks=` in the address keeps what was moved.
+
+## Rose quartz and nightglass (only in the lab so far)
+
+- **Rose quartz** makes a weapon better that nothing better comes after (`CAN_BE_ROSE` in `rules/features/rose.ts`): the same weapon in pink, on which one more patch works, 5 at most (`ROSE` in `rules/patchwork.ts`). It is remembered for each person and weapon, and the item stays the same. There is no recipe yet: one that makes what it needs would send `hasOrUsed` in `client/goals.ts` around in circles. Its name and its picture in the bag are still those of the silver one.
+- **Nightglass** makes the endgame weapons. The first are the Nightglass Daggers (`rules/features/daggers.ts`, moves in `client/view/moves/dagger-dance.ts`). They are for one enemy, and weaker than a sword against a group.
