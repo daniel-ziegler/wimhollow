@@ -1,4 +1,4 @@
-// The small map at the top left, and the arrows to those of your group who are close but outside your screen, with their health. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
+// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. The big one can be dragged, and zooms out until all of the land is on it, also where nobody has been: there it shows only its shape (map-share.ts).
 // On a computer the big one is a window: its edges and corners change its size, and the sign at its top moves it.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
@@ -11,9 +11,7 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
-import { isMate } from '../../groups';
 import { HOME } from '../../home';
-import { hurtSign } from '../../others';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
@@ -437,14 +435,13 @@ export const map: StartScreen = app => {
     }
     for (const person of game.people.values()) {
       if (person === me) continue;
-      // Whoever isn't in your group is only a small dot.
-      const p = inside(spot(person.shown), 8), mate = isMate(game, person.id);
-      sign(p, (p.out ? 0.8 : 1) * (mate ? 1.1 : 0.62), 0, () => {
+      const p = inside(spot(person.shown), 8);
+      sign(p, p.out ? 0.8 : 1, 0, () => {
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7);
         pen.lineWidth = 6.5; pen.stroke(); pen.strokeStyle = CREAM; pen.lineWidth = 3.4; pen.stroke();
         pen.fillStyle = colorOf(person); pen.fill();
         if (!big) return;
-        pen.scale(mate ? 1 : 1.35, mate ? 1 : 1.35); pen.font = '800 13px Nunito, ui-rounded, system-ui, sans-serif'; pen.textAlign = 'center';
+        pen.font = '800 13px Nunito, ui-rounded, system-ui, sans-serif'; pen.textAlign = 'center';
         pen.strokeStyle = INK; pen.lineWidth = 4; pen.strokeText(person.name, 0, 21); pen.fillStyle = CREAM; pen.fillText(person.name, 0, 21);
       });
     }
@@ -457,25 +454,25 @@ export const map: StartScreen = app => {
     sign(spot(at), 0.95, Math.atan2(ahead.x * RIGHT.x + ahead.z * RIGHT.z, -(ahead.x * DOWN.x + ahead.z * DOWN.z)), () => solid(ARROW, '#fff8e4', 1.8));
   }
 
-  /** Puts an arrow at the edge of the screen for each of your group who is close and outside it. */
+  /** Puts an arrow at the edge of the screen for each friend who is close and outside it. */
   function point() {
     const me = game.me;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
     for (const person of game.people.values()) {
       if (person === me) continue;
-      const far = isMate(game, person.id) ? Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z) : Infinity;
+      const far = Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z);
       let arrow = arrows.get(person.id);
       const near = far < CLOSE.far + (arrow && !arrow.hidden ? CLOSE.more : 0), to = near ? app.onScreen({ x: person.shown.x, y: 0.6, z: person.shown.z }) : null;
       if (!to || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
       if (!arrow) {
         arrow = document.createElement('div');
-        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><span class="well"><i></i></span>';
+        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><b></b>';
+        arrow.querySelector('b')!.textContent = person.name;
         arrow.style.setProperty('--cloak', colorOf(person));
         arrows.set(person.id, arrow);
         friends.append(arrow);
       }
-      const well = person.well.toFixed(2); if (arrow.dataset.well !== well) { arrow.dataset.well = well; arrow.style.setProperty('--well', well); arrow.classList.toggle('low', person.well < hurtSign.below); }
       from ??= app.onScreen({ x: me.shown.x, y: 0.6, z: me.shown.z });
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
       const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);

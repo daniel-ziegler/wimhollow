@@ -8,7 +8,7 @@ import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
 import { isBloom } from '../../../rules/blooms';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
-import { custom, marks, TREE } from '../ink';
+import { custom, HEAP, marks, TREE } from '../ink';
 import { breath, Coming, decoded } from '../decoded';
 import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
@@ -171,14 +171,15 @@ export class AreaThings {
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }
-    const mesh = this.meshOf(size, painted, area === 'blooms'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
     this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
   send(renderer: THREE.WebGLRenderer) { this.coming.send(renderer, this.hurried); }
   renew() { this.coming.renew(); }
-  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false): NonNullable<Sheet['mesh']> {
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(TREE));
+  /** floors: people walk on all of it, so flat marks lie on it as on the ground. Shadows still don't. */
+  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false, floors = false): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(floors ? HEAP : TREE));
     for (const p of painted) if (p) p.flipY = false;
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
     const mesh = new THREE.Mesh(shape, paint);

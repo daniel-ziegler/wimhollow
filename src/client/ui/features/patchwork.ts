@@ -102,7 +102,7 @@ const BACK = { pays: '#e5322d', sets: '#4fc4b0' } as const;
 function arrow({ x, y, way, state, element, back, from, to }: Pick<Shown, 'x' | 'y' | 'way' | 'state' | 'element' | 'back'> & { from?: number; to?: number | null }): string {
   if (back) {
     const [bx, by] = WAYS[way]!, fill = state === 'on' ? BACK[back] : '#a9a493';
-    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
+    return `<g transform="translate(${(x + 0.5 + bx * 0.45) * Q} ${(y + 0.5 + by * 0.45) * Q}) rotate(${way * 90})" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}" data-back`} class="arrow ${state}"><path d="${back === 'pays' ? 'M-8 -13 L12 0 L-8 13 Z' : 'M9 -11 L-8 0 L9 11 Z'}" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/></g>`;
   }
   const [dx, dy] = WAYS[way]!, cx = (x + 0.5 + dx * 0.44) * Q, cy = (y + 0.5 + dy * 0.44) * Q, fill = state === 'on' ? (element ? ELEMENT_COLORS[element] : '#ffc93d') : state === 'full' ? '#d9604c' : '#a9a493';
   return `<g transform="translate(${cx} ${cy}) rotate(${way * 90})" ${from === undefined ? '' : `data-arrow="${from}" data-to="${to ?? ''}"`} class="arrow ${state}"><path d="M-7 -11 L10 0 L-7 11 Z" fill="${fill}" stroke="${LINE}" stroke-width="2.6" stroke-linejoin="round"/>${state === 'full' ? `<path d="M-15 -8 L-15 8" stroke="${INK}" stroke-width="4" stroke-linecap="round"/>` : ''}</g>`;
@@ -121,7 +121,7 @@ function behindOf(item: ItemId): { way: number; tone: 'pays' | 'sets' } | null {
   const { sewn, chain, shades } = pieceOf(item)!;
   if (chain?.does) return { way: 2, tone: 'sets' };
   if (shades) return { way: 2, tone: 'pays' };
-  return !sewn || 'spread' in sewn || 'area' in sewn ? null : { way: 'push' in sewn ? 3 : 2, tone: 'moment' in sewn ? 'sets' : 'pays' };
+  return !sewn || 'spread' in sewn || 'area' in sewn ? null : { way: 'push' in sewn ? 3 : 2, tone: 'moment' in sewn || 'hurries' in sewn ? 'sets' : 'pays' };
 }
 /** The area of a patch: a glow over every square it reaches, brighter while the patch is pointed at and brightest where it finds something, and red where it stops patches. A line has a small arrow on each of its squares. */
 function areaOf(placed: Placed, { from, cells, feels }: Area, pieces: readonly Placed[]): string {

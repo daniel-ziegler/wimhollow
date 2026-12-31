@@ -175,7 +175,7 @@ export class SnuffererFigure extends BossFigure {
   }
 
   protected move(act: string, age: number, seconds: number, more: Record<string, unknown>) {
-    const { back: BACK, claws: CLAWS, snuff: DARK, beats: BEATS, swoops: SWOOPS, eyes: EYES, sweeps: SWEEPS, embers: EMBER, calls: CALLS } = SNUFF;
+    const { back: BACK, claws: CLAWS, snuff: DARK, beats: BEATS, swoops: SWOOPS, eyes: EYES, sweeps: SWEEPS, embers: EMBER, calls: CALLS, plunges: PLUNGE, gapes: GAPE, quakes: QUAKE } = SNUFF;
     const told = Number(more.stage ?? 1), begun = Number(more.begun ?? 0), changing = act === 'opens' ? age - BACK.turns : 9, looks = changing < 0 ? told - 1 : told, wide = looks > 1, hot = looks > 2;
     const { time, going, jolt } = this, breath = Math.sin(time * 1.3), step = this.stride * 0.55;
     // At rest it is hunched over its lanterns, one hand before them. With open wings it hangs in the air and hardly moves them.
@@ -212,6 +212,18 @@ export class SnuffererFigure extends BossFigure {
       // It shakes itself, and the dust comes off it in clouds.
       const on = over(age, 0.1, 0.6) * (1 - over(age, 2.9, 3.3)), shake = Math.sin(time * 23) * on;
       p = { ...p, high: floats + 0.15 * on, lean: -0.1 * on, twist: shake * 0.1, bank: shake * 0.035, nod: -0.3 * on, look: 0, right: [-1.5, 1.1, 1.1], left: [1.5, 1.1, 1.1], curl: -0.3, wingR: -0.25 * on + shake * 0.12, wingL: -0.25 * on - shake * 0.12, raise: 0.12 * on }; key = act; quick = 14;
+    } else if (act === 'plunges') {
+      // Deep down first, with everything drawn in. Then it is up and gone, and comes down with its hands first.
+      const n = Math.max(0, begun - 1), from = PLUNGE.up + n * PLUNGE.every, lands = from + PLUNGE.flies, up = age < PLUNGE.up ? 0 : age < lands ? 1 : 0, low = up ? 0 : begun === 0 ? over(age, 0.05, PLUNGE.up - 0.1) : over(age, lands + 0.4, from + PLUNGE.every - 0.1) * (age > lands ? 1 : 0), hit = begun > 0 && age >= lands ? Math.exp(-(age - lands) * 3.2) : 0, falls = up * over(age, lands - 0.5, lands - 0.3), rises = up - falls;
+      p = { ...p, high: floats * (1 - low) - 0.62 * low - 0.7 * hit, lean: 0.42 * low - 0.3 * rises + 0.85 * falls + 0.5 * hit, nod: 0.4 * low - 0.5 * rises - 0.2 * falls, look: 0, twist: 0, bank: 0, right: [mix(-1, -1.75, up) - 0.5 * hit, 0.3 - 0.9 * low - 0.9 * rises + 0.9 * falls - 1.2 * hit, 1.7 + 0.6 * falls], left: [mix(1, 1.75, up) + 0.5 * hit, 0.3 - 0.9 * low - 0.9 * rises + 0.9 * falls - 1.2 * hit, 1.7 + 0.6 * falls], curl: 0.4 * low - 0.5 * falls, wingR: 0.6 * low + 0.6 * rises - 0.75 * falls + 0.5 * hit, wingL: 0.6 * low + 0.6 * rises - 0.75 * falls + 0.5 * hit, raise: -0.25 * rises + 0.35 * falls, gapes: 0.9 * up + 0.5 * hit, lit: 1 + 0.8 * falls }; key = up ? 'plunge' : 'crouch'; quick = up ? 20 : 16;
+    } else if (act === 'gapes') {
+      // The cloak wide open and all its lanterns blazing. With each breath it swells and leans back, then it shuts its arms.
+      const { breaths, lands, ends } = GAPE, open = over(age, 0.05, 0.6), breath_ = Math.max(...breaths.map(t => (age >= t - 0.18 ? Math.exp(-Math.abs(age - t) * 5) : 0))), full = over(age, breaths[2] + 0.1, lands - 0.3), go = over(age, lands - 0.13, lands + 0.03), rest = over(age, lands + 0.4, lands + ends), held = open * (1 - go), shiver = Math.sin(time * 42) * 0.03 * full * (1 - go), wide_ = 2.15 + 0.3 * full;
+      p = { ...p, high: floats + (0.3 + 0.45 * full) * held - 0.4 * go * (1 - rest), lean: -0.12 * held - 0.16 * breath_ * held - 0.12 * full * held + 0.5 * go * (1 - rest), nod: -0.2 * held + 0.3 * go * (1 - rest), look: 0, twist: 0, bank: 0, right: [mix(-1.1, -wide_, held) + 0.75 * go * (1 - rest) + shiver, mix(0.4, 1.5 + 0.5 * full, held), mix(1.9, 0.9, held)], left: [mix(1.1, wide_, held) - 0.75 * go * (1 - rest) + shiver, mix(0.4, 1.5 + 0.5 * full, held), mix(1.9, 0.9, held)], curl: mix(0.5, -0.5, held), wingR: -0.55 * held + 1.05 * go * (1 - rest), wingL: -0.55 * held + 1.05 * go * (1 - rest), raise: 0.18 * held, gapes: 1.5 * held, lit: 1 + 0.35 * open + 0.7 * breath_ + 0.5 * full - 0.6 * go }; key = act; quick = 20;
+    } else if (act === 'quakes') {
+      // Its fists go up again for each burst, a little less high than the first time.
+      const { up, hit } = pulse(QUAKE, QUAKE.rings.length + (told > 1 ? QUAKE.back : 0)), y = mix(-0.6, 4.2, up) - 0.9 * hit, z = mix(1.9, 1.3, up);
+      p = { ...p, high: floats + 0.25 * up - 0.5 * hit, ahead: 0.25 * hit, lean: 0.12 - 0.24 * up + 0.5 * hit, nod: 0.1 + 0.15 * hit, look: 0, twist: 0, bank: 0, right: [-1.05, y, z], left: [1.05, y, z], curl: 0.9, wingR: -0.4 * up + 0.35 * hit, wingL: -0.4 * up + 0.35 * hit, raise: 0.12 * up, lit: 1 + 0.6 * hit }; key = act; quick = 26;
     } else if (act === 'calls') {
       const up = over(age, 0.05, CALLS.comes - 0.1) * (1 - over(age, CALLS.ends - 0.3, CALLS.ends));
       p = { ...p, high: floats + 0.3 * up, lean: -0.16 * up, nod: -0.35 * up, look: 0, right: [mix(-1, -1.95, up), mix(0.2, 2.5, up), 1.3], left: [mix(1, 1.95, up), mix(0.2, 2.5, up), 1.3], curl: -0.6 * up, wingR: -0.4 * up, wingL: -0.4 * up, raise: 0.18 * up, lit: 1 + 0.6 * up }; key = act; quick = 12;
