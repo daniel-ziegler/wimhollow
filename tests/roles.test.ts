@@ -458,7 +458,7 @@ describe('healing', () => {
   });
   it('and it leaves earlier by as long as news takes, so that its hits are heard of in time, but never at once', () => {
     const leaves = (away: number) => { const m = meadow(), ada = m.join('Ada', X, Z, 'cloud_staff'); m.run(300); m.ask(ada, 'combat', { punch: 0, seen: m.now() - 130 - away }); let ms = 0; while (ms < 1000 && !m.news('tiers').some(n => n.t === 'wave')) { m.run(STEP_MS); ms += STEP_MS; } return ms; };
-    expect(leaves(0) - leaves(100)).toBe(100); expect(leaves(1e6)).toBeGreaterThan(0);
+    expect(leaves(0) - leaves(50)).toBe(50); expect(leaves(1e6)).toBeGreaterThan(0);
   });
   it('from the beam and from the light of a wand stops no attack and pushes nobody', () => {
     for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {

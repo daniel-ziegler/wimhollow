@@ -87,16 +87,18 @@ export type IsleNews =
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'shatter' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
-  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
+  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: StoneLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
-  /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
-  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
+  /** The stones that still glow: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
+  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: StoneLook, left: number, held: boolean])[] }
   | { t: 'asleep'; ids: readonly number[] }
   /** The gate at the end of a camp: where it is, whether it is open, and where the last few are who keep it shut. */
   | { t: 'way'; gate: Spot; open: boolean; last: readonly Spot[] }
   | { t: 'begin' }
   | { t: 'state'; isle: GameIsle; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
+/** The glowing stones of the camp in lamps.ts, which those two messages are about. */
+export type StoneLook = 'stonered' | 'stonegold' | 'stoneteal';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
