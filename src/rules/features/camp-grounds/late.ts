@@ -45,7 +45,7 @@ type For = readonly [people: number, who: Who];
 const crowd = (s: Stage, who: readonly Who[], more: readonly For[]): Who[] => [...who, ...more.flatMap(([people, one]) => s.adventure.players.size >= people ? [one] : [])];
 export const barracks: Camp = {
   idea: 'Two posts with a drum each. Silence it, or the whole barracks wakes.',
-  name: 'The Night Watch', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
+  name: 'Brightbeard’s Barracks', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
   line: 'The watch of the old city never went home. A post on each side of the yard has a drum: once a fight there has begun, break it soon, or everybody who sleeps in the barracks comes out. When nobody is left, the gate opens to the one who still walks his rounds.',
   gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 2 }, rare: true,
   build(s: Stage) {
