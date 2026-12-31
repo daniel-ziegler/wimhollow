@@ -2,6 +2,7 @@
 // Short sounds are played as they are. Of a steady one, a piece is cut out that is as long as it has to be, so that no length needs stretching. All are brought to the same loudness first.
 import { newSounds } from '../../makings/new-sounds';
 import { TUNES } from '../../makings/tunes';
+import { OWN } from '../../makings/own-sounds';
 import { VOICES, type Part } from '../../makings/voices';
 import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Struck, type Texture, STRIKES } from '../../makings/sounds';
 
@@ -169,7 +170,7 @@ function shipped(): ReadonlySet<string> | null {
   const all = new Set<string>(TODAYS);
   for (const [key, { take }] of Object.entries(TUNES)) {
     if (!take) continue;
-    const voice = VOICES[key]?.find(([id]) => id === take); if (!voice) return null;
+    const voice = [...(OWN[key] ? [OWN[key]] : []), ...(VOICES[key] ?? [])].find(([id]) => id === take); if (!voice) return null;
     for (const [source] of voice.slice(2) as Part[]) all.add(source === 'ring' ? 'bell' : source);
   }
   return all;
