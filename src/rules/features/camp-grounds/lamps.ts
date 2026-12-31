@@ -2,7 +2,7 @@ import { far } from '../../numbers';
 import type { Thing } from '../../things';
 import { fullHealth, kindOf } from '../kinds';
 import { impsIn } from '../combat';
-import { FRONT, type Camp, type LampLook, type Stage, type Who } from './stage';
+import { FRONT, type Camp, type LampLook, type OnStage, type Who } from './stage';
 
 /** What each lamp does for the leader. Red: fire falls on everyone who fights it. Gold: a shell lets only `through` of every blow in. Green: every so often a wave of light gives back `heals` of all its health. HITS: how many blows put a lamp out. HELD: with an enemy that fights this `near` to it, in tiles, a blow counts only this `part`. */
 const RED = { every: 2300, warns: 1000, radius: 2.1, damage: 26 }, GOLD = { through: 0.4 }, TEAL = { every: 2600, heals: 0.09 }, HITS = 5, HELD = { near: 9, part: 0.25 };
@@ -22,7 +22,7 @@ export const lamps: Camp = {
   name: 'Three Lamps', people: 'Three or four', size: 'medium', group: 4, level: 7, kind: 'hard',
   line: 'Three streams of light hold up the leader on the hill. Red makes fire fall on you, gold puts a shell around it that stops more than half of every blow, and green heals it again and again. A wall keeps you from walking up to it, so go around over the stairs at the left or at the right. Each way leads past a lamp. Hit it until it breaks. While enemies fight close to it, they hold it together and a blow counts only a quarter, so beat its guards first, one group at a time.',
   gives: { violet_silk: 1, golden_acorn: 4, thistle_tuft: 8 }, rare: true,
-  build(s: Stage) {
+  build(s: OnStage) {
     // A small guard below the wall, where the two ways part. Behind them the palisade on the rock says that nobody gets up there.
     s.put('crates', 4.6, -8.6, FRONT); s.put('logseat', -4.4, -8.8, FRONT + 0.2); s.put('banner', -2.6, -8); s.put('banner', 2.6, -8);
     s.squad([['imp', 'veteran', -1.4, -9.6], ['imp', 'scrapper', 1.6, -9.2]], { near: 5 });

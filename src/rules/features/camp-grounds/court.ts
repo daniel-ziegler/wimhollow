@@ -1,5 +1,5 @@
 import { far } from '../../numbers';
-import { FRONT, type Camp, type Stage } from './stage';
+import { FRONT, type Camp, type OnStage } from './stage';
 
 /** The middle of the dance floor, how wide the round is, and how far the dancers go in a second, in radians. */
 const FLOOR = { at: [0, -1] as const, wide: 4.4, turns: 0.34 };
@@ -12,7 +12,7 @@ export const court: Camp = {
   name: 'The Mushroom Court', people: 'Three or four', size: 'medium', group: 4, level: 10, kind: 'deadly',
   line: 'A feast in the Hollow, and nobody has invited you. Two Totterstacks keep the door, a Woolgather, an imp and a Whirligill dance in the great ring, and the guests sit in the bowers at both sides. Up at the high table a Bellstilt holds court, and claps for one more dance when you think that you have won.',
   gives: { violet_silk: 1, golden_acorn: 4, glowcap: 8 }, rare: true,
-  build(s: Stage) {
+  build(s: OnStage) {
     // The door, under two old mushrooms.
     s.put('capgate', 0, -15.4, FRONT); s.put('caplamp', -4.4, -17.2, FRONT); s.put('caplamp', 4.4, -17.2, FRONT);
     // Four guests on a board: it is a feast for a group.
