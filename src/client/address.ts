@@ -11,6 +11,8 @@ import { FRESH_TONIGHT } from './fresh-tonight';
 import { TEST_LINKS } from './test-links';
 
 const typed = new URLSearchParams(__TRY__ || __LINK__ || location.search);
+// The Snufferer's old link opens the boss that took its place.
+if (typed.get('test') === 'snufferer') typed.set('test', 'pandragon');
 /** Shorter lists that work like the one for everything else: /?test=screens for windows and menus alone, and /?test=tonight for what one night brought. */
 const SHORT = { screens: FRESH_SCREENS, tonight: FRESH_TONIGHT }, named = typed.get('test'), short = named === 'screens' || named === 'tonight' ? named : null;
 /** What this browser has answered of all lists, as ui/answered.ts keeps it. */

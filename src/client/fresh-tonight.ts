@@ -15,7 +15,7 @@ const stop = (id: string, look?: string): Stop[] => { const f = ALL.find(f => f.
 const more = (id: string, task: string, name: string, opens: string, line: string, about: string): Stop[] => [{ id: `tonight-${id}`, by: 'Tobias', where: 'lab', task, name, line, about, opens }];
 
 export const FRESH_TONIGHT: readonly Stop[] = [
-  ...stop('snufferer', 'Run out of its shadow when it leaps, and into the light of a lamp when everything goes dark. Is it scary from the start?'),
+  ...stop('pandragon', 'Learn which way it sneezes, stop the small red pandas before they feed it, and stand on a flower when it blooms. Do its big attacks get easier once you know them?'),
   ...stop('knightshift', 'He is beaten twice before it counts, and each time he goes harder. Do his big attacks get easier once you know them?'),
   ...stop('mantis-last', 'Press “From stage 2” at the left. When her scissors flare up, her shadow strikes the same again a second later. Can you learn that beat?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
@@ -28,7 +28,7 @@ export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('rare-prismhorn'),
   ...stop('rare-barkguard'),
   ...more('barracks', 'GDXMG', 'Brightbeard’s Barracks: the camp before Brightbeard', 'stage=camp-barracks&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Does it get you ready for the boss behind it?', 'The way to Brightbeard, in the far west of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
-  ...more('larder', 'GDXMG', 'Where the Lamps Went: the camp before the Snufferer', 'stage=camp-larder&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Do you feel that something is taking the light?', 'The way to the Snufferer, in the far south of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
+  ...more('larder', 'GDXMG', 'Where the Lamps Went: the camp before the Pandragon', 'stage=camp-larder&party=damage.4.good.best&time=day', 'Beat the camp with your three friends. Do you feel that something is taking the light?', 'The way to the Pandragon, in the far south of the world, for four at level 10. In the panel you choose your role and the size of the group.'),
   ...stop('high-mountain'),
   ...more('golden-thread', '9rhBe', 'The Golden Thread: stronger after level 10', 'stage=golden-thread&time=day', 'Press 2 to take a Golden Thread in hand, then E. You have two, and silk for more. Does growing a little stronger, six times, feel worth the golden silk?', 'Claude’s own pick. Each one makes you 2% stronger for good. It is there so that hunting still pays off after level 10, on the way to the three late bosses. One switch turns it off again.'),
   ...stop('new-sounds'),

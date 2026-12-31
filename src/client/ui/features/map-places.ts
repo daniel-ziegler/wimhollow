@@ -104,7 +104,7 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
     line: step === 'made' ? 'You have made it.' : step === 'known' ? 'You know the recipe. Craft it at a workbench.' : 'Solve this puzzle to learn the recipe.',
   })),
   ({ gear, land: { map: { mantis } } }) => (gear && mantis ? [{ x: mantis.x, z: mantis.z, icon: 'seamantis', name: 'The Seamantis', line: 'Someone sleeps in all that silk.', boss: true }] : []),
-  ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Snufferer', 'It keeps every lamp it finds.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
+  ({ gear, land: { map } }) => (gear ? ([['knightshift', 'Brightbeard', 'He is old, and he would love a fight.'], ['snufferer', 'The Pandragon', 'It was asleep. Now it isn’t.']] as const).flatMap(([kind, name, line]) => { const at = lateHome(map, kind); return at ? [{ ...at, icon: kind, name, line, boss: true as const }] : []; }) : []),
   ({ gear, land: { map: { ram } } }) => (gear && ram ? [{ x: ram.x, z: ram.z, icon: 'bellwether', name: 'The Tollstorm', line: 'It sleeps very deeply.', boss: true }] : []),
   ({ land: { map: { boss } } }) => (boss ? [{ x: boss.x, z: boss.z, icon: 'wartlock', name: 'The Wartlock', line: 'Something snores in that shell.', boss: true }] : []),
   // For the farming goal: where to fill the pail.

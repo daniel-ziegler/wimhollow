@@ -47,7 +47,7 @@ export const PLAYS: Readonly<Record<Skill, Play>> = {
 export interface Foe extends Spot { readonly id: number; readonly radius: number; /** How near its middle one can stand. */ readonly body: number; readonly facing: number; readonly target: number | null; readonly boss: boolean; /** The part of its health that is left. */ readonly left: number; readonly might: number; /** More is a better target for damage. */ readonly worth: number; readonly awake: boolean }
 
 /** What a boss does while nothing hurts it and its helpers give it back its health. */
-const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies']);
+const RECOVERS: ReadonlySet<string> = new Set(['kneels', 'lies', 'hungry']);
 /** Everyone who can be fought. Those that rest are left out, unless nobody does anything else. */
 export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   const all: Foe[] = [];
