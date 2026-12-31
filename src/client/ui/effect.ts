@@ -183,7 +183,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'chain': return `${signed(does.by)} Efficacy for the rest of the chain`;
     case 'only': return does.with === 'light' ? 'only works while nothing lies directly above it' : 'only works while no patch lies in that line';
     case 'stops': return many ? 'stop working' : 'stops working';
-    case 'passes': return `copies the patch that points at it to ${n(does.many)} pieces of gear`;
+    case 'passes': return `copies the patch that points at its stem to ${n(does.many)} pieces of gear`;
     case 'copies': return 'copies the patch behind it, with its penalty';
     case 'spreads': return { on: `everything connected after it gains ${ELEMENTALS[does.into].name}`, all: 'each of them has it at full strength', shares: 'they share its strength', swings: 'a weapon beside the line has it on every hit', finisher: 'a weapon beside the line has it only on the Finisher' }[does.says];
     case 'conducts': return 'connects every patch that touches it to your pendant';

@@ -203,7 +203,7 @@ The page "Patchwork" in the bag. Players only ever read "patchwork" for it, whil
   - On a patch it is `much` in `work()`: all it gives, also Speed, range, Grudge, health and what it does on trigger. A new kind of patch must multiply by `muchOf(id)`.
   - Nothing that only happens or doesn't gets more of it: the Buckle, Forked Twig and Twin Cherry. The Sun Button's arrow works on gear and on any other patch, and patches that give Efficacy give more when they get some themselves, but two Sunflowers never feed each other. In a circle nobody counts twice (`muchWith`). `shines` in `work()` says who gives how much to which patch, and the board shows the total on a small sun.
 - People may lay as many of one patch as they have, except for the Buckle (`mostOf`).
-- The Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost.
+- The Forked Twig and the Raindrop pass on or copy these patches too, the Raindrop with their cost. The Twig is one square, and only takes what points at its stem: with a patch of one square it needs as much room as two of that patch, and with a larger one less.
 - Every cost shows on the board without a tooltip: a red arrow at whatever pays, and a red X on a patch that is stopped.
 - When a patch changes its shape or its rules, boards that people have stay as they are where that still fits. The rest goes back in the bag by itself (`settle`), so nothing is ever lost.
 - `WORLD=wide SHOW=between npm run try` begins with boards and fights to try (`features/between-try.ts`).

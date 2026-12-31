@@ -105,8 +105,8 @@ export interface PieceInfo {
   bends?: Bend;
   /** Its Bend is only for the element of the element patch at its arrow, and only while that patch does something. */
   binds?: true;
-  /** Passes on whatever points at it. in: only at this one of its squares. */
-  passes?: { in?: number };
+  /** Passes on whatever points at it. way: only what comes this way, seen as it lies unturned. */
+  passes?: { way: number };
   /** The Buckle. */
   joins?: true;
   /** How many of it one board takes, where that isn't the usual number. 1 is what players know as Unique. */
@@ -203,7 +203,8 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   acorn_cup: bending({ most: 0.6 }, { most: 1, arrows: [[0, R]], binds: true }), honey_drop: bending({ on: 'life', plus: { 'heals.friends': 1 } }), night_owl: bending({ on: 'shadow', more: { 'marks.each': 0.5 } }), tinderbox: bending({ on: 'fire', adds: { flares: { part: 0.5 } } }),
 
   buckle: { cells: one, arrows: [[0, L], [0, R]], joins: true, free: true, most: 1 },
-  forked_twig: { cells: [[0, 0], [1, 0], [2, 0], [1, 1]], arrows: [[0, L], [2, R]], passes: { in: 3 } },
+  // One square, so that a patch and the Twig together take no more room than two of that patch would. It once took four, for the worth of one.
+  forked_twig: { cells: one, arrows: [[0, L], [0, R]], passes: { way: U } },
   raindrop: { cells: one, arrows: [[0, R]], copies: true },
 
   bramble_thorn: charm(one, [[0, R]], () => ({ stronger: 0.35, pricks: THORN.pricks })),
@@ -535,7 +536,7 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
   cells.forEach((all, id) => { for (const c of all) owner.set(keyOf(...c), id); });
   const pointsAt = (id: number, [cell, way]: Arrow) => {
     const w = (way + pieces[id]!.turn) % 4, [x, y] = cells[id]![cell]!, next: Cell = [x + WAYS[w]![0], y + WAYS[w]![1]];
-    return { x, y, way: w, next, to: inField(next) ? owner.get(keyOf(...next)) ?? null : null };
+    return { x, y, way: w, to: inField(next) ? owner.get(keyOf(...next)) ?? null : null };
   };
   const off = new Map<number, number>();
   /** Which piece's work it does: its own, or for a Raindrop that of the charm behind it. */
@@ -547,12 +548,12 @@ function workWith(board: Board, idle: ReadonlySet<number>, wired: boolean): Work
     return isCharm || copies ? does(behind, [...seen, id]) : null;
   };
   /** Follows an arrow through the Forked Twig, to everything it reaches in the end. */
-  const follow = ({ x, y, way, next, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = [], patches = false): Reach[] => {
+  const follow = ({ x, y, way, to }: ReturnType<typeof pointsAt>, from: number, nth: number, via: number[] = [], patches = false): Reach[] => {
     const end = (at: number | null): Reach[] => [{ from, nth, x, y, way, to: at, via }];
     const passes = to === null ? undefined : infos[to]!.passes;
     if (to === null || !passes) return end(to !== null && (infos[to]!.links || (patches && !infos[to]!.free)) ? to : null);
     if (via.includes(to) || to === from || off.has(to)) return end(null);
-    if (passes.in !== undefined && keyOf(...next) !== keyOf(...cells[to]![passes.in]!)) return end(null);
+    if (way !== (passes.way + pieces[to]!.turn) % 4) return end(null);
     return infos[to]!.arrows.flatMap(a => follow(pointsAt(to, a), from, nth, [...via, to], patches).map(r => ({ ...r, x, y, way })));
   };
   const reaches = (ids: number[], arrows = (id: number) => infos[id]!.arrows) =>
