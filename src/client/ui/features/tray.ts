@@ -4,7 +4,7 @@
 import { costOf as wallCost, isStone, isWall, STONE_PIECES, type Piece } from '../../../rules/features/building-plan';
 import { costOf, hangs, isPieceId, nameOf, PACKS, PACK_IDS, packOf, partOf, PIECE_IDS, type Pack, type Part, type PieceId } from '../../../rules/furniture';
 import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
-import { CURVE, DIAGONAL, LARGE_CURVE, STRAIGHT, type Form } from '../../../rules/wall-forms';
+import { CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
 import { PLAIN, type Finish, type Style } from '../../../rules/house';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
@@ -16,6 +16,13 @@ import { PICTURES } from './building-pictures';
 import { housePicture, type What } from './tray-pictures';
 import type { App } from './screen';
 import './tray.css';
+// Cut out of the pictures of the furniture, so that the tabs all look alike.
+import beds from '../tray/beds.webp';
+import seats from '../tray/seats.webp';
+import tables from '../tray/tables.webp';
+import storage from '../tray/storage.webp';
+import lights from '../tray/lights.webp';
+import decor from '../tray/decor.webp';
 
 /** A piece of a house and its style, such as 'wall:stone'. */
 type House = `${What}:${Style}`;
@@ -46,7 +53,8 @@ const line = (d: string, wide = 2.6) => `<svg viewBox="0 0 24 24" fill="none" st
 const CLOCK = line('M12 3a9 9 0 1 0 .01 0M12 7v5l3.500 2'), ALL = line('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'), LENS = line('M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500 20 20'), UP = line('m5 15 7-7 7 7', 3), CHECK = line('m5 12.500 4.500 5L19 7', 3.4);
 const MOVE = line('M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500', 2.2);
 const face = (id: PieceId) => `<img src="${pieceUrl(id)}" alt="" draggable="false">`;
-const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('window', 'stone')], ['floors', 'Floors & stairs', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['bed', 'Beds', face('stone_bed')], ['seat', 'Seats', face('leaf_seat')], ['table', 'Tables', face('stone_table')], ['store', 'Storage', face('stone_store')], ['light', 'Lights', face('mush_light')], ['decor', 'Decor', face('mush_deco')]];
+const tabFace = (url: string) => `<img src="${url}" alt="" draggable="false">`;
+const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('window', 'stone')], ['floors', 'Floors', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['bed', 'Beds', tabFace(beds)], ['seat', 'Seats', tabFace(seats)], ['table', 'Tables', tabFace(tables)], ['store', 'Storage', tabFace(storage)], ['light', 'Lights', tabFace(lights)], ['decor', 'Decor', tabFace(decor)]];
 const kindOf = (id: Id): Kind => (isYard(id) ? 'walls' : isHouse(id) ? read(id).kind : KINDS[partOf(id)]);
 const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? read(id).style || 'wood' : packOf(id));
 const STYLES: readonly [string, string][] = [['', 'Any style'], ['wood', 'Wood'], ['stonework', 'Rough stone'], ...PACK_IDS.map(id => [id, PACKS[id].name] as [string, string])];
@@ -108,11 +116,12 @@ export function startTray(app: App) {
   function eighths(): number | null {
     const id = chosen();
     if (!id) return null;
-    if (isPieceId(id)) return hangs(id) ? null : furnishing.held!.way;
+    if (isPieceId(id)) return hangs(id) && furnishing.at ? furnishing.at.way : furnishing.held!.way;
     // A roof takes its shape from all its tiles, so it has no way to face.
     const tool = toolOf(id);
     if (tool === 'roof') return null;
     if (tool === 'floor') return wand.form === DIAGONAL ? 1 : 0;
+    if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
     return wand.form === DIAGONAL && tool !== 'stone_gate' ? wand.turn * 2 + 1 : (tool === 'stairs' ? wand.turn : wand.turn % (isWall(tool) && wand.form ? 4 : 2)) * 2;
   }
   function draw() {
@@ -126,7 +135,7 @@ export function startTray(app: App) {
       return `<button type="button" data-id="${id}" class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
     }) : [`<p>${search.value ? 'Nothing found' : tab === 'recent' ? 'What you build shows up here' : 'Nothing in this style'}</p>`]);
     for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(!search.value && b.dataset.tab === tab));
-    const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" aria-pressed="${form === wand.form || (!form && wand.form === DIAGONAL)}">${wand.pictureOf(!form && wand.form === DIAGONAL ? DIAGONAL : form)}<span>${name}</span></button>`).join('') : '';
+    const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
     shapes.hidden = !wall;
     if (looks !== shaped) shapes.innerHTML = shaped = looks;
     const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');
@@ -173,7 +182,7 @@ export function startTray(app: App) {
       if (!isOpen()) return false;
       const digit = /^Digit([1-9])$/.exec(code)?.[1];
       if (digit) { const id = shown()[Number(digit) - 1]; if (id) choose(id); return true; }
-      if (code === 'KeyR') turn(); else if (code === 'KeyX' && !furnishing.held) useWand(null);
+      if (code === 'KeyR') turn(); else if (code === 'KeyX' && !furnishing.held?.from) useWand(null);
       else if (code === 'Escape' && furnishing.held) hand().drop();
       else if (code === 'KeyB' || code === 'KeyG' || code === 'KeyQ' || code === 'Escape') done();
       // Not at once, or the box would get the slash too.

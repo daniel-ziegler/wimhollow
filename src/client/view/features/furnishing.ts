@@ -49,6 +49,19 @@ async function load(pack: Pack) {
   } catch { setTimeout(() => asked.delete(pack), 5000); }
 }
 
+const probe = new THREE.Raycaster(), body = new THREE.Mesh(), turned = new THREE.Matrix4();
+body.material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+/** How far along the way from one place to another it meets this piece as it is drawn, or null when it passes by. y: how high its feet are. undefined while its pack isn't here yet. */
+export function meets(at: Stands, y: number, from: THREE.Vector3, way: THREE.Vector3): number | null | undefined {
+  const shape = shapes.get(at.piece);
+  if (!shape) return undefined;
+  turned.makeRotationY(turnOf(at.way)).setPosition(at.x, y, at.z); body.matrixWorld.copy(turned);
+  probe.set(from, way);
+  let near: number | null = null;
+  for (const part of [shape.solid, shape.glow]) if (part) { body.geometry = part; const hit = probe.intersectObject(body, false)[0]; if (hit && (near === null || hit.distance < near)) near = hit.distance; }
+  return near;
+}
+
 /** What lies under the piece in your hands: a green frame that it fits in, or red stripes, and an arrow before its front. */
 const markPaint = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   uniforms: { uHalf: { value: new THREE.Vector2(1, 1) }, uOk: { value: 1 }, uFront: { value: 1 } },
@@ -113,7 +126,7 @@ class Furniture implements Scene {
   }
   /** What you hold, with what stands on it, see-through. */
   private carry(at: Stands, elapsed: number) {
-    const fits = mine.why === null, from = mine.held!.from, table = from ? this.game.land.things.get(from) : undefined, was = table && standsOf(table);
+    const fits = !mine.taking && mine.why === null, from = mine.held?.from ?? 0, table = from ? this.game.land.things.get(from) : undefined, was = table && standsOf(table);
     const all: { piece: PieceId; x: number; z: number; y: number; way: number }[] = [{ ...at, y: this.high(at) }];
     if (was) for (const thing of this.drawn) { const kid = standsOf(thing); if (kid?.on === from) all.push({ piece: kid.piece, ...outOf(at, into(was, kid)), y: all[0]!.y + (roomOf(at.piece).top?.y ?? 0), way: kid.way + at.way - was.way }); }
     const key = `${this.loaded}${all.map(p => p.piece).join()}`;
@@ -129,7 +142,7 @@ class Furniture implements Scene {
         before.renderOrder = 3; ghost.renderOrder = 3.1; pair.add(before, ghost); this.held.add(pair);
       }
     }
-    all.forEach((p, i) => { const one = this.held.children[i]!; one.position.set(p.x, p.y + 0.02, p.z); one.rotation.y = turnOf(p.way); });
+    all.forEach((p, i) => { const one = this.held.children[i]!; one.position.set(p.x, p.y + 0.02, p.z); one.scale.setScalar(mine.taking ? 1.03 : 1); one.rotation.y = turnOf(p.way); });
     this.red += ((fits ? 0 : 1) - this.red) * (1 - Math.exp(-elapsed / 70));
     this.paint.color.lerpColors(this.white, this.refused, this.red); this.paint.opacity = 0.92 - this.red * 0.3;
     // What doesn't fit shows over everything else, so that it can't hide inside what is in its way.
@@ -140,13 +153,14 @@ class Furniture implements Scene {
     const all = [...this.game.land.ofKind('furniture')], hidden = [...mine.away].join(), floors = [...this.game.land.ofKind('floor')].length + this.game.land.raises * 10_000;
     if (all.length !== this.drawn.length || hidden !== this.hidden || loads !== this.loaded || floors !== this.floors || all.some((t, i) => t !== this.drawn[i])) { this.drawn = all; this.hidden = hidden; this.loaded = loads; this.floors = floors; this.lay(all); }
     const at = mine.held && mine.at, under = at || mine.over, { uHalf, uOk, uFront } = this.mark.material.uniforms as Record<'uHalf' | 'uOk' | 'uFront', THREE.IUniform>;
-    this.held.visible = at !== null; this.mark.visible = under !== null;
-    if (at) this.carry(at, elapsed);
+    const shown = at || (mine.taking ? mine.over : null);
+    this.held.visible = shown !== null; this.mark.visible = under !== null;
+    if (shown) this.carry(shown, elapsed);
     if (!under) return;
-    const { x, z } = roomOf(under.piece), fits = !at || mine.why === null;
+    const { x, z } = roomOf(under.piece), fits = at ? mine.why === null : !mine.taking;
     this.mark.position.set(under.x, this.high(under) + (under.on ? 0.01 : OVER_RUGS), under.z); this.mark.rotation.y = turnOf(under.way);
     (uHalf.value as THREE.Vector2).set(x, z); uOk.value = fits ? 1 : 0; uFront.value = at ? 1 : 0;
-    this.mark.material.depthTest = fits;
+    this.mark.material.depthTest = fits || !at;
   }
 }
 

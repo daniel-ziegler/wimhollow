@@ -10,7 +10,7 @@ import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { covers, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
-import { DIAGONAL, FORM_COSTS, formOf, STRAIGHT, type Form } from '../wall-forms';
+import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
 /** What the wand builds, what it builds only from the tray (client/ui/features/tray.ts), and what a stone wall in hand does. */
@@ -72,7 +72,7 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
   if (swapped) return swapped;
   const place = placeFor(piece, x, z, form, turn), wall = piece === 'storage_chest' ? undefined : WALL_OF[piece], there = wall && pieceAt(land, 'edge', place);
   if (there && there.kind === wall && formOf(there.state) === (place.form ?? STRAIGHT) && (!place.form || Number(there.state.turn) === place.turn)) return { ...place, instead: there };
-  const bent = place.form ? pieceAt(land, 'edge', place) : undefined, instead = bent && bent.kind === piece && formOf(bent.state) === place.form && Number(bent.state.turn) !== place.turn ? bent : undefined;
+  const bent = place.form ? pieceAt(land, 'edge', place) : undefined, instead = bent && bent.kind === piece && plainOf(formOf(bent.state)) === plainOf(place.form!) && (formOf(bent.state) !== place.form || Number(bent.state.turn) !== place.turn) ? bent : undefined;
   const spot = spotOrWhy(land, people, piece, place.x, place.z, place.form, place.turn, instead);
   if (typeof spot === 'function') return spot;
   const { boss, arena, mantis, ram } = land.map, start = arrivalOn(land.map), stands: Thing = { id: 0, kind: piece, x: spot.x, z: spot.z, state: { turn: spot.turn ?? 0, form: spot.form ?? STRAIGHT } };
