@@ -14,7 +14,8 @@ import { fullHealth, kindOf, threatOf } from '../../rules/features/kinds';
 import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
-import { isAway, isThrown, THROWS } from '../../rules/features/shield';
+import { isAway, isThrown, THROWS, type Thrown } from '../../rules/features/shield';
+import { PLUNGE, plungeTo } from '../../rules/features/nightglass-shield';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
@@ -284,14 +285,16 @@ export class Ally {
     return target && far(target, me) < Math.max(5, (STANDS[weapon] ?? 0) + 4) ? wayFrom(me, target) : null;
   }
 
-  /** The tank throws their shield: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them much angrier at the tank. */
+  /** The tank throws their shield, or jumps with the one of nightglass: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them much angrier at the tank. */
   private gathers({ adventure, now, foes, random, up }: Scene, target: Foe | null) {
     const me = this.player, item = wornBy(adventure, me).weapon;
-    if (!isThrown(item) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;
-    const { far: reach } = THROWS[item], near = foes.filter(f => f.awake && far(f, me) < reach - 0.3 && adventure.land.canShoot(me, f, 0.05)), loose = near.filter(f => f.target !== null && f.target !== me.id && up.some(p => p.id === f.target)).sort((a, b) => b.might - a.might);
+    const jumps = item === 'nightglass_shield';
+    if (!(jumps || isThrown(item)) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;
+    const reach = jumps ? PLUNGE.far : THROWS[item as Thrown].far, near = foes.filter(f => f.awake && far(f, me) < reach - 0.3 && adventure.land.canShoot(me, f, 0.05)), loose = near.filter(f => f.target !== null && f.target !== me.id && up.some(p => p.id === f.target)).sort((a, b) => b.might - a.might);
     const might = (all: readonly Foe[]) => all.reduce((sum, f) => sum + f.might, 0), at = might(loose) >= 1 ? loose[0]! : target && might(near) >= 2 && canSpend(adventure, me, rightCosts(item) * 1.6) ? target : null;
     if (!at || far(at, me) > reach) return;
     this.throws = now + 700 + random() * 900;
+    if (jumps) FEATURES.nightglassShield.ask!(adventure, me, { far: plungeTo(far(at, me)) });
     FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, at), x: at.x, z: at.z });
   }
   /** Until then they don't think of throwing it again. */

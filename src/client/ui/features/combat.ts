@@ -40,7 +40,7 @@ const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'moo
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
-for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
+for (const shield of ['acorn_shield', 'silver_shield', 'nightglass_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const later = new Later();

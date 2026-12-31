@@ -44,6 +44,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   // A shield that flies off, and the big one, inside its light, with the way back.
   acorn_shield: put(shield(WOOD), 14, 8, 24, 0.68) + dashes('M3 30H13M2 39H16M6 21H11'),
   silver_shield: `<circle cx="29" cy="20" r="18" fill="#c9f7ff" opacity=".85" stroke="#4fb0ae" stroke-width="2.4"/>` + put(shield(STEEL), 14, 4.5, 0, 0.64) + dashes('M34 42C24 46 13 43 7 34') + shape('M3 40 5 28 15 34Z', INK, 1),
+  // It comes down out of a jump, with its face on the ground, and light flies up on both sides.
+  nightglass_shield: dashes('M4 34C6 18 13 9 22 8') + put(shield('#7d72dd'), 15, 13, 0, 0.62) + shape('M8 44 3 33 13 39ZM40 44 45 33 35 39Z', '#e4e0ff', 2.4),
   storm_staff: shape('M29 3 9 27H21L17 45 39 19H26Z', GOLD, 3.4),
 };
 export const rightArt = (item: ItemId): string => `<svg class="right-art" viewBox="0 0 48 48" aria-hidden="true">${RIGHT_ART[item] ?? `<circle cx="24" cy="24" r="12" fill="${TEAL}" stroke="${INK}" stroke-width="3"/>`}</svg>`;

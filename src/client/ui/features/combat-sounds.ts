@@ -283,7 +283,12 @@ export class FightSounds {
         else if (h.weapon === 'bloom_staff') { if (!h.move) break; hiss(t, 0.26, 2600 * p, 300 * p, 1.1, 0.012); tone(t, 0.22, 170, 48, 0.8); [659, 784, 988, 1319].forEach((f, i) => tone(t + 0.06 + i * 0.05, 0.32, f, f, 0.08, 'triangle')); }
         // Two broad swishes. The bash creaks back and pushes a wall of air ahead, each spin whirls higher than the one before, and the throw winds up with a whistle.
         else if (kinOf(h.weapon) === 'acorn_shield') {
-          if (h.weapon === 'silver_shield' ? h.move < 4 : !BASH.before ? h.move === 1 || h.move === 2 : h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          // Two pushes of air, and for the slam a breath in, a rush down and all of its weight.
+          if (h.weapon === 'nightglass_shield') {
+            if (h.move < 2) { hiss(t + 0.15, 0.17, 200 * p, 1000 * p, 0.85, 0.09); tone(t + 0.17, 0.2, 92, 44, 0.6); tone(t + 0.2, 0.14, 1320 * p, 1300 * p, 0.04, 'triangle'); }
+            else { const at = t + (h.move > 2 ? 0.478 : 0.4); hiss(t + 0.08, 0.2, 260 * p, 1000 * p, 0.4, 0.08); hiss(at - 0.13, 0.15, 260 * p, 1900 * p, 0.8, 0.11); tone(at, 0.42, 96, 28, 1.25); hiss(at, 0.22, 1100, 140, 0.8, 0.004); [1245, 1661].forEach((f, i) => tone(at + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
+          }
+          else if (h.weapon === 'silver_shield' ? h.move < 4 : !BASH.before ? h.move === 1 || h.move === 2 : h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
           else if (h.weapon === 'acorn_shield' && h.move < 3) { const later = BASH.before ? 0.06 : 0; tone(t + 0.02, 0.16 + later, 130, 190, 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.2 + later, 0.2, 95, 45, 0.6); }
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
@@ -401,6 +406,9 @@ export class FightSounds {
       case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
       // The Moonwood Lantern's light: a small bell, and with each hop the next one of a scale, so that a long way is a tune.
       case 'hop': { const f = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, h.n)]!; tone(t, 0.34, f, f * 1.003, 0.1, 'triangle'); tone(t, 0.16, f * 3, f * 3, 0.022, 'sine'); hiss(t, 0.1, 1800, 4200, 0.06, 0.02); break; }
+      // Glass gives a little, one note higher with each crack. When it lets go, all of those notes come at once over a deep blow.
+      case 'cracks': { const f = [784, 880, 1047, 1175, 1568][Math.min(4, h.n - 1)]!; hiss(t, 0.05, 6500, 2600, 0.42, 0.001); tone(t, 0.06, f * 2.4, f * 1.9, 0.12, 'square'); tone(t + 0.01, h.n > 4 ? 0.7 : 0.32, f, f * 1.003, 0.09 + 0.015 * h.n, 'triangle'); break; }
+      case 'lets-out': { const much = h.n / 5; tone(t, 0.3 + 0.3 * much, 130, 34, 0.7 + 0.6 * much); hiss(t, 0.25 + 0.3 * much, 5200, 320, 0.45 + 0.4 * much, 0.004); [784, 880, 1047, 1175, 1568].slice(0, h.n).forEach((f, i) => tone(t + i * 0.022, 0.55 + 0.4 * much, f, f * 1.004, 0.1, 'triangle')); break; }
       case 'warded': hiss(t, 0.32, 500, 2600, 0.2, 0.1); [392, 587, 784].forEach((f, i) => tone(t + i * 0.05, 0.7, f, f * 1.003, 0.1, 'triangle')); break;
       case 'saved': tone(t, 0.45, 120, 42, 0.95); hiss(t, 0.6, 3200, 300, 0.5, 0.012); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + 0.03 + i * 0.045, 1.1, f, f * 1.004, 0.13, 'triangle')); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
