@@ -2,7 +2,7 @@
 // A smaller one hangs on every enemy that is marked, and breaks as the mark goes off. The rules are in rules/features/nightglass-shield.ts and sent.ts.
 import * as THREE from 'three';
 import { moveIn, WEAPONS } from '../../../rules/features/combat';
-import { DASHES, GHOST, type NightglassNews } from '../../../rules/features/nightglass-shield';
+import { DASHES, GHOST, MARK, type NightglassNews } from '../../../rules/features/nightglass-shield';
 import { cameBy, goneAt, isThere, whereIs, type Sent } from '../../../rules/features/sent';
 import { clamp, smooth } from '../../../rules/numbers';
 import { fightOf, msOf, type Swing } from '../../fight';
@@ -106,7 +106,7 @@ export function ghosts(game: Game) {
       for (const h of fight.happened) {
         if (h.t !== 'hit' || h.weapon !== 'nightglass_shield') continue;
         // Your own hit breaks the mark at once, and the server's word for it comes later.
-        const mark = h.by === game.you ? marks.get(key(h.by, h.imp)) : undefined; if (mark && mark.outAt === Infinity && now - mark.at > 60) pop(mark, now, h.dir, own(elementsOf(game).nth(h.by, fight.swings.get(h.by)?.move ?? 0)));
+        const mark = h.by === game.you ? marks.get(key(h.by, h.imp)) : undefined; if (mark && mark.outAt === Infinity && now - mark.at > 60) { const imp = fight.imps.get(h.imp); if (imp) fight.expects(imp, MARK.damage); pop(mark, now, h.dir, own(elementsOf(game).nth(h.by, fight.swings.get(h.by)?.move ?? 0))); }
         if (h.far || fight.swings.get(h.by)?.move !== DASHES) continue;
         hush(h.by !== game.you); gashes.push({ by: h.by, at: now, x: h.x, z: h.z, dir: h.dir }); trips.drags(h, h.dir, 7); trips.shards(h, h.dir, NIGHT_HIT, 0.6); hush(false);
       }

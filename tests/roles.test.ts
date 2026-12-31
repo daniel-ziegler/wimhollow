@@ -913,12 +913,12 @@ describe('the ghost of the Nightglass Shield', () => {
     ada.z = Z + 2; m.punch(ada, 0); m.run(500);
     expect(foe.hp).toBeLessThan(after); expect(isMarked(m.adventure, ada, foe)).toBe(false);
   });
-  it('hits whoever the dash goes through as they are passed, and each only once', () => {
-    const { m, ada, press } = thrown(), near = m.imp(X, Z + 2), far = m.imp(X, Z + 6);
+  it('hits whoever the dash goes through as they are passed, each only once, and nobody who steps in behind', () => {
+    const { m, ada, press } = thrown(), near = m.imp(X, Z + 2), far = m.imp(X, Z + 6), late = m.imp(X + 4, Z + 2);
     press(X, Z + 8); m.run(700); const [a, b] = [near.hp, far.hp];
     press(X, Z + 8, true); ada.z = Z + 2; m.run(50);
     expect(near.hp).toBeLessThan(a); expect(far.hp).toBe(b);
-    const once = near.hp; ada.z = Z + 8; m.run(600);
-    expect(far.hp).toBeLessThan(b); expect(near.hp).toBe(once);
+    const once = near.hp, never = late.hp; ada.z = Z + 5; m.run(50); late.x = X; ada.z = Z + 8; m.run(600);
+    expect(far.hp).toBeLessThan(b); expect(near.hp).toBe(once); expect(late.hp).toBe(never);
   });
 });
