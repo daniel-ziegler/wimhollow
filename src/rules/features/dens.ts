@@ -8,6 +8,7 @@ import { climbAt, CLIMB_FREE, CLIMB_SHRINES } from '../climb';
 import { fromMountain, mountainOf, onMountain } from '../mountain';
 import type { ThingKind } from '../things';
 import { arrivalOn } from '../waterfall';
+import { cavesOn } from '../cave';
 import type { Region } from '../wide-map';
 import { toGrove } from './grove';
 import { gardenAt, gardensIn, type Imp, type Imps } from './imps';
@@ -40,6 +41,8 @@ export const DENS = {
   start: 9, ruin: 8, grove: 3, boss: 10, arena: 3, chest: 6,
   /** Nor to a beach, from its middle. Becca wants no enemies on the shore where canoes land. */
   beach: 24,
+  /** Nor to where the goals send people with their first canoe: whoever has just beaten the Wartlock alone comes there. */
+  river: 20,
   /** Only where there is less mist than this. */
   mist: -0.5,
   /** Nor this close to anything people built. */
@@ -148,6 +151,8 @@ export class Dens {
   private planning: Generator<void> | null;
   get planned() { return this.planning === null; }
   private goOn(atOnce = false) { if (this.planning && (atOnce ? this.planning.next() : this.adventure.goOn(this.planning)).done) { this.planning = null; this.stillBeaten(); } }
+  /** Where the first canoe goes on the river. */
+  private readonly landing: Spot | undefined;
   /** For whoever needs all homes now. */
   finish(): this { while (this.planning) this.goOn(true); return this; }
 
@@ -158,6 +163,7 @@ export class Dens {
       const key = `${s.x >> 3},${s.z >> 3}`, list = this.trees.get(key);
       if (list) list.push(s); else this.trees.set(key, [s]);
     }
+    this.landing = cavesOn(land.map).find(c => c.river)?.river;
     this.planning = this.plan();
   }
 
@@ -188,6 +194,7 @@ export class Dens {
       if (mistAt({ size: map.size }, at.x, at.z) > DENS.mist || (inHollow ? share < 1 : share > 0)) return false;
     }
     if (wild?.coast?.beaches.some(b => far(at, b) < DENS.beach)) return false;
+    if (this.landing && far(at, this.landing) < DENS.river) return false;
     if (map.boss && far(at, map.boss) < DENS.boss) return false;
     if (map.arena && far(at, map.arena) < map.arena.radius + DENS.arena) return false;
     if (map.mantis && far(at, map.mantis) < map.mantis.radius + DENS.arena) return false;

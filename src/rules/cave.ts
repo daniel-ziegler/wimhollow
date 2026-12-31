@@ -9,7 +9,7 @@ import type { Player } from './world';
 
 type Spot = { x: number; z: number };
 /** An old puzzle with a cave under it, which comes up where the puzzle was. board and place are the garden's (features/puzzle-places.ts). x and z are for a puzzle that lies elsewhere than the land says. */
-export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[] }
+export interface Cave { readonly board: string; readonly place: string; readonly x?: number; readonly z?: number; /** Its sign isn't there before somebody has beaten the Wartlock. */ readonly after?: 'wartlock'; /** What everyone gets once somebody has opened what stands inside, besides what the puzzle teaches. */ readonly gives?: Items; readonly learns?: readonly RecipeId[]; /** About where the goals send people with the canoe from it (`towardsRiver` in features/canoe.ts), where no enemies live. */ readonly river?: Spot }
 /** A puzzle that lies in the ground, a fence garden or stacked stones, with the middle of its round stone and how wide it is there without the edge (PAST). id: a garden's board, or the place of the stones. */
 export interface Old extends Spot { readonly id: string; readonly wide: number; readonly deep: number; readonly cave: Cave; readonly stones?: true }
 /** Set once they got what the cave of this board keeps. */
@@ -19,7 +19,7 @@ export const gotNote = (adventure: Adventure, player: Player, board: string) => 
 export const CAVES: readonly Cave[] = [
   { board: 'even-2', place: 'garden18' },
   // In the open ground west of the Wartlock, on the way from there to the river.
-  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'] },
+  { board: 'more-2', place: 'garden4', x: 288, z: 278.5, after: 'wartlock', gives: { canoe: 1 }, learns: ['canoe'], river: { x: 157, z: 327 } },
   // The last puzzle of the first trail.
   { board: 'glen', place: 'garden3', gives: { golden_acorn: 1 }, learns: ['workbench', 'builders_wand'] },
 ];
