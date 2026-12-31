@@ -204,11 +204,19 @@ export function intoBarNow(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure), slots = makeSlot(carried(adventure, player), kept, item, handSlots.get(player));
   if (slots !== kept) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part, keeps: slots.keeps });
 }
+/** What people make many of, so they go on gathering for it once they have made one. */
+const MANY: ReadonlySet<ItemId> = new Set<ItemId>(['branch', 'stone_wall', 'reed_cloth', 'spirit_salt', 'heirloom_seed', 'blue_silk', 'violet_silk', 'golden_silk', 'glass_bead', 'bead_string', 'bead_corner']);
+/** The recipes that someone still gathers for once they have this: nobody has to for what they just made or were given. */
+const gatheredFor = (chosen: readonly RecipeId[], item: ItemId) => (MANY.has(item) ? chosen : chosen.filter(id => RECIPES[id].makes !== item));
+/** Someone made this, but it lies on the ground, because their bag is full. */
+export function madeOnGround(adventure: Adventure, player: Player, item: ItemId) {
+  const kept = read(adventure, player), chosen = kept && gatheredFor(kept.chosen, item);
+  if (kept && chosen!.length < kept.chosen.length) write(adventure, player, { ...kept, chosen: chosen! });
+}
 /** Someone crafted this, so it is in their hand: from its slot in the bar, or from the slot for what is new while the bar is full. What has a place of its own goes there at once. */
 export function justMade(adventure: Adventure, player: Player, item: ItemId) {
   let kept = read(adventure, player) ?? NOTHING_YET(adventure);
-  // Nobody has to gather for it any more.
-  const chosen = kept.chosen.filter(id => RECIPES[id].makes !== item);
+  const chosen = gatheredFor(kept.chosen, item);
   if (hasPlace(adventure.gear, item) || isKeepsake(item)) { write(adventure, player, { ...kept, chosen }); return; }
   if (alwaysInBar(item)) kept = { ...kept, ...makeSlot(carried(adventure, player), kept, item, handSlots.get(player)) };
   const found = intoBar(adventure, player, kept, item);
@@ -265,7 +273,10 @@ export const bag: Feature = {
       const held = hands.get(player);
       if (held) hold(adventure, player, items[held] || adventure.bag(player)[held] ? held : null);
       const added = listItems(items).map(([item]) => item).filter(item => !before[item]);
-      const kept = read(adventure, player) ?? NOTHING_YET(adventure);
+      let kept = read(adventure, player) ?? NOTHING_YET(adventure);
+      // Also what they were given, such as the first workbench.
+      const chosen = added.reduce<readonly RecipeId[]>(gatheredFor, kept.chosen);
+      if (chosen.length < kept.chosen.length) { kept = { ...kept, chosen }; write(adventure, player, kept); }
       let slots = settle(items, { ...kept, bar: dressed(kept.bar, items, before) }, before, item => item !== kept.fresh && fills(adventure.gear, kept.placed)(item), handSlots.get(player));
       for (const [item, count] of listItems(items)) if (alwaysInBar(item) && count > (before[item] ?? 0)) slots = makeSlot(items, slots, item, handSlots.get(player));
       if (slots.bar !== kept.bar || slots.part !== kept.part || slots.keeps !== kept.keeps || (kept.fresh && !items[kept.fresh])) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part, keeps: slots.keeps });

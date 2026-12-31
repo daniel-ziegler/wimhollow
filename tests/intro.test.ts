@@ -74,8 +74,10 @@ it('gives whoever begins with the last puzzle all that a sword takes', () => {
 
 it('goes on after the first puzzle, and in worlds that stood at the lantern', () => {
   const w = world();
+  // Nobody knows anything to gather for before the first puzzle.
+  expect(w.adventure.recipesOf(w.ada)).toEqual([]);
   w.solve('dawn');
-  expect([w.step(), w.adventure.bag(w.ada).workbench]).toEqual(['bench', 1]);
+  expect([w.step(), w.adventure.bag(w.ada).workbench, w.adventure.hasLearned(w.ada, 'workbench')]).toEqual(['bench', 1, true]);
   // Nobody gets past the pickaxe without one of their own.
   w.solve('pen');
   expect(w.step()).toBe('pick');
