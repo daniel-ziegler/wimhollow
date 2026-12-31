@@ -5,7 +5,7 @@ import { CALM, FALLS, REVIVE, wakesAt } from './revive';
 import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
-import { DAGGER_ROUNDS } from './dagger-rounds';
+import { DAGGERS } from './dagger-rounds';
 import { Dens } from './dens';
 import { acted, buildOf, type SlotBuild } from './build';
 import { prizeOf, STRONGHOLD } from './hunts';
@@ -191,7 +191,7 @@ export const WEAPONS = {
     { time: 1030, contact: 415, damage: 42, stagger: 36, push: 1.4, pull: 0.3, reach: 3.1, line: 1.2, charges: true },
   ], special: { time: 1200, contact: 270, damage: 30, stagger: 18, push: 3, pull: 0, reach: 3, arc: Math.PI, charges: true, afar: true } },
   /** Two short blades, one in each hand. They are quick and light, reach hardly further than an arm, and you walk nearly as fast as ever. All their numbers are in dagger-rounds.ts. */
-  nightglass_daggers: { ...DAGGER_ROUNDS[2] },
+  nightglass_daggers: DAGGERS,
   /** With the newer kind of gear a shield is a weapon, safe and heavy: a bash from the right, one from the left, and then a bigger one that charges ahead with the whole body. The first two hardly push, or the last would miss. What its right click does is in shield.ts. */
   acorn_shield: { reach: 1.25, arc: 1.2, most: 6, hearts: 0, from: 3.8, moves: [
     { time: 600, contact: 280, damage: 11, stagger: 17, push: 1.5, pull: 0.5, reach: 1.45, arc: 1, charges: true },

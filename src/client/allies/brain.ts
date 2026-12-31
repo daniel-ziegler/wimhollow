@@ -16,7 +16,7 @@ import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
 import { isAway, isThrown, THROWS, type Thrown } from '../../rules/features/shield';
 import { GHOST } from '../../rules/features/nightglass-shield';
-import { isThere, sentBy, whereIs } from '../../rules/features/sent';
+import { goneAt, isThere, sentBy, whereIs } from '../../rules/features/sent';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
@@ -322,6 +322,9 @@ export class Ally {
     if (gap < weapon.reach + (weapon.reach > 4 ? -0.4 : 0.15)) punch(dir);
     if (this.role === 'tank') { if (!busy) this.gathers(scene, target); return; }
     if (busy) return;
+    // The figure of the daggers copies them for nearly all of its time, and then they dash to it.
+    const out = sentBy(adventure, me);
+    if (out?.item === 'nightglass_daggers' && scene.now > goneAt(out) - 700 && !isAway(adventure, me)) { const { x, z } = whereIs(out, scene.now); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, { x, z }), x, z, again: true }); return; }
     // Rush or Surge first, and then their right click whenever there is energy for it.
     const { pendant } = buildOf(adventure, me).slots, item = wornBy(adventure, me).weapon;
     if (pendant && gap < weapon.reach + 1 && canSpend(adventure, me, 24)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });

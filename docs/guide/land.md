@@ -78,6 +78,8 @@ Read this before you change the map, or how the ground, water, trees, plants, pa
 
 **A camp's ground is its area's**, a little lighter (`client/view/forest/camp-ground.ts`, drawing only): grass, plants, bushes and the moss on rocks, also above its steps. A camp in the lab says which area it belongs to with `home` in `GROUNDS` (`rules/isles-land.ts`).
 
+**A camp's boardwalks** are one drawing (`client/view/features/decks.ts`). Where one comes out at the foot of high stairs, the stage says so (`meets` and `dock` in `camp-grounds/stage.ts`), and the walk widens to the stairs and ends below their last step. Ends on land get loose planks and stones by themselves.
+
 **The divided land** (`camped-7` for new worlds, which is `divided-12` with eighteen camps in it, the world `divided`, `/?alone&world=divided`) is the wide land as Becca drew it up in pictures. `rules/divided-map.ts` has all its places, in the numbers of the older land `intro-3`, and `rules/divided-land.ts` does the rest: Worlds on `camped-2`, `camped-3` (eleven camps) `camped-4` (the Watered Garden elsewhere) and `camped-6` (none on the mountain) stay on theirs, and older ones on `divided-12` (`goesOn` in `server/move-land.ts`), because people may have built where the camps are now. So a change for everybody there needs a new land for each of them.
 - **More room:** `withMoreRoom` moves everything past the start 40 tiles away along x and z. `moved(x, z)` says where a place of the older land is now.
 - **The deep river around the start is a piece of the sea** (`gorge` in `Outline`), so its cliffs, water and mouths come from the coast. `wild.start(x, z)` says whether a place is still on the start's side. Only the two bridges lead out, with old stones and a warning by Wim.

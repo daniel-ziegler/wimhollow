@@ -9,7 +9,7 @@ export const harbour: Camp = {
     // The beach, where their boats lie.
     s.put('boat', -11, -20.4, FRONT + 0.25); s.put('boat', 3.4, -23.6, FRONT - 0.4); s.put('netrack', -4.6, -18.4, FRONT); s.put('fishbarrel', -1.8, -18.2, FRONT); s.put('pierlamp', 1.9, -18.6, FRONT);
     // The yard where the nets hang to dry.
-    s.put('netrack', 7.6, -1.6, FRONT); s.put('netrack', 11, -2.8, FRONT - 0.2); s.put('crates', 12.6, -6, FRONT); s.put('logseat', 9.4, -9, FRONT); s.put('fire', 9.6, -6.6); s.put('pierlamp', 4, -10, FRONT);
+    s.put('netrack', 6.9, -1.6, FRONT); s.put('netrack', 12.2, -3, FRONT - 0.2); s.put('crates', 12.6, -6, FRONT); s.put('logseat', 9.4, -9, FRONT); s.put('fire', 9.6, -6.6); s.put('pierlamp', 4, -10, FRONT);
     s.squad([['netter', 'elite', 9.6, -4], ['imp', 'veteran', 6.6, -7.4], ['imp', 'scrapper', 7, -4.2]], { near: 6.5 });
     // The fish market on its poles.
     s.put('fishstall', -10.8, 2.2, FRONT); s.put('fishbarrel', -13.2, 1.4, FRONT); s.put('fishbarrel', -13.4, -3.4, FRONT); s.put('crates', -7.2, 2.2, FRONT); s.put('pierlamp', -5.9, -4.6, FRONT); s.put('pierlamp', -14, -0.9, FRONT); s.put('boat', -16.4, -2, FRONT + 0.9);
