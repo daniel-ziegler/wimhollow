@@ -418,6 +418,8 @@ export class Dens {
   beaten(den: Den, extra = false) { if (extra) { den.more = Math.max(0, (den.more ?? 0) - 1); return; } den.left = Math.max(0, den.left - 1); den.short = true; den.due = this.adventure.now + this.backOf(den); den.soon = this.adventure.now + DENS.soon; if (den.rare) this.adventure.remember(BEATEN_RARE + den.rare, this.adventure.moment + this.backOf(den)); if (!den.left && this.strong(den)) this.adventure.remember(BEATEN + this.nameOf(den), this.adventure.moment + this.backOf(den)); }
   /** Where a rare enemy is now, or would be if nobody had beaten it. */
   rareHome(kind: RareKind): Den | null { const homes = this.all.filter(d => d.rare === kind); return homes[turnOf(kind, this.adventure.moment, homes.length)] ?? null; }
+  /** Where it is now, or null once somebody has beaten it, until the next night. */
+  rareNow(kind: RareKind): Den | null { const home = this.rareHome(kind); return home && this.isIn(home as Den & { readonly rare: RareKind }) ? home : null; }
   /** Whether it is in this one of its homes, and nobody has beaten it since the last night. */
   private isIn(den: Den & { readonly rare: RareKind }): boolean { return this.rareHome(den.rare) === den && Number(this.adventure.recall(BEATEN_RARE + den.rare) ?? 0) <= this.adventure.moment; }
   /** Which stronghold it is: its area, and the how many-th there. Its spot is another one each time the world starts. */
