@@ -178,8 +178,8 @@ const SEWN = {
   pot_sword: { name: 'On the sword', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
   pot_staff: { name: 'On the staff', pieces: [['bloom_staff', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
   pot_boots: { name: 'On the boots', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 6, 2]] },
-  // One Fire Patch that the Forked Twig brings to the sword and the boots at once.
-  twig: { name: 'Forked Twig: Fire on two at once', pieces: [['moonsliver', 4, 1, 3], ['leather_boots', 5, 5, 2], ['yellow_pendant', 2, 3, 0], ['forked_twig', 5, 2, 3], ['fire_patch', 6, 2, 1]] },
+  // Two Forked Twigs between the sword and the boots: one brings the Fire Patch to both, the other the Grumpy Stone.
+  twig: { name: 'Forked Twig: two patches on two at once', pieces: [['moonsliver', 2, 1, 0], ['leather_boots', 4, 2, 1], ['yellow_pendant', 6, 5, 0], ['forked_twig', 3, 2, 2], ['fire_patch', 3, 1, 1], ['forked_twig', 3, 3, 0], ['grumpy_stone', 3, 4, 1]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
   bend_owl: { name: 'Shadow with the Night Owl', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },

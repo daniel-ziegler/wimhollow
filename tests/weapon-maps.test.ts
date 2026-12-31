@@ -3,9 +3,11 @@ import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { CAVE } from '../src/rules/cave';
 import { beginStage } from '../src/rules/features/stages';
+import { HURT } from '../src/rules/features/combat';
 import { gear } from '../src/rules/features/gear';
-import { thread, threadsOf } from '../src/rules/features/golden-thread';
-import { THREAD } from '../src/rules/golden-thread';
+import { threadsOf } from '../src/rules/features/golden-thread';
+import { thread } from '../src/rules/features/thread-sewing';
+import { THREAD, threadLevel } from '../src/rules/golden-thread';
 import { lift } from '../src/rules/features/levels';
 import { openStep } from '../src/rules/features/patch-steps';
 import { LATE_TEACHES, lateHome } from '../src/rules/features/late';
@@ -93,10 +95,16 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   gear.ask!(adventure, you, { wear: 'moonsliver' }); expect(bind()).toBe(1); expect([...rosesOf(adventure, you)]).toEqual(['moonsliver']);
   expect(bind()).toBe(1);
 
-  // The same for Golden Threads, of which nobody can use more than the most.
-  adventure.give(you, { golden_thread: THREAD.most + 1 });
-  for (let i = 0; i < THREAD.most + 3; i++) thread.ask!(adventure, you, { sew: true });
-  expect([adventure.bag(you).golden_thread, threadsOf(adventure, you)]).toEqual([1, THREAD.most]);
+  // Golden Threads go level by level. Each takes three seconds, and whoever walks off or is hit meanwhile keeps theirs.
+  const level = () => threadsOf(adventure, you), sew = (ms: number) => { thread.ask!(adventure, you, { sew: true }); run(ms); };
+  adventure.give(you, { golden_thread: 2, golden_thread_3: 1 });
+  sew(THREAD.takes / 2); expect(level()).toBe(0); you.x += 1; run(THREAD.takes); expect([level(), adventure.bag(you).golden_thread]).toEqual([0, 2]);
+  sew(THREAD.takes / 2); for (const tells of HURT) tells(adventure, you, 1); run(THREAD.takes); expect([level(), adventure.bag(you).golden_thread]).toEqual([0, 2]);
+  sew(THREAD.takes + 100); expect([level(), adventure.bag(you).golden_thread]).toEqual([1, 1]);
+  sew(THREAD.takes + 100); expect([level(), adventure.bag(you).golden_thread, adventure.bag(you).golden_thread_3]).toEqual([1, 1, 1]);
+  adventure.give(you, { golden_thread_2: 1 }); sew(THREAD.takes + 100); sew(THREAD.takes + 100); expect(level()).toBe(3);
+  // Everyone sees only the recipe of their next level.
+  adventure.learnFor(you, 'golden_thread'); expect(adventure.recipesOf(you).filter(threadLevel)).toEqual(['golden_thread_4']);
 
   // Fights go on teaching patches while puzzles are left. Whoever left out a single one learned nothing new through all the last levels.
   lift(adventure, you, 9); for (const { id } of PATCH_STEPS) openStep(adventure, you, id);

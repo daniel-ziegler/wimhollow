@@ -122,6 +122,8 @@ function pay(adventure: Adventure, player: Player, recipe: RecipeId, count: numb
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;
+  // Everyone knows only the Golden Thread of their next level. The first stays learned, but another one would be wasted silk.
+  if (recipe === 'golden_thread' && !adventure.recipesOf(player).includes(recipe)) return false;
   const hand = byHand(adventure.gear, recipe);
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   const chests = [...new Set(hand ? [] : benchesOf(adventure, player).flatMap(bench => chestsBy(adventure.land, bench)))];

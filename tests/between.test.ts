@@ -91,7 +91,7 @@ it('every ready board has room for its pieces, and all of its patches work', () 
 
 it('the Forked Twig and Raindrop pass on patches that lie between two pieces', () => {
   // The Twig's two arms help two pieces, and the piece behind the Feather pays once.
-  const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 2, 3, 2], ['leather_boots', 5, 4, 1], ['thorn_sword', 1, 4, 0]]));
+  const twig = work(boardWith([['acorn_shield', 3, 0, 1], ['quick_feather', 3, 2, 1], ['forked_twig', 3, 3, 2], ['leather_boots', 4, 3, 1], ['thorn_sword', 2, 3, 0]]));
   expect(twig.cores.weapon!.quicker).toBe(1.35); expect(twig.cores.boots!.quicker).toBe(1.35);
   expect(twig.cores.offhand!.quicker).toBe(0.667);
   // The Raindrop repeats the Feather for the piece in front of it, and the piece behind the Feather pays again.
