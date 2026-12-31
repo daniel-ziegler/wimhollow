@@ -101,10 +101,12 @@ export function fillBar(adventure: Adventure, player: Player, first: Readonly<It
   const bag = carried(adventure, player), slots = settled(adventure, bag, settled(adventure, first, NO_SLOTS, {}), first);
   write(adventure, player, { ...(read(adventure, player) ?? NOTHING_YET(adventure)), bar: slots.bar, part: slots.part, keeps: slots.keeps, taken: true });
 }
-/** Someone took something off the ground, so they know how. */
+/** Whether they have picked up so much that they know how. After the very first one, people still hit sticks and stones instead. */
+const knowsHow = (items: Readonly<Items>): boolean => listItems(items).reduce((n, [item, count]) => n + (isLoose(item) ? count : 0), 0) >= 3;
+/** Someone took something off the ground. */
 export function hasTaken(adventure: Adventure, player: Player) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure);
-  if (!kept.taken) write(adventure, player, { ...kept, taken: true });
+  if (!kept.taken && knowsHow(adventure.bag(player))) write(adventure, player, { ...kept, taken: true });
 }
 /** Whether an item has a place of its own: what people wear, see gear.ts, with gear their tools, and patches, which are only on the Patchwork page. */
 const hasPlace = (gear: boolean, item: ItemId) => !!wearOf(item) || (gear && !!toolSlotOf(item)) || isPatch(item);
@@ -255,7 +257,7 @@ export const bag: Feature = {
     if (kept && !before && adventure.intro) { const old = kept.old.filter(id => !INTRO_KEEPS.includes(id) || adventure.hasLearned(player, id)); if (old.length < kept.old.length) { kept = { ...kept, old }; write(adventure, player, kept); } }
     if (kept && before) write(adventure, player, { ...kept, old: RECIPE_IDS.filter(id => adventure.hasLearned(player, id)) });
     else if (kept) adventure.news('bag', { bar: [...kept.bar], part: [...kept.part], ...(kept.keeps && { keeps: [...kept.keeps] }), chosen: [...kept.chosen], old: [...kept.old], placed: [...kept.placed], taken: kept.taken, fresh: kept.fresh, until: kept.until, crafted: kept.crafted }, player);
-    else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), ...settled(adventure, items, NO_SLOTS, {}), taken: listItems(items).some(([item]) => isLoose(item)) });
+    else if (listItems(items).length) write(adventure, player, { ...NOTHING_YET(adventure), ...settled(adventure, items, NO_SLOTS, {}), taken: knowsHow(items) });
     else adventure.news('bag', { bar: [...EMPTY_BAR], part: [], chosen: [], old: [...NOTHING_YET(adventure).old], placed: [], taken: false, fresh: null, until: null, crafted: false }, player);
   },
   left(adventure, player) { hold(adventure, player, null); },
