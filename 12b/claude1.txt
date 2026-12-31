@@ -6,7 +6,7 @@ You get up to two pictures. The large one is the screen NOW. The other one, if t
 
 Answer with exactly these lines and nothing else:
 THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
-DO: one to five actions, separated by semicolons.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
 NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
 
 ACTIONS (examples)
