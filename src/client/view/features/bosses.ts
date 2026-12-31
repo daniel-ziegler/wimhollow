@@ -5,7 +5,7 @@ import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { RAM, SQUALL, type LambAct } from '../../../rules/features/bosses/bellwether';
 import { ahead, cross, reachOf, type Rock, type Spot } from '../../../rules/features/bosses/marks';
 import { DOLLS, numsOf, TWIN } from '../../../rules/features/bosses/last';
-import { WATCH, type ManAct } from '../../../rules/features/bosses/knightshift';
+import { WATCH } from '../../../rules/features/bosses/knightshift';
 import { ringNow, SNUFF, type MothAct } from '../../../rules/features/bosses/snufferer';
 import { LARGE, MANTIS, THROW, THREAD } from '../../../rules/features/bosses/seamantis';
 import { doll, dollArms } from './last-shapes';
@@ -42,7 +42,7 @@ import type { FeatureView, Scene } from './scene';
 import { BladeGlow } from './blade-glow';
 import { BladeTrail } from './blade-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
-import { fallenShape, KnightshiftFigure, spearShape, watchmanShape } from './knightshift-figure';
+import { fallenShape, KnightshiftFigure } from './knightshift-figure';
 import { mothShape, mothWingShape, smallLampShape, smallLightShape, SnuffererFigure } from './snufferer-figure';
 import { SilkFigure } from './seamantis-silk';
 import { ribbon, tail, web, WEB } from './seamantis-large';
@@ -60,8 +60,6 @@ interface Boulder extends Spot { age: number; /** Seconds since it broke, or -1.
 interface Ring extends Spot { radius: number; rocks: Rock[]; /** The bolts, and the blue ground under them. */ bolts: RingLightning; wake: THREE.Mesh; age: number; /** Seconds until the next spark leaps from it. */ leaps: number }
 interface Seam { from: Spot; way: number; at: number; shown: number }
 interface LambSeen extends Spot { facing: number; act: LambAct; age: number; heard: number; hurt: number; hops: number }
-/** One of the Knightshift's two watchmen. */
-interface ManSeen extends Spot { facing: number; act: ManAct; age: number; heard: number; hurt: number }
 /** One of the small moths around the Snufferer, and a lamp on the ground. off: since when it is out, in seconds, or -1. */
 interface MothSeen extends Spot { facing: number; act: MothAct; age: number; heard: number; hurt: number }
 interface LampSeen extends Spot { age: number; off: number }
@@ -83,7 +81,7 @@ function shadeShape() {
 /** Around its feet, and in a row on the ground from there to whom it belongs to. */
 const shadeRing = () => bare(part(new THREE.TorusGeometry(0.62, 0.045, 6, 40).rotateX(Math.PI / 2), 0xd9c4ff)), shadeDot = () => bare(part(new THREE.SphereGeometry(0.085, 10, 8).scale(1, 0.4, 1), 0xb79bf0));
 /** How high each jump goes, in tiles. */
-const HIGH: Record<string, number> = { leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
+const HIGH: Record<string, number> = { bounds: 5, vaults: 2.2, leap: RAM.leap.high, pounce: 4.3, hop: 1.6 };
 
 /** Where the Seamantis is this many seconds after she took off, from where she knelt: once around, a little toward you so that it all shows, and off up the picture. */
 function flewAt(s: number): { x: number; y: number; z: number; way: number } {
@@ -135,7 +133,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const tossed = new Map<ItemId, Shape>();
   let sewnTo: THREE.Vector3 | null = null, said = 0;
 
-  const lambs = new Map<number, LambSeen>(), men = new Map<number, ManSeen>();
+  const lambs = new Map<number, LambSeen>();
   const moths = new Map<number, MothSeen>(), lamps = new Map<number, LampSeen>(), lights: Lamp[] = [];
   /** While the Snufferer puts out the light: the dark ground, with a hole for each lamp. */
   let night: THREE.Mesh | null = null, holes = '', dim = 0;
@@ -179,6 +177,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   const ring = (body: BossKind, x: number, z: number, far: number, lasts = 0.28) => { const at = performance.now(); air.ring({ x, z, far, at, ends: at + lasts * 1000, from: 0.3, tint: tintOfBody(body) }); };
   /** One that carries off some of the boss. */
   const gust = (body: BossKind, x: number, z: number, far: number, lasts = 0.32, element?: Element) => { const at = performance.now(); air.burst({ body, ...(element && { element }), x, z, from: 0.6, far, at, ends: at + lasts * 1000, air: 0.8, things: 0.7 }); };
+  /** Light that falls from the sky, and lines of it over the ground: what the Knightshift's weapons do. */
+  const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
+  const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
   const claw = (body: BossKind, x: number, z: number, dir: number, arc: number, far: number, more: { y?: number; deep?: number; ms?: number; back?: boolean } = {}) => air.sweep({ x, z, y: 0.8, dir, arc, far, tint: tintOfBody(body), ...more }, performance.now());
   const shake = (strong: number) => { thump = 0; hard = strong; };
 
@@ -223,7 +224,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
-    storm?.clear(); armsOn = false; lambs.clear(); men.clear(); moths.clear(); lamps.clear(); beams.length = 0; lights.length = 0; dim = 0; if (night) night.visible = false; falling.length = 0; shadow.visible = false;
+    storm?.clear(); armsOn = false; lambs.clear(); moths.clear(); lamps.clear(); beams.length = 0; lights.length = 0; dim = 0; if (night) night.visible = false; falling.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -313,13 +314,19 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'lambgone': burst('dust', x, 0.4, z, 14, 2.2, 1.5); burst('ember', x, 0.5, z, 5, 2.4, 0.9); note('baa'); break;
       case 'lambburst': shake(0.14); lightning().strike(x, z, 1.4); burst('dust', x, 0.8, z, 16, 3, 1.7); note('zap'); note('crash'); break;
       // The Knightshift
-      case 'cut0': case 'cut1': claw('knightshift', x, z, way, WATCH.cuts.arc[0], WATCH.cuts.radius[0], { y: 1.15, deep: 0.42, ms: 100, back: what === 'cut1' }); note('swoosh'); shake(0.05); break;
-      case 'cut2': { const e = ahead({ x, z }, way, 2.4); claw('knightshift', x, z, way, WATCH.cuts.arc[2], WATCH.cuts.radius[2], { y: 0.7, deep: 0.6, ms: 140 }); note('swoosh'); note('thud'); shake(0.24); burst('dust', e.x, 0.15, e.z, 24, 3.6, 1.6); burst('chunk', e.x, 0.15, e.z, 7, 3, 0.7); break; }
-      case 'thrust': air.stab(new THREE.Vector3(x + Math.sin(way) * 0.7, aboveYou(x, z) + 1.1, z + Math.cos(way) * 0.7), new THREE.Vector3(x + Math.sin(way) * WATCH.answer.long, aboveYou(x, z) + 1.1, z + Math.cos(way) * WATCH.answer.long), 0.22, tintOfBody('knightshift'), performance.now()); note('swoosh'); note('leap'); shake(0.1); burst('dust', x, 0.12, z, 14, 2.8, 1.3); break;
-      case 'slash0': case 'slash1': claw('knightshift', x, z, way, WATCH.flurry.arc[0], WATCH.flurry.radius[0], { y: 1.1, deep: 0.4, ms: 85, back: what === 'slash1' }); note('swoosh'); shake(0.05); break;
-      // Both swords at once, across each other.
-      case 'cross': { const e = ahead({ x, z }, way, 1.8); for (const back of [false, true]) claw('knightshift', x, z, way, WATCH.flurry.arc[4], WATCH.flurry.radius[4], { y: back ? 1.2 : 0.75, deep: 0.55, ms: 130, back }); note('swoosh'); note('clang'); note('thud'); shake(0.26); burst('dust', e.x, 0.15, e.z, 26, 4, 1.6); break; }
-      case 'crosses': air.stab(new THREE.Vector3(x, aboveYou(x, z) + 1, z), new THREE.Vector3(x + Math.sin(way) * WATCH.dash.long, aboveYou(x, z) + 1, z + Math.cos(way) * WATCH.dash.long), 0.4, tintOfBody('knightshift'), performance.now()); note('leap'); note('swoosh'); shake(0.12); burst('dust', x, 0.15, z, 16, 3, 1.5); break;
+      // Its hammer, around him to the one side and the other, and then down onto the ground, which tears open far ahead.
+      case 'pound0': case 'pound1': claw('knightshift', x, z, way, WATCH.pounds.arc[0], WATCH.pounds.radius[0], { y: 0.7, deep: 1.1, ms: 170, back: what === 'pound1' }); note('swoosh'); note('leap'); shake(0.14); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 16, 4, 1.7); } break;
+      case 'pound2': { const e = ahead({ x, z }, way, 2.5); pillar(e, 1.3); note('thud'); note('crash'); note('lit'); shake(0.4); ring('knightshift', e.x, e.z, 2.6, 0.3); burst('dust', e.x, 0.15, e.z, 30, 4.6, 1.9); burst('chunk', e.x, 0.15, e.z, 14, 4.4, 1); for (const d of [3.6, 4.8, 6, 7]) { const c = ahead({ x, z }, way, d); burst('chunk', c.x, 0.1, c.z, 4, 3, 0.8); burst('dust', c.x, 0.1, c.z, 6, 2.4, 1.4); } rays({ x, z }, [way], 2, WATCH.pounds.radius[2], 0.42); break; }
+      case 'springs': note('soars'); shake(0.14); burst('dust', x, 0.12, z, 26, 4.4, 1.8); ring('knightshift', x, z, 1.8); break;
+      case 'bump': pillar({ x, z }, 1.5); note('thud'); note('crash'); note('lit'); shake(0.48); ring('knightshift', x, z, WATCH.bounds.radius + 0.3, 0.3); gust('knightshift', x, z, WATCH.bounds.radius + 0.8, 0.4, 'radiance'); burst('dust', x, 0.15, z, 44, 6, 2.2); burst('chunk', x, 0.2, z, 18, 5, 1); break;
+      case 'quake': pillar({ x, z }, 2.6); note('thud'); note('crash'); note('rumble'); note('blazes'); shake(0.75); ring('knightshift', x, z, WATCH.quakes.radius, 0.4); gust('knightshift', x, z, WATCH.quakes.radius, 0.5, 'radiance'); burst('dust', x, 0.15, z, 70, 10, 2.8); burst('chunk', x, 0.2, z, 34, 8, 1.3); break;
+      // The ground breaks in lines all around him.
+      case 'cracks': { const { lines, long } = WATCH.quakes, ways = Array.from({ length: lines }, (_, i) => way + i * Math.PI * 2 / lines); rays({ x, z }, ways, 1, long, 0.4); note('thud'); note('crash'); note('lit'); shake(0.4); for (const w of ways) for (const d of [3, 6, 9]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.4, 0.8); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
+      // One arrow, straight through everybody.
+      case 'arrow': rays({ x, z }, [way], 1, WATCH.shots.long, 0.36); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
+      case 'skyward': note('soars'); note('lit'); shake(0.08); break;
+      case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
+      case 'draws hammer': case 'draws bow': note('lit'); window.setTimeout(() => { if (news?.act === 'draws') { note(what.endsWith('bow') ? 'thread' : 'clang'); gust('knightshift', at.x, at.z, 2.4, 0.35, 'radiance'); } }, 380); break;
       // The Snufferer
       case 'claw0': case 'claw1': claw('snufferer', x, z, way, SNUFF.claws.arc, SNUFF.claws.radius, { y: 1, deep: 0.6, ms: 130, back: what === 'claw1' }); note('swoosh'); shake(0.12); { const e = ahead({ x, z }, way, 3); burst('dust', e.x, 0.15, e.z, 12, 3, 1.4); } break;
       case 'slam': shake(0.42); note('thud'); note('rumble'); burst('dust', x, 0.15, z, 40, 5.4, 2.2); burst('chunk', x, 0.2, z, 14, 4.4, 0.9); ring('snufferer', x, z, SNUFF.claws.slam.radius + 0.4); break;
@@ -348,16 +355,8 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       case 'ember': note('blazes'); shake(0.08); burst('ember', x, 0.3, z, 22, 3.8, 1.5); burst('dust', x, 0.15, z, 12, 3, 1.4); gust('snufferer', x, z, SNUFF.embers.radius, 0.3, 'fire'); break;
       // He is down, and for a moment nothing says that it isn't over.
       case 'falls': note('thud'); shake(0.2); burst('dust', x, 0.15, z, 26, 3.2, 1.8); break;
-      case 'calls': if (kind === 'snufferer') { note('flutters'); burst('wool', x, 2.6, z, 14, 3, 1.2); break; } note('hush'); for (const s of [-1, 1]) { const m = ahead({ x, z }, at.facing + s * 1.2, WATCH.man.apart); burst('dust', m.x, 0.5, m.z, 18, 2.2, 1.7); burst('silk', m.x, 0.7, m.z, 8, 2, 1); } break;
-      case 'rises': window.setTimeout(() => { if (news?.act !== 'rises') return; note('draws'); note('crash'); shake(0.36); gust('knightshift', at.x, at.z, 5, 0.45); ring('knightshift', at.x, at.z, 4.2, 0.4); burst('dust', at.x, 0.15, at.z, 34, 5, 2); burst('silk', at.x, 1.6, at.z, 18, 3.4, 1.2); }, WATCH.back.turns * 1000); break;
-      case 'manhit': { note('soft'); sparks.throw(x, 0.8, z, way + Math.PI, 14, 0.8, PALE); let best: ManSeen | null = null; for (const m of men.values()) if (!best || far(m, { x, z }) < far(best, { x, z })) best = m; if (best && moves(by)) best.hurt = 0; break; }
-      case 'mangone': burst('dust', x, 0.6, z, 20, 2.4, 1.6); burst('silk', x, 0.8, z, 8, 2.4, 1); note('untied'); break;
-      case 'pokes': air.stab(new THREE.Vector3(x + Math.sin(way) * 0.6, aboveYou(x, z) + 0.6, z + Math.cos(way) * 0.6), new THREE.Vector3(x + Math.sin(way) * WATCH.man.long, aboveYou(x, z) + 0.6, z + Math.cos(way) * WATCH.man.long), 0.16, tintOfBody('knightshift'), performance.now()); note('swoosh'); break;
-      // One hour of the clock.
-      case 'tick': { const e = ahead({ x, z }, way, WATCH.clock.radius), m = ahead({ x, z }, way, WATCH.clock.radius * 0.6); air.stab(new THREE.Vector3(x + Math.sin(way), aboveYou(x, z) + 0.5, z + Math.cos(way)), new THREE.Vector3(e.x, aboveYou(x, z) + 0.3, e.z), 0.75, tintOfBody('knightshift'), performance.now()); note('tick'); shake(0.05); burst('dust', m.x, 0.12, m.z, 7, 2.4, 1.2); burst('dust', e.x, 0.12, e.z, 5, 2, 1.1); break; }
-      case 'stroke': for (let i = 0; i < WATCH.clock.blades; i++) { const w = way + i / WATCH.clock.blades * Math.PI * 2, e = ahead({ x, z }, w, WATCH.strokes.long); air.stab(new THREE.Vector3(x + Math.sin(w) * 0.8, aboveYou(x, z) + 0.4, z + Math.cos(w) * 0.8), new THREE.Vector3(e.x, aboveYou(x, z) + 0.3, e.z), 0.3, tintOfBody('knightshift'), performance.now()); } note('clang'); note('thud'); note('crash'); shake(0.32); burst('dust', x, 0.15, z, 30, 5, 1.9); break;
-      case 'blade': note('clang'); shake(0.1); burst('dust', x, 0.15, z, 14, 3, 1.4); ring('knightshift', x, z, WATCH.blades.radius); falling.push({ x, z, age: 0 }); break;
-      case 'parry': { const e = ahead({ x, z }, way, 0.8); note('clang'); shake(0.05); sparks.throw(e.x, 1.4, e.z, way, 26, 1.1, PALE); break; }
+      case 'calls': note('flutters'); burst('wool', x, 2.6, z, 14, 3, 1.2); break;
+      case 'rises': window.setTimeout(() => { if (news?.act !== 'rises') return; note('draws'); note('crash'); shake(0.36); pillar(at, 2); gust('knightshift', at.x, at.z, 5, 0.45, 'radiance'); ring('knightshift', at.x, at.z, 4.2, 0.4); burst('dust', at.x, 0.15, at.z, 34, 5, 2); burst('silk', at.x, 1.6, at.z, 18, 3.4, 1.2); }, WATCH.back.turns * 1000); break;
       // The Seamantis
       case 'slice': case 'sweep': { const n = what === 'sweep' ? 2 : 0; slices++; note('swoosh'); if (n) { burst('petal', x, 0.9, z, 14, 3.4, 1.2); burst('dust', x, 0.15, z, 14, 3, 1.4); } break; }
       case 'pounce': if (LARGE.on) {
@@ -438,9 +437,6 @@ function sceneOf(game: Game, kind: BossKind): Scene {
           const herd = (m.more.lambs ?? []) as (Spot & { id: number; facing: number; act: LambAct; age: number })[];
           for (const l of herd) { const old = lambs.get(l.id); if (old) Object.assign(old, { act: l.act, age: l.age, heard }); else lambs.set(l.id, { ...l, heard, hurt: 9, hops: l.id }); }
           for (const id of lambs.keys()) if (!herd.some(l => l.id === id)) lambs.delete(id);
-          const guards = (m.more.men ?? []) as (Spot & { id: number; facing: number; act: ManAct; age: number })[];
-          for (const g of guards) { const old = men.get(g.id); if (old) Object.assign(old, { act: g.act, age: g.age, heard }); else men.set(g.id, { ...g, heard, hurt: 9 }); }
-          for (const id of men.keys()) if (!guards.some(g => g.id === id)) men.delete(id);
           const swarm = (m.more.moths ?? []) as (Spot & { id: number; facing: number; act: MothAct; age: number })[];
           for (const g of swarm) { const old = moths.get(g.id); if (old) Object.assign(old, { act: g.act, age: g.age, heard }); else moths.set(g.id, { ...g, heard, hurt: 9 }); }
           for (const id of moths.keys()) if (!swarm.some(g => g.id === id)) moths.delete(id);
@@ -650,20 +646,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       place(REMADE.on ? 'stormling' : 'lamb', REMADE.on ? stormlingShape : lambShape, herd);
       storm?.frame(Math.min(elapsed, 100));
 
-      const guards: THREE.Matrix4[] = [], spears: THREE.Matrix4[] = [], blades: THREE.Matrix4[] = [];
-      for (const [id, m] of men) {
-        const sent = ((news?.more.men ?? []) as (Spot & { id: number; facing: number })[]).find(o => o.id === id), age = m.age + Math.min(0.3, (now - m.heard) / 1000), k = 1 - Math.exp(-seconds * 14);
-        if (sent) { m.x += (sent.x - m.x) * k; m.z += (sent.z - m.z) * k; m.facing += nearest(sent.facing - m.facing) * k; }
-        m.hurt += seconds;
-        // They float. They draw the spear back, hold it there, and it is out the moment that they rest.
-        const comes = m.act === 'comes' ? over(age, 0, WATCH.man.comes) : 1, y = 0.1 + Math.sin(now * 0.003 + id * 2) * 0.05, back = m.act === 'aims' ? over(age, 0, 0.4) : 0, out = m.act === 'rests' ? 1 - over(age, 0.25, 0.7) : 0, squash = Math.max(0, 1 - m.hurt / 0.2) * 0.2;
-        guards.push(matrix(m.x, y, m.z, m.facing, [1.2 * comes * (1 + squash), 1.2 * comes * (1 - squash), 1.2 * comes * (1 + squash)], 0.05 - back * 0.16 + out * 0.3));
-        const hand = ahead({ x: m.x + Math.cos(m.facing) * -0.32, z: m.z - Math.sin(m.facing) * -0.32 }, m.facing, 0.2 - back * 0.4 + out * 0.9), up = 1 - Math.max(back, out);
-        spears.push(matrix(hand.x, y + 0.8 * comes, hand.z, m.facing, 1.2 * comes, -1.25 * up));
-      }
-      place('watchman', watchmanShape, guards); place('spear', spearShape, spears);
-      // A blade of the clock comes down out of the sky, sticks, and fades.
-      const coming = (kind === 'knightshift' && news?.act === 'blades' ? [...marks.lands.values()] : []).filter(l => l.off < 0 && l.lands - l.age < 0.2).map(l => ({ x: l.mesh.position.x, z: l.mesh.position.z, y: (l.lands - l.age) / 0.2 * 9, size: 1 }));
+      const blades: THREE.Matrix4[] = [];
+      // An arrow comes down out of the sky, sticks, and fades.
+      const coming = (kind === 'knightshift' && news?.act === 'rains' ? [...marks.lands.values()] : []).filter(l => l.off < 0 && l.lands - l.age < 0.2).map(l => ({ x: l.mesh.position.x, z: l.mesh.position.z, y: (l.lands - l.age) / 0.2 * 9, size: 1 }));
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i]!.age += seconds) > 0.6) falling.splice(i, 1);
       for (const b of [...coming, ...falling.map(f => ({ x: f.x, z: f.z, y: 0, size: 1 - over(f.age, 0.3, 0.6) }))]) blades.push(matrix(b.x, b.y, b.z, 0.8, [1.5 * b.size, 1.5, 1.5 * b.size]));
       place('fallen', fallenShape, blades, true);

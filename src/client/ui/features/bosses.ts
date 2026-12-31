@@ -35,6 +35,8 @@ const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it u
 const TALL_ONE = { tall: 20, up: 1.8 };
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
+/** What the Knightshift says: as he meets you, both times that he gets up again, and at the end. */
+const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 2.9 };
 /** "Boss defeated!" comes once she has flown out of the picture. */
 const AFTER = MANTIS.farewell.flies + 2;
 
@@ -48,6 +50,8 @@ export const bosses: StartScreen = app => {
   hud.append(bar, title, says);
   /** Where she kneels, and when she was beaten. */
   let yields: { x: number; z: number; at: number } | null = null;
+  /** Where the Knightshift is while he says something, and until when. */
+  let speaks: { x: number; z: number; text: string; until: number } | null = null;
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);
   const [fill, stagger] = bar.querySelectorAll('i') as unknown as [HTMLElement, HTMLElement], name = bar.querySelector('strong')!, lost = bar.querySelector('b')!;
@@ -84,7 +88,7 @@ export const bosses: StartScreen = app => {
     side().append(crowd);
   }
   return {
-    welcome() { bossGone(); calm(); yields = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
+    welcome() { bossGone(); calm(); yields = speaks = null; app.pin(says, null); tied(null, null); if (shown) hide(shown); },
     news(news) {
       const m = news as BossNews, { kind } = m;
       if (m.t === 'boss') {
@@ -104,13 +108,17 @@ export const bosses: StartScreen = app => {
           app.look({ x: m.x - 0.6, z: m.z - 0.6, ...(kind === 'snufferer' ? { x: m.x - 1.8, z: m.z - 1.8, wide: 15, deep: 15 } : { wide: 11, deep: 9 }) });
           named = window.setTimeout(() => { title.hidden = false; named = window.setTimeout(() => { title.hidden = true; }, 2000); }, 500);
         } else if (rising && m.act !== 'rise') { rising = false; app.look(null); }
+        if (kind === 'knightshift') {
+          const { back } = WATCH, stage = Number(m.more.stage), text = m.act === 'rise' && m.age > 0.6 ? KNIGHT.meets : m.act === 'kneels' && m.age > back.lies ? KNIGHT.again[stage - 1] : m.act === 'beaten' && m.age > 1 ? KNIGHT.ends : undefined;
+          if (text && speaks?.text !== text) speaks = { x: m.x, z: m.z, text, until: performance.now() + 3400 };
+        }
         bar.hidden = m.act === 'beaten' || m.act === 'rise' || m.act === 'home';
         // It is so tall that its head and wings would be out of the picture.
         if (kind === 'snufferer') app.room(m.act === 'home' || m.act === 'beaten' ? null : TALL_ONE);
         storm.classList.toggle('on', m.more.dark === true && !bar.hidden);
         fill.style.width = lost.style.width = `${(m.health / m.full) * 100}%`;
         stagger.style.width = `${m.stagger * 100}%`;
-        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He recovers! Beat his watchmen' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
+        name.textContent = m.act === 'jammed' ? 'Jammed!' : m.act === 'stuck' ? 'Stuck!' : m.act === 'kneels' && m.age > WATCH.back.lies ? 'He wants to go again!' : m.act === 'lies' && m.age > SNUFF.back.lies ? 'It recovers! Beat the small moths' : m.act === 'snuff' ? 'Stand in the light!' : m.stunned ? 'Stunned!' : nameOf(kind, m.more.last === true);
         // It only goes down by itself when nobody has hit it for a while.
         calming = !m.stunned && m.stagger > 0 && (m.stagger < before || (calming && m.stagger === before)); before = m.stagger;
         bar.classList.toggle('calming', calming); bar.classList.toggle('dizzy', m.stunned);
@@ -128,9 +136,16 @@ export const bosses: StartScreen = app => {
       } else if (m.t === 'gone') { bossGone(songOf(kind)); app.game.land.setBodies(bodiesOf(kind), []); if (kind === 'seamantis') { tied(null, null); yields = null; app.pin(says, null); } hide(kind); }
     },
     frame(now) {
-      if (!yields) return;
-      const { farewell } = MANTIS, age = (now - yields.at) / 1000, over = { x: yields.x, y: OVER, z: yields.z };
-      if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
+      let over: { x: number; y: number; z: number };
+      if (speaks) {
+        if (now > speaks.until || Math.hypot(speaks.x - app.game.position.x, speaks.z - app.game.position.z) > BOSS.shares) { speaks = null; app.pin(says, null); return; }
+        over = { x: speaks.x, y: KNIGHT.high, z: speaks.z }; if (says.textContent !== speaks.text) says.textContent = speaks.text;
+      } else {
+        if (!yields) return;
+        const { farewell } = MANTIS, age = (now - yields.at) / 1000; over = { x: yields.x, y: OVER, z: yields.z };
+        if (age < farewell.says || age > farewell.quiet || Math.hypot(yields.x - app.game.position.x, yields.z - app.game.position.z) > BOSS.shares) { if (!says.hidden) app.pin(says, null); return; }
+        if (says.textContent !== LINE) says.textContent = LINE;
+      }
       app.pin(says, over);
       // On a small screen it moves in from the edges, and its tip stays over her.
       const { x, y } = app.onScreen(over), half = says.offsetWidth / 2, aside = Math.max(0, EDGE + half - x) - Math.max(0, x + half + EDGE - innerWidth);
