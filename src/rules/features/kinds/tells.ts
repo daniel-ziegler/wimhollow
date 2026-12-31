@@ -9,7 +9,7 @@ import { FORGET } from './ranks';
 
 /** The kinds that all of this is about so far, and those of them that have it in the game. */
 const TOLD: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter', 'huffball', 'barkguard']);
-const SETTLED: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter']);
+const SETTLED: ReadonlySet<ImpKind> = new Set<ImpKind>(['imp', 'cub', 'totter', 'thistlurk', 'moletain', 'netter', 'huffball', 'barkguard']);
 /** game: only SETTLED. swing: all of TOLD. marked: none, as it was before. The last two are for the lab. */
 export type Shows = 'game' | 'swing' | 'marked';
 export const TELLS: { shows: Shows } = { shows: 'game' };
