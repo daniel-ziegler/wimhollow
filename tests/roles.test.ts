@@ -12,7 +12,7 @@ import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
 import { eat as eatNow } from '../src/rules/features/food';
-import type { FoodId } from '../src/rules/food';
+import { FOODS, type FoodId } from '../src/rules/food';
 import { COMBAT, inCombat } from '../src/rules/features/in-combat';
 import { snapsTo } from '../src/rules/features/healing';
 import { strike as ghost } from '../src/rules/features/echoes';
@@ -533,13 +533,14 @@ describe('food', () => {
     m.run(1200); expect(left()).toBe(0);
   });
 
-  it('lets each recipe work once: a better version takes its place at once, and a weaker one stays in the bag', () => {
+  it('lets each recipe work once: only a better version takes its place, and any other stays in the bag until it runs out', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'shining_nutshell_pie', 'nutshell_pie', 'delicious_nutshell_pie'), eats = (food: FoodId) => eatNow(m.adventure, ada, food), armor = () => fedOf(ada).armor;
     expect(eats('shining_nutshell_pie')).toBe(true); m.run(100); const tasty = armor()!;
     expect(eats('nutshell_pie')).toBe(false);
     expect(eats('delicious_nutshell_pie')).toBe(true); m.run(100); expect(armor()).toBeGreaterThan(tasty);
     m.adventure.give(ada, { shining_nutshell_pie: 1 }); expect(eats('shining_nutshell_pie')).toBe(false);
-    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect(eats('delicious_nutshell_pie')).toBe(true);
+    m.run(60_000); m.adventure.give(ada, { delicious_nutshell_pie: 1 }); expect([eats('delicious_nutshell_pie'), m.adventure.bag(ada).delicious_nutshell_pie]).toEqual([false, 1]);
+    m.run(FOODS.delicious_nutshell_pie.lasts - 60_000); expect(eats('delicious_nutshell_pie')).toBe(true);
   });
 
   it('lets a Stubborn Stew keep someone on their feet once', () => {
