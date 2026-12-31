@@ -1,4 +1,4 @@
-// The light in the Nightglass Shield: one crack for each hit its owner took, on the shield wherever it is drawn, and what happens as all of it comes out or as they land with it.
+// The light in the Nightglass Shield: one crack for each hit its owner took, on the shield wherever it is drawn, and what happens as all of it comes out. Its ghosts are in nightglass-ghosts.ts.
 // Its moves are in combat.ts, its shape in view/gear/nightglass-shield.ts, and the rules in rules/features/nightglass-shield.ts.
 import { NIGHT_LIGHT } from '../../makings/nightglass';
 import * as THREE from 'three';
@@ -15,6 +15,7 @@ import { crack } from '../gear/nightglass-shield';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
 import { airOf, type RibbonPoint } from '../wind/wind';
+import { ghosts } from './nightglass-ghosts';
 import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('nightglass_shield', 'Light in the cracks', { strong: 0.62, wide: 2.6, flash: 260, beams: 1.5 }, { strong: ['Light around them', 0, 1], wide: ['Width of that light', 1, 5], flash: ['How long a new one flares, ms', 60, 800], beams: ['Height of the burst, tiles', 0.3, 3] });
@@ -29,7 +30,8 @@ interface Worn { group: THREE.Group; cores: THREE.Mesh<THREE.BufferGeometry, THR
 interface Beam { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; dir: number; x: number; z: number; far: number; ms: number }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), worn = new Map<number, Worn>();
+  const group = new THREE.Group(), fight = fightOf(game), worn = new Map<number, Worn>(), spirits = ghosts(game);
+  group.add(spirits.group);
   /** Whose air has been pushed already. */
   const pushed = new WeakSet<Swing>();
   let gusts: { at: number; x: number; z: number; dir: number; by: number }[] = [];
@@ -55,7 +57,7 @@ function live(game: Game): Scene {
   const gone = (who: number) => { const w = worn.get(who); if (!w) return; group.remove(w.group); for (const m of [...w.cores, ...w.glows]) m.material.dispose(); worn.delete(who); };
   return {
     group,
-    welcome() { for (const who of [...worn.keys()]) gone(who); for (const b of beams) { group.remove(b.mesh); b.mesh.material.dispose(); } beams = []; },
+    welcome() { spirits.welcome(); for (const who of [...worn.keys()]) gone(who); for (const b of beams) { group.remove(b.mesh); b.mesh.material.dispose(); } beams = []; },
     news(news) {
       const m = news as NightglassNews, now = performance.now(), air = airOf(game);
       if (m.t === 'cracks') {
@@ -75,24 +77,15 @@ function live(game: Game): Scene {
         }
         hush(false);
         fight.note({ t: 'lets-out', by: m.by, x: m.x, z: m.z, dir: 0, n: m.many });
-      } else {
-        hush(m.by !== game.you);
-        air.ring({ x: m.x, z: m.z, far: m.far, from: 0.4, at: now, ends: now + 260, tint: tintOf('nightglass_shield', m.element), early: 2.2 });
-        air.ring({ x: m.x, z: m.z, far: m.far * 0.7, from: 0.3, at: now + 50, ends: now + 330, tint: tintOf('nightglass_shield', m.element), early: 2.2, strong: 0.7 });
-        hush(false);
-        fight.note({ t: 'plunges', by: m.by, x: m.x, z: m.z, dir: 0, n: 0 });
-      }
+      } else spirits.news(m, now);
     },
     frame(now) {
-      // Its broad face pushes the air ahead of it: a short gust out of each shove, and one all around as it comes down, also without any light in it.
+      spirits.frame(now);
+      // The face of it pushes the air ahead in the bash.
       for (const [who, swing] of fight.swings) {
-        if (swing.weapon !== 'nightglass_shield' || swing.move > 2 || pushed.has(swing) || msOf(swing, now) < moveIn(swing.weapon, swing.move).contact - 25) continue;
+        if (swing.weapon !== 'nightglass_shield' || swing.move !== 2 || pushed.has(swing) || msOf(swing, now) < moveIn(swing.weapon, swing.move).contact - 25) continue;
         pushed.add(swing); const at = game.people.get(who)?.shown; if (!at || !fight.busy(who, now) || fight.down.has(who)) continue;
-        const x = at.x + Math.sin(swing.dir) * 0.3, z = at.z + Math.cos(swing.dir) * 0.3;
-        if (swing.move < 2) { gusts.push({ at: now, x, z, dir: swing.dir, by: who }); continue; }
-        hush(who !== game.you);
-        airOf(game).ring({ x, z, far: 1.9, from: 0.35, at: now, ends: now + 260, tint: tintOf('nightglass_shield', null), early: 2.2 });
-        hush(false);
+        gusts.push({ at: now, x: at.x + Math.sin(swing.dir) * 0.3, z: at.z + Math.cos(swing.dir) * 0.3, dir: swing.dir, by: who });
       }
       gusts = gusts.filter(g => now - g.at < GUST.ms);
       for (const g of gusts) {

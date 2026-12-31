@@ -368,11 +368,11 @@ export class Land {
   }
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
-  stopsShot(x: number, z: number, radius: number): boolean {
+  stopsShot(x: number, z: number, radius: number, /** It goes through trees and rocks, and only walls, shut doors and cliffs stop it. */ through = false): boolean {
     if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : !this.level && (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
-      for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
+      if (!through) for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
       for (const s of this.solidsByTile.get(this.key(tx, tz)) ?? []) if (s.tall && touches(s, s.radius)) return true;
       for (const thing of this.thingsOn(tx, tz)) {
         const wide = solidRadius(thing);

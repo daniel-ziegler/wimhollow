@@ -3,7 +3,7 @@
 import { THREAD } from '../../rules/golden-thread';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { SONG, SONGS } from '../../rules/songs';
-import { CRACKS, PLUNGE } from '../../rules/features/nightglass-shield';
+import { CRACKS, DASHES as TO_GHOST, GHOST, MARK, PASSES } from '../../rules/features/nightglass-shield';
 import { vanishes, VANISH } from '../../rules/features/daggers';
 import { AXE_IDS, AXES, BETTER as WOOD_FINDS, findOf, axeFor, RARITIES, WOOD_IDS, WOODS, type AxeId } from '../../rules/chopping';
 import { rightOf } from '../../rules/clicks';
@@ -15,7 +15,7 @@ import { BUFFS, foodWith, GLOWS, isEdible, NIGHT_CRITS, type BuffId, type Buffs,
 import { DASH } from '../../rules/config';
 import { SALT } from '../../rules/cooks';
 import { FIXED, isSeason, seasonParts, type Season } from '../../rules/spices';
-import { HUGE, BOW, volleys } from '../../rules/features/bow';
+import { GREAT, HUGE, BOW, volleys } from '../../rules/features/bow';
 import { HOP } from '../../rules/features/crossbow';
 import { MAGPIE } from '../../rules/features/magpie';
 import { SHELL } from '../../rules/features/shell';
@@ -66,6 +66,7 @@ function shapeOf(name: WeaponName, move: number): Shape {
   if (name === 'bloom_staff' || name === 'moonwood_lantern') return 'aimed';
   if (name === 'ramhorn_bow' || name === 'willow_bow') return move === weapon.moves.length - 1 ? 'way' : 'first';
   if (name === 'emberwood_crossbow') return 'first';
+  if (name === 'emberwood_greatbow') return 'way';
   if (own.ahead ?? weapon.ahead) return 'circle';
   if (own.line ?? weapon.line) return 'line';
   return (own.arc ?? weapon.arc) >= Math.PI ? 'around' : 'front';
@@ -95,6 +96,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
       case 'bellringer': return [{ when: finisher, does: damage(weapon.moves[last - 1]!.damage * power * TOLL.part), to: 'missed', within: TOLL.far * bigger }, { when: finisher, does: { k: 'stun' }, to: 'all', within: TOLL.far * bigger, lasts: TOLL.stuns * efficacy }];
       case 'willow_bow': return [{ when: finisher, does: { k: 'push' }, to: 'hit' }];
       case 'emberwood_crossbow': return [{ when: finisher, does: damage(weapon.moves[last - 1]!.damage * power * HUGE.part), to: 'others', within: HUGE.wide * bigger }, { when: finisher, does: { k: 'move', far: weapon.moves[last - 1]!.kicks ?? 0, back: true } }];
+      case 'emberwood_greatbow': return [{ does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }, { when: finisher, does: { k: 'push' }, to: 'hit' }];
       case 'ramhorn_bow': return [{ when: { hits: [2] }, does: { k: 'arrows', many: 2 } }, { when: finisher, does: { k: 'arrows', many: BOW.three.length } }, { when: finisher, does: { k: 'fewer', part: BOW.thirds } }];
       case 'bloom_staff': return [{ ...own, ...told, does: { k: 'blows', each: STAFF.pulses.map(p => p.heals * power * beamHeals()), heals: true }, to: 'friend' }, { with: life, when: 'nobody', does: { k: 'heal', part: STAFF.self / beamHeals(), of: 'that' } }, glow];
       case 'cloud_staff': return [{ ...own, ...told, does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.heals * power), heals: true }, to: 'friends' }, { with: life, when: 'hit', does: { k: 'blows', each: WAVES_OF_LIGHT.map(w => w.back), heals: true }, to: 'you' }, glow];
@@ -168,9 +170,10 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
     case 'harvest_sickle': return [{ does: hit, to: 'way', within: THROW.far * bigger, times: cutsOf(quicker) }, { does: { k: 'back', part: 1 }, times: cutsOf(quicker) }];
     case 'acorn_maul': return [{ does: { k: 'pull' }, to: 'all', within: HOOK.wide * bigger }, { does: hit, to: 'hit' }];
     case 'bellringer': return [{ does: { k: 'move', far: SLAM.far } }, { does: hit, to: 'all', within: SLAM.wide * bigger }, { does: damage(special!.damage * SLAM.part * power), to: 'others', within: SLAM.ring * bigger }, { does: { k: 'stun' }, to: 'all', within: SLAM.ring * bigger, lasts: SLAM.stuns * efficacy }, { when: { held: SLAM.full }, does: stat('damage', SLAM.more.damage - 1) }, { when: { held: SLAM.full }, does: stat('range', SLAM.more.ring - 1) }];
-    case 'nightglass_shield': return [{ does: { k: 'move', far: PLUNGE.far } }, { does: hit, to: 'all', within: reach }, { does: { k: 'grudge', much: PLUNGE.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
+    case 'nightglass_shield': return [{ does: hit, to: 'way', within: GHOST.far * bigger }, { does: { k: 'mark' }, to: 'hit', lasts: MARK.lasts }, { when: 'again', does: { k: 'move', far: GHOST.far, after: true } }, { when: 'again', does: damage(moveIn(item, TO_GHOST).damage * power), to: 'way' }, { when: 'marked', does: damage(MARK.damage * power) }, { when: 'marked', does: { k: 'taunt' }, to: 'them', lasts: MARK.taunts * efficacy }, { does: { k: 'grudge', much: PASSES.grudge + piece.grudge - ownGrudge(item), per: 'times' } }];
     case 'willow_bow': return [{ does: { k: 'arrows', many: BOW.fan.length }, times: volleys().length }, { does: hit, to: 'first', within: WEAPONS[item].reach * bigger }, { does: { k: 'fewer', part: BOW.again } }];
     case 'emberwood_crossbow': return [{ does: { k: 'move', far: HOP.far, back: true } }, { does: { k: 'arrows', many: HOP.fan.length } }, { does: hit, to: 'first', within: reach }, { does: { k: 'fewer', part: HOP.again } }];
+    case 'emberwood_greatbow': return [{ does: hit, to: 'way', within: reach }, { does: { k: 'lines_up', far: GREAT.wake * bigger } }, { does: { k: 'harder', by: GREAT.harder, most: GREAT.harder * GREAT.most } }];
     case 'ramhorn_bow': return [{ does: hit, to: 'all', within: RAIN.wide * bigger, times: RAIN.hits, over: RAIN.hits * RAIN.every }];
     case 'bloom_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { does: { k: 'negates' }, to: 'group', within: PETALS.near * bigger, lasts: PETALS.lasts * efficacy }, { when: 'stopped', does: hit, to: 'all', within: reach }];
     case 'cloud_staff': return [{ does: hit, to: 'all', within: reach }, { does: { k: 'push' }, to: 'hit' }, { ...(!HELPING.bare && { with: 'life' as const }), does: { k: 'heal', much: BURST.heals * power }, to: 'friends', within: reach }, { with: 'life', does: { k: 'heal', much: BURST.self * power }, to: 'you' }];
