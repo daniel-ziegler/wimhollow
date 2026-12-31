@@ -19,6 +19,8 @@ export interface CampSite {
   readonly horn: At;
   /** It lies in a lake of its own, which reaches this far around its ground. */
   readonly lake?: number;
+  /** That water ends where the way in begins, and never lies below it. */
+  readonly dryBelow?: true;
   /** What stands in a ring around the part below its first step: boulders, or boulders and large mushrooms in turn. Around a camp between rocks it closes the gaps that its own boulders leave. */
   readonly ring?: 'rocks' | 'caps';
   /** More boulders, where its own and the ring leave a gap: where, and how large. */
@@ -41,14 +43,16 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'lair', x: 606, z: 190, horn: [3.6, -21.6], joins: [[622.1, 207.8], [625, 207.4]], ring: 'rocks' },
   { id: 'watch', x: 102, z: 538, horn: [6.6, -38], joins: [[132.4, 565.8], [137, 565], [142, 562.6]], ring: 'rocks', asDrawn: true },
   { id: 'den', x: 62, z: 412, horn: [3.4, -29], joins: [[82.7, 435], [86, 435.4], [89.4, 434.6]], ring: 'rocks', asDrawn: true },
-  // Each about one thing that a group has to do together.
-  { id: 'beds', x: 519, z: 211, horn: [5.4, -28], joins: [[540.6, 232], [542.4, 231.6]] },
-  { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
-  { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5 },
-  { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, asDrawn: true },
   // The large one: a bay with a town around it.
   { id: 'town', x: 538, z: 622, horn: [-14, -51.6], joins: [[561.3, 676.3], [565, 677.6], [569.4, 677]], ring: 'rocks', bay: [[3, -40, 3, -20, 13.5], [-5, -21, 12, -21, 9], [18, -36, 18, -34, 8]] },
+  // Each about one thing that a group has to do together. They come last, because the numbers of what stands in a camp go by its place in this list, and saved worlds know them.
+  { id: 'beds', x: 519, z: 211, horn: [5.4, -28], joins: [[540.6, 232], [542.4, 231.6]] },
+  { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
+  { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true },
+  { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, asDrawn: true },
 ];
+/** Those on 'camped-2' and 'camped-3'. */
+export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
 const FIRST = 2_000_000, EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
@@ -116,14 +120,14 @@ function trodden(site: CampSite, x: number, z: number, /** Without the bare plac
   for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!));
   return far > 12 ? 99 : far + (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
 }
-/** Where a site's lake is wet: above 0 on land. It never reaches the way in, nor anything below that. */
+/** Where a site's lake is wet: above 0 on land. It never reaches the way in. */
 function lakeAt(site: CampSite, x: number, z: number) {
   const [r, u] = localTo(site, x, z), { ground, ponds = [], begins } = GROUNDS[site.id];
   if (r > REACH || r < -REACH || u > REACH || u < -REACH) return 99;
   const rough = (noise(x * 0.5, z * 0.5, 611) - 0.5) * 1.2, here = inside(ground, r, u) + rough, dry = 99;
   const pond = Math.min(ponds.length ? -inside(ponds, r, u) + rough : dry, site.bay ? Math.max(here, -inside(site.bay, r, u) + rough) : dry);
   if (!site.lake) return pond;
-  const outer = Math.min(Math.max(here, inside((GROUNDS[site.id].boards ?? []).map(([a, b, c, d]) => [a, b, c, d, 0] as const), r, u) + rough) + site.lake, length(r - begins[0], Math.max(0, u - begins[1] + 4)) - 8.4);
+  const outer = Math.min(Math.max(here, inside((GROUNDS[site.id].boards ?? []).map(([a, b, c, d]) => [a, b, c, d, 0] as const), r, u) + rough) + site.lake, length(r - begins[0], site.dryBelow ? Math.max(0, u - begins[1] + 4) : u - begins[1] + 4) - 8.4);
   return Math.min(pond, Math.max(here, -outer));
 }
 const onBoards = (site: CampSite, x: number, z: number, around = 0) => { const { boards } = GROUNDS[site.id]; if (!boards) return false; const [r, u] = localTo(site, x, z); let beside = 0; for (const b of boards) { const far = away(r, u, ...b); if (far < 1.15 + around) return true; if (far < 1.5) beside++; } /* Rows that lie side by side are one floor. */ return beside > 1; };
@@ -167,8 +171,8 @@ function lay(site: CampSite, n: number): Laid {
 /** Where the large mushrooms of its ring stand. */
 export const capsOf = (site: CampSite) => (site.ring === 'caps' ? lay(site, CAMP_SITES.indexOf(site)).caps : []);
 
-export function withCamps(land: WorldMap): WorldMap {
-  const old = land.wild!, { size } = land, all = CAMP_SITES.map(lay);
+export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITES): WorldMap {
+  const old = land.wild!, { size } = land, all = sites.map(lay);
   /** The camps whose ground, or what they change around it, may reach here. Two can lie close together. */
   const near = (x: number, z: number) => { let found: Laid[] | null = null; for (const one of all) { const { site } = one, wide = SPAN[site.id] ?? 66; if (x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide) (found ??= []).push(one); } return found; };
   const shore = (x: number, z: number) => {
@@ -205,5 +209,5 @@ export function withCamps(land: WorldMap): WorldMap {
     return dry === 'grass' && way(x, z) < 1 ? 'path' : dry;
   });
   const solids = [...(land.solids ?? []).filter(s => s.of === undefined || !gone.has(s.of)), ...all.flatMap(one => one.faces), ...found.flatMap(s => (s.shape === undefined ? [] : greatSolids(s, s.shape)))];
-  return { ...land, tiles, scenery, solids, wild, camps: CAMP_SITES };
+  return { ...land, tiles, scenery, solids, wild, camps: sites };
 }
