@@ -42,7 +42,13 @@ export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAI
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
-const NEAR_PUZZLE = 'Too close to a puzzle';
+export const NEAR_PUZZLE = 'Too close to a puzzle';
+/** How much ground around it a puzzle keeps free of buildings, or 0 for anything else. */
+export function puzzleRoom(land: Land, t: Thing): number {
+  // Also where one has sunk, because its cave is there.
+  const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
+  return garden ? Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0) : t.kind === 'cairns' ? CAIRNS_REACH : 0;
+}
 
 /** What a bag still lacks for a piece, in words, or null when it has enough. */
 export function lacksFor(bag: Readonly<Items>, cost: Items): string | null {
@@ -97,10 +103,8 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return () => 'A treetop would hide it';
   for (const t of land.things.values()) {
-    // Also where one has sunk, because its cave is there.
-    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
-    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return () => NEAR_PUZZLE;
-    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
+    const room = puzzleRoom(land, t);
+    if (room && near(t) < room) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
     if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
     if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';

@@ -49,7 +49,7 @@ export type Part = 'plants' | 'trees' | 'ground' | 'things' | 'lines' | 'sharpne
 /** How far down the screen a pin stays, in points, so that it never leaves at the top. */
 const PIN_ROOM = 84;
 /** A point of the world that an element stays over. free: also at the very top of the screen, where others keep their distance. Whoever gives one may move it. */
-export interface Pin { x: number; y: number; z: number; free?: boolean }
+export interface Pin { /** How wide it is, for one that stays inside the picture at its sides. */ wide?: number; x: number; y: number; z: number; free?: boolean }
 
 export class View {
   look: Look | null = null;
@@ -254,10 +254,10 @@ export class View {
 
   /** Puts the pins where their points are in this picture. */
   private movePins() {
-    for (const [pin, { x, y, z, free }] of this.pins) {
+    for (const [pin, { x, y, z, free, wide = 0 }] of this.pins) {
       const at = new THREE.Vector3(x, y + heightAt(x, z), z).project(this.camera);
       pin.hidden = Math.abs(at.x) > 1 || Math.abs(at.y) > 1.1;
-      if (!pin.hidden) pin.style.transform = `translate(${((at.x + 1) / 2 * this.width).toFixed(1)}px, ${Math.max(free ? 0 : PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
+      if (!pin.hidden) pin.style.transform = `translate(${Math.max(wide / 2 + 6, Math.min(this.width - wide / 2 - 6, (at.x + 1) / 2 * this.width)).toFixed(1)}px, ${Math.max(free ? 0 : PIN_ROOM, (1 - at.y) / 2 * this.height).toFixed(1)}px) translate(-50%, -100%)`;
     }
   }
 
