@@ -367,12 +367,17 @@ const COMES = 9;
 const LATER = 80;
 /** How many tiles earlier than all of it its stone is begun. */
 const EARLIER = 16;
+/** Whoever wakes up or travels right beside one wasn't walking there. Then it comes this much later at most, in milliseconds, instead of stopping the picture for a quarter of a second. */
+const PATIENCE = 3000;
 function live(game: Game): Scene {
   const shapes = shared(), group = new THREE.Group(), /** The round stones of old ones that you come near, or null while they are made. */ stones = new Map<number, ReturnType<typeof disc> | null>(), make = (i: number) => ({ i, board: FENCINGS[i]!.garden.board, scene: plot(game.land.map, FENCINGS[i]!, FENCINGS[i]!.garden.alone ? undefined : FENCINGS[i - 1], shapes, stones.get(i) ?? undefined) }), plots = FENCINGS.flatMap((f, i) => (f.garden.alone ? [] : [make(i)])), hedge = gates(game);
   /** Whether you are so close that the view is at this garden. */
   const isBy = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) < nearEnough(garden, true); };
   /** Behind the loading screen everything counts as near. There the old ones far away can wait, because each takes a while to make. */
   const isLater = (garden: Garden) => { const me = game.me?.shown; return !!me && Math.hypot(me.x - garden.x, me.z - garden.z) > LATER && document.getElementById('loading') !== null; };
+  const wanted = new Map<number, number>();
+  /** Whether its stone is still being made beside the game. */
+  const isComing = (i: number, now: number) => { if (stones.get(i) || document.getElementById('loading')) return false; if (!wanted.has(i)) wanted.set(i, now); return now - wanted.get(i)! < PATIENCE; };
   let land: ForestView | null = null;
   group.add(...plots.map(p => p.scene.group), hedge.group);
   return {
@@ -384,7 +389,7 @@ function live(game: Game): Scene {
       const states = new Map<unknown, ThingState>();
       for (const { state } of game.land.ofKind('garden')) states.set(state.board, state);
       // Those that stand alone are only made in a world that has them, and old ones only once you come near: there are twenty of them, each with a round stone of its own.
-      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || (near(garden.x, garden.z, COMES) && !isLater(garden))) && !plots.some(p => p.i === i)) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
+      FENCINGS.forEach((f, i) => { const { garden } = f; if (garden.alone && (f.open || garden.lesson || isAncient(garden)) && states.has(garden.id) && (!isAncient(garden) || near === undefined || (near(garden.x, garden.z, COMES) && !isLater(garden))) && !plots.some(p => p.i === i) && !(near && isAncient(garden) && isComing(i, now))) { const plot = make(i); if (land) plot.scene.onLand(land); plots.push(plot); group.add(plot.scene.group); } });
       // Its shapes take long, so they are made beside the game a little earlier, as you walk there.
       if (near) FENCINGS.forEach(({ garden }, i) => { if (isAncient(garden) && states.has(garden.id) && !stones.has(i) && near(garden.x, garden.z, COMES + EARLIER) && !isLater(garden)) { stones.set(i, null); const has = () => plots.some(p => p.i === i); if (!has()) wantGarden(garden, made => { if (has() || !stones.has(i)) return; if (made) stones.set(i, keepOld(garden, made)); else gently(oldSlowly(garden), stone => stones.set(i, stone), has); }); } });
       for (const { scene, i } of plots) {

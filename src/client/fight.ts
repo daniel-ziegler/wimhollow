@@ -1,5 +1,8 @@
 // What this browser believes about the fight: imps a moment behind, and your own punches at once.
 // view/features/combat.ts draws it, and ui/features/combat.ts has the hearts and buttons.
+import type { SceneSound } from './makings/scene-sounds';
+import { REND } from '../rules/features/kinds/thistle-cub';
+import { BACK } from '../rules/features/kinds/thistlurk';
 import type { Source } from '../rules/features/sources';
 import { isItemId, lacksQuiver } from '../rules/items';
 import { BASH } from './acorn-before';
@@ -132,6 +135,8 @@ export function whirling({ weapon, move, at, quick, finale }: Swing, now: number
   const winds = moveIn(weapon, move).contact * WINDS, q = (now - at) * quick / (winds + whirlOf(weapon, winds, finale));
   return q >= 0 && q < 1 ? q : null;
 }
+/** The cub's long last slash, and the Thistlurk's way back. */
+const isBig = ({ kind, state, form }: SeenImp) => state === 'slash' && ((kind === 'cub' && form === REND) || (kind === 'thistlurk' && form === BACK));
 /** What things that stand around are made of. */
 export type Matter = 'wood' | 'leaves' | 'stone' | 'mushroom';
 /** Things that happen in a moment. The drawing and the sounds go through these each frame. */
@@ -188,10 +193,12 @@ export type Happening =
   | { t: 'crag'; sound: 'rise' | 'crumble' | 'crack' | 'blast' | 'bounce'; x: number; z: number }
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
+  /** What had no sound of its own until the end of 2026, by the name of its sound (makings/scene-sounds.ts). */
+  | { t: 'scene'; sound: SceneSound; x: number; z: number; by?: number }
   /** What the Wartlock does in its fight. */
   | { t: 'wartlock'; sound: WartlockSound; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
-  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number };
+  | { t: ImpState & ('wind' | 'pounce' | 'tired' | 'sprout' | 'lurk' | 'peek' | 'rush' | 'slash' | 'gather' | 'bounce' | 'tumble' | 'swell' | 'scoot' | 'stunned' | 'crouch' | 'spring' | 'snarl' | 'snap' | 'peel' | 'brace' | 'toot' | 'blow' | 'plug' | 'topple' | 'emerge' | 'slap' | 'dive' | 'dizzy'); kind: ImpKind; x: number; z: number; /** Something that only a scary Elite does (kinds/dread.ts), which has a sound of its own. */ big?: true };
 
 /** Health that somebody took from an enemy, for the numbers over it (ui/features/damage.ts). extra: it came on top of a blow, such as a burn. last: with the last move of a combo, or a special. */
 export interface Harm { who: number | 'boss'; by: number; much: number; x: number; z: number; extra: boolean; last: boolean; /** What did it, see rules/features/sources.ts. */ from: Source;
@@ -655,7 +662,7 @@ export class Fight {
   }
 
   private show(imp: SeenImp, at: number, elapsedMs: number) {
-    const s = imp.samples, was = imp.state, { x, z } = imp;
+    const s = imp.samples, was = imp.state, wasBig = isBig(imp), { x, z } = imp;
     while (s.length > 1 && s[1]!.at <= at) s.shift();
     const from = s[0]!, to = s[1], share = to && to.at > from.at ? Math.max(0, Math.min(1, (at - from.at) / (to.at - from.at))) : 0;
     imp.x = from.x + ((to?.x ?? from.x) - from.x) * share;
@@ -678,7 +685,7 @@ export class Fight {
     imp.state = state.state; imp.since = state.since; imp.mad = state.mad; imp.form = state.form; imp.after = state.after; imp.held = state.held; imp.t = Math.max(0, at - state.since) * paceOf(imp);
     if (imp.flung?.flies && imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'wind' && imp.state !== 'tired') { imp.state = 'slash'; imp.t = Math.min(this.now - imp.flung.at, imp.flung.ms); }
     imp.speed += (Math.hypot(imp.x - x, imp.z - z) / Math.max(1, elapsedMs) * 1000 - imp.speed) * Math.min(1, elapsedMs / 80);
-    if (imp.state !== was && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z });
+    if ((imp.state !== was || (isBig(imp) && !wasBig)) && imp.state !== 'sprout' && imp.state !== 'idle' && imp.state !== 'chase' && imp.state !== 'hurt' && imp.state !== 'dead') this.news_.push({ t: imp.state, kind: imp.kind, x: imp.x, z: imp.z, ...(isBig(imp) && { big: true }) });
   }
 
   /** One that is wider than people steps out of their way at once on this screen, a moment before the server's answer, so that nobody is drawn between its legs. */

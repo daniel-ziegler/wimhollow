@@ -9,7 +9,7 @@ export interface Wanted { land: LandName; pathed: boolean; squares: readonly num
 /** What comes first, long before the picture, because opening the map needs it. all: every square of the land, if all of it was wanted. */
 export interface Found { all: readonly number[] | null; hints: readonly number[] }
 /** Each picture in strips, from top to bottom, because the page can take in only a little of it for each picture of the game. */
-export interface Painted { size: number; whole: ImageBitmap[]; shown: ImageBitmap[] }
+export interface Painted { whole: ImageBitmap[]; shown: ImageBitmap[] }
 /** How many rows one strip has. */
 const ROWS = 96;
 
@@ -30,7 +30,7 @@ addEventListener('message', async ({ data: { land, pathed, squares } }: MessageE
     const pen = shown.getContext('2d')!, wanted = all ?? [...squares!, ...hints];
     for (let i = 0; i < wanted.length; i += 24) reveal(pen, picture, map, wanted.slice(i, i + 24));
     const strips = (from: OffscreenCanvas) => Promise.all(Array.from({ length: Math.ceil(from.height / ROWS) }, (_, i) => createImageBitmap(from, 0, i * ROWS, from.width, Math.min(ROWS, from.height - i * ROWS))));
-    const made: Painted = { size: picture.width, whole: await strips(picture), shown: await strips(shown) };
+    const made: Painted = { whole: await strips(picture), shown: await strips(shown) };
     postMessage(made, { transfer: [...made.whole, ...made.shown] });
   } catch (error) { console.warn('The map is painted in the page instead', error); postMessage(null); }
 });

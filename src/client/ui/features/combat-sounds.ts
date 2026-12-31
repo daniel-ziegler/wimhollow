@@ -17,6 +17,7 @@ import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
 import { newSounds } from '../../makings/new-sounds';
+import { BORROWED } from '../../makings/scene-sounds';
 import { keyOf, NEW, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
 import { takesOf, type Tools } from '../../makings/sound-takes';
 import type { Element } from '../../pack/look';
@@ -435,6 +436,7 @@ export class FightSounds {
       // What a camp's prize sounds like is the chest's own (client/chest-sounds.ts).
       case 'boss': { if (h.sound === 'thread' && openedOf(game).justNow) break; const sound = BOSS_SOUNDS[h.sound]; sound?.(tools); break; }
       case 'wartlock': WARTLOCK_SOUNDS[h.sound](tools); break;
+      case 'scene': { const borrowed = BORROWED[h.sound]; if (borrowed) BOSS_SOUNDS[borrowed]?.(tools); break; }
       case 'sprout': break;
     }
   }

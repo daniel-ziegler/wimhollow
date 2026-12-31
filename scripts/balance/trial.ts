@@ -25,7 +25,7 @@ import type { ServerMessage } from '../../src/rules/protocol';
 import { SPIRIT } from '../../src/rules/spirit';
 import { World, type Player } from '../../src/rules/world';
 import { random } from './camp-fight';
-import { PLANS } from './isle-plans';
+import { PLANS, WORLD_PLANS, type Goal } from './isle-plans';
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
@@ -49,7 +49,7 @@ const WALK = process.env.WALK ?? 'way', USUAL = 100, /** Tiles a second, and how
 /** So many falls of all together within WITHIN seconds are too many for four, two for each. Twice as many in all are too. */
 export const WORN = 8;
 const WITHIN = 90;
-const MOST = 480, LOST_FOR = 60_000;
+const MOST = Number(process.env.MOST ?? 480), LOST_FOR = 60_000;
 let heard: (adventure: Adventure, player: Player, foe?: number) => void = () => {};
 HURT.push((adventure, player, foe) => heard(adventure, player, foe));
 
@@ -85,12 +85,16 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   }
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };
-  const stage = isle && (IN_WORLD ? stagesOf(adventure).get(isle)! : stageOf(adventure)), plan = isle ? PLANS[isle] : [], guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
+  const stage = isle && (IN_WORLD ? stagesOf(adventure).get(isle)! : stageOf(adventure)), plan = isle ? PLANS[isle] ?? WORLD_PLANS[isle] ?? [] : [], most = Number(process.env.OUT ?? 0), lives = Number(process.env.LIVES ?? 1), guide = party.allies[lead]!, harder = Math.sqrt(strength) - 1, was = players.map(p => healthOf(adventure, p).health), down = players.map(() => false), falls = players.map(() => 0), lost = players.map(() => 0);
   /** PULL=all: everyone who is in the camp from the start comes at once, as if people had run through it. Otherwise they come group by group. */
   let pulled = process.env.PULL !== 'all';
   const alive = () => [...impsIn(adventure).values()].filter(i => i.state !== 'dead' && (!IN_WORLD || !isle || Math.hypot(sideOf(isle, i), upOf(isle, i)) < 60)), gap = (a: { x: number; z: number }) => Math.hypot(a.x - leader.x, a.z - leader.z);
   const all = new Map<number, number>(), fell: number[] = [], walk = WALK !== '0', back = players.map(() => 0), far = isle ? onIsle(isle, GROUNDS[isle].begins) : { x: spawn.x > 45 ? 4 : spawn.x + 45, z: 4 };
+  /** The first steps of the plan lead in, and whoever comes back takes them again. */
+  const ways = plan.slice(0, Math.max(0, plan.findIndex(g => !('go' in g)))) as { go: At }[];
+  let via = ways.length, viaSince = 0;
   let goal = 0, lefts = -1, since = now, seconds = MOST, end: End = 'late', still = now;
+  const isThere = (g: Goal) => { if (!('hit' in g)) return false; const spot = onIsle(isle!, g.at); return [...adventure.thingsOf('landmark')].some(l => l.state.look === g.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); };
   const { receive } = adventure, strikes = (at: { x: number; z: number }) => receive.call(adventure, leader, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(at.x - leader.x, at.z - leader.z), seen: now } });
   heard = (a, p, id) => { if (a !== adventure) return; const foe = id === undefined ? undefined : impsIn(adventure).get(id), key = foe ? `${foe.kind} ${foe.rank}` : 'other'; by[key] = Math.round(((by[key] ?? 0) + blow / healthOf(adventure, p).most) * 1000) / 1000; };
   for (let t = 0; t < MOST * 1000; t += STEP_MS) {
@@ -102,17 +106,18 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
     if (!pulled && stage && foes.some(f => f.target !== null)) { pulled = true; stage.sendAll(); }
     if (stage && now - Math.max(since, still) > LOST_FOR) { end = 'stuck'; seconds = t / 1000; break; }
     if (stage && isle && !isDown(adventure, leader) && !back[lead]) {
-      const next = () => { goal++; since = now; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
+      const next = () => { goal++; since = now; if (plan[goal] && !('calm' in plan[goal]!)) { const missed = plan.findIndex((g, n) => n < goal && 'calm' in g && isThere(g)); if (missed >= 0) goal = missed; } if (say) console.log(`   ${(t / 1000).toFixed(0)} s: goal ${goal} of ${plan.length}, ${stage.foesHere.length} left`); }, at = plan[goal], slow = now - since > 45_000;
       guide.leads = null;
-      if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
+      if (lives > 1 && via < ways.length) { const to = onIsle(isle, ways[via]!.go); guide.leads = to; if (gap(to) < 1.3 || now - viaSince > 8000) { via++; viaSince = now; } since = now; }
+      else       if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
       else if (at && 'stay' in at) { const to = onIsle(isle, at.stay); guide.leads = to; if (stage.chests.size) next(); else since = now; }
-      else if (at && 'hit' in at) { const spot = onIsle(isle, at.at), thing = [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3); if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
+      else if (at && 'hit' in at && !(at.calm && stage.foesHere.length > most)) { const spot = onIsle(isle, at.at), thing = isThere(at) ? [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3) : undefined; if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
       else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }
       else { const here = [...stage.foesHere].sort((a, b) => gap(a) - gap(b)), foe = here[0]; if (here.length !== lefts) { lefts = here.length; since = now; } if (at && !here.length && now - since > 3000) next(); guide.leads = foe ? { x: foe.x, z: foe.z, near: 1.3 } : null; if (foe?.rests && gap(foe) < 2.6) strikes(foe); }
     }
     // An enemy that lost them went home, so whoever leads goes there.
     if (!isle) { const foe = foes.reduce((a, b) => (gap(b) < gap(a) ? b : a)); guide.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
-    players.forEach((p, i) => { if (back[i]! > now) adventure.moveTo(p, far.x + (i % 2), far.z); else if (back[i]) { back[i] = 0; party!.gone.delete(p); } });
+    players.forEach((p, i) => { if (back[i]! > now) adventure.moveTo(p, far.x + (i % 2), far.z); else if (back[i]) { back[i] = 0; party!.gone.delete(p); if (i === lead) { via = 0; viaSince = now; } } });
     if (back.some(Boolean)) since = now;
     party.step(); world.step(STEP_MS); adventure.step();
     players.forEach((p, i) => {
@@ -123,12 +128,13 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       if (down[i] && !is && walk) { const to = players.find((o, k) => k !== i && !back[k] && !isDown(adventure, o)) ?? p; back[i] = now + ((WALK === 'stone' ? WALKS[camp] ?? USUAL : 0) + (isle ? Math.hypot(to.x - far.x, to.z - far.z) * BENDS : 30)) / PACE * 1000; party!.gone.add(p); }
       down[i] = is; was[i] = hero.health;
     });
-    if (down.every((is, i) => is || back[i]) || fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN) { end = down.every((is, i) => is || back[i]) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
+    if (down.every((is, i) => is || back[i]) && fell.length >= lives || lives < 2 && (fell.length >= 2 * worn || t / 1000 - (fell.at(-worn) ?? -Infinity) < WITHIN)) { end = down.every((is, i) => is || back[i]) ? 'wiped' : 'worn'; seconds = t / 1000; break; }
   }
   let had = 0, has = 0;
   for (const hp of all.values()) had += hp;
   for (const imp of alive()) has += imp.hp;
   const spotOf = (p: { x: number; z: number }) => (isle ? [sideOf(isle, p), upOf(isle, p)] : [p.x, p.z]).map(n => n.toFixed(1)).join(',');
+  if (say && stage) console.log(`   ${(stage as { says?: string }).says}; ${[...adventure.thingsOf('landmark')].filter(l => String(l.state.look).startsWith('ice')).map(l => `${l.state.look} ${l.state.worn ?? 0}`).join(', ')}`);
   if (say) console.log(`   ${end}, goal ${goal}, left: ${alive().map(f => `${f.kind}${f.rank} ${f.state} ${spotOf(f)}${f.returning ? ' going home' : ''}`).join(', ')}; leader ${lead + 1}, at ${players.map(spotOf).join(' ')}`);
   return { end, seconds, falls, lost: lost.map(n => Math.round(n * 100) / 100), healed: healed.map(Math.round), left: Math.round(has / Math.max(1, had) * 1000) / 1000, by };
 }

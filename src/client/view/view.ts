@@ -204,6 +204,7 @@ export class View {
     this.renderer.render(this.scene, this.camera);
     this.renderer.setViewport(0, 0, size.x, size.y);
     const until = performance.now() + most;
+    await this.shaders.catchUp(this.scene, this.camera, until);
     await this.shaders.rehearse(this.scene, this.camera, pause, until);
     this.scene.remove(all);
     if (this.forest) await this.backdrop.rehearse(this.shaders, this.forest.behindFirst(), this.camera, until);

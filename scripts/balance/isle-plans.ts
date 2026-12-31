@@ -1,7 +1,7 @@
 // The way that computer players take through each camp of /?test=camps, for isles.ts and allies.ts.
 import type { At, IsleId } from '../../src/rules/isles-land';
 
-export type Goal = { go: At } | { hit: string; at: At } | { open: At } | { clear: true } | { /** Until the camp's chest is there. */ stay: At };
+export type Goal = { go: At } | { hit: string; at: At; /** Not before no more than OUT enemies are left, 0 without it. */ calm?: true } | { open: At } | { clear: true } | { /** Until the camp's chest is there. */ stay: At };
 export const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
   shields: [{ go: [0, -14] }, { go: [-5, -14] }, { go: [-9.4, -9] }, { go: [-9.4, -1] }, { go: [-3, 2] }, { clear: true }, { open: [0, 12.8] }],
   well: [{ go: [0, -17] }, { go: [0, -4] }, { stay: [0, -1.8] }, { clear: true }, { open: [0, -2.6] }],
@@ -19,4 +19,8 @@ export const PLANS: { readonly [I in IsleId]: readonly Goal[] } = {
   terraces: [{ go: [3, -16] }, { go: [2, -13] }, { go: [-2.6, -11] }, { go: [-2.8, -7] }, { go: [-7, -3.6] }, { go: [1.4, -2] }, { go: [2, 2.4] }, { go: [6, 5] }, { go: [1, 7] }, { go: [0.6, 11.4] }, { go: [-1, 17] }, { clear: true }, { open: [1.8, 20.6] }],
   den: [{ go: [0, -14] }, { go: [4.4, -10] }, { go: [-4.4, -10] }, { go: [-7, -2] }, { go: [-8.6, 2] }, { go: [-5, 8.4] }, { go: [5, 8.4] }, { go: [8.8, 3] }, { go: [5, 8.4] }, { go: [0, 9.4] }, { go: [0, 15] }, { clear: true }, { open: [2.6, 19.4] }],
   court: [{ go: [0, -13.4] }, { go: [0, -6] }, { go: [0, -1] }, { go: [-14, 3.4] }, { go: [0, 0] }, { go: [14, 3.4] }, { go: [0, 6] }, { go: [0, 15] }, { clear: true }, { open: [2.6, 20] }],
+};
+/** The camps that only stand in the world, for PLACE=world. In the Frozen Five OUT=1 frees the next one while one still fights, and so on. */
+export const WORLD_PLANS: { readonly [camp: string]: readonly Goal[] } = {
+  frozen: [{ go: [14, -16.4] }, { go: [10, -13] }, { hit: 'icemole', at: [-5, -14], calm: true }, { hit: 'icewolf', at: [8, 0], calm: true }, { hit: 'icebark', at: [8, 11], calm: true }, { hit: 'icehorn', at: [-13, 10], calm: true }, { hit: 'icelarge', at: [-5, 9], calm: true }, { clear: true }, { open: [-1.4, 10.6] }],
 };

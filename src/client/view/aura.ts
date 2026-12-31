@@ -3,6 +3,7 @@
 // docs/guide/effects.md says why it looks like this.
 import * as THREE from 'three';
 import { custom, PERSON } from './ink';
+import { drawsWithin } from './shaders';
 
 /** How large a part of the picture one of them can fill, and how far from the body it reaches at most, in tiles. */
 const WIDE = 3.4, REACH = 0.62;
@@ -18,6 +19,8 @@ const plain = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>)
 const across = plain(`void main() { float best = 1.; for (int i = -${MOST}; i <= ${MOST}; i++) { float c = texture(uOf, vAt + vec2(float(i)/${FAR}., 0.)).r; if (c > .03) best = min(best, max(0., abs(float(i)) + .5 - c)/${MOST}.); } o = vec4(best, 0., 0., 1.); }`, { uOf: { value: null } });
 const upward = plain(`void main() { float best = 1.; for (int i = -${MOST}; i <= ${MOST}; i++) { float h = texture(uOf, vAt + vec2(0., float(i)/${FAR}.)).r, v = float(i)/${MOST}.; if (h < .995) best = min(best, h*h + v*v); } o = vec4(sqrt(best), 0., 0., 1.); }`, { uOf: { value: null } });
 const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), across), page = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); sheet.frustumCulled = false; page.add(sheet);
+/** Both paints of `sheet` at once, for `drawsWithin`. */
+const sheets = [across, upward].map(paint => new THREE.Mesh(sheet.geometry, paint));
 const eye = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, WIDE / 2, -WIDE / 2, 0.1, 40); eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
 const target = (size: number) => new THREE.WebGLRenderTarget(size, size, { depthBuffer: false });
 /** For everybody, one after the other. */
@@ -80,6 +83,7 @@ export class Aura {
     this.paint = covered(this.own); this.mesh = new THREE.Mesh(SQUARE, light(this.own)); this.line = melted(this.own); this.line.uniforms.uMiddle = this.mesh.material.uniforms.uMiddle!; this.line.uniforms.uOf = this.mesh.material.uniforms.uOf!; this.body.matrixWorldAutoUpdate = false;
     this.mesh.material.uniforms.uSeed!.value = seed % 17; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 2.6;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.look(renderer, camera as THREE.OrthographicCamera);
+    drawsWithin(this.mesh, () => { shape ??= target(SHAPE); return [{ things: this.body.children, scene: this.body, target: shape, whole: true }, { things: sheets, scene: page, target: shape, whole: true }]; });
   }
   /** joint: what the mesh moves with, unless its paint knows by itself. */
   around(mesh: THREE.Mesh, joint: THREE.Object3D | null) { mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.matrixWorldAutoUpdate = false; this.body.add(mesh); this.follows.push({ mesh, joint }); }
