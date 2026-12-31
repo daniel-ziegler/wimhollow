@@ -12,6 +12,7 @@ import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items
 import type { Land } from '../land';
 import { CLOVER, LUCKY } from '../mining';
 import { canHang, DOWN_ROW, FITS, fittedOn, fitting, halfOf, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
+import { HARVEST, hasPlenty } from '../plenty';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -146,7 +147,8 @@ function harvestOf(adventure: Adventure, player: Player | null, who: Named, plan
   const count = few + more + Math.floor(adventure.random() * (many - few + 1)), seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
   // A huge plant doesn't also get the luck of the Giant Melon.
   const giant = planter.state.giant ? KNACK.farm.huge : hangsOn(planter, 'giant_melon') && adventure.random() < TRINKETS.giant_melon.chance ? TRINKETS.giant_melon.more : 1, twice = hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.more : 1;
-  const got: Items = { [fruit]: wholeOf(adventure, who, fruit, count * giant * twice * share), ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
+  const fewer = cropOf(planter) !== 'gem' && hasPlenty(adventure.land.map);
+  const got: Items = { [fruit]: wholeOf(adventure, who, fruit, count * giant * twice * share * (fewer ? HARVEST.first : 1), fewer && player ? HARVEST.least : 1), ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
   if (guest) got[guest.fruit] = guest.gives[0];
   if (adventure.random() < heirloomChance(adventure, player, planter, sickle)) got.heirloom_seed = 1;
   return { got, stays };
