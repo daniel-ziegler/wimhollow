@@ -67,7 +67,7 @@ function lamp(color: number | null, pale = golds[3] as number, worn = 0): Return
   };
 }
 
-// ---- the imp village (rules/features/isles/watch.ts). Everything is made of what imps find: crooked posts, rope, patched cloth and paint. Fronts look toward +z. ----
+// ---- the imp village (rules/features/camp-grounds/watch.ts). Everything is made of what imps find: crooked posts, rope, patched cloth and paint. Fronts look toward +z. ----
 /** A face as imps paint it on everything that is theirs. */
 const impFace = (x: number, y: number, z: number, size: number): Shape[] => ([[-0.3, 0.12, 0.13, 0.18], [0.3, 0.12, 0.13, 0.18], [0, -0.28, 0.3, 0.07]] as const).map(([a, b, wide, tall]) => bare(part(new THREE.CircleGeometry(1, 14).scale(wide * size, tall * size, 1), plums[0], x + a * size, y + b * size, z)));
 /** One tile of palisade: four crooked posts in line, tied to a rail. */
@@ -445,7 +445,7 @@ const hoist = (): Shape[] => {
     ...([[-0.14, 0.06, 0], [0.15, 0, 1], [0, -0.16, 2]] as const).map(([x, z, i]) => part(ball(0.17), [corals[2], golds[1], leaves[2]][i]!, 1.86 + x, 2.56, 0.5 + z)), ...lantern(-0.86, 3.5, 0.72),
   ];
 };
-/** A rope on the ground around the winch, between pegs with small flags. As wide as RING in rules/features/isles/ideas.ts. */
+/** A rope on the ground around the winch, between pegs with small flags. As wide as RING in rules/features/camp-grounds/ideas.ts. */
 const windRing = (): Shape[] => {
   const wide = 4.6, pegs = 12, at = (i: number, r = wide) => { const a = (i + 0.5) / pegs * Math.PI * 2; return [Math.sin(a) * r, Math.cos(a) * r] as const; };
   return Array.from({ length: pegs }, (_, i) => {

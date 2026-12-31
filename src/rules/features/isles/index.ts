@@ -1,5 +1,5 @@
 // The page where enemy camps are tried, each on a small island of its own (/?test=camps). Only for a world that runs in one page: a server never has that land.
-// To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, and a line in CAMPS.
+// To add a camp: its ground in isles-land.ts, a file in camp-grounds/ that says what stands and lives there, and a line in CAMPS there. The world has the same camps.
 import type { Adventure } from '../../adventure';
 import { GROUNDS, onIsle, type IsleId } from '../../isles-land';
 import { useDread } from '../kinds/dread';
@@ -9,19 +9,10 @@ import { guardsIt, OPENERS } from '../regions';
 import type { Thing } from '../../things';
 import { prepareFeel, sewnFeel, wearFeel, type SewnId } from '../feel-try';
 import type { Player } from '../../world';
-import { court } from './court';
-import { den } from './den';
-import { harbour } from './harbour';
-import { lamps } from './lamps';
-import { quiet } from './quiet';
-import { Stage, TRIED, type Camp } from './stage';
-import { lair, pier, ring, supper } from './small';
-import { terraces } from './terraces';
-import { beds, brothers, shields, well } from './ideas';
-import { town } from './town';
-import { watch } from './watch';
+import { CAMPS } from '../camp-grounds';
+import { Stage, TRIED } from './stage';
 
-export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds };
+export { CAMPS };
 /** From the one that a good group gets through most easily to the one it hardly ever does, as measured by the league. */
 export const IN_ORDER: readonly IsleId[] = ['quiet', 'watch', 'ring', 'supper', 'pier', 'well', 'terraces', 'lair', 'den', 'beds', 'shields', 'lamps', 'harbour', 'brothers', 'town', 'court'];
 const stages = new WeakMap<Adventure, Stage>();

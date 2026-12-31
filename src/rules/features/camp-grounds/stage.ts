@@ -42,7 +42,7 @@ export interface Camp {
   readonly rare?: true;
   /** What else there is to get, in words. */
   readonly bonus?: string;
-  build(stage: Stage): void;
+  build(stage: OnStage): void;
 }
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
@@ -89,6 +89,8 @@ export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
 
+/** What a camp's file may use of its stage. The lab has a stage of its own for the same camps (isles/stage.ts), each on a small island. */
+export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne'>;
 export class Stage {
   private readonly targets = new Map<number, Foe>();
   private readonly squads: Squad[] = [];
