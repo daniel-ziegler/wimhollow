@@ -1,5 +1,6 @@
 // Draws what Game believes. Nothing in view/ changes the world.
 import * as THREE from 'three';
+import { timedNow } from '../keep-clear';
 import { mayFlicker, type DarkWatch } from './dark';
 import { QUICK } from '../address';
 import { lap } from '../laps';
@@ -370,7 +371,7 @@ export class View {
     this.objects.light(this.focus.x, this.focus.z, now / 1000);
     if (this.known !== hasGround()) { this.known = hasGround(); this.things.stale = true; }
     if (game) { const rattle = rattleOf(game); rattle.frame(now); this.things.frame(game.land, rattle, me ? me.shown : null, this.wimAt(game), this.land.lookFrom, elapsedMs, this.forest?.hurried); this.forest?.mountain?.prints.frame(Math.min(elapsedMs, 100) / 1000, game.people); }
-    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown));
+    if (game && people) this.people.update(people, game.you, Math.min(elapsedMs, 100) / 1000, this.camera, this.width, this.height, (x, z) => this.near(x, z, 2, me?.shown), timedNow(game));
     this.people.group.visible = !this.look?.alone;
     lap('people and things');
     this.movePins();

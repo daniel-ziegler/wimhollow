@@ -91,6 +91,13 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   bought.add(id); lit.add(id);
   save(adventure, player, id);
 }
+/** Someone gives them one, such as the old spirit its own: from then on they can go there, without paying. */
+export function power(adventure: Adventure, player: Player, id: WaystoneId) {
+  const { bought, lit } = mineOf(adventure, player);
+  if (bought.has(id) || !hasWaystones(adventure.land.map)) return;
+  bought.add(id); lit.add(id);
+  save(adventure, player, id);
+}
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
 function go(adventure: Adventure, player: Player, id: WaystoneId) { if (placeOf(adventure, id) && canGo(mineOf(adventure, player), id)) takeTo(adventure, player, id); }
 /** They dissolve here and come together again there, unless they fight, ride or lie down. Says whether they are on their way. */

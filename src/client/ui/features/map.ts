@@ -420,11 +420,11 @@ export const map: StartScreen = app => {
         arrows.set(person.id, arrow);
         friends.append(arrow);
       }
+      const well = person.well.toFixed(2); if (arrow.dataset.well !== well) { arrow.dataset.well = well; arrow.style.setProperty('--well', well); arrow.classList.toggle('low', person.well < hurtSign.below); }
       from ??= app.onScreen({ x: me.shown.x, y: 0.6, z: me.shown.z });
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
       const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);
       arrow.hidden = false;
-      const well = person.well.toFixed(2); if (arrow.dataset.well !== well) { arrow.dataset.well = well; arrow.style.setProperty('--well', well); arrow.classList.toggle('low', person.well < hurtSign.below); }
       arrow.style.transform = `translate(${(middle.x + x * share).toFixed(1)}px, ${(middle.y + y * share).toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }

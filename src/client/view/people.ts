@@ -40,6 +40,8 @@ import { formed } from './outfits/shade';
 import { lilyPail, pail } from './planter';
 import { clothes, isReady } from './wear';
 import { legible } from '../legible';
+import type { Clear } from '../keep-clear';
+import { heightAt } from './mountain/ground';
 import { AllyBar } from '../ally-bars';
 import { hurtSign, shareOf } from '../others';
 
@@ -485,6 +487,16 @@ const shownIn = ({ wears, picking }: Person) => (wears && !picking && isReady(we
 const wearsOf = (person: Person) => { const id = shownIn(person); return id ? `${id} ${person.outfit?.skin ?? ''}` : ''; };
 
 /** Where that is on the screen, in points. */
+interface Box { left: number; right: number; top: number; bottom: number }
+/** Where that is on the screen, in points. */
+function screenOf({ at, half, low, high }: Clear, camera: THREE.Camera, width: number, height: number): Box {
+  const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1), y = at.y + heightAt(at.x, at.z);
+  const corner = (side: number, rise: number) => { const p = new THREE.Vector3(at.x, y, at.z).addScaledVector(right, side * half).addScaledVector(up, rise).project(camera); return { x: (p.x + 1) / 2 * width, y: (1 - p.y) / 2 * height }; };
+  const from = corner(-1, high), to = corner(1, low);
+  return { left: from.x, right: to.x, top: from.y, bottom: to.y };
+}
+/** Whether a name whose lower middle is there would reach into it. Its size is only guessed, because asking the page for it in every picture is slow. */
+const inTheWay = ({ left, right, top, bottom }: Box, x: number, y: number, half: number) => x + half > left && x - half < right && y > top && y - 38 < bottom;
 
 /** Sees nobody, so their clothes hang still. */
 const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y = Math.PI / 4; ASIDE.updateMatrixWorld();
@@ -708,8 +720,9 @@ export class PeopleView {
     return { halo, faint: false, joined, arms, group, up, light, lights, aura, parts, label, low: null, name: person.name, perched: false, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, sleeve: null, bowSleeve: null };
   }
 
-  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true) {
+  update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true, clear: Clear | null = null) {
     this.time += seconds;
+    const free = clear && screenOf(clear, camera, width, height);
     let made = 0;
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     // So does a number that is someone else's now: they start over whenever the world does, and people come back in any order.
@@ -800,8 +813,10 @@ export class PeopleView {
       const barred = hurtSign.on && hurtSign.bar && person.id !== you && !this.studio;
       if (barred && !figure.bar) this.labels.append((figure.bar = new AllyBar()).element); else if (!barred && figure.bar) { figure.bar.element.remove(); figure.bar = null; }
       if (figure.bar) {
-        const { bar } = figure; bar.element.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1; bar.show(person.id, person.well);
-        bar.x = (this.at.x + 1) / 2 * width; bar.y = (1 - this.at.y) / 2 * height; bars.push(bar);
+        const { bar } = figure; const px = (this.at.x + 1) / 2 * width, py = (1 - this.at.y) / 2 * height;
+          // Not on the way home, where the stone is, and never over what you time your blows by.
+          bar.element.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1 || person.shows === 'homeward_button' || (person.pose?.lift ?? 0) > 0.6 || (free !== null && inTheWay(free, px, py, 50)); bar.show(person.id, person.well);
+        bar.x = px; bar.y = py; bars.push(bar);
       }
       if (figure.low) {
         figure.low.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1;

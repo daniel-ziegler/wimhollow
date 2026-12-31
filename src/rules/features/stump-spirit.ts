@@ -7,11 +7,15 @@ import { isDown } from './combat';
 import type { Feature } from './feature';
 import { far } from '../numbers';
 import type { Adventure } from '../adventure';
+import type { Player } from '../world';
 import { CLEARING, hasSpirit, LEAVES_AT, SPIRIT_AT } from '../stump-spirit';
+import { power } from './waystones';
 import { isAtSpirit, setSpiritStage, spiritStage, type SpiritStage } from './stump-spirit-stage';
 
 /** now: it has just come to that. */
-export interface SpiritNews { stage: SpiritStage | null; now?: true }
+export interface SpiritNews { stage: SpiritStage | null; /** It has said that its waystone brings them back. */ told: boolean; now?: true }
+const toldOf = (adventure: Adventure, player: Player) => `stump-spirit-told:${adventure.key(player)}`;
+const newsFor = (adventure: Adventure, player: Player) => ({ stage: spiritStage(adventure, player), told: adventure.recall(toldOf(adventure, player)) === true }) satisfies SpiritNews;
 
 /** Keeps the leaves where they lead from the cook to the spirit, also in a world from when they led somewhere else. */
 function layLeaves(adventure: Adventure, spots: typeof LEAVES_AT) {
@@ -37,13 +41,18 @@ export const stumpSpirit: Feature = {
     if (is) openClearing(adventure);
     layLeaves(adventure, is ? LEAVES_AT : []);
   },
-  joined(adventure, player) { if (hasSpirit(adventure.land.map)) adventure.news('stumpSpirit', { stage: spiritStage(adventure, player) } satisfies SpiritNews, player); },
-  /** { favor }: beside the cook, who hands over the soup. { gives }: beside the stump, to the spirit. */
-  ask(adventure, player, { favor, gives }) {
+  joined(adventure, player) { if (hasSpirit(adventure.land.map)) adventure.news('stumpSpirit', newsFor(adventure, player), player); },
+  /** { favor }: beside the cook, who hands over the soup. { gives }: beside the stump, to the spirit. { stone }: they leave its shop, so the waystone beside it is theirs. { told }: it has said so too. */
+  ask(adventure, player, { favor, gives, stone, told }) {
     const stage = spiritStage(adventure, player), [cook] = adventure.thingsOf('mushroom_cook');
     const next = favor === true && stage === null && cookStage(adventure, player) === 'done' && cook && far(cook, player) <= 7 ? 'sent' : gives === true && stage === 'sent' && isAtSpirit(adventure, player) ? 'done' : null;
+    if (stage === 'done' && (stone === true || told === true)) {
+      power(adventure, player, 'birches');
+      if (told === true && adventure.recall(toldOf(adventure, player)) !== true) { adventure.remember(toldOf(adventure, player), true); adventure.news('stumpSpirit', newsFor(adventure, player), player); }
+      return;
+    }
     if (!next || isDown(adventure, player)) return;
     setSpiritStage(adventure, player, next);
-    adventure.news('stumpSpirit', { stage: next, now: true } satisfies SpiritNews, player);
+    adventure.news('stumpSpirit', { ...newsFor(adventure, player), now: true } satisfies SpiritNews, player);
   },
 };

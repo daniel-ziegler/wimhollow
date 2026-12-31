@@ -51,7 +51,7 @@ const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 
 const EVERY = HEW.fall + HEW.bites + HEW.lift;
 /** The color of each axe's slashes. */
 const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0, axe_rose: 0xff8fb8, axe_night: 0x9a8cff };
-const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
+const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, TEAL = 0x7fe8d2, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
 /** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
 const BESIDE = 0.8;
 /** In milliseconds. A stump can be cleared while its tree still falls. From the last blow until settles after the tree has come apart, only a press that people hold for this long counts, so that nobody clears it by going on chopping. */
@@ -804,17 +804,22 @@ export class Chopping implements Scene {
     const w = (now - this.flashed.at) / 380; this.wave.visible = w < 1; this.wave.scale.setScalar(this.flashed.size * (0.4 + 1.3 * out3(clamp(w)))); paint(this.wave, CREAM, 0.8 * (1 - clamp(w)));
     this.cutsShown.forEach((pair, i) => { const s = this.slashes[i], p = s ? (now - s.from) / 300 : 1; pair.forEach((m, k) => { m.visible = !!s && p < 1; if (!s || p >= 1) return; const goes = out3(clamp(p / 0.35)), fades = 1 - clamp((p - 0.35) / 0.65); m.position.copy(s.at); m.quaternion.copy(upright(s.turn)); m.scale.set(s.size * (0.25 + 0.75 * goes), s.size * (0.25 + 0.75 * fades), 1); paint(m, k ? 0xffffff : s.color, Math.min(1, fades * 1.6)); }); });
   }
-  /** The track of the light, gold where it cuts, and the light itself with its tail. */
+  /** The track of the light: gold where a blow is perfect, teal where it is good and thin dashes where it misses, and the light itself with its tail. Every part is exactly as wide as the rules say. */
   private drawSwing(t: Tree) {
-    const { above } = this;
-    const { q, long } = this, big = isBig(long), parts = big ? 16 : 12, held = this.held?.grade, { gold } = windowsOf(long, t.it.wood, this.axe!, wider()), edge = gold / long, near = held ? held === 'perfect' : Math.abs(q - Math.round(q)) <= edge, place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
+    const { above, q, long } = this, big = isBig(long), held = this.held?.grade, { gold, right } = windowsOf(long, t.it.wood, this.axe!, wider()), edge = gold / long, good = right / long, off = Math.abs(q - Math.round(q));
+    const perfect = held ? held === 'perfect' : off <= edge, lands = held ? isGood(held) : off <= good;
+    const place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
     const piece = (a: number, b: number, share: number, thick: number, color: number, opacity: number, order: number) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far * share + (share === 1 ? 0.02 : 0), thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
-    // Gold exactly as far as a blow is perfect.
-    for (const from of [-0.5, edge]) for (let i = 0; i < parts / 2; i++) { const step = (0.5 - edge) / (parts / 2); piece(from + i * step, from + (i + 1) * step, 0.62, 0.05, CREAM, 0.7, 11); }
-    for (let i = 0; i < 6; i++) piece(edge * (i / 3 - 1), edge * ((i + 1) / 3 - 1), 1, 0.075, near ? 0xffffff : GOLD, 0.95, 11);
-    if (!held) for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 1, 0.15 - 0.022 * i, GOLD, 0.7 - 0.1 * i, 12); }
-    const { u, v } = place(q), at = spot(u, v); this.dot.forEach((m, k) => { m.visible = true; m.position.copy(at); m.renderOrder = held ? 20 + k : 14 + k; /* never hidden behind the flash of a hit */ m.scale.setScalar((big ? 1.7 : 1.25) * (held ? 1.25 : 1)); paint(m, k ? held && !isGood(held) ? MISSED : held === 'perfect' || !held && big ? GOLD : 0xffffff : INK, 1); });
-    this.glint.visible = near && !held; this.glint.position.copy(at); this.glint.scale.setScalar(big ? 0.32 : 0.22);
+    const row = (from: number, to: number, count: number, share: number, thick: number, color: number, opacity: number, order: number) => { for (let i = 0; i < count; i++) piece(from + (to - from) * i / count, from + (to - from) * (i + 1) / count, share, thick, color, opacity, order); };
+    for (const side of [-1, 1]) {
+      if (good < 0.496) row(side * good, side * 0.5, big ? 5 : 4, 0.62, 0.05, CREAM, 0.7, 11);
+      if (good > edge) row(side * edge, side * good, 3, 1, 0.068, TEAL, 1, 11);
+    }
+    row(-edge, edge, 6, 1, 0.09, perfect ? 0xffffff : GOLD, 0.95, 12);
+    if (!held) for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 1, 0.15 - 0.022 * i, GOLD, 0.7 - 0.1 * i, 13); }
+    const { u, v } = place(q), at = spot(u, v), color = held && !lands ? MISSED : held === 'perfect' || !held && big ? GOLD : lands && !perfect ? TEAL : 0xffffff;
+    this.dot.forEach((m, k) => { m.visible = true; m.position.copy(at); m.renderOrder = held ? 20 + k : 14 + k; /* never hidden behind the flash of a hit */ m.scale.setScalar((big ? 1.7 : 1.25) * (held ? 1.25 : 1)); paint(m, k ? color : INK, 1); });
+    this.glint.visible = perfect && !held; this.glint.position.copy(at); this.glint.scale.setScalar(big ? 0.32 : 0.22);
   }
 }
 
