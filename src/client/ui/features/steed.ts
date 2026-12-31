@@ -1,7 +1,7 @@
 // Calling the spirit deer, letting it go, and steering it. On its own page for trying only.
 import { restWhenAlone } from '../../steed/rest';
 import { steed } from '../../steed/ride';
-import { TUNES, water } from '../../steed/water';
+import { water } from '../../steed/water';
 import { TRY } from '../../address';
 import { hands } from '../../hands';
 import type { StartScreen } from './screen';
@@ -18,12 +18,8 @@ export const steedScreen: StartScreen = app => {
   let ahead = { x: 0, z: 0 }, was = { x: 0, z: 0 }, looks = false, hinted = false;
   const rides = () => steed.mode !== 'free', act = () => { if (rides()) steed.getOff(); else steed.call(game); };
   if (TRY.includes('show=steed')) restWhenAlone(() => steed.placed && !document.getElementById('loading'));
-  // For choosing how its steps on a pond sound. Each button plays a few of them.
+  // Its steps on a pond can be heard after the first press.
   if (TRY.includes('show=steed')) {
-    const box = document.createElement('div'); box.id = 'steed-water'; { const top = document.createElement('div'); top.textContent = 'On water'; top.style.gridColumn = '1 / -1'; box.append(top); }
-    Object.assign(box.style, { position: 'fixed', right: '14px', top: 'calc(112px + env(safe-area-inset-top))', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', textAlign: 'center', color: '#fff', font: '700 14px/1.3 inherit', textShadow: '0 1px 3px #000a' });
-    const all = TUNES.map(tune => { const b = document.createElement('button'); b.type = 'button'; b.textContent = tune; Object.assign(b.style, { padding: '7px 12px', borderRadius: '999px', border: '0', font: 'inherit', fontSize: '14px', color: '#2b2340', cursor: 'pointer', pointerEvents: 'auto' }); b.addEventListener('click', () => { b.blur(); water.pick(tune); show(); water.taste(); }); box.append(b); return b; });
-    const show = () => all.forEach((b, i) => { const on = TUNES[i] === water.tune; b.ariaPressed = String(on); b.style.background = on ? '#a9d4f5' : 'var(--button)'; }); show(); document.getElementById('hud')!.append(box);
     for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => water.wake(), { capture: true, passive: true });
   }
   return {

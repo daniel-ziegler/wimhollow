@@ -2,8 +2,6 @@
 import { soundVolume } from '../volume';
 import { DROPS } from './drops';
 
-export type Tune = keyof typeof DROPS;
-export const TUNES = Object.keys(DROPS) as Tune[];
 /** How loud a drop is at its loudest. The steps through a puddle reach 0.06. */
 const LOUD = 0.05;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -20,23 +18,19 @@ export function drip(a: BaseAudioContext, out: AudioNode, sound: AudioBuffer, bi
 }
 
 class Water {
-  tune: Tune = TUNES[0]!; private audio: AudioContext | null = null; private out!: AudioNode; private readonly sounds = new Map<Tune, AudioBuffer[]>(); private before = 0;
-  constructor() { try { const kept = localStorage.getItem('steed-water') as Tune; if (TUNES.includes(kept)) this.tune = kept; } catch { /* private browsing */ } }
-  pick(tune: Tune) { this.tune = tune; try { localStorage.setItem('steed-water', tune); } catch { /* private browsing */ } }
+  private audio: AudioContext | null = null; private out!: AudioNode; private sounds: AudioBuffer[] = []; private before = 0;
   /** Call for any press: browsers let nothing sound before one. */
   wake() {
     if (typeof AudioContext === 'undefined') return;
-    if (!this.audio) { const a = this.audio = new AudioContext(); this.out = soundVolume.speakers(a); for (const tune of TUNES) this.sounds.set(tune, DROPS[tune].map(code => dropOf(a, code))); }
+    if (!this.audio) { const a = this.audio = new AudioContext(); this.out = soundVolume.speakers(a); this.sounds = DROPS.map(code => dropOf(a, code)); }
     if (this.audio.state === 'suspended') void this.audio.resume();
   }
   /** A hoof comes down. */
   step(big: number, after = 0) {
     const a = this.audio; if (!a || a.state !== 'running') return;
     // Never the same drop twice in a row.
-    const all = this.sounds.get(this.tune)!, n = this.before = (this.before + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
+    const all = this.sounds, n = this.before = (this.before + 1 + Math.floor(Math.random() * (all.length - 1))) % all.length;
     drip(a, this.out, all[n]!, big, a.currentTime + 0.003 + after);
   }
-  /** A few steps to hear how it sounds. */
-  taste() { this.wake(); const go = () => [0, 0.2, 0.33, 0.6, 0.8, 0.93].forEach(after => this.step(0.5, after)); if (this.audio?.state === 'running') go(); else void this.audio?.resume().then(go); }
 }
 export const water = new Water();
