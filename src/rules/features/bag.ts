@@ -121,7 +121,7 @@ export const slotsOf = (adventure: Adventure, player: Player): Slots => read(adv
 /** What each person's bag held when it was last looked at. */
 const seen = new WeakMap<Player, Readonly<Items>>();
 /** Their slots with all that they got since the last step in place. Without it, a second new item would count on the slot that the first one takes. */
-function slotsNow(adventure: Adventure, player: Player): Slots {
+export function slotsNow(adventure: Adventure, player: Player): Slots {
   const bag = carried(adventure, player), before = seen.get(player), slots = slotsOf(adventure, player);
   return !before || before === bag ? slots : settled(adventure, bag, slots, before, read(adventure, player)?.placed);
 }

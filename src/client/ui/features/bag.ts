@@ -3,7 +3,7 @@ import { TEST } from '../../address';
 import { hasCook } from '../../../rules/cook';
 import { hintOf, shortOf } from '../item-effects';
 import { toolRow } from '../tool-row';
-import { byHand, hasTool } from '../../../rules/features/crafting';
+import { byHand, enoughFor, hasTool } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
 import { keep, NO_SLOTS, openTo, rearrange, slotsWith, stacksIn, used as usedUp, waitsFor, without, type Bar, type Slots, type Stack } from '../../../rules/slots';
 import { keptFor } from '../places';
@@ -11,14 +11,17 @@ import { isDishId, type DishId } from '../../../rules/dishes';
 import { isFood, type FoodId } from '../../../rules/food';
 import { BITES } from '../../fed';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
-import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
-import { USE_REACH } from '../../../rules/config';
-import { roomFor, bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
+import { canPutDown, canStore, chestsBy, contents, matching as matchingIn, stockOf } from '../../../rules/features/storage';
+import { USE_REACH, USE_SLACK } from '../../../rules/config';
+import { farToUse } from '../../../rules/things';
+import { soundFiles } from '../../sound-files';
+import { givesFor, roomFor, bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
 import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from '../cooking-top';
 import { menus } from '../menus-on';
 import './menus.css';
+import './at-bench.css';
 import { firstCraft, professionsPage } from '../professions-page';
 import { stacksGrow, waiting as picksOf } from '../../skills';
 import { CRAFT_IDS, isCraft, isKnack, type Craft } from '../../../rules/professions';
@@ -155,8 +158,10 @@ const HALO = `<svg class="halo" viewBox="0 0 200 200" aria-hidden="true"><polygo
 const GLOW = `<svg class="glow" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#59b3a4"/></svg>`;
 
 /** For the workbench: what was just made flies from there to its place, and can be taken in hand at once. */
-export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void; /** Opens the Cooking page at a dish. */ showDish(id: DishId): void; /** Shows the card of what has a `data-tip`, for a click on it. It stays for as long as the mouse does. */ showCard(on: HTMLElement): void; /** The recipe that someone walked to the workbench for, and until when it is chosen as that opens. */ wants: { recipe: RecipeId; until: number } | null } = { made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {}, showDish() {}, showCard() {}, wants: null };
+export const handOver: { made(item: ItemId, from: DOMRect): void; takeUp(item: ItemId): void; /** The recipes that this person hasn't looked at yet. */ fresh(): RecipeId[]; looked(recipes: RecipeId[]): void; /** Opens the patchwork, for whoever has one. */ openBoard(): void; /** Opens the recipe book at one of its recipes. */ showRecipe(id: RecipeId): void; /** Opens the Cooking page at a dish. */ showDish(id: DishId): void; /** Shows the card of what has a `data-tip`, for a click on it. It stays for as long as the mouse does. */ showCard(on: HTMLElement): void; /** The recipe that someone walked to the workbench for, and until when it is chosen as that opens. */ wants: { recipe: RecipeId; until: number } | null; /** With the small inventory the workbench is the Crafting page: opens it there. False without. */ atBench(id: number): boolean; /** How a craft there went. False if it wasn't one. */ crafted(made: RecipeId | null, count: number): boolean } = { atBench: () => false, crafted: () => false, made() {}, takeUp() {}, fresh: () => [], looked() {}, openBoard() {}, showRecipe() {}, showDish() {}, showCard() {}, wants: null };
 
+/** How long to wait for the answer to a craft, in milliseconds. */
+const ANSWER_MS = 4000;
 /** For so long a tap shows where to find what a recipe still needs, in milliseconds. */
 const HINTED = 5000;
 const hintFor = (item: ItemId) => { const hint = hintOf(item); return hint && `<small class="hint"><em>${ITEMS[item].name}</em>${hint}</small>`; };
@@ -525,12 +530,18 @@ export const bag: StartScreen = app => {
     // Only as it opens, and not each time that something in it is drawn again.
     if (value && !matchMedia('(prefers-reduced-motion: reduce)').matches) hotbar.querySelector('.unfolded')?.animate([{ clipPath: 'inset(100% 0 0 0)', translate: '0 1.2rem' }, { clipPath: 'inset(-1rem)', translate: '0 0' }], { duration: 170, easing: 'cubic-bezier(.2,.8,.3,1)' });
   }
-  const canMake = (id: RecipeId) => hasTool(game.bag, id) && holds(game.bag, RECIPES[id].needs);
+  /** The workbench that the Crafting page was opened at, how many to craft, until when to wait for the answer, and what was just made and goes on the ground. */
+  let benchAt: number | null = null, times = 1, crafting = 0, toPlace: ItemId | null = null;
+  /** The chests that this workbench can use, and all there is to craft from. */
+  const chestsHere = () => { const at = benchAt === null ? undefined : game.land.things.get(benchAt); return at ? chestsBy(game.land, at) : []; };
+  const stock = (): Readonly<Items> => (benchAt === null ? game.bag : stockOf(game.bag, chestsHere()));
+  const canMake = (id: RecipeId) => { const all = byHand(game.gear, id) ? game.bag : stock(); return hasTool(game.bag, id) && holds(all, RECIPES[id].needs); };
   /** With `where`, what is still missing says where to get it. With `hints`, that comes up at the side when you point at it or tap it. */
-  const needs = (id: RecipeId, where = false, hints = false) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
-    const enough = count(item) >= wanted, own = where ? recipeOf(item, game.recipes) : null;
-    if (own) return madeRow(own, wanted, game.bag, TICK, false);
-    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${where && !enough ? `<small>${shortOf(item)}</small>` : ''}</span><b>${count(item)}/${wanted}</b><i>${enough ? TICK : ''}</i>${hints ? hintFor(item) : ''}</li>`;
+  const needs = (id: RecipeId, where = false, hints = false, many = 1) => listItems(RECIPES[id].needs).map(([item, wanted]) => {
+    const here = where && benchAt !== null && !byHand(game.gear, id), all = here ? stock() : game.bag, much = here ? wanted * many : wanted, has = here ? all[item] ?? 0 : count(item), mine = game.bag[item] ?? 0;
+    const enough = has >= much, own = where ? recipeOf(item, game.recipes) : null, chested = here && mine < much ? Math.min(much, has) - mine : 0;
+    if (own) return madeRow(own, much, all, TICK, here && !enough, chested);
+    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${chested > 0 ? `<small class="chested">${chested} from chest</small>` : where && !enough ? `<small>${shortOf(item)}</small>` : ''}</span><b>${has}/${much}</b><i>${enough ? TICK : ''}</i>${hints ? hintFor(item) : ''}</li>`;
   }).join('') + toolRow(id, game.bag, TICK);
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 
@@ -676,13 +687,26 @@ export const bag: StartScreen = app => {
   /** What the recipe that someone clicked makes: its picture, what it is good for, its numbers next to what you wear, and what it needs. A click on a recipe only opens this, and never crafts or chooses anything. */
   function details(id: RecipeId) {
     const { makes } = RECIPES[id], byHands = byHand(game.gear, id), ready = canMake(id), on = chosen.includes(id), kind = game.gear ? kindLine(makes) : '';
+    const here = benchAt !== null && !byHands, all = here ? stock() : game.bag, most = here && ready ? enoughFor(all, id) : 0;
+    if (here) times = Math.max(1, Math.min(times, most));
     const missing = listItems(RECIPES[id].needs).filter(([item, wanted]) => count(item) < wanted).map(([item, wanted]) => `${wanted - count(item)} × ${ITEMS[item].name}`);
     if (!hasTool(game.bag, id)) missing.push('an axe');
-    const craft = byHands ? `<button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button>` : `<p class="where">${ready ? 'You have everything. ' : ''}Craft it at a workbench.</p>`;
+    const craft = byHands ? `<button type="button" data-at="make" data-make="${id}" ${ready ? '' : 'disabled'}>${ready ? 'Craft' : `Still missing: ${missing.join(', ')}`}</button>` : here ? benchDeeds(id, most) : `<p class="where">${ready ? 'You have everything. ' : ''}Craft it at a workbench.</p>`;
     return `<article class="makes" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all recipes">${CROSS}</button>${wayBack(trail.at(-1))}
       <header>${picture(makes)}<div><h3>${ITEMS[makes].name}</h3><p>${kind ? `${kind}<br>` : ''}You have ${count(makes)}</p></div></header>
-      <div class="tells">${game.gear ? `<div class="tip-text">${withWords(tipBody(makes, false))}</div>` : ''}${onTop() ? '</div>' : ''}<div class="takes"><h4>What you need</h4><ul>${needs(id, game.gear)}</ul></div>${onTop() ? '' : '</div>'}${craft}
-      ${byHands && ready && !on ? '' : `<div class="deeds">${byHands ? '' : walkButton(id, ready && !on)}${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</div>`}</article>`;
+      <div class="tells">${game.gear ? `<div class="tip-text">${withWords(tipBody(makes, false))}</div>` : ''}${onTop() ? '</div>' : ''}<div class="takes"><h4>What you need</h4><ul>${needs(id, game.gear, false, here ? times : 1)}</ul></div>${onTop() ? '' : '</div>'}${craft}
+      ${(byHands || here) && ready && !on ? '' : `<div class="deeds">${byHands || here ? '' : walkButton(id, ready && !on)}${ready && !on ? '' : `<button type="button" class="gather" data-at="gather" data-choose="${id}">${on ? 'Stop gathering for it' : 'Gather for this'}</button>`}</div>`}</article>`;
+  }
+  /** At a workbench: how many, and the button that crafts them. */
+  function benchDeeds(id: RecipeId, most: number) {
+    const { makes } = RECIPES[id], n = times * givesFor(id), now = toPlace === makes ? itemInfo(makes).use ?? null : null;
+    const amount = most > 1 ? `<div class="how-many"><button type="button" data-at="less" data-times="${times - 1}" aria-label="One less" ${times <= 1 ? 'disabled' : ''}>−</button><b>${times}</b><button type="button" data-at="more" data-times="${times + 1}" aria-label="One more" ${times >= most ? 'disabled' : ''}>+</button><button type="button" class="most" data-at="most" data-times="${most}" ${times >= most ? 'disabled' : ''}>All ${most}</button></div>` : '';
+    return `<div class="at-bench">${amount}<button type="button" class="craft" data-at="craft" data-craftnow="${id}" ${most ? '' : 'disabled'}>${picture('workbench')}<span>${most ? `Craft${n > 1 ? ` ${n}` : ''}` : 'Something is missing'}</span></button>${now ? `<button type="button" class="use-now" data-at="use-now" data-usenow="${makes}">${now} it now</button>` : ''}</div>`;
+  }
+  function craftHere(id: RecipeId, many: number) {
+    if (benchAt === null || performance.now() < crafting) return;
+    crafting = performance.now() + ANSWER_MS; toPlace = null;
+    app.ask('crafting', { make: id, count: many });
   }
   /** Walks to the nearest workbench, which opens with this recipe. Without one it is gray and says so. It isn't `disabled`, because a finger can only ask by pressing it. */
   const bench = new ToBench(), NO_BENCH = 'No workbench nearby';
@@ -868,6 +892,7 @@ export const bag: StartScreen = app => {
   /** straight: right to the page it is on, also when there is something new on another one. */
   function show(value: boolean, straight = false) {
     if (open === value) return;
+    if (!value) { benchAt = null; times = 1; toPlace = null; crafting = 0; }
     const isNew = fresh();
     if (!value && looked && isNew.length) markOld(isNew);
     looked = false; arriving = value && !straight && isNew.length > 0 && !chest();
@@ -1097,6 +1122,28 @@ export const bag: StartScreen = app => {
     show(true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = id; dish = null; draw();
     main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'center' });
   };
+  handOver.atBench = id => {
+    if (!small() || !game.gear) return false;
+    if (open && benchAt === id) { show(false); return true; }
+    if (open) show(false);
+    const { wants } = handOver, now = wants && performance.now() < wants.until && game.recipes.has(wants.recipe) ? wants.recipe : null;
+    handOver.wants = null; benchAt = id; page = 'recipes';
+    show(true, true); bagShut = false; page = 'recipes'; seek = ''; trail = []; shown = now; dish = null; times = 1; looked = true; draw();
+    if (now) main.querySelector(`[data-recipe="${now}"]`)?.scrollIntoView({ block: 'center' });
+    return true;
+  };
+  handOver.crafted = (done, many) => {
+    if (benchAt === null) return false;
+    crafting = 0;
+    if (!done) { draw(); return true; }
+    soundFiles.play('craft');
+    const { makes } = RECIPES[done], other = shown !== null && done !== shown;
+    const from = main.querySelector(other ? `.makes [data-jump="${done}"] > :is(img, .no-picture)` : '.makes header > :is(img, .no-picture)')?.getBoundingClientRect();
+    if (!other) { times = 1; toPlace = itemInfo(makes).use && !isPatch(makes) ? makes : null; }
+    draw();
+    if (from && many) handOver.made(makes, from);
+    return true;
+  };
   handOver.showDish = id => {
     leaveBench();
     if (chest()) show(false);
@@ -1137,7 +1184,7 @@ export const bag: StartScreen = app => {
   });
   for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, e => { if (pulled?.id === e.pointerId) pulled = null; if (swallow) setTimeout(() => { swallow = false; }); });
   onRoom(() => { const { on } = chestWindow; if (on !== null) { show(false); chestWindow.toggle(on); } else if (open) { show(false); show(true); } else draw(); });
-  function pick(id: RecipeId) { shown = id; draw(); main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'nearest' }); }
+  function pick(id: RecipeId) { shown = id; times = 1; toPlace = null; draw(); main.querySelector(`[data-recipe="${id}"]`)?.scrollIntoView({ block: 'nearest' }); }
   function pressed(e: Event) {
     if (swallow) { swallow = false; return; }
     if (page === 'items' && carry.pressed(e as MouseEvent)) return;
@@ -1183,6 +1230,10 @@ export const bag: StartScreen = app => {
     else if (data.group) { group = isTab(data.group) && data.group !== group ? data.group : null; stays = false; draw(); main.querySelector('.pockets')?.scrollTo(0, 0); return; }
     else if (isRecipeId(data.make)) { app.ask('crafting', { make: data.make, count: 1 }); return; }
     else if (isRecipeId(data.choose)) { choose(data.choose); return; }
+    else if (isRecipeId(data.quick)) { if ((e as MouseEvent).detail < 2) craftHere(data.quick, Number(data.times)); return; }
+    else if (isRecipeId(data.craftnow)) { if ((e as MouseEvent).detail < 2 || times < 2) { shown = data.craftnow; craftHere(data.craftnow, times); } return; }
+    else if (isItemId(data.usenow)) { const item = data.usenow; show(false); handOver.takeUp(item); return; }
+    else if (data.times !== undefined) { times = Number(data.times); shown ??= glimpse(); draw(); return; }
     else if (isRecipeId(data.walk)) { walkToBench(data.walk); return; }
     else if (data.back !== undefined && dish) { const id = dish; dish = null; draw(); main.querySelector<HTMLElement>(`[data-dish="${id}"]`)?.focus({ preventScroll: true }); return; }
     else if (page === 'cooking' && sortClick(e.target as Element)) { dish = null; draw(); return; }
@@ -1321,7 +1372,7 @@ export const bag: StartScreen = app => {
     // By the letter, because Z and Y change places on some keyboards.
     if (open && showsBoard && (e.ctrlKey || e.metaKey) && !e.altKey && boardPage()?.control(`Key${e.key?.toUpperCase()}`, e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (open && showsBoard && !(e.ctrlKey || e.metaKey || e.altKey) && boardPage()?.key(e.code, e.repeat)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (chest() && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
+    if (((benchAt !== null && page === 'recipes') || chest()) && e.code === 'KeyE' && !e.repeat && !parting) { e.preventDefault(); e.stopImmediatePropagation(); show(false); return; }
     if (open && (e.code === 'KeyE' || e.code === 'KeyB') && onTop() && page === 'items' && !bagShut && !parting && !carry.held && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) { const item = tellsOf(), deed = item && deedFor(item); if (deed?.key && e.code === `Key${deed.key}`) { e.preventDefault(); note = ''; deed.run(); lets(item!); draw(); } }
     if (!open && unfolded && e.code === 'KeyQ' && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey) && hotbar.querySelector('.unfolded [data-item]:hover, .strap [data-tip]:hover')) { e.stopImmediatePropagation(); dropPointed(e.shiftKey); if (note) app.say(note); return; }
     if (open && e.code === 'KeyQ' && page === 'items' && !bagShut && !parting && !carry.moving && !(e.repeat || e.ctrlKey || e.metaKey || e.altKey)) dropPointed(e.shiftKey);
@@ -1399,6 +1450,7 @@ export const bag: StartScreen = app => {
       const looks = looksNow();
       if (looks !== lookedLike) { lookedLike = looks; draw(); }
       swaps.frame();
+      if (benchAt !== null) { const table = game.land.things.get(benchAt); if (!table || farToUse(table, game.position) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, table)) show(false); }
       // A fight needs the room. Whoever unfolds it in one gets to see it.
       if (unfolded) { const now = fights(); if (!now) bold = false; if (!carry.moving && (busy() || fightOf(game).isDown || (now && !bold))) unfold(false); }
       if (!forStove()) { if (stove.way !== undefined) stove.forget(); } else if (stove.frame(game.land, game.position, now)) { if (note === `${NO_STOVE}.`) note = ''; draw(); }

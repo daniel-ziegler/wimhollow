@@ -106,6 +106,18 @@ describe('storage chests', () => {
   });
 });
 
+describe('crafting from chests by the workbench', () => {
+  it('takes from the inventory first and the rest from chests it can reach, exactly what it costs, or nothing', () => {
+    const { adventure, ada, chest } = room(), make = (count: number) => adventure.receive(ada, { t: 'ask', feature: 'crafting', ask: { make: 'thorn_sword', count } });
+    adventure.add('workbench', 14, 15); const far = adventure.add('storage_chest', 25, 25); adventure.learn('thorn_sword');
+    adventure.give(ada, { glow_gem: 2, branch: 2 });
+    adventure.change(chest, { glow_gem: 4, thistle_tuft: 5 }); adventure.change(far, { branch: 50 });
+    make(1);
+    expect(adventure.bag(ada)).toEqual({ thorn_sword: 1 }); expect(contents(chest)).toEqual({ glow_gem: 3, thistle_tuft: 4 }); expect(contents(far)).toEqual({ branch: 50 });
+    make(1); expect(adventure.bag(ada)).toEqual({ thorn_sword: 1 }); expect(contents(chest)).toEqual({ glow_gem: 3, thistle_tuft: 4 });
+  });
+});
+
 describe('dropping things out of the bar', () => {
   function two() {
     const r = room(), ben = r.world.join('Ben', 0, { x: 18, z: 15, facing: 0 });

@@ -5,8 +5,9 @@
 import { endOuting } from './found';
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
-import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, versionsOf, type ItemId, type Items } from '../items';
+import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, versionsOf, type ItemId, type Items } from '../items';
 import { isPatch } from '../patchwork';
+import type { Land } from '../land';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { carried, hasPlaced, hasTaken, justFound, partWith, roomOf, slotsOf, staysInBag } from './bag';
@@ -48,6 +49,22 @@ export function takeOut(adventure: Adventure, chest: Thing, item: ItemId, most =
   const had = contents(chest)[item] ?? 0, count = Math.min(had, most);
   if (count > 0) adventure.change(chest, { [item]: had - count });
   return count;
+}
+/** How far from a workbench a chest may stand for people to craft from it, in tiles. */
+export const NEARBY = 7;
+/** The chests that a workbench can use, the nearest first: those nearby with no wall or shut door between. Both sides ask it. */
+export const chestsBy = (land: Land, { x, z }: { x: number; z: number }): Thing[] => { const far = (t: Thing) => Math.hypot(t.x - x, t.z - z); return [...land.ofKind('storage_chest')].filter(t => far(t) <= NEARBY && land.reaches({ x, z }, t)).sort((a, b) => far(a) - far(b) || a.id - b.id); };
+/** All that lies in these together. */
+export function allIn(chests: readonly Thing[]): Items {
+  const all: Items = {};
+  for (const chest of chests) for (const [item, count] of listItems(contents(chest))) all[item] = (all[item] ?? 0) + count;
+  return all;
+}
+/** What someone can craft from at a workbench: what they have, and what lies in those chests. Tools only count while people have them. */
+export function stockOf(bag: Readonly<Items>, chests: readonly Thing[]): Items {
+  const all = { ...bag };
+  for (const [item, count] of listItems(allIn(chests))) if (!toolSlotOf(item)) all[item] = (all[item] ?? 0) + count;
+  return all;
 }
 /** Leaves items on the ground for whoever walks there. */
 export const drop = (adventure: Adventure, x: number, z: number, item: ItemId, count: number) => adventure.add('loot', x, z, { item, count });
