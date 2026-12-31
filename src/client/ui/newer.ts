@@ -4,7 +4,7 @@ import { TESTS_PATH, type OpenTest } from '../../rules/notes';
 import { VERSION, fetchPage, reloadBehindPicture } from '../still';
 import { labOf } from '../../rules/lab';
 import { onAnswered, onOpened, openEntry, without } from './answered';
-import { IN_COMBAT, REST } from '../address';
+import { IN_COMBAT, ON_WINDOW, REST } from '../address';
 import { hasSetup, setupNow } from './setup';
 import { hideSection, section, sidesOn as sides } from './sides';
 import { ALSO, attempt, chosen, heard, isArrival, keepSaid, LIST, LOADS, newThere, OTHER, PAGE, pageOf, saidElsewhere, saidOf, showsHere, stateOf, unsay, waiting, type State, type ToTry } from './to-try';
@@ -26,7 +26,7 @@ const WHERE = { prototype: 'Already in the prototype', lab: 'Only in the lab so 
 /** Here the list lies over the game, so it closes once something is chosen. */
 const SMALL = matchMedia('(max-width: 740px), (max-height: 500px)');
 interface Offered { id: string; name: string; round?: number }
-interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; rest?: Offered[]; screens?: Offered[]; merged?: (typeof __MERGED__)[number][] }
+interface Version { build: string; made: number; pull: { title: string } | null; fresh?: Offered[]; craft?: Offered[]; rest?: Offered[]; screens?: Offered[]; tonight?: Offered[]; merged?: (typeof __MERGED__)[number][] }
 /** The first two by name, and how many more. */
 const some = (names: readonly string[]) => names.length > 2 ? `${names.slice(0, 2).map(n => `“${n}”`).join(', ')} and ${names.length - 2} more` : names.map(n => `“${n}”`).join(' and ');
 interface Around {
@@ -34,7 +34,7 @@ interface Around {
   /** What somebody commented on and what this version may answer. */ answers(made: number): { title: string; entry: string }[]; /** An entry was answered, so a comment about it is too. */ settled(entry: string): void;
   /** Opens the box to write what is missing. */ work(test: OpenTest): void; /** Whether it arrived. */ answer(test: OpenTest, words: string): Promise<boolean>;
 }
-const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press); };
+const doing = (f: ToTry) => { const press = hands.touch ? 'Press the round button with your weapon' : 'Right click'; return f.line.replace(/(?<=[a-z,] )PRESS/g, press[0]!.toLowerCase() + press.slice(1)).replaceAll('PRESS', press).replace(/old left click/g, hands.touch ? 'old Swing' : 'old left click'); };
 const asTest = (f: ToTry): OpenTest => ({ id: f.id, title: f.name, line: '', checked: f.tests === 'done', who: '', changed: f.round });
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, name = '', text = '') => { const e = document.createElement(tag); e.className = name; e.textContent = text; return e; };
 /** What to do, at the top of the left side of the page for combat. */
@@ -46,7 +46,7 @@ export class Newer {
   private readonly button = make('button', 'latest', 'Load the latest');
   private readonly list = make('div', 'list');
   /** What the one in the bar is about, under it. It stays open from one entry to the next. */
-  private readonly about = make('div', 'about'); private told = keptHere.read<boolean>(ABOUT) ?? (REST !== null && !SMALL.matches); private tells = '';
+  private readonly about = make('div', 'about'); private told = this.unfolds(); private tells = '';
   private readonly back = make('button', '', 'Show tools');
   /** What "Load the latest" brings. */
   private brings: string[] = [];
@@ -79,7 +79,7 @@ export class Newer {
     // What stands below moves down as far as this grows (newer.css).
     const grows = new ResizeObserver(() => document.body.style.setProperty('--newer', `${bar.offsetHeight + (this.about.isConnected ? this.about.offsetHeight + 6 : 0)}px`)); grows.observe(bar); grows.observe(this.about);
     for (const type of ['pointerdown', 'wheel'] as const) box.addEventListener(type, e => e.stopPropagation());
-    if (REST !== null) document.body.classList.add('trying-rest', ...(PAGE === 'screens' ? ['trying-screens'] : []));
+    if (REST !== null) document.body.classList.add('trying-rest', ...(ON_WINDOW ? ['trying-screens'] : []));
     if (sidesOn()) {
       onAnswered(() => this.show());
       this.page = openEntry()?.id ?? new URLSearchParams(location.search).get('about') ?? '';
@@ -91,8 +91,8 @@ export class Newer {
       onOpened(() => { const entry = openEntry(), f = entry && LIST.find(l => l.id === entry.id); if (f && f.id !== this.page) { this.page = f.id; this.take(f); if (REST !== null) this.address(f.id); } this.show(); });
       this.show();
       // In a camp the first blow folds the text, which would lie over the fight. The next camp shows its own.
-      // On the list for windows the text lies over the open window until somebody uses that.
-      if (PAGE === 'screens') window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof Element && (this.about.contains(e.target) || !e.target.closest('#newer'))) { this.told = false; this.show(); } }, true);
+      // On the shorter lists the text lies over the open window, or over the fight, until somebody uses that.
+      if (PAGE === 'screens' || PAGE === 'tonight') window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof Element && (this.about.contains(e.target) || !e.target.closest('#newer'))) { this.told = false; this.show(); } }, true);
       if (IN_COMBAT) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof HTMLCanvasElement) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && REST !== null && this.told && this.now?.folds && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
@@ -100,7 +100,7 @@ export class Newer {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.asked = this.askedTests = -TESTS_MS; });
     window.setInterval(() => this.tick(), TICK_MS);
     // While this page was made ready, somebody still used the one before it.
-    whenOpened(() => { this.before = keptHere.read<string[]>(BEFORE) ?? []; this.told = keptHere.read<boolean>(ABOUT) ?? false; if (this.trying && this.now) this.take(this.now); this.show(); });
+    whenOpened(() => { this.before = keptHere.read<string[]>(BEFORE) ?? []; this.told = this.unfolds(); if (this.trying && this.now) this.take(this.now); this.show(); });
   }
   /** For playing without any of it. */
   private hide(all: boolean) { this.back.blur(); document.body.classList.toggle('only-play', all); }
@@ -166,6 +166,8 @@ export class Newer {
     if (REST === null && this.asksAgain !== f.id) { this.asksAgain = f.id; setTimeout(() => { if (this.now === f && this.beside(f)) this.show(); }, 2000); }
     return p;
   }
+  /** Whether the whole text is open from the start. Not over a fight on the list for one morning, where its one line is enough. */
+  private unfolds() { return keptHere.read<boolean>(ABOUT) ?? (REST !== null && !SMALL.matches && (PAGE !== 'tonight' || ON_WINDOW)); }
   private asksAgain = '';
   private tell(f: ToTry) {
     const { about } = this, said = saidOf(f), comment = heard.get(f.id), part = (title: string, ...all: string[]) => { const p = make('section'); p.append(make('h3', '', title), ...all.map(t => make('div', '', t))); return p; };
