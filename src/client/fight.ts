@@ -6,19 +6,21 @@ import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, S
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
+import { REVIVE } from '../rules/features/revive';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { isThrown, THROWS } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
 import { SLAM } from '../rules/features/right-clicks';
+import { partOf } from '../rules/features/simmer';
 import { LEAP } from '../rules/features/right-clicks-more';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
 import { isRank } from '../rules/features/kinds/ranks';
+import type { Energy } from '../rules/spirit';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
-import type { Energy } from '../rules/spirit';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
@@ -128,6 +130,8 @@ export type Happening =
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
   | { t: 'dash'; who: number }
+  /** Someone begins a run in place of a dash, with a Simmering Pot on their boots. */
+  | { t: 'run'; who: number }
   /** The Wooden Greatsword digs up whoever stands there, and they come down again, see view/features/greatsword.ts. many: how many it lifts, or fall together. */
   | { t: 'scooped' | 'crashed'; by: number; x: number; z: number; dir: number; many: number }
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
@@ -160,6 +164,8 @@ export type Happening =
   | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number; by?: number }
+  /** Somebody who was knocked out comes down on the ground. */
+  | { t: 'flop'; who: number; x: number; z: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
@@ -186,9 +192,13 @@ export class Fight {
   /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
   readonly fell = new Map<number, number>();
   readonly woke = new Map<number, number>();
+  /** Who walks already, although Wim's light is still on them. */
+  readonly walked = new Set<number>();
+  /** When they got up on the spot, without Wim. */
+  readonly stood = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
-  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number }>();
+  private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number; /** See rules/features/simmer.ts. */ simmers: number }>();
   /** What everyone has in their off-hand. guard's drawing keeps it up to date. */
   offhand: ReadonlyMap<number, ItemId> = new Map();
   /** The shields that are in the air, by who threw them. */
@@ -319,7 +329,7 @@ export class Fight {
   hasten(times: number | null) {
     const { you } = this.game, built = this.built.get(you), was = this.slower;
     if (times === null) { if (built && was !== null) this.built.set(you, { ...built, quick: was }); this.slower = null; return; }
-    const own = built ?? { quick: 1, big: 1, finales: 0, opens: false, giant: 0 };
+    const own = built ?? { quick: 1, big: 1, finales: 0, opens: false, giant: 0, simmers: 0 };
     this.slower ??= own.quick; this.built.set(you, { ...own, quick: own.quick * times });
   }
   /** Whether a press still waits until you are free. */
@@ -345,7 +355,7 @@ export class Fight {
     if (typeof news !== 'object' || news === null) return;
     const m = news as Record<string, unknown>, { you } = this.game;
     if (Array.isArray(m.imps)) this.snapshot(num(m.at), m.imps as number[][], now);
-    else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant) }); }
+    else if ('armed' in m) { if (num(m.armed) === you) this.slower = null; this.armed.set(num(m.armed), weaponIn(m)); this.built.set(num(m.armed), { quick: num(m.quick) || 1, big: num(m.big) || 1, finales: num(m.finales), opens: m.opens === true, giant: num(m.giant), simmers: num(m.simmers) }); }
     else if ('swing' in m) {
       if (m.swing === you) return;
       const who = num(m.swing), weapon = weaponIn(m), dir = num(m.dir), move = num(m.move);
@@ -390,10 +400,14 @@ export class Fight {
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
-      this.down.delete(who); this.woke.set(who, now);
+      this.down.delete(who); this.walked.delete(who); this.woke.set(who, now);
       if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
-    } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
+    } else if ('stood' in m) {
+      const who = num(m.stood), fell = this.fell.get(who), woke = this.woke.get(who) ?? -Infinity;
+      if (fell !== undefined && (woke < fell || now - woke < REVIVE.land * 1000)) this.stood.set(who, now);
+      this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
+    else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('fights' in m) this.inCombat = m.fights === true;
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
@@ -637,8 +651,8 @@ export class Fight {
   private guess(imp: SeenImp) {
     const swing = this.swings.get(this.game.you);
     if (!swing || this.harm_.some(h => h.who === imp.id && h.by === this.game.you && !h.extra) || this.answers.some(m => m.hit === imp.id && m.by === this.game.you)) return;
-    const was = [...this.took.get(this.blowName(swing)) ?? []].sort((a, b) => a - b), special = swing.move >= WEAPONS[swing.weapon].moves.length;
-    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? this.moveOf(swing).damage, x: imp.x, z: imp.z, extra: false, last: !special && swing.move === WEAPONS[swing.weapon].moves.length - 1, from: special ? 'ability' : 'swing', guess: true });
+    const was = [...this.took.get(this.blowName(swing)) ?? []].sort((a, b) => a - b), special = swing.move >= WEAPONS[swing.weapon].moves.length, simmers = this.built.get(this.game.you)?.simmers;
+    this.harm_.push({ who: imp.id, by: this.game.you, much: was[was.length >> 1] ?? this.moveOf(swing).damage * (simmers ? partOf(simmers) : 1), x: imp.x, z: imp.z, extra: false, last: !special && swing.move === WEAPONS[swing.weapon].moves.length - 1, from: special ? 'ability' : 'swing', guess: true });
   }
 
   /** Somebody took health from an enemy. far: with something thrown, which is only part of the combo of a bow or a staff. */
@@ -739,6 +753,9 @@ export class Fight {
     if (who === this.game.you) { if (this.pairs) this.wish = null; this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
     this.news_.push({ t: 'dash', who });
   }
+
+  /** Someone begins a run. It is only walking, faster, so a swing goes on. */
+  ran(who: number) { this.news_.push({ t: 'run', who }); }
 
   /** The moment on the server's clock that is on the screen now. */
   get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }

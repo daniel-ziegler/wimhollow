@@ -16,13 +16,14 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
+import { pieceNow } from '../stats';
 import { effectLines } from '../effect';
 import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
-import { RELEASES, SPIRIT } from '../../../rules/spirit';
+import { RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
 
@@ -144,7 +145,7 @@ export const abilities: StartScreen = app => {
     const cut = fight.interrupt(now);
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
     app.foretell('release', { by: game.you, kind, ms: kind === 'yellow' ? RELEASES.yellow.lasts : null, ...(kind === 'blue' && drums && { drums }) });
-    if (kind === 'yellow') fight.hasten(1 + RELEASES.yellow.quicker);
+    if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
   };
   const pressShift = () => {
     const now = performance.now(), { surge, drums } = releaseOf(game), ms = energy() === 'blue' && surge && !drums ? 0 : shiftIn(now);

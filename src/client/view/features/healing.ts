@@ -17,7 +17,7 @@ import { forgetLight, GUARD_TONES, lightUp } from '../body-light';
 import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
 import { clamp, smooth, whole } from '../../../rules/numbers';
-import { fewer, isQuiet, others } from '../../others';
+import { actor, fewer, isQuiet, others, shareOf } from '../../others';
 
 /** In milliseconds: how long a number stays, and how long a new heal still adds to the last one. */
 const COUNTS = 1100, ADDS = 250;
@@ -77,6 +77,8 @@ function live(game: Game): Scene {
     const quick = b.ms / WEAPONS.bloom_staff.moves[0].time, end = STAFF.pulses.length - 1, { at } = STAFF.pulses[end]!, nth = STAFF.pulses.findIndex(p => { const k = (now - b.at - p.at * quick + WAVE) / WAVE; return k >= 0 && k <= 1; }), since = now - b.at - at * quick, gathers = clamp((since + WAVE + PULSE.before) / PULSE.before);
     return { wave: nth < 0 ? null : (now - b.at - STAFF.pulses[nth]!.at * quick + WAVE) / WAVE, swell: nth === end ? PULSE.last : PULSE.each, lands: since >= 0 && !b.ended ? PULSE.lands * (1 - clamp(since / PULSE.after)) ** 2 : 0, tip: 1 + PULSE.gathers * (since < -WAVE ? smooth(gathers) : 1 - clamp((since + WAVE) / 140)) };
   };
+  /** Whose doing a beam is, for how strong it shows: nobody's when it is on you, because help for you is never fainter. */
+  const ownerIn = (who: number, b: Beam) => (b.to === game.you ? null : who);
   /** The fireflies of a beam. They stay for as long as it goes on at the same one, also when the next swing keeps it up. */
   const shine = (who: number, since: number) => {
     const mine = () => { const b = beams.get(who); return b?.since === since && heals(who, b) ? b : null; };
@@ -104,11 +106,11 @@ function live(game: Game): Scene {
       const element = elements.edges.get(who) ?? null, from = { x: at.x + tip.x, y: tip.y, z: at.z + tip.z }, to = b?.last ? { ...b.last, y: b.to === null && b.foe !== null && b.foe <= 0 ? 0.9 : 0.6 } : null;
       const tries = fizzles.get(who);
       if (tries && now >= tries.at) { fizzles.delete(who); if (now - tries.at < READY) { if (who === game.you && tries.part === 1) { const had = counts.findIndex(c => c.who === who && c.size !== undefined); if (had >= 0) group.remove(counts.splice(had, 1)[0]!.sprite); word(who, NOBODY.text, now, NOBODY.color, hands.touch ? NOBODY.small : NOBODY.size); } light.fizzle(who, from, now, tries.part); fight.note({ t: 'fizzle', who, part: tries.part }); } }
-      light.glow(who, element, from, idle.has(who) ? much * light.sputter(who, now) : b && !b.ended ? much * pulseOf(b, now).tip : much, now, passed);
+      light.glow(who, element, from, shareOf(who) * (idle.has(who) ? much * light.sputter(who, now) : b && !b.ended ? much * pulseOf(b, now).tip : much), now, passed);
       if (!b || !to || heals(who, b) || now < b.since) continue;
       const stays = 1 - clamp((now - (b.ended || b.at + b.ms + WAITS)) / LETS_GO), shown = clamp((now - b.since) / REACHES);
       // It lets go of the staff first, and what is left of it still arrives.
-      light.beam(who, element, from, to, { ...pulseOf(b, now), steady: BLOOM_BEAM.steady, tail: 1 - stays, head: shown, open: clamp((shown - 0.8) / 0.2), left: stays }, now, FACING);
+      actor(ownerIn(who, b)); light.beam(who, element, from, to, { ...pulseOf(b, now), steady: BLOOM_BEAM.steady, tail: 1 - stays, head: shown, open: clamp((shown - 0.8) / 0.2), left: stays }, now, FACING); actor(null);
     }
     light.end(now);
   };
@@ -237,7 +239,7 @@ function live(game: Game): Scene {
         if (at) b.last = { x: at.x, z: at.z };
         if (!game.people.has(who) || !b.last || now - (b.ended || b.at + b.ms + WAITS) >= LETS_GO) beams.delete(who);
         else if (!heals(who, b)) b.drawn = false;
-        else if (!b.drawn) { b.drawn = true; shine(who, b.since); }
+        else if (!b.drawn) { b.drawn = true; actor(ownerIn(who, b)); shine(who, b.since); actor(null); }
       }
       yours();
       for (const [who, g] of guarded) {

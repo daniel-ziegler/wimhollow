@@ -241,11 +241,11 @@ void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), 
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 } };
   return paint;
 };
-/** Light on somebody's own body, for what makes them stronger (body-light.ts). It stays inside their shape, and only the coating of protection goes around it (inkCoat). Two kinds can be there at once:
- * `uPower` is energy out of the pendant: it runs out from there over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. `uGuard` is protection: a faint tint, after a line has gone down over them (`uCovers`), and around them the coating of `inkCoat`. Flat steps, as everywhere. */
+/** Light on somebody's own body, for what makes them stronger (body-light.ts). It stays inside their shape, and only the light of protection goes around it (aura.ts). Two kinds can be there at once:
+ * `uPower` is energy out of the pendant: it runs out from there over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. `uGuard` is protection: a light tinge, after a line has gone down over them (`uCovers`), and around them the light of aura.ts. Flat steps, as everywhere. */
 export const inkBody = () => {
   const paint = make(/* glsl */`out vec3 vAt, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSeen = mat3(viewMatrix)*(mat3(place)*normal); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0003*gl_Position.w; }`,
-    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3], uGuards[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow, uGuard, uCovers;
+    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3], uGuards[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow, uGuard, uCovers, uTime;
 float cut(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
 float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(cut(i), cut(i + vec3(1,0,0)), f.x), mix(cut(i + vec3(0,1,0)), cut(i + vec3(1,1,0)), f.x), f.y), mix(mix(cut(i + vec3(0,0,1)), cut(i + vec3(1,0,1)), f.x), mix(cut(i + vec3(0,1,1)), cut(i + vec3(1,1,1)), f.x), f.y), f.z); }
 vec4 all = vec4(0.);
@@ -265,29 +265,16 @@ void main() {
     }
   }
   if (uGuard > .01) {
-    // Only a breath of its color lies on them. The coating itself is around them (inkCoat).
+    // A light tinge of its color lies on them, a little stronger toward their edges, and slow light climbs in it. The light around them is in aura.ts.
     float over = up - (1.5 - uCovers);
-    if (over > 0.) { if (!face) lay(uGuards[1], .2*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
+    if (over > 0.) { float soft = smoothstep(.15, 1., edge), rises = smoothstep(.45, .8, cuts(vec3(q.x*3.5, q.y*2.2 - uTime*1.3, q.z*3.5))); lay(uGuards[1], (face ? .1 : .2 + .42*soft + .2*rises)*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
   }
   if (all.a < .01) discard;
   o = vec4(screen(all.rgb), all.a); }`, { transparent: true, depthWrite: false });
   const flat = () => [new THREE.Color(), new THREE.Color(), new THREE.Color()];
-  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers'].map(name => [name, { value: 0 }])) };
+  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, uGuards: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow', 'uGuard', 'uCovers', 'uTime'].map(name => [name, { value: 0 }])) };
   return paint;
 };
-/** The coating around somebody who is protected: smooth, as wide on every side whichever way they turn, and outside their ink line, so that nothing dark lies around it. In points of the screen: how wide its clear part is, and how far it fades out from there. */
-const COAT = { clear: 1.9, reach: 5.2, rings: 7 }, COATED = 64;
-/** Its rings, from the inside out. Each point of the picture is painted by the first that reaches it, as in outline.ts. of: the `inkBody` of the same person, which they follow. */
-export const inkCoat = (of: THREE.ShaderMaterial) => Array.from({ length: COAT.rings + 1 }, (_, i) => {
-  const step = (COAT.reach - COAT.clear) / COAT.rings, out = COAT.clear + step * i, much = i ? 0.62 * (1 - (i - 0.5) / COAT.rings) ** 1.7 : 0.95;
-  const paint = make(/* glsl */`in vec3 aOut; uniform float uWide; out float vUp;
-void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.), v = viewMatrix*w; vec2 n = (mat3(viewMatrix)*(mat3(place)*aOut)).xy; vUp = w.y; v.xy += n/max(length(n), 1e-4)*uLine*uWide*step(.1, dot(aOut, aOut)); gl_Position = projectionMatrix*v; }`,
-    /* glsl */`in float vUp; uniform vec3 uGuards[3]; uniform float uFoot, uGuard, uCovers, uMuch, uInner; void main() { float over = vUp - uFoot - (1.5 - uCovers); if (over < 0. || uGuard < .01) discard; o = vec4(screen(over < .1 && uCovers < 1.6 ? uGuards[2] : mix(uGuards[1], uGuards[2], uInner*.35)), uMuch*min(1., uGuard*1.15)); }`,
-    { side: THREE.DoubleSide, transparent: true, depthWrite: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: COATED | PERSON, stencilWriteMask: COATED, stencilFunc: THREE.EqualStencilFunc, stencilZPass: THREE.InvertStencilOp });
-  const { uFoot, uGuard, uCovers, uGuards } = of.uniforms;
-  paint.uniforms = { ...INK_VALUES, uFoot: uFoot!, uGuard: uGuard!, uCovers: uCovers!, uGuards: uGuards!, uWide: { value: (INK_LINE + out) / INK_LINE }, uMuch: { value: much }, uInner: { value: i ? 0 : 1 } };
-  return paint;
-});
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
 export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;

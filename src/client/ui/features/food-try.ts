@@ -26,7 +26,7 @@ export function foodTry({ app, parts: { marks, mark, pressed }, waves }: Page): 
       row('Enemies come in waves, a little harder each time', go).part,
       row('', button('Clear all buffs', () => asks({ over: true })), button('Lose half my health', () => asks({ hurt: true })), button('Fill my bar with food', () => asks({ packs: true }))).part,
       row('Click to eat a raw plant', ...raw.filter(id => ITEMS[id]).map(eat)).part,
-      row('Click to eat a dish', ...(['plain', 'tasty', 'delicious'] as const).map(on => pressed(button(VERSION_NAMES[on], () => { version = on; draw(); mark(); }), () => version === on))).part, dishes),
+      row('Click to eat a dish', ...(['plain', 'tasty', 'delicious', 'exquisite'] as const).map(on => pressed(button(VERSION_NAMES[on], () => { version = on; draw(); mark(); }), () => version === on))).part, dishes),
     pack: () => asks({ packs: true }),
     frame() { if (waves.on !== was) { was = waves.on; mark(); } },
   };

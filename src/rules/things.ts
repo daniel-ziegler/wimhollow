@@ -22,7 +22,7 @@ export interface ThingInfo {
    * one tile long: along x, or along z when its `turn` is 1. Its radius is half its thickness.
    * With a `form`, a wall slants or bends through a tile instead, see wall-forms.ts.
    */
-  grid?: 'floor' | 'edge';
+  grid?: 'floor' | 'edge' | 'roof';
   /** What a new one starts with. Older saved things also get any field added here later. */
   state: ThingState;
   /** The word on the Use button, or null when it can't be used right now. Leave it out if it never can. */
@@ -71,8 +71,8 @@ export const THINGS = {
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
-  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. gone and until are only in older saves. */
-  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', gone: false, until: 0, fled: 0 } },
+  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. */
+  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', fled: 0 } },
   /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
   wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
@@ -114,9 +114,12 @@ export const THINGS = {
   recipe_book: { name: 'Recipe book', radius: 0, state: {}, use: () => 'Read' },
   /** No longer in the game: the cooking station has a board. A saved world may still have some, which turn into their wood and stone as it opens, see features/given-back.ts. */
   chopping_table: { name: 'Chopping table', radius: 1, state: {} },
-  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0 } },
-  floor: { name: 'Floor', radius: 0, grid: 'floor', state: {} },
-  door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
+  wall: { name: 'Wall', radius: 0.08, grid: 'edge', state: { turn: 0, form: 0, style: '', pane: false } },
+  floor: { name: 'Floor', radius: 0, grid: 'floor', state: { style: '', up: false } },
+  door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false, style: '' }, use: s => (s.open ? 'Close' : 'Open') },
+  /** From the ground up to a raised floor, in place of a floor. A roof is one tile of a larger one, which takes its shape from all its tiles. style, pane and up are in house.ts. */
+  stairs: { name: 'Stairs', radius: 0, grid: 'floor', state: { turn: 0, style: '' } },
+  roof: { name: 'Roof', radius: 0, grid: 'roof', state: { style: '' } },
   /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there while nights are dangerous, see homes.ts. */
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
   stone_gate: { name: 'Gate', radius: s => (s.open ? 0 : 0.1), grid: 'edge', state: { turn: 0, open: false }, use: s => (s.open ? 'Close' : 'Open') },
@@ -135,7 +138,7 @@ export const THINGS = {
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
-  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
+  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0, worn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
   /** wild: a hoard of shiny things between stones, where animals live. */
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0, wild: false }, use: s => (s.open ? null : 'Open') },

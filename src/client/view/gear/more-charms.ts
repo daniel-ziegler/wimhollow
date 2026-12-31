@@ -101,6 +101,14 @@ export const snowball = () => {
   const egg: Egg = { at: [0, 0.21, 0], size: [0.21, 0.205, 0.2] };
   return one(round(ball(28, 20), [0x9cc8de, 0xe0f1fa, 0xffffff], egg.at, O, egg.size), ...face(egg, 0.075, -0.02, 0.052), ...[0, 1, 2].flatMap(i => onEgg(egg, 0, 0.115, 0.004, [bare(round(new THREE.BoxGeometry(0.012, 0.09, 0.008), [0x4a94b8, 0x6cb4d6, 0x9ad4ea], O, [0, 0, i * Math.PI / 3]))])), charmRing(0.44));
 };
+/** A small iron pot with a face, its lid pushed up by berry-red bubbles. */
+export const simmeringPot = () => {
+  const pot: Egg = { at: [0, 0.17, 0], size: [0.2, 0.16, 0.19] }, iron: Tones = [0x33405e, 0x566892, 0x8fa3cc], berry: Tones = [0xa8264c, 0xe8557a, 0xffa3b5];
+  return one(round(ball(28, 20), iron, pot.at, O, pot.size), round(new THREE.TorusGeometry(0.175, 0.024, 10, 32).rotateX(Math.PI / 2), iron, [0, 0.275, 0]), round(ball(22, 10), berry, [0, 0.285, 0], O, [0.165, 0.03, 0.16]), ...face(pot, 0.07, -0.005, 0.05),
+    ...[-1, 1].flatMap(s => [round(new THREE.TorusGeometry(0.042, 0.016, 8, 20), GOLD, [s * 0.215, 0.215, 0]), round(ball(10, 8), iron, [s * 0.1, 0.015, 0.03], O, [0.032, 0.03, 0.032])]),
+    ...([[-0.1, 0.315, 0.06, 0.05], [0.09, 0.32, 0.07, 0.06], [0, 0.31, 0.1, 0.035]] as const).map(([x, y, z, r]) => round(ball(16, 12), berry, [x, y, z], O, r)),
+    round(ball(22, 12), iron, [0.01, 0.37, -0.02], [0, 0, -0.2], [0.17, 0.05, 0.16]), round(ball(14, 10), GOLD, [0.025, 0.43, -0.02], O, 0.034), charmRing(0.47, 0.03, -0.03, 0.045));
+};
 export const jamJar = () => one(
   round(turned([[0, 0], [0.14, 0.005], [0.165, 0.04], [0.165, 0.24], [0.13, 0.29], [0, 0.29]], 16, 28), [0x8a2444, 0xd0406a, 0xf58aa6]), round(new THREE.CylinderGeometry(0.135, 0.135, 0.03, 26), WING, [0, 0.3, 0]),
   round(turned([[0.19, 0.29], [0.15, 0.32], [0.14, 0.355], [0, 0.375]], 10, 26), GOLD), round(new THREE.TorusGeometry(0.145, 0.012, 7, 28).rotateX(Math.PI / 2), RED, [0, 0.315, 0]), box(0.17, 0.13, 0.02, CREAM, [0, 0.14, 0.16]), ...flat(0, 0.15, 0.172, 0.04, 0.034), charmRing(0.42));

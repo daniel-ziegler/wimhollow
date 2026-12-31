@@ -46,7 +46,7 @@ it('changes nothing in a normal world, whatever somebody has learned', () => {
   expect(gathers()).toEqual(usual);
   for (let i = 0; i < 60; i++) { found(adventure, ada, 'birch', 1); struck(adventure, ada, 'perfect', 'clover'); }
   expect([haulOf(adventure, ada, WOODS.birch.gives, 2), luckOf(adventure, ada), wideOf(adventure, ada), paceOf(adventure, ada), hiddenIn(adventure, ada)]).toEqual([WOODS.birch.gives, 1, 1, 1, null]);
-  expect([...adventure.things.values()].filter(t => t.kind === 'rare_tree' || [t.state.item, t.state.ore].some(i => isItemId(i) && isOnTrial(i)))).toEqual([]);
+  expect([...adventure.things.values()].filter(t => [t.state.item, t.state.ore].some(i => isItemId(i) && isOnTrial(i)))).toEqual([]);
   for (const id of RECIPE_IDS.filter(isRecipeOnTrial)) { adventure.learn(id); adventure.learnFor(ada, id); }
   expect(adventure.recipesOf(ada).filter(isRecipeOnTrial)).toEqual([]);
   expect(priceOf('deeper_backpack', {}, false)).toEqual(WARES.deeper_backpack[0]);
@@ -54,7 +54,7 @@ it('changes nothing in a normal world, whatever somebody has learned', () => {
 
 it('gives half on trial at first, and has everything that belongs to it', () => {
   const { adventure, ada, gathers } = start(true), { rock, plant } = gathers();
-  expect(rock).toBeLessThan(ORES.stone.gives.stone!); expect(plant).toBeLessThan(WILD.fruit);
+  expect(rock).toBeLessThan(ORES.stone.gives.stone!); expect(plant).toBeUndefined();
   setLearned(adventure, ada, 'gathering', FROM.gathering.at(-1)!);
   expect(gathers().rock).toBeGreaterThan(ORES.stone.gives.stone!);
   const many = (of: string) => [...adventure.things.values()].filter(t => t.state.item === of || t.state.ore === of || t.state.wood === of).length;

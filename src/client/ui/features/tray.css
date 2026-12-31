@@ -1,0 +1,82 @@
+/* The building tray: leather with linen in it, in place of the bar while you build. */
+#tray { --ink: #432e22; --edge: #5a3823; position: absolute; z-index: 3; left: 50%; bottom: max(.8rem, env(safe-area-inset-bottom)); translate: -50% 0; width: min(76rem, calc(100vw - 2rem)); box-sizing: border-box; display: grid; grid-template: "tabs find deeds" auto "cards cards deeds" auto / 1fr auto auto; gap: .55rem .8rem; padding: .85rem 1rem; border: 3px solid var(--edge); border-radius: 1.4rem; background: url(../tray/leather.webp) 0 0 / 520px; box-shadow: inset 0 2px 0 #e6b983, 0 .6rem 1.25rem rgb(35 20 10 / .35); color: var(--ink); font: 600 .85rem/1.1 Fredoka, sans-serif; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+#tray::before { content: ""; position: absolute; inset: 4px; border: 1.5px dashed #f3dcae; border-radius: 1.05rem; pointer-events: none; }
+#tray[hidden], #tray [hidden] { display: none; }
+#tray button { position: relative; box-sizing: border-box; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; touch-action: manipulation; }
+#tray :is(button, select):focus-visible { outline: 3px solid #8fd8c4; outline-offset: 2px; }
+#tray kbd { position: absolute; left: -.35rem; top: -.45rem; z-index: 1; box-sizing: border-box; min-width: 1.25rem; padding: 0 .2rem; border: 2px solid var(--edge); border-radius: .6rem; background: #fdf4df; color: #4a3022; font: 600 .74rem/1.05rem Fredoka, sans-serif; text-align: center; }
+:where(.by-touch) #tray kbd { display: none; }
+
+#tray .tabs { grid-area: tabs; min-width: 0; display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; }
+#tray .tabs button { flex: none; display: flex; align-items: center; gap: .25rem; height: 2.1rem; padding: 0 .6rem 0 .35rem; border: 2px solid transparent; border-radius: .8rem; color: #3f2a1e; }
+#tray .tabs :is(svg, img) { width: 1.55rem; height: 1.55rem; object-fit: contain; }
+#tray .tabs :is([data-tab=all], [data-tab=recent]) { padding: 0 .3rem; }
+#tray .tabs :is([data-tab=all], [data-tab=recent]) :is(svg) { width: 1.35rem; height: 1.35rem; }
+#tray .tabs :not([data-tab=walls], [data-tab=floors], [data-tab=roofs]):not([aria-selected=true]) > span { display: none; }
+#tray .tabs button:hover { background: rgb(253 244 223 / .4); }
+#tray .tabs [aria-selected=true] { border-color: var(--edge); background: #fdf4df; }
+
+#tray .find { grid-area: find; display: flex; gap: .4rem; }
+#tray .find :is(select, label) { box-sizing: border-box; height: 2.1rem; border: 2px solid var(--edge); border-radius: .8rem; background: #fdf4df; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
+#tray select { width: 7.6rem; padding: 0 .3rem; }
+#tray label { display: flex; align-items: center; gap: .3rem; width: 8.6rem; padding: 0 .5rem; }
+#tray label svg { flex: none; width: 1.1rem; height: 1.1rem; }
+#tray input { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ink); font: inherit; user-select: text; -webkit-user-select: text; }
+#tray input::placeholder { color: #8a6a4c; opacity: 1; }
+#tray .round { display: none; }
+
+#tray .cards { grid-area: cards; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 6.1rem; justify-content: start; gap: .5rem; padding: .6rem .55rem .5rem; border: 2.5px solid #7d5231; border-radius: 1rem; background: url(../tray/linen.webp) 0 0 / 520px; overflow: auto hidden; scrollbar-width: thin; scrollbar-color: #b98f63 transparent; min-height: 7.8rem; box-sizing: border-box; }
+#tray.tall .cards { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(6.1rem, 1fr)); justify-content: stretch; max-height: min(20.5rem, 48dvh); overflow: hidden auto; }
+#tray .cards button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 0; height: 6.5rem; padding: .3rem .15rem .35rem; border: 2px solid #d9bf90; border-radius: .9rem; background: #fdf6e6; box-shadow: 0 2px 2px rgb(105 70 30 / .28); }
+#tray .cards button:hover { background: #fffdf5; border-color: #b98f63; }
+#tray .cards button[aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; box-shadow: 0 0 0 2px #fdf6e6, 0 4px 7px rgb(60 35 10 / .4); }
+#tray .cards button > :is(svg, img) { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#tray .cards b { max-width: 100%; margin-top: .15rem; font: 600 .82rem/1.05 Fredoka, sans-serif; text-align: center; overflow: hidden; }
+#tray .cards small { display: flex; gap: .2rem; margin-top: .15rem; font: 600 .76rem/1rem Fredoka, sans-serif; color: #7b573a; }
+#tray .cards small span { display: flex; align-items: center; }
+#tray .cards small img { width: 1rem; height: 1rem; object-fit: contain; }
+#tray .cards small .short { color: #a5492c; }
+#tray .cards em { font-style: normal; color: #2f6b3c; }
+#tray .cards .poor > :is(svg, img) { opacity: .45; }
+#tray .cards .no { animation: tray-no .3s; }
+@keyframes tray-no { 25% { translate: -.3rem 0; } 75% { translate: .3rem 0; } }
+#tray .cards p { grid-column: 1 / -1; width: max-content; margin: 2.2rem .6rem; font: 600 1rem/1.2 Fredoka, sans-serif; }
+
+#tray .more { position: absolute; left: 50%; top: -1rem; translate: -50% 0; width: 3.4rem; height: 1.5rem; display: grid; place-items: center; border: 2.5px solid var(--edge); border-radius: .9rem; background: #f1dcb4; }
+#tray .more svg { width: 1.1rem; height: 1.1rem; }
+#tray.tall .more svg { rotate: 180deg; }
+
+#tray .deeds { grid-area: deeds; align-self: end; display: grid; grid-template-columns: repeat(2, 4.4rem); gap: .5rem .3rem; padding-left: .8rem; border-left: 2px solid rgb(90 56 35 / .4); }
+#tray .deeds button { display: grid; justify-items: center; gap: .2rem; white-space: nowrap; color: #3f2a1e; }
+#tray .deeds i { box-sizing: border-box; width: 3.1rem; height: 3.1rem; display: grid; place-items: center; border: 2.5px solid var(--edge); border-radius: 50%; background: #f1dcb4; box-shadow: inset 0 3px 0 #f9ebd0, 0 3px 0 rgb(80 45 15 / .4); }
+#tray .deeds i svg { width: 64%; height: 64%; }
+#tray .deeds .dial { border: 0; background: none; box-shadow: 0 3px 0 rgb(80 45 15 / .4); }
+#tray .deeds .dial svg { width: 100%; height: 100%; }
+#tray .deeds button:hover i { background-color: #fbeccd; }
+#tray .deeds [aria-pressed=true] i { background: #fffdf5; box-shadow: 0 0 0 3px #8a4f2a; }
+#tray .deeds button:disabled { opacity: .45; }
+#tray .deeds kbd { left: .3rem; top: -.2rem; }
+
+/* How a wall stands, on linen that comes out from behind the tray. */
+#tray .forms { position: absolute; left: 1.2rem; bottom: calc(100% + 1px); display: flex; gap: .4rem; padding: .5rem .6rem .45rem; border: 2.5px solid #7d5231; border-bottom: 0; border-radius: 1rem 1rem 0 0; background: url(../tray/linen.webp) 0 0 / 520px; }
+#tray .forms button { width: 5rem; height: 3.7rem; display: grid; justify-items: center; align-content: center; border: 2px solid #d9bf90; border-radius: .8rem; background: #fdf6e6; font-size: .76rem; white-space: nowrap; }
+#tray .forms [aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; }
+#tray .forms svg { width: 2.3rem; height: 2.3rem; }
+
+body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools, #hint, #punch, #dash, #fireball, #abilities, #spirit) { visibility: hidden; }
+
+@media (max-width: 1240px) { #tray .tabs span { display: none; } #tray .tabs button { padding: 0 .4rem; } #tray .tabs [aria-selected=true] span { display: inline; } }
+@media (max-width: 760px), (max-height: 480px) {
+  #tray { bottom: max(.4rem, env(safe-area-inset-bottom)); width: calc(100vw - .8rem); grid-template: "find find" auto "tabs seek" auto "cards cards" auto / 1fr auto; gap: .4rem; padding: .6rem; }
+  #tray .find { display: none; } #tray.seeking .find { display: flex; } #tray .find label { flex: 1; }
+  #tray input { font-size: 16px; }
+  #tray .round { grid-area: seek; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border: 2px solid var(--edge); border-radius: .8rem; background: #f1dcb4; } #tray .round svg { width: 1.3rem; height: 1.3rem; }
+  #tray .tabs button { height: 2.5rem; }
+  #tray .cards { grid-auto-columns: 5.4rem; gap: .4rem; padding: .4rem; min-height: 6.5rem; } #tray .cards button { height: 5.5rem; }
+  #tray.tall .cards { grid-template-columns: repeat(auto-fill, minmax(5.2rem, 1fr)); max-height: 40dvh; }
+  #tray .deeds { position: absolute; right: .3rem; bottom: calc(100% + 1.1rem); display: flex; gap: .1rem; padding: 0; border: 0; }
+  #tray .deeds button { width: 3.6rem; } #tray .deeds i { width: 2.9rem; height: 2.9rem; }
+  #tray .deeds span { padding: .05rem .3rem .1rem; border-radius: .5rem; background: #fdf4df; font-size: .7rem; }
+  #tray .more { left: 2.6rem; }
+  #tray .forms { left: .4rem; bottom: calc(100% + 5.9rem); padding: .35rem; } #tray .forms button { width: 4.6rem; height: 3.4rem; font-size: .7rem; }
+}

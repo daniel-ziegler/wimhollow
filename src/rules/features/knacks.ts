@@ -1,6 +1,6 @@
 // Picking a knack at each big jump of a profession, and swapping it later. What each does is where that work is done, such as chopping, farming and food. It also tells people their farming and gathering levels. The list is in rules/professions.ts.
 import type { Adventure } from '../adventure';
-import { isKnack, KNACK, KNACKS, levelAt, NO_FLOW, SWAP, type Flow, type KnackId } from '../professions';
+import { isKnack, KNACK, KNACKS, levelAt, needsOf, NO_FLOW, SWAP, type Flow, type KnackId } from '../professions';
 import type { Player } from '../world';
 import type { Feature } from './feature';
 import { far } from '../numbers';
@@ -54,7 +54,8 @@ export const knacks: Feature = {
     if (pick === undefined && isTrying(adventure)) { askGathering(adventure, player, tries); tell(adventure, player); return; }
     if (!isKnack(pick) || !isOpen(adventure, KNACKS[pick].craft)) return;
     const { craft, at } = KNACKS[pick], had = pickedBy(adventure, player), other = had.find(id => KNACKS[id].craft === craft && KNACKS[id].at === at);
-    if (other === pick || levelAt(craft, pointsOf(adventure, player, craft)) < at || (other && !adventure.take(player, SWAP))) return;
+    const needs = needsOf(pick);
+    if ((needs && !had.includes(needs)) || other === pick || levelAt(craft, pointsOf(adventure, player, craft)) < at || (other && !adventure.take(player, SWAP))) return;
     keepPicked(adventure, player, [...had.filter(id => id !== other), pick]);
     tell(adventure, player);
   },

@@ -33,8 +33,8 @@ export const lacksQuiver = ({ weapon, offhand }: Worn): boolean => !SPIRIT.on &&
 export const isShield = (item: ItemId | null): boolean => item !== null && itemInfo(item).shield === true;
 /** Where someone has their shield, if they have one: with the newer kind of gear it is a weapon. */
 export const shieldSlot = ({ weapon, offhand }: Worn): 'weapon' | 'offhand' | null => (isShield(weapon) ? 'weapon' : isShield(offhand) ? 'offhand' : null);
-/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. */
-export interface Dashing { charges: number; recharge: number; pace?: number }
+/** How often someone can dash. recharge: milliseconds until a dash is back. pace: 1.05 is walking 5% faster. runs: with a Simmering Pot they run instead of dashing, so much faster than they walk (RUN in config.ts). */
+export interface Dashing { charges: number; recharge: number; pace?: number; runs?: number }
 export interface ItemInfo {
   name: string;
   /** Which page of the bag it is on. */
@@ -95,7 +95,7 @@ export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
 /** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
 export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only where gathering is on trial (gathers.ts). */
-const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack', 'golden_wood', 'moon_wood', 'ember_wood', 'rose_quartz', 'nightglass', 'axe_rose', 'axe_night', 'pick_rose', 'pick_night']);
+const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack']);
 export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id);
 /** What people only need to have, such as the key of a boss: it works from the bag and stays with them. So it never takes a slot of the bar. */
 export const isKeepsake = (id: ItemId) => itemInfo(id).own === true;
@@ -107,8 +107,8 @@ export const isSeed = (id: ItemId) => id.endsWith('_seed');
 export const SEED_POCKETS = 30;
 /** Whether it needs a slot of the inventory, one for each stack. Free are the tools, which have places of their own, the seed bag, what always stays with someone, and patches, which are only on the Patchwork page. What someone wears is free too (carriedOf). */
 export const takesSpace = (id: ItemId) => !isSeed(id) && !isKeepsake(id) && !toolSlotOf(id) && (isLoose(id) || itemInfo(id).group !== 'weapons' || wearOf(id) !== undefined);
-/** What the ids of the better versions of a dish begin with: a tasty one, and a delicious one, which only counts once such items exist. Each is an item of its own. The plain one goes first, then these in this order. */
-const BETTER = ['shining_', 'delicious_'] as const;
+/** What the ids of the better versions of a dish begin with: a tasty, a delicious and an exquisite one. Each is an item of its own. The plain one goes first, then these in this order. */
+const BETTER = ['shining_', 'delicious_', 'exquisite_'] as const;
 /** The item whose slot this lies in. All versions of a dish share one, that of the plain one, or a batch would fill the inventory. */
 export const slotItem = (item: ItemId): ItemId => { const better = BETTER.find(b => item.startsWith(b)), plain = better && item.slice(better.length); return isItemId(plain) ? plain : item; };
 /** All that lie in the same slot, the commonest first, which is also the one that people eat, drop or put away first. */

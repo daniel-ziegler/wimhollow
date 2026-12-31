@@ -42,7 +42,9 @@ export class Studio {
       if (!id) this.ids.set(wears, id = this.ids.size + 1);
       let person = this.people.get(id);
       if (!person) this.people.set(id, person = { id, name: '', look, wears, samples: [], shown: { x: id * APART, z: 0, facing: 0 }, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
-      if (outfit) person.outfit = outfit;
+      if (outfit) person.outfit = outfit; else delete person.outfit;
+      // A figure keeps its first cloak, and a new name brings a new one: each face of a group is drawn by the same person here.
+      person.look = look; person.name = outfit ? '' : `cloak ${look}`;
       person.shown = { x: id * APART, z: 0, facing: AHEAD + turn };
     }
     this.view.update(this.people, 0, seconds, this.camera, 1, 1);
@@ -55,7 +57,8 @@ export class Studio {
   }
   /** You from close up and more from the front, for a small picture. tall: how many tiles it shows. middle: how high its middle is. down: how much it looks down. */
   portrait(model: Model, wears: Clothes, onto: HTMLCanvasElement, { tall, middle, turn, down }: { tall: number; middle: number; turn: number; down: number }) {
-    this.pose(model, new Map([[wears, turn]]), 0.02);
+    // Long enough for the colors of a look to change over, which takes a third of a second: the last face here may have been somebody else's.
+    this.pose(model, new Map([[wears, turn]]), 0.5);
     this.take(wears, onto, onto.clientWidth, onto.clientHeight, tall, middle, new THREE.Vector3(1, down, 1).normalize());
   }
   private take(wears: Clothes, onto: HTMLCanvasElement, w: number, h: number, tall: number, middle: number, from: THREE.Vector3) {
@@ -77,7 +80,7 @@ export class Studio {
   /** A still of someone in these clothes, for a pocket of the bag. */
   still(model: Model, wears: Clothes, size = 224): string {
     const canvas = document.createElement('canvas');
-    this.pose(model, new Map([[wears, 0.2]]), 0.02);
+    this.pose(model, new Map([[wears, 0.2]]), 0.5);
     this.draw(wears, canvas, size / Math.min(2, devicePixelRatio), size / Math.min(2, devicePixelRatio), 1.74);
     return canvas.toDataURL();
   }
