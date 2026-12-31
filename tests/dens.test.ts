@@ -75,7 +75,7 @@ it('a stronghold gives its prize once, to everyone who helped with any of it, an
   let now = 1e12, n = 5;
   const keep = () => {}, made = new World(LANDS[WORLDS.divided]()), adventure = new Adventure(made, NEW_ADVENTURE, { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1);
-  const dens = densOf(adventure).finish(), home = dens.bigOnes()[0]!, many = dens.strong(home)!.length, [ada, ben, cat] = ['Ada', 'Ben', 'Cat'].map(name => { const p = made.join(name, 0); adventure.joined(p); return p; }) as [Player, Player, Player];
+  const dens = densOf(adventure).finish(), home = dens.bigOnes().find(d => !d.post)!, many = dens.strong(home)!.length, [ada, ben, cat] = ['Ada', 'Ben', 'Cat'].map(name => { const p = made.join(name, 0); adventure.joined(p); return p; }) as [Player, Player, Player];
   const go = (away: number) => { for (const p of [ada, ben, cat]) adventure.moveTo(p, home.x + away, home.z); }, run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(adventure); } }, here = () => [...impsIn(adventure).values()].filter(i => i.troupe.band === home && i.state !== 'dead'), ranks = () => here().map(i => i.rank).sort((a, b) => a - b);
   // Something that no enemy ever drops stands for the prize, whatever it is at the moment.
   STRONGHOLD.prize = STRONGHOLD.champion = ['golden_silk'];
