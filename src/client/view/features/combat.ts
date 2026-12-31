@@ -59,6 +59,7 @@ import { coresOf } from './cores';
 import { handsOf } from './throws';
 import { LATER } from './dash';
 import { gaits } from '../moves/gait';
+import { LeaveSign, shakeOf } from './leaves';
 import { FIGURES, type Figure } from './figures';
 import { dressFor, postureOf } from './rank-looks';
 import { reactsOf } from '../../../rules/features/reacts';
@@ -141,6 +142,7 @@ class Marks {
   /** For one with a tier: the sign at the left end of its bar, or stars. */
   private readonly badge: THREE.Mesh | null; private readonly stars: THREE.Mesh | null;
   private readied = false; private came = false; private since = 0;
+  private readonly leaves = new LeaveSign(this.group);
   constructor(private readonly kind: SeenImp['kind'], rank: number) {
     this.health = new HealthBar(rankWays.tier === 'body' ? rank : 0); this.bar = this.health.mesh; this.group.add(this.bar);
     const badge = rankWays.tier === 'body' ? badgeOf(rank) : null, stars = rankWays.tier === 'body' ? null : starsOf(rank);
@@ -171,8 +173,9 @@ class Marks {
     const over = this.bar.visible ? 0.22 : 0.1;
     if (this.stars) this.stars.position.y = over + 0.04 + overHorns(this.kind, imp.rank, kindOf(imp).power?.size ?? 1);
     this.bang.position.y = this.stars ? over + 0.24 + overStars(this.kind, imp.rank, kindOf(imp).power?.size ?? 1) : this.bar.visible ? 0.16 + frameOver(rankWays.tier === 'body' ? imp.rank : 0) : 0.16; this.bang.scale.setScalar(pop); this.bang.rotation.z = coming ? Math.sin(now * 0.045) * 0.12 : 0;
+    this.leaves.show(imp, now, this.bang.position.y);
   }
-  dispose() { this.health.dispose(); }
+  dispose() { this.health.dispose(); this.leaves.dispose(); }
 }
 
 /** What a hit can break off, see `calmly`. */
@@ -241,7 +244,7 @@ class Foe {
     const { sway, hop: high0, lasts } = reactsOf(imp.kind), hop = high0 * softOf(imp), up = hop ? hop * Math.sin(Math.PI * clamp((now - this.movedAt) / 1000 / (0.3 * lasts || 1))) : 0;
     const { flung } = imp, { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
-    const far = Math.hypot(tilt.x, tilt.z), snap = imp.state === 'dead' ? null : snapOf(imp.id, now, imp.facing);
+    const far = Math.hypot(tilt.x, tilt.z), snap = imp.state === 'dead' ? null : snapOf(imp.id, now, imp.facing), shakes = shakeOf(imp, now);
     // How it holds itself comes on slowly, so that nothing jumps when it begins to attack.
     const holds = imp.rank ? postureOf(imp, now) : null;
     if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
@@ -266,12 +269,13 @@ class Foe {
       }
     }
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap && !shakes) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
     tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x + (snap ? Math.sin(snap.dir) * snap.far : 0), up + bounce, imp.z + (snap ? Math.cos(snap.dir) * snap.far : 0)), Math.atan2(tilt.x, tilt.z), far);
     if (this.leant) tip(matrix, imp.facing, this.leant);
     if (snap) { tip(matrix, imp.facing, snap.lean); matrix.multiply(TURN.makeRotationY(snap.turn)); }
+    if (shakes) matrix.multiply(TURN.makeRotationY(shakes));
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
