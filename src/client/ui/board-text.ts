@@ -100,7 +100,7 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   const to = new Map<string, number>();
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
   const daisy = does.daisies.find(d => d.from === from && d.to !== null);
-  if (daisy) return [row('gains', ITEMS[board.pieces[daisy.to!]!.item].name, inOne([{ does: { k: 'sooner', ms: DAISY.sooner * daisy.much }, rests: DAISY.every }]))];
+  if (daisy) return [row('gains', ITEMS[board.pieces[daisy.to!]!.item].name, inOne([{ does: { k: 'sooner', ms: DAISY.sooner * daisy.much } }]))];
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;

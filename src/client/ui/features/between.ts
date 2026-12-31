@@ -14,6 +14,7 @@ const put = (tag: string, name: string) => { const el = document.createElement(t
 const gone = (el: HTMLElement, moves: Keyframe[], duration: number) => { void el.animate(moves, { duration, easing: 'ease-in-out' }).finished.then(() => el.remove(), () => el.remove()); };
 /** "−1 s", rising from there. */
 function saysSooner(r: DOMRect, ms: number) {
+  if (ms < 50) return;
   const el = put('b', 'between-sooner'), x = r.left + r.width / 2, y = r.top - 4;
   el.textContent = `−${Math.round(ms / 100) / 10} s`;
   gone(el, [{ transform: `translate(${x}px, ${y}px) translate(-50%, -60%) scale(0.6)`, opacity: 0 }, { transform: `translate(${x}px, ${y - 8}px) translate(-50%, -100%)`, opacity: 1, offset: 0.2 }, { transform: `translate(${x}px, ${y - 14}px) translate(-50%, -100%)`, opacity: 1, offset: 0.75 }, { transform: `translate(${x}px, ${y - 24}px) translate(-50%, -100%)`, opacity: 0 }], 1100);
