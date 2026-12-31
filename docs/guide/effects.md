@@ -38,6 +38,7 @@ Tobias has said this many times, and it holds for everything that leaves a hand,
 - **It goes with the grain.** Its curve, its streaks and its spin run the way the arm went. A sweep from right to left throws something that bends and streams from right to left, and the next swing, from the other side, the mirror image. A stab throws something long and straight.
 - **As fast as the tip at first**, and it doesn't jump in size as it lets go.
 - **The body follows through** in the same direction.
+- **One hit is one thing.** What flies shows how often it hits: a blow that hits once sends one body with one front, as wide as what it hits, square to the way it goes. Streaks, light and leaves stay inside it or lie behind it on the ground. Loose strands that fly after it look like more shots (eight gusts for one hit, on the Silver Wand once).
 
 Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
 

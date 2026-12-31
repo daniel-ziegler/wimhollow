@@ -1,8 +1,8 @@
 // The two blasts of the Silver Wand (rules/features/cloud-staff.ts). Each is the wind of the swing itself: whatever the wand draws through the air lets go of it at the hit, piece after piece as it passes,
 // flies on and opens into a front (`Opens` in view/wind/wind.ts). So it begins on the wand's tip, and its streaks run the way it was swung. What is in the wand burns, runs or grows along that same air (pack/flying-slash.ts).
-// Here is what goes with it: when it leaves, the strands of air it drags behind, and what it does to the ground. tiers.ts keeps the wand itself.
+// It is one blow, so it is one body of air: nothing flies behind it that could be taken for another. Here is what goes with it: when it leaves, what it carries along, and what it does to the ground. tiers.ts keeps the wand itself.
 import * as THREE from 'three';
-import { clamp, mix, smooth } from '../../../rules/numbers';
+import { clamp } from '../../../rules/numbers';
 import { wideAt } from '../../../rules/features/cloud-staff';
 import { moveIn } from '../../../rules/features/combat';
 import { LIGHT_GOES, WAVES_OF_LIGHT } from '../../../rules/features/healing';
@@ -16,29 +16,31 @@ import { inkFill, inkLine, marks, SOLID } from '../ink';
 import { aboveYou } from '../mountain/ground';
 import { join, part, put } from '../shapes';
 import { petal, soft, TONES, veined, type Tones } from '../soft';
-import { tintOf } from '../wind/looks';
-import { airOf, type Blade, type Flight, type RibbonPoint } from '../wind/wind';
+import { tintOf, type Tint } from '../wind/looks';
+import { airOf, type Blade, type Flight } from '../wind/wind';
 import { fewer, hush, isQuiet } from '../../others';
 
-export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, big: 1.5, strands: 1, plants: 1 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second blast: how much taller and thicker', 0.5, 3], strands: ['Strands of air behind it', 0, 3], plants: ['Life: how many plants', 0, 3] });
+export const WAND = tuned('cloud_staff', 'Blast', { wide: 1, deep: 1, tall: 1, big: 1.35, bow: 1, leaves: 1, plants: 1 }, { wide: ['Width', 0.3, 3], deep: ['Thickness', 0.2, 3], tall: ['Height', 0.2, 3], big: ['Second blast: how much taller and thicker', 0.5, 3], bow: ['How far it bends back at its sides', 0, 2], leaves: ['Leaves and dust it carries', 0, 3], plants: ['Life: how many plants', 0, 3] });
 
 /** One on its way. on: how far its front has come from the wand. sown: how far plants have been set along its way. turns: whether it was swung to the left (1) or to the right (-1). */
-interface Wave { by: number; /** It isn't yours. */ quiet: boolean; nth: number; flight: Flight; x: number; z: number; dir: number; e: Element | null; big: number; size: number; seed: number; on: number; sown: number; turns: 1 | -1; told: boolean; sent: boolean }
+interface Wave { by: number; /** It isn't yours. */ quiet: boolean; nth: number; flight: Flight; x: number; z: number; dir: number; e: Element | null; big: number; size: number; seed: number; on: number; sown: number; /** How far it has let go of leaves. */ shed: number; turns: 1 | -1; told: boolean; sent: boolean }
 
-/** How far its sides hang back, in tiles for each tile of its half width, and how far from whoever swings the tip lets go of it. */
-const HANGS = 0.36, TIP = 1.2;
+/** How far its sides hang back, in tiles for each tile of its half width, for the first and the larger one, and how far from whoever swings the tip lets go of it. */
+const HANGS = [0.62, 0.46] as const, TIP = 1.2;
+/** Air without an element has the colors of the wind around the boots (buckle.ts). What it carries: leaves and dust, and how many of them for each tile. */
+const AIR: Tint = [new THREE.Color(0xf2fffb), new THREE.Color(0x8fd8cd)], LEAVES = [0x5f9c3c, 0x8cc152, 0xc9d46a], DUST = [0xe9dcc0, 0xd8c49c], CARRIES = 1.7;
 const all = new WeakMap<Game, Map<Swing, Wave>>(), wavesOf = (game: Game) => { let own = all.get(game); if (!own) all.set(game, own = new Map()); return own; };
 
 /** The wind of this swing, which leaves the wand at the hit. ms: how far into the swing it is. */
 export function blastOf(game: Game, swing: Swing, ms: number, { x, z }: { x: number; z: number }, now: number, big: number, made: readonly Element[]): Pick<Blade, 'tint' | 'flies'> {
   const waves = wavesOf(game), nth = Math.min(swing.move, WAVES_OF_LIGHT.length - 1), at = now - (ms - moveIn('cloud_staff', swing.move, swing.finale).contact), element = made.includes('fire') ? 'fire' : made[0] ?? null; let w = waves.get(swing);
   if (!w) {
-    const far = WAVES_OF_LIGHT[nth]!.reach * big, size = nth ? WAND.big : 1; w = { by: -1, quiet: isQuiet(), nth, x, z, dir: swing.dir, e: element, big, size, seed: Math.random(), on: 0, sown: 0.7, turns: nth ? -1 : 1, told: false, sent: false, flight: { at, dir: swing.dir, far: 1, speed: 1, thick: 1.25, loses: 0.45, shines: !element || element === 'radiance', element, also: made.filter(e => e !== element) } };
-    const own = w; w.flight.opens = { x, z, wide: on => Math.max(1.1, wideAt(nth, on + TIP)) * own.big * WAND.wide, hangs: HANGS, deep: 0.8 * size * WAND.deep, high: 0.5 * size * WAND.tall, flows: 3.4 * own.turns }; reaches(w, far); waves.set(swing, w);
+    const far = WAVES_OF_LIGHT[nth]!.reach * big, size = nth ? WAND.big : 1; w = { by: -1, quiet: isQuiet(), nth, x, z, dir: swing.dir, e: element, big, size, seed: Math.random(), on: 0, sown: 0.7, shed: 0, turns: nth ? -1 : 1, told: false, sent: false, flight: { at, dir: swing.dir, far: 1, speed: 1, thick: 1.25, loses: 0.45, shines: !element || element === 'radiance', element, also: made.filter(e => e !== element) } };
+    const own = w; w.flight.opens = { x, z, wide: on => Math.max(1.1, wideAt(nth, on + TIP)) * own.big * WAND.wide, hangs: HANGS[nth]! * WAND.bow, deep: (element === 'fire' ? 0.8 : 1.15) * size * WAND.deep, high: 0.5 * size * WAND.tall, flows: 3.4 * own.turns }; reaches(w, far); waves.set(swing, w);
   }
   // Until it leaves, it belongs to the hand, which may still move or be held up.
   if (now < w.flight.at) { w.flight.at = at; Object.assign(w, { x, z, dir: swing.dir }); w.flight.dir = swing.dir; Object.assign(w.flight.opens!, { x, z }); }
-  return { tint: tintOf('cloud_staff', element), flies: w.flight };
+  return { tint: element ? tintOf('cloud_staff', element) : AIR, flies: w.flight };
 }
 /** It is at its end when the server's light is, which sets off from the middle of whoever swings. */
 function reaches(w: Wave, far: number) { const goes = Math.max(0.3, far - TIP); w.flight.far = goes; w.flight.speed = goes / (far / LIGHT_GOES.speed); }
@@ -71,7 +73,7 @@ export class WandWaves {
 
   /** Where a place on a blast is: u from -1 to 1 along its front, and so many tiles behind it. */
   private on({ x, z, dir, on, flight }: Wave, u: number, behind = 0) {
-    const wide = flight.opens!.wide(on), ahead = TIP + on - behind - HANGS * wide * u * u, across = u * wide, sin = Math.sin(dir), cos = Math.cos(dir);
+    const wide = flight.opens!.wide(on), ahead = TIP + on - behind - flight.opens!.hangs * wide * u * u, across = u * wide, sin = Math.sin(dir), cos = Math.cos(dir);
     return { x: x + sin * ahead + cos * across, z: z + cos * ahead - sin * across, wide };
   }
   /** The server says how far this one goes, and which way. */
@@ -84,24 +86,18 @@ export class WandWaves {
       w.on = Math.min(w.flight.far, ms / 1000 * w.flight.speed); const over = clamp((ms - goes * 0.8) / (goes * 0.2 + 170));
       hush(w.quiet);
       if (!w.sent) { w.sent = true; const front = () => (ms > goes ? null : { at: (u: number, behind?: number) => this.on(w, u, behind), dir: w.dir, speed: w.flight.speed, wide: this.on(w, 0).wide }), draw = (fx: Effects) => fx.surge(w.e, front, goes, { tall: w.size * WAND.tall, deep: w.size * WAND.deep }); elementsOf(this.game).drawn.push({ element: w.e ?? 'radiance', ms: goes, draw }); }
-      this.drags(w, over); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
+      if (!w.e) this.carries(w, over); if (w.e === 'life' && over < 1 && ms < goes) this.sow(w, now);
     }
     hush(false);
     this.grow(now);
   }
 
-  /** The air it drags along: strands behind the front, which run on the way the wand was swung and fall back. */
-  private drags(w: Wave, over: number) {
-    const air = airOf(this.game), tint = tintOf('cloud_staff', w.e), many = Math.round((w.nth ? 7 : 5) * WAND.strands), t = clamp(w.on / Math.max(0.1, w.flight.far)), comes = smooth(clamp((w.on - 0.35) / 0.9));
-    if (comes > 0 && w.e !== 'fire') for (let k = 0; k < many; k++) {
-      const own = (k * 0.618 + w.seed) % 1, other = (k * 0.381 + w.seed * 3) % 1, long = (w.nth ? 0.85 : 1.15) + 0.55 * own, middle = mix(-0.75, 0.35, (k + 0.5) / many) + 0.45 * t, n = 30, points: RibbonPoint[] = [], back = (w.nth ? 0.42 + 1.05 * other * comes : 0.4 + 0.62 * other * comes) * w.size * (0.7 + 0.5 * t), wide = (0.1 + 0.09 * own) * w.size * WAND.deep;
-      for (let i = 0; i <= n; i++) {
-        const q = i / n, u = middle + (q - 0.5) * long; if (Math.abs(u) > 1) continue;
-        // Its head turns in toward the front, as a gust curls.
-        const { x, z } = this.on(w, u * w.turns, back * (1 - 0.45 * q * q)), y = aboveYou(x, z) + 0.15 + w.size * WAND.tall * (0.12 + 0.4 * own) * (1 - 0.5 * u * u);
-        points.push({ p: new THREE.Vector3(x, y, z), gone: (u * w.flight.opens!.wide(w.on)) + k * 5, age: 0.12 + 0.35 * (1 - q) + 0.5 * over, wide: wide * (0.2 + 0.8 * Math.sin(Math.PI * q ** 1.4)), nearer: 0.2 });
-      }
-      if (points.length > 4) air.ribbon(points, 0.85 * comes * (1 - over), w.seed + k * 0.37, tint, w.e === null || w.e === 'radiance');
+  /** What lies in its way flies along inside it, and is left behind. */
+  private carries(w: Wave, over: number) {
+    const { bits } = airOf(this.game), step = 1 / Math.max(0.05, CARRIES * WAND.leaves * w.flight.opens!.wide(w.on)); if (!bits || over > 0.6) return;
+    for (; w.shed + step < w.on; w.shed += step) {
+      const u = Math.random() * 1.7 - 0.85, { x, z } = this.on(w, u, 0.2 + 0.5 * Math.random()), leaf = Math.random() < 0.65;
+      bits.throw(leaf ? 'leaf' : 'dust', 1, x, z, w.dir + 0.5 * w.turns, 0.4, w.flight.speed * (leaf ? 0.5 : 0.25), leaf ? LEAVES : DUST, leaf ? 0.3 : 0.12, 0.2);
     }
   }
 

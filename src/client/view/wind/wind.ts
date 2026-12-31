@@ -75,7 +75,7 @@ export interface FlyingRow { edge: THREE.Vector3; inner: THREE.Vector3; gone: nu
 /** From which part of its way on a slash that flies fades, and how long it still moves after its way is over, slower and slower, in milliseconds. */
 const FADES = 0.5, DRIFTS = 170, OPEN_FADES = 0.8;
 /** Which part of a swing goes into a front that opens, to each side of its way, in radians, and after how many tiles it is one. */
-const TAKES = 1.45, OPENS = 1.7;
+const TAKES = 1.45, OPENS = 1.1;
 /** How much of its height it loses where it would be seen from its edge, and how high its lowest part is, in tiles. */
 const LIES = 0.8, LOW = 0.1;
 /** From anywhere to the camera, along the ground. */
@@ -89,13 +89,17 @@ interface Ring extends RingOf { look: WindLook; seed: number; shed: number; spin
 
 const a = V(), b = V(), c = V(), side = V(), along = V();
 const EACH = 5; // a spot at least this often, in milliseconds
+/** The brightest part of a front that opens. */
+const HEART: Tint = [new THREE.Color(0xffffff), new THREE.Color(0xeafaf6)];
+/** Its heart and the streaks behind it: between which parts of its breadth each lies, from its front (0) to its back (1), and how strong it is. */
+const STREAKS = [[0.02, 0.27, 1], [0.36, 0.5, 0.85], [0.56, 0.68, 0.7]] as const;
 const FAST = 0.022; // a tip as fast as this leaves all of its wind, in tiles for each millisecond
 /** Where across a trail it is thickest, from its edge inward. It is a body of air with two sides like a blade, or it would be a line when seen from the side and flat from everywhere else. */
 const RIDGE = 0.3;
 const APART = 0.09; // and about this close to the one before, in tiles, or a fast blade leaves a trail with corners
 
 const bulge = V(), ridge = V();
-const lit = new THREE.Color(), dim = new THREE.Color();
+const lit = new THREE.Color(), dim = new THREE.Color(), lost = new THREE.Color(), glint = new THREE.Color();
 /** The tint of a side of a trail that looks up so much, from 1 to -1. Its lower side is in its own shade. */
 function sideOf([light, shade]: Tint, up: number): Tint { const much = 0.75 * smooth(clamp(0.5 - up * 0.9)); return [lit.copy(light).lerp(shade, much), dim.copy(shade).multiplyScalar(1 - 0.22 * much)]; }
 
@@ -270,10 +274,22 @@ export class Wind {
     hush(t.quiet); const shown = !!flies?.element && !!this.slashes?.show(t.key, flies.element, rows, Math.max(0, flown(flies, since)), over, flies.dir, now, flies.also, flies.loses); hush(false); if (shown) return;
     // The side that looks away first and the one toward the camera over it, or they would shine through each other in stripes.
     for (const up of rows.length ? rows[rows.length >> 1]!.out.dot(eye) > 0 ? [1, -1] : [-1, 1] : []) for (const { edge, ridge, inner, out, looks, gone, age, strong, body, joins } of rows) {
-      const own = sideOf(tint, looks * up); c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
-      // A front that opens is torn toward its back, where the air falls behind.
-      const g = gone - flows, seed = flies?.shines ? -1 - t.seed : t.seed, old = opens ? smooth(clamp(since / 160)) * (1 - age) : 0; strip.point(edge.x, edge.y, edge.z, g, 0, age, strong, body, seed, own); strip.point(c.x, c.y, c.z, g, RIDGE, age + 0.12 * old, strong, body, seed, own); strip.point(inner.x, inner.y, inner.z, g, 1, age + 0.75 * old, strong, body, seed, own);
+      const own = sideOf(tint, looks * up), deep = (much: number): Tint => (flies?.opens ? [lost.copy(own[0]).lerp(tint[1], much), own[1]] : own), thin = flies?.opens ? 0.45 * smooth(clamp(since / 160)) : 0; c.copy(ridge).addScaledVector(out, up); c.y = Math.max(0.05, c.y);
+      // A front that opens stays whole, and only its back is a little torn, where the air falls behind.
+      const g = gone - flows, seed = flies?.shines ? -1 - t.seed : t.seed, old = opens ? smooth(clamp(since / 160)) * (1 - age) : 0; strip.point(edge.x, edge.y, edge.z, g, 0, age, strong, body, seed, own); strip.point(c.x, c.y, c.z, g, RIDGE, age, strong * (1 - 0.3 * thin), body, seed, deep(0.55 * thin / 0.45)); strip.point(inner.x, inner.y, inner.z, g, 1, age + 0.42 * old, strong * (1 - thin), body, seed, deep(thin / 0.45));
       if (joins) strip.weave(3);
+    }
+    // Its heart: the brightest air, close behind the front, and a few thin streaks behind that, all along the way of the swing and inside its body. They lie on the side that looks at the camera.
+    const heart: Tint = flies?.element === 'shadow' ? [glint.copy(tint[0]).lerp(HEART[0], 0.22), tint[0]] : HEART;
+    if (flies?.opens) for (const [k, [first, last, much]] of STREAKS.entries()) {
+      let begun = false;
+      for (const { edge, inner, out, gone, age, strong, body, joins } of rows) {
+        const up = out.dot(eye) > 0 ? -1 : 1, at = (gone - begin.gone) / Math.max(0.1, end.gone - begin.gone), full = smooth(clamp(edge.distanceTo(inner) / 0.6)), ends = k ? smooth(clamp((at - 0.08 * k) / 0.3)) * smooth(clamp((1 - 0.05 * k - at) / 0.35)) : 1, middle = (first + last) / 2, half = (last - first) / 2 * (0.15 + 0.85 * ends);
+        if (!strip.fits(2)) break;
+        a.lerpVectors(edge, inner, middle - half).addScaledVector(out, 0.8 * up); b.lerpVectors(edge, inner, middle + half).addScaledVector(out, 0.8 * up); a.y = Math.max(0.07, a.y); b.y = Math.max(0.07, b.y);
+        const old = age + (k ? 0.1 : -0.1), seed = -1 - ((t.seed + 0.31 * k) % 1); strip.point(a.x, a.y, a.z, gone - flows * (1 + 0.4 * k), 0, old, strong * much * ends, body * full, seed, heart); strip.point(b.x, b.y, b.z, gone - flows * (1 + 0.4 * k), 1, old, strong * much * ends, body * full, seed, heart);
+        if (joins && begun) strip.join(); begun = true;
+      }
     }
     if (look === 'gust' && !t.over && this.bits) {
       // What lies in the way flies along with the blade.
