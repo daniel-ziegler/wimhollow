@@ -282,7 +282,7 @@ export class Alone {
     if (MOUNTAIN && this.adventure) keepTrying(this.adventure, this.you);
     if ((OFFHANDS || BETWEEN) && this.adventure) keepTryingOffhand(this.adventure, this.you);
     if (BETWEEN && this.adventure) keepTryingBetween(this.adventure, this.you);
-    if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing]), ack: this.you.ack });
+    if (moved.length) this.tell({ t: 'tick', tick: this.world.tick, moved: moved.map(p => [p.id, p.x, p.z, p.facing, p.story]), ack: this.you.ack });
   }
 
   /** Changes how many helpers fight beside you, and starts the fight again if there is one. */

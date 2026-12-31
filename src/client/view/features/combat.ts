@@ -1,4 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
+import { snapOf } from './snaps';
+import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
@@ -89,7 +91,7 @@ class Lane {
       const strip = lane(imp);
       this.mesh.visible = strip !== null;
       if (!strip) return;
-      if (strip.aims) { this.mesh.position.set(imp.x, 0, imp.z); this.mesh.rotation.y = imp.facing; }
+      if (strip.aims) { const way = imp.facing, { ahead = 0 } = strip; this.mesh.position.set(imp.x + Math.sin(way) * ahead, 0, imp.z + Math.cos(way) * ahead); this.mesh.rotation.y = way; }
       stretch(this.mesh, strip.long, strip.wide, strip.fill, strip.show, { look: strip.look, age: imp.t / 1000, side: strip.side, arc: strip.arc });
       return;
     }
@@ -135,10 +137,10 @@ class Marks {
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
-    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || imp.state === 'swell' || COMING.has(imp.state));
+    const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
-    this.bar.visible = imp.barred = imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad));
+    this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
@@ -198,17 +200,18 @@ class Foe {
     const { sway, hop, lasts } = reactsOf(imp.kind), up = hop ? hop * Math.sin(Math.PI * clamp((now - imp.hitAt) / 1000 / (0.3 * lasts || 1))) : 0;
     const { tilt, speed, squeeze } = this, { matrix } = this.leans, since = (now - squeeze.at) / 1000;
     for (let left = Math.min(seconds, 0.1) / Math.max(0.1, sway); left > 1e-6; left -= 0.008) for (const k of ['x', 'z', 'flat'] as const) { const step = Math.min(left, 0.008); speed[k] -= (tilt[k] * LEAN.stiff + speed[k] * LEAN.slows) * step; tilt[k] += speed[k] * step; }
-    const far = Math.hypot(tilt.x, tilt.z);
+    const far = Math.hypot(tilt.x, tilt.z), snap = imp.state === 'dead' ? null : snapOf(imp.id, now);
     // How it holds itself comes on slowly, so that nothing jumps when it begins to attack.
     const holds = imp.rank ? postureOf(imp, now) : null;
     if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
     const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true;
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
-    tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x, up + bounce, imp.z), Math.atan2(tilt.x, tilt.z), far);
+    tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x + (snap ? Math.sin(snap.dir) * snap.far : 0), up + bounce, imp.z + (snap ? Math.cos(snap.dir) * snap.far : 0)), Math.atan2(tilt.x, tilt.z), far);
+    if (snap) tip(matrix, snap.dir, snap.lean);
     if (this.leant) tip(matrix, imp.facing, this.leant);
     // Thinner along the blow, and wider and taller across it.
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
@@ -218,7 +221,7 @@ class Foe {
     this.lean(imp, now, seconds);
     const seen = slower(imp, now);
     if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
-    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? Math.min(1, (1 - imp.held) / 0.35) : 0);
+    this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves

@@ -328,6 +328,7 @@ export class Adventure {
         const { item, x, z } = message;
         if (!holds(this.bag(player), { [item]: 1 })) return;
         if (Math.hypot(x - player.x, z - player.z) > USE_REACH + USE_SLACK) { this.say(player, 'That’s too far away. Walk closer.'); return; }
+        if (player.story) { this.say(player, 'That only goes on the ground floor. Furniture can stand up here.'); return; }
         if (needsPlanter(item, this.gear) && !this.land.reaches(player, { x, z })) { this.say(player, 'You can’t reach it through a wall.'); return; }
         const users = this.features.filter(f => f.useItem?.[item]);
         for (const feature of users) this.guarded(feature, `useItem ${item}`, () => feature.useItem![item]!(this, player, { x, z }));

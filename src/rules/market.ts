@@ -26,6 +26,18 @@ export const doorSpot = (by = HERE) => fromMarket(DOOR.r, DOOR.u - SLAB, by);
 const YARD = { u: DOOR.u + 5, radius: 7.5 };
 /** Two carved stones beside it. */
 const POSTS = [[DOOR.r - 3.7, 75.6], [DOOR.r + 3.7, 75.6]] as const;
+/** Where the foot of the cliff's front stands on the ground, to the left and right of the door: along the screen, down it. The painted rock leans out over it. */
+const FEET = [
+  [[8, 75], [9, 75.6], [10, 76.2], [11, 76.5], [13, 76.4], [15, 76], [16, 76.3], [18, 76.5], [19, 76.8], [20, 76], [21, 75.1]],
+  [[27.5, 75], [28.5, 75.6], [29.5, 75.7], [30.5, 75.6], [31.3, 75.4], [32, 74.7], [31.8, 74], [31.5, 73], [31.3, 71], [31, 69]],
+] as const, FOOT = 0.55;
+/** Round spots along those feet, so that nobody walks into the rock. The last ones run up its right end. */
+const feet = (): Solid[] => FEET.flatMap(line => line.slice(1).flatMap(([r, u], i) => {
+  const [a, b] = line[i]!, many = Math.ceil(Math.hypot(r - a, u - b) / 0.4), up = b > u && r < 32.1 && r >= 30.9 && b < 74.8;
+  // A second row where the foot comes out far, or a small hollow stays free behind the first.
+  return Array.from({ length: many }, (_, k) => k / many).flatMap(t => [FOOT, FOOT * 2.4].filter((_, row) => row === 0 || (!up && b > 75.9)).map((deep): Solid => ({ ...fromMarket(a + (r - a) * t - (up ? deep : 0), b + (u - b) * t - (up ? 0 : deep)), radius: FOOT })));
+}));
+
 /** Where the way through the cliffs ends and the ruins can be seen. */
 export const ARRIVES = { r: 1.2, u: 38.5, radius: 5 } as const;
 
@@ -112,5 +124,5 @@ export function withMarket(land: WorldMap, shape: MarketShape = true): WorldMap 
   // Nothing that looks for a place on the land finds one in here.
   const tiles = land.tiles.map((tile, i): Tile => { const x = (i % size) + 0.5, z = Math.floor(i / size) + 0.5; if (x > east || z < north || z > south) return tile; const { r, u } = onMarket(x, z), step = Math.abs(r - DOOR.r) < 3 && u > DOOR.u - 2; return near(x, z, 0.7) && !step ? 'water' : tile; });
   const posts = POSTS.map(([r, u]): Solid => ({ ...fromMarket(r, u), radius: 0.5 }));
-  return { ...land, tiles, scenery: land.scenery.filter(s => !gone.has(s.id)), solids: [...(land.solids ?? []).filter(s => s.of === undefined ? !inMarket(s.x, s.z) : !gone.has(s.of)), ...posts], wild, market: shape };
+  return { ...land, tiles, scenery: land.scenery.filter(s => !gone.has(s.id)), solids: [...(land.solids ?? []).filter(s => s.of === undefined ? !inMarket(s.x, s.z) : !gone.has(s.of)), ...posts, ...(shape === 'large' ? feet() : [])], wild, market: shape };
 }

@@ -1,6 +1,7 @@
 // The shapes of what homes are built of, in plain wood and in the styles of the five furniture packs: walls with and without a window, posts, doors, floors, raised floors, stairs and roofs.
 // The looks of the packs are those of the rooms that their furniture was drawn in.
 import * as THREE from 'three';
+import { STORY } from '../../rules/flights';
 import { DECK, type Style } from '../../rules/house';
 import { outlineOf, partNamed } from '../../rules/floor-parts';
 import type { Form } from '../../rules/wall-forms';
@@ -193,6 +194,27 @@ export function deckShape(style: Style, slanted: boolean): THREE.BufferGeometry 
     skirt.push(put(box(r - l, DECK / 2 - 0.01, 0.12, base, [(l + r) / 2 - long / 2, -DECK * (0.75 - row / 2), long / 2], 0, by), [0, 0, 0], [0, side * QUARTER, 0]));
   }
   return join([put(join(skirt), [0, 0, 0], [0, turn, 0]), ...(slanted ? slantedFloor(style, '1111') : straightFloor(style))]);
+}
+/** A floor of an upper story: the same boards, and what holds them, which is the ceiling of the room below. */
+export function slabShape(style: Style, slanted: boolean): THREE.BufferGeometry {
+  const { trim } = LOOKS[style], long = slanted ? Math.SQRT2 : 1;
+  return join([put(box(long + 0.02, 0.1, long + 0.02, trim, [0, -0.02, 0]), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]), ...(slanted ? slantedFloor(style, '1111') : straightFloor(style))]);
+}
+/** The large stairs, up toward -z from the ground to the next story, with a rail on each side. */
+export function flightShape(style: Style, slanted: boolean): THREE.BufferGeometry {
+  const { base, trim, tones, ground: [deep, main], floor } = LOOKS[style], long = slanted ? 2 * Math.SQRT2 : 3, wide = (slanted ? Math.SQRT2 : 1) - 0.1, parts: THREE.BufferGeometry[] = [], steps = 9, each = long / steps, tread: Tones = floor === 'boards' ? [deep, main, shade(main, 1.12)] : [base[1], main, shade(main, 1.05)], body = tones[0]!;
+  for (let i = 0; i < steps; i++) {
+    const front = long / 2 - i * each, high = (i + 1) * STORY / steps;
+    parts.push(box(wide - 0.06, high - 0.05, each + 0.004, body, [0, (high - 0.05) / 2, front - each / 2], 0, 0.9 + (i % 3) * 0.06), box(wide, 0.06, each + 0.04, tread, [0, high - 0.025, front - each / 2 + 0.02]));
+  }
+  // The rails follow the steps, on posts.
+  const lean = Math.atan2(STORY, long), rail = 0.5, length = Math.hypot(STORY, long);
+  for (const s of [-1, 1]) {
+    const x = s * (wide / 2 + 0.005);
+    parts.push(put(box(0.08, 0.075, length, trim, [0, 0, 0]), [x, STORY / 2 + rail + 0.05, 0], [lean, 0, 0]));
+    for (let i = 0; i <= 4; i++) { const z = long / 2 - 0.06 - (long - 0.12) * i / 4, foot = Math.max(0, (long / 2 - z) / long * STORY - 0.1), top = (long / 2 - z) / long * STORY + rail + (i % 4 ? 0.04 : 0.16); parts.push(box(i % 4 ? 0.06 : 0.1, top - foot, i % 4 ? 0.06 : 0.1, trim, [x, (foot + top) / 2, z])); }
+  }
+  return put(join(parts), [0, 0, 0], [0, slanted ? QUARTER / 2 : 0, 0]);
 }
 /** Three steps up toward -z, from the ground to a raised floor. */
 export function stairsShape(style: Style, slanted: boolean): THREE.BufferGeometry {

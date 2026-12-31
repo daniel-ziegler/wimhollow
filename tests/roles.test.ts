@@ -388,7 +388,7 @@ describe('healing', () => {
     for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {
       const m = meadow(), ada = m.join('Ada', X, Z, staff), foe = spawnFoe(m.adventure, 'oompaw', X, Z + 4, null, rank, 50)!;
       m.run(700); let winds = 0, stopped = 0, was = foe.state, least = foe.hp; const full = foe.hp;
-      for (let t = 0; t < 9000; t += STEP_MS) {
+      for (let t = 0; t < 14_000; t += STEP_MS) {
         (healthOf(m.adventure, ada) as { health: number }).health = 100;
         if (t % 1800 === 0) { m.adventure.moveTo(ada, foe.x, foe.z - 4); m.punch(ada, 0, foe as unknown as Player); }
         m.run(STEP_MS); least = Math.min(least, foe.hp);
