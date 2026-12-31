@@ -11,7 +11,7 @@ import { isItemId, isOnTrial, isRecipeId, isRecipeOnTrial, itemInfo, itemsOf, li
 import { ORES, type Ore } from '../mining';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
-import { FROM, isCraft, type Craft, type KnackId } from '../professions';
+import { FROM, isCraft, KNACK, type Craft, type KnackId } from '../professions';
 import { beside } from '../station';
 import { chestsBeside, ghostPace } from './ghost-cook';
 import { putIn } from './storage';
@@ -19,7 +19,7 @@ import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
 import { spawnFoe } from './combat';
-import { giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
+import { alwaysBoost, giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
@@ -67,32 +67,39 @@ function putShrine(adventure: Adventure, player: Player, level: number) {
 }
 
 /** Trials that begin ready to play: your level and picks, a station with a chest beside it, and where you stand. What is in the bag is up to the entry (client/fresh-craft.ts). */
-interface Ready { craft: Craft; level: number; picks: readonly KnackId[]; at: 'station' | 'trees'; chest?: Items }
+interface Ready { craft: Craft; level: number; picks: readonly KnackId[]; at: 'station' | 'trees'; chest?: Items; /** A second station beside the first, with a chest of its own. */ two?: true; /** Every dish comes out delicious or better, so that nobody waits for luck. */ lucky?: true }
 export const READY = {
   ghost: { craft: 'cooking', level: 10, picks: ['another_one', 'saved_spices', 'ghost_cook'], at: 'station', chest: { heartbeet: 45, starberry: 15, dewberry: 15, cloudberry: 12, glowcap: 12, acorn_squash: 12, bellsquash: 12, grumble_honey: 12, edelweiss: 12, spirit_salt: 40 } },
   better: { craft: 'cooking', level: 10, picks: ['slow_cooking', 'strong_spices', 'two_tricks'], at: 'station' },
+  kitchen: { craft: 'cooking', level: 16, picks: ['another_one', 'saved_spices', 'ghost_cook', 'busy_ghost', 'ghost_kitchen'], at: 'station', two: true, chest: { heartbeet: 45, starberry: 15, dewberry: 45, cloudberry: 12, glowcap: 12, grumble_honey: 12, edelweiss: 12, spirit_salt: 40 } },
+  master: { craft: 'cooking', level: 16, picks: ['slow_cooking', 'strong_spices', 'two_tricks', 'fourth_spice', 'exquisite'], at: 'station', lucky: true },
   gathering: { craft: 'gathering', level: 4, picks: [], at: 'trees' },
 } satisfies Record<string, Ready>;
 export type ReadyId = keyof typeof READY;
 /** A ghost cooks this fast here, so that nobody has to wait five minutes to see it. */
 const GHOST_MS = 20_000;
+/** Puts a chest with these in it right beside a station. */
+function fill(adventure: Adventure, fire: Thing, chest: Items) {
+  for (const [across, ahead] of [[3, 0.3], [-3, 0.3], [2.2, 1.6], [-2.2, 1.6], [1.4, 1.9], [-1.4, 1.9]] as const) {
+    const to = beside(fire, across, ahead), spot = adventure.spotFor('storage_chest', to.x, to.z);
+    if (!spot) continue;
+    const made = adventure.add('storage_chest', spot.x, spot.z);
+    if (!chestsBeside(adventure, fire).includes(made)) { adventure.remove(made); continue; }
+    for (const [item, many] of listItems(chest)) putIn(adventure, made, item, many);
+    return;
+  }
+}
 function getReady(adventure: Adventure, player: Player, id: ReadyId) {
-  const { craft, level, picks, at, chest }: Ready = READY[id], fire = [...adventure.thingsOf('cooking_fire')][0];
-  ghostPace.every = GHOST_MS;
+  const { craft, level, picks, at, chest, two, lucky }: Ready = READY[id], [fire, ...more] = [...adventure.thingsOf('cooking_fire')];
+  ghostPace.every = GHOST_MS; alwaysBoost(adventure, lucky === true);
+  for (const old of more) adventure.remove(old);
   askYard(adventure, player, { craft, level }); keepPicked(adventure, player, picks); adventure.news('knacks', { picked: [...picks] }, player);
   if (at === 'station' && fire) {
     askYard(adventure, player, { dishes: 'almost' });
-    if (chest) {
-      for (const old of chestsBeside(adventure, fire)) adventure.remove(old);
-      for (const [across, ahead] of [[3, 0.3], [-3, 0.3], [2.2, 1.6], [-2.2, 1.6], [1.4, 1.9], [-1.4, 1.9]] as const) {
-        const to = beside(fire, across, ahead), spot = adventure.spotFor('storage_chest', to.x, to.z);
-        if (!spot) continue;
-        const made = adventure.add('storage_chest', spot.x, spot.z);
-        if (!chestsBeside(adventure, fire).includes(made)) { adventure.remove(made); continue; }
-        for (const [item, many] of listItems(chest)) putIn(adventure, made, item, many);
-        break;
-      }
-    }
+    if (chest) for (const old of chestsBeside(adventure, fire, KNACK.cook.busy.reach)) adventure.remove(old);
+    if (chest) fill(adventure, fire, chest);
+    const other = two && [[6, 0], [-6, 0], [5, 3], [-5, 3], [0, 5.5], [5, -3], [-5, -3]].map(([across, ahead]) => { const to = beside(fire, across!, ahead!); return adventure.spotFor('cooking_fire', to.x, to.z); }).find(spot => spot);
+    if (other) { const second = adventure.add('cooking_fire', other.x, other.z, { step: 4 }); if (chest) fill(adventure, second, chest); }
   }
   const goal = at === 'station' && fire ? beside(fire, 0.2, 1.5) : onYard(-6.5, 3.2), to = adventure.land.nearestFree(goal.x, goal.z);
   adventure.moveTo(player, to.x, to.z);
@@ -192,7 +199,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     adventure.news('knacks', { trial: ask.gathers }, player);
     if (ask.gathers) tellLearned(adventure, player, 'gathering');
   }
-  if ('empty' in ask) { adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
+  if ('empty' in ask) { alwaysBoost(adventure, false); adventure.take(player, adventure.bag(player)); emptyBar(adventure, player); }
   if ('speed' in ask) stateOf(adventure).speed = Math.min(1000, Math.max(1, Number(ask.speed) || 1));
   if ('find' in ask) {
     // Rocks have only two kinds of finds, so they give the nearest.

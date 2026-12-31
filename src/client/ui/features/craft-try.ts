@@ -4,7 +4,7 @@ import { RARITIES } from '../../../rules/chopping';
 import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
 import { craftsHere, learned, trial } from '../../skills';
 import { RARITY_WORDS } from '../../../rules/rare';
-import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
+import { DISH_IDS, DISHES, FINE_SALAD, versionOf } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
@@ -109,7 +109,7 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear, true), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && versionOf(id) === 'plain' && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),

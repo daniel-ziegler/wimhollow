@@ -152,3 +152,35 @@ it('lets a cook’s ghost make the last dish again out of the chest, never witho
   expect([s.bag().heartbeet_soup, contents(chest).heartbeet_soup ?? 0, seasonsIn(chest).heartbeet_soup ?? []]).toEqual([2, 0, []]);
   expect(spiceOn(adventure, ada, 'heartbeet_soup')).toContain('grumble_honey');
 });
+it('never makes anyone a worse cook who cooked before there were 16 levels, also after the next dish and at every step', () => {
+  // The chances from before, by points: master, fine, good, home cook and beginner.
+  const station = [0.05, 0.1, 0.17, 0.25], cooks = [[400, 0.1], [160, 0.1], [80, 0.07], [35, 0.04], [10, 0.02], [5, 0]] as const;
+  const s = at(4, {});
+  for (const [points, boost] of cooks) for (const ladle of [false, true]) station.forEach((of, i) => {
+    s.adventure.remember('cooking:skill:' + s.adventure.key(s.ada), { learned: points, made: ['heartbeet_soup'] });
+    for (let dishes = 0; dishes < 3; dishes++) {
+      const { learned, made, since } = skillOf(s.adventure, s.ada), now = oddsOf(i + 1, learned, ladle, { since }), tasty = of + boost + (ladle ? 0.1 : 0);
+      expect(now.tasty).toBeGreaterThanOrEqual(tasty - 1e-9); expect(now.delicious).toBeGreaterThanOrEqual(0.005 + (tasty - 0.05) * 7 / 60 - 1e-9);
+      setSkill(s.adventure, s.ada, { learned: learned + 1, made });
+    }
+  });
+  // Whoever begins now has the new chances from the first dish on.
+  const t = at(4, {}); setSkill(t.adventure, t.ada, { learned: 5, made: ['heartbeet_soup'] });
+  const { learned, since } = skillOf(t.adventure, t.ada); expect(oddsOf(4, learned, false, { since }).tasty).toBeCloseTo(0.2);
+});
+it('takes a fourth spice and makes exquisite dishes only for whoever picked that', () => {
+  const four = ['grumble_honey', 'edelweiss', 'starberry', 'glowcap'], bag = { heartbeet: 3, grumble_honey: 1, edelweiss: 1, starberry: 1, glowcap: 1 };
+  const one = (picks: string[]) => { const s = at(4, bag); s.time.luck = 0; setSkill(s.adventure, s.ada, { learned: FROM.cooking.at(-1)!, made: [] }); keepPicked(s.adventure, s.ada, picks as never); s.send('cooking', { fire: s.fire().id, mix: ['heartbeet', 'heartbeet', 'heartbeet'], season: four }); s.done(); return s.bag(); };
+  expect(one(['two_tricks'])).toEqual(bag);
+  expect(one(['two_tricks', 'fourth_spice'])).toMatchObject({ delicious_heartbeet_soup: 1 });
+  expect(one(['two_tricks', 'fourth_spice', 'exquisite'])).toMatchObject({ exquisite_heartbeet_soup: 1 });
+});
+it('has one ghost for each cook, or one at each station with a Ghost kitchen, and only one again without it', () => {
+  const s = at(4, { heartbeet: 6 }), { adventure, ada, time } = s, steps = () => { time.now += 2000; adventure.step(); };
+  const spot = Array.from({ length: 400 }, (_, i) => adventure.spotFor('cooking_fire', SPOT.x + 5 + (i % 20) * 0.5, SPOT.z - 5 + Math.floor(i / 20) * 0.5)).find(p => p)!, two = adventure.add('cooking_fire', spot.x, spot.z, { step: 4 }), ghosts = () => [...adventure.thingsOf('cooking_fire')].filter(f => f.state.ghost).map(f => f.id);
+  const soup = (fire: number) => { const f = adventure.things.get(fire)!, to = beside(f, 0, 1.4); adventure.moveTo(ada, to.x, to.z); adventure.give(ada, { heartbeet: 3 }); s.send('cooking', { fire, mix: ['heartbeet', 'heartbeet', 'heartbeet'] }); s.done(); steps(); }, first = s.fire().id;
+  setSkill(adventure, ada, { learned: FROM.cooking.at(-1)!, made: [] }); keepPicked(adventure, ada, ['ghost_cook']);
+  soup(first); soup(two.id); expect(ghosts()).toEqual([two.id]);
+  keepPicked(adventure, ada, ['ghost_cook', 'ghost_kitchen']); soup(first); expect(ghosts().sort()).toEqual([first, two.id].sort());
+  keepPicked(adventure, ada, ['ghost_cook']); steps(); expect(ghosts()).toEqual([first]);
+});

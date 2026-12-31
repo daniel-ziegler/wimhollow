@@ -30,7 +30,7 @@ export const SINCE: Readonly<Record<How, number>> = { pot: 1, pan: 2, board: 2, 
 /** The step of a fire, from 1. Fires from before they could grow have none. */
 export const stepOf = ({ state }: { readonly state: Readonly<Record<string, unknown>> }) => Math.min(STATION.length, Math.max(1, Math.floor(Number(state.step) || 1)));
 /** How many spices fit on a dish at this step. */
-export const spicesAt = (step: number) => STATION[step - 1]?.spices ?? 0;
+export const spicesAt = (step: number, /** Whether the cook picked Fourth spice, which counts wherever any fit. */ more = false) => { const most = STATION[step - 1]?.spices ?? 0; return most + (more && most ? 1 : 0); };
 /** The largest batch at this step for a beginner, see mostAt in cooks.ts. */
 export const batchOf = (step: number) => STATION[step - 1]?.batch ?? 1;
 export const can = (step: number, how: How) => step >= SINCE[how];

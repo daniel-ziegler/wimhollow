@@ -4,7 +4,7 @@ import type { Adventure, Note } from '../adventure';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
 import { isSaltCount, mostAt, oddsOf, SALT, TEACHES, type Skill } from '../cooks';
 import { cookOf, KNACK, levelAt, type KnackId } from '../professions';
-import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FLIP, inVersion, isDishId, isIngredient, isOnMenu, isPart, isPlain, isPlatter, isRareDish, mixKey, pairOf, plainPart, POT, versionOf, type Book, type DishId, type PageFrom, type Part, type Plain, type Version } from '../dishes';
+import { COOK_MS, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FLIP, inVersion, isDishId, isIngredient, isOnMenu, isPart, isPlain, isPlatter, isRareDish, mixKey, pairOf, plainPart, POT, VERSIONS, versionOf, type Book, type DishId, type PageFrom, type Part, type Plain, type Version } from '../dishes';
 import type { FoodId } from '../food';
 import { listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
@@ -34,7 +34,7 @@ export type CookingNews =
   /** To someone who has the recipe book. read: they opened it just now, for the first time or again. */
   | { has: true; read?: 'first' | 'again' }
   /** To each person: what they have learned about cooking. level: the one that they have just reached. */
-  | { learned: number; level?: number }
+  | { learned: number; level?: number; /** See Skill in cooks.ts, only when someone joins. */ since?: number }
   /** To whoever cooked. dish: null when the mix gave nothing. item: what went into the bag, the best of them, and how many in all. of: how many came out in each version. pair: two of them that do go together. */
   | { done: { fire: number; dish: DishId | null; item: ItemId | null; many: number; of: { readonly [V in Version]?: number }; season: Season | null; /** What came back out of the pot because of the cook's level. */ back: Items; first: boolean; /** What this person got for making it for the first time themselves, or 0. */ xp: number; pair: Plain[] | null } }
   /** To each person: the spices on the dishes in their bag. */
@@ -142,11 +142,13 @@ function layBook(adventure: Adventure) {
 
 export function skillOf(adventure: Adventure, player: Named): Skill {
   const note = adventure.recall(skillAt(adventure, player)) as Partial<Skill> | undefined;
-  return { learned: Number(note?.learned) || 0, made: (note?.made ?? []).filter(isDishId) };
+  const learned = Number(note?.learned) || 0;
+  // Without `since` it was saved before cooking had 16 levels.
+  return { learned, made: (note?.made ?? []).filter(isDishId), since: note ? note.since ?? learned : 0 };
 }
 export function setSkill(adventure: Adventure, player: Player, to: Skill) {
-  const before = levelAt('cooking', skillOf(adventure, player).learned), level = levelAt('cooking', to.learned);
-  adventure.remember(skillAt(adventure, player), to as unknown as Note);
+  const { learned, since = 0 } = skillOf(adventure, player), before = levelAt('cooking', learned), level = levelAt('cooking', to.learned);
+  adventure.remember(skillAt(adventure, player), { ...to, since } as unknown as Note);
   adventure.news('cooking', { learned: to.learned, ...(level > before && { level }) }, player);
 }
 
@@ -164,9 +166,10 @@ const lucky = new WeakSet<Adventure>();
 export const alwaysBoost = (adventure: Adventure, on: boolean) => { if (on) lucky.add(adventure); else lucky.delete(adventure); };
 /** What comes out: the dish, now and then a tasty one, and very rarely a delicious one. More often the further the station has grown and the better its cook, and after a flip at the right moment or a salad chopped on the beat (`well`). */
 export function luckOf(adventure: Adventure, player: Named, fire: Thing, dish: DishId, { well = false, spices = 0, salt = 0 }: { well?: boolean | undefined; spices?: number; salt?: number } = {}): FoodId {
-  if (lucky.has(adventure)) return inVersion(dish, 'delicious');
-  const { tasty, delicious } = oddsOf(stepOf(fire), skillOf(adventure, player).learned, hasLadle(adventure), { well, spices, salt }), roll = adventure.random();
-  return inVersion(dish, roll < delicious ? 'delicious' : isRareDish(dish) || roll < delicious + tasty ? 'tasty' : 'plain');
+  const best = () => (hasKnack(adventure, player, 'exquisite') && adventure.random() < KNACK.cook.exquisite ? 'exquisite' : 'delicious');
+  if (lucky.has(adventure)) return inVersion(dish, best());
+  const { learned, since } = skillOf(adventure, player), { tasty, delicious } = oddsOf(stepOf(fire), learned, hasLadle(adventure), { well, spices, salt, since }), roll = adventure.random();
+  return inVersion(dish, roll < delicious ? best() : isRareDish(dish) || roll < delicious + tasty ? 'tasty' : 'plain');
 }
 
 /** What a cook's level and knacks leave on a dish that came out like this, besides its spices. */
@@ -204,7 +207,7 @@ function keepPot(adventure: Adventure, player: Player, fire: Thing, pot: string[
 
 function start(adventure: Adventure, player: Player, fire: Thing, mix: Part[], spices: readonly SpiceId[], salt: number, where: How, wants: number) {
   const dish = dishOf(mix.map(plainPart)), step = stepOf(fire), how = dish ? DISHES[dish].how : where, times = dish ? Math.max(1, Math.min(wants, mostAt(step, skillOf(adventure, player).learned))) : 1;
-  if (how === 'board' || !can(step, how) || spices.length > spicesAt(step) || !goTogether(spices, hasKnack(adventure, player, 'two_tricks') ? TRICKS.most : TRICKS.first) || (how !== 'oven' && !mix.every(isIngredient))) return;
+  if (how === 'board' || !can(step, how) || spices.length > spicesAt(step, hasKnack(adventure, player, 'fourth_spice')) || !goTogether(spices, hasKnack(adventure, player, 'two_tricks') ? TRICKS.most : TRICKS.first) || (how !== 'oven' && !mix.every(isIngredient))) return;
   const once = [...mix, ...spices], salts = Array<Put>(salt).fill(SALT.item), all = Array.from({ length: times }, (): Put[] => [...once, ...salts]).flat();
   if (fire.state.mix || isDown(adventure, player) || !near(adventure, fire, player) || !adventure.take(player, itemsOf(all))) return;
   const { quick } = cookOf(skillOf(adventure, player).learned);
@@ -227,7 +230,7 @@ function finish(adventure: Adventure, fire: Thing) {
   const { came, items: out, seasons, back } = dish ? makes(adventure, player, fire, { dish, mix, spices, salt, times, well: job.well }) : { came: [], items: {}, seasons: [], back: {} };
   const of: { [V in Version]?: number } = {};
   for (const one of came) of[versionOf(one)] = (of[versionOf(one)] ?? 0) + 1;
-  const item = (['delicious', 'tasty', 'plain'] as const).flatMap(version => came.filter(one => versionOf(one) === version))[0] ?? null, best = item && seasons.find(([one]) => one === item)?.[1];
+  const item = VERSIONS.flatMap(version => came.filter(one => versionOf(one) === version))[0] ?? null, best = item && seasons.find(([one]) => one === item)?.[1];
   keepPot(adventure, player, fire, null);
   adventure.give(player, dish ? out : itemsOf([...mix, ...spices, ...Array<Put>(salt).fill(SALT.item)]));
   for (const [one, on] of seasons) season(adventure, player, one, [on]);
@@ -304,7 +307,8 @@ export const cooking: Feature = {
     adventure.news('cooking', { ladle: hasLadle(adventure) }, player);
     adventure.news('cooking', { book: bookOf(adventure) } as unknown as Note, player);
     if (adventure.recall(hasOf(adventure, player))) adventure.news('cooking', { has: true }, player);
-    adventure.news('cooking', { learned: skillOf(adventure, player).learned }, player);
+    const { learned, since = 0 } = skillOf(adventure, player);
+    adventure.news('cooking', { learned, since }, player);
     tellSeasoned(adventure, player);
     const pot = Object.values(potsOf(adventure, player)).flat();
     if (!pot.length) return;

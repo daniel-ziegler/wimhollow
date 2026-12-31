@@ -12,7 +12,7 @@ import { some } from '../flames';
 import { Field } from '../../pack/field';
 import { kitchen, OVEN, PAN } from '../kitchen';
 import type { CookingNews } from '../../../rules/features/cooking';
-import { chestsBeside, type GhostNews } from '../../../rules/features/ghost-cook';
+import type { GhostNews } from '../../../rules/features/ghost-cook';
 import { ghost, ghostArm, hat } from '../slicing/shapes';
 import { flips } from '../../flip';
 import { heightAt } from '../mountain/ground';
@@ -102,9 +102,9 @@ function spoonAt(s: number, hot: number): THREE.Matrix4 {
 }
 
 /** What each ghost has just made, and since when. */
-const made = new Map<number, { item: ItemId; at: number }>(), MADE_MS = 1700;
+const made = new Map<number, { item: ItemId; chest: number; at: number }>(), MADE_MS = 1700;
 /** The ghost itself is drawn with its station. */
-export const ghostCook: FeatureView = { live: () => ({ group: new THREE.Group(), news(news) { const { fire, item } = news as GhostNews; made.set(fire, { item, at: performance.now() }); } }) };
+export const ghostCook: FeatureView = { live: () => ({ group: new THREE.Group(), news(news) { const { fire, item, chest } = news as GhostNews; made.set(fire, { item, chest, at: performance.now() }); } }) };
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), batches = new Map<Batch, THREE.Matrix4[]>();
@@ -255,7 +255,7 @@ function live(game: Game): Scene {
     for (const side of [1, -1]) add(ghosts.arm, on(at(side * 0.25, -0.1, 0.13, 1, waits ? [2.5, side * 0.4, 0] : [1.75 + 0.22 * Math.sin(stir + side), side * -0.35 + 0.25 * Math.sin(stir), 0])));
     if (waits && isItemId(waits)) for (const b of itemOf(waits)) add(b, at(to.x + AWAY.x * 0.3, y + 0.72 + 0.03 * Math.sin(s * 2.2), to.z + AWAY.z * 0.3, 0.5, [0, 0.73 + 0.25 * Math.sin(s * 1.3), 0]));
     // What it has made hops out of the pot and into the chest.
-    const last = made.get(fire.id), t = last ? (now - last.at) / MADE_MS : 1, home = t < 1 ? chestsBeside(game.land, fire)[0] : undefined;
+    const last = made.get(fire.id), t = last ? (now - last.at) / MADE_MS : 1, home = t < 1 ? game.land.things.get(last!.chest) : undefined;
     if (!last || t >= 1) { made.delete(fire.id); return; }
     const goes = clamp((t - 0.35) / 0.55), end = home ?? { x: fire.x + 0.6, z: fire.z + 0.6 }, high = heightAt(fire.x, fire.z) + BAR, up = spring(clamp(t / 0.3));
     for (const b of itemOf(last.item)) add(b, at(fire.x + (end.x - fire.x) * goes + AWAY.x * 0.8 * (1 - goes), high + 0.35 * up - (high - 0.5) * goes + 0.9 * Math.sin(Math.PI * goes) + AWAY.y * 0.8 * (1 - goes), fire.z + (end.z - fire.z) * goes + AWAY.z * 0.8 * (1 - goes), 0.8 * Math.max(0.01, up) * (1 - 0.5 * goes) * (t > 0.92 ? (1 - t) / 0.08 : 1), [0, 0.73 + goes * 4, 0]));

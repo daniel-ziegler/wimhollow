@@ -8,7 +8,7 @@ import { ghostPace } from '../../../rules/features/ghost-cook';
 import { hands } from '../../hands';
 import { hasKnack, learned } from '../../skills';
 import { wimText } from '../../wim-lines';
-import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
+import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, VERSIONS, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
 import { goTogether, isSpice, isTrick, seasonOf, seasonText, SPICE_IDS, SPICES, TRICKS, type SpiceId } from '../../../rules/spices';
 import { beside, can, MADE, SINCE, spicesAt, STATION, stepOf, type How } from '../../../rules/station';
@@ -85,7 +85,7 @@ export const cooking: StartScreen = app => {
   const bringer = (id: DishId) => STATION[SINCE[DISHES[id].how] - 1]!.name;
   const locked = (id: DishId) => !can(step(), DISHES[id].how);
   /** How many spices fit on, and whether the three are chosen and spices are next. */
-  const room = () => spicesAt(step()), seasons = () => mix.length === POT && room() > 0 && !dudNow();
+  const room = () => spicesAt(step(), hasKnack('fourth_spice')), seasons = () => mix.length === POT && room() > 0 && !dudNow();
   const dudNow = () => mix.length === POT && book.tried.includes(mixKey(mix.map(plainPart)));
   /** The plants that you have, and others in pale after them until a row is full. What you just used up keeps its place. */
   const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && !isRareIngredient(id)).slice(0, Math.max(0, ROW - have.length))]; };
@@ -117,7 +117,7 @@ export const cooking: StartScreen = app => {
     if (dish && !waits) place = how;
     // Whole dishes only go into the oven.
     const odd = mix.length === POT && !dud && !mix.every(isIngredient) && how !== 'oven', next = STATION[step()], ready = next !== undefined && notYet() === null;
-    panel.classList.toggle('cooks', cooks); panel.classList.toggle('spiced', room() > 0);
+    panel.classList.toggle('cooks', cooks); panel.classList.toggle('spiced', room() > 0); panel.classList.toggle('four', room() > 3);
     const slot = (one: Part | SpiceId | undefined | null, what: string, more = '') => `<button type="button" class="slot ${one ? 'full' : ''} ${more}" data-slot="${what}" ${one ? `aria-label="Take out ${name(one)}"` : `disabled aria-label="${more ? 'No spice, which is fine' : 'Empty'}"`}>${one ? picture(one, false, true) : ''}${more ? `<em>${isSpice(one) ? SPICES[one].name : 'Spice'}</em>` : ''}</button>`;
     put(slots, Array.from({ length: POT }, (_, i) => slot(mix[i], String(i))).join('<i>+</i>') + (room() ? `<i>+</i><span class="pinches">${Array.from({ length: room() }, (_, i) => slot(spices[i], `spice-${i}`, 'pinch')).join('')}</span>` : ''));
     signs.hidden = cooks || step() < 2;
@@ -151,7 +151,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
 
   /** What the ghost of a cook does here, or could. */
   function ghostText(): string {
-    const { ghost = '', ghostOf = '', ghostWaits = '' } = fireNow()?.state ?? {}, mine = ghostOf === game.me?.name, whose = mine ? 'Your ghost' : `${ghostOf}’s ghost`, often = ghostPace.every < 60_000 ? `${Math.round(ghostPace.every / 1000)} seconds` : `${Math.round(ghostPace.every / 60_000)} minutes`;
+    const { ghost = '', ghostOf = '', ghostWaits = '' } = fireNow()?.state ?? {}, mine = ghostOf === game.me?.name, whose = mine ? 'Your ghost' : `${ghostOf}’s ghost`, every = ghostPace.every / (mine && hasKnack('busy_ghost') ? KNACK.cook.busy.faster : 1), often = every < 60_000 ? `${Math.round(every / 1000)} seconds` : `${Math.round(every / 6000) / 10} minutes`;
     if (!isDishId(ghost)) return hasKnack('ghost_cook') ? 'Cook something, and your ghost goes on making it out of a chest beside the station.' : '';
     if (ghostWaits === 'storage_chest') return `${whose} wants to make ${ITEMS[ghost].name}, but needs a storage chest right beside the station.`;
     return ghostWaits ? `${whose} waits for more ${ITEMS[ghostWaits as ItemId].name} in the chest to make ${ITEMS[ghost].name}.` : `${whose} makes ${ITEMS[ghost].name} here every ${often}.`;
@@ -245,9 +245,9 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     }
     shown = dish;
     // The best of them is on the card, and a line says how the others came out.
-    const rose = roseText(), best = versionOf(item), boosted = best !== 'plain', some = boosted && of[best]! < many, notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${(['delicious', 'tasty', 'plain'] as const).filter(v => of[v]).map(v => `${of[v]} ${VERSION_NAMES[v].toLowerCase()}`).join(', ')}.`] : []), ...(spice ? [seasonText(spice)] : []), ...(listItems(back).length ? [`Not all of it was needed. You have ${listItems(back).map(([one, n]) => `${n} ${ITEMS[one].name}`).join(' and ')} left over.`] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
-    won.classList.toggle('fine', boosted); won.classList.toggle('delicious', best === 'delicious');
-    if (best === 'delicious') [523, 659, 784, 1047, 1319].forEach((pitch, i) => note(pitch, 0.6, 0.07, i * 0.09));
+    const rose = roseText(), best = versionOf(item), boosted = best !== 'plain', some = boosted && of[best]! < many, notes = [...(first ? ['It’s in your recipe book now.'] : []), ...(some ? [`${VERSIONS.filter(v => of[v]).map(v => `${of[v]} ${VERSION_NAMES[v].toLowerCase()}`).join(', ')}.`] : []), ...(spice ? [seasonText(spice)] : []), ...(listItems(back).length ? [`Not all of it was needed. You have ${listItems(back).map(([one, n]) => `${n} ${ITEMS[one].name}`).join(' and ')} left over.`] : []), ...(!first && !boosted && !spice && last.length && isPlatter(dish) ? ['Three of a kind makes it stronger.'] : [])];
+    won.classList.toggle('fine', boosted); won.classList.toggle('delicious', best === 'delicious' || best === 'exquisite'); won.classList.toggle('exquisite', best === 'exquisite');
+    if (best === 'delicious' || best === 'exquisite') [523, 659, 784, 1047, 1319].forEach((pitch, i) => note(pitch, 0.6, 0.07, i * 0.09));
     won.innerHTML = `${first || boosted ? `<b class="new">${boosted ? `${VERSION_NAMES[best]}!` : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${many > 1 ? `${some ? of[best] : many} × ` : ''}${ITEMS[item].name}</h2>
       <p>${isFood(item) ? linesOfFood(item, spice ?? undefined).join('<br>') : ''}</p>${notes.map(line => `<p class="soft">${line}</p>`).join('')}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${some ? '<p class="soft kept">They’re in your bag.</p>' : whereDish(game.bag, item)}`;
     won.hidden = false; wonFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
@@ -328,7 +328,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
-      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
+      else if ('learned' in now) { learned.cooking = now.learned; cookbook.since = now.since ?? cookbook.since; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {
