@@ -26,8 +26,8 @@ export const MANTIS = {
   /** One quick sweep with the closed scissors, for whoever is close. */
   swat: { lands: 0.75, lasts: 1.3, radius: 3.4, arc: 1.15 },
   slash: SLASH,
-  /** She jumps up out of reach and comes down on you, and bounces off to come down again `next` later, once more below half her health. */
-  pounce: { up: 0.45, lands: 1.25, next: 0.85, ends: 0.6, radius: 2.3, most: 8, again: 6 },
+  /** She jumps up out of reach and comes down on you, and bounces off to come down again `next` later on a slightly larger circle (`wider`), once more below half her health. */
+  pounce: { up: 0.45, lands: 1.25, next: 0.85, ends: 0.6, radius: 2.3, wider: 2.6, most: 8, again: 6 },
   /** A quick hop to another side of someone, in place of the pause after about every `often`th attack. It hurts nobody. */
   hop: { up: 0.14, lands: 0.62, lasts: 0.76, often: 0.5, away: 3.1, most: 6 },
   /** Two lines of stitches where the blades come down, `apart` from each other. One is always meant for you, and between them it is safe. She stops turning at `aims`. Below half her health she cuts again right away, `second` later, to the other side. */
@@ -89,7 +89,7 @@ export class Seamantis extends Boss {
   /** When the cut that is coming began, in seconds since the attack did. */
   private cutFrom = 0; private twice = false;
   /** How many times she still bounces. */
-  private bounces = 0; private hops = false;
+  private bounces = 0; private jumped = false; private hops = false;
   /** Large attacks: how many others came since the last one, which ones are still to come before they begin anew, and how often this one has landed. */
   private others = 0; private bigs: Big[] = []; private landed = 0;
   /** Needles that fly out from her. */
@@ -193,7 +193,7 @@ export class Seamantis extends Boss {
     if (this.stuns.has(act)) this.hops = false;
     const { swat, slash, snip, sew, tie, shade, pounce } = MANTIS;
     if (act === 'slash') { this.wait(act, slash.again); this.sweep(0); }
-    if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; }
+    if (act === 'pounce') { this.wait(act, pounce.again); this.bounces = this.weak ? 2 : 1; this.jumped = false; }
     if (act !== 'hop' && act !== 'chase' && act !== 'swing' && act !== 'wait' && act !== 'walk' && !this.stuns.has(act)) this.hops = !this.chases && this.adventure.random() < MANTIS.hop.often;
     if (act === 'swat') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: swat.radius, arc: swat.arc }, swat.lands, m => { this.hurtIn(m, LIGHT, 1.4); this.did('swat'); }, { turns: true });
     if (act === 'snip') { this.cutFrom = 0; this.twice = this.weak; this.side = this.adventure.random() < 0.5 ? -1 : 1; this.stitches(snip.lands); }
@@ -216,8 +216,9 @@ export class Seamantis extends Boss {
     }, { turns: true });
   }
   private bounce(long: number) {
+    const radius = this.jumped ? MANTIS.pounce.wider : MANTIS.pounce.radius; this.jumped = true;
     const to = this.fly(this.target && this.people.includes(this.target) ? this.target : this, long, MANTIS.pounce.most);
-    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius: MANTIS.pounce.radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'rip' });
+    this.warn({ shape: 'spot', x: round(to.x), z: round(to.z), radius }, long, m => { this.hurtIn(m, HEAVY, 1.8, m); this.did('pounce', m); }, { look: 'rip' });
     this.did('jump');
   }
   protected override get light() { return this.away; }
@@ -254,7 +255,8 @@ export class Seamantis extends Boss {
       }
       case 'pounce':
         if (now <= pounce.up) this.look();
-        if (this.at(pounce.up)) this.bounce(pounce.lands - pounce.up);
+        // Its time goes back for each further jump, to before this moment. Without the check she jumped twice then, with two circles.
+        if (this.at(pounce.up) && !this.jumped) this.bounce(pounce.lands - pounce.up);
         // Straight up again from where she came down.
         if (this.bounces > 0 && this.at(pounce.lands + (LARGE.on ? 0.3 : 0.1))) { this.bounces--; this.pick(); this.age = steps(pounce.lands - pounce.next); this.bounce(pounce.next); }
         if (now >= pounce.lands + pounce.ends) this.done();
