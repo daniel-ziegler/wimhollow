@@ -111,6 +111,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
       guide.leads = null;
       if (lives > 1 && via < ways.length) { const to = onIsle(isle, ways[via]!.go); guide.leads = to; if (gap(to) < 1.3 || now - viaSince > 8000) { via++; viaSince = now; } since = now; }
       else       if (at && 'go' in at) { const to = onIsle(isle, at.go); guide.leads = to; if (gap(to) < 1.3 || slow) next(); }
+      else if (at && 'push' in at) { if (!stage.ball) next(); else { guide.leads = { ...stage.ball, near: 2.2 }; since = now; } }
       else if (at && 'stay' in at) { const to = onIsle(isle, at.stay); guide.leads = to; if (stage.chests.size) next(); else since = now; }
       else if (at && 'hit' in at && !(at.calm && stage.foesHere.length > most)) { const spot = onIsle(isle, at.at), thing = isThere(at) ? [...adventure.thingsOf('landmark')].find(l => l.state.look === at.hit && Math.hypot(l.x - spot.x, l.z - spot.z) < 0.3) : undefined; if (!thing || slow) next(); else { guide.leads = { x: thing.x, z: thing.z, near: 1.9 }; if (gap(thing) < 2.5) strikes(thing); } }
       else if (at && 'open' in at) { const spot = onIsle(isle, at.open), chest = adventure.thingsOf('camp_chest').find(c => Math.hypot(c.x - spot.x, c.z - spot.z) < 0.3); if (!chest || chest.state.open) next(); else { guide.leads = { x: chest.x, z: chest.z, near: 1.4 }; if (gap(chest) < 1.9 && t % 500 === 0) receive.call(adventure, leader, { t: 'use', id: chest.id }); } }

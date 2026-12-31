@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { harm, spawnFoe } from '../src/rules/features/combat';
+import { harm, heal, spawnFoe } from '../src/rules/features/combat';
 import { LEASH, type Imp } from '../src/rules/features/imps';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
 import { fullHealth } from '../src/rules/features/kinds/strength';
@@ -10,10 +10,11 @@ import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
 
 const SIZE = 120, MID = SIZE / 2;
-function meadow() {
+/** water: a river across the whole land, three tiles wide, begins at this column. */
+function meadow(water?: number) {
   let now = 1e12, roll = 5, hurt = 0;
   // The start is far off, and whoever plays stays away from where wild ones live, so that only the called one is here.
-  const map: WorldMap = { size: SIZE, scenery: [], spawn: { x: 3, z: 3 }, tiles: Array(SIZE * SIZE).fill('grass') }, keep = () => {}, world = new World(map);
+  const map: WorldMap = { size: SIZE, scenery: [], spawn: { x: 3, z: 3 }, tiles: Array.from({ length: SIZE * SIZE }, (_, i) => (water !== undefined && i % SIZE >= water && i % SIZE < water + 3 ? 'water' : 'grass')) }, keep = () => {}, world = new World(map);
   const adventure = new Adventure(world, NEW_ADVENTURE, {
     now: () => now, random: () => (roll = (roll * 16807) % 2147483647) / 2147483647, cleared: keep,
     tell: message => { if (message.t === 'news' && message.feature === 'combat' && 'bit' in (message.news as object)) hurt++; },
@@ -22,7 +23,7 @@ function meadow() {
   const join = (name: string, x: number, z = MID) => { const p = world.join(name, 0, { x, z, facing: 0 }); adventure.joined(p); return p; };
   const run = (ms: number, each?: () => void) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; world.step(STEP_MS); each?.(); adventure.step(); } };
   const punch = (p: Player, foe: Imp) => adventure.receive(p, { t: 'ask', feature: 'combat', ask: { punch: Math.atan2(foe.x - p.x, foe.z - p.z), seen: now } });
-  return { adventure, join, run, punch, get hurt() { return hurt; } };
+  return { adventure, join, run, punch, heal: (p: Player) => heal(adventure, p, 1000), get hurt() { return hurt; } };
 }
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const tease = (p: Player, foe: Imp, gap: number) => { p.x = foe.x + gap; p.z = foe.z; };
@@ -91,4 +92,38 @@ it('thistle imps within ten tiles of one that is hit go for whoever hit it, and 
   // One that only came along calls nobody, until it is hit too.
   m.run(500); expect(next.target).toBe(null);
   harm(m.adventure, ada, near, 1); expect(next.target).toBe(ada.id);
+});
+
+// Across a river people shot nearly every kind until it was dead, and it only stood at the water.
+describe('shot by somebody it can\'t get to', () => {
+  const river = (open = false) => { const m = meadow(open ? undefined : MID + 4), ada = m.join('Ada', MID + 10), foe = spawnFoe(m.adventure, 'cub', MID, MID, null, 3)!; m.run(kindOf(foe).sprout + 100); return { m, ada, foe, full: fullHealth(kindOf(foe), foe, false) }; };
+  const shoots = (m: ReturnType<typeof meadow>, who: Player, foe: Imp, ms: number, much: number, each?: () => void) => { let t = 0; m.run(ms, () => { each?.(); if ((t += STEP_MS) % 500 === 0 && foe.state !== 'dead') harm(m.adventure, who, foe, much); }); };
+
+  it('it goes for them at once, gives up after a while, and gets well although they shoot on', () => {
+    const { m, ada, foe, full } = river();
+    harm(m.adventure, ada, foe, 1); m.run(200); expect(foe.target).toBe(ada.id);
+    shoots(m, ada, foe, 4000, full * 0.02); expect(foe.returning).toBe(false);
+    shoots(m, ada, foe, 40_000, full * 0.02);
+    expect(foe.state).not.toBe('dead'); expect(foe.hp).toBeGreaterThan(full * 0.6);
+  });
+  it('comes back as soon as somebody hits it whom it can get to', () => {
+    const { m, ada, foe, full } = river();
+    for (let i = 0; i < 20 && !foe.shuns; i++) shoots(m, ada, foe, 500, full * 0.02);
+    expect(foe.shuns).toBeDefined();
+    const bo = m.join('Bo', foe.x - 5); harm(m.adventure, bo, foe, 1); m.run(300);
+    expect(foe.shuns).toBeUndefined(); expect(foe.target).toBe(bo.id);
+  });
+  it('stays while a friend fights it up close', () => {
+    const { m, ada, foe, full } = river(), bo = m.join('Bo', MID - 1);
+    let left = 0; shoots(m, ada, foe, 15_000, full * 0.01, () => { bo.x = foe.x - 1.2; bo.z = foe.z; m.heal(bo); if (foe.returning) left++; });
+    expect(left).toBe(0);
+  });
+  it('never gives up on somebody who only walks backwards and shoots, or steps over the water for a moment', () => {
+    const open = river(true); let left = 0;
+    shoots(open.m, open.ada, open.foe, 15_000, 0.1, () => { open.ada.x = Math.min(MID + 14, open.foe.x + 6); open.ada.z = open.foe.z; open.m.heal(open.ada); if (open.foe.shuns) left++; });
+    expect(left).toBe(0);
+    const shore = river(); let t = 0;
+    shoots(shore.m, shore.ada, shore.foe, 20_000, 0.1, () => { t += STEP_MS; shore.ada.x = t % 5000 < 3500 ? MID + 9 : MID - 2; shore.m.heal(shore.ada); if (shore.foe.shuns) left++; });
+    expect(left).toBe(0);
+  });
 });

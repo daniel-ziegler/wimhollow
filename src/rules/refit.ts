@@ -23,11 +23,12 @@ function boardOf({ spots, empty }: State, was: Board): Board {
 }
 /** Everything that works on a board, by the numbers that its pieces have in `ids`, and which do nothing for want of energy or because something stops them. */
 function doing(board: Board, ids: readonly number[]): { on: Map<string, number>; off: number[] } {
-  const { arrows, areas, chains, shines, off } = work(board), on = new Map<string, number>(), to = (i: number) => wornIn(board.pieces[i]!.item) ?? ids[i]!;
+  const { arrows, areas, chains, shines, currents, off } = work(board), on = new Map<string, number>(), to = (i: number) => wornIn(board.pieces[i]!.item) ?? ids[i]!;
   for (const a of arrows) if (a.state === 'on' && a.back !== 'pays') on.set(`${ids[a.from]}>${a.way < 0 ? '' : a.to === null ? '' : to(a.to)}`, a.back ? WORTH.sets : WORTH.helps);
   for (const a of areas) for (const f of a.feels) on.set(`${ids[a.from]}~${to(f)}`, WORTH.near);
   for (const c of chains) on.set(`${ids[c.from]}!`, WORTH.near);
   for (const s of shines) on.set(`${ids[s.from]}*${to(s.to)}`, WORTH.near);
+  for (const c of currents) if (c.gear) for (const by of c.by) on.set(`${ids[by]}+${to(c.to)}`, WORTH.helps);
   return { on, off: [...off.keys()].map(i => ids[i]!) };
 }
 
@@ -43,6 +44,8 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
   /** Where each arrow of a piece goes to, one square on. */
   const reaches = (p: Placed) => { const cells = cellsOf(p); return pieceOf(p.item)!.arrows.map(([cell, way]): number => { const [x, y] = cells[cell]!, [dx, dy] = WAYS[(way + p.turn) % 4]!, c: Cell = [x + dx, y + dy]; return inField(c) ? keyOf(...c) : -1; }); };
   const touched = board.pieces.map((p, i) => (i !== g && was.on.has(`${i}>${slot}`) ? reaches(p).flatMap((k, nth) => (before.has(k) ? [nth] : [])) : []));
+  /** Element patches that lay beside the old piece and gave it their element. They have no arrow: they only have to touch it. */
+  const beside = (p: Placed, own: ReadonlySet<number>) => cellsOf(p).some(([x, y]) => WAYS.some(([dx, dy]) => inField([x + dx, y + dy]) && own.has(keyOf(x + dx, y + dy)))), leans = board.pieces.map((p, i) => i !== g && was.on.has(`${i}+${slot}`) && beside(p, before));
   /** What hangs on a patch and moves along with it: whatever points at it. */
   const hangs = (i: number): number[] => { const found = [i]; for (const at of found) { const own = new Set(keys(board.pieces[at]!)); board.pieces.forEach((p, j) => { if (!isFree(p) && !found.includes(j) && !touched[j]!.length && reaches(p).some(k => own.has(k))) found.push(j); }); } return found; };
 
@@ -91,7 +94,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
   const spots = everywhere({ ...old, item }).flatMap(at => {
     const own = new Set(keys(at));
     if ([...own].some(k => others.has(k))) return [];
-    const inWay = all.filter(i => i !== g && keys(board.pieces[i]!).some(k => own.has(k))), cut = all.filter(i => touched[i]!.length && !inWay.includes(i) && !touched[i]!.some(nth => own.has(reaches(board.pieces[i]!)[nth]!)));
+    const inWay = all.filter(i => i !== g && keys(board.pieces[i]!).some(k => own.has(k))), cut = all.filter(i => !inWay.includes(i) && (touched[i]!.length ? !touched[i]!.some(nth => own.has(reaches(board.pieces[i]!)[nth]!)) : leans[i] && !beside(board.pieces[i]!, own)));
     return [{ at, own, inWay, cut, rough: inWay.length * 3 + cut.length * 2 + emptyWas.filter(k => own.has(k)).length * 0.5 + apart(old, at) + (at.turn === old.turn ? 0 : 0.3) }];
   }).sort((a, b) => a.rough - b.rough).slice(0, TRIES.gear);
   let best: Board | null = null, most = -Infinity;
@@ -100,7 +103,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
     const done = new Set<number>();
     for (const i of [...inWay, ...cut].sort((a, b) => touched[b]!.length - touched[a]!.length)) {
       if (done.has(i) && state.spots[i]) continue;
-      const suits = (p: Placed) => { const to = reaches(p); return !touched[i]!.length || touched[i]!.some(nth => own.has(to[nth]!)); }, group = hangs(i).filter(j => !done.has(j));
+      const suits = (p: Placed) => { const to = reaches(p); return (!leans[i] || beside(p, own)) && (!touched[i]!.length || touched[i]!.some(nth => own.has(to[nth]!))); }, group = hangs(i).filter(j => !done.has(j));
       const found = (group.length > 1 ? moves(state, group, much, suits) : null) ?? moves(state, [i], much, suits) ?? (state.spots[i] ? null : moves(state, [i], -Infinity, () => true));
       if (found) { ({ state, much } = found); (group.length > 1 ? group : [i]).forEach(j => done.add(j)); }
     }
@@ -111,7 +114,7 @@ export function refit(board: Board, slot: WearSlot, item: ItemId): Board {
       if (!broken.length) break;
       const start = much, near = new Set(broken.flatMap(i => (state.spots[i] ? cellsOf(state.spots[i]).flatMap(([x, y]) => WAYS.map(([dx, dy]) => keyOf(x + dx, y + dy))) : [])));
       for (const i of [...broken, ...(off.length ? all.filter(j => pieceOf(board.pieces[j]!.item)!.conducts && !broken.includes(j)) : [])]) {
-        const connects = pieceOf(board.pieces[i]!.item)!.conducts, found = moves(state, [i], much, connects ? p => keys(p).some(k => near.has(k)) : p => !touched[i]!.length || touched[i]!.some(nth => own.has(reaches(p)[nth]!)));
+        const connects = pieceOf(board.pieces[i]!.item)!.conducts, found = moves(state, [i], much, connects ? p => keys(p).some(k => near.has(k)) : p => (!leans[i] || beside(p, own)) && (!touched[i]!.length || touched[i]!.some(nth => own.has(reaches(p)[nth]!))));
         if (found) ({ state, much } = found);
       }
       if (much <= start) break;

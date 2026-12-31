@@ -126,7 +126,7 @@ function live(game: Game): Scene {
         case 'slam': { const wave = new Wave(); group.add(wave.mesh); slams.add({ x: m.x, z: m.z, wide: m.wide, age: 0, waits: m.waits / 1000, runs: m.runs, wave, spots: sow(m.wide) }); break; }
         case 'pulse': {
           // What water mends is a small number, because it comes all the time.
-          const quiet = fightOf(game).imps.get(m.by)?.kind === 'drizzlepot'; for (const [on, much] of m.to) count(on, much, !quiet, quiet);
+          const quiet = !!m.quiet || fightOf(game).imps.get(m.by)?.kind === 'drizzlepot'; for (const [on, much] of m.to) count(on, much, !quiet, quiet);
           break;
         }
       }
