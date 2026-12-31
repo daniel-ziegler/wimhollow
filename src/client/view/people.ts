@@ -18,6 +18,7 @@ import { Sleeve } from './sleeve';
 import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
+import { slipped } from './moves/slips';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
@@ -800,8 +801,14 @@ export class PeopleView {
   }
   /** A weapon that is thrown is the same one as in the hand, only somewhere else, so whatever is on it comes along. */
   private letsFly({ held: thing }: Figure, id: number) {
-    if (thing?.item !== 'harvest_sickle') { inHands.delete(id); return; }
-    const { joint } = thing, to = flying.get(id);
+    if (!thing) { inHands.delete(id); return; }
+    const { joint } = thing, to = flying.get(id) ?? slipped.get(id);
+    if (thing.item !== 'harvest_sickle') {
+      inHands.delete(id);
+      if (!joint.matrixAutoUpdate && !to) joint.matrixAutoUpdate = true;
+      if (to) { joint.parent!.updateWorldMatrix(true, false); joint.matrixAutoUpdate = false; joint.matrix.copy(joint.parent!.matrixWorld).invert().multiply(to); joint.matrixWorldNeedsUpdate = true; }
+      return;
+    }
     joint.matrixAutoUpdate = true; joint.updateWorldMatrix(true, false);
     const at = inHands.get(id); if (at) at.copy(joint.matrixWorld); else inHands.set(id, joint.matrixWorld.clone());
     if (!to) return;
