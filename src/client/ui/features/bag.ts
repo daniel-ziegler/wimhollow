@@ -38,7 +38,8 @@ import { levelRow } from '../level-row';
 import { Leaves, star } from '../leaves';
 import { silkRow, type Turned } from '../silk-row';
 import { isFiner, SILKS } from '../../../rules/features/silk';
-import { isOnOwn, toCraft } from '../../goals';
+import { askedItems, isOnOwn, toCraft } from '../../goals';
+import { noteTouched, STORY_ICON, topThree, type Section } from '../top-three';
 import { AIM, inOrder, onShelves, shelfOf, type Shelf } from '../recipe-order';
 import { shapeDetails, shapePocket, unlearned } from '../unlearned';
 import { bestRank, gem, rankOf, RANKS } from '../find-rank';
@@ -253,6 +254,8 @@ export const bag: StartScreen = app => {
   const tell = () => { const item = inSlot(hand), now = item ? `${item} ${hand}` : ''; if (now !== told && !turning) { told = now; app.ask('bag', { hand: item, at: hand }); } app.hold(item); };
   /** Whether the inventory is unfolded above the hotbar, without the window, while the game goes on, and whether that was in a fight. */
   let unfolded = false, bold = false;
+  /** The section above the slots that shows all it has. */
+  let spread: Section | null = null;
   let wide = false, open = false, page: 'items' | 'board' | 'recipes' | 'cooking' | 'outfits' | 'professions' = 'items', trade: Craft = CRAFT_IDS[0]!, find: ItemId | null = null, recipesBy: RecipeSort = 'kind', dishesBy: DishSort = 'known', dish: DishId | 'how' | null = null, group: Kind | null = null, shown: RecipeId | null = null, note = '';
   /** Whether the patchwork has a window of its own. */
   let apart = kept.read<boolean>('board-apart') === true;
@@ -532,9 +535,17 @@ export const bag: StartScreen = app => {
     // What takes no slot lies in one small row above: seeds first, then what is always with you.
     const loose = carry.unpocketed(), shown = new Set<ItemId>([...wornNow(), ...TOOL_SLOTS.flatMap(slot => bestTool(game.bag, slot) ?? [])]), seeds = loose.filter(item => tabOf(item) === 'seeds'), others = only ? loose.filter(item => tabOf(item) !== 'seeds' && !shown.has(item)) : [];
     const little = (item: ItemId) => `<button type="button" class="seed ${stays(item)}"${newMark(item)} data-at="item-${item}" data-item="${item}" data-tip="${item}" aria-label="${ITEMS[item].name}, ${carry.spare(item)}">${picture(item)}${carry.spare(item) > 1 || tabOf(item) === 'seeds' ? `<b class="count">${carry.spare(item)}</b>` : ''}</button>`;
-    const deeds = only ? `<span class="deeds"><small>Sort</small>${Object.entries(SORTS).map(([way, [name]]) => `<button type="button" data-at="sort-${way}" data-tidy="bag" data-way="${way}">${name}</button>`).join('')}${open ? '' : `<button type="button" class="clad" data-at="to-outfits" data-outfits title="Change your outfit">${CLOAK}<span>Outfit</span></button>`}</span>` : '';
-    const row = seeds.length || others.length ? `<div class="seed-row">${seeds.length ? `<i title="Seed bag">${ICONS.seeds}</i>${seeds.map(little).join('')}` : ''}${others.length ? `${seeds.length ? '<i class="gap"></i>' : ''}${others.map(little).join('')}` : ''}</div>` : '';
-    return `${head}<div class="unfolded" role="group" aria-label="Inventory">${row || deeds ? `<div class="top-row">${row || '<i></i>'}${deeds}</div>` : ''}<div class="rows">${cells.map((c, i) => (c ? slot(c.item, c.count, i, c.nth) : `<div class="slot ${grows(i)}" data-cell="${i}"></div>`)).join('')}</div></div>`;
+    const deeds = only ? `<span class="deeds"><small title="Sort">Sort</small>${Object.entries(SORTS).map(([way, [name]]) => `<button type="button" data-at="sort-${way}" data-tidy="bag" data-way="${way}">${name}</button>`).join('')}${open ? '' : `<button type="button" class="clad" data-at="to-outfits" data-outfits title="Change your outfit">${CLOAK}<span>Outfit</span></button>`}</span>` : '';
+    const asked = askedItems(game);
+    /** One section: its icon, and the three that matter most, or all of them once you click the icon. */
+    const part = (id: Section, name: string, icon: string, all: readonly ItemId[]) => {
+      if (!all.length) return '';
+      const best = topThree(all, asked, carry.spare), more = all.length - best.length, on = more > 0 && spread === id;
+      const sign = more ? `<button type="button" class="all" data-at="all-${id}" data-section="${id}" aria-expanded="${on}" aria-label="${name}: ${on ? 'show fewer' : `show all ${all.length}`}" title="${name}">${icon}${on ? '' : `<b>+${more}</b>`}</button>` : `<i title="${name}">${icon}</i>`;
+      return `<div class="seed-row ${on ? 'wide' : ''}" role="group" aria-label="${name}">${sign}${(on ? all : best).map(little).join('')}</div>`;
+    };
+    const parts = part('seeds', 'Seed bag', ICONS.seeds, seeds) + part('story', 'Quest items', STORY_ICON, others), row = parts && `<div class="seed-rows">${parts}</div>`;
+    return `${head}<div class="unfolded" role="group" aria-label="Inventory">${row || deeds ? `<div class="top-row ${parts && spread ? 'spreads' : ''} ${seeds.length && others.length ? 'both' : ''}">${row || '<i></i>'}${deeds}</div>` : ''}<div class="rows">${cells.map((c, i) => (c ? slot(c.item, c.count, i, c.nth) : `<div class="slot ${grows(i)}" data-cell="${i}"></div>`)).join('')}</div></div>`;
   };
   /** The other menus, with their keys, each in the place that the arrangement gives it. */
   const ARROW = (down: boolean) => `<svg viewBox="0 0 24 14" aria-hidden="true"><path d="${down ? 'm4 3 8 8 8-8' : 'm4 11 8-8 8 8'}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -565,7 +576,7 @@ export const bag: StartScreen = app => {
   const fights = () => inFight() || fightOf(game).hunted(game.you, game.position.x, game.position.z);
   function unfold(value: boolean) {
     if (unfolded === value || (value && (open || busy() || !game.gear))) return;
-    unfolded = value; bold = fights(); if (!value) unseen.clear();
+    unfolded = value; bold = fights(); spread = null; if (!value) unseen.clear();
     swaps.close(); drop(); carry.let(); tip?.hide();
     hud.classList.toggle('unfolds', value);
     draw();
@@ -1157,11 +1168,12 @@ export const bag: StartScreen = app => {
 
   // ---- pressing ----
   hotbar.addEventListener('click', e => {
-    const on = (e.target as Element).closest<HTMLElement>('.unfold, [data-menus], [data-tidy], [data-outfits]');
+    const on = (e.target as Element).closest<HTMLElement>('.unfold, [data-menus], [data-tidy], [data-outfits], [data-section]');
     if (on) {
       on.blur();
       if (on.dataset.menus !== undefined) allOfThem();
       else if (on.dataset.outfits !== undefined) openOutfits();
+      else if (on.dataset.section) { const id = on.dataset.section as Section; spread = spread === id ? null : id; tip?.hide(); draw(); }
       else if (on.dataset.tidy) { if (isSort(on.dataset.way)) sortedBy = on.dataset.way; carry.tidy(false); }
       else { leaveBench(); if (small()) toggle(); else unfold(!unfolded); }
       return;
@@ -1466,6 +1478,7 @@ export const bag: StartScreen = app => {
       const held = inSlot(hand);
       // The rules do the same, so that the numbers are right at once.
       lay(usedUp(mine(), slotted, beforeMine, hand));
+      noteTouched(before, game.bag);
       before = game.bag; beforeMine = mine();
       // The stack in hand is used up, so go on with the next one.
       if (held && hand !== FRESH && inSlot(hand) !== held && bar.includes(held)) hand = bar.indexOf(held);

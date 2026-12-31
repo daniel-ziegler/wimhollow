@@ -28,7 +28,7 @@ export class Marks {
   constructor(private readonly sweep = 0.5, private readonly calm: () => boolean = () => false) { this.group.add(this.volts.group); }
 
   add(id: number, mark: Mark, lands: number, turns: boolean, look: string, side: 1 | -1 = 1) {
-    // A ring that is safe in its middle: the Knightshift's shield.
+    // A ring that is safe in its middle: Brightbeard's shield.
     if (mark.shape === 'ring' && look === 'hole') {
       const mesh = landMark('outer', mark.x, mark.z, mark.radius, { from: mark.safe?.[0]?.radius ?? 0, deep: 2.5 });
       this.group.add(mesh); this.lands.set(id, { mesh, age: 0, lands, off: -1 }); return;
