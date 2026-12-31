@@ -98,6 +98,8 @@ const waited = new WeakSet<Player>();
 const tell = (adventure: Adventure, player: Player, { xp, used }: Mine, gain?: number) => adventure.news('levels', { xp, used: [...used], ...(gain && { gain }), ...(isLater(adventure, player) && { later: true as const }) } satisfies LevelNews, player);
 
 export const levelOf = (adventure: Adventure, player: Player): number => levelWith(mineOf(adventure, adventure.key(player)).used);
+/** Whether they have come to the highest level at shrines, and not by a page made for trying. */
+export const isAtTop = (adventure: Adventure, player: Player): boolean => { const used = adventure.recall(`levels:shrines:${adventure.key(player)}`); return Array.isArray(used) && levelWith(used.map(String)) >= MOST_LEVEL; };
 /** For pages made for trying: they are at least at this level, without any shrine. */
 export function lift(adventure: Adventure, player: Player, level: number) {
   const mine = mineOf(adventure, adventure.key(player));
