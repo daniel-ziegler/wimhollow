@@ -422,13 +422,6 @@ function energyGoal(game: Game): Goal[] {
 const WAITING = { behind: 'Wait for your friends to catch up', apart: 'Meet your friends at the Seamantis' } as const;
 /** What each game was told last, for the map. */
 const TOLD = new WeakMap<Game, GoalsNews>();
-/** How far from the start someone went without its puzzle, in tiles, when they need a workbench of their own making. */
-const LEFT_START = 45;
-/** Whether the first cave still has to give you your workbench. Until then nothing shows its recipe, because people gathered for one and walked away from the puzzle. Whoever leaves the start without solving it sees the recipe and can craft one. */
-export function benchWaits(game: Game): boolean {
-  const { spawn } = game.land.map;
-  return game.gear && game.intro && TOLD.get(game)?.guide === 'puzzle' && !game.bag.workbench && [...game.recipes].every(id => id === 'workbench') && Math.hypot(game.position.x - spawn.x, game.position.z - spawn.z) < LEFT_START;
-}
 /** Whether you have beaten the Wartlock. */
 export const hasWonHere = (game: Game) => TOLD.get(game)?.won === true;
 export const hearGoals = (game: Game, told: GoalsNews) => { TOLD.set(game, told); };

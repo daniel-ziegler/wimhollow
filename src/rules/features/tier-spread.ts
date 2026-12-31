@@ -2,6 +2,7 @@
 // Only in worlds with gear, and never in the intro. The combat page has sliders for SPREAD and shows what comes of it (client/ui/features/spread-knobs.ts).
 import type { Adventure } from '../adventure';
 import { ROUND_MS } from '../daytime';
+import { campAt } from '../camps-land';
 import { climbAt, type ClimbId } from '../climb';
 import { levelThere } from '../hard-places';
 import { clamp, far, mix } from '../numbers';
@@ -50,11 +51,11 @@ const STORMY = [
 ] as const;
 /** Somebody this near who hasn't beaten the Tollstorm keeps a home as it was, in tiles, because the way to it goes over the mountain. */
 const SPARES = 46;
-/** 0 for a home that is as hard as ever, and 1, 2 or 3 for one of level 8, 9 or 10. */
+/** 0 for a home that is as hard as ever, and 1, 2 or 3 for one of level 8, 9 or 10. A camp with ground of its own stays 0: it has its own strength and its own XP. */
 export function stormAt(adventure: Adventure, home: Spot): number {
   if (!adventure.gear || isIntro(adventure)) return 0;
   const area = climbAt(adventure.land.map, home.x, home.z), level = area && AFTER_STORM[area];
-  if (!level || !lateOpen(adventure)) return 0;
+  if (!level || !lateOpen(adventure) || campAt(adventure.land.map, home.x, home.z)) return 0;
   return [...adventure.players.values()].some(p => far(p, home) < SPARES && !hasStorm(adventure, p)) ? 0 : level - HARDEST;
 }
 

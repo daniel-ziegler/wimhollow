@@ -2,6 +2,7 @@
 import type { Adventure } from '../../rules/adventure';
 import { isDown } from '../../rules/features/combat';
 import { prepareFeel, wearFeel } from '../../rules/features/feel-try';
+import { levelOf, lift } from '../../rules/features/levels';
 import type { ServerMessage } from '../../rules/protocol';
 import type { Player, World } from '../../rules/world';
 import { Ally, foesIn, PLAYS, type Scene } from './brain';
@@ -22,6 +23,8 @@ export class Party {
 
   /** Takes somebody in who has just joined, and gives them what their place wears. */
   add(player: Player, place: Place, nth = this.allies.length) {
+    // As far as whoever leads: the bosses after the Tollstorm hit everybody harder who comes too early.
+    lift(this.adventure, player, levelOf(this.adventure, this.leader));
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
     this.places.push(place.name); this.allies.push(new Ally(player, place.role, nth, PLAYS[this.group.skill]));
   }
