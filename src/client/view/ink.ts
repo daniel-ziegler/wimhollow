@@ -233,6 +233,34 @@ void main() { vec3 c = uColor; if (uGone > 0.) { vec3 q = vec3(mod(vAt.x, 64.), 
   paint.uniforms = { ...INK_VALUES, uColor: { value: new THREE.Color(color) }, uFlash: { value: 0 }, uGone: { value: 0 }, uFoot: { value: 0 } };
   return paint;
 };
+/** Light on somebody's own body, for what makes them stronger (body-light.ts). It never leaves their shape: energy runs out from the pendant over the whole body up to `uFront`, streams outward while they draw it in (`uDraw`), and then climbs up them slowly. Flat steps, as everywhere. */
+export const inkBody = () => {
+  const paint = make(/* glsl */`out vec3 vAt, vSeen; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vSeen = mat3(viewMatrix)*(mat3(place)*normal); gl_Position = projectionMatrix*viewMatrix*w; gl_Position.z -= .0003*gl_Position.w; }`,
+    /* glsl */`in vec3 vAt, vSeen; uniform vec3 uFrom, uFace, uPowers[3]; uniform float uFoot, uPower, uFront, uDraw, uFlow;
+float cut(vec3 p) { p = fract(p*vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y)*p.z); }
+float cuts(vec3 p) { vec3 i = floor(p), f = fract(p); f = f*f*(3. - 2.*f); return mix(mix(mix(cut(i), cut(i + vec3(1,0,0)), f.x), mix(cut(i + vec3(0,1,0)), cut(i + vec3(1,1,0)), f.x), f.y), mix(mix(cut(i + vec3(0,0,1)), cut(i + vec3(1,0,1)), f.x), mix(cut(i + vec3(0,1,1)), cut(i + vec3(1,1,1)), f.x), f.y), f.z); }
+vec4 all = vec4(0.);
+void lay(vec3 c, float a) { all = vec4(mix(all.rgb, c, a/max(.001, a + all.a*(1. - a))), a + all.a*(1. - a)); }
+void main() {
+  float edge = 1. - abs(normalize(vSeen).z); vec3 q = vAt - vec3(uFrom.x, uFoot, uFrom.z);
+  bool face = distance(vAt, uFace) < .215; // it stays clear, except while the light runs over it
+  if (uPower > .01) {
+    float far = distance(vAt, uFrom), past = uFront - far;
+    if (past > 0. && (!face || uDraw > .75)) {
+      lay(uPowers[1], .2*min(1., uPower));
+      // Its streams: long ones that run away from the pendant, or tongues that climb.
+      float out1 = cuts(vec3(normalize(vAt - uFrom + .001)*4.5) + vec3(0., 0., far*1.3 - uFlow*2.4)), rise = cuts(vec3(q.x*6.5, q.y*2.6 - uFlow*1.5, q.z*6.5)), run = mix(rise, out1, uDraw), least = mix(.8, .72, uDraw) - .17*uPower;
+      if (run > least) lay(run > least + .13 ? uPowers[2] : uPowers[1], run > least + .13 ? .95 : .8);
+      float rim = edge - (1. - .56*min(1.2, uPower)); if (rim > 0.) lay(rim > .2 ? uPowers[2] : uPowers[1], .95);
+      if (past < .13 && uDraw > .02) lay(past < .08 ? uPowers[2] : uPowers[1], uDraw);
+    }
+  }
+  if (all.a < .01) discard;
+  o = vec4(screen(all.rgb), all.a); }`, { transparent: true, depthWrite: false });
+  const flat = () => [new THREE.Color(), new THREE.Color(), new THREE.Color()];
+  paint.uniforms = { ...INK_VALUES, uFrom: { value: new THREE.Vector3() }, uFace: { value: new THREE.Vector3() }, uPowers: { value: flat() }, ...Object.fromEntries(['uFoot', 'uPower', 'uFront', 'uDraw', 'uFlow'].map(name => [name, { value: 0 }])) };
+  return paint;
+};
 /** The shape pressed flat onto the ground, away from the sun. It only darkens what the sun reaches, and never twice.
  * It also falls on grass that stands in it, but not on other solid things, trunks and rocks included. */
 export const pressed = (onto = SOLID, rises = false) => make(/* glsl */`${rises ? '#define RISES\nout float vUp;' : ''} ${HEIGHTS_GLSL} ${onto === SOLID ? '' : 'uniform float uHigh;'} in vec3 aPale; out vec2 vAt;

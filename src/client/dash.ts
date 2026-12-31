@@ -1,5 +1,5 @@
 // Your dash, at once in this browser. The server counts the charges again, see World.
-import { DASH, STEP_MS } from '../rules/config';
+import { DASH, RUN, STEP_MS } from '../rules/config';
 import { itemInfo, type Dashing } from '../rules/items';
 import type { Move } from '../rules/land';
 import type { Game } from './game';
@@ -13,6 +13,9 @@ export class Dash {
   private wish = -1e9;
   private next = 0;
   private way: Move = { dx: 0, dz: 1 };
+  /** With a Simmering Pot on the boots: how many steps of the run are still to come, and whether its first is among them. */
+  private runs = 0;
+  private fresh = false;
   /** When the last one began and when it is over, as you see it. */
   began = -1e9; ends = -1e9;
 
@@ -29,20 +32,30 @@ export class Dash {
   get calls() { return this.known === false && this.boots !== null; }
   get active() { return this.next > 0; }
   /** You asked for one, and it begins with your next step. */
-  comes(now: number) { return !this.next && this.boots !== null && now - this.wish <= EARLY && this.charge >= 1 - 1e-6; }
-  welcome() { this.charge = Infinity; this.given = null; this.known = null; this.next = 0; this.wish = -1e9; }
+  comes(now: number) { return !this.next && this.boots !== null && !this.boots.runs && now - this.wish <= EARLY && this.charge >= 1 - 1e-6; }
+  welcome() { this.charge = Infinity; this.given = null; this.known = null; this.next = this.runs = 0; this.wish = -1e9; }
   want(now: number) { this.wish = now; }
   frame(elapsedMs: number) { const { boots } = this; if (boots) this.charge = Math.min(boots.charges, this.charge + elapsedMs / boots.recharge); }
 
-  /** Starts the dash you asked for, if you can. Without a move it goes where you face. */
+  /** Starts the dash you asked for, if you can, or the run in its place. Without a move it goes where you face. */
   start(now: number, move: Move | null, facing: number): boolean {
     const { boots } = this;
     if (!boots || this.next || now - this.wish > EARLY || this.charge < 1 - 1e-6) return false;
     this.known = true;
-    this.wish = -1e9; this.charge = Math.min(boots.charges, this.charge) - 1; this.next = 1; this.began = now; this.ends = now + DASH.steps.length * STEP_MS;
+    this.wish = -1e9; this.charge = Math.min(boots.charges, this.charge) - 1; this.began = now;
+    if (boots.runs) { this.runs = RUN.steps; this.fresh = true; this.ends = now + RUN.steps * STEP_MS; return true; }
+    this.next = 1; this.ends = now + DASH.steps.length * STEP_MS;
     const dir = move && Math.hypot(move.dx, move.dz) > 0.01 ? Math.atan2(move.dx, move.dz) : facing;
     this.way = { dx: Math.round(Math.sin(dir) * 1000) / 1000, dz: Math.round(Math.cos(dir) * 1000) / 1000 };
     return true;
+  }
+  /** Your own step, as one of the run while that goes on. It goes on by time, also while you stand still. */
+  running(now: number, move: Move | null): Move | null {
+    if (!this.runs || now >= this.ends) { this.runs = 0; return move; }
+    this.runs--;
+    // The first is sent even without a direction, because the server begins to count with it.
+    if (this.fresh) { this.fresh = false; return { ...(move ?? { dx: 0, dz: 0 }), run: 1 }; }
+    return move && { ...move, run: 2 };
   }
   /** The steps that are still to come. */
   get left(): Move[] { return this.next ? DASH.steps.slice(this.next - 1).map((_, i) => ({ ...this.way, dash: this.next + i })) : []; }

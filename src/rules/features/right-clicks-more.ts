@@ -1,25 +1,25 @@
 // The right clicks of the other six weapons that had none, beside those in right-clicks.ts. Only the switch of the newer kind of gear lets anyone reach them (SPIRIT in rules/spirit.ts).
 // The Wooden Sword leaps ahead with a stab. The Silver Sword sends out an arc of wind. The Thistle Hammer hooks into the ground and drags everyone together. The Birch Bow makes arrows rain. The Wooden Staff blows everyone away and puts petals around people that stop a hit. The Silver Wand pushes everyone away with light.
-// Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through zap() and STRUCK.
+// Their blows are `special` in WEAPONS (combat.ts). None has an element of its own: whatever is on the weapon works here too, because all of it goes through wield() and STRUCK.
 import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
-import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, zap, type Blow, type Foe, type WeaponName } from './combat';
+import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, wield, type Blow, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
 import { heal, HEALED, livens, mendsWith } from './healing';
-import type { Imp } from './imps';
+import { DRAG, type Imp } from './imps';
 
 /** Distances in tiles, times in milliseconds. stops: how much room the leap leaves to the enemy it stops at. homes: how far it bends to one, in radians. steps: which part of the way each step of it goes. */
 export const LEAP = { far: 3, stops: 1.1, homes: 0.35, steps: [0, 0.1, 0.4, 0.35, 0.15] };
 /** The arc of wind that leaves the Silver Sword, as wide all the way and through everyone. How far it goes is `reach` of the blow. from: where it leaves the blade, in tiles. speed: in tiles for each second. wide: to each side. */
 export const ARC = { from: 0.7, speed: 30, wide: 1.05 };
 /** wide: around the spot it hooks into. to: how far in front of whoever swings they end up. */
-export const HOOK = { wide: 4, to: 1.35, /** What an enemy is pushed to go one tile, before its slide is over. */ tile: 8 };
+export const HOOK = { wide: 4, to: 1.35, tile: DRAG.tile };
 /** falls: from the shot until the first arrows come down. hits: how often each enemy in it is hit, and every: how long between two. */
 export const RAIN = { wide: 1.9, falls: 450, hits: 5, every: 400 };
 /** near: friends this close get them too. throws: how far its blast throws whoever is closest, in tiles. */
@@ -57,7 +57,7 @@ function around(adventure: Adventure, player: Player, piece: SlotBuild, at: { x:
   const weapon = piece.item as WeaponName, own = WEAPONS[weapon] as { special?: Blow }, damage = tenth(own.special!.damage * might(adventure, player, piece)), hit = enemiesNear(adventure, at, wide + 2).filter(who => gap(who, at) - wideOf(who) <= wide);
   hit.forEach((who, i) => {
     const { dir, push, drag } = how(who), move = counts && !i ? lastOf(weapon) : 0;
-    zap(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
+    wield(adventure, player, who, dir, { damage, stagger: own.special!.stagger, push, ...(!push && { still: true }), ...(drag && { drag }) });
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   });
   if (swings) for (const heard of SWUNG) heard(adventure, { player, damage, dir: player.facing, move: lastOf(weapon) });
@@ -101,7 +101,7 @@ function flyOn(adventure: Adventure, arc: Arc) {
     // The first counts as the end of a combo.
     const move = met.size ? 0 : lastOf('moonsliver');
     met.add(who);
-    zap(adventure, by, who, dir, { damage, stagger: WEAPONS.moonsliver.special.stagger, push: WEAPONS.moonsliver.special.push });
+    wield(adventure, by, who, dir, { damage, stagger: WEAPONS.moonsliver.special.stagger, push: WEAPONS.moonsliver.special.push });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move });
   }
 }

@@ -9,6 +9,8 @@ export const DASH = {
   /** For this many steps nothing can hurt you. None for now: it may become an upgrade. */
   dodge: 0,
 } as const;
+/** A run in place of a dash, see Dashing.runs. steps: how many it lasts. late: so many more may pass until the last of them is here, because messages arrive unevenly. */
+export const RUN = { steps: 40, late: 10 } as const;
 /** What the server allows of the pull that comes with an attack: tiles in one step, tiles saved up, and tiles back per second. How far each attack pulls is in WEAPONS. */
 export const PULL = { step: 3.3, most: 4, back: 3 } as const;
 /** How much of their speed people keep in a puddle of honey. A dash goes right through. */

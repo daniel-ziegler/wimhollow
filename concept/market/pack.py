@@ -10,6 +10,8 @@ def read(name,cr,cs,size):
   near=np.fromfile(D+name+'.near',np.uint16); M=int(len(near)**.5); near=near.reshape(M,M); r,u,y,n=places(near,cr,cs,size)
   o=at(outer,r,u,r0,u0,.1); k=at(rock,r,u,r0,u0,.1); l=at(land,r,u,L[0],L[1],.25)
   inside=(o>-.15)&(u<74.75); door=(np.abs(r-24)<5.6)&(u>73)&(u<76.7)
+  # the foot of the cliff on both sides of the door, down to the ground, and its grass only close to it
+  if BIGGER: c=np.asarray(Image.open(D+name+'.png').convert('RGB').resize((near.shape[0],)*2,Image.BOX)).astype(int); door|=(r>7)&(r<33.2)&(u>73)&(u<np.where(c[...,1]>c[...,0]+12,76.7,78))
   keep=inside|((o>-2.6)&(y>.15)&(u<75.4))|(y>1.6)|(door&(y>.1))
   low=inside&(l>=.6)&(y<=-.06); keep&=(y>-.06)|low|((l<.6)&(y>-5.3)&(o>-2.6)); keep&=near>150 # nothing was drawn there. Treetops can come as near as bake.ts can tell
   # what isn't there takes the color beside it, so that nothing else shines through at its edges

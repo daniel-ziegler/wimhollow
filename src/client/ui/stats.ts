@@ -7,11 +7,10 @@ import type { Build, SlotBuild } from '../../rules/features/build';
 import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
-import { GRUDGE, TAUNT } from '../../rules/features/grudges';
 import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
-import { givesOf, GUARD, lessBy } from '../../rules/features/shield';
+import { givesOf, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
 import { energyIn, isPast, isQuiver, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId, type Items, type RecipeId, type Worn } from '../../rules/items';
 import { numbersOf, plain } from './numbers';
@@ -60,7 +59,7 @@ function gear(piece: SlotBuild): Stat[] {
       ...(n.heals ? [combo(HEALING, once ? `${list(heals.slice(-1), was.heals?.slice(-1))} on the Finisher` : list(heals, was.heals), healed, a(sum(was.heals ?? []), was.time))] : []), ...balm(`every ${seconds(BALM.wait)}`),
       { name: REACH, value: `${least === most ? tiles(most) : `${tiles(least)} to ${tiles(most)}`}${others.includes(end) ? '' : `, Finisher ${tiles(end)}`} tiles` }, ...(piece.quicker === 1 ? [] : [{ name: 'Speed', value: mark(`${piece.quicker > 1 ? '+' : '−'}${percent(Math.abs(piece.quicker - 1))}`, piece.quicker, 1) }]),
       ...(livens(piece) ? [glow] : []), ...(hearts ? [health(hearts * HEART_KINDS[0].adds)] : []),
-      ...(isShield(item) ? [...worn(piece), { name: 'Perfect Block’s cooldown', value: seconds(GUARD.wait / piece.quicker) }] : []),
+      ...(isShield(item) ? worn(piece) : []),
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
@@ -68,9 +67,7 @@ function gear(piece: SlotBuild): Stat[] {
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
-    case 'acorn_shield': return [...worn(piece), { name: 'Blocks', value: `${percent(1 - GUARD.half)} of the damage` }, cooldown('Perfect Block’s cooldown'),
-      { name: 'Perfect Block hits', value: `${list(n.deals!, was.deals)}, within ${long(GUARD.reach)}` }, ...jumps, ...healing(' each, on a Perfect Block'), ...balm(`${n.heals ? 'around you' : 'around you, on a Perfect Block'}`),
-      { name: 'Taunts', value: `${tiles(TAUNT.reach)} around, for ${seconds(TAUNT.lasts * piece.efficacy)}` }, { name: 'Taunt’s cooldown', value: seconds(TAUNT.wait) }, { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
+    case 'acorn_shield': return worn(piece);
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Weapon', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
     case 'leather_boots': case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];

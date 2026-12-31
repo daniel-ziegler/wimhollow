@@ -1,29 +1,25 @@
 // Grudges: whom each enemy is angriest at, and taunts, which come before that. Only in worlds with gear, and kept only while a world runs.
-// Damage and healing add to them in combat.ts and healing.ts, shields in guard.ts. imps.ts and toad.ts ask against() whom to go for.
+// Damage and healing add to them in combat.ts and healing.ts, shields in shield-throw.ts. imps.ts and toad.ts ask against() whom to go for.
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 
 export const GRUDGE = {
   /** For each damage, and for each health that someone really got back. */
   damage: 1, heal: 1,
-  /** Instead of `damage`, for a swing by someone who wears a shield. */
-  shielded: 1.5,
-  /** On top of the damage, for a clean block and for a taunt. */
-  block: 30, taunt: 20,
+  /** On top of the damage, for a taunt. */
+  taunt: 20,
   /** An enemy turns to someone else once its grudge against them is this much bigger, so that it doesn't turn with every blow. */
   margin: 0.1,
   /** It takes this long to turn, in milliseconds, so that both people see it coming. */
   turns: 1000,
 } as const;
-/** For `lasts` milliseconds, enemies within `reach` tiles go for whoever taunted, whatever their grudges say. */
-export const TAUNT = { lasts: 4000, wait: 10_000, reach: 7 } as const;
 /** The red line flashes once someone is this close to taking over, unless they did nothing for so many milliseconds. Once it flashes at someone, it stays with them until they fall further back, so that it doesn't jump between two people. */
 const NEAR = 0.9, LATELY = 2500, STILL = 0.8;
 
 /** The number of each boss here. Other enemies have their own, which start at 1. */
 export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2 } as const;
 export const TOAD_ID = BOSS_IDS.wartlock;
-/** What a boss tells about itself, so that it can be taunted, blocked and angry at a healer. It is part of its `Foe`. */
+/** What a boss tells about itself, so that it can be taunted and angry at a healer. It is part of its `Foe`. */
 export interface Mind {
   readonly id: number;
   /** Not at home, and not beaten. */
@@ -91,7 +87,7 @@ export class Grudges {
   }
 
   /** Makes these enemies go for someone at once. */
-  taunt(player: Player, foes: Iterable<number>, ms: number = TAUNT.lasts) {
+  taunt(player: Player, foes: Iterable<number>, ms: number) {
     const { now } = this.adventure;
     for (const foe of foes) {
       this.add(player, foe, GRUDGE.taunt);

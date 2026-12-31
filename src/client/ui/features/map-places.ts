@@ -15,6 +15,9 @@ import { fallsAt } from '../../../rules/waterfall';
 import { CAVE, caveIn, isGiven, risesOn } from '../../../rules/cave';
 import { FENCINGS } from '../../fencing';
 import { cookStageOf, smellsSoup } from '../../cook';
+import { findsNear } from '../../finds-near';
+import { spiritStageOf } from '../../stump-spirit';
+import { SPIRIT_NAME } from '../../../rules/stump-spirit';
 import { farmMarks, hasWonHere } from '../../goals';
 import { isAway, nameOf, rareTreesOf, type RareWood } from '../../../rules/chopping';
 import type { Game } from '../../game';
@@ -36,6 +39,8 @@ export interface MapPlace {
   line?: string;
   /** A bigger icon. */
   boss?: true;
+  /** A smaller icon, for what there is a lot of. It never shows at the edge. */
+  small?: true;
   /** You are told to go there now. So it shows at the edge of the small map while it is further away. */
   wanted?: boolean;
   /** Also where nobody has been yet. */
@@ -67,6 +72,7 @@ const reviewed = (game: Game): MapPlace[] => {
     { ...map.spawn, icon: 'start', name: 'Start', line: 'Everyone begins here.' },
     ...[...things.values()].flatMap((t): MapPlace[] => (t.kind === 'trader' ? [{ x: t.x, z: t.z, icon: 'trader', name: 'Ondalo', line: 'The trader at the end of the river.' }]
       : t.kind === 'mushroom_cook' && (cookStageOf(game) !== null || smellsSoup(game, hasWonHere(game))) ? [{ x: t.x, z: t.z, icon: 'soup', name: 'Mushroom cook', line: 'It teaches cooking, for the answer to its riddle.' }]
+      : t.kind === 'stump_spirit' && spiritStageOf(game) === 'done' ? [{ x: t.x, z: t.z, icon: 'stump', name: SPIRIT_NAME, line: 'It sells the spirit deer and weapon maps.' }]
       : t.kind === 'moon_door' ? [{ x: t.x, z: t.z, icon: 'moon', name: 'Moon door', line: t.state.open ? 'It is open.' : 'It opens with a moon piece.' }]
       : t.kind === 'beach_gate' && isMiddle(t, map) ? [{ x: t.x, z: t.z, icon: 'gate', name: 'Driftwood gate', line: t.state.open ? 'It is open.' : 'It is barred on the side of the beach.' }] : [])),
     ...(map.market ? [{ ...fromMarket(0, 0), icon: 'market' as const, name: 'Ruined market' }] : []),
@@ -125,6 +131,8 @@ export const PLACES: readonly ((game: Game) => readonly MapPlace[])[] = [
   ({ land: { map: { mountain } } }) => (mountain ? [{ ...(mountain === 'climb' ? fromMountain(-50, -240) : fromMountain(-2, -14)), icon: 'mountain', name: 'Snowy mountain' }] : []),
   // Last, so that they hide nothing.
   game => stones(game, false),
+  // What a good gatherer knows is there.
+  game => findsNear(game).map(({ x, z, name, icon }): MapPlace => ({ x, z, name, icon, unseen: true, small: true })),
   // Rare trees, once you have been near one. Never one that got away: nothing shows where it went.
   ({ land }) => rareTreesOf(land).flatMap(t => (isAway(land, t.id) ? [] : [{ x: t.x, z: t.z, icon: TREE_ICONS[t.wood as RareWood], name: nameOf(t), line: 'Everyone who stands by gets its wood.' }])),
 ];

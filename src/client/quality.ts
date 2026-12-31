@@ -1,5 +1,6 @@
 // How finely the picture is drawn. On its own the game begins with the finest, and draws fewer points and plants as soon as pictures stay slow here, which is mostly a weak graphics chip or none.
 import { chipKind, chipName } from './speed';
+import { TRY } from './address';
 import { kept } from './ui/pane';
 
 /** What people pick in the menu. 'low' begins at a plainer picture, and goes on to the plainest by itself where even that is slow. */
@@ -13,6 +14,8 @@ export const LEVELS: readonly Level[] = [
   { points: 1_000_000, ratio: 1.25, land: 0.75, plants: 8, smooth: true },
   { points: 420_000, ratio: 1, land: 0.6, plants: 4, smooth: false },
 ];
+/** The page with the spirit deer stands open beside other work, so it leaves some of the graphics chip to that. */
+const FINEST = TRY.includes('show=steed') ? 1 : 0;
 const LOW = 2, PLAINEST = LEVELS.length - 1;
 
 /** A picture that usually takes longer than this, in milliseconds, is slow. A steady 33 is often a device that saves power, and a plainer picture wouldn't change it. */
@@ -118,8 +121,8 @@ export class Quality {
 
   /** Pictures that a program takes are always the finest: it draws without a graphics chip, and nobody waits for it. */
   private begin() {
-    const { pick } = this, fits = kept.read<number>(FITS), last = Number.isInteger(fits) ? Math.min(PLAINEST, Math.max(0, fits!)) : 0;
-    this.fitting = pick === 'normal' || (pick === 'auto' && navigator.webdriver) ? null : new Fitting(pick === 'low' ? LOW : last, pick === 'low' ? LOW : 0);
+    const { pick } = this, fits = kept.read<number>(FITS), last = Number.isInteger(fits) ? Math.min(PLAINEST, Math.max(FINEST, fits!)) : FINEST;
+    this.fitting = pick === 'normal' || (pick === 'auto' && navigator.webdriver) ? null : new Fitting(pick === 'low' ? LOW : last, pick === 'low' ? LOW : FINEST);
     this.show(LEVELS[this.fitting?.level ?? 0]!);
   }
   /** Call for every picture. counts: whether it showed the world to someone playing. */

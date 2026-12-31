@@ -7,7 +7,7 @@ import { WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
-import { calmDown, shieldNews } from './between';
+import { calmDown } from './between';
 import { boardWith, type Row } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
 import { rankText, readRank } from './kinds/ranks';
@@ -17,7 +17,6 @@ import { ELEMENTS } from './build';
 import { SPIRIT } from '../spirit';
 import { forgetLast } from './gear';
 import { lay, liftPockets } from './patchwork';
-import { cleanSooner } from './shield';
 import { setLinked } from './first-energy';
 
 /** The name under which the page passes on all news to the playground's own screen. */
@@ -154,9 +153,15 @@ const SEWN = {
   dash_wind: { name: 'Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['wind_patch', 2, 6, 2]] },
   dash_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['shadow_patch', 2, 6, 2]] },
   dash_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['radiance_patch', 2, 6, 2]] },
+  // The Simmering Pot on each kind of gear that it changes, and the same gear without it.
+  pot_none: { name: 'Without it', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0]] },
+  pot_sword: { name: 'On the sword', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
+  pot_staff: { name: 'On the staff', pieces: [['bloom_staff', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
+  pot_boots: { name: 'On the boots', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 6, 2]] },
   bend_cup: { name: 'Wind and Fire, with the Acorn Cup', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['wind_patch', 4, 3, 2], ['friendship_braid', 4, 2, 2], ['acorn_cup', 1, 2, 0]] },
   bend_owl: { name: 'Shadow with the Night Owl', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['shadow_patch', 2, 2, 0], ['night_owl', 0, 0, 0]] },
   bend_tinder: { name: 'Fire that a Finisher sets off', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0], ['tinderbox', 0, 0, 0]] },
+  calmer: { name: 'Hourglass and Pocket Watch', pieces: [['moonsliver', 5, 0, 0], ['yellow_pendant', 3, 3, 0], ['leather_boots', 0, 6, 0], ['hourglass', 2, 3, 0], ['pocket_watch', 1, 0, 0]] },
   clocks: { name: 'Shorter cooldowns', pieces: [['frostfang', 3, 2, 0], ['leather_boots', 0, 1, 0], ['yellow_pendant', 5, 5, 0], ['hourglass', 0, 0, 1], ['hourglass', 3, 1, 1], ['cuckoo_clock', 1, 2, 0]] },
   washing: { name: 'Room for more patches on gear', pieces: [['moonsliver', 2, 0, 0], ['yellow_pendant', 6, 0, 0], ['leather_boots', 3, 5, 0], ['clothespin', 1, 0, 0], ['fire_patch', 1, 1, 0], ['ladybird', 1, 2, 0], ['lucky_penny', 3, 0, 2], ['mosquito', 3, 1, 2], ['clothesline', 1, 5, 0], ['hourglass', 3, 4, 1], ['hourglass', 4, 4, 1], ['swallow', 5, 5, 2], ['fire_patch', 4, 6, 3]] },
   hot_fire: { name: 'Fire, with Thorns on it', pieces: [['moonsliver', 3, 2, 0], ['yellow_pendant', 5, 5, 0], ['leather_boots', 1, 5, 0], ['fire_patch', 2, 3, 0], ['bramble_thorn', 1, 3, 0], ['bramble_thorn', 2, 4, 3], ['bramble_thorn', 4, 3, 2]] },
@@ -175,6 +180,8 @@ const SEWN = {
 } as const satisfies Record<string, { name: string; pieces: readonly Row[]; /** Empty pockets beside them. */ room?: readonly Cell[]; open?: true }>;
 /** Those for the elements, in lines. */
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl'], ['dash_fire', 'dash_lightning', 'dash_life', 'dash_wind', 'dash_shadow', 'dash_radiance']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
+/** Those for the Simmering Pot. */
+export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for areas. */
 export const AREA_BOARDS = ['area_all', 'area_frog', 'area_pinwheel', 'area_ring', 'area_gnome', 'area_birds'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the tags, by how many. */
@@ -450,5 +457,4 @@ export function wearFeel(adventure: Adventure, player: Player, feel: Feel, bare:
   if (!begun.has(player)) { begun.add(player); forgetLast(adventure, player); }
   calmDown(player);
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
-  cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
 }

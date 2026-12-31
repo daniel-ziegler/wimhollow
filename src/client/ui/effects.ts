@@ -1,6 +1,8 @@
 // What everything in the game does, as data for effect.ts, which turns it into lines. Nothing here is written for one item: it is read from the rules, so a new patch or a changed number has its tooltip by itself.
 // There are no texts here, only ids and numbers from the rules. tests/effects.test.ts checks that, and compares the numbers with a fight.
 import { ELEMENTALS, rulesFor, STRENGTHENED, type Bend, type Hold } from '../../rules/elementals';
+import { RUN, STEP_MS } from '../../rules/config';
+import { SIMMER } from '../../rules/features/simmer';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
@@ -11,9 +13,9 @@ import { FAN, KNIVES } from '../../rules/features/offhands';
 import { BORROW } from '../../rules/features/buckle';
 import type { Build, SlotBuild } from '../../rules/features/build';
 import { RING, ringOf } from '../../rules/features/boots';
-import { energyIn, isShield, wearOf, type ItemId, type WearSlot } from '../../rules/items';
+import { energyIn, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, takesOf, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
-import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
+import { ENERGY_PATCHES, GIVES, RELEASES, rushWith, SPIRIT, type Energy } from '../../rules/spirit';
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
 
@@ -75,9 +77,9 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 }
 
 /** What Shift does with a pendant's energy. */
-export function releaseEffects(energy: Energy): Effect[] {
-  const { yellow, blue } = RELEASES;
-  return energy === 'yellow' ? [{ does: stat('attack', yellow.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: yellow.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }, { when: 'block_next', does: { k: 'damage', part: blue.stronger, of: 'taken' }, to: 'enemy' }];
+export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
+  const { yellow, blue } = RELEASES, rush = rushWith(efficacy);
+  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
 }
 
 // ---- patches ----
@@ -98,7 +100,7 @@ export function wants(item: ItemId): WearSlot | 'gear' | 'any' { const { change 
 
 /** What a change does, to whatever `on` says: the gear at an arrow, or in an area. slot: the piece it is on, once that is known. */
 export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlot | null = onlyFor(change)): Effect[] {
-  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, hastens, ticks } = change, all: Effect[] = [];
+  const { efficacy, stronger, quicker, bigger, grudge, twice, mends, steals, crits, finishes, finales, grander = finales, opens, mirrors, holds, drums, drinks, brims, bleeds, pricks, hastens, ticks, simmers } = change, all: Effect[] = [];
   const add = (does: Does, more: Partial<Effect> = {}) => { all.push({ ...on, does, ...(does.k === 'stat' && does.by < 0 && !['grudge', 'cooldown', 'taken', 'dash', 'right', 'shift', 'press'].includes(does.stat) && { bad: true as const }), ...more }); };
   if (efficacy) add(stat('efficacy', efficacy));
   if (stronger) add(stat('both', stronger));
@@ -119,6 +121,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
   if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });
   if (twice) { if (slot) add(slot === 'boots' ? stat('charge', 1, true) : stat('both', TWICE.part)); else add({ k: 'by', of: [['weapon', stat('both', TWICE.part)], ['boots', stat('charge', 1, true)]] }); }
+  if (simmers) { const slow: Does = { k: 'simmers', part: simmers, ms: (SIMMER.parts - 1) * SIMMER.beat }, runs: Does = { k: 'runs', part: simmers, ms: RUN.steps * STEP_MS }; add(slot ? (slot === 'boots' ? runs : slow) : { k: 'by', of: [['weapon', slow], ['boots', runs]] }); }
   if (mends) add({ k: 'heal', much: BALM.heals }, { to: 'group', within: BALM.reach });
   if (drums) {
     const { ring, longer, longest } = ENERGY_PATCHES;
@@ -242,7 +245,7 @@ export function bothOf(piece: SlotBuild): 'both' | 'damage' | 'healing' {
   return heals.reduce((a, b) => a + b, 0) <= grows ? 'damage' : deals ? 'both' : 'healing';
 }
 /** What people do with this piece to set off a patch at its green arrow. */
-export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'boots' ? 'dash' : wearOf(item) === 'weapon' ? 'finisher' : isShield(item) ? 'block' : energyIn(item) ? 'shift' : 'use');
+export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'boots' ? 'dash' : wearOf(item) === 'weapon' ? 'finisher' : energyIn(item) ? 'shift' : 'use');
 /** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
 export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
 /** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. */

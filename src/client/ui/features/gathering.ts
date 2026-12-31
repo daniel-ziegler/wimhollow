@@ -1,6 +1,7 @@
 // A small line for whatever comes into your bag, such as "+2 Gem fruit", at the lower left above what you wear. A special find gets a larger one that stays longer (ui/find-rank.ts).
 import { ITEM_IDS, ITEMS, replacedBy, type ItemId, type Items } from '../../../rules/items';
 import { arriving } from '../../arriving';
+import { openedOf } from '../../opened';
 import { canSew } from '../../sewing';
 import { findLine, findTry, RANK_STAYS, rankOf } from '../find-rank';
 import { isPatch, kindWord } from '../kinds';
@@ -53,7 +54,9 @@ export const gathering: StartScreen = ({ game }) => {
     welcome() { before = tools = game.bag; lines.clear(); later.clear(); arriving.clear(); list.replaceChildren(moments.element); },
     changed() {
       if (game.bag === before) return;
-      for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
+      const chests = openedOf(game);
+      chests.look();
+      for (const item of ITEM_IDS) { const more = (game.bag[item] ?? 0) - (before[item] ?? 0); if (more > 0) { if (chests.takes(item, more) || arriving.has(item)) later.set(item, (later.get(item) ?? 0) + more); else got(item, more); } }
       before = game.bag; tools = { ...tools, ...before };
     },
     frame(now) {

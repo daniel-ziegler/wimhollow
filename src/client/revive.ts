@@ -3,6 +3,7 @@
 import { FALLS, REVIVE } from '../rules/features/revive';
 import { between } from '../rules/numbers';
 import type { Fight } from './fight';
+import type { Person } from './game';
 
 /** When the last heart is gone: so long until it begins to grow dark, and until all is dark, in milliseconds. */
 const DARKENS = 1200, DARK = FALLS - 250;
@@ -13,6 +14,16 @@ const HEARTS = [REVIVE.flow + 0.7, REVIVE.flow + 2.1] as const;
 export const revivedFor = (fight: Fight, who: number, now: number) => (now - (fight.woke.get(who) ?? -Infinity)) / 1000;
 /** Whether you can't do anything yet. */
 export const isReviving = (fight: Fight, who: number, now: number) => revivedFor(fight, who, now) < REVIVE.land;
+/** Seconds until others are surely drawn where they wake up. Until then they may still be on their way there from where they fell. */
+const ARRIVES = 0.8;
+/** Whether to draw someone on the ground, or as Wim lifts them up. Nobody else lies there once they walk, also when the news of it came late. */
+export function isLying(fight: Fight, { id, walking }: Pick<Person, 'id' | 'walking'>, now: number, own = false): boolean {
+  if (fight.down.has(id)) return true;
+  const s = revivedFor(fight, id, now);
+  if (s >= REVIVE.land || fight.walked.has(id)) return false;
+  if (walking && s > ARRIVES && !own) { fight.walked.add(id); return false; }
+  return true;
+}
 /** How black your screen is, and how dark it is around you, from 0 to 1. */
 export function darkness(fight: Fight, who: number, now: number): { black: number; around: number } {
   if (fight.down.has(who)) { const ms = now - (fight.fell.get(who) ?? -Infinity); return { black: between(DARKENS, DARK, ms), around: between(200, 1500, ms) }; }

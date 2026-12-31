@@ -7,7 +7,7 @@ import { tileAt } from './map';
 import room from './furniture-room.json';
 import type { Spot } from './spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from './things';
-import { formOf, pathOf } from './wall-forms';
+import { DIAGONAL, endsOf, formOf, pathOf } from './wall-forms';
 
 /** The packs, in the order in which Ondalo shows them. Saved by name, so never rename one, and neither a piece. plant: what grows, for that pack. stony: the share of stones among its stones and branches. */
 export const PACKS = {
@@ -100,26 +100,34 @@ function meet(a: Box, b: Box, spare = HAIR): boolean {
 /** How far a point is from a box, 0 inside. */
 function farFromBox(box: Box, at: Spot) { const { x, z } = into(box, at); return Math.hypot(Math.max(0, Math.abs(x) - box.wide), Math.max(0, Math.abs(z) - box.deep)); }
 
-/** How high the middle of a hanging piece is, so that it stays on a wall 1.34 tall. */
-const hungAt = (id: PieceId) => 1.28 - roomOf(id).high;
+/** How high the middle of a hanging piece is, so that it stays on a wall 1.75 tall. */
+const hungAt = (id: PieceId) => 1.52 - roomOf(id).high;
 /** How high over the ground a piece is. */
 export function heightOf(land: Pick<Land, 'things'>, { piece, on }: Pick<Stands, 'piece' | 'on'>): number {
   if (hangs(piece)) return hungAt(piece);
   const table = on ? land.things.get(on) : undefined, under = table && standsOf(table);
   return under ? roomOf(under.piece).top?.y ?? 0 : 0;
 }
-/** The straight walls whose side toward the viewer has a spot near this one, and how a piece hangs there: in the middle of the piece of wall. */
-export function hungOn(land: Land, piece: PieceId, near: Spot): Stands | null {
+/** How a piece hangs on a straight or slanting wall: in its middle, on either side. */
+function sidesOf(wall: Thing, piece: PieceId): Stands[] {
+  if (wall.kind !== 'wall' || formOf(wall.state) > DIAGONAL || wall.state.pane === true) return [];
+  const [a, b] = endsOf(wall), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, long = Math.hypot(b.x - a.x, b.z - a.z), out = WALL_THICK - 0.03 + roomOf(piece).back!;
+  return [0, 1, 2, 3, 4, 5, 6, 7].flatMap(way => { const to = outOf({ x: 0, z: 0, way }, { x: 0, z: 1 }); return Math.abs(to.x * (b.x - a.x) + to.z * (b.z - a.z)) < 0.01 * long ? [{ piece, x: x + to.x * out, z: z + to.z * out, way, on: 0 }] : []; });
+}
+function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number; at: Stands; wall: Thing }> {
+  const seen = new Set<Thing>();
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at, wall }; } }
+}
+const apart = (a: number, b: number) => { const by = Math.abs(a - b) % 8; return Math.min(by, 8 - by); };
+/** Where a piece hangs near a spot: on the closest wall, and on the side that it faces the most when it is turned this way. */
+export function hungOn(land: Land, piece: PieceId, near: Spot, way = 0): Stands | null {
   let best: Stands | null = null, least = 0.9;
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) {
-    if (wall.kind !== 'wall' || formOf(wall.state)) continue;
-    const far = Math.hypot(wall.x - near.x, wall.z - near.z), along = Number(wall.state.turn) % 2 === 1, out = WALL_THICK - 0.03 + roomOf(piece).back!;
-    if (far < least) { least = far; best = { piece, x: wall.x + (along ? out : 0), z: wall.z + (along ? 0 : out), way: along ? 2 : 0, on: 0 }; }
-  }
+  for (const { far, at } of hooks(land, piece, near)) if (far < least - 1e-6 || (best && far < least + 1e-6 && apart(at.way, way) < apart(best.way, way))) { least = far; best = at; }
   return best;
 }
-/** Whether the wall that it hangs on is still there. */
-export const isHeld = (land: Land, at: Stands) => { const there = hungOn(land, at.piece, { x: at.x, z: at.z }); return there !== null && Math.hypot(there.x - at.x, there.z - at.z) < 0.02 && there.way === at.way; };
+/** The wall that it hangs on, if that is still there. */
+export function holderOf(land: Land, at: Stands): Thing | undefined { for (const { wall, at: there } of hooks(land, at.piece, at)) if (there.way === at.way && Math.hypot(there.x - at.x, there.z - at.z) < 0.02) return wall; return undefined; }
+export const isHeld = (land: Land, at: Stands) => holderOf(land, at) !== undefined;
 
 /** Why a piece can't stand somewhere, in words for players, and the number of what is in its way. */
 export interface Refusal { why: string; by?: number }
@@ -128,7 +136,7 @@ export interface Closed { x: number; z: number; radius: number; why: string }
 /** Null when it fits. but: the numbers of what doesn't count, because it is what is being moved. */
 export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly Closed[], at: Stands, but: ReadonlySet<number> = new Set()): Refusal | null {
   const { piece } = at, own = roomOf(piece), box = boxOf(at), rug = isRug(piece), base = heightOf(land, at), low = base + own.low, high = base + own.high, wide = Math.hypot(own.x, own.z);
-  if (hangs(piece)) { if (!isHeld(land, at)) return { why: 'This one hangs on a straight wall' }; }
+  if (hangs(piece)) { if (!isHeld(land, at)) return { why: 'This one hangs on a straight or slanting wall' }; }
   else if (at.on) {
     const table = land.things.get(at.on), under = table && standsOf(table), top = under && roomOf(under.piece).top;
     if (!under || !top || !isLittle(piece)) return { why: 'That’s no table' };

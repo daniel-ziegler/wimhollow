@@ -18,7 +18,7 @@ import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
 
-const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals, iron } = COLORS;
+const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const tube = (points: readonly THREE.Vector3[], thick: number, rows = 10) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([...points]), rows, thick, 7);
@@ -228,7 +228,7 @@ export const regions = {
   shapes: {
     landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
-    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => { const { solid, glow } = chestShape(look); return { solid: join([solid, part(block(0.9, 0.07, 0.62), corals[1], 0, 0.24), part(block(0.12, 0.09, 0.64), iron, 0, 0.24)]), glow }; } },
+    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => chestShape(look, true) },
   },
   live,
 } satisfies FeatureView;

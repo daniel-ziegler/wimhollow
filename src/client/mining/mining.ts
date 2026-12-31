@@ -1,13 +1,14 @@
 // Mining as people see it: your own swings, those of friends, and the rocks that crack and break. You hold, a ring closes on the rock, and you let go when it is in the band.
 // Your own blow shows at once, judged by the same rules as on the server (rules/mining.ts). A rock breaks only when the server says so.
 // ui/features/mining.ts brings what you press, and view/features/mining.ts draws all of this.
+import { arms, countBlow, wider } from '../skills';
 import * as THREE from 'three';
 import type { Move } from '../../rules/land';
 import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
-import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/mining';
+import type { BlowNews, BrokeNews, MiningNews, ShakenNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, breaks, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
 import type { Thing } from '../../rules/things';
@@ -132,6 +133,7 @@ export class Mining implements Scene {
   links: Links | null = null;
 
   /** Good blows in a row, and when the last blow was. */
+  /** What stands under the word for your blow. */ private under = '';
   private streak = 0; private stroke = -1e9; private stamina = 1; private winded = -1e9;
   private side: 1 | -1 = 1; private going: { rock: Rock; stuck: number; was: number; to: { x: number; z: number }; way: { x: number; z: number }; planned: number } | null = null;
   /** Since when people hold, whether the pickaxe is going up, and how long that takes. */
@@ -156,7 +158,7 @@ export class Mining implements Scene {
     const news = sent as MiningNews;
     this.list(true);
     if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const rock = this.rocks.get(id); if (rock) { rock.truth = work; this.setWork(rock, work); } } return; }
-    if ('blow' in news) this.heard(news); else if ('broke' in news) this.broken(news);
+    if ('blow' in news) this.heard(news); else if ('shaken' in news) this.shaken(news); else if ('broke' in news) this.broken(news);
   }
   private heard({ blow: id, by, pick, quality, streak, work }: BlowNews) {
     const rock = this.rocks.get(id), person = this.game.people.get(by);
@@ -170,6 +172,17 @@ export class Mining implements Scene {
     if (!rock.glint) this.nextGlint(rock, person.shown, null, this.now);
     m.pick = pick; m.rock = rock; this.start(person, m, rock, quality, streak, work, 1);
   }
+  /** A Shockwave of someone's hit a rock. */
+  private shaken({ shaken: id, work }: ShakenNews) {
+    const rock = this.rocks.get(id); if (!rock) return;
+    rock.truth = work; rock.work = work;
+    if (!rock.kind || !rock.stands) return;
+    this.on(rock); rock.shine = 1.4; rock.speed.flat += SHUDDER.push * 1.4;
+    this.bits.throw('chip', 7, rock.x, rock.z, 0, Math.PI, 2.6, GRIT, 0.5, 0.3); this.sounds.near(this.loudness(rock)); this.sounds.runs(0.08);
+    if (work >= DONE) return;
+    this.crackable(rock).all(this.now, Math.min(1, 0.4 + work * 0.6));
+    while (rock.gone < dueAt(rock.work)) { this.shed(rock, rock.kind.first[rock.gone]!, 0); rock.gone++; this.moved = true; }
+  }
   private broken(news: BrokeNews) {
     const rock = this.rocks.get(news.broke), { you } = this.game;
     if (!rock) return;
@@ -177,7 +190,7 @@ export class Mining implements Scene {
     rock.broken = news; rock.find = own ? { who: own[0], rarity: own[1] } : null;
     // What you get is in your bag already, but it still has to come out of the rock.
     const got = news.helped.find(([who]) => who === you);
-    if (got && rock.stands && rock.kind) for (const item of [...Object.keys(givesOf(rock.ore, got[1])) as ItemId[], ...(own?.[0] === you ? [FINDS[rock.ore][own[1]]] : [])]) arriving.set(item, performance.now() + 8000);
+    if (got && rock.stands && rock.kind) for (const item of [...Object.keys(got[2]) as ItemId[], ...(own?.[0] === you ? [FINDS[rock.ore][own[1]]] : [])]) arriving.set(item, performance.now() + 8000);
     if (!rock.kind || !rock.stands) { this.vanish(rock); return; }
     if (this.miners.get(news.by)?.blow?.rock !== rock) this.shatter(rock);
   }
@@ -290,7 +303,8 @@ export class Mining implements Scene {
   private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
-    const off = Math.round(at - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick));
+    const off = Math.round(at - press.at - press.sweet), { blow: quality, under } = countBlow(judge(off, rock.ore, mine.pick, wider())), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, quality) * arms());
+    this.under = under;
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
@@ -371,7 +385,7 @@ export class Mining implements Scene {
     if (own) {
       if (perfect) this.sounds.perfect(streak - 1);
       if (good) { this.flashed = { at: now, size: perfect ? 0.8 + 0.16 * flow : 0.32, perfect }; for (const f of [...this.flash, ...this.ripple]) f.position.copy(target).addScaledVector(TO_CAMERA, 0.6); }
-      this.links?.panel.hit(quality, streak, this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
+      this.links?.panel.hit(quality, (perfect && this.under) || (streak > 1 ? `${streak} in a row` : ''), this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
     }
     const cracks = this.crackable(rock);
     if (breaks) {
@@ -421,8 +435,9 @@ export class Mining implements Scene {
     this.sounds.breaks(whole, PICKS[this.minerOf(by).pick].heavy); if (rings) this.sounds.dawn();
     // Beside something rare, the usual things lie around in full sight, and go into the bag after it.
     const { find } = rock, times = find && REVEAL[find.rarity], later = times ? (times.rises + times.stays + 450) / 1000 : 0;
-    let n = 0;
-    for (const [item, count] of Object.entries(givesOf(rock.ore, whole)) as [ItemId, number][]) for (let i = 0; i < count; i++, n++) {
+    // The find shows by itself.
+    const taken = find && FINDS[rock.ore][find.rarity]; let n = 0;
+    for (const [item, count] of Object.entries((got ?? helped.find(([who]) => who === by))?.[2] ?? {}).filter(([item]) => item !== taken) as [ItemId, number][]) for (let i = 0; i < count; i++, n++) {
       const a = Math.random() * Math.PI * 2, far = (0.5 + Math.random() * 0.6) * (times ? 1.6 : 1), ore = isOre(item) && item !== 'stone', high = ore ? 0.9 : 0;
       this.drops.push({ item, to, floor: rock.y, size: (ore ? 1.15 - 0.3 * i : 0.8) * (whole ? 1 : 0.68), at: new THREE.Vector3(rock.x, rock.y + 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + later + n * (times ? 0.13 : 0.075) + high * 0.12, landed: false, turn: Math.random() * 6 });
     }
@@ -648,7 +663,7 @@ export class Mining implements Scene {
       halo.scale.setScalar(size * (0.1 + 0.22 * out3(q))); (halo.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - q) * clamp(age / 200);
     }
     if (rock && charging !== null) {
-      const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = timeFor(rock.ore, mine.pick), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, size = Math.max(0.03, MID - lockedIn(charging, perfect) * PACE), seen = clamp((now - press!.at) / 90);
+      const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = timeFor(rock.ore, mine.pick, wider()), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, size = Math.max(0.03, MID - lockedIn(charging, perfect) * PACE), seen = clamp((now - press!.at) / 90);
       // It snaps into the gold and stays locked there for as long as a blow is perfect.
       if (best && now - this.locked > 400) { this.locked = now; this.sounds.lock(); }
       const pop = best ? Math.exp(-(now - this.locked) / 45) : 0, thick = best ? 1.75 + 0.9 * pop : 1;

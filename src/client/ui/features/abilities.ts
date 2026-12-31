@@ -3,8 +3,8 @@
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
-import { REMEMBERS, type AbilityNews, type PressSlot } from '../../../rules/features/abilities';
-import { energyIn, heldIn, isQuiver, isShield, ITEMS, takesBoth, WEAR, type ItemId } from '../../../rules/items';
+import { notYet, REMEMBERS, type AbilityNews, type PressSlot } from '../../../rules/features/abilities';
+import { energyIn, heldIn, isQuiver, ITEMS, takesBoth, WEAR, type ItemId } from '../../../rules/items';
 import { FIREBALL } from '../../../rules/features/fireball';
 import { WEAPONS } from '../../../rules/features/combat';
 import { RUSH, stabsAfter, stabsOf } from '../../../rules/features/spear';
@@ -16,13 +16,14 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
+import { pieceNow } from '../stats';
 import { effectLines } from '../effect';
 import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
-import { RELEASES, SPIRIT } from '../../../rules/spirit';
+import { RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
 
@@ -92,20 +93,15 @@ export const abilities: StartScreen = app => {
   const waitOf = (item: ItemId | null, now: number) => { const wait = item && waits.get(item); return wait ? { left: Math.max(0, wait.until - now), every: wait.every } : { left: 0, every: 0 }; };
   /** Which pointer is on one of the round buttons. */
   let finger = -1;
-  /** The Silver Staff, the Silver Spear, the Silver Hammer and the Wooden Bow go off when the button is let go. Everything else but the shield is used again and again while it is held.
+  /** The Silver Staff, the Silver Spear, the Silver Hammer and the Wooden Bow go off when the button is let go. Everything else is used again and again while it is held.
    * down: which button holds it now. at: since when. fresh: it was pressed just now, and doesn't wait for a swing to end. asked: when it was last used. off: until when it still tries to go off, for whoever lets go in the middle of a dash. */
   const holding = { down: null as string | null, at: 0, fresh: false, asked: 0, off: 0 };
   /** Whether what they hold has to be charged, and by which name its feature goes. */
   const charges = () => { const item = heldIn(game.worn, 'offhand'); return item ? CHARGED[item] ?? null : null; };
   const drop = () => { holding.off = 0; holding.fresh = false; if (fight.charging.delete(game.you)) for (const feature of new Set(Object.values(CHARGED))) app.ask(feature, { hold: false }); };
-  /** Whether you hold the shield up. It is up for as long as its button is held, whichever that is. */
-  let guards = false;
-  const shielded = () => isShield(heldIn(game.worn, 'offhand'));
-  const tellShield = (up: boolean) => app.ask('abilities', { press: 'offhand', dir: 0, up });
-  const lower = () => { if (!guards) return; guards = false; fight.lowerShield(performance.now()); tellShield(false); };
-  /** Nothing is held up while you lie on the ground, sleep, or have a window or a puzzle open. */
+  /** Nothing is charged while you lie on the ground, sleep, or have a window or a puzzle open. */
   const unable = () => fight.isDown || app.still || clickless();
-  const giveUp = () => { holding.down = null; lower(); drop(); };
+  const giveUp = () => { holding.down = null; drop(); };
   const begin = (button: string) => { if (!holding.down) Object.assign(holding, { down: button, at: performance.now(), fresh: true, asked: performance.now() }); };
   const charge = (now: number) => { holding.fresh = false; const cut = fight.breakOff(now); fight.charging.set(game.you, now); app.ask(charges()!, { hold: true, ...(cut && { cut }) }); };
   // The newest press wins. Whichever button is still held then goes on between two swings.
@@ -114,63 +110,42 @@ export const abilities: StartScreen = app => {
     const item = heldIn(game.worn, 'offhand');
     if (!holding.down || !item || unable() || dash.active || waitOf(item, now).left > 0 || locked() || !affords(now)) return;
     if (charges()) { if (left === null || holding.at > left) charge(now); }
-    else if (!isShield(item) && now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
+    else if (now - holding.at > HOLD && now - holding.asked > AGAIN) { holding.asked = now; press('offhand', holding.down === 'button' ? null : keyAim(app)); }
   };
   const letGo = (button: string) => {
     if (holding.down !== button) return;
-    holding.down = null; lower(); if (fight.charging.has(game.you)) holding.off = performance.now() + 400;
+    holding.down = null; if (fight.charging.has(game.you)) holding.off = performance.now() + 400;
   };
   const goOff = () => { const now = performance.now(), since = fight.charging.get(game.you); fight.charging.delete(game.you); if (dash.active || !press('offhand', keyAim(app), since)) { if (now < holding.off && since !== undefined) fight.charging.set(game.you, since); else giveUp(); } else holding.off = 0; };
   window.addEventListener('mouseup', e => { if (e.button === 2) letGo('mouse'); });
   window.addEventListener('keyup', e => { if (e.code === 'Comma') letGo('key'); });
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.pointerId === finger) letGo('button'); });
-  // Some releases never arrive: over another window, or a key's while Command is down.
-  window.addEventListener('pointermove', e => { if (shielded() && holding.down === 'mouse' && e.pointerType === 'mouse' && !(e.buttons & 2)) letGo('mouse'); }, { capture: true, passive: true });
-  window.addEventListener('keyup', e => { if (shielded() && e.key === 'Meta') letGo('key'); });
+  // Some releases never arrive, such as over another window.
   window.addEventListener('blur', giveUp);
   document.addEventListener('visibilitychange', () => { if (document.hidden) giveUp(); });
   /** When Shift last went off, until the server says how long it waits. */
   let sent = -Infinity;
   /** A press of Shift or of the right button that came a moment too early, and until when it still goes off. */
   let shift = 0, right: { until: number; button: string } | null = null;
-  /** Until when a Surge still tries to go off by itself, for a press in a dash or in another right click. */
-  let surges = 0;
   const energy = () => (SPIRIT.on ? energyIn(game.worn.pendant) : null);
   /** Milliseconds until Shift can go off. */
   const shiftIn = (now: number) => {
     const state = spiritOf(game), kind = energy()!, short = RELEASES[kind].costs - state.left(now);
     return Math.max(waitOf(game.worn.pendant, now).left, short <= 0 ? 0 : state.gains > 0 ? short / state.gains * 1000 : Infinity);
   };
-  /** Shift goes off at once, whatever you are doing. An attack that hasn't landed stops for it and begins again. What you charge, a shield you hold up and a right click on its way go on: they don't hold it up, and a Surge is for them. */
+  /** Shift goes off at once, whatever you are doing. An attack that hasn't landed stops for it and begins again. What you charge and a right click on its way go on, and don't hold it up. It never does the right click: people want to choose that moment themselves. */
   const goShift = (now: number) => {
-    const kind = energy()!, { surge, drums } = releaseOf(game), left = spiritOf(game).left(now);
+    const kind = energy()!, { surge, drums } = releaseOf(game);
     shift = 0;
-    if (kind === 'blue' && hasRight(heldIn(game.worn, 'offhand')) && surge && !drums) { sent = now; if (RELEASES.blue.fires >= 0.5 && !shielded()) surges = now + REMEMBERS; else app.say(shielded() ? 'Your Surge is ready. The next hit you block uses it.' : 'Your Surge is ready. Your next right click uses it.'); return; }
+    // One Surge at a time. Whoever presses again sees and hears that it is there, and what takes it.
+    if (kind === 'blue' && hasRight(heldIn(game.worn, 'offhand')) && surge && !drums) { sent = now; app.foretell('release', { by: game.you, kind, ms: null, again: true }); app.say('Your Surge is ready. Your next right click uses it.'); return; }
     // The server says why this comes to nothing.
     if (kind === 'blue' && !hasRight(heldIn(game.worn, 'offhand'))) { press('pendant', keyAim(app)); return; }
     sent = now;
     const cut = fight.interrupt(now);
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
     app.foretell('release', { by: game.you, kind, ms: kind === 'yellow' ? RELEASES.yellow.lasts : null, ...(kind === 'blue' && drums && { drums }) });
-    if (kind === 'yellow') fight.hasten(1 + RELEASES.yellow.quicker);
-    else if (RELEASES.blue.fires >= 0.5 && !shielded()) { surges = now + REMEMBERS; had = left; surging(now); }
-  };
-  /** How much energy there was when Shift went off, for as long as the server may not have taken what it costs. Null if it took that long ago. */
-  let had: number | null = null;
-  /** With a Surge, Shift does the right click itself, which then is so much stronger. If that isn't ready the Surge waits, on the weapon and in the slots, and Shift or the right click lets it go later. A shield uses it by itself. */
-  const surging = (now: number) => {
-    const item = heldIn(game.worn, 'offhand'), { left } = waitOf(item, now), { costs: takes } = RELEASES.blue, costs = rightCosts(item) + (had !== null && had - spiritOf(game).left(now) < takes / 2 ? takes : 0);
-    if (unable() || locked() || !hasRight(item)) { surges = 0; had = null; return; }
-    if (left > REMEMBERS || !spiritOf(game).has(costs, now)) {
-      surges = 0; had = null; signs.refuse('right'); signs.refuse(slots.offhand.button);
-      if (left > REMEMBERS) { const s = Math.ceil(left / 1000); app.say(`Your Surge waits for your right click, which is ready in ${s} second${s === 1 ? '' : 's'}.`); }
-      else { spiritOf(game).shortAt = now; app.say('Your Surge is ready, but there is not enough energy for your right click yet.'); }
-      return;
-    }
-    if (left > 0 || dash.active) { if (now > surges) { surges = 0; had = null; } return; }
-    // One that is charged goes off as quickly as it can, unless they charge it already.
-    if (charges()) { surges = 0; had = null; if (!fight.charging.has(game.you)) { charge(now); holding.off = now + 400; } return; }
-    if (press('offhand', keyAim(app)) || now > surges) { surges = 0; had = null; holding.asked = now; }
+    if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
   };
   const pressShift = () => {
     const now = performance.now(), { surge, drums } = releaseOf(game), ms = energy() === 'blue' && surge && !drums ? 0 : shiftIn(now);
@@ -182,20 +157,14 @@ export const abilities: StartScreen = app => {
   };
   const refuseShift = (now: number) => {
     shift = 0;
-    const { name } = RELEASES[energy()!], left = Math.ceil(waitOf(game.worn.pendant, now).left / 1000);
+    const kind = energy()!, { left } = waitOf(game.worn.pendant, now);
     signs.refuse('pendant'); signs.refuse(slots.pendant.button);
-    if (left > 0) app.say(`${name} is ready again in ${left} second${left === 1 ? '' : 's'}.`);
-    else { spiritOf(game).shortAt = now; app.say(`Not enough energy for a ${name} yet.`); }
+    if (left > 0) app.say(notYet(kind, left));
+    else { spiritOf(game).shortAt = now; app.say(`Not enough energy for a ${RELEASES[kind].name} yet.`); }
   };
   /** Uses it, or begins to charge it. */
   const use = (slot: PressSlot, to: { x: number; z: number } | null, button: string) => {
     if (slot === 'offhand' && !unable() && !may()) return;
-    if (slot === 'offhand' && shielded()) {
-      if (unable()) return;
-      begin(button);
-      if (!guards) { guards = true; if (!dash.active) fight.raiseShield(performance.now(), true); else fight.pulls(game.you); tellShield(true); }
-      return;
-    }
     if (slot === 'pendant' && energy()) { pressShift(); return; }
     if (slot !== 'offhand') { press(slot, to); return; }
     const now = performance.now(), { left } = waitOf(heldIn(game.worn, 'offhand'), now);
@@ -207,7 +176,7 @@ export const abilities: StartScreen = app => {
   const has = (slot: PressSlot) => slots[slot].item !== null;
 
   return {
-    welcome() { waits.clear(); guards = false; shift = surges = 0; had = null; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
+    welcome() { waits.clear(); shift = 0; right = null; sent = -Infinity; holding.down = null; holding.off = 0; holding.fresh = false; },
     changed() {
       for (const [slot, s] of Object.entries(slots) as [PressSlot, typeof slots.offhand][]) {
         // With the newer kind of gear a main hand is a second button only once it has a right click.
@@ -232,18 +201,11 @@ export const abilities: StartScreen = app => {
     second(x, z) { if (!has('offhand')) return false; use('offhand', aimed(app, { x, z }), 'mouse'); return true; },
     frame(now) {
       if (shift) { if (!energy() || fight.isDown) shift = 0; else if (shiftIn(now) <= 0) goShift(now); else if (now > shift) refuseShift(now); }
-      if (surges) surging(now);
       if (right) {
         const { until, button } = right;
-        if (now > until || unable() || locked() || charges() || shielded()) right = null;
+        if (now > until || unable() || locked() || charges()) right = null;
         else if (!dash.active && affords(now) && press('offhand', button === 'button' ? null : keyAim(app))) { right = null; holding.asked = now; }
       }
-      if (guards) {
-        if (!shielded() || locked()) giveUp();
-        else if (unable()) lower();
-        // A dash took it down. The server brings it back by itself too, and hears of it again in case it saw that differently.
-        else if (!dash.active && !fight.isAway(game.you) && !fight.isUp(game.you)) { fight.raiseShield(now, false); tellShield(true); }
-      } else if (holding.down && shielded() && !unable() && !locked()) { guards = true; if (!dash.active) fight.raiseShield(now, false); tellShield(true); }
       if (holding.down || holding.off || holding.fresh || fight.charging.has(game.you)) {
         const begun = holding.off || fight.charging.has(game.you);
         if (!charges() && begun) giveUp();
@@ -257,17 +219,15 @@ export const abilities: StartScreen = app => {
         }
       }
       const charged = fight.charging.get(game.you);
-      const { offhand, pendant } = game.worn, shield = shielded(), up = shield && fight.isUp(game.you), { boots } = dash, swing = fight.swingLeft(now);
-      slots.offhand.button.classList.toggle('up', up);
+      const { offhand, pendant } = game.worn, { boots } = dash, swing = fight.swingLeft(now);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      const { shieldAgain } = fight;
-      const surge = energy() === 'blue' && releaseOf(game).surge, second = { surge, ...(shield && shieldAgain ? { left: Math.max(0, shieldAgain.until - now), every: shieldAgain.every } : waitOf(heldIn(game.worn, 'offhand'), now)), on: up, short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }), taunts: shield && now >= fight.tauntAt };
+      const second = { surge: energy() === 'blue' && releaseOf(game).surge, ...waitOf(heldIn(game.worn, 'offhand'), now), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
-      const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf(pendant, now), surge, short: energy() !== null && !surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
+      const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf(pendant, now), short: energy() !== null && !second.surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
       signs.show('pendant', third);
       if (SPIRIT.on && has('pendant')) signs.show(slots.pendant.button, third);
     },
