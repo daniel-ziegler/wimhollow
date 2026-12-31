@@ -138,9 +138,9 @@ export class LastSeamantis extends Seamantis {
     const ring: Ring = { at, health, foes: [], held: new Set(this.people.filter(p => far(p, at) < DOLLS.from - DOLLS.room)) };
     this.ring = ring;
     const place = (i: number) => ahead(at, i / DOLLS.many * Math.PI * 2, ringAt(this.now));
-    ring.foes = health.map((_, i) => ({ get x() { return place(i).x; }, get z() { return place(i).z; }, radius: DOLLS.radius, hit: (_player, damage) => {
+    ring.foes = health.map((_, i) => ({ get x() { return place(i).x; }, get z() { return place(i).z; }, radius: DOLLS.radius, hit: (player, damage) => {
       if (this.ring !== ring) return;
-      health[i] = Math.max(0, health[i]! - damage); this.did('dollhit', place(i));
+      health[i] = Math.max(0, health[i]! - damage); this.did('dollhit', place(i), undefined, player);
       if (health[i]) return;
       // One gone, and all let go of each other.
       this.did('torn', place(i)); this.open(); this.call(true); this.done();

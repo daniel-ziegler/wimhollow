@@ -6,7 +6,7 @@ import { BASH } from './acorn-before';
 import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, STRETCH, FROM_DASH, type Kept, type Kin, type Weapon, type WeaponName } from '../rules/features/combat';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
-import { moves } from './others';
+import { moves, owned } from './others';
 import { smooth } from '../rules/numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
 import { REVIVE } from '../rules/features/revive';
@@ -27,7 +27,7 @@ import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
-import { pushedBy, pushLeft, type Push } from '../rules/features/kinds/shared-push';
+import { pushedBy, pushLeft, shorter, type Push } from '../rules/features/kinds/shared-push';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
 import { wideAt } from '../rules/features/cloud-staff';
 import { meansFull, snapsTo, STAFF } from '../rules/features/healing';
@@ -463,8 +463,11 @@ export class Fight {
     this.news_.push({ t: 'hit', by, imp: imp.id, kind: imp.kind, x: imp.x, z: imp.z, dir, weapon: this.weaponOf(by), far, ...(last && { last }) });
     if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
     // Your own blow throws it at once. Everything else comes with the server's word, see flingAs.
-    const left = pushLeft(imp.pushes, by, now), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
-    if (goes) this.fling(imp, endOf(this.game.land, imp, dir, goes.tiles * left), goes.ms, goes.flies, now, null);
+    const left = pushLeft(imp.pushes, by, now, true), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
+    if (!goes) return;
+    const { tiles, ms, flies } = shorter(goes, left);
+    imp.pushes = pushedBy(imp.pushes, by, tiles, now);
+    this.fling(imp, endOf(this.game.land, imp, dir, tiles), ms, flies, now, null);
   }
   private fling(imp: SeenImp, { x, z }: { x: number; z: number }, ms: number, flies: boolean, now: number, ends: number | null) { delete imp.off; imp.flung = { from: { x: imp.x, z: imp.z }, to: { x, z }, at: now, ms, flies, ends }; }
   /** Somebody tossed it over their head. ends: by the server's clock. */
@@ -473,7 +476,8 @@ export class Fight {
   private flingAs(imp: SeenImp, m: Record<string, unknown>, now: number) {
     if (!Array.isArray(m.to)) return;
     const to = { x: num(m.to[0]), z: num(m.to[1]) }, { flung } = imp;
-    if (m.by !== this.game.you && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
+    // Your own blows are on the list already, but not what you threw or shot.
+    if ((m.by !== this.game.you || !flung || flung.ends !== null) && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
     if (!flung || flung.ends !== null || m.by !== this.game.you) { this.fling(imp, to, num(m.ms), m.flies === true, now, num(m.ends)); if (!moves(num(m.by))) imp.flung!.glides = true; return; }
     // A little further here or there is made up for once it has landed, so that a hit always looks the same.
     flung.ends = num(m.ends);
@@ -790,7 +794,7 @@ export class Fight {
   get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }
 
   /** For whatever else belongs to a fight. */
-  note(happening: Happening) { this.news_.push(happening); }
+  note(happening: Happening) { this.news_.push(owned(happening)); }
 
   /** The special of a weapon for both hands begins, as the server will say too. moves: its blows one after another, if it has several, counted on from the combo. Returns false while you can't. */
   special(now: number, dir: number, moves: readonly number[] | null = null, far = 0, /** Which way it takes them, if that isn't the way they strike. */ way = dir): boolean {
