@@ -1,4 +1,4 @@
-// Joins branches into the lab, checks the result and puts it online. "npm run lab -- claude/my-branch" does it for one, and without a name it brings only the newest prototype and dev.
+// Joins branches into the lab, checks the result and puts it online. "npm run lab -- claude/my-branch" does it for one, and without a name it brings only the newest prototype.
 // Before anything is pushed, scripts/lab/opens.mjs opens it in a browser and looks whether each thing to try is really set up.
 // .github/workflows/lab.yml runs the same after every push, so nobody has to remember it. A branch that conflicts is left out and named, and everything else still goes online.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -6,8 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const LAB = /LAB = '([^']+)'/.exec(readFileSync('src/rules/lab.ts', 'utf8'))[1].replace(/^claude-/, 'claude/');
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim(), tries = (...args) => spawnSync('git', args, { encoding: 'utf8' });
-// dev stands on prototype and has all that the lab had, so it comes second and mostly brings everything at once.
-const wanted = ['prototype', 'dev', ...process.argv.slice(2)], left = [];
+const wanted = ['prototype', ...process.argv.slice(2)], left = [];
 if (git('status', '--porcelain')) { console.log('Commit or put away your changes first.'); process.exit(2); }
 const back = tries('symbolic-ref', '--short', 'HEAD').stdout.trim() || git('rev-parse', 'HEAD');
 // The joiner itself may be newer than the one in the branch that is checked out next.
