@@ -1,0 +1,61 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+Cooked Warm Dewberry Bowl, +25% healing for 6 min. Unlocked Pail (3 branches, 1 stone). Have 2 Dewberry seeds. Cooking fire south of workbench. Investigate Waking Coal for Crusty One. Click attacks, E interacts, hold E harvests, Q packs up, Space dashes.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 24 seconds)
+Turn 0. You thought: (I look at the game for the first time)
+   You did: wait 1500
+Turn 1. You thought: Looks like I've got a cooking fire in slot 1 already. Let's put it next to the workbench and see what I can cook in this rain.
+   You did: press 1; move 615 459; click 615 459; wait 1200; walk 615 459; press E; wait 1500
+   Words that came up and went away again meanwhile: "Place" "Click where to place it" "Place it, then cook 3 crops into a dish" "Shared by all players" "Walk with WASD or the arrow keys. Click to hit." "Build with your wand!"
+Turn 2. You thought: Oops, that's the workbench, but there's a Cooking tab right here. I want to see what goes into that Warm Dewberry Bowl and whether I can make Waking Coal.
+   You did: click 449 41; wait 1200; move 228 178; wait 1000; click 228 178; wait 1000
+Turn 3. You thought: Oh, those purple bushes on the left look promising! I'll check the Dewberry recipe, then go see if I can pick some.
+   You did: click 310 180; wait 1500; click 1099 37; walk 63 251; wait 1500; press E; wait 1000
+   Words that came up and went away again meanwhile: "+25% healing you get for 6 min" "Dewberry" "Forest, planters" "Walk with WASD or the arrow keys. Click to hit." "Build with your wand!" "Hold Space to Dash" "EPull"
+Turn 4. You thought: Hey, those little purple things are attacking me! I'll try swinging my sword at them before I pick the berries.
+   You did: click 566 379 x6; click 566 379 for 2000; walk 515 406; click 458 370 x6; click 458 370 for 2000; press E; wait 1200; walk 429 400; press E; wait 1200
+   Words that came up and went away again meanwhile: "After you" "Thistle tuft" "Pilfered sausage" "Pale silk" "+5 XP" "EPull" "+10 XP"
+Turn 5. You thought: That yellow circle looks like I'm halfway through pulling up a berry bush. I'll finish both of these and see if I've got enough to cook.
+   You did: hold E 3500; wait 1000; walk 712 404; hold E 4000; wait 1500; walk 1238 575; wait 1500; press E; wait 1500
+   Words that came up and went away again meanwhile: "Your seed bag" "Dewberry seed" "Seeds go in there by themselves. Choose one at an empty planter" "Dewberry" "+1 XP" "You got" "Plant it in a planter"
+Turn 6. You thought: Six Dewberries, enough for two bowls! I need to get a bit closer to that pot this time.
+   You did: walk 731 416; press E; wait 1500; move 310 180; wait 1000; click 310 180; wait 1500
+   Words that came up and went away again meanwhile: "ECook"
+Turn 7. You thought: The pot wants three ingredients, and I've got enough berries for two bowls. Let's see if cooking one unlocks the recipe.
+   You did: click 392 716 x3; wait 800; click 802 624; wait 5000; move 540 551; wait 1500
+   Words that came up and went away again meanwhile: "Dewberry" "Food" "+15% healing you get for 4 min" "Source: forest, planters" "Used for 9 recipes you don’t know yet" "Add 2 more." "Add 1 more."
+Turn 8. You thought: Oh, I missed the Cook button by a few pixels! Let's actually cook this bowl and check out the recipe book.
+   You did: click 800 580; wait 6000; move 540 513; wait 1500; click 429 416; wait 2500
+   Words that came up and went away again meanwhile: "Bubble, bubble…" "New dish!" "Warm Dewberry Bowl" "+25% healing you get for 6 min" "It’s in your recipe book now." "+5 XP for a new dish" "In your bag: 1"
+Turn 9. You thought: A pail for cooking berries? That's unexpected. I'm curious what happens if I throw that stolen sausage in with two berries.
+   You did: click 643 350; wait 1500; click 395 719 x2; click 492 720; wait 1200; click 798 622; wait 6500; click 414 455; wait 2000
+   Words that came up and went away again meanwhile: "Dewberry" "Food" "+15% healing you get for 4 min" "Source: forest, planters" "Used for 9 recipes you don’t know yet" "Add 2 more." "10% tasty" "Add 1 more." "Pilfered sausage" "Material" "Source: imps"
+
+It is your turn now.
