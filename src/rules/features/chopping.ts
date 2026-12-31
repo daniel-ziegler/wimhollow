@@ -18,6 +18,7 @@ import { gainXp, XP } from './levels';
 import { FLEETING, heldBack, lastsFor } from '../fleeting';
 import { nextSpot, rareTreeSpots } from './rare-trees';
 import { shock, WAVES } from './shockwave';
+import { comesDue, hadLuck } from './sure';
 import { insideOf, puzzleGround, wouldBlock } from './views';
 
 /** work: how far along the tree is, from 0 to 1. long: the speed of the light. streak: how many perfect blows in a row. find: what fell out. */
@@ -42,7 +43,7 @@ export type ChoppingNews = BlowNews | ShakenNews | FellNews | WorkNews | FadesNe
 export const wish: { find: Rarity | null } = { find: null };
 
 /** Nobody gets anything for less than this share of the work. A tree that nobody strikes for this long is whole again. */
-const HELPED = 0.12, HEALS = 90_000;
+const HELPED = 0.12, HEALS = 4 * 60_000;
 /** A Shockwave hits a tree like a quick blow, whose light took this long. */
 const WAVE_LONG = 570;
 /** Some more reach for a message that comes late. */
@@ -95,7 +96,7 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
   // The news comes first, so that screens know of a find before it is in the bag.
   const brings = { by: player.id, work: short(tree.work), find, item, ...(many > 1 && { many }) };
   tell(adventure, how ? { blow: id, axe, grade, ...how, ...brings } : { shaken: id, ...brings });
-  if (item) adventure.give(player, { [item]: many });
+  if (item) { hadLuck(adventure, player, item); adventure.give(player, { [item]: many }); }
   if (tree.work < DONE) return;
   trees.delete(id);
   // Everyone who stands close shares a rare tree, whether they helped or not.
@@ -106,6 +107,7 @@ function cut(adventure: Adventure, player: Player, it: Tree, axe: AxeId, grade: 
     // What a rare tree always hides stays whole, and only its wood goes by the level.
     const { [main]: logs, ...others } = all, items: Items = underMoon(adventure, who, isRare(wood) ? { ...others, ...haulOf(adventure, who, { [main]: logs! }, 'work', wood) } : haulOf(adventure, who, all, 'work', wood));
     if (own && AXES[own].more) items[main] = (items[main] ?? 0) + AXES[own].more;
+    const due = comesDue(adventure, who, wood); if (due) items[due] = (items[due] ?? 0) + 1;
     return [{ who, well, items }];
   });
   tell(adventure, { fell: id, by: player.id, helped: helped.map(h => [h.who.id, h.well, h.items] as [number, boolean, Items]) });

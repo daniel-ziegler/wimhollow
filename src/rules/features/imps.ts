@@ -29,7 +29,7 @@ import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { REACH, SHOOTS, wayTo, type Way } from './out-of-reach';
 import { straight, wayAround } from './way';
-import { drift } from './elbow-room';
+import { drift, roomFor } from './elbow-room';
 import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far, round } from '../numbers';
 import { isHome } from '../homes';
@@ -137,6 +137,8 @@ export interface Imp {
   lasts?: number;
   /** It isn't a scary one, though others of its kind and step are, and its blows take only this part. See kinds/dread.ts. */
   mild?: number;
+  /** In a camp: for how many people it was made easier, see `ease` there. */
+  eased?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** How much of its whole health healers gave it back in this fight, see kinds/mender.ts. */
@@ -274,7 +276,7 @@ export class Imps {
   private split(imp: Imp, form: number): Imp | null {
     const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true, !imp.mild);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, ...(imp.mild && { mild: imp.mild }), stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;
@@ -449,8 +451,11 @@ export class Imps {
 
   /** How many may still look for a new way in this step. */
   private looks = 0;
+  /** The radius of the largest one there is. */
+  private widest = 0;
   step() {
     this.looks = 2;
+    this.widest = 0; for (const imp of this.all.values()) this.widest = Math.max(this.widest, kindOf(imp).radius);
     for (const imp of this.all.values()) {
       if (this.adventure.gear) this.resent(imp);
       const was = { facing: imp.facing, dir: imp.dir };
@@ -857,8 +862,11 @@ export class Imps {
     };
     // Large ones were pushed along in front of whoever dashed at them, so nobody got behind them.
     for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) clear(p, PLAYER_RADIUS + radius, 1);
-    for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, radius + kindOf(other).radius, 0.5);
-    const goes = drift(imp, radius, this.all.values(), other => kindOf(other as Imp).radius, this.target(imp), STEP);
+    // Most are far away, and asking each of them for its size took a large part of every step.
+    const reach = roomFor(radius + this.widest) + 1, near: Imp[] = [];
+    for (const other of this.all.values()) if (other !== imp && other.state !== 'dead' && Math.abs(other.x - imp.x) < reach && Math.abs(other.z - imp.z) < reach) near.push(other);
+    for (const other of near) clear(other, radius + kindOf(other).radius, 0.5);
+    const goes = drift(imp, radius, near, other => kindOf(other as Imp).radius, this.target(imp), STEP);
     if (goes) this.move(imp, goes.x, goes.z);
   }
 }

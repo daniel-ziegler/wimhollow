@@ -6,6 +6,7 @@ import type { BetweenNews } from './between';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
 import type { Player } from '../world';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { enemiesNear, isDown, stun, SWUNG, WEAPONS, weaponOf, zap } from './combat';
 import { strike, type Through } from './echoes';
 import { addAll } from './elements';
@@ -104,7 +105,7 @@ export function lend(adventure: Adventure, player: Player, piece: SlotBuild, to:
 }
 /** near: it began at the person themselves. */
 function land(adventure: Adventure, player: Player, piece: SlotBuild, at: { x: number; z: number }, near: boolean, dir: number, through: Through) {
-  const { item, elements, stronger, twice } = piece, power = stronger * (twice ? 1.5 : 1), own = LENDS[item];
+  const { item, elements, stronger, twice } = piece, power = stronger * twiceOf(twice), own = LENDS[item];
   if (own && near) { own(adventure, player, piece, dir); return; }
   const hit = LENT.hits[item], heals = livens(piece) ? LENT.heals[item] : undefined;
   if (heals) {

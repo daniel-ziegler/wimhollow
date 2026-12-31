@@ -36,7 +36,7 @@ export type Stat = keyof typeof STATS;
 export const STATS = {
   both: 'damage and healing', damage: 'damage', healing: 'healing', mended: 'healing you get', efficacy: 'Efficacy', speed: 'Speed', attack: 'attack speed', range: 'range', grudge: 'Grudge', steal: 'Life Steal', crit: 'Critical Hit chance', health: 'health', armor: 'Armor', taken: 'damage taken', hits: 'damage taken from hits', cooldown: 'cooldown', charge: 'dash charge', cooldowns: 'cooldown for boots, pendant and right click',
   chase: 'chase distance', knocked: 'knockback taken', dazed: 'time stopped by a hit', rest: 'time between attacks', scale: 'size', burst: 'size of its explosion', xp: 'XP',
-  blows: 'blows per rock', bite: 'cut per blow', window: 'time for it', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
+  window: 'time for it', growth: 'growth speed', starlit: 'chance of a Starlit Fruit', giant: `chance that a harvest counts ×${TRINKETS.giant_melon.more}`, stays: 'chance that the plant stays', seed: 'chance of an extra seed', crops: 'yield per plant', imbued: 'strength of its elements',
   energy: 'Energy', holds: 'maximum Energy', flow: 'Energy per second', size: 'weapon size', walk: 'movement speed', dash: 'dash cooldown', right: 'right click cooldown', shift: 'Shift cooldown', press: 'cooldown of its dash, right click or Shift',
   burn: 'Burn damage', shadow: 'Shadow damage', glow: 'Glow damage', shines: 'Glow range', gust: 'Gust bonus to other elements', rare: 'chance of rare finds',
 } as const;

@@ -6,6 +6,7 @@ import { clamp, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { cleave, enemiesNear, isDown, special, STRUCK, SWUNG, toss, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { pullOf } from './gather';
@@ -33,7 +34,7 @@ interface Turn { at: number; dir: number; dashes: number; was: number; who: Imp 
 const turns = new WeakMap<Adventure, Map<Player, Turn>>();
 const turnsIn = (adventure: Adventure) => turns.get(adventure) ?? turns.set(adventure, new Map()).get(adventure)!;
 const tell = (adventure: Adventure, news: HalberdNews) => adventure.news('halberd', news as unknown as Note);
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const LAST = WEAPONS.nightglass_halberd.moves.length - 1;
 
 const hook: Ability = {

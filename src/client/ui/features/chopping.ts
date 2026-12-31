@@ -1,5 +1,5 @@
 // What you press to cut wood: a click, a tap or E at a tree in reach, when the light is on the gold.
-import { AXES, axeFor, cuts, nameOf, WOODS, type Tree } from '../../../rules/chopping';
+import { axeFor, cuts, nameOf, type Tree } from '../../../rules/chopping';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { choppingOf } from '../../chopping/chopping';
@@ -7,12 +7,13 @@ import { Panel } from '../../chopping/panel';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
 import { hands } from '../../hands';
+import { aName } from '../a-name';
 import { clickless, type Offer, type StartScreen } from './screen';
 
 /** With an angry enemy this close, a press fights. A peaceful one counts only when you could hit it from here. */
 const ANGRY = 5, IN_REACH = 1.8;
-/** The level of the best axe that any tree takes. Whoever needs that one needs no better one. */
-const WOODS_TOP = Math.max(...Object.values(AXES).map(a => a.level));
+/** A tree that is too hard waits behind everything else that E could do here, as if it stood this much further away. */
+const LATER = 1;
 /** The explanation stays until this many good blows, on this device. */
 const LEARNED = 4, KEPT = 'chopping-learned';
 const learned = () => { try { return Number(localStorage.getItem(KEPT)) || 0; } catch { return 0; } };
@@ -22,12 +23,7 @@ export const chopping: StartScreen = app => {
   document.getElementById('hud')!.append(panel.root);
   let good = learned(), told = -Infinity, key = false;
   const danger = () => { const { x, z } = game.position, angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
-  /** Says which axe a tree takes, or what holds it. */
-  const without = ({ wood }: Tree) => {
-    if (performance.now() - told < 6000) return;
-    told = performance.now(); const axe = axeFor(wood), { name } = itemInfo(axe), best = AXES[axe].level === WOODS_TOP;
-    app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
-  };
+  const held = () => { if (performance.now() - told < 6000) return; told = performance.now(); app.say('The brambles hold this tree. Open the way first.'); };
   /** Stands for the button over a tree while the light swings there, because it would hide the light. */
   const nothing = document.createElement('i');
 
@@ -51,16 +47,19 @@ export const chopping: StartScreen = app => {
     if (!tree || !trees.axe) return;
     if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); hold(stump); try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ } return; }
     // The press is still a punch then, or a step.
-    if (!trees.cuttable(tree)) { without(tree); return; }
+    if (!trees.cuttable(tree) && !trees.tooHard(tree)) { held(); return; }
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake();
-    trees.down(tree);
+    if (trees.tooHard(tree)) trees.tries(tree); else trees.down(tree);
   }, true);
 
   return {
     offer(): Offer | null {
       const near = trees.closest, stump = trees.swings ? null : trees.closestStump, hews = trees.hewn;
       if (hews) return { word: 'Hold: Clear', name: 'Stump', far: 0, at: { ...trees.offerAt(hews), y: 1.1 }, sign: nothing, use() {} };
-      if (!near && !stump || danger()) return null;
+      if (danger()) return null;
+      // An axe that is too weak bounces off, and the button says beforehand what it takes.
+      const hard = near || stump ? null : trees.hardest;
+      if (hard) return { word: 'Chop', name: `${nameOf(hard.tree)}, needs ${aName(itemInfo(axeFor(hard.tree.wood)).name)}`, far: hard.far + LATER, at: trees.offerAt(hard.tree), ...((trees.busy || trees.tellsHard) && { sign: nothing }), use() { trees.sounds.wake(); trees.tries(hard.tree); } };
       if (stump && (!near || stump.far < near.far)) { const { tree } = stump; return { word: 'Hold: Clear', name: 'Stump', far: stump.far, at: { ...trees.offerAt(tree), y: 1.1 }, hold: () => hold(tree), use() { trees.sounds.wake(); trees.hew(tree); if (!key) trees.letGo(); } }; }
       if (!near) return null;
       const { tree, far } = near, at = trees.offerAt(tree);

@@ -50,6 +50,7 @@
     "balance:lone": "node scripts/balance/run.mjs --lone",
     "balance:late-camps": "node scripts/balance/run.mjs --late-camps",
     "balance:guards": "node scripts/balance/run.mjs --guards",
+    "balance:crowds": "PLACE=world node scripts/balance/run.mjs --crowds",
     "balance:places": "node scripts/balance/run.mjs --places",
     "balance:patchwork": "node scripts/balance/run.mjs --patchwork",
     "balance:tiers": "node scripts/balance/run.mjs --tiers",

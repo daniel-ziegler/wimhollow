@@ -6,6 +6,7 @@ import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
+import { twiceOf } from './way-numbers';
 import { alongLine, BROKEN, CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, wield, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
@@ -24,7 +25,7 @@ const EARLY = 70, AHEAD = 45;
 const waiting = new WeakMap<Adventure, { by: Player; at: number; run: (since: number) => void }[]>();
 const waitingIn = (adventure: Adventure) => waiting.get(adventure) ?? waiting.set(adventure, []).get(adventure)!;
 const LAST = WAVES_OF_LIGHT.length - 1;
-const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * (piece?.twice ? 1.5 : 1); };
+const might = (adventure: Adventure, by: Player) => { const piece = buildOf(adventure, by).slots.weapon; return (piece?.stronger ?? 1) * twiceOf(piece?.twice); };
 
 /** Without a mouse: to the friend who needs it most, or else to the nearest enemy, or straight ahead. */
 function ahead(adventure: Adventure, player: Player, reach: number): number {
