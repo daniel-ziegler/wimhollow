@@ -90,7 +90,7 @@ function afterSlams(imp: SeenImp) {
   if (imp.state !== row.state) { if (again) row.slams++; else if (imp.state !== 'pounce') row.slams = 0; row.state = imp.state; }
   // One that was first seen in the middle of it.
   if (again) row.slams = Math.max(1, row.slams);
-  return { slams: row.slams, rank: imp.rank ?? 0 };
+  return { slams: row.slams, rank: imp.rank ?? 0, mild: imp.mild };
 }
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
