@@ -1,4 +1,4 @@
-// What is heard as the spirit deer runs over a pond: one quiet drop into still water for most hooves that come down, with no echo (Becca, 30 December 2026). The drops are recordings, in drops.ts.
+// What is heard as the Spirit Mount runs over a pond: one quiet drop into still water for most hooves that come down, with no echo (Becca, 30 December 2026). The drops are recordings, in drops.ts.
 import { soundVolume } from '../volume';
 import { DROPS } from './drops';
 

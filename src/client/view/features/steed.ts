@@ -1,4 +1,4 @@
-// Draws the spirit deer: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
+// Draws the Spirit Mount: a skin that its bones move, a coat of still light, and mist that keeps coming off it and dissolves in the air. It also holds whoever rides it. Its shape is fetched for whoever has bought it, or once it stands beside the old spirit that sells it.
 import * as THREE from 'three';
 import type { Game, Person } from '../../game';
 import { hands } from '../../hands';
