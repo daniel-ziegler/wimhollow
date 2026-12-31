@@ -15,8 +15,9 @@
 #group .low .tube i { background: linear-gradient(#ffc98a 0 38%, #ff8a3d 0); }
 #group .low canvas { box-shadow: 0 0 0 2.5px #ff8a3d; }
 #group .meant::before { border-color: #fff8e4; }
-#group .mate small { position: absolute; right: .7rem; top: 0; font-size: .7rem; line-height: 1.2; color: #ffd98a; }
-#group .mate small:empty { display: none; }
+/* Whoever is down or away has no health to show, so the words stand there instead and never run into a long name. */
+#group .mate small { height: .68rem; font-size: .72rem; line-height: .68rem; color: #ffd98a; }
+#group .mate small:empty, #group :is(.down, .gone) .tube { display: none; }
 #group .down canvas { filter: grayscale(1) brightness(.75); }
 #group .gone { opacity: .6; }
 #group .gone canvas { filter: grayscale(1); }
