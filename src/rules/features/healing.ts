@@ -329,6 +329,8 @@ export const healing: Feature = {
   step(adventure) {
     const mine = healingIn(adventure), { now } = adventure;
     for (const player of adventure.players.values()) if (glowLeft(adventure, player) && isDown(adventure, player)) { dimGlow(adventure, player); tell(adventure, { glow: player.id, ms: 0 }); }
+    // Whoever has something else in their hands has no beam.
+    for (const player of [...mine.kept.keys()]) if (weaponOf(wornBy(adventure, player)) !== 'bloom_staff') stop(adventure, player);
     for (const cast of [...mine.casts]) if (!holds(adventure, cast.player, cast) && !isDown(adventure, cast.player)) stop(adventure, cast.player, true);
     // Whoever began before anybody was near goes over to the first who is, without waiting for the next cast. So does whoever is on a friend with full health, once somebody needs it more.
     for (const cast of mine.casts) if (cast.to === cast.player || cast.spare) {
