@@ -203,6 +203,7 @@ const USUAL: readonly Entry[] = [
   ...ofGiant('wartlock'), ...ofGiant('seamantis'), ...ofGiant('bellwether'),
   ...WEAPONS_SHOWN.flatMap(weapon => [...ofWeapon(weapon), ...(MORE[weapon] ?? []).map(([key, name, says, does, happens, meet]) => you(key, ITEMS[weapon as ItemId].name, name, says, happens, with_(weapon, does, meet)))]),
   arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 2), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 'right'), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 'right'),
+  arrow('bolt', 'Crossbow: a quick bolt', 'Five in a row.', 'emberwood_crossbow', 0), arrow('huge', 'Crossbow: the huge bolt', '', 'emberwood_crossbow', 5), arrow('bursts', 'Crossbow: the huge bolt bursts', '', 'emberwood_crossbow', 5), arrow('winds', 'Crossbow: a click of the crank', 'Several while it is wound again.', 'emberwood_crossbow', 5), arrow('hops', 'Crossbow: hop back and three bolts', '', 'emberwood_crossbow', 'right'),
 ];
 export const ENTRIES: readonly Entry[] = [
   ...SCENES.map(([sound, name, says, scene]) => you(`scene.${sound}`, TONIGHT, name, `${says}${NEW.has(`scene.${sound}`) ? ' The game has no sound here yet.' : ' The game borrows a boss’s crash for it.'}`.trim(), g => ({ t: 'scene', sound, ...at(g) }), scene)),

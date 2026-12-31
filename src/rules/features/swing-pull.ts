@@ -24,6 +24,8 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   nightglass_shield: [pulls(80, 150), pulls(80, 150), pulls(120, 170)],
   silver_shield: [pulls(50, 70, 0.25), pulls(50, 110, -0.25), pulls(50, 70, 0.25), pulls(50, 110, -0.25), pulls(90, 110), pulls(95, 110), pulls(95, 170)],
   edelweiss_spear: [pulls(60, 110), pulls(60, 110), pulls(70, 140), pulls(75, 190)],
+  // Only the huge bolt, which throws its owner back as it goes off (`kicks` in WEAPONS).
+  emberwood_crossbow: [pulls(0, 1), pulls(0, 1), pulls(0, 1), pulls(0, 1), pulls(0, 1), pulls(1, 190)],
   storm_staff: [pulls(75, 120, 0.25), pulls(80, 130, 0.25), pulls(70, 70), pulls(70, 90, 0.2), pulls(110, 180, 0.2)],
 };
 const USUAL = pulls(50, 100);

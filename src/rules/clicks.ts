@@ -20,6 +20,7 @@ export const CLICKS: { readonly [I in ItemId]?: Clicks } = {
   bellringer: { left: 'enemies', right: { at: 'enemies', wait: 5000, costs: 23 } },
   willow_bow: { left: 'enemies', right: { at: 'enemies', wait: 2000, costs: 9 } },
   ramhorn_bow: { left: 'enemies', right: { at: 'enemies', wait: 8000, costs: 24 } },
+  emberwood_crossbow: { left: 'enemies', right: { at: 'enemies', wait: 6000, costs: 22 } },
   bloom_staff: { left: 'both', right: { at: 'both', wait: 10000, costs: 24 } },
   cloud_staff: { left: 'both', right: { at: 'both', wait: 8000, costs: 24 } },
   edelweiss_spear: { left: 'enemies', right: { at: 'enemies', wait: 3500, costs: 17 } },

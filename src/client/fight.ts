@@ -162,7 +162,7 @@ export type Happening =
   /** Someone's shield leaves their hand, turns around, or is back in it. See view/features/shield-flight.ts. */
   | { t: 'thrown' | 'turned' | 'shield-caught'; by: number; x: number; z: number; dir: number; item: ItemId }
   /** What arrows do, see view/features/bow.ts. n: how many, or which one in a row. */
-  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce'; by: number; x: number; z: number; dir: number; n: number }
+  | { t: 'bow'; does: 'quick' | 'fan' | 'twin' | 'ray' | 'stick' | 'pierce' | 'bolt' | 'huge' | 'hops' | 'winds' | 'bursts'; by: number; x: number; z: number; dir: number; n: number }
   | { t: 'hit' | 'beaten'; by: number; imp: number; kind: ImpKind; x: number; z: number; dir: number; weapon: WeaponName; /** With something thrown. */ far?: boolean; /** The last one that a swing came to, of several. */ last?: boolean }
   /** A blow on the boss: one that went in, and one that its armor stopped. `block`: petals stop a whole blow on someone, see view/features/right-clicks-more.ts. */
   | { t: 'thud' | 'clink' | 'block'; by: number; x: number; z: number; dir: number; weapon: WeaponName; heavy: boolean; /** The hard side of a small enemy, whose drawing shows no sparks of its own. */ sparks?: boolean }
@@ -841,7 +841,7 @@ export class Fight {
   /** Whether your special carries you on just now. */
   private get rushing() { const swing = this.swings.get(this.game.you); return swing !== undefined && swing.move >= WEAPONS[swing.weapon].moves.length && this.moveOf(swing).steps === true && this.busy(this.game.you, this.now); }
   /** A bow holds you back while you draw it, most of all for the big shot, and lets you go a little once the arrow is off. */
-  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = msOf(s, this.now) < moveIn(s.weapon, s.move).contact; return draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
+  private get bowPace() { const s = this.swings.get(this.game.you)!, draws = msOf(s, this.now) < moveIn(s.weapon, s.move).contact; if (s.weapon === 'emberwood_crossbow') return draws && s.move === WEAPONS.emberwood_crossbow.moves.length - 1 ? 0.35 : 1; return draws ? (s.move === 2 ? 0.15 : 0.3) : 0.45; }
 
   /** Your blow meets a tree, which holds it for a moment. An enemy that it hit too has done so already. */
   halt(ms: number) { if (!this.swings.get(this.game.you)?.turns) this.stop ??= { left: ms * slowdown.now, imps: [] }; }
@@ -876,7 +876,7 @@ export class Fight {
     this.wish = null;
     if (moves) { this.flurry = { dir, moves: [...moves] }; this.game.pullAlong(dir, lungeSteps(far)); this.stab(now, dir, moves[0]!, far); return true; }
     this.game.stopPull(); this.looks.set(you, dir); this.began = { ...this.game.position };
-    if (far) this.game.pullAlong(way, weapon === 'nightglass_daggers' ? lungeSteps(far) : (weapon === 'bellringer' || weapon === 'nightglass_shield' ? SLAM : LEAP).steps.map(part => part * far));
+    if (far) this.game.pullAlong(way, weapon === 'nightglass_daggers' || weapon === 'emberwood_crossbow' ? lungeSteps(far) : (weapon === 'bellringer' || weapon === 'nightglass_shield' ? SLAM : LEAP).steps.map(part => part * far));
     const quick = this.built.get(you)?.quick ?? 1, { moves: { length }, special: own } = WEAPONS[weapon] as Weapon;
     this.swings.set(you, own!.steady ? { weapon, dir, move: length, at: now, checked: true, quick: 1, turns: turnsOf(quick).many } : { weapon, dir, move: length, at: now, checked: false, quick });
     this.news_.push({ t: 'swing', who: you, move: WEAPONS[weapon].moves.length, weapon });
@@ -915,7 +915,7 @@ export class Fight {
   /** How much pull is left just now. The server gives back only so much each second, and refuses a pull that is longer than what is left. */
   private slack(now: number) { return Math.min(PULL.most, this.spring.left + (now - this.spring.at) / 1000 * PULL.back); }
   /** The weight of this swing takes you along. Returns how far it will have by the time the blow lands, along x and z. */
-  private sweep(now: number, swing: Swing, far: number, contact: number): readonly [number, number] | undefined {
+  private sweep(now: number, swing: Swing, far: number, contact: number, /** It throws you back instead. */ back = false): readonly [number, number] | undefined {
     const { you } = this.game, { weapon, move } = swing, shape = pullShape(weapon, move), since = (at: number) => msOf(swing, at) - contact;
     this.game.stopPull();
     if (far < 0.02) return undefined;
@@ -924,12 +924,12 @@ export class Fight {
     // By the clock of the swing, so a hit that holds the blade for a moment holds you too.
     this.game.swept = until => {
       if (this.swings.get(you) !== swing || this.isDown) { this.game.swept = null; return null; }
-      const part = pulled(shape, since(until)), goes = far * (part - done), { way } = this.game;
+      const part = pulled(shape, since(until)), goes = far * (part - done), { way } = this.game, dir = back ? swing.dir + Math.PI : swing.dir;
       done = part;
       if (part >= 1) this.game.swept = null;
       // It doesn't hold back anyone walking away.
-      if (goes < 0.002 || way && way.dx * Math.sin(swing.dir) + way.dz * Math.cos(swing.dir) < -0.5 * Math.hypot(way.dx, way.dz)) return null;
-      const [x, z] = pullAlong(swing.dir, Math.min(goes, this.room(swing.dir)), shape.aside);
+      if (goes < 0.002 || !back && way && way.dx * Math.sin(dir) + way.dz * Math.cos(dir) < -0.5 * Math.hypot(way.dx, way.dz)) return null;
+      const [x, z] = pullAlong(dir, Math.min(goes, this.room(dir)), shape.aside);
       return Math.hypot(x, z) < 0.002 ? null : [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000];
     };
     // Steps are whole, so on average you are half of one ahead of the blade.
@@ -1110,7 +1110,7 @@ export class Fight {
     const { pull, contact } = own.moves[move]!, much = pull * this.pull[this.weapon === 'fists' ? 'fists' : 'thorn_sword'], edge = foe ? Math.hypot(foe.x - position.x, foe.z - position.z) - foe.radius : Infinity;
     // A spear stays as far away as its tip hits. Whoever is only just out of reach is still hit.
     const far = Math.max(0, Math.min(Math.max(much, Math.min(much && much + STRETCH, foe ? edge - (own.moves[move]!.reach ?? own.reach) * 0.85 : 0)), edge - (own.tip ? own.reach * 0.8 : APART), this.slack(now) - 0.4));
-    const by = this.sweep(now, this.swings.get(you)!, far, contact);
+    const { kicks = 0 } = own.moves[move]!, swept = this.sweep(now, this.swings.get(you)!, kicks ? Math.min(kicks, this.slack(now) - 0.4) : far, contact, kicks > 0), by = kicks ? undefined : swept;
     return { punch: Math.round(dir * 100) / 100, seen: this.sees, ...(this.behind.extra + this.lag >= 1 && { behind: Math.round(this.behind.extra + this.lag) }), ...(kept ? { on: true as const } : !goesOn && { first: true as const }), ...(leaps && { leaps: true as const }), ...(into && { flows: true as const }), ...(by && { pull: by }), ...(staff && at && { at: [Math.round(at.x * 100) / 100, Math.round(at.z * 100) / 100] as const }) };
   }
 }
