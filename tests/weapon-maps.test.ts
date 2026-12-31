@@ -52,7 +52,7 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   for (const id of MAP_IDS) { teachOwn(adventure, you, WEAPON_MAPS[id].puzzle); expect(adventure.hasLearned(you, id), id).toBe(true); }
 });
 
-it('sells the spirit deer once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
+it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobody ride where it can’t go', () => {
   let now = 1e12;
   const skip = () => {}, world = new World(LANDS[WORLDS.divided]()), notes = new Map<string, Note>();
   const adventure = new Adventure(world, structuredClone(NEW_ADVENTURE), {
@@ -66,6 +66,7 @@ it('sells the spirit deer once, only to whoever brought the soup, and lets nobod
   rides(you.x + 1, you.z); buy(); run(400); expect(you.x).toBeCloseTo(begins.x); expect(gems()).toBe(had);
   stumpSpirit.ask!(adventure, you, { gives: true }); buy(); expect(gems()).toBe(had);
   adventure.moveTo(you, SPIRIT_AT.x + 2, SPIRIT_AT.z + 1.6); stumpSpirit.ask!(adventure, you, { gives: true });
+  stumpSpirit.ask!(adventure, you, { told: true }); expect([...notes].find(([key]) => key.startsWith('waystones:'))?.[1]).toMatchObject({ bought: ['birches'] });
   buy(); buy(); expect(gems()).toBe(had - STEED_PRICE.glow_gem);
   adventure.moveTo(you, begins.x, begins.z);
   rides(begins.x + 2.4, begins.z); run(400); expect(you.x).toBeCloseTo(begins.x + 2.4, 1);

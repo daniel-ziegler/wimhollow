@@ -44,9 +44,12 @@ What caused it before, so that it doesn't come back: something eased with `x += 
 
 ## The throw of the Wooden Sickle
 
-One movement from drawing back to the catch, on trial at `/?test=sickle-boomerang` (`&throw=today` is the one from before: `view/sickle-before.ts`, to be taken out once it is decided).
+One movement from drawing back to the catch.
 - **The body** is in `view/moves/hurl.ts`: the throw as keys for each part, then `awaiting`, where the arm stays out, follows the sickle and gives way as it lands.
 - **The flight** is in `view/sickle-flight.ts`. It is the same sickle as in the hand, put somewhere else (`flying` in `people.ts`), so its element comes along. It must leave with the turn that the swing gave it, and arrive turned as the hand holds it, or the throw falls apart into two movements.
+- **What it leaves behind** is drawn along the loops of its blade (`coils` in the same file) with what an element makes of a slash that flies (`pack/flying-slash.ts`), and what an element tears off as wisps winds around its way (`smoke`). Nothing in it asks for the weapon's look, so a new element shows by itself. It never turns more than 83 degrees from one picture to the next (`SEEN`): its two ends look alike, so beyond a quarter turn it seems to go backwards. On a slow computer it therefore spins slower.
+- **The hits** are small ones, two for everyone it passes on the way out and two on the way back, and one more each time for every 25% of attack speed (`cutsOf`). By themselves they do little damage, but whatever works with each hit (stacks, patches) gets all of them. Only the first of a pass staggers and counts for an enemy's temper. Each hit shows a cut of its own (`shows` in `view/sickle-flight.ts`), drawn as the sickle passes on this screen, and the sickle spins faster the more hits there are.
+- **With Shadow** each hit brings a shadow of its own, from any side, to whoever was hit (`apart` in `Struck`, `way` in `EchoNews`). It needs no 10 stacks and doesn't go to the enemy with the most, unlike the one that copies swings. Beyond `COUNT.most` at once in `view/features/echoes.ts` it is one more cut in the air.
 - **The way** is `flyOn` in `rules/features/right-clicks.ts`, for the rules and the drawing alike. `THROW.bow` is how far it curves. Up to 0.6, whoever is straight ahead is hit both ways, and whoever stands half a tile beside that mostly once.
 
 ## Swings that whip

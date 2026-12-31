@@ -1,0 +1,12 @@
+/* How far a cook's ghost is with its next dish: over the station (.over), and in front of its line in the open one. */
+.ghost-ring { display: grid; justify-items: center; }
+.ghost-ring i { box-sizing: border-box; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; padding: 5px; border: 2px solid #1d1830; border-radius: 50%; background: radial-gradient(closest-side, #fbf3dc calc(100% - 5px), transparent calc(100% - 4px)), conic-gradient(#8fd8c4 calc(var(--full, 0) * 1turn), #2a2745 0); }
+.ghost-ring i > * { width: 100%; height: 100%; object-fit: contain; }
+.ghost-ring.over { position: fixed; left: 0; top: 0; z-index: 0; opacity: 0; transition: opacity .3s, translate .3s; pointer-events: none; }
+.ghost-ring.over.shows { opacity: .8; }
+/* Up close the sign for E is over the hat, so the ring moves above it. */
+.ghost-ring.over.near { opacity: 1; translate: 0 -3.1rem; }
+.ghost-ring b { margin-top: -.35rem; padding: 0 .4rem; border-radius: 1rem; background: #1d1830; color: #fbf3dc; font: 800 .8rem/1.35 Nunito, ui-rounded, system-ui, sans-serif; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .3s; }
+.ghost-ring.near b { opacity: 1; }
+#cook .ghost:has(.ghost-ring) { display: flex; align-items: center; justify-content: center; gap: .55rem; text-align: left; }
+#cook .ghost .ghost-ring { flex: none; }

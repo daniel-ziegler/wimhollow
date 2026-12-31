@@ -1,4 +1,4 @@
-// Keeps the page with the spirit deer from slowing down the rest of a computer: it draws at most 60 pictures a second, and none at all while nobody is at the page.
+// Keeps the page with the Spirit Mount from slowing down the rest of a computer: it draws at most 60 pictures a second, and none at all while nobody is at the page.
 const MOST = 60, /** So long after the last sign of someone it stops: away from the page, and on it. In milliseconds. */ AWAY = 4000, IDLE = 60_000;
 
 /** From here on, everything that asks the browser for its next picture goes by this. */
