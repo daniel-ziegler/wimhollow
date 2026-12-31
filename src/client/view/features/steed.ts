@@ -101,7 +101,9 @@ function live(game: Game): Scene {
   }
   /** The drop that is heard for one hoof. Speakers are always a little late, so while it walks or runs this comes just before the hoof is down (NEAR of its round). */
   const NEAR = 0.93;
-  function drop(name: string, big: number, after = 0) { const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (land?.groundAt(at.x, at.z) === 'water') water.step(big, after); }
+  /** One hoof in four makes no sound, so that there are slightly fewer drops than steps. */
+  const SILENT = 'heel0';
+  function drop(name: string, big: number, after = 0) { if (name === SILENT) return; const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (land?.groundAt(at.x, at.z) === 'water') water.step(big, after); }
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
