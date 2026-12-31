@@ -1,6 +1,6 @@
 // The light in the temple of the ruined market, which clears the mist before the mountain (veil.ts). It floats there for whoever hasn't taken it, and then flies to them and stays beside them (veil.ts).
 import * as THREE from 'three';
-import { LIGHT_AT } from '../../../rules/market';
+import { LIGHT_AT } from '../../market-place';
 import { between as smooth } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import type { MistAround } from '../../mist';

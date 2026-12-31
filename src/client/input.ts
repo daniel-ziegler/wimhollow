@@ -35,6 +35,15 @@ interface Options {
   key(code: string): void;
 }
 
+/** What people reach with Tab, where it must go on moving from one button to the next. */
+const OVER = 'body.reading, body.remembering, body.picking, :is(#menu, #note, #report, #finished, #reward, #waking, #bench):not([hidden])';
+/** Tab does what I does, because Tobias asked for it. Nothing on screen says so. With Shift it still goes through the buttons, and so does Tab for whoever is among them with the keyboard already. */
+function opensBag(e: KeyboardEvent): boolean {
+  if (e.code !== 'Tab' || e.shiftKey || e.defaultPrevented || !document.getElementById('hotbar') || document.querySelector(OVER)) return false;
+  const on = document.activeElement;
+  return !(on instanceof HTMLTextAreaElement) && (!on?.matches(':focus-visible') || on === document.body || on instanceof HTMLCanvasElement || on.closest('#bag, #hotbar, #satchel') !== null);
+}
+
 /** Turns keys, mouse and touch into a direction to walk in. */
 export class Input {
   private readonly held = new Set<string>();
@@ -46,7 +55,9 @@ export class Input {
     const { canvas } = o;
     window.addEventListener('keydown', e => {
       if (e.target instanceof HTMLInputElement && (!PULLED.has(e.target.type) || !/^(Key|Shift)/.test(e.code)) || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(e.code);
+      const tab = opensBag(e);
+      if (tab) e.preventDefault();
+      if (KEYS[e.code]) { this.held.add(e.code); this.goal = null; e.preventDefault(); } else if (!e.repeat) o.key(tab ? 'KeyI' : e.code);
     });
     window.addEventListener('keyup', e => this.held.delete(e.code));
     window.addEventListener('blur', () => this.release());

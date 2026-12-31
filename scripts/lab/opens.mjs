@@ -76,17 +76,17 @@ if (parts.includes('return')) jobs.push(() => run('a browser that was here befor
   it = await open(`/?test=${list[0].id}`, before); says(`the link to ${list[0].id}, which was answered here`, await it.has(list[0].id)); await it.close();
 }));
 if (parts.includes('links')) for (const f of links) jobs.push(() => run(`/?test=${f.id}`, async () => { const it = await open(`/?test=${f.id}`); says(`/?test=${f.id}`, await it.has(f.id)); await it.close(); }));
-// The plain link opens what stands before the camps (FIRST in fresh-camps.ts) while that waits, and "Next" there loads the first camp. Otherwise it opens the first camp. "Next" goes to the second in the same page, and past the last one to the fights.
+// Camps that are settled are left out on the way. The plain link opens what stands before the camps (FIRST in fresh-camps.ts) while that waits, and "Next" there loads the first camp. Otherwise it opens the first camp. "Next" goes to the second in the same page, and past the last one to the fights.
 if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps waiting', async () => {
-  const { page, tick, close } = await film(`${base}/?test=feel`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], title = () => page.evaluate(() => document.querySelector('#newer .bar .title')?.textContent ?? ''), next = () => page.evaluate(() => [...document.querySelectorAll('#newer .bar button')].find(b => b.textContent === 'Next').click());
+  const camps = FRESH_CAMPS.filter(waits), { page, tick, close } = await film(`${base}/?test=feel`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], title = () => page.evaluate(() => document.querySelector('#newer .bar .title')?.textContent ?? ''), next = () => page.evaluate(() => [...document.querySelectorAll('#newer .bar button')].find(b => b.textContent === 'Next').click());
   page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await tick(1500);
   const ahead = FIRST && FRESH.find(f => f.id === FIRST.id && waits(f));
   if (ahead) {
     if (await title() !== ahead.name) wrong.push(`the bar says “${await title()}”, not “${ahead.name}”`);
-    await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); if (!page.url().endsWith(`/?test=${FRESH_CAMPS[0].id}`)) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
+    await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); if (!page.url().endsWith(`/?test=${camps[0].id}`)) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
     await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 90_000 }); await tick(1500);
   }
-  for (const f of FRESH_CAMPS) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === FRESH_CAMPS[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); if (f !== FRESH_CAMPS.at(-1)) { await next(); await tick(900); } }
+  for (const f of camps) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === camps[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); if (f !== camps.at(-1)) { await next(); await tick(900); } }
   const first = FRESH.find(f => waits(f) && f !== ahead); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
   if (!page.url().endsWith(`/?test=${first.id}`)) wrong.push(`after the last camp it went to ${page.url()}`);
   says('the camps, one after the other', wrong); await close();

@@ -1,7 +1,7 @@
 // Small warm lights along the way into the round temple of the ruined market, while its light waits for someone.
 // People walked around the temple for minutes without finding the way in. Its slabs and steps are painted into the pictures (concept/market/village/spirit-ruins.ts).
 import * as THREE from 'three';
-import { fromMarket, onMarket } from '../../../rules/market';
+import { fromMarket, onMarket } from '../../market-place';
 import { Lights } from '../features/goals';
 import { GOLD } from '../features/veil';
 import { heightAt } from '../mountain/ground';

@@ -15,9 +15,10 @@ import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
 import { leansOf } from './features/bow-pose';
 import { Sleeve } from './sleeve';
-import { CALM_WALK, GAITS, gaits } from './moves/gait';
+import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
+import { slipped } from './moves/slips';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
@@ -26,15 +27,18 @@ import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { bodyLight, lit } from './body-light';
-import { inkBody, inkCoat, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
+import { Aura } from './aura';
+import { ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
-import { COLORS } from './palette';
+import { COLORS, INK } from './palette';
 import { birchBow } from './gear/second-tier';
 import { harvestSickle, willowBow } from './gear/worn';
 import { formed } from './outfits/shade';
 import { lilyPail, pail } from './planter';
 import { clothes, isReady } from './wear';
+import { legible } from '../legible';
+import { AllyBar } from '../ally-bars';
 import { hurtSign, shareOf } from '../others';
 
 const REST = { up: 0, out: 0 };
@@ -46,7 +50,7 @@ export const SIZE = 0.03; // makes the explorer 1.26 tall
 const DEEP = 0.24; // how far the water comes up at its deepest
 
 interface Bending { group: THREE.Group; arm: Sleeve }
-interface Figure { /** The line around them where something hides them, which shows only on you. */ halo: THREE.Mesh[]; /** They are dissolving, so their usual parts don't show. */ faint: boolean; /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; /** What makes them stronger, on their body (body-light.ts). */ light: THREE.ShaderMaterial; lights: THREE.Mesh[]; /** The coating of whoever is protected. */ coat: THREE.ShaderMaterial[]; coats: THREE.Mesh[]; parts: Record<Part, THREE.Group>; label: HTMLElement | null; /** The sign of little health left, while it shows. */ low: HTMLElement | null; name: string; /** Whether they stand on the rock by the waterfall. */ perched: boolean; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; quiver: Slung | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry]; /** The other arm, and the same one in a sleeve that bends while it draws a bow, see `drawWith`. */ freeArm: THREE.BufferGeometry; sleeve: Bending | null; /** And the arm that holds the bow. */ bowSleeve: Bending | null }
+interface Figure { /** The line around them where something hides them, which shows only on you. */ halo: THREE.Mesh[]; /** They are dissolving, so their usual parts don't show. */ faint: boolean; /** All of their own shape at once, or null for those who are drawn part by part. */ joined: Joined | null; /** Their usual arm and the one that holds a sword, of which one shows. */ arms: readonly THREE.Object3D[]; group: THREE.Group; up: THREE.Group; /** What makes them stronger, on their body (body-light.ts). */ light: THREE.ShaderMaterial; lights: THREE.Mesh[]; /** The light around whoever is protected. */ aura: Aura | null; parts: Record<Part, THREE.Group>; label: HTMLElement | null; /** The sign of little health left, while it shows. */ low: HTMLElement | null; /** Their health over their head. */ bar?: AllyBar | null; name: string; /** Whether they stand on the rock by the waterfall. */ perched: boolean; stride: number; sway: number; /** Where they were, and which way they go, smoothed. */ was: { x: number; z: number }; way: { x: number; z: number }; /** How far they duck, from 0 to 1. */ duck: number; held: Held | null; carried: Carried | null; quiver: Slung | null; shield: Strapped | null; flash: THREE.ShaderMaterial; flashes: THREE.Mesh[]; lids: THREE.Mesh; /** Only of someone who chose their own colors. */ dress: Dress | null; /** The outfit they wear in place of their own clothes, with the color of their skin. */ wears: string; cloth: Cloth; /** The arm of the sword while it hangs down, and with a sword in hand. */ swordArms: readonly [THREE.BufferGeometry, THREE.BufferGeometry]; /** The other arm, and the same one in a sleeve that bends while it draws a bow, see `drawWith`. */ freeArm: THREE.BufferGeometry; sleeve: Bending | null; /** And the arm that holds the bow. */ bowSleeve: Bending | null }
 /** A weapon with its sheath. The two shining copies show only while it charges. */
 interface Held { item: ItemId; /** For a sickle with another blade. */ sharp: SickleId | null; /** What it is made of instead, for trying. */ of: Material | null; ethereal: boolean; shape: THREE.BufferGeometry; joint: THREE.Group; back: THREE.Group; shine: THREE.Group; paints: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; /** The two halves of a bow's string. */ string: THREE.Mesh[]; /** How far a bow is further ahead to stay out of the robe, and further up to stay out of the ground, and since when. */ pushed: { much: number; up: number; at: number }; /** What the last step, dash or stop added to the body once the bow was in the hand: how it turned, how it was pressed together, and how much higher it was. */ steps: { turn: THREE.Quaternion; give: THREE.Vector3; high: number }; /** What bends of a bow. */ limbs: Limbs | null }
 /** Anything else from the item bar, in the other fist. turn: how it lies in the hand. */
@@ -477,6 +481,13 @@ const ASIDE = new THREE.OrthographicCamera(1e3, 1002, 1, -1); ASIDE.rotation.y =
 /** Hooded explorers with a name above. */
 /** For scripts/shakes.mjs: where the parts of your own figure are in each picture, in its own units and seen from the ground under it. Nothing is written down until `on`. */
 export const PARTS_SEEN: { on: boolean; seen: { seconds: number; at: Record<string, number[]> }[] } = { on: false, seen: [] };
+/** Cream with a dark edge, so that it shows on grass, honey and a red warning alike. */
+function feetRing(): THREE.Group {
+  const all = new THREE.Group(); all.visible = false;
+  for (const [i, [from, to, color]] of ([[0.42, 0.56, INK], [0.445, 0.535, 0xfff3c0]] as const).entries()) { const m = new THREE.Mesh(new THREE.RingGeometry(from, to, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: i ? 1 : 0.8, ...ON_GROUND })); m.renderOrder = i - 1; all.add(m); }
+  return all;
+}
+
 /** Names over people, only on the pages that compare ways of moving. In the game nobody has one, because names cover the fight. */
 export const captions = { on: false };
 /** Little health left: a heart that is nearly empty. */
@@ -527,8 +538,11 @@ export class PeopleView {
 
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
+  /** A ring at your own feet, over everything else on the ground (`legible`). */
+  private readonly feet = feetRing();
   /** `studio`: light of its own, for drawing people on a screen instead of in the world. */
   constructor(private readonly labels: HTMLElement, private readonly studio: Record<string, THREE.IUniform> | null = null) {
+    if (!studio) this.group.add(this.feet);
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
@@ -575,7 +589,7 @@ export class PeopleView {
       const [arm, bowArm] = ([[figure.freeArm, 1], [figure.swordArms[1], -1]] as const).map(([whole, side]) => {
         const arm = new Sleeve(figure.wears ? inLight(whole) : whole, side), group = new THREE.Group(), over = new THREE.Mesh(arm.shape, figure.flash);
         this.paint(group, arm.shape, false, figure.wears ? this.formed : this.fill);
-        over.renderOrder = 3; over.visible = false; group.add(over); figure.flashes.push(over); const shines = new THREE.Mesh(arm.shape, figure.light); shines.renderOrder = 2.8; shines.visible = false; group.add(shines); figure.lights.push(shines); figure.coat.forEach((paint, i) => { const around = new THREE.Mesh(arm.shape, paint); around.renderOrder = 2.6 + i * 0.01; around.visible = false; group.add(around); figure.coats.push(around); }); group.visible = false; figure.up.add(group);
+        over.renderOrder = 3; over.visible = false; group.add(over); figure.flashes.push(over); const shines = new THREE.Mesh(arm.shape, figure.light); shines.renderOrder = 2.8; shines.visible = false; group.add(shines); figure.lights.push(shines); const { aura } = figure; if (aura) { aura.around(new THREE.Mesh(arm.shape, aura.paint), group); group.add(aura.edge(new THREE.Mesh(arm.shape, aura.line))); } group.visible = false; figure.up.add(group);
         return { group, arm };
       });
       figure.sleeve = arm!; figure.bowSleeve = bowArm!;
@@ -644,7 +658,7 @@ export class PeopleView {
     const look = person.look % COLORS.cloaks.length, wears = shownIn(person), worn = wears ? clothes(wears, person.outfit ?? outfitOf(COLORS.cloaks[look]!)) : null, dress = person.outfit && !worn ? new Dress(person.outfit) : null, shapes = worn?.shapes ?? dress?.shapes ?? this.looks.get(look) ?? new Dress(outfitOf(COLORS.cloaks[look]!)).shapes;
     if (!dress && !worn) this.looks.set(look, shapes);
     const group = new THREE.Group(), up = new THREE.Group(), parts = {} as Record<Part, THREE.Group>;
-    const light = inkBody(), lights: THREE.Mesh[] = [], coat = this.studio ? [] : inkCoat(light), coats: THREE.Mesh[] = [], flash = inkFlash(FLASH), halo: THREE.Mesh[] = [], flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(worn?.lids ?? dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
+    const light = inkBody(), lights: THREE.Mesh[] = [], aura = this.studio ? null : new Aura(light, person.id), flash = inkFlash(FLASH), halo: THREE.Mesh[] = [], flashes: THREE.Mesh[] = [], lids = new THREE.Mesh(worn?.lids ?? dress?.lids ?? (this.lids ??= closedEyes(outfitOf(COLORS.cloaks[0]))), this.fill);
     const cloth = new Cloth(shapes, worn?.hood ?? dress?.hood ?? 'pointed'), own = { ...shapes, ...cloth.shapes };
     group.scale.setScalar(SIZE); group.add(up);
     // On a screen there is only one, and outfits have a paint of their own, so those stay in parts.
@@ -663,7 +677,7 @@ export class PeopleView {
       const over = new THREE.Mesh(own[name], flash);
       over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       if (!this.studio) { const shines = new THREE.Mesh(own[name], light); shines.renderOrder = 2.8; shines.visible = false; joint.add(shines); lights.push(shines); }
-      coat.forEach((paint, i) => { const around = new THREE.Mesh(own[name], paint); around.renderOrder = 2.6 + i * 0.01; around.visible = false; joint.add(around); coats.push(around); });
+      if (aura) { aura.around(new THREE.Mesh(own[name], aura.paint), joint); joint.add(aura.edge(new THREE.Mesh(own[name], aura.line))); }
       (name === 'left' || name === 'right' ? group : up).add(joint);
     }
     lids.renderOrder = 1; lids.visible = false; parts.head.add(lids);
@@ -673,12 +687,12 @@ export class PeopleView {
       const line = joined.mesh(this.around, 3); line.visible = false; halo.push(line);
       group.add(line, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), joined.mesh(this.hidden, 2), over);
       const shines = joined.mesh(light, 2.8, true); shines.visible = false; lights.push(shines); group.add(shines);
-      coat.forEach((paint, i) => { const around = joined.mesh(paint, 2.6 + i * 0.01, true); around.visible = false; coats.push(around); group.add(around); });
+      if (aura) { aura.around(joined.mesh(aura.paint, 0, true), null); group.add(aura.edge(joined.mesh(aura.line, 2.7, true))); }
     }
     const label = captions.on ? document.createElement('span') : null;
     if (label) { label.textContent = person.name; this.labels.append(label); }
-    this.group.add(group);
-    return { halo, faint: false, joined, arms, group, up, light, lights, coat, coats, parts, label, low: null, name: person.name, perched: false, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, sleeve: null, bowSleeve: null };
+    this.group.add(group); if (aura) this.group.add(aura.mesh);
+    return { halo, faint: false, joined, arms, group, up, light, lights, aura, parts, label, low: null, name: person.name, perched: false, stride: 0, sway: 0, was: { x: person.shown.x, z: person.shown.z }, way: { x: 0, z: 0 }, duck: 0, held: null, carried: null, quiver: null, shield: null, flash, flashes, lids, dress, wears: wearsOf(person), cloth, swordArms: [shapes.armL, shapes.armSword], freeArm: shapes.armR, sleeve: null, bowSleeve: null };
   }
 
   update(people: Map<number, Person>, you: number, seconds: number, camera: THREE.Camera, width: number, height: number, sees: (x: number, z: number) => boolean = () => true) {
@@ -687,7 +701,7 @@ export class PeopleView {
     // Someone who picked their look, or puts on another hood or outfit, gets a new figure.
     // So does a number that is someone else's now: they start over whenever the world does, and people come back in any order.
     for (const [id, figure] of this.figures) if (!people.has(id) || figure.name !== people.get(id)!.name || captions.on !== !!figure.label || figure.wears !== wearsOf(people.get(id)!) || (!figure.wears && figure.dress?.hood !== people.get(id)!.outfit?.hood)) {
-      figure.label?.remove(); figure.low?.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.light.dispose(); for (const paint of figure.coat) paint.dispose(); figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
+      figure.label?.remove(); figure.low?.remove(); figure.bar?.element.remove(); this.group.remove(figure.group); figure.flash.dispose(); figure.light.dispose(); if (figure.aura) { this.group.remove(figure.aura.mesh); figure.aura.dispose(); } figure.held?.limbs?.shape.dispose(); figure.cloth.dispose(); figure.joined?.dispose(); figure.dress?.dispose(); this.figures.delete(id); blossoms.delete(id); wielded.delete(id); carriedOn.delete(id);
     }
     for (const person of people.values()) {
       let figure = this.figures.get(person.id);
@@ -698,7 +712,7 @@ export class PeopleView {
       }
       const { x, z, facing } = person.shown, there = person.id === you || sees(x, z);
       figure.group.visible = there;
-      if (!there) { if (figure.label) figure.label.hidden = true; figure.low?.remove(); figure.low = null; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms, inHands]) all.delete(person.id); continue; }
+      if (!there) { if (figure.label) figure.label.hidden = true; figure.low?.remove(); figure.low = null; figure.bar?.element.remove(); figure.bar = null; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms, inHands]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
       const ground = person.pose?.afloat ? 0 : this.footing(x, z);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
@@ -711,7 +725,7 @@ export class PeopleView {
       if (step) { figure.group.position.x += Math.sin(turn) * step; figure.group.position.z += Math.cos(turn) * step; }
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
-      figure.stride += seconds * 13 * figure.sway;
+      figure.stride += seconds * 13 * figure.sway * (1 + RUNS.quick * (gaits.get(person.id)?.run ?? 0));
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
@@ -742,7 +756,7 @@ export class PeopleView {
       if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
       const shines = !this.studio && lit(figure.light, person.id, figure.up, figure.group.position.y);
       for (const mesh of figure.lights) mesh.visible = shines;
-      const coated = shines && (bodyLight(person.id)?.guard ?? 0) > 0.01; for (const mesh of figure.coats) mesh.visible = coated;
+      figure.light.uniforms.uTime!.value = this.time % 1000; figure.aura?.frame(shines && (bodyLight(person.id)?.guard ?? 0) > 0.01, figure.group.position, this.time);
       this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
       this.letsFly(figure, person.id);
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);
@@ -764,8 +778,17 @@ export class PeopleView {
       figure.joined?.follow();
       // What hides you shows a line around you.
       for (const line of figure.halo) line.visible = person.id === you;
-      const low = hurtSign.on && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
+      if (person.id === you && !this.studio) {
+        this.feet.visible = legible.ring && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
+      }
+      const low = hurtSign.on && !hurtSign.bar && person.id !== you && person.well > 0 && person.well < hurtSign.below + (figure.low ? hurtSign.gone : 0);
       if (low && !figure.low) this.labels.append(figure.low = lowHeart()); else if (!low && figure.low) { figure.low.remove(); figure.low = null; }
+      const barred = hurtSign.on && hurtSign.bar && person.id !== you && !this.studio;
+      if (barred && !figure.bar) this.labels.append((figure.bar = new AllyBar()).element); else if (!barred && figure.bar) { figure.bar.element.remove(); figure.bar = null; }
+      if (figure.bar) {
+        const { element } = figure.bar; element.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1; figure.bar.show(person.id, person.well);
+        element.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
+      }
       if (figure.low) {
         figure.low.hidden = Math.abs(this.at.x) >= 1.1 || Math.abs(this.at.y) >= 1.1;
         figure.low.style.transform = `translate(-50%, -100%) translate(${((this.at.x + 1) / 2 * width).toFixed(1)}px, ${((1 - this.at.y) / 2 * height).toFixed(1)}px)`;
@@ -778,8 +801,14 @@ export class PeopleView {
   }
   /** A weapon that is thrown is the same one as in the hand, only somewhere else, so whatever is on it comes along. */
   private letsFly({ held: thing }: Figure, id: number) {
-    if (thing?.item !== 'harvest_sickle') { inHands.delete(id); return; }
-    const { joint } = thing, to = flying.get(id);
+    if (!thing) { inHands.delete(id); return; }
+    const { joint } = thing, to = flying.get(id) ?? slipped.get(id);
+    if (thing.item !== 'harvest_sickle') {
+      inHands.delete(id);
+      if (!joint.matrixAutoUpdate && !to) joint.matrixAutoUpdate = true;
+      if (to) { joint.parent!.updateWorldMatrix(true, false); joint.matrixAutoUpdate = false; joint.matrix.copy(joint.parent!.matrixWorld).invert().multiply(to); joint.matrixWorldNeedsUpdate = true; }
+      return;
+    }
     joint.matrixAutoUpdate = true; joint.updateWorldMatrix(true, false);
     const at = inHands.get(id); if (at) at.copy(joint.matrixWorld); else inHands.set(id, joint.matrixWorld.clone());
     if (!to) return;

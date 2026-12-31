@@ -4,9 +4,9 @@ import { isShield, shieldSlot, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 
 /** What each shield gives whoever wears it, all the time. */
-export interface Gives { health: number; /** See `lessBy`. */ armor: number; /** Added to the Grudge of all that it does, together with patches. What GRUDGE.shielded does for strikes comes on top. */ grudge: number }
+export interface Gives { health: number; /** See `lessBy`. */ armor: number; /** Added to the Grudge of all that it does, together with patches. It counts for what their other pieces do to enemies too, see `resent` in combat.ts. */ grudge: number }
 /** The armor stands in for the blocking that shields had once: with it, groups win as often against the bosses as they did then (`npm run balance:allies`, FIERCE=1). */
-export const SHIELDS = { acorn_shield: { health: 60, armor: 45, grudge: 0.2 }, silver_shield: { health: 100, armor: 100, grudge: 0.2 } } satisfies { [I in ItemId]?: Gives };
+export const SHIELDS = { acorn_shield: { health: 60, armor: 45, grudge: 1 }, silver_shield: { health: 100, armor: 100, grudge: 1 } } satisfies { [I in ItemId]?: Gives };
 const NOTHING: Readonly<Gives> = { health: 0, armor: 0, grudge: 0 };
 export const givesOf = (item: ItemId): Readonly<Gives> => (SHIELDS as { [I in ItemId]?: Gives })[item] ?? SHIELDS.acorn_shield;
 /** The Grudge that a piece has by itself, without any patch: 1 for anything but a shield. */
@@ -15,13 +15,15 @@ export function givenBy(worn: Worn): Readonly<Gives> { const slot = shieldSlot(w
 /** What part of each hit armor takes off. Every point makes health last 1% longer against hits, so more of it is always worth the same and nobody ever becomes invulnerable. */
 export const lessBy = (armor: number) => armor / (100 + armor);
 /** The right click of a shield: it flies out, turns and comes back. far and wide: in tiles. fast: in tiles a second as it leaves the hand. From there it gets slower all the way, and stands still for a moment only where it turns. gathers: how quickly it picks up speed again on its way back, in tiles a second for each second, and home: the most it gets to. back: this part of its damage on the way back. near: so close to the hand it is caught.
- * taunts: whoever it hits goes for whoever threw it for so long, in milliseconds. pulls: it takes everyone along on its way back, up to so many tiles in front of the hand, and 0 for one that doesn't. */
-export interface Throw { far: number; wide: number; fast: number; home: number; gathers: number; back: number; near: number; taunts: number; pulls: number }
+ * grudge: how many times the Grudge its damage makes, with what the shield has by itself (SHIELDS) and without patches. pulls: it takes everyone along on its way back, up to so many tiles in front of the hand, and 0 for one that doesn't. */
+export interface Throw { far: number; wide: number; fast: number; home: number; gathers: number; back: number; near: number; grudge: number; pulls: number }
 export const THROWS = {
-  silver_shield: { far: 7.5, wide: 0.95, fast: 34, home: 26, gathers: 110, back: 0.5, near: 0.55, taunts: 4000, pulls: 1.3 },
-  acorn_shield: { far: 4.2, wide: 0.45, fast: 26, home: 22, gathers: 110, back: 0.5, near: 0.55, taunts: 3000, pulls: 0 },
+  silver_shield: { far: 7.5, wide: 0.95, fast: 34, home: 26, gathers: 110, back: 0.5, near: 0.55, grudge: 4, pulls: 1.3 },
+  acorn_shield: { far: 4.2, wide: 0.45, fast: 26, home: 22, gathers: 110, back: 0.5, near: 0.55, grudge: 4, pulls: 0 },
 } satisfies { [I in ItemId]?: Throw };
 export type Thrown = keyof typeof THROWS;
+/** What the throw of a shield makes with patches on it. own: the Grudge of the piece. */
+export const throwGrudge = (item: Thrown, own: number): number => Math.max(0, Math.round((THROWS[item].grudge + own - ownGrudge(item)) * 1000) / 1000);
 export const isThrown = (item: string | null | undefined): item is Thrown => !!item && item in THROWS;
 /** How long it is on its way out, in milliseconds, and how far it is after so many of them. Browser and server both ask these. */
 export const outTime = (own: Throw, far: number) => far * 2 / own.fast * 1000;

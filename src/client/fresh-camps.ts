@@ -3,13 +3,15 @@
 import type { FreshRest } from './fresh-rest';
 import type { IsleId } from '../rules/isles-land';
 
+/** Those that are settled. They leave the list, and their links still open them. */
+const SETTLED: readonly IsleId[] = ['quiet', 'watch', 'well', 'terraces', 'lair', 'den', 'brothers', 'court'];
 /** people: how many it is meant for, with you. now: what is new in it since the last answer, for the camps of this round. */
 const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: string): FreshRest & { opens: string } => ({
-  id: `camp-${id}`, round: now ? 5 : 4, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`,
+  id: `camp-${id}`, round: now ? 5 : 4, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`, ...(SETTLED.includes(id) && { old: true as const }),
   about: `${now ? `New in this round: ${now}` : 'The camp is set for the new enemies, and everyone wears gear for its level.'} It is meant for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
 });
 /** The one line of fresh.ts that stands before the camps while it waits for an answer, because somebody asked for it first. */
-export const FIRST: { readonly id: string; readonly round: number } | null = { id: 'damage-sources', round: 4 };
+export const FIRST: { readonly id: string; readonly round: number } | null = { id: 'damage-sources', round: 5 };
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   camp('quiet', 4, 'The Too-Quiet Camp', 'A village with hot soup and nobody up but the watchman. He has the key to the chest, and a drum to wake the others.', 'the watchman holds the key to the locked chest and sounds the alarm. For 90 seconds enemies come out of the huts at the same steady rate, however fast you beat them.'),
   camp('watch', 4, 'The Sleeping Watch', 'Climb to the ledge and on to the gate, before the guard gets to the horn. Then go up through the kitchen and the sleepers to the chief.', 'rocks and bushes show the edge where an invisible wall used to be, and your allies can’t pass it either. Nothing else changed.'),

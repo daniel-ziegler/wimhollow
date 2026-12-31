@@ -1,10 +1,10 @@
 // The playground for gathering and crafting (?test=craft): any tool, material and recipe with one click, and nothing takes long. What stands there comes from rules/features/yard-try.ts.
 // "Copy this setup" makes a link that opens the same again. For a new kind of thing to try, such as cooking, add a section at the end.
 import { RARITIES } from '../../../rules/chopping';
-import { RARITY_WORDS } from '../../../rules/rare';
 import { CRAFT_IDS, CRAFTS, FROM, levelAt, topOf, type Craft } from '../../../rules/professions';
 import { craftsHere, learned, trial } from '../../skills';
-import { DISH_IDS, DISHES, FINE_SALAD, isShining } from '../../../rules/dishes';
+import { RARITY_WORDS } from '../../../rules/rare';
+import { DISH_IDS, DISHES, FINE_SALAD, versionOf } from '../../../rules/dishes';
 import { SPICE_IDS } from '../../../rules/spices';
 import { MADE } from '../../../rules/station';
 import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
@@ -12,11 +12,13 @@ import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isOnTrial, isRecipeId, isRecipeOnTrial, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
 import { REST, query, TEST } from '../../address';
+import { treeSign } from '../../grades';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
+import { cookbook } from '../cooking-page';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
@@ -67,9 +69,13 @@ export function craftPage(app: App) {
   const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
+  /** What to do first, in sight until people close it. */
+  const first = document.createElement('div'); first.className = 'try-first'; first.hidden = true; first.setAttribute('role', 'status');
+  const shut = button('Got it', () => { first.hidden = true; }), what = document.createElement('p'); first.append(what, shut); document.getElementById('hud')!.append(first);
+  const sayFirst = (f: FreshCraft | null) => { first.hidden = !f?.ready; what.textContent = f?.line ?? ''; if (f?.ready) { asks({ ready: f.ready }); cookbook.rose = 0; clearView(true); } else if (f && REST === null) app.say(f.line); };
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ gathers: f.gathers === true }); asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
+    asks({ gathers: f.gathers === true }); asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); clearView(); mark(); if (!f.ready) opens(f); sayFirst(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -103,7 +109,7 @@ export function craftPage(app: App) {
   const tools = inside(row('Axe', ...TOOLS.axe.map(tool)).part, row('Pickaxe', ...TOOLS.pick.map(tool)).part, row('Pail and wand', ...[...TOOLS.pail, ...TOOLS.wand].map(tool)).part);
   const all = itemsOf(game.gear, true), used = new Set(every.flatMap(id => listItems(RECIPES[id].needs).map(([item]) => item)));
   const loose = (title: string, some: readonly ItemId[], n = SOME) => row(title, ...some.map(item => pick(item, () => give(item, n)))).part;
-  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && !isShining(id) && !isPatch(id) && !ready.includes(id));
+  const ready: readonly ItemId[] = [...DISH_IDS, FINE_SALAD], things = all.filter(id => isLoose(id) && versionOf(id) === 'plain' && !isPatch(id) && !ready.includes(id));
   const empty = button('Empty the bag', () => asks({ empty: true }));
   const materials = inside(
     inside(empty),
@@ -136,6 +142,7 @@ export function craftPage(app: App) {
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
+    row('The light at a tree', ...[true, false].map(good => pressed(button(good ? 'New, with teal for good' : 'As before', () => { treeSign.good = good; mark(); }), () => treeSign.good === good))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
     row('Level up at a shrine', button('Your first level', () => shrine(1)), button('A later level', () => shrine(4))).part,
     row('Slow motion', slowButtons()).part);
@@ -157,7 +164,7 @@ export function craftPage(app: App) {
   section({ id: 'tools', name: 'Tools', side: 'right', element: inside(tools, outside) });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
   section({ id: 'equipment', name: 'Equipment', side: 'right', element: equipment });
-  if (about && TEST === about.id) opens(about);
+  if (about && !about.ready && TEST === about.id) opens(about);
   mark();
 
   return {
@@ -171,10 +178,11 @@ export function craftPage(app: App) {
         if (__TRY__ && about) asks({ give: readBag(about.bag) });
         if (about) shrineFor(about);
         if (about?.book) asks({ book: true });
+        if (about?.outfits) asks({ outfits: true });
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
-        if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
+        if (froze) app.say(frozeSays); else sayFirst(about);
         mark();
       }, 300);
     },

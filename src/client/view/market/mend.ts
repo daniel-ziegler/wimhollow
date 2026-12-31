@@ -1,5 +1,5 @@
 // The moment when half of the ruined market rebuilds itself, as its pictures know it. view/features/mending.ts moves it on, and market.ts paints by it.
-import { GATE } from '../../../rules/features/mending';
+import { GATE } from '../../market-place';
 
 export const MEND = {
   /** Seconds since the power left Wim. Below 0 it hasn't. */
@@ -17,4 +17,4 @@ export const WIDE = { tall: 44, wide: 26, deep: 67 } as const;
 export const WAVE = { tile: 0.3, high: 0.26 } as const;
 export const reaches = (x: number, z: number) => Math.max(0, Math.hypot(x - GATE.x, z - GATE.z) - 1.5) * WAVE.tile;
 const n = (v: number) => v.toFixed(3);
-export const REACHES = /* glsl */`float reaches(vec3 p) { return max(0., length(p.xz - vec2(${n(GATE.x)}, ${n(GATE.z)})) - 1.5)*${n(WAVE.tile)}; }`;
+export const reachesText = () => /* glsl */`float reaches(vec3 p) { return max(0., length(p.xz - vec2(${n(GATE.x)}, ${n(GATE.z)})) - 1.5)*${n(WAVE.tile)}; }`;

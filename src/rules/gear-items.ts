@@ -47,11 +47,21 @@ export const DISH_ITEMS = {
   cloud_fondue: { name: 'Honey Cloud Fondue', group: 'plants' },
 } as const satisfies Record<string, ItemInfo>;
 
+/** What people can cook now: eight dishes, one for each use, and after each its special version with a surprise. The others left the kitchen and stay eatable, because bags and chests still hold them. */
+export const MENU = [
+  'star_salad', 'stubborn_stew', 'heartbeet_soup', 'whirly_omelet', 'squash_roast', 'nutshell_pie', 'dewberry_compote', 'picnic_skillet',
+  'cloudberry_crumble', 'cloud_pudding', 'glazed_carrots', 'magpie_pie', 'lantern_soup', 'wayfinder_soup', 'bilberry_bowl', 'shooting_star_pie',
+] as const satisfies readonly (keyof typeof DISH_ITEMS)[];
 type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
-/** A boosted dish is an item of its own: `shining_` and the id of the plain one. */
+/** A tasty dish is an item of its own: `shining_` and the id of the plain one. So is a delicious one, with `delicious_`. */
 export type ShiningId = `shining_${keyof Dishes}`;
+export type DeliciousId = `delicious_${(typeof MENU)[number]}`;
+/** Better still, and only from a cook who picked that at the last level. */
+export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
-const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Shining ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Tasty ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
+const DELICIOUS_ITEMS = Object.fromEntries(MENU.map(id => [`delicious_${id}`, { name: `Delicious ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<DeliciousId, ItemInfo>>;
+const EXQUISITE_ITEMS = Object.fromEntries(MENU.map(id => [`exquisite_${id}`, { name: `Exquisite ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<ExquisiteId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
@@ -108,6 +118,7 @@ export const GEAR_ITEMS = {
   balm_leaf: { name: 'Balm Leaf', group: 'weapons' },
   acorn_rattle: { name: 'Acorn Rattle', group: 'weapons' },
   bluebell: { name: 'Bluebell', group: 'weapons' },
+  turtle: { name: 'Turtle', group: 'weapons' }, burdock: { name: 'Burdock', group: 'weapons' }, red_kerchief: { name: 'Red Kerchief', group: 'weapons' },
   sun_button: { name: 'Sun Button', group: 'weapons' },
   // Their areas have other shapes: a line, the outline of a diamond, a circle.
   frog: { name: 'Frog', group: 'weapons' }, pinwheel: { name: 'Pinwheel', group: 'weapons' }, fairy_ring: { name: 'Fairy Ring', group: 'weapons' }, garden_gnome: { name: 'Garden Gnome', group: 'weapons' }, bird_bath: { name: 'Bird Bath', group: 'weapons' },
@@ -125,6 +136,7 @@ export const GEAR_ITEMS = {
   spinning_top: { name: 'Spinning Top', group: 'weapons' },
   grasshopper: { name: 'Grasshopper', group: 'weapons' },
   hand_mirror: { name: 'Hand Mirror', group: 'weapons' },
+  simmering_pot: { name: 'Simmering Pot', group: 'weapons' },
   prize_pumpkin: { name: 'Prize Pumpkin', group: 'weapons' },
   dragonfly: { name: 'Dragonfly', group: 'weapons' },
   pocket_watch: { name: 'Pocket Watch', group: 'weapons' }, hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
@@ -187,8 +199,7 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
-  /** For what people pick, chop and mine (GATHER_BAGS in items.ts). Each also works by being in the bag. */
-  gather_bag: { name: 'Gatherer’s Bag', group: 'tools', own: true }, gather_bag_amber: { name: 'Amber Gatherer’s Bag', group: 'tools', own: true }, gather_bag_silver: { name: 'Silver Gatherer’s Bag', group: 'tools', own: true },
+  flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
   recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
@@ -219,8 +230,10 @@ export const GEAR_ITEMS = {
   ...DISH_ITEMS,
   /** A star berry salad that somebody chopped well. */
   ...FINE,
-  // The same, boosted.
+  // The same, tasty and delicious.
   ...SHINING_ITEMS,
+  ...DELICIOUS_ITEMS,
+  ...EXQUISITE_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
   unicorn_carrot: { name: 'Unicorn carrot', group: 'plants' },
@@ -242,6 +255,8 @@ export const GEAR_ITEMS = {
   /** Only for cooking, see INGREDIENTS_OF in features/drops.ts. */
   pilfered_sausage: { name: 'Pilfered sausage', group: 'materials' },
   grumble_honey: { name: 'Grumble honey', group: 'materials' },
+  /** Goes on a dish at the cooking station, see SALT in cooks.ts. */
+  spirit_salt: { name: 'Spirit salt', group: 'materials' },
   wobble_stone: { name: 'Wobble stone', group: 'materials' },
   whirl_feather: { name: 'Whirl feather', group: 'materials' },
   cloud_wool: { name: 'Cloud wool', group: 'materials' },
@@ -294,9 +309,6 @@ export const GEAR_RECIPES = {
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3, tool: 'axe' },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
   // All bags are woven from brook flax. Each uses up the one before it.
-  gather_bag: { makes: 'gather_bag', needs: { brook_flax: 4, branch: 8 } },
-  gather_bag_amber: { makes: 'gather_bag_amber', needs: { gather_bag: 1, brook_flax: 8, amber: 5 } },
-  gather_bag_silver: { makes: 'gather_bag_silver', needs: { gather_bag_amber: 1, brook_flax: 12, dawnsilver: 6 } },
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
@@ -313,10 +325,10 @@ export const GEAR_RECIPES = {
   hollow_arch: { makes: 'hollow_arch', needs: { oak_wood: 6, glowcap: 3, moon_moss: 2, starlit_fruit: 2 } },
   mountain_arch: { makes: 'mountain_arch', needs: { dawnsilver: 3, cloud_wool: 4, starlit_fruit: 2, moonstone: 1 } },
   // Each takes cloth, a crop, and something else that fits it: Louise found that plants alone made no sense.
-  sun_catcher: { makes: 'sun_catcher', needs: { reed_cloth: 1, buckwheat: 3, amber: 2 } },
-  moonlight: { makes: 'moonlight', needs: { reed_cloth: 1, elderberry: 3, moon_moss: 1 } },
+  sun_catcher: { makes: 'sun_catcher', needs: { reed_cloth: 1, unicorn_carrot: 3, amber: 2 } },
+  moonlight: { makes: 'moonlight', needs: { reed_cloth: 1, glowcap: 3, moon_moss: 1 } },
   butterfly: { makes: 'butterfly', needs: { reed_cloth: 1, starberry: 3, whirl_feather: 1 } },
-  falling_star: { makes: 'falling_star', needs: { reed_cloth: 1, moonmorel: 3, glow_gem: 3 } },
+  falling_star: { makes: 'falling_star', needs: { reed_cloth: 1, bilberry: 3, glow_gem: 3 } },
   tortoise: { makes: 'tortoise', needs: { reed_cloth: 1, bellsquash: 3, stone: 6 } },
   scarecrow: { makes: 'scarecrow', needs: { reed_cloth: 2, acorn_squash: 3, branch: 4 } },
   giant_melon: { makes: 'giant_melon', needs: { reed_cloth: 1, acorn_squash: 3, beeswax: 2 } },
@@ -367,7 +379,7 @@ export const GEAR_RECIPES = {
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, cloud_wool: 3, horn_chip: 1, blue_amber: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },
-  raindrop: { makes: 'raindrop', needs: { golden_silk: 3, glow_gem: 3, moonmorel: 3, star_sapphire: 1, black_opal: 1 } },
+  raindrop: { makes: 'raindrop', needs: { golden_silk: 3, glow_gem: 3, cloudberry: 3, star_sapphire: 1, black_opal: 1 } },
   bramble_thorn: { makes: 'bramble_thorn', needs: { blue_silk: 3, thistle_tuft: 3, branch: 1, star_iron: 1 } },
   quick_feather: { makes: 'quick_feather', needs: { violet_silk: 2, whirl_feather: 3, reed: 2, owl_feather: 1 } },
   puffcap: { makes: 'puffcap', needs: { pale_silk: 3, glowcap: 5, moon_moss: 2 } },
@@ -386,6 +398,7 @@ export const GEAR_RECIPES = {
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
+  spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },
@@ -436,10 +449,14 @@ export const GEAR_RECIPES = {
   pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 2 } },
   grasshopper: { makes: 'grasshopper', needs: { violet_silk: 1, reed: 4, thistle_tuft: 3, owl_feather: 1 } },
+  simmering_pot: { makes: 'simmering_pot', needs: { violet_silk: 2, amber: 3, stone: 4, thistle_tuft: 3 } },
   hand_mirror: { makes: 'hand_mirror', needs: { violet_silk: 3, birch_wood: 2, amber: 3, blue_amber: 1, sunstone: 1 } },
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { golden_silk: 3, bellsquash: 8, beeswax: 2, sunstone: 1, golden_leaf: 1 } },
   sun_button: { makes: 'sun_button', needs: { blue_silk: 3, beeswax: 1, thistle_tuft: 2, blue_amber: 1 } },
   sunflower: { makes: 'sunflower', needs: { blue_silk: 3, dewberry: 3, bell_petal: 1, clover: 1 } },
+  turtle: { makes: 'turtle', needs: { blue_silk: 3, bark_curl: 2, wobble_stone: 1, golden_acorn: 1 } },
+  burdock: { makes: 'burdock', needs: { blue_silk: 3, thistle_tuft: 4, bark_curl: 1, owl_feather: 1 } },
+  red_kerchief: { makes: 'red_kerchief', needs: { blue_silk: 4, dewberry: 4, whirl_feather: 1, owl_feather: 1 } },
   frog: { makes: 'frog', needs: { blue_silk: 3, reed: 4, moon_moss: 3, moonstone: 1 } },
   pinwheel: { makes: 'pinwheel', needs: { violet_silk: 3, whirl_feather: 3, branch: 3, owl_feather: 1, ember_feather: 1 } },
   fairy_ring: { makes: 'fairy_ring', needs: { golden_silk: 3, glowcap: 6, glow_mushroom: 1, star_sapphire: 1 } },

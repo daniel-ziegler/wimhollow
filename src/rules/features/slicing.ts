@@ -1,21 +1,24 @@
 // Chopping, at the board of a cooking station: three star berries become a salad, without a fire. How the chopping goes is up to whoever holds the knife, in the browser: view/slicing/table.ts.
-// The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, the salad is a fine one.
+// The berries leave the bag when a round begins and come back if it is left before the end. Chopped on the beat, a better version is likelier.
 import type { Adventure } from '../adventure';
-import { FINE_SALAD, type DishId } from '../dishes';
+import type { DishId } from '../dishes';
 import type { ItemId, Items } from '../items';
 import { can, stepOf } from '../station';
 import { farFrom, type Thing } from '../things';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { knowsCooking } from './cook-stage';
-import { bringsSecond, luckOf, madeDish } from './cooking';
+import { isFood } from '../food';
+import { isDoubled, luckOf, madeDish, seasonBy } from './cooking';
+import { keepsGhost } from './ghost-cook';
+import { season } from './seasoned';
 import type { Feature } from './feature';
 
 export type SlicingNews =
   | { open: number }
   /** To whoever chops: the berries are out of the bag and on the board. */
   | { begin: number }
-  | { done: { table: number; item: ItemId; dish: DishId; first: boolean; xp: number; /** The cook's level brought another one. */ second?: true } };
+  | { done: { table: number; item: ItemId; dish: DishId; first: boolean; xp: number } };
 
 /** Whether something has a board to chop on. */
 export const hasBoard = (thing: Thing | undefined): thing is Thing => thing?.kind === 'cooking_fire' && can(stepOf(thing), 'board');
@@ -57,11 +60,14 @@ export const slicing: Feature = {
     else if (table) begin(adventure, player, table);
     else if (stop === true) giveBack(adventure, player);
     else if ((done === 'fine' || done === 'plain') && round && adventure.now - round.since >= LEAST) {
-      const board = at(round.table), plain = done === 'fine' ? FINE_SALAD : 'star_salad', item = board ? luckOf(adventure, player, board, plain) : plain, second = bringsSecond(adventure, player);
+      const board = at(round.table), item = board ? luckOf(adventure, player, board, 'star_salad', { well: done === 'fine' }) : 'star_salad';
       roundsIn(adventure).delete(player);
       adventure.remember(boardOf(adventure, player), null);
-      adventure.give(player, { [item]: second ? 2 : 1 });
-      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...(second && { second }), ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
+      const many = isDoubled(adventure, player) ? 2 : 1, on = isFood(item) ? seasonBy(adventure, player, item) : undefined;
+      adventure.give(player, { [item]: many });
+      if (on && isFood(item)) season(adventure, player, item, Array.from({ length: many }, () => on));
+      if (board) keepsGhost(adventure, player, board, { dish: 'star_salad', mix: ['starberry', 'starberry', 'starberry'], spices: [], salt: 0 });
+      adventure.news('slicing', { done: { table: round.table, item, dish: 'star_salad', ...madeDish(adventure, player, 'star_salad') } } satisfies SlicingNews, player);
     }
   },
 };

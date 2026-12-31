@@ -8,7 +8,8 @@ import type { Move } from '../rules/land';
 import { cropOf } from '../rules/crops';
 import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
-import { itemInfo, type ItemId } from '../rules/items';
+import { isItemId, itemInfo, type ItemId } from '../rules/items';
+import { roomLeft } from './room-left';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { farToUse, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
@@ -18,7 +19,7 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
-import { actor, others, ownerOf } from './others';
+import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -40,6 +41,9 @@ const IN_A_FIGHT = 8, CALMS = 700;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
+
+/** Something on the ground that no longer fits. E is for whatever else is near first, or piles that fell from a full inventory would keep people from opening the chest behind them. */
+const noRoomFor = ({ kind, state: { item } }: Thing) => (kind === 'loot' || kind === 'pickup') && isItemId(item) && !roomLeft.has(item);
 
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
@@ -146,7 +150,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         this.foretell(message.feature, message.news);
-        if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
+        if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;
     }
@@ -159,7 +163,7 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor) ?? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
@@ -175,7 +179,7 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    others.you = this.game.you;
+    others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
     for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
     actor(null);
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }

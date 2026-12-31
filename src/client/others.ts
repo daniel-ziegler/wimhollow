@@ -3,22 +3,35 @@
 // Nobody said is always shown in full: enemies, their warnings, and help that is meant for you.
 import type { IUniform, Material, WebGLProgramParametersWithUniforms } from 'three';
 
-/** What the game has. */
-export const OTHERS = 0.3;
-/** strength: 1 shows what others do like your own, 0 hides it. In the address: `&others=0.5`. you: your own id, which adventuring.ts keeps up to date. */
-export const others = { strength: OTHERS, you: -1 };
+/** What the game has: in a fight of yours, and outside, where people like to show each other what they can do. */
+export const OTHERS = 0.3, AT_REST = 0.85;
+/** How long it takes from one to the other, in milliseconds. */
+const FADES = 500;
+/** strength: how much of it shows right now. 1 shows what others do like your own, 0 hides it. fight and rest: how much in a fight of yours, and outside. In the address: `&others=0.5` and `&rest=1`. you: your own id, which adventuring.ts keeps up to date. */
+export const others = { strength: OTHERS, fight: OTHERS, rest: AT_REST, you: -1 };
 
 /** What a paint is multiplied by. Shared by all of them, so that the slider changes what is there already. */
 const mine: IUniform<number> = { value: 1 }, theirs: IUniform<number> = { value: others.strength };
-export function setOthers(strength: number) { others.strength = theirs.value = strength; }
+/** From 0 in a fight to 1 outside. */
+let calm = 0;
+/** Outside a fight it is never less than in one. */
+function mix() { others.strength = theirs.value = others.fight + (Math.max(others.fight, others.rest) - others.fight) * calm; }
+export function setOthers(strength: number) { others.fight = strength; mix(); }
+export function setRest(strength: number) { others.rest = strength; mix(); }
+/** Once in each picture. fights: whether you, who sees all this, are in a fight, which goes on for a few seconds after the last enemy (rules/features/in-combat.ts), so nothing gets brighter between two of them. */
+export function settle(fights: boolean, passed: number) {
+  if (calm === (fights ? 0 : 1)) return;
+  calm = fights ? Math.max(0, calm - passed / FADES) : Math.min(1, calm + passed / FADES); mix();
+}
 
 /** A small heart over a friend who has little health left, in place of the name and bar that were there. below: from how little on, as a part of all their health. It goes a little above that. In the address: `&hurt=0.5`, and 0 leaves it out. */
-export const hurtSign = { on: true, below: 0.35, gone: 0.07 };
+export const hurtSign = { on: true, /** Their whole health in a small bar instead (ally-bars.ts). */ bar: true, below: 0.35, gone: 0.07 };
 
 /** What the address asks for. main.ts hands it over, because the tests have none. */
 export function askedOf(query: URLSearchParams) {
-  const part = (name: string) => { const n = Number.parseFloat(query.get(name) ?? ''); return n >= 0 && n <= 1 ? n : null; }, much = part('others'), hurt = part('hurt');
+  const part = (name: string) => { const n = Number.parseFloat(query.get(name) ?? ''); return n >= 0 && n <= 1 ? n : null; }, much = part('others'), rest = part('rest'), hurt = part('hurt');
   if (much !== null) setOthers(much);
+  if (rest !== null) setRest(rest);
   if (hurt !== null) { hurtSign.on = hurt > 0; if (hurt) hurtSign.below = hurt; }
 }
 

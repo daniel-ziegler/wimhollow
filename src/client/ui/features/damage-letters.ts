@@ -7,16 +7,16 @@ export type Letters = Source | 'strong' | 'ally';
 /** One number, with a few pictures side by side for those that move. In points, where a letter is EM high. */
 export interface Drawn { sheet: HTMLCanvasElement; wide: number; high: number; frames: number }
 export const EM = 72;
-const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `500 ${EM}px Fredoka, Nunito, sans-serif`;
+const PAD = 30, FRAMES = 3, KEPT = 400, FONT = `400 ${EM}px Fredoka, Nunito, sans-serif`;
 /** From the bottom up, in flat steps with a wavy edge between them. */
 const FILLS: Readonly<Record<Letters, readonly string[]>> = {
   swing: [CREAM], strong: [GOLD, '#ffe48c'], ability: ['#ffb52e', '#fff0b0'], ally: ['#d5dbe6'],
   fire: ['#ffe08c', '#ffb355', '#f9874a'], lightning: ['#8feaff', '#e6fbff'], shadow: ['#7c3fc4', '#c77dff'], radiance: ['#ffe680', '#fffbe0'], life: ['#7ccf5a', '#cdf3a0'], wind: ['#a9ecd8', '#effff8'],
-  patch: ['#ff9fc6'], food: ['#e2ad78', '#f6d5ab'],
+  patch: ['#ff9fc6'], simmer: ['#d63a63', '#ff7f97'], food: ['#e2ad78', '#f6d5ab'],
 };
 /** The line around them is thin, and a deep shade of their own color instead of ink, so that they sit in the painted world and don't shout. Still dark enough to read them on snow. */
 const LINE = 0.12, FOOT = 0.03, INKS: Readonly<Record<Letters, string>> = {
-  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', ally: '#3a4050', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', food: '#4c2f1a',
+  swing: '#4a3326', strong: '#5a3413', ability: '#5f3310', ally: '#3a4050', fire: '#5e2414', lightning: '#1f4060', shadow: '#2e1650', radiance: '#5c4212', life: '#24451f', wind: '#1f4a46', patch: '#5e2142', simmer: '#56122c', food: '#4c2f1a',
 };
 const kept = new Map<string, Drawn>();
 let ready = false;
@@ -41,7 +41,7 @@ export function lettersFor(text: string, as: Letters): Drawn {
 
 function draw(text: string, as: Letters): Drawn {
   const measure = canvas(1, 1).getContext('2d')!; measure.font = FONT;
-  const long = measure.measureText(text).width, w = Math.ceil(long + PAD * 2), h = Math.ceil(EM * 0.78 + PAD * 2), base = h - PAD, frames = as === 'fire' || as === 'shadow' ? FRAMES : 1;
+  const long = measure.measureText(text).width, w = Math.ceil(long + PAD * 2), h = Math.ceil(EM * 0.78 + PAD * 2), base = h - PAD, frames = as === 'fire' || as === 'shadow' || as === 'simmer' ? FRAMES : 1;
   const sheet = canvas(w * frames, h), to = sheet.getContext('2d')!;
   const lean = as === 'ability' ? -0.2 : as === 'wind' ? -0.14 : 0;
   // The bare letters, then whatever grows out of them.
@@ -67,6 +67,8 @@ function draw(text: string, as: Letters): Drawn {
       const long = EM * (0.1 + 0.04 * Math.sin(turn + n * 2.6 + i * 1.7));
       g.lineWidth = EM * 0.08; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x, y + long); g.stroke(); g.beginPath(); g.arc(x, y + long, EM * 0.052, 0, 7); g.fill();
     }));
+    // Bubbles rise off its last digit, one after the other and smaller each time. One on each side of a digit would look like ears.
+    if (as === 'simmer') { const x = digits.at(-1)! + one * 0.2, y = Math.max(0, top[Math.round(x)] ?? PAD); [[0.02, 0.05, 0.085], [0.13, 0.17, 0.06], [0.06, 0.29, 0.04]].forEach(([dx, up, r], n) => { g.beginPath(); g.arc(x + EM * dx! + EM * 0.02 * Math.sin(turn + n * 2.3), y - EM * up!, EM * r!, 0, 7); g.fill(); }); }
     if (as === 'life') { const x = digits.at(-1)! + one * 0.1, y = Math.max(0, top[Math.round(x)] ?? PAD); for (const side of [-1, 1]) { g.beginPath(); g.moveTo(x, y + 5); g.quadraticCurveTo(x + side * EM * 0.06, y - EM * 0.24, x + side * EM * 0.27, y - EM * 0.24); g.quadraticCurveTo(x + side * EM * 0.25, y - EM * 0.02, x, y + 5); g.fill(); } }
     if (as === 'radiance') { const cx = w / 2, cy = base - EM * 0.36, rx = long / 2 + EM * 0.1, ry = EM * 0.5; g.lineWidth = EM * 0.075; for (const a of [-2.3, -1.57, -0.84]) { const c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(cx + c * rx, cy + s * ry); g.lineTo(cx + c * (rx + EM * 0.09), cy + s * (ry + EM * 0.09)); g.stroke(); } }
     if (as === 'wind') { g.globalCompositeOperation = 'destination-out'; g.lineWidth = EM * 0.045; for (const [y, from, till] of [[0.5, -0.1, 0.62], [0.24, 0.3, 1.1]] as const) { g.beginPath(); g.moveTo(PAD + from * long, base - y * EM); g.lineTo(PAD + till * long, base - y * EM); g.stroke(); } }
@@ -74,7 +76,7 @@ function draw(text: string, as: Letters): Drawn {
     const paint = canvas(w, h), p = paint.getContext('2d')!, fills = FILLS[as], from = base + EM * 0.08, step = EM * 0.86 / fills.length;
     p.drawImage(grown, 0, 0); p.globalCompositeOperation = 'source-in'; p.fillStyle = fills[0]!; p.fillRect(0, 0, w, h); p.globalCompositeOperation = 'source-atop';
     fills.slice(1).forEach((fill, i) => {
-      const y = from - step * (i + 1), wave = as === 'fire' ? EM * 0.09 : as === 'shadow' ? EM * 0.05 : 0;
+      const y = from - step * (i + 1), wave = as === 'fire' ? EM * 0.09 : as === 'shadow' || as === 'simmer' ? EM * 0.05 : 0;
       p.fillStyle = fill; p.beginPath(); p.moveTo(0, 0);
       for (let x = 0; x <= w; x += 3) p.lineTo(x, y + wave * Math.sin(x / EM * 11 + turn + i * 2));
       p.lineTo(w, 0); p.fill();

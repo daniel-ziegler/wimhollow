@@ -3,6 +3,8 @@
 #carry :is(.held, .flier) { position: absolute; left: 0; top: 0; width: var(--wide); height: var(--wide); margin: calc(var(--wide) / -2) 0 0 calc(var(--wide) / -2); }
 #carry :is(.held, .flier) img { display: block; width: 100%; height: 100%; object-fit: contain; }
 #carry .held { z-index: 2; scale: var(--lift, 1.1); filter: drop-shadow(0 7px 5px rgb(10 6 40 / .5)); }
+/* Over the world, while only the rows above the hotbar are unfolded. */
+#carry .held.falls::after { content: "Drop"; position: absolute; left: 50%; top: 100%; translate: -50% 0; padding: .1rem .6rem; border-radius: 1rem; background: rgb(20 38 52 / .8); color: #fff8e6; font: 600 .85rem/1.3 Fredoka, sans-serif; }
 /* It settles where it will go. */
 #carry .held.snaps { transition: translate .09s ease-out; }
 #carry .count { position: absolute; right: -6%; bottom: -8%; color: #fff; font: 600 max(calc(var(--wide) * .34), .85rem)/1 Fredoka, sans-serif; -webkit-text-stroke: 4px var(--ink, #1d1830); paint-order: stroke fill; }
@@ -21,7 +23,7 @@
 #hud .cannot::before { content: "×"; position: absolute; z-index: 3; right: -9px; top: -9px; inset-inline-start: auto; width: 22px; height: 22px; border: 2.5px solid #fff8e6; border-radius: 50%; background: #c9493c; color: #fff8e6; font: 800 20px/20px Nunito, sans-serif; text-align: center; }
 /* What is in hand has left its place, and what makes room is on its way. */
 #hud .leaves > :is(img, .no-picture, .count, span) { opacity: .25; }
-#hud :is(.gives, .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
+#hud :is(.gives:not(.pay), .lands) > :is(img, .no-picture, .count, span) { opacity: 0; }
 
 /* The heading says how many pockets are in use, and nothing else has a number. */
 #bag .neat > header h2 b { margin-left: .3rem; color: var(--t3); font: 600 1.05rem/1 Fredoka, sans-serif; }

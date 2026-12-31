@@ -282,7 +282,7 @@ export class Ally {
     return target && far(target, me) < Math.max(5, (STANDS[weapon] ?? 0) + 4) ? wayFrom(me, target) : null;
   }
 
-  /** The tank throws their shield: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them go for the tank. */
+  /** The tank throws their shield: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them much angrier at the tank. */
   private gathers({ adventure, now, foes, random, up }: Scene, target: Foe | null) {
     const me = this.player, item = wornBy(adventure, me).weapon;
     if (!isThrown(item) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;

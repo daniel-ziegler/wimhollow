@@ -4,13 +4,17 @@ import { cropOf, isRipe, wildCrop, type CropId } from '../../rules/crops';
 import type { Spot } from '../../rules/spots';
 import { thingInfo, type Thing, type ThingKind } from '../../rules/things';
 import { THING_SHAPES } from './features';
-import { floorParts, partName } from '../../rules/floor-parts';
-import { endsOf, waysOf } from '../../rules/wall-forms';
+import { floorParts, partName, wholeCorners } from '../../rules/floor-parts';
+import { CURVE, endsOf, formOf, waysOf } from '../../rules/wall-forms';
 import type { WallEnd } from './features/scene';
 import { held } from './held';
 import { Batch } from './ink';
 import { ThroughWalls } from './through-walls';
-import { heightAt } from './mountain/ground';
+import { groundAt, heightAt } from './mountain/ground';
+import { baseOf } from './decks';
+import { styleOf } from '../../rules/house';
+import { hasRoof, roofOver, roofsOf, roofWord, type Roofs } from '../../rules/roofs';
+import { wand } from '../building';
 import type { Rattle } from './rattle';
 import { FADE, LAMPLIGHT, type Lamp } from './sky';
 import { LAMPLIGHT_REACH } from '../../rules/spirit-lamp';
@@ -51,6 +55,8 @@ const FAR = 32, APART = 120;
 const spot = (x: number, z: number) => `${x},${z}`;
 /** Whether two lists put the same things in the same places. */
 const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!));
+/** What stands on the edge of a raised floor, or is one. Everything else lies on whatever is under it. */
+const BUILDS: ReadonlySet<ThingKind> = new Set(['wall', 'door', 'stone_wall', 'stone_gate', 'floor', 'stairs', 'roof']);
 /** Stone walls are too low to hide anyone. */
 const isTall = ({ kind }: Thing) => kind !== 'stone_wall' && kind !== 'stone_gate';
 
@@ -71,6 +77,11 @@ export class ThingsView {
   private walls: readonly Thing[] = [];
   private tall: readonly Thing[] = [];
   private readonly through = new ThroughWalls();
+  /** Every tile of roof, and those that don't show because you are under them. */
+  private roofs: Roofs = new Set();
+  private open: Roofs | null = null;
+  private shows: Roofs = new Set();
+  private under: Spot | null = null;
 
   /** Those whose shape is still to be made, and how long ago the last one was. */
   private readonly waits = new Set<string>();
@@ -79,10 +90,14 @@ export class ThingsView {
   /** me: where you stand. from: the way to the camera, 1 long. hurried: the loading screen covers the world, so every shape can be made at once. */
   frame(things: Iterable<Thing>, rattle: Rattle, me: Spot | null, wim: (Spot & { y: number }) | null, from: THREE.Vector3, elapsedMs: number, hurried = false) {
     this.rested += elapsedMs;
+    // A roof is away while you are in the house, but not while you lay one.
+    const inside = me !== null && !(wand.out && wand.tool === 'roof') && hasRoof(this.roofs, me.x, me.z);
+    if (inside ? !this.open || !hasRoof(this.open, me.x, me.z) : this.open) this.stale = true;
+    this.under = inside ? me : null;
     const fresh = this.stale || held.changed;
     if (fresh) this.arrange(things);
     const ground = me ? heightAt(me.x, me.z) : 0;
-    this.through.frame(this.tall, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
+    this.through.frame(this.tall, this.shows, me && { x: me.x, y: ground, z: me.z }, wim, ground, from, elapsedMs / 1000);
     const struck = new Set(rattle.ids), were = this.shaking;
     if (!fresh && !struck.size && !were.size && !this.waits.size) return;
     this.shaking = new Set();
@@ -110,21 +125,24 @@ export class ThingsView {
     this.lamps = all.flatMap(lampOf);
     this.walls = all.filter(t => thingInfo(t.kind).grid === 'edge');
     this.tall = this.walls.filter(isTall);
+    const roofs = this.roofs = roofsOf(all.filter(t => t.kind === 'roof')), open = this.open = this.under && roofOver(roofs, this.under.x, this.under.z);
+    this.shows = open ? new Set([...roofs].filter(at => !open.has(at))) : roofs;
     const corners = new Map<string, WallEnd[]>();
     for (const wall of this.walls) { const ways = waysOf(wall); endsOf(wall).forEach((at, i) => { const key = spot(at.x, at.z), end = { id: wall.id, kind: wall.kind, way: ways[i]! }, there = corners.get(key); if (there) there.push(end); else corners.set(key, [end]); }); }
     // Floors end at slanting and curved walls, and go on up to them.
-    const parted = new Set<string>();
+    const parted = new Set<string>(), curved = new Set<string>();
     for (const piece of floorParts(all)) {
-      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}`;
+      const x = piece.x + 0.5, z = piece.z + 0.5, key = `floor/${partName(piece)}~${piece.from ? styleOf(piece.from.state) : ''}`;
       let list = lists.get(key);
       if (!list) lists.set(key, list = { places: [], ids: [] });
       list.places.push(new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)); list.ids.push(piece.wall.id);
       parted.add(spot(x, z));
+      if (formOf(piece.wall.state) >= CURVE) curved.add(spot(piece.x, piece.z));
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], word = look ? look(state, thing) : '';
-      if (word === null || held.ids.has(id) || (kind === 'floor' && parted.has(spot(x, z)))) continue;
-      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, heightAt(x, z), z);
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(spot(at.x, at.z)) ?? []; }, { look, also } = THING_SHAPES[kind], flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (open && hasRoof(open, x, z) ? null : `${roofWord(roofs, x, z)}~${styleOf(state)}`) : flat && formOf(state) ? `turned${wholeCorners(thing, (x, z) => curved.has(spot(x, z)))}~${styleOf(state)}` : look ? look(state, thing) : '';
+      if (word === null || held.ids.has(id) || (flat && parted.has(spot(x, z)))) continue;
+      const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z), z);
       const add = (shape: string) => {
         const key = `${kind}/${shape}`;
         let list = lists.get(key);

@@ -2,7 +2,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { STEP_MS } from '../src/rules/config';
-import { NOTHING_WORN, type ItemId, type Items, type Worn } from '../src/rules/items';
+import { ITEM_IDS, NOTHING_WORN, takesSpace, wearOf, type ItemId, type Items, type Worn } from '../src/rules/items';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { ServerMessage } from '../src/rules/protocol';
 import { AdventureSave } from '../src/server/adventure-save';
@@ -70,3 +70,21 @@ describe('what people wear', () => {
   });
 });
 
+
+describe('spare gear in the inventory', () => {
+  it('is never lost or made twice when people change in a full one, also in a save from before gear took slots', () => {
+    const gear = ITEM_IDS.filter(id => wearOf(id)), other = ITEM_IDS.filter(id => takesSpace(id) && !wearOf(id)).slice(0, 24);
+    // More than fits: that all stays, and nothing new comes in until there is room.
+    for (const id of [...gear, ...other]) db.run("INSERT INTO adventure_bags (player, item, count) VALUES ('ada', ?, 1)", id);
+    const wild = new WildSave(db, WORLDS.gear), all = () => Object.fromEntries(db.run("SELECT item, count FROM adventure_bags WHERE player = 'ada' AND count > 0 ORDER BY item").map(r => [r.item, r.count]));
+    room = new Room(openStart(LANDS[wild.land]()), new Save(db), () => now, wild, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+    const ada = join('Ada'), had = all();
+    let seed = 5; const random = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    for (let i = 0; i < 150; i++) {
+      const id = gear[random(gear.length)]!, worn = ada.worn();
+      ada.ask(random(3) ? { wear: id } : { wear: worn.weapon ?? id, off: true });
+      for (const item of Object.values(ada.worn())) if (item) expect(had[item]).toBe(1);
+    }
+    expect(all()).toEqual(had);
+  });
+});

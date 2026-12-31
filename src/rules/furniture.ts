@@ -100,8 +100,8 @@ function meet(a: Box, b: Box, spare = HAIR): boolean {
 /** How far a point is from a box, 0 inside. */
 function farFromBox(box: Box, at: Spot) { const { x, z } = into(box, at); return Math.hypot(Math.max(0, Math.abs(x) - box.wide), Math.max(0, Math.abs(z) - box.deep)); }
 
-/** How high the middle of a hanging piece is, so that it stays on a wall 1.34 tall. */
-const hungAt = (id: PieceId) => 1.28 - roomOf(id).high;
+/** How high the middle of a hanging piece is, so that it stays on a wall 1.75 tall. */
+const hungAt = (id: PieceId) => 1.52 - roomOf(id).high;
 /** How high over the ground a piece is. */
 export function heightOf(land: Pick<Land, 'things'>, { piece, on }: Pick<Stands, 'piece' | 'on'>): number {
   if (hangs(piece)) return hungAt(piece);
@@ -112,7 +112,7 @@ export function heightOf(land: Pick<Land, 'things'>, { piece, on }: Pick<Stands,
 export function hungOn(land: Land, piece: PieceId, near: Spot): Stands | null {
   let best: Stands | null = null, least = 0.9;
   for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) {
-    if (wall.kind !== 'wall' || formOf(wall.state)) continue;
+    if (wall.kind !== 'wall' || formOf(wall.state) || wall.state.pane === true) continue;
     const far = Math.hypot(wall.x - near.x, wall.z - near.z), along = Number(wall.state.turn) % 2 === 1, out = WALL_THICK - 0.03 + roomOf(piece).back!;
     if (far < least) { least = far; best = { piece, x: wall.x + (along ? out : 0), z: wall.z + (along ? 0 : out), way: along ? 2 : 0, on: 0 }; }
   }
@@ -158,7 +158,7 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
     } else if (at.on || hangs(piece) || grid === 'floor') continue;
     else if (grid === 'edge') {
       const door = thing.kind === 'door' || thing.kind === 'stone_gate', turned = Number(thing.state.turn) % 2 ? 2 : 0;
-      if (formOf(thing.state) ? pathOf(thing, 14).some(p => farFromBox(box, p) < WALL_THICK) : meet(box, { x: thing.x, z: thing.z, way: turned, wide: 0.5, deep: door && !rug ? DOOR_ROOM : WALL_THICK })) return door ? { why: 'That would block the door' } : { why: 'A wall is in the way' };
+      if (formOf(thing.state) ? pathOf(thing, 14).some(p => farFromBox(box, p) < (door && !rug ? DOOR_ROOM : WALL_THICK)) : meet(box, { x: thing.x, z: thing.z, way: turned, wide: 0.5, deep: door && !rug ? DOOR_ROOM : WALL_THICK })) return door ? { why: 'That would block the door' } : { why: 'A wall is in the way' };
     } else {
       const thick = thing.kind === 'pickup' || thing.kind === 'loot' ? thing.state.gone ? 0 : 0.12 : solidRadius(thing);
       if (thick > 0 && !(rug && thick < 0.2) && [at, ...[[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => outOf(at, { x: x! * own.x, z: z! * own.z }))].some(from => farFromBox(box, nearestOn(thing, from)) < thick)) return { why: `${name} is in the way` };

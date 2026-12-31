@@ -75,6 +75,8 @@ export type IsleNews =
   | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
   | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
+  /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
+  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
   | { t: 'asleep'; ids: readonly number[] }
   | { t: 'begin' }
   | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };

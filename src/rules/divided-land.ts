@@ -130,7 +130,9 @@ function toLines(lines: readonly (readonly Point[])[], pieces = 6) {
 }
 
 // ---- the deep river around the start ----
-const DEEP = along(DEEP_RIVER, 8), HALF = 7.4, UNDER_BRIDGE = 5;
+/** Its course in small pieces. */
+export const DEEP = along(DEEP_RIVER, 8);
+const HALF = 7.4, UNDER_BRIDGE = 5;
 /** Its course in stretches of a few pieces, each with the box around it. Only the stretches that could be nearer than the best so far are looked at, because every step of every enemy asks. */
 const SOME = 8, REACHES = Array.from({ length: Math.ceil((DEEP.length - 1) / SOME) }, (_, n) => {
   const points = DEEP.slice(n * SOME, n * SOME + SOME + 1), xs = points.map(p => p[0]), zs = points.map(p => p[1]);

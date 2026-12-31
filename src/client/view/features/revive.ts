@@ -1,11 +1,14 @@
 // Draws how Wim brings someone back beside the waterfall: its light runs down into them, and they float up in it and stand.
-// It also lets whoever loses their last heart sink down softly. When each part comes is in rules/features/revive.ts.
+// It also decides who falls, lies there or gets up on the spot, which moves/knockout.ts shapes. When each part comes is in rules/features/revive.ts.
 import * as THREE from 'three';
 import { REVIVE } from '../../../rules/features/revive';
 import { between as smooth } from '../../../rules/numbers';
 import { fightOf } from '../../fight';
 import type { Game, Person } from '../../game';
-import { revivedFor } from '../../revive';
+import { falls, getsUp, GETS_UP, LANDS, LETS_GO, type Fall } from '../moves/knockout';
+import { drop, hasSlipped, slip, slips, takesBack } from '../moves/slips';
+import { carriedOn, wielded } from '../people';
+import { isLying, revivedFor } from '../../revive';
 import { RIGHT, UP } from '../ruin/picture';
 import type { Lamp } from '../sky';
 import { WimBody } from '../wim-body';
@@ -54,13 +57,8 @@ class Light extends WimBody {
   }
 }
 
-/** They sink back softly instead of dropping. ms: since their last heart. */
-function sinks(person: Person, ms: number) {
-  const t = ms / 1000, sag = smooth(0, 0.75, t), fall = smooth(0.3, 1.45, t);
-  person.pose = { turn: person.pose?.turn ?? person.shown.facing, asleep: t > 0.75, lie: fall, lean: -0.35 * bump(t, 0.1, 0.13), drop: 5 * sag * (1 - 0.8 * fall), bend: 0.28 * sag * (1 - fall), lift: 0.2 * fall };
-}
-/** They lie there, float up in the light, stand and look at Wim. */
-function rises(person: Person, s: number) {
+/** They lie there, float up in the light, stand and look at Wim: the way of the whole body. */
+function floats(person: Person, s: number) {
   const V = REVIVE, up = smooth(V.rise + 0.25, V.rise + 1.4, s), lies = 1 - up, floats = smooth(V.rise, V.rise + 0.95, s) * (1 - smooth(V.rise + 1.15, V.land, s)), lands = bump(s, V.land + 0.08, 0.12), over = smooth(V.back - 0.4, V.back + 0.3, s);
   const nods = bump(s, V.says + 2.8, 0.2) + bump(s, V.says + 3.35, 0.2), arm = { up: 0.4 * floats, out: 0 }, turn = YAW + TO_WIM * smooth(V.land - 0.35, V.land + 0.45, s);
   person.pose = {
@@ -69,26 +67,85 @@ function rises(person: Person, s: number) {
   };
 }
 
+/** What is alive in it: they breathe, their hands answer the light, they hang in it with loose arms and legs, and land in a crouch and shake their head. */
+function rises(person: Person, s: number) {
+  floats(person, s);
+  const V = REVIVE, p = person.pose!, hangs = smooth(V.rise, V.rise + 0.7, s) * (1 - smooth(V.land - 0.45, V.land - 0.1, s)), lies = p.lie ?? 0, breath = sin(s * 2.4) * lies * (1 - hangs);
+  const lands = bump(s, V.land - 0.02, 0.13), shakes = smooth(V.land + 0.12, V.land + 0.2, s) * (1 - smooth(V.land + 0.42, V.land + 0.6, s)), twitch = bump(s, V.flow + 0.75, 0.13) + bump(s, V.flow + 1.05, 0.12);
+  const arm = (late: number) => ({ up: 0.5 * lies * (1 - hangs) + (late ? 0.55 * twitch : 0) + hangs * (0.32 + 0.12 * sin(s * 3 + late)), out: 0 }), dangles = (late: number) => [0, 0, hangs * (3 + 1.6 * sin(s * 3.2 + late)), 0] as const;
+  person.pose = {
+    ...p, bend: (p.bend ?? 0) + 0.03 * breath, lift: (p.lift ?? 0) + 0.01 * breath, drop: (p.drop ?? 0) * (1 - lands) + 6.5 * lands, twist: 0.32 * shakes * sin(s * 38), arms: [arm(0), arm(1.6)],
+    more: { side: 0.07 * hangs * sin(s * 2.1), x: 0, z: 0, give: 0.07 * lands, head: [0, 0, 0], free: { yaw: 0, elev: 0, far: 1, much: 0 }, feet: [dangles(0), dangles(1.7)] },
+  };
+}
+
+/** Someone who was knocked out. */
+interface Out { fall: Fall; /** How they stood when they were hit. */ at: number; armed: boolean; landed: boolean; loose: boolean; pose: NonNullable<Person['pose']> | null }
+
 function live(game: Game): Scene {
+  const outs = new Map<number, Out>();
+  const forget = (id: number) => { outs.delete(id); drop(id); };
+  /** They fall and lie there. */
+  const goesDown = (person: Person, now: number) => {
+    const { id, shown } = person;
+    let out = outs.get(id);
+    // Whoever was down before you came lies there already.
+    const at = fight.fell.get(id) ?? out?.at ?? now - 5000;
+    if (out && out.at !== at) { forget(id); out = undefined; }
+    if (!out) {
+      const facing = person.pose?.turn ?? shown.facing, hurt = fight.hurts.get(id);
+      outs.set(id, out = { fall: { facing, push: hurt && Math.abs(hurt.at - at) < 60 ? hurt.dir : facing + PI }, at, armed: (wielded.get(id)?.drawn ?? 0) > 0.5, landed: false, loose: false, pose: null });
+    }
+    const { fall } = out, ms = now - at, { push } = fall, pose = falls(ms, fall), open = (far: number) => game.land.canWalk(shown.x + sin(push) * far, shown.z + cos(push) * far);
+    // Nobody is thrown into a wall or a tree.
+    if (pose.step) { let far = 0; while (far < -pose.step && open(far + 0.1)) far += 0.1; pose.step = -Math.min(-pose.step, far); }
+    // What is in the hand slips out of it, and what hangs on the back comes off as they hit the ground, or they would lie on it.
+    if (!out.loose) {
+      const held = carriedOn.get(id);
+      if (ms >= (out.armed ? LETS_GO : LANDS - 60)) {
+        out.loose = true;
+        if (held) { const over = 0.75, aside = 0.95, side = id % 2 ? 1 : -1; slip(id, held.joint, held.shape, shown.x + sin(push) * over + cos(push) * aside * side, shown.z + cos(push) * over - sin(push) * aside * side, push + side * 0.5, now); }
+      }
+    }
+    person.drawn = out.armed && !out.loose ? 1 : 0;
+    if (!out.landed && ms >= LANDS) { out.landed = true; if (ms < LANDS + 400) { const far = 1.3; fight.note({ t: 'flop', who: id, x: shown.x + sin(push) * far, z: shown.z + cos(push) * far }); } }
+    slips(id, shown, now);
+    person.pose = out.pose = pose;
+  };
+  /** Up again on the spot. Whoever walks already is on their feet at once. */
+  const standsUp = (person: Person, now: number) => {
+    const { id, shown } = person, out = outs.get(id), at = fight.stood.get(id);
+    if (!out) return;
+    if (at === undefined || at < out.at || !out.pose) { forget(id); return; }
+    let ms = now - at;
+    if (person.walking && ms < 420) { fight.stood.set(id, now - 420); ms = 420; }
+    if (ms > GETS_UP && !hasSlipped(id) || ms > 2000) { forget(id); return; }
+    takesBack(id, at); slips(id, shown, now);
+    // Whatever they do next goes first.
+    if (ms <= GETS_UP && !fight.busy(id, now) && !(person.walking && ms > 560)) { person.pose = getsUp(ms, out.pose, shown.facing); person.drawn = 0; }
+  };
   const group = new THREE.Group(), fight = fightOf(game), spare: Light[] = [new Light()], lights = new Map<number, { light: Light; at: { x: number; z: number } }>(), lamps: Lamp[] = [];
   group.add(spare[0]!.group); spare[0]!.group.visible = false;
   const done = (id: number) => { const { light } = lights.get(id)!; light.group.visible = false; spare.push(light); lights.delete(id); WIM_AT.delete(id); };
   return {
     group, early: true, lamps,
-    welcome() { for (const id of [...lights.keys()]) done(id); },
+    welcome() { for (const id of [...lights.keys()]) done(id); for (const id of [...outs.keys()]) forget(id); },
     frame(now) {
       lamps.length = 0;
       for (const id of [...lights.keys()]) if (!game.people.has(id) || fight.down.has(id) || revivedFor(fight, id, now) > REVIVE.gone) done(id);
+      for (const id of [...outs.keys()]) if (!game.people.has(id)) forget(id);
       for (const [id, person] of game.people) {
-        if (fight.down.has(id)) { sinks(person, now - (fight.fell.get(id) ?? -Infinity)); person.drawn = 0; continue; }
+        if (fight.down.has(id)) { goesDown(person, now); continue; }
         const s = revivedFor(fight, id, now);
+        if (s > REVIVE.gone) standsUp(person, now); else if (outs.has(id)) forget(id);
         if (s > REVIVE.gone) continue;
         let own = lights.get(id);
         if (!own) { const light = spare.pop() ?? new Light(); light.begin(); light.group.visible = true; group.add(light.group); lights.set(id, own = { light, at: { x: 0, z: 0 } }); }
         // Wim stays where they lay, also when they walk away.
-        if (s < REVIVE.land) { own.at.x = person.shown.x; own.at.z = person.shown.z; person.drawn = 0; }
-        if (s < REVIVE.land || (s < REVIVE.back + 0.3 && !person.walking && !fight.busy(id, now))) rises(person, s);
-        WIM_AT.set(id, own.light.frame(own.at, s, now, s < REVIVE.land ? person.pose?.lift ?? 0 : 0));
+        const lies = isLying(fight, person, now, id === game.you);
+        if (lies) { own.at.x = person.shown.x; own.at.z = person.shown.z; person.drawn = 0; }
+        if (lies || (s >= REVIVE.land && s < REVIVE.back + 0.3 && !person.walking && !fight.busy(id, now))) rises(person, s);
+        WIM_AT.set(id, own.light.frame(own.at, s, now, lies ? person.pose?.lift ?? 0 : 0));
         lamps.push(own.light.lamp);
       }
     },

@@ -1,6 +1,7 @@
 // The story with friends, from the Seamantis to the end of the alpha: each of them gets what the next part needs, also whoever left in the middle of a fight, only helped, or came later.
 import { DatabaseSync } from 'node:sqlite';
 import { expect, it } from 'vitest';
+import { inWest, westBy } from '../src/rules/moved';
 import { STEP_MS } from '../src/rules/config';
 import { fromCave, signOf } from '../src/rules/cave';
 import { FEATURES } from '../src/rules/features';
@@ -122,7 +123,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   // Ondalo's gift is for each of them, and one piece opens the door for all.
   for (const f of all()) { f.go(trader, 1.5, 0); f.ask('market', { gift: true }); }
   expect(has(all(), 'moon_piece')).toEqual([1, 1, 1]);
-  const door = fromMarket(DOOR.r, DOOR.u + 1.3), inside = fromMarket(ARRIVES.r, ARRIVES.u);
+  const door = fromMarket(DOOR.r, DOOR.u + 1.3, westBy(map)), inside = fromMarket(ARRIVES.r, ARRIVES.u, westBy(map));
   ada.go(door); ada.ask('market', { place: true });
   for (const f of all()) f.go(inside); wait(500);
   expect(all().map(f => marketStage(adventure, f.me))).toEqual(['seen', 'seen', 'seen']);
@@ -137,7 +138,7 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect(has([dan], 'waking_coal')).toEqual([1]);
 
   // One light clears the mist for everyone.
-  ada.go(LIGHT_AT); ada.ask('mist', { take: true });
+  ada.go(inWest(map, LIGHT_AT)); ada.ask('mist', { take: true });
   const hills = mountainOf(map), { beforeVeil } = hills;
   let deep = beforeVeil;
   for (let i = 0; i < 4000 && hills.veilAt(deep.x, deep.z) < 0.5; i++) { const r = i * 0.01, x = beforeVeil.x + Math.sin(i * 2.4) * r, z = beforeVeil.z + Math.cos(i * 2.4) * r; if (adventure.land.isFree(x, z)) deep = { x, z }; }
@@ -154,22 +155,22 @@ it('brings every friend from the Seamantis to the ending', () => {
   expect(stages(...all(), dan)).toEqual(['ready', 'ready', 'ready', null]);
 
   // Dan is with them as Ada comes to the round gate and half of the city rebuilds itself, and Cat comes later.
-  ben.go(GATE, 0, 9); dan.go(GATE, 6, 9); cat.go(far); wait(300);
+  ben.go(inWest(map, GATE), 0, 9); dan.go(inWest(map, GATE), 6, 9); cat.go(far); wait(300);
   expect(adventure.thingsOf('old_city')).toHaveLength(0);
-  ada.go(BEFORE_GATE); wait(300);
+  ada.go(inWest(map, BEFORE_GATE)); wait(300);
   const [city] = adventure.thingsOf('old_city');
   expect([city?.state.done, ...stages(ada, dan)]).toEqual([false, 'ready', null]);
   // Somebody stands where a wall comes, and is moved out of it.
-  const { land } = adventure, rebuilt = mendedMarket(), wall = Array.from({ length: 3000 }, (_, i) => fromMarket(Math.sin(i * 2.4) * i * 0.01, Math.cos(i * 2.4) * i * 0.01)).find(p => land.isFree(p.x, p.z) && rebuilt.room(p.x, p.z) < 0.05)!;
+  const { land } = adventure, rebuilt = mendedMarket(westBy(map)), wall = Array.from({ length: 3000 }, (_, i) => fromMarket(Math.sin(i * 2.4) * i * 0.01, Math.cos(i * 2.4) * i * 0.01, westBy(map))).find(p => land.isFree(p.x, p.z) && rebuilt.room(p.x, p.z) < 0.05)!;
   dan.go(wall); wait(MENDED + 500);
   expect([city?.state.done, ...stages(ada, ben, dan, cat)]).toEqual([true, 'done', 'done', 'done', 'ready']);
   for (const f of [ada, ben, dan]) expect(land.isFree(f.me.x, f.me.z)).toBe(true);
-  cat.go(BEFORE_GATE); wait(500);
+  cat.go(inWest(map, BEFORE_GATE)); wait(500);
   expect(stages(cat)).toEqual(['done']);
   // From the way in people still get to the gate.
-  const seen = new Set<string>(), todo = [fromMarket(ARRIVES.r, ARRIVES.u)].map(p => [Math.round(p.x * 4), Math.round(p.z * 4)] as const);
+  const seen = new Set<string>(), todo = [fromMarket(ARRIVES.r, ARRIVES.u, westBy(map))].map(p => [Math.round(p.x * 4), Math.round(p.z * 4)] as const);
   for (let at = todo.pop(); at; at = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const x = at[0] + a, z = at[1] + b, key = `${x} ${z}`; if (!seen.has(key) && land.inMarket(x / 4, z / 4) && land.isFree(x / 4, z / 4)) { seen.add(key); todo.push([x, z]); } }
-  expect(seen.has(`${Math.round(BEFORE_GATE.x * 4)} ${Math.round(BEFORE_GATE.z * 4)}`)).toBe(true);
+  expect(seen.has(`${Math.round(inWest(map, BEFORE_GATE).x * 4)} ${Math.round(inWest(map, BEFORE_GATE).z * 4)}`)).toBe(true);
 }, 240_000);
 
 it('keeps the missions before the Seamantis for each friend, whatever the others used up', () => {
@@ -230,16 +231,16 @@ it('lets nobody onto the trader’s beach on foot until somebody opens its gate 
   // Every quarter tile that can be walked or waded to from beside the trader, while the gate is shut.
   const land = w.adventure.land, walks = (x: number, z: number): boolean => land['canWalk'](x, z), seen = new Set<string>(), next: [number, number][] = [[Math.round(out.x) + 2, Math.round(out.z)]];
   const flood = () => { seen.clear(); const todo = [...next]; for (let at = todo.pop(); at && seen.size < 40_000; at = todo.pop()) for (let a = -0.25; a <= 0.25; a += 0.25) for (let b = -0.25; b <= 0.25; b += 0.25) { const x = at[0] + a, z = at[1] + b, key = `${x} ${z}`; if (!seen.has(key) && walks(x, z)) { seen.add(key); todo.push([x, z]); } } return [...seen].map(k => k.split(' ').map(Number) as [number, number]); };
-  expect(flood().filter(([x, z]) => !onTraderBeach(x, z))).toEqual([]); expect(seen.size).toBeGreaterThan(1000);
+  expect(flood().filter(([x, z]) => !onTraderBeach(x, z, map))).toEqual([]); expect(seen.size).toBeGreaterThan(1000);
 
   // From the forest it only rattles, and a dash doesn't help.
-  ada.go(OUTSIDE_GATE); ada.ask('beachGate', { push: true }); w.wait(500);
+  ada.go(inWest(map, OUTSIDE_GATE)); ada.ask('beachGate', { push: true }); w.wait(500);
   expect(isOpen(w)).toBe(false);
-  const body = { ...OUTSIDE_GATE, facing: 0 }; for (let i = 0; i < 200; i++) land.stride(body, { dx: -1, dz: 0.3 * Math.sin(i), dash: 1 + i % 5 }); expect(body.x).toBeGreaterThan(BEACH_GATE.x);
+  const body = { ...inWest(map, OUTSIDE_GATE), facing: 0 }; for (let i = 0; i < 200; i++) land.stride(body, { dx: -1, dz: 0.3 * Math.sin(i), dash: 1 + i % 5 }); expect(body.x).toBeGreaterThan(inWest(map, BEACH_GATE).x);
   // From the beach it opens, for the friend outside too.
-  ben.go(INSIDE_GATE); w.wait(300); expect(isOpen(w)).toBe(false);
+  ben.go(inWest(map, INSIDE_GATE)); w.wait(300); expect(isOpen(w)).toBe(false);
   ben.ask('beachGate', { push: true }); w.wait(300); expect(isOpen(w)).toBe(true);
-  expect(flood().some(([x]) => x > BEACH_GATE.x + 10)).toBe(true);
+  expect(flood().some(([x]) => x > inWest(map, BEACH_GATE).x + 10)).toBe(true);
 
   // Whoever leaves in another way finds it open.
   w = world(); ada = w.join('Ada'); ada.go(out, 2); w.wait(300); expect(isOpen(w)).toBe(false);

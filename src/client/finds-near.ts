@@ -29,7 +29,8 @@ export function findsNear(game: Game): readonly Find[] {
   if (of === game && now - at < EVERY) return seen;
   at = now; of = game;
   const sees = seesFrom(learned.gathering), senses = hasKnack('sixth_sense'), { shown } = game.me;
-  seen = []; let next: Find | null = null, least = Infinity;
+  seen = []; if (!sees) return seen;
+  let next: Find | null = null, least = Infinity;
   const look = (find: Find) => { const away = far(find, shown); if (away <= sees) seen.push(find); if (senses && away > RIM && away < least) { least = away; next = find; } };
   for (const kind of [...WILD_KINDS, 'hideaway' as const, 'pickup' as const, 'ore_rock' as const]) for (const thing of game.land.ofKind(kind)) { const name = nameOf(thing); if (name) look({ x: thing.x, z: thing.z, name, icon: kind === 'hideaway' ? 'cache' : kind === 'ore_rock' ? 'nugget' : 'sprig' }); }
   if (hasKnack('treasure_map')) for (const { id, x, z, wood } of treesOf(game.land).values()) if (WOODS[wood].prized && !game.land.felled.has(id)) look({ x, z, name: WOODS[wood].name, icon: 'birch' });

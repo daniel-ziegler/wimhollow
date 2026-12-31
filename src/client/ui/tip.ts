@@ -39,7 +39,7 @@ const part = (name: string, effects: readonly Effect[], price: Price) => (effect
 /** The right click of a main hand. elements: what each element would do to it too. */
 export const rightPart = (item: ItemId, elements: 'all' | 'own' = 'own'): string => part('Right Click', rightEffects(item, pieceNow(item) ?? undefined, elements), withPiece(rightPriceOf(item, elements === 'own' ? pieceNow(item)?.element : null), pieceNow(item), rightPriceOf(item).wait));
 /** What Shift does with a pendant. */
-export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
+export function shiftPart(item: ItemId): string { const shift = SPIRIT.on ? shiftOf(item, pieceNow(item) ?? undefined) : null; return shift ? part(`Shift: ${shift.name}`, shift.effects, withPiece(shift.price, pieceNow(item))) : ''; }
 /** The parts below the main one: the right click and Shift. */
 export const partsOf = (item: ItemId): string => `${SPIRIT.on && rightKnown() ? rightPart(item) : ''}${shiftPart(item)}`;
 /** Everything that something does by itself, from the rules (item-effects.ts). */
@@ -383,7 +383,7 @@ export class Tip {
     const side = coarse() ? null : on.closest('.feel-side')?.getBoundingClientRect();
     if (side) { this.card.style.left = `${side.left - GAP - wide > 8 ? side.left - GAP - wide : keep(side.right + GAP, innerWidth - wide)}px`; this.card.style.top = `${keep(at.top, innerHeight - tall)}px`; return; }
     // Over the row to choose other gear from (swaps.ts), or beside that where the screen is low, so that none of it is covered.
-    const row = on.closest('#worn, #swaps') && document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect();
+    const row = on.closest('#worn, #swaps') ? document.querySelector('#swaps:not([hidden])')?.getBoundingClientRect() : on.closest('#hotbar') && document.querySelector('#hotbar .unfolded')?.getBoundingClientRect();
     this.card.classList.toggle('over-swaps', !!row);
     if (row) {
       const above = row.top - GAP - tall > 8;

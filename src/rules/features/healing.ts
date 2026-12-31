@@ -6,7 +6,7 @@ import { HELPING } from '../helping';
 import type { ItemId } from '../items';
 import type { Player } from '../world';
 import { buildOf, type SlotBuild } from './build';
-import { BROKEN, CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, zap, type Foe, type Weapon, type WeaponName } from './combat';
+import { BROKEN, CASTS, ETHEREAL, foesIn, freeAt, grandOf, heal as giveHealth, healthOf, impsIn, isDown, letGo, mindsIn, STRUCK, SWUNG, touched, WEAPONS, weaponOf, wield, type Foe, type Weapon, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
 import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
@@ -14,6 +14,7 @@ import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
 import { far as gap } from '../numbers';
+import { gently } from './simmer';
 import { dealsAs } from './sources';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
@@ -106,6 +107,11 @@ const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
 /** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
+  return OF_WEAPONS.has(from) ? gently(adventure, healer, to, piece, much, part => healNow(adventure, healer, to, part, from, piece)) : healNow(adventure, healer, to, much, from, piece);
+}
+/** What a Simmering Pot at the main hand slows down. */
+const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
+function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
   const given = tidy(much), got = giveHealth(adventure, to, given);
   if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
@@ -241,7 +247,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
-    dealsAs('swing', () => { zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
+    dealsAs('swing', () => { wield(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;

@@ -1,4 +1,4 @@
-// The small map at the top left, and the arrows to friends who are close but outside your screen. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
+// The small map at the top left, and the arrows to those of your group who are close but outside your screen, with their health. M or a tap makes the map big, and M, Escape, the X or a click beside it small again.
 // Both zoom with + and −, the scroll wheel and two fingers. Zoomed in, the big one can be dragged.
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
@@ -10,7 +10,9 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { isMate } from '../../groups';
 import { HOME } from '../../home';
+import { hurtSign } from '../../others';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
@@ -55,7 +57,7 @@ const NEXT = { blue: '#7fd4ff', rings: 1800 } as const;
 const RAID = { red: '#ff3b4e', rings: 1100, loud: 9000 } as const;
 
 /** What a base is made of. Pieces this many tiles apart belong together, and a few of them, or a workbench, make a base. */
-const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'furniture', 'floor', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp']), APART = 8, ENOUGH = 6;
+const BUILT: ReadonlySet<ThingKind> = new Set(['wall', 'furniture', 'floor', 'stairs', 'door', 'workbench', 'storage_chest', 'gem_plant', 'planter', 'cooking_fire', 'stone_wall', 'stone_gate', 'lantern', 'spirit_lamp']), APART = 8, ENOUGH = 6;
 interface Spot { x: number; z: number }
 
 /** The middle of each base. */
@@ -207,8 +209,9 @@ export const map: StartScreen = app => {
     const parts = floorParts(things), parted = new Set(parts.map(p => `${p.x},${p.z}`));
     for (const p of parts) outlineOf(p)?.forEach(([x, z], i) => { if (i) floors.lineTo(p.x + x, p.z + z); else floors.moveTo(p.x + x, p.z + z); });
     for (const { kind, x, z, state } of things) {
+      if ((kind === 'floor' || kind === 'stairs') && formOf(state)) { floors.moveTo(x, z - 1); floors.lineTo(x + 1, z); floors.lineTo(x, z + 1); floors.lineTo(x - 1, z); floors.closePath(); continue; }
       if (kind === 'floor' && parted.has(`${x - 0.5},${z - 0.5}`)) continue;
-      if (kind === 'floor') floors.rect(x - 0.5, z - 0.5, 1, 1);
+      if (kind === 'floor' || kind === 'stairs') floors.rect(x - 0.5, z - 0.5, 1, 1);
       else if (kind === 'wall' || kind === 'door' || kind === 'stone_wall' || kind === 'stone_gate') pathOf({ x, z, state }, formOf(state) >= CURVE ? 6 : 1).forEach((at, i) => { if (i) walls.lineTo(at.x, at.z); else walls.moveTo(at.x, at.z); });
     }
   }
@@ -380,13 +383,14 @@ export const map: StartScreen = app => {
     }
     for (const person of game.people.values()) {
       if (person === me) continue;
-      const p = inside(spot(person.shown), 8);
-      sign(p, p.out ? 0.8 : 1, 0, () => {
+      // Whoever isn't in your group is only a small dot.
+      const p = inside(spot(person.shown), 8), mate = isMate(game, person.id);
+      sign(p, (p.out ? 0.8 : 1) * (mate ? 1.1 : 0.62), 0, () => {
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7);
         pen.lineWidth = 6.5; pen.stroke(); pen.strokeStyle = CREAM; pen.lineWidth = 3.4; pen.stroke();
         pen.fillStyle = colorOf(person); pen.fill();
         if (!big) return;
-        pen.font = '800 13px Nunito, ui-rounded, system-ui, sans-serif'; pen.textAlign = 'center';
+        pen.scale(mate ? 1 : 1.35, mate ? 1 : 1.35); pen.font = '800 13px Nunito, ui-rounded, system-ui, sans-serif'; pen.textAlign = 'center';
         pen.strokeStyle = INK; pen.lineWidth = 4; pen.strokeText(person.name, 0, 21); pen.fillStyle = CREAM; pen.fillText(person.name, 0, 21);
       });
     }
@@ -399,20 +403,20 @@ export const map: StartScreen = app => {
     sign(spot(at), 0.95, Math.atan2(ahead.x * RIGHT.x + ahead.z * RIGHT.z, -(ahead.x * DOWN.x + ahead.z * DOWN.z)), () => solid(ARROW, '#fff8e4', 1.8));
   }
 
-  /** Puts an arrow at the edge of the screen for each friend who is close and outside it. */
+  /** Puts an arrow at the edge of the screen for each of your group who is close and outside it. */
   function point() {
     const me = game.me;
     if (!me) return;
     let from: { x: number; y: number } | null = null;
     for (const person of game.people.values()) {
       if (person === me) continue;
-      const far = Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z);
+      const far = isMate(game, person.id) ? Math.hypot(person.shown.x - me.shown.x, person.shown.z - me.shown.z) : Infinity;
       let arrow = arrows.get(person.id);
       const near = far < CLOSE.far + (arrow && !arrow.hidden ? CLOSE.more : 0), to = near ? app.onScreen({ x: person.shown.x, y: 0.6, z: person.shown.z }) : null;
       if (!to || (to.x > 0 && to.x < innerWidth && to.y > 0 && to.y < innerHeight)) { if (arrow) arrow.hidden = true; continue; }
       if (!arrow) {
         arrow = document.createElement('div');
-        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg>';
+        arrow.innerHTML = '<svg viewBox="-13 -13 26 26"><path d="M0 -10.5 8.5 8 0 4.2 -8.5 8Z"/></svg><span class="well"><i></i></span>';
         arrow.style.setProperty('--cloak', colorOf(person));
         arrows.set(person.id, arrow);
         friends.append(arrow);
@@ -421,6 +425,7 @@ export const map: StartScreen = app => {
       // Around an oval, which keeps clear of what lies in the corners, and of the bar.
       const x = to.x - from.x, y = to.y - from.y, middle = { x: innerWidth / 2, y: (innerHeight - 60) / 2 }, wide = middle.x - 52, high = middle.y - 58, share = 1 / Math.hypot(x / wide, y / high);
       arrow.hidden = false;
+      const well = person.well.toFixed(2); if (arrow.dataset.well !== well) { arrow.dataset.well = well; arrow.style.setProperty('--well', well); arrow.classList.toggle('low', person.well < hurtSign.below); }
       arrow.style.transform = `translate(${(middle.x + x * share).toFixed(1)}px, ${(middle.y + y * share).toFixed(1)}px) translate(-50%, -50%)`;
       (arrow.firstChild as SVGElement).style.transform = `rotate(${Math.atan2(x, -y).toFixed(3)}rad)`;
     }
