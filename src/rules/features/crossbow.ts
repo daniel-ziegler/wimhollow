@@ -1,4 +1,4 @@
-// The right click of the Emberwood Crossbow: you hop back from whoever comes too close and send three bolts at them on the way. It ends the winding after the huge bolt, so whoever hops then shoots again at once.
+// The right click of the Silver Crossbow: you hop back from whoever comes too close and send three bolts at them on the way. It ends the winding after the huge bolt, so whoever hops then shoots again at once.
 // Its bolts are in bow.ts, and what each of its shots does is in WEAPONS (combat.ts).
 import type { ItemId } from '../items';
 import { ABILITIES, type Ability } from './abilities';
