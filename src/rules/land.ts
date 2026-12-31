@@ -20,8 +20,8 @@ import { lifts, tooSteep } from './house';
 import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
-/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; pull?: readonly [number, number] }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -402,6 +402,9 @@ export class Land {
   /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly leaps = new Map<object, number>();
 
+  /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
+  readonly runs = new Map<object, number>();
+
   /** The walls of the small caves where puzzles were (rules/cave.ts), for whoever has none of their own in `cavesOf`: the group, and enemies. */
   caves: readonly CaveWalls[] = [];
   /** The same for one person, by the body that walks, because on the first trail everyone solves the puzzles by themselves. features/cave.ts keeps both up to date, and client/ui/features/cave.ts in the browser. */
@@ -411,7 +414,7 @@ export class Land {
   stride(body: Body, move: Move, quick = 1) {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });
