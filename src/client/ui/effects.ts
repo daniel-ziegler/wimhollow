@@ -204,7 +204,7 @@ export function patchEffects(item: ItemId, mine: readonly Bend[] = []): Effect[]
       const weapon = momentDoes(sewn.moment, 'weapon'), pendant = momentDoes(sewn.moment, 'pendant'), on: Partial<Effect> = { when: 'trigger', at: 'front', rests: MOMENT.every };
       if (sewn.moment === 'sooner') all.push({ ...on, does: { k: 'by', of: [['weapon', { k: 'sooner', ms: MOMENT.sooner, of: 'right' }], ['boots', momentDoes(sewn.moment, 'boots').does], ['pendant', pendant.does]] } }); else all.push({ ...on, ...weapon, next: sewn.moment === 'mends' ? 'use' : 'either' });
     }
-    if ('hurries' in sewn) all.push({ at: 'starts', what: 'patch', does: { k: 'heard' } }, { when: 'trigger', at: 'front', what: 'any', does: { k: 'sooner', ms: DAISY.sooner }, rests: DAISY.every });
+    if ('hurries' in sewn) all.push({ at: 'starts', what: 'patch', does: { k: 'heard' } }, { when: 'trigger', at: 'front', what: 'any', does: { k: 'sooner', ms: DAISY.sooner } });
     if ('area' in sewn) {
       const to = sewn.to === 'all' ? 'any' : sewn.to;
       all.push(...changeEffects(sewn.change, { place: placeIn(sewn.area), of: to }, null), ...(sewn.smothers ? [{ place: 'touching', of: 'patch', does: { k: 'stops' } } satisfies Effect] : []));
@@ -273,7 +273,7 @@ function lentEffects(other: SlotBuild, to: SlotBuild): Effect[] {
 /** What a triggered patch gives this very piece. */
 export function givesTo({ does, much = 1 }: Pick<Added, 'does' | 'much'>, piece: SlotBuild): Effect | null {
   const { sewn } = pieceOf(does)!, slot = wearOf(piece.item);
-  if (sewn && 'hurries' in sewn && slot) return { does: { k: 'sooner', ms: DAISY.sooner * much, of: slot === 'boots' ? 'dash' : slot === 'pendant' ? 'shift' : 'right' }, rests: DAISY.every };
+  if (sewn && 'hurries' in sewn && slot) return { does: { k: 'sooner', ms: DAISY.sooner * much, of: slot === 'boots' ? 'dash' : slot === 'pendant' ? 'shift' : 'right' } };
   if (!sewn || !('moment' in sewn) || !slot) return null;
   if (sewn.moment === 'sooner' && slot === 'weapon') return { does: { k: 'sooner', ms: MOMENT.sooner * much, of: 'right' } };
   const gives = momentDoes(sewn.moment, slot, much);

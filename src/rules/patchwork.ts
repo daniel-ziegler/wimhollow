@@ -144,8 +144,8 @@ export const shortestOf = (alone: number, slot: WearSlot) => Math.max(alone * SO
 export const waitWith = (alone: number, { quicker, cools = 0 }: { quicker: number; cools?: number }) => Math.max(alone * SOFT.shortest, (alone / quicker) * (1 - cools));
 /** The Cuckoo Clock: so many milliseconds sooner, and how long until a Finisher does it again, because some weapons have nothing but Finishers. */
 export const TICK = { sooner: 2000, every: 1500 } as const;
-/** The Daisy Chain: so many milliseconds sooner, and how long until the same one does it again. */
-export const DAISY = { sooner: 1000, every: 1500 } as const;
+/** The Daisy Chain: so many milliseconds sooner each time, without a rest. leaves: all of them together never leave less than this part of a cooldown. No tooltip says so. Without it a dash was back about every second. */
+export const DAISY = { sooner: 1000, leaves: 0.5 } as const;
 /** Charms that do something at one moment and not all the time, so that a Daisy Chain can hear them. Whoever does it calls acted() in features/build.ts. Every patch of a chain and every patch between two pieces of gear counts too. */
 export const ACTS: ReadonlySet<ItemId> = new Set<ItemId>(['lucky_penny', 'stag_beetle', 'spinning_top', 'grasshopper', 'cuckoo_clock', 'swallow', 'turtle', 'red_kerchief', 'kettle_drum']);
 const soft = (n: number) => (n > 1 + SOFT.from ? 1 + SOFT.from + (n - 1 - SOFT.from) * SOFT.part : n), tidy = (n: number) => Math.round(n * 1000) / 1000;
