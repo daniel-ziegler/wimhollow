@@ -1,0 +1,69 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+Died in woods west of horn: pack of 4 enemies, avoid. Wisp friendly. Workbench, Cooking Fire north of vine. Need 1 Bellsquash, then cook Lantern Soup (O). Pink pot, orange tubes, big clearing: E does nothing. Yellow hopping thing south of clearing: Crusty One? M map.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 42 seconds)
+Turn 0. You thought: (I look at the game for the first time)
+   You did: wait 1500
+Turn 1. You thought: Cute, a little hooded critter in the rain, and what is that giant horn thing up there? I want to poke at it first, then see what "Build with your wand" does, since I apparently need a Cooking Fire.
+   You did: walk 800 295; wait 800; press E; wait 1500; press B; wait 1500
+   Words that came up and went away again meanwhile: "Nobody is in this world who could come."
+Turn 2. You thought: Ha, the horn calls for friends and nobody's coming, a bit sad. This wand menu is only walls and floors, no fire, so I'll close it and look in my inventory for crafting the Cooking Fire.
+   You did: press Q; wait 500; press I; wait 1500; click 1179 179; wait 1500
+   Words that came up and went away again meanwhile: "Hold Space to Dash" "Inventory 12/23" "Sort" "Type" "Rarity" "Amount" "Outfit"
+Turn 3. You thought: I've got enough sticks and stones, but it wants a workbench, how annoying. Maybe I can just make one myself, so let me see what it costs and try it.
+   You did: click 227 394; wait 1200; click 918 633; wait 2500
+   Words that came up and went away again meanwhile: "Tool" "Place it, then craft your recipes there" "Craft" "Click where to place it" "+10 XP"
+Turn 4. You thought: Yay, I made a workbench! I'll plop it down right here next to the big horn, then click my goal again and finally make that Cooking Fire. No idea what the "Shift, then right click" thing wants from me, that can wait.
+   You did: press E; wait 1500; click 1179 179; wait 1500; click 918 633; wait 2500
+   Words that came up and went away again meanwhile: "Walk with WASD or the arrow keys. Click to hit." "Walk to a workbench"
+Turn 5. You thought: Finally, the button says Craft now that I'm standing by my workbench! Let me make that fire, put it down next to the path and see if I can cook something right away.
+   You did: click 918 633; wait 2500; move 760 470; wait 500; press E; wait 1500; press E; wait 1500
+   Words that came up and went away again meanwhile: "EPlace" "Click where to place it" "Put down your cooking fire" "You have 1" "From 1 Light wood" "Water’s edge in the forest, rocks" "Place it now" "+10 XP" "Just made"
+Turn 6. You thought: Yes, my fire is burning! Now it wants Lantern Soup with a Bellsquash and Glowcaps, and I have 2 of 3 but no clue which one is missing, so I'll click the goal and then go poke that glowing blue wisp on the path.
+   You did: click 1186 179; wait 1500; press Escape; wait 800; walk 345 400; wait 800; press E; wait 1500
+   Words that came up and went away again meanwhile: "Patchwork" "Crafting" "Cooking" "Professions" "Sort by" "Known" "Ready" "Effect" "Apprentice cook" "How to cook" "Dishes you know" "Heartbeet Soup" "Warm Dewberry Bowl" "Lantern Soup"
+Turn 7. You thought: So it's the Bellsquash I'm missing, and it grows in the forest or Mushroom Hollow. That blue wisp keeps drifting off along the path like it wants me to follow, so I'm going after it and I'll check the map on the way.
+   You did: walk 415 385; wait 800; hold A 2500; wait 800; hold A+W 1500; wait 800; press M; wait 1500
+Turn 8. You thought: Yikes, I opened the map to look around and something is chewing me up, I'm down to 40 health! Four of those things are too many for me, so I'm dashing up to the path and back to my fire, and that wisp can wait.
+   You did: press M; hold W 1500 & press Space x2; hold W+D 1500 & press Space x2; hold D 2500 & press Space x2; hold S+D 1200; wait 1000
+Turn 9. You thought: Oh no, zero health, those things got me right behind that stupid tree where I couldn't even see myself! Everything's going dark, so I guess I wait and see where I wake up, then I'm staying near my fire and eating something first.
+   You did: wait 4000; press E; wait 2500; press I; wait 1500
+Turn 10. You thought: Aww, the little wisp was worried about me, that's sweet, and I'm back at full health with all my stuff. No more woods in the west for me. There's a mushroom on the minimap just south, so I'll follow the stone path down there and look for that Bellsquash.
+   You did: press I; wait 500; walk 330 610; wait 500; hold S 2500; wait 800; hold S 2500; wait 800; press E; wait 1200
+Turn 11. You thought: I got stuck behind this huge vine, holding down did nothing, annoying. The stone path seems to slip under it by the wisp, so I'll go through there and then check out that fat pink pot plant, maybe that's a Bellsquash?
+   You did: walk 385 320; wait 800; walk 620 620; wait 500; walk 960 590; wait 800; press E; wait 1500
+Turn 12. You thought: Ha, I made it past that stupid vine, and the wisp came along with me! That fat pink pot is right here, so I'll poke it, then try those orange tube things, and I think there's a little chest on my minimap to the east.
+   You did: walk 778 385; wait 500; press E; wait 1500; walk 1060 400; wait 500; press E; wait 1500; hold D+W 1500; wait 1000
+Turn 13. You thought: Poking the pink pot and the orange tubes did nothing, boring, and that barrel with the acorn is stuck behind the stupid vine again. The stone pile on my minimap is just south of here, so I'll cross that big empty clearing and see if it's the old puzzle.
+   You did: walk 690 640; wait 500; hold S 1200; wait 800; press E; wait 1500; hold S 800; press E; wait 1500
+Turn 14. You thought: Nothing to poke in that big empty clearing, how annoying, and now I'm stuck in a bush. But there's a funny yellow thing hopping around by that little fiery plant, maybe that's the Crusty One, so I'll go say hi and then check the map for the puzzle.
+   You did: walk 575 485; wait 800; press E; wait 1500; walk 520 520; wait 500; press E; wait 1500; press M; wait 1500
+
+It is your turn now.
