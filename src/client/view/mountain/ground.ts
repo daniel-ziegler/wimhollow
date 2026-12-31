@@ -1,5 +1,5 @@
 // How high the ground of the mountain is, where its snow lies, and what the drawing needs to know about both. The rules only know where people can walk.
-import { builtAt } from '../decks';
+import { bridgeHigh, builtAt } from '../decks';
 import * as THREE from 'three';
 import { again } from '../decoded';
 import type { WorldMap } from '../../../rules/map';
@@ -80,6 +80,6 @@ export function groundAt(x: number, z: number) {
 }
 /** How high the ground is that you stand on, which everything that features draw is lifted by (`View.lift`). */
 export const yours = { lift: 0 };
-/** How much higher or lower than your own ground a place is, for something that a feature draws there. 0 in the forest. */
-export const aboveYou = (x: number, z: number) => (high || yours.lift !== 0 ? heightAt(x, z) - yours.lift : 0);
+/** How much higher or lower than your own ground a place is, for something that a feature draws there. 0 in the forest, except on a bridge, which lifts whatever is on it and never the picture. */
+export const aboveYou = (x: number, z: number) => (high || yours.lift !== 0 ? heightAt(x, z) - yours.lift : 0) + bridgeHigh(x, z);
 export { fromMountain, onMountain };

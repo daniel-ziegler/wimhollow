@@ -73,7 +73,7 @@ export type Does =
   | { readonly k: 'triggers'; readonly at: 'front' | 'each' } | { readonly k: 'uses' } | { readonly k: 'again'; readonly part: number } | { readonly k: 'extra'; readonly many: number; readonly by: number }
   | { readonly k: 'simmers' | 'runs'; /** How much more it comes to. */ readonly part: number; readonly ms: number }
   | { readonly k: 'first' } | { readonly k: 'ghost'; readonly part: number } | { readonly k: 'repeat'; readonly part: number }
-  | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'both' } | { readonly k: 'gain'; readonly much: number }
+  | { readonly k: 'sooner'; readonly ms: number; readonly of?: 'right' | 'dash' | 'shift' | 'both' } | { readonly k: 'gain'; readonly much: number }
   | { readonly k: 'turns'; readonly into: Element } | { readonly k: 'elements'; readonly many: number } | /** Room for more patches. */ { readonly k: 'room'; readonly many: number } | { readonly k: 'chain'; readonly by: number }
   | { readonly k: 'stops' } | /** What a patch can't do without, see `needs` in patchwork.ts. */ { readonly k: 'only'; readonly with: 'light' | 'wind' } | { readonly k: 'passes'; readonly many: number } | { readonly k: 'copies' } | { readonly k: 'conducts' } | { readonly k: 'uses_up' } | /** All at once, a part of what a burn would still have done. */ { readonly k: 'flares'; readonly state: Element; readonly part: number } | { readonly k: 'refresh'; readonly state: Element } | { readonly k: 'stays'; readonly state: Element; readonly ms: number } /** What the line before comes to with as many stacks as there can be. */ | { readonly k: 'max'; readonly does: Does }
   | { readonly k: 'pays'; readonly health: number; readonly least: number } | { readonly k: 'longer'; readonly ms: number; readonly most: number }
@@ -81,7 +81,7 @@ export type Does =
   /** Gust makes the other elements stronger, see MIXES. */ | { readonly k: 'mixes' } | /** Hits with this element do more. */ { readonly k: 'marked'; readonly state: Element; readonly part: number } | /** Only to whom the line before happens. */ { readonly k: 'highest' } | { readonly k: 'fades'; readonly by: number } | /** So many more stacks with each hit. */ { readonly k: 'puts'; readonly state: Element; readonly by: number } | /** What a clone does. */ { readonly k: 'clone'; readonly part: number }
   | { readonly k: 'joins' } | { readonly k: 'nothing'; /** Not even its price. */ readonly free?: true } /** By how much is up to the weapon. */ | { readonly k: 'mends' } /** Between a quick press and a full charge. */ | { readonly k: 'charged'; readonly least: number; readonly most: number } /** Whoever holds it gets this part of what a friend would. */ | { readonly k: 'share'; readonly part: number } | { readonly k: 'replaces'; readonly state: Element }
   /** What each kind of gear gets, where that isn't the same. */ | { readonly k: 'by'; readonly of: readonly (readonly [WearSlot, Does])[] }
-  /** The gear there sets this patch off, by its Ability (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
+  /** The gear there sets this patch off, by its Ability (WORDS in words.ts). by: what that is, once the gear is known. */ | { readonly k: 'sets'; readonly by?: keyof typeof WHENS; /** Not its right click. */ readonly alone?: true } /** The same for a Daisy Chain, which a patch sets off. */ | { readonly k: 'heard' } /** It is a right click that triggers nothing. */ | { readonly k: 'no_special' } | { readonly k: 'swing' }
   /** A patch throws or casts something, called like the patch, and does is what that does. */ | { readonly k: 'spell'; readonly item: ItemId; readonly many?: number; readonly does: Does } | /** What it does besides, to so many more enemies, or to everyone else so near. state: every enemy hit gets one of these. */ { readonly k: 'splash'; readonly much: number; readonly within: number; readonly more?: number; readonly state?: Element }
   /** Whom a hit reaches, see SHAPES. */ | { readonly k: 'area'; readonly shape: Shape; readonly far?: number }
   /** Several blows, one after another. */ | { readonly k: 'blows'; readonly each: readonly number[]; readonly heals?: true }
@@ -171,7 +171,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'first': return 'the first hit after a dash is a Finisher';
     case 'ghost': return `a ghost repeats each hit for ${pct(does.part)} of its damage`;
     case 'repeat': return `repeats your last hit for ${pct(does.part)} of its damage`;
-    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : does.of === 'both' ? 'dash and right click ' : ''}cooldown`;
+    case 'sooner': return `${n(`−${round(does.ms / 1000)} s`)} ${does.of === 'right' ? 'right click ' : does.of === 'dash' ? 'dash ' : does.of === 'shift' ? 'Shift ' : does.of === 'both' ? 'dash and right click ' : ''}cooldown`;
     case 'gain': return `gives you ${n(round(does.much))} Energy`;
     case 'turns': return `gains ${ELEMENTALS[does.into].name}`;
     case 'elements': return `can have ${n(does.many)} elements`;
@@ -209,6 +209,7 @@ function deed(does: Does, who: string, per = '', many = false, told = false): st
     case 'sets': return `${does.by === 'finisher' && !does.alone ? `${WHENS.finisher} or ${WHENS.right} ` : does.by ? `${WHENS[does.by]} ` : ''}triggers this patch`;
     case 'spell': return does.many ? `triggers ${n(does.many)} ${ITEMS[does.item].name} at ${who} that ${deed(does.does, '').replace(/^deals/, 'deal')} each` : `triggers a ${ITEMS[does.item].name} that ${deed(does.does, who)}`;
     case 'splash': return `${n(round(does.much))} damage to ${does.more ? `${n(does.more)} more enemies` : 'others'} within ${tiles(round(does.within))}${does.state ? `, ${n(1)} ${ELEMENTALS[does.state].stack} to all` : ''}`;
+    case 'heard': return 'triggers this patch whenever it does something';
     case 'no_special': return 'does not trigger patches';
     case 'area': return `hits ${SHAPES[does.shape]}${does.far === undefined ? '' : `, up to ${tiles(round(does.far))}`}`;
     case 'blows': return told ? `${does.heals ? 'heals' : 'hits'} ${who || 'you'}` : `${does.heals ? `heals ${who || 'you'} for` : 'deals'} ${does.each.map(much => n(round(much))).join('\u00a0· ')} ${does.heals ? 'health' : `damage${to}`}`;
@@ -370,14 +371,14 @@ export const bullet = (html: string) => `<p class="fx"><i class="dot"></i><span>
 /** What a patch can lack where it lies. */
 const LACKS = {
   gear: 'gear', patch: 'a patch', any: 'gear or a patch', weapon: 'your weapon', offhand: 'your off-hand', boots: 'your boots', pendant: 'your pendant', pocket: 'an empty pocket', helped: 'gear or a patch that Efficacy helps', helped_patch: 'a patch that Efficacy helps', element: 'your weapon, your boots or a patch that can have an element', element_patch: 'an element patch', worn: 'your weapon, off-hand or boots', holder: 'your weapon or your boots',
-  energy: 'a pendant with Energy', connected: `your pendant, a connected ${ITEMS.glass_bead.name} or a connected patch of a chain`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
+  energy: 'a pendant with Energy', connected: `your pendant, a connected ${ITEMS.glass_bead.name} or a connected patch of a chain`, draws: 'a patch that uses Energy', trigger: 'gear or a patch that triggers it', acting: 'a patch that does something at one moment, such as a critical hit or a burst,', waits: 'gear or a patch with a cooldown', triggered: 'a patch that can be triggered', other: 'other gear than what triggers it', points: 'a patch that points at it', behind: 'a patch behind it that helps what it points at',
 } as const;
 export interface Lack { readonly what: keyof typeof LACKS | { readonly kind: Kind } | { readonly tag: Tag }; readonly at?: At; readonly place?: Place }
 /** Why a patch does nothing where it lies. item: the piece at its arrow, or the patch that stops it. */
 export type Why =
   | { readonly k: 'needs'; readonly all: readonly Lack[] } | { readonly k: 'full' | 'penalty' | 'elements' | 'useless' | 'idle'; readonly item: ItemId }
   | { readonly k: 'touches' | 'another' | 'pointed' | 'twice' | 'dark' | 'calm'; readonly item: ItemId } | { readonly k: 'has'; readonly item: ItemId; readonly elements: readonly Element[]; /** Another element could fit with a Friendship Braid. */ readonly crowded?: true; /** There is no room for another element. These patches take it, and one of them has to go. */ readonly takenBy?: readonly ItemId[] } | { readonly k: 'lacks'; readonly item: ItemId; readonly stats: readonly Stat[] };
-const lackOf = ({ what, at, place }: Lack) => `${at === 'front' || at === 'either' ? 'must point at' : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : at === 'back' || at === 'starts' && what === 'gear' ? ' behind it' : ''}`;
+const lackOf = ({ what, at, place }: Lack) => `${at === 'front' || at === 'either' ? 'must point at' : 'needs'} ${typeof what === 'string' ? LACKS[what] : 'kind' in what ? `a ${KINDS[what.kind]}` : `an active ${ELEMENTALS[what.tag].name} Tag`}${place ? ` ${placeOf(place)}` : at === 'back' || at === 'starts' && (what === 'gear' || what === 'acting') ? ' behind it' : ''}`;
 function reason(why: Why): string {
   if (why.k === 'needs') return why.all.map(lackOf).join(', and ');
   const { name } = ITEMS[why.item];

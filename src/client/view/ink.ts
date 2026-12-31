@@ -1,6 +1,7 @@
 // The official look for anything solid: flat color in clean steps, a thin ink line around each part, and a crisp shadow.
 // Colors and light follow the style guide. Plants and treetops are flat drawings instead, see forest/paint.ts.
 import * as THREE from 'three';
+import type { Deck } from '../../rules/decks';
 import { sendShown } from './copies';
 import { MORE } from './forest/answers';
 import { HEIGHTS, HEIGHTS_GLSL } from './mountain/ground';
@@ -29,8 +30,18 @@ export const INK_VALUES = {
   uPerch: { value: new THREE.Vector3() },
   /** The light of the elements that go by just now, a map that repeats every 64 tiles (forest/kindle.ts), and how strongly solid things show it. */
   uKindle: { value: unlit as THREE.Texture }, uShines: { get value() { return MORE.shines; } },
+  /** The bridges nearest to you: the middle, and the way each runs, shorter the longer it is. The sun reaches their floor, though the ground map has their own shade there, for the ground below. */
+  uBridges: { value: [new THREE.Vector4(1e6, 1e6, 1, 0), new THREE.Vector4(1e6, 1e6, 1, 0)] },
   uLine: { value: 0.02 }, uInk: { value: new THREE.Color(INK) },
 };
+const none = { x: 1e6, z: 1e6, cos: 1, sin: 0, long: 1 };
+/** Call for each picture: which bridges are nearest to where you are. */
+export function bridgesNear(decks: readonly Deck[] | undefined, x: number, z: number) {
+  const far = (d: { x: number; z: number }) => (d.x - x) ** 2 + (d.z - z) ** 2;
+  let first: typeof none = none, second: typeof none = none;
+  for (const d of decks ?? []) if (d.long > 0) { if (far(d) < far(first)) { second = first; first = d; } else if (far(d) < far(second)) second = d; }
+  for (const [i, d] of [first, second].entries()) INK_VALUES.uBridges.value[i]!.set(d.x, d.z, d.cos / d.long, -d.sin / d.long);
+}
 /** Call when a land appears. Without a ground map the sun shines everywhere, and Three.js draws the shadows. */
 export function lightFrom(map: { texture: THREE.Texture; box: THREE.Vector4; sea: THREE.Texture | null } | null, kindle: THREE.Texture | null = null) {
   INK_VALUES.uKindle.value = kindle ?? unlit;
@@ -61,8 +72,9 @@ export const marks = (what: number) => ({ stencilWrite: true, stencilRef: what, 
 export const ON_GROUND = { depthWrite: false, depthTest: false, stencilWrite: true, stencilRef: 0, stencilFuncMask: SOLID | TREE, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc } as const;
 
 const START = /* glsl */`precision highp float; uniform sampler2D uMap; uniform vec4 uMapBox; uniform vec3 uToSun, uSun, uShade, uInk; uniform float uLine;${SKY_GLSL}
-uniform vec3 uPerch;
-float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(sunOn(at, texture(uMap, at).r, 0., .36, .5), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
+uniform vec3 uPerch; uniform vec4 uBridges[2];
+float onBridge(vec2 p) { float most = 0.; for (int i = 0; i < 2; i++) { vec2 d = p - uBridges[i].xy, way = uBridges[i].zw; most = max(most, (1. - smoothstep(.97, 1.05, abs(dot(d, way))))*(1. - smoothstep(1., 1.15, abs(d.x*way.y - d.y*way.x)/length(way)))); } return most; }
+float sunAt(vec2 p) { vec2 at = (p - uMapBox.xy)*uMapBox.zw; return max(max(sunOn(at, texture(uMap, at).r, 0., .36, .5), onBridge(p)), uPerch.z*(1. - smoothstep(.7, 1.1, distance(p, uPerch.xy)))); }
 vec3 screen(vec3 c) { c = clamp(c, 0., 1.); return mix(c*12.92, 1.055*pow(max(c, 1e-4), vec3(1./2.4)) - .055, step(.0031, c)) + GRAIN; }`;
 const VERTEX = /* glsl */`${START}
 #ifdef PARTS

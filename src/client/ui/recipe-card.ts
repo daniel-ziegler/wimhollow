@@ -30,6 +30,8 @@ const STAR = `<svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygo
 export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 /** Seconds: how long it can't be closed, so that a press meant for the chest doesn't, and how long it flies. */
 const STAYS = 0.7, FLIES = 0.6;
+/** In letters: a longer name doesn't fit on one line of the card. */
+const LONG = 15;
 const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
 
 /** Something that someone gave you, with what it is in a few words. It has a card to itself. */
@@ -75,6 +77,7 @@ export class RecipeCard {
     if (!recipe) return;
     const many = recipes.length > 1, listed = recipes.filter((one): one is Exclude<Unlocked, Whole> => !('book' in one));
     this.card.classList.toggle('many', many); this.card.classList.toggle('lots', recipes.length > 6);
+    this.card.classList.toggle('long', !many && !('book' in recipe) && ITEMS[makesOf(recipe)].name.length > LONG);
     if (many) {
       this.card.setAttribute('aria-label', `New recipes: ${listed.map(r => ITEMS[makesOf(r)].name).join(', ')}. Put them in your bag.`);
       this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${listed.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong></span>`).join('')}</span>`;
