@@ -4,13 +4,13 @@ Read this before you change an enemy, the Wartlock, weapons, health, the dash or
 
 **Where an attack will hit** is plain red with a light edge, and only its shape says what comes: a fan for a slash (`arc`, the same angle in the rules, `inFan`), a strip for what sweeps along the ground, a pointed one for stabs and charges (`POINTED` in `strip.ts`), a circle for what falls or slams. The red fills up until the hit. Drawings of claws, cracks and stitches were tried and were hard to read. It must match what really hits: only the point of a stab may reach a little past it. All of them share one paint, `PLAIN_GLSL` in `view/features/land-marks.ts`. The Tollstorm alone has blue lightning (`volt-marks.ts`, `isStorm`). What already lies on the ground, such as fire or honey, is drawn as what it is (`drawn`). The combat lab has a switch under Enemies for the earlier drawings (`LAND.on`).
 
-**How a fight with a boss is built** (Tobias's direction, December 2026; only the Tollstorm has it so far). There are two halves, of about the same length:
+**How a fight with a boss is built** (Tobias's direction, December 2026; the Tollstorm and the Seamantis have it so far). There are two halves, of about the same length:
 - **Chasing:** the boss runs after whoever it is angriest at and swings at them about once a second. Nothing on the ground shows a swing, only the boss's body drawing back. It turns along until just before it lands, so it is very hard to dodge. This is what a group needs its tank for.
 - **Large attacks:** clearly announced, and everyone has to get out. A tank may survive one, and most others don't.
 
 The swings are the one exception to the marks above. Their numbers are `CHASE` and `SWINGS` in `bosses/alike.ts`, and the acts are `chase` and `swing`. A boss that is to have them needs `chases`, an entry in `SWINGS` and a pose for both acts that goes to the other side each time (`swings` in `boss-figure.ts`).
 
-**Which fight the Tollstorm has goes by the world, not by how many people are there** (`bosses/worlds.ts`, Tobias's decision of 30 December 2026). A world that was set up for one person (`/?solo`) has the easier one, and every multiplayer world the harder one (`FIERCE` in `bosses/bellwether.ts`), which needs two people and rather three. Pages where nothing is saved (`/?alone`, the lab) have the easier one.
+**Which fight these two have goes by the world, not by how many people are there** (`bosses/worlds.ts`, Tobias's decision of 30 December 2026). A world that was set up for one person (`/?solo`) has the easier ones, and every multiplayer world the harder ones (`FIERCE` in `bosses/bellwether.ts`, `LARGE` in `bosses/seamantis.ts`). The Tollstorm's needs two people and rather three. The Seamantis is most people's first boss, so she runs and swings more slowly and hits less hard. Pages where nothing is saved (`/?alone`, the lab) have the easier one.
 
 **A stun ends a boss's whole attack:** whatever was still to come of it is taken back, also what is already marked on the ground. Only what lives by itself goes on, such as lambs or the Seamantis's shadow (`others` in `warn`).
 
