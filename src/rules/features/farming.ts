@@ -4,7 +4,7 @@ import { givesMore } from './fed';
 import type { Adventure } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { dayOf, ROUND_MS } from '../daytime';
-import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
+import { bedOf, bestSickle, CROPS, CUT_TO, type Crop, cropFrom, type CropId, cropInfo, cropOf, fasterOf, grownAt, growsHere, grownIn, isCovered, isCropId, isRipe, isWet, lovesShade, PAIL, pailOf, PAILS, PLANTER_SEEDS, RIPE, seedsIn, SICKLES, type SickleId, starlitChance, WATER, whyNotGrows, soilOf } from '../crops';
 import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CLOVER, LUCKY } from '../mining';
@@ -23,6 +23,8 @@ import type { Feature } from './feature';
 import { fedOf } from './fed';
 import { wornBy } from './gear';
 import { hidden, keepOut } from './gathering';
+import { isGathering } from '../gathers';
+import { HARVEST, harvestFrom, slowed } from '../plenty';
 import { gainHarvestXp } from './levels';
 import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 import { hasKnack, learnedOf, nthsIn, teachAll } from './skills';
@@ -117,7 +119,7 @@ const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.
 const ON_TRAIL = { faster: 5, fruit: 6 } as const;
 const isTrail = (adventure: Adventure, player: Player) => isIntro(adventure) || isOnOwn(adventure, player);
 /** A better farmer's plants grow faster. Also for a friend who is past the trail, so that their pick doesn't slow down the plant of someone who isn't. */
-const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && (isTrail(adventure, player) || [...adventure.players.values()].some(p => isOnOwn(adventure, p))) ? ON_TRAIL.faster : 1) * (1 + smallOf('farming', learnedOf(adventure, player, 'farming')));
+const paceOf = (adventure: Adventure, player: Player, crop: string) => (crop === 'gem' && (isTrail(adventure, player) || [...adventure.players.values()].some(p => isOnOwn(adventure, p))) ? ON_TRAIL.faster : 1) * (isGathering(adventure) && isCropId(crop) ? slowed(crop, CROPS[crop].grows) : 1) * (1 + smallOf('farming', learnedOf(adventure, player, 'farming')));
 /** Puts a seed from someone's bag into an empty planter. */
 export function sow(adventure: Adventure, player: Player, planter: Thing, seed: ItemId): boolean {
   const crop = cropFrom(seed), { now } = adventure;
@@ -151,7 +153,8 @@ function harvestOf(adventure: Adventure, player: Player, planter: Thing, sickle:
   const { fruit, seed, gives: [few, many], back, again } = cropInfo(cropOf(planter)!);
   if (cropOf(planter) === 'gem' && isTrail(adventure, player)) return { got: { glow_gem: ON_TRAIL.fruit }, stays: true };
   const { stays: odds, seed: extra, more } = sickle ? SICKLES[sickle] : { stays: 0, seed: 0, more: 0 }, stays = !!again || !!planter.state.golden || adventure.random() < odds;
-  const count = few + more + Math.floor(adventure.random() * (many - few + 1)), seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
+  const usual = few + Math.floor(adventure.random() * (many - few + 1)), scaled = isGathering(adventure) && cropOf(planter) !== 'gem' ? Math.max(HARVEST.least, Math.floor(usual * harvestFrom(learnedOf(adventure, player, 'farming')) + adventure.random())) : usual;
+  const count = scaled + more, seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
   const giant = hangsOn(planter, 'giant_melon') && adventure.random() < TRINKETS.giant_melon.chance ? TRINKETS.giant_melon.more : 1, twice = hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.more : 1;
   const got: Items = { [fruit]: count * giant * twice, ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
   if (guest) got[guest.fruit] = guest.gives[0];

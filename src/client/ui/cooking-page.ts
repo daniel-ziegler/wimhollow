@@ -2,7 +2,7 @@
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
 import { bringsAt, chance, CRAFTS, FROM, isBigJump, type Craft, knacksAt, levelAt, titleOf } from '../../rules/professions';
-import { learned } from '../skills';
+import { learned, trial } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
 import { BETTER, BUFF_OF, EATS, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
@@ -96,7 +96,7 @@ export const CARD_MS = { plain: 3200, new: 5500 } as const;
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
 /** For a new level: its number, the new title if it has one, and what it brings. */
-export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${bringsAt(craft, level)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
+export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${bringsAt(craft, level, trial.on)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;

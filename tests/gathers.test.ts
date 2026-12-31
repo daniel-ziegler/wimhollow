@@ -54,7 +54,7 @@ it('changes nothing in a normal world, whatever somebody has learned', () => {
 
 it('gives half on trial at first, and has everything that belongs to it', () => {
   const { adventure, ada, gathers } = start(true), { rock, plant } = gathers();
-  expect(rock).toBeLessThan(ORES.stone.gives.stone!); expect(plant).toBeLessThan(WILD.fruit);
+  expect(rock).toBeLessThan(ORES.stone.gives.stone!); expect(plant).toBeUndefined();
   setLearned(adventure, ada, 'gathering', FROM.gathering.at(-1)!);
   expect(gathers().rock).toBeGreaterThan(ORES.stone.gives.stone!);
   const many = (of: string) => [...adventure.things.values()].filter(t => t.state.item === of || t.state.ore === of || t.state.wood === of).length;

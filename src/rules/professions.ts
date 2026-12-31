@@ -136,34 +136,38 @@ export const knacksAt = (craft: Craft, at: Big): KnackId[] => KNACK_IDS.filter(i
 export const picksOf = (craft: Craft) => bigsOf(craft).filter(at => knacksAt(craft, at).length > 0);
 
 // ---- in words ----
+/** How much more somebody at the last level gets than at the first, from wild plants and from harvests, where gathering is on trial. What it does is in plenty.ts. */
+export const PLANTS_GROW = 0.5, HARVEST_GROWS = 1.08;
 /** What the jump to this level brings, for players. */
-export function bringsAt(craft: Craft, level: number): string {
+export function bringsAt(craft: Craft, level: number, gathers = false): string {
   const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : '';
   if (craft === 'gathering') {
     const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
     const also = gain && { luck: `rare finds are ${pc(GAINS.luck.each)} likelier`, gold: `you have ${pc(GAINS.gold.each)} more time for a perfect blow`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
-    return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
+    return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more wood and stone and ${pc(PLANTS_GROW / (topOf(craft) - 1))} more from plants, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
   }
   if (craft === 'cooking') {
     const was = cookAt(level - 1), now = cookAt(level);
     const also = now.tasty > was.tasty ? `at the best kitchen ${chance(now.tasty)} come out tasty, not ${chance(was.tasty)}, and ${chance(now.delicious)} delicious, not ${chance(was.delicious)}` : now.back > was.back ? `you have ${pc(COOK_GAINS.back.each)} more chance to get an ingredient back` : now.batch > was.batch ? 'you can cook 1 more of a dish at once' : `you cook ${pc(COOK_GAINS.quick.each)} faster`;
     return `${pick ? `${pick}. Also dishes` : 'Dishes'} you cook last ${pc(COOK_GAINS.lasts.each)} longer, and ${also}`;
   }
+  if (craft === 'farming' && gathers) return `${pick ? `${pick}. Also your` : 'Your'} harvests grow by ${pc(HARVEST_GROWS / (topOf(craft) - 1))}${pick ? '' : `, and what you plant grows ${pc(SMALL.farming)} faster`}`;
   if (pick) return pick;
   return `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
 }
 /** What the levels have brought so far, for players, or nothing yet. */
-export function smallsText(craft: Craft, level: number): string {
+export function smallsText(craft: Craft, level: number, gathers = false): string {
   if (craft === 'gathering') {
     const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
     const more = (level - 1) * YIELD.more / YIELD.first;
-    return [...(more ? [`you gather ${pc(more)} more than at level 1`] : []), ...(level > 1 ? [`stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
+    return [...(more ? [`you gather ${pc(more)} more wood and stone than at level 1`, `wild plants give you ${pc(PLANTS_GROW * (level - 1) / (topOf(craft) - 1))} more`] : []), ...(level > 1 ? [`stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
   }
   if (craft === 'cooking') {
     const { tasty, delicious, back, batch, quick, lasts } = cookAt(level);
     return [`At the best kitchen ${chance(tasty)} of your dishes come out tasty and ${chance(delicious)} delicious`, ...(lasts ? [`they last ${lasts}% longer`] : []), ...(back ? [`you have a ${pc(back)} chance to get an ingredient back`] : []), ...(batch ? [`you can cook ${batch} more of a dish at once`] : []), ...(quick > 1 ? [`you cook ${pc(quick - 1)} faster`] : [])].join(', ');
   }
   const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
+  if (craft === 'farming' && gathers && level > 1) return [`Your harvests are ${pc(HARVEST_GROWS * (level - 1) / (topOf(craft) - 1))} bigger than at level 1`, ...(all ? [`what you plant grows ${all}% faster`] : [])].join(', ');
   return all ? `What you plant grows ${all}% faster` : '';
 }
 
