@@ -170,7 +170,7 @@ export const goals: StartScreen = app => {
   /** The words and classes of a line, with the count and "New" at the right, which the words flow around. Changed only where they differ, so that nothing begins its movement again. */
   function write({ li, goal, lit, done, going }: Row) {
     const { text, count } = goal;
-    const is = done !== null, words = is ? text : linked(goal);
+    const is = done !== null, words = is ? goal.short ?? text : linked(goal);
     const html = `<i>${is ? TICK : ''}</i><span>${count && !is ? `<b>${count}</b>` : ''}${lit !== null ? '<small>New</small>' : ''}<u>${words}</u>${is ? '<em>, done</em>' : ''}</span>`;
     if (li.dataset.html !== html) { li.dataset.html = html; li.innerHTML = html; }
     li.classList.toggle('done', is); li.classList.toggle('new', lit !== null); li.classList.toggle('going', going !== null);
