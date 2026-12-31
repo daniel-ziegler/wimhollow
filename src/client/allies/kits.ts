@@ -23,7 +23,7 @@ export const KITS: { readonly [L in 5 | 7 | 10]: { readonly [place: string]: rea
     Tank: [['silver_shield', 4, 2, 0], ['leather_boots', 3, 0, 3], ['blue_pendant', 0, 5, 0], ['gem_heart', 4, 1, 0], ['gem_heart', 1, 3, 0], ['bluebell', 1, 1, 3], ['honey_drop', 4, 0, 2], ['bluebell', 3, 2, 2], ['fairy_ring', 0, 2, 0], ['gem_heart', 2, 2, 3]],
     Healer: [['bloom_staff', 3, 3, 0], ['leather_boots', 4, 5, 0], ['yellow_pendant', 4, 1, 2], ['life_patch', 2, 3, 0], ['quick_feather', 5, 6, 3], ['honey_drop', 5, 3, 0], ['storm_kite', 1, 5, 0], ['ladybird', 4, 4, 2], ['wind_patch', 5, 4, 1]],
     Sword: [['moonsliver', 1, 3, 1], ['leather_boots', 4, 2, 2], ['yellow_pendant', 1, 2, 0], ['woodpecker', 1, 1, 2], ['fireball_patch', 0, 1, 0], ['fire_patch', 3, 2, 1], ['grumpy_stone', 2, 1, 3], ['bluebell', 4, 4, 0], ['life_patch', 4, 1, 1], ['quilted_heart', 0, 3, 3], ['dragonfly', 5, 3, 3]],
-    Archer: [['ramhorn_bow', 3, 3, 0], ['leather_boots', 4, 5, 0], ['blue_pendant', 4, 1, 2], ['hand_mirror', 1, 5, 0], ['fire_patch', 2, 4, 0], ['storm_kite', 5, 3, 1], ['fireball_patch', 3, 1, 2], ['dragonfly', 4, 3, 3], ['echo_shell', 2, 1, 3], ['cuckoo_clock', 1, 3, 0]],
+    Archer: [['ramhorn_bow', 3, 3, 0], ['leather_boots', 4, 5, 0], ['blue_pendant', 4, 1, 2], ['hand_mirror', 1, 5, 0], ['lightning_patch', 2, 4, 0], ['storm_kite', 5, 3, 1], ['fireball_patch', 3, 1, 2], ['dragonfly', 4, 3, 3], ['echo_shell', 2, 1, 3], ['cuckoo_clock', 1, 3, 0]],
   },
 };
 /** Lays the whole patchwork of this place. They need the pieces in their bag, as after prepareFeel. */
