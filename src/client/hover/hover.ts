@@ -235,18 +235,19 @@ export class Hover {
       if ('figure' in shape) { subject.rotation.y = facing; home?.add(subject); subject.updateMatrixWorld(true); }
       const data = new Uint8Array(size * size * 4), name = faceOf(t, t.tell()); this.faces.set(name, '');
       // Not at once, or the game would stand still until the chip is done with all it has to draw.
-      renderer.readRenderTargetPixelsAsync(buffer, 0, 0, size, size, data).then(() => this.faces.set(name, this.paper(data, size, t.side, 'soft' in shape)), () => this.faces.delete(name)).finally(() => buffer.dispose());
+      renderer.readRenderTargetPixelsAsync(buffer, 0, 0, size, size, data).then(() => this.paper(data, size, t.side, 'soft' in shape)).then(url => { this.faces.set(name, url); }, () => { this.faces.delete(name); }).finally(() => buffer.dispose());
       renderer.setRenderTarget(null); renderer.setClearColor(color, alpha); renderer.shadowMap.autoUpdate = shadows; renderer.autoClear = clear;
     }
   }
-  /** A portrait as a picture for the page. */
+  /** A portrait as a picture for the page. The browser packs it beside the game, which would stand still for up to 50 milliseconds otherwise. */
   private paper(data: Uint8Array, size: number, side: Target['side'], soft: boolean) {
     const c = document.createElement('canvas'), pen = c.getContext('2d')!, image = pen.createImageData(size, size); c.width = c.height = size;
     for (let y = 0; y < size; y++) image.data.set(data.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4);
     // Light has no body of its own, so how bright it is says how much of it there is.
     if (soft) for (let i = 0; i < image.data.length; i += 4) image.data[i + 3] = Math.max(image.data[i]!, image.data[i + 1]!, image.data[i + 2]!);
     pen.putImageData(image, 0, 0);
-    return (side === 'folk' ? closer(c, image) : c).toDataURL();
+    const face = side === 'folk' ? closer(c, image) : c;
+    return new Promise<string>((done, failed) => face.toBlob(blob => { if (blob) done(URL.createObjectURL(blob)); else failed(new Error('No portrait')); }));
   }
 }
 /** Portraits look a little more from the front than the game does. */
