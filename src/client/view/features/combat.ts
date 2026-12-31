@@ -87,7 +87,7 @@ export const FACING = new THREE.Quaternion().setFromEuler(new THREE.Euler(-THREE
 const mark = (color: number, order: number) => new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true, name: `mark ${order}` });
 
 /** The strip where a pounce will land. */
-class Lane {
+export class Lane {
   readonly mesh: StripMesh;
   constructor(private readonly kind: SeenImp['kind']) { this.mesh = stripMesh(kindOf({ kind }).leap); }
   show(imp: SeenImp) {
