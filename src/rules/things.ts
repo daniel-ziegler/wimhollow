@@ -135,7 +135,7 @@ export const THINGS = {
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
-  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
+  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0, worn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
   /** wild: a hoard of shiny things between stones, where animals live. */
   camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0, wild: false }, use: s => (s.open ? null : 'Open') },
