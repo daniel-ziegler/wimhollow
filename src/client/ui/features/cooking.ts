@@ -25,6 +25,7 @@ import { moments } from '../moments';
 import { picture } from '../pictures';
 import type { StartScreen } from './screen';
 import './cooking.css';
+import './cook-stone.css';
 
 const CROSS = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"><path d="m9 9 30 30M39 9 9 39"/></svg>';
 const STEPS = import.meta.glob('../station/*.webp', { eager: true, import: 'default' });

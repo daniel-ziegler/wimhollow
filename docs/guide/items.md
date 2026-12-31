@@ -130,6 +130,7 @@ More about the station: The board to chop on belongs to it from step 2. The pot,
 - **A workbench uses what lies in chests nearby** (`NEARBY` and `chestsBy` in `rules/features/storage.ts`, `pay` in `crafting.ts`): what people carry goes first, and only chests that they could reach count. With the small inventory it opens the Crafting page instead of a window of its own.
 - **A full inventory:** what has no room lies spread around its owner and comes back by itself within `OWN` tiles once there is room, and anyone else can take it with E. The server says only `{ full: true }`, and `ui/full-sign.ts` shows it.
 - **Orange dots** are only on things that this browser never had in an inventory (`everHad` in `bag.ts`), until the inventory closes.
+- **The window of the cooking station is stone in an iron band** (`features/cook-stone.css`), because Tobias found leather and linen wrong at a fire. The recipe book stays as it is. All scroll bars are in `ui/scrolls.css`; the browser of `npm run look` hides them.
 - Wim warns each person once (`warn` there), when they first put something in. It is one vague line, and nothing on or over the chest speaks of raiders or how close a raid is, because Daniel wants people to find that out. `/?test=chest` has all of it to try.
 
 **Raids are paused** for now, as Becca asked. `RAIDS` in `rules/features/waves.ts` brings them back, with Wim's warning. Pages made for trying one still have it.
