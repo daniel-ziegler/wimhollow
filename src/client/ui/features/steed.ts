@@ -1,4 +1,5 @@
 // Calling the Spirit Mount, letting it go, and steering it. Whoever bought it from the old spirit has its whistle: a round button, and V. On its own page for trying (SHOW=steed) it is a button over the bar, and E.
+import { isFor, KEY } from '../../keys';
 import { restWhenAlone } from '../../steed/rest';
 import type { SteedNews } from '../../../rules/features/steed';
 import { fightOf } from '../../fight';
@@ -25,7 +26,7 @@ export const steedScreen: StartScreen = app => {
   // It points at nothing, so it has no tip like the signs over things.
   const plain = document.createElement('style'); plain.textContent = '#steed-off::before, #steed-off::after { display: none; }'; off.id = 'steed-off'; off.append(plain);
   document.getElementById('hud')!.append(off);
-  round.type = 'button'; round.id = 'steed'; round.hidden = true; round.innerHTML = `${picture('spirit_whistle', false, true)}<kbd>V</kbd>`; round.setAttribute('aria-label', 'Blow the Spirit Whistle'); round.addEventListener('animationend', e => { if (e.target === round) round.classList.remove('landed'); }); round.addEventListener('click', () => { round.blur(); act(); });
+  round.type = 'button'; round.id = 'steed'; round.hidden = true; round.innerHTML = `${picture('spirit_whistle', false, true)}<kbd>${KEY.mount}</kbd>`; round.setAttribute('aria-label', 'Blow the Spirit Whistle'); round.addEventListener('animationend', e => { if (e.target === round) round.classList.remove('landed'); }); round.addEventListener('click', () => { round.blur(); act(); });
   document.getElementById('hud')!.append(round);
   // The page for trying has no old spirit and no rules for the deer.
   if (!TRIES) steed.tells = at => app.ask('steed', at);
@@ -51,7 +52,7 @@ export const steedScreen: StartScreen = app => {
     offer() { return !TRIES || !steed.placed ? null : { word: word.textContent ?? '', name: 'the Spirit Mount', far: 0, at: { x: game.position.x, y: 2, z: game.position.z }, sign: off, use: act }; },
     steer(move) { if (!rides()) return move; steed.steer(move); return null; },
     press: () => rides(),
-    second: rides, key(code) { if (code === 'KeyV' && ownsSteed(game) && !TRIES) { act(); return true; } return rides() && (code === 'Space' || code.startsWith('Shift')); },
+    second: rides, key(code) { if (isFor(code, 'mount') && ownsSteed(game) && !TRIES) { act(); return true; } return rides() && (code === 'Space' || code.startsWith('Shift')); },
     frame(_now, elapsed) {
       const says = rides() ? 'Get off' : 'Summon'; if (word.textContent !== says) { word.textContent = says; off.ariaLabel = rides() ? 'Get off the Spirit Mount' : 'Summon the Spirit Mount'; }
       if (fight.isDown && rides()) steed.end();

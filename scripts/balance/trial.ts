@@ -12,7 +12,7 @@ import { grudgesOf } from '../../src/rules/features/grudges';
 import { HUNTS, PEAKS, strongholdAt } from '../../src/rules/features/hunts';
 import { enter, stageOf } from '../../src/rules/features/isles';
 import type { ImpKind } from '../../src/rules/features/kinds';
-import { useDread } from '../../src/rules/features/kinds/dread';
+import { DREAD, dreadAnew, isWildMild, mildOf, useDread } from '../../src/rules/features/kinds/dread';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 import { lay, liftPockets } from '../../src/rules/features/patchwork';
@@ -29,7 +29,7 @@ import { PLANS } from './isle-plans';
 
 SPIRIT.on = true;
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [], empty: true }, ISLES = { ...islesLand(), empty: true };
-/** PLACE=world: the camps where they stand in the game, with its own rules (features/camp-grounds/), and not the lab's. The scarier Elites of kinds/dread.ts are then only on with DREAD=1, because the game has only some of them. */
+/** PLACE=world: the camps where they stand in the game, with its own rules (features/camp-grounds/), and not the lab's. DREAD=0 plays them without the scarier Elites of kinds/dread.ts. */
 const IN_WORLD = process.env.PLACE === 'world', PLACES = IN_WORLD ? LANDS[WORLDS.divided]() : ISLES, siteOf = (id: IsleId) => CAMP_SITES.find(s => s.id === id)!;
 const onIsle = (id: IsleId, at: At) => (IN_WORLD ? onSite(siteOf(id), at) : onLab(id, at)), sideOf = (id: IsleId, p: { x: number; z: number }) => (IN_WORLD ? localTo(siteOf(id), p.x, p.z)[0] : sideLab(id, p)), upOf = (id: IsleId, p: { x: number; z: number }) => (IN_WORLD ? localTo(siteOf(id), p.x, p.z)[1] : upLab(id, p));
 // What grows and lies about takes more than a second to lay out in each new world, and nobody here picks anything up.
@@ -58,7 +58,8 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   let blow = 0;
   let now = 1e12, party: Party | null = null;
   const isle = CAMP_IDS.includes(camp) ? camp as IsleId : null, land = isle ? PLACES : OPEN, luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, world = new World(land as never), { spawn } = OPEN, ids: number[] = [], healed = members.map(() => 0);
-  useDread(!IN_WORLD || process.env.DREAD === "1");
+  if (IN_WORLD || !isle) { DREAD.on = process.env.DREAD !== '0'; DREAD.below = !!process.env.SCARY || (!isle && !given); } else useDread(true);
+  dreadAnew();
   const tell = (m: ServerMessage) => {
     party?.hear(m);
     if (m.t === 'news' && m.feature === 'combat' && 'bit' in (m.news as object)) blow = (m.news as { did: number }).did;
@@ -80,7 +81,7 @@ export function trial({ camp, members, skill, seed, strength = 1, danger = 0.35,
   else {
     const who: readonly Foe[] = given ?? strongholdAt(BIGS[camp]!, danger)!.map(([kind, tier]) => ({ kind, rank: rankOf(tier), lasts: lastsAt(kind, danger, rankOf(tier), true) }));
     for (let i = 0; i < 60; i++) { now += STEP_MS; world.step(STEP_MS); adventure.step(); }
-    who.forEach(({ kind, rank, lasts }, i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lasts); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
+    who.forEach(({ kind, rank, lasts }, i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, lasts); if (foe) { if (given) { if (isWildMild(kind, rank) && !process.env.SCARY) foe.mild = mildOf(kind, rank).harm; } foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   }
   for (const p of players) { standUp(adventure, p); refill(adventure, p, 1000); }
   const seen = new Set<number>(), stronger = () => { if (strength !== 1) for (const imp of impsIn(adventure).values()) if (!seen.has(imp.id)) { seen.add(imp.id); imp.lasts = (imp.lasts ?? 1) * strength; imp.hp *= strength; } };

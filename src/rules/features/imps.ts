@@ -2,6 +2,7 @@
 // can call spawnFoe(). Each kind has its numbers, and behavior of its own, in kinds/. Imps were first, so "imp" here means any kind.
 // They live only in memory, because they move all the time. After a restart there are new ones.
 import type { Pull } from './gather';
+import { isMildAt, mildOf } from './kinds/dread';
 import { STUNNED } from './stopped';
 import type { Adventure } from '../adventure';
 import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
@@ -125,6 +126,8 @@ export interface Imp {
   vigor?: { power: number; pace: number; haste: number; tough: number; until: number };
   /** So many times the usual health of its kind and step, see kinds/lasting.ts. */
   lasts?: number;
+  /** It isn't a scary one, though others of its kind and step are, and its blows take only this part. See kinds/dread.ts. */
+  mild?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** How much of its whole health healers gave it back in this fight, see kinds/mender.ts. */
@@ -183,7 +186,7 @@ export const gardensIn = (things: Iterable<Thing>): GardenSpot[] =>
   [...things].flatMap(t => { const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board); return garden ? [{ x: t.x, z: t.z, reach: reachOf(garden) }] : t.kind === 'cairns' ? [{ x: t.x, z: t.z, reach: CAIRNS_REACH }] : []; });
 
 /** So many times as much harm as usual, while a supporter makes it stronger. */
-export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1);
+export const vigorOf = (imp: Pick<Imp, 'vigor' | 'mild'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.power : 1) * (imp.mild ?? 1);
 /** Which part of a blow hurts it, while a supporter makes it stronger. */
 const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
@@ -240,14 +243,16 @@ export class Imps {
   atGarden(at: { x: number; z: number }) { return gardenAt(this.gardens, at) !== null; }
 
   /** Every enemy comes into the world here, except for the giants (bosses/, toad.ts), which a lamp can't shine on. breaks: it is a part of one that is there already, which may break apart in the light too. */
-  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1, breaks = false): Imp | null {
+  spawn(x: number, z: number, orders: ImpOrders | null, kind: ImpKind = 'imp', rank = 0, lasts = 1, breaks = false, /** It is a part of a scary one, which it stays also outside the camps, see kinds/dread.ts. */ scary = false): Imp | null {
     const { land, now } = this.adventure;
     const own = kindOf({ kind, rank }), { room, form = 0 } = own;
     // Becca wants no enemies in the ruined market, so nothing appears in there, comes in or goes after anyone inside.
     if (!land.isFree(x, z) || land.inMarket(x, z) || (!breaks && inLamplight(land, { x, z })) || (!orders && isByCook(land, { x, z })) || (!orders && isHome(this.homes, { x, z })) || (room && roomAt(land, x, z) < room)) return null;
+    const mild = !scary && isMildAt(land.map, kind, rank, { x, z }) ? mildOf(kind, rank) : null;
+    if (mild && !breaks) lasts *= mild.health;
     const imp: Imp = {
       id: this.next++, kind, rank, x, z, facing: this.adventure.random() * TAU, vx: 0, vz: 0, hp: fullHealth(own, { form, lasts }, this.adventure.gear), state: 'sprout', since: now, dir: 0, target: null, row: 0, mad: false, bitten: false, barrier: null, side: 0,
-      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
+      home: { x, z }, returning: false, provoked: -Infinity, stun: { ms: 0, again: 0, over: 0 }, via: null, stroll: { x, z, until: 0 }, orders, form, ...(lasts !== 1 && { lasts }), ...(mild && { mild: mild.harm }), troupe: { band: null }, memory: {}, hitBy: new Set(), trail: [],
     };
     this.all.set(imp.id, imp);
     return imp;
@@ -258,7 +263,7 @@ export class Imps {
   /** Those of them that have to be beaten too. */
   kin(imp: Imp): Imp[] { return this.parts(imp).filter(o => !kindOf(o).extra?.(o)); }
   private split(imp: Imp, form: number): Imp | null {
-    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true);
+    const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true, !imp.mild);
     if (!made) return null;
     const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);

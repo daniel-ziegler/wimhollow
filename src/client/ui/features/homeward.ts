@@ -1,4 +1,5 @@
 // The small button beside the bar for whoever has the Homeward Button. A click or H takes them home after a few seconds of standing still, and once more stops it. Whoever has no home yet chooses it on the map first, with the card that this puts on it. The rules are in rules/features/homeward.ts.
+import { isFor, KEY } from '../../keys';
 import { HOMEWARD, MOVES, type HomewardNews, type Stopped, type Unfit } from '../../../rules/features/homeward';
 import { itemInfo, listItems } from '../../../rules/items';
 import { HOME, type Why } from '../../home';
@@ -21,7 +22,7 @@ export const homeward: StartScreen = app => {
   /** Since when you are on your way, and since when the screen is closed. */
   let since: number | null = null, shut: number | null = null, fighting = false;
   button.id = 'homeward'; button.type = 'button'; button.hidden = true; button.setAttribute('aria-label', 'Go home');
-  button.innerHTML = `${picture('homeward_button', false, true)}<kbd>H</kbd>`;
+  button.innerHTML = `${picture('homeward_button', false, true)}<kbd>${KEY.home}</kbd>`;
   bar.id = 'going-home'; bar.hidden = true; bar.setAttribute('role', 'status'); bar.innerHTML = '<span>Going home</span><i></i>';
   blink.id = 'blink'; blink.hidden = true;
   hud.prepend(blink); hud.append(button, bar);
@@ -76,7 +77,7 @@ export const homeward: StartScreen = app => {
       if (home) { end(); setTimeout(opens, STAYS_MS); }
       show();
     },
-    key(code) { if (code !== 'KeyH' || !has()) return false; press(); return true; },
+    key(code) { if (!isFor(code, 'home') || !has()) return false; press(); return true; },
     frame(now) {
       button.classList.toggle('rests', fighting || fight.isDown);
       if (shut !== null && now - shut > OPENS_MS) opens();

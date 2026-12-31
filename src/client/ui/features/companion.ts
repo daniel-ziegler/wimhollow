@@ -1,4 +1,5 @@
 // What Wim says, in a bubble over it: by itself when you come close (client/companion.ts), and when you talk to it with a click or tap on it, or with E while nothing else is there to use.
+import { itemInfo, listItems } from '../../../rules/items';
 import type { NewAnimal, WimSays } from '../../../rules/features/wim';
 import { nearEnough } from '../../../rules/features/puzzle-board';
 import { USE_REACH } from '../../../rules/config';
@@ -60,6 +61,9 @@ export const wim: StartScreen = (app: App) => {
   document.getElementById('hud')!.append(bubble);
   const isBusy = () => fight.isDown || fight.nearest(game.position.x, game.position.z, ANGRY, true) !== null;
   const having = () => JSON.stringify([game.bag, [...game.recipes]]);
+  /** The name of what its answer says how to make, and how many of that you had then. Once there is one more, the answer has done its work: people chopped with their new axe while it still counted what one takes. */
+  let making: { name: string; had: number } | null = null;
+  const countOf = (name: string) => listItems(game.bag).reduce((sum, [item, count]) => sum + (itemInfo(item).name === name ? count : 0), 0);
   const ask = () => { again = asked && mine.isAnswer; had = having(); asked = true; app.ask('wim', { talk: true }); };
   const talk = () => {
     if (mine.isNew) return;
@@ -86,8 +90,11 @@ export const wim: StartScreen = (app: App) => {
   return {
     welcome() { mine.forget(); },
     /** What you just did may have been what it told you. */
-    changed() { if (mine.isAnswer && asked && having() !== had) ask(); },
-    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean; tree: boolean; north: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; sighed = told.tree; mistOf(game).north = told.north; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) mine.hears(told, again); },
+    changed() {
+      if (!mine.isAnswer || !asked || having() === had) return;
+      if (making && countOf(making.name) > making.had) { asked = false; making = null; mine.hush(); } else ask();
+    },
+    news(news) { const told = news as WimSays | { parted: boolean; animals: NewAnimal[]; warned: string[]; rained: boolean; tree: boolean; north: boolean }; if ('parted' in told) { parted = told.parted; rained = told.rained; sighed = told.tree; mistOf(game).north = told.north; animals = told.animals; mine.warned = new Set(told.warned); } else if (asked) { const name = told.lines?.find(([id]) => id.startsWith('make.'))?.[1]?.thing; making = typeof name === 'string' ? { name, had: countOf(name) } : null; mine.hears(told, again); } },
     key(code) { if (!mine.words || code !== 'Escape') return false; mine.hush(); return true; },
     frame(now, elapsedMs) {
       const { x, z } = game.position;

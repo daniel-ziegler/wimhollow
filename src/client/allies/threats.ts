@@ -13,7 +13,7 @@ import { BOSS_IDS, TOAD_ID } from '../../rules/features/grudges';
 import { HONEY, type HoneyNews } from '../../rules/features/honey';
 import { BLAST } from '../../rules/features/horn-blast';
 import type { Imp, ImpState } from '../../rules/features/imps';
-import type { IsleNews } from '../../rules/features/isles/stage';
+import type { IsleNews } from '../../rules/features/camp-grounds/stage';
 import { isWinding, kindOf, paceOf } from '../../rules/features/kinds';
 import { hornNow } from '../../rules/features/kinds/blarebell';
 import { closerOf, flightOf, wayIn } from '../../rules/features/kinds/closers';
@@ -79,7 +79,7 @@ export function strikeOf(imp: Imp, now: number): Strike | null {
     case 'whirl': return lane((state === 'rush' ? 2 : 3.2) * touchOf(form) / touchOf(0), 0.85 * size * touchOf(form) / touchOf(0), state === 'wind' ? after(kind.wind) + 250 : now + 150);
     case 'thistlurk': return lane(whirlsOf(imp, reach) + 0.4, LURK.wide * size, state === 'peek' ? after(opensFor()) : now, LURK.damage);
     case 'totter': {
-      const s = slamOf(form, true, size * reach, { slams: memory.slams ?? 0, rank: imp.rank }), falls = s.fall + SLAM.mercy, lands = state === 'wind' ? Math.max(now + falls, after(s.wind) + falls) : state === 'bounce' ? Math.max(now + falls, after(s.bounce) + falls) : imp.since + falls;
+      const s = slamOf(form, true, size * reach, { slams: memory.slams ?? 0, rank: imp.rank, mild: imp.mild }), falls = s.fall + SLAM.mercy, lands = state === 'wind' ? Math.max(now + falls, after(s.wind) + falls) : state === 'bounce' ? Math.max(now + falls, after(s.bounce) + falls) : imp.since + falls;
       return s.sweeps ? spot(at, s.long, lands, s.damage) : lane(s.long, s.wide, lands, s.damage);
     }
     case 'fleecer': {

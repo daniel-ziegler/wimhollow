@@ -27,14 +27,16 @@ type Closed = Parameters<typeof open>[1];
 export const isOut = (land: Land, at: Spot) => !land.map.places || (stageAt(land.map, at) === OUTSIDE && toGrove(land.map, at) > 2);
 
 const underOaks = (land: Land) => land.map.scenery.filter(s => s.kind === 'oak').flatMap(branchesUnder);
-/** On dry ground beside water, from one distance to another. */
-function shore(land: Land, from: number, to: number, salt: number): Spot[] {
+/** On dry ground beside water, from one distance to another, or only where `wanted` says, which is asked first because the rest takes longer. */
+function shore(land: Land, from: number, to: number, salt: number, wanted: (spot: Spot) => boolean = () => true): Spot[] {
   const { wild, size } = land.map, spots: Spot[] = [];
   if (!wild) return spots;
   const wet = besideWater(land);
   for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
     if (!wet(x, z)) continue;
-    const spot = { x: x + 0.2 + chance(x, z, salt) * 0.6, z: z + 0.2 + chance(x, z, salt + 1) * 0.6 }, off = wild.shore(spot.x, spot.z);
+    const spot = { x: x + 0.2 + chance(x, z, salt) * 0.6, z: z + 0.2 + chance(x, z, salt + 1) * 0.6 };
+    if (!wanted(spot)) continue;
+    const off = wild.shore(spot.x, spot.z);
     if (off > from && off < to && wild.path(spot.x, spot.z) > 1.2 && inHollow(land, spot) === 0) spots.push(spot);
   }
   return spots;
@@ -82,17 +84,19 @@ function reedsAtPonds(land: Land, closed: Closed, hides: Hides, there: readonly 
   for (const { pond, beside } of ponds) {
     const [first] = pond, by = { x: first! % size, z: Math.floor(first! / size) }, most = reedsAround(pond.length, chance(by.x, by.z, 317));
     const reeds = [...all].filter(s => beside.has(tile(s)));
+    if (reeds.length >= most) { for (const at of beside) done.add(at); continue; }
     // Nine tries on each tile, because the shore of a small pond has few good places.
     const spots = [...beside].flatMap(at => Array.from({ length: 9 }, (_, i) => { const x = at % size, z = Math.floor(at / size); return { x: x + (i % 3 + chance(x, z, 281 + i)) / 3, z: z + (Math.floor(i / 3) + chance(x, z, 291 + i)) / 3 }; }))
-      .filter(s => wild.shore(s.x, s.z) > 0.35 && wild.path(s.x, s.z) > 1.2 && far(s, arrival) > 5 && !done.has(tile(s)));
+      .filter(s => !done.has(tile(s)) && far(s, arrival) > 5), water = new Map<Spot, number>();
+    /** How far a spot is from the water, or Infinity where no reed can stand. Asked only for those whose turn comes, because it takes long. */
+    const toWater = (s: Spot) => { let off = water.get(s); if (off === undefined) { off = wild.shore(s.x, s.z); water.set(s, off = off > 0.35 && wild.path(s.x, s.z) > 1.2 ? off : Infinity); } return off; };
     // Only what stands close by can hide a spot here, and each spot is looked at once, because looking takes long.
     const wide = Math.max(...pond.map(at => Math.hypot(at % size - by.x, Math.floor(at / size) - by.z))) + 16;
     const trees = land.map.scenery.filter(s => far(s, by) < wide), sight = new Map<Spot, boolean>();
     const inSight = (s: Spot) => { let is = sight.get(s); if (is === undefined) sight.set(s, is = !covered(s) && !trees.some(t => far(t, s) < 12 && hides(t, s.x, s.z))); return is; };
     for (const { reach, hidden } of ways) {
       if (reeds.length >= most) break;
-      const near = spots.filter(s => wild.shore(s.x, s.z) < reach);
-      for (let apart = 12; apart > 1.4 && reeds.length < most; apart *= 0.8) reeds.push(...spread(near, most - reeds.length, apart, 289, s => reeds.every(r => far(r, s) >= apart) && (hidden || inSight(s)) && free(s)));
+      for (let apart = 12; apart > 1.4 && reeds.length < most; apart *= 0.8) reeds.push(...spread(spots, most - reeds.length, apart, 289, s => reeds.every(r => far(r, s) >= apart) && toWater(s) < reach && (hidden || inSight(s)) && free(s)));
     }
     for (const reed of reeds) all.add(reed);
     for (const at of beside) done.add(at);
@@ -158,7 +162,7 @@ export const WIDE_LYING: { readonly [I in Lying]?: (land: Land, closed: Closed, 
   reed: (land, closed, hides) => reedsAtPonds(land, closed, hides, outside(land, closed, hides, 'reed', shore(land, 0.35, 1.1, 241), 243)).filter(offTheLanding(land)),
   // Within FLAX_NEAR of where people step out of the canoe, so that the way from there and back is short. On land whose brook is further off, all along it.
   brook_flax: (land, closed, hides) => {
-    const all = shore(land, 0.5, 2, 245).filter(s => placeOf(land, s) === 'brook'), out = land.map.wild?.river?.ride?.out, near = out ? all.filter(s => far(s, { x: out[0], z: out[1] }) < FLAX_NEAR) : [], behind = behindGrand(land), off = offTheLanding(land);
+    const all = shore(land, 0.5, 2, 245, s => placeOf(land, s) === 'brook'), out = land.map.wild?.river?.ride?.out, near = out ? all.filter(s => far(s, { x: out[0], z: out[1] }) < FLAX_NEAR) : [], behind = behindGrand(land), off = offTheLanding(land);
     return outside(land, closed, hides, 'brook_flax', near.length > 60 ? near : all, 247, 20, s => !behind(s) && off(s));
   },
   // Glowcaps grow in groups, see sprouts.ts.

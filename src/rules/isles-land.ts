@@ -183,7 +183,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     greats: [[33.6, -24, 5, 2.8], [-34, -16, 3, 2.8], [-36, 13, 9, 3], [36.4, 13.4, 1, 3], [-12, 33.6, 6, 2.8], [12.4, 34.4, 4, 2.8]],
     stands: [[-26, -50.4, 'bush'], [-14.6, -40, 'rock', 1.2], [-33.6, -9, 'bush'], [33, -8, 'bush'], [-10, -13, 'bush'], [10, -13.2, 'rock', 1.1], [-14, 15.4, 'bush'], [14, 15.6, 'bush'], [-8.6, 22.6, 'bush'], [8.8, 22.8, 'bush'], [-12.6, 6.6, 'rock', 1.1], [12.4, 6.4, 'bush'], [-34, 7.6, 'bush'], [34, 5.4, 'rock', 1.2], [-15.6, -12.6, 'rock', 1], [17.4, -5.6, 'bush'], [-31.8, -5, 'rock', 1.1], [31.6, -4.6, 'bush']],
   },
-  // ---- each about one thing, see features/isles/ideas.ts ----
+  // ---- each about one thing, see features/camp-grounds/ideas.ts ----
   shields: {
     // A gap between rocks, and a narrow way around it on each side.
     begins: [0, -26], rocky: true, ground: [[0, -27, 0, -18, 5.4], [0, -9, 0, -3, 12.4], [0, 6, 0, 10, 10.6]],

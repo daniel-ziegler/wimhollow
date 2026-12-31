@@ -22,7 +22,8 @@ export class BladeGlow {
         float licks = .5 + .28*sin(vP.x*9. + sin(vP.y*5. - uTime*7.)*1.4) + .22*sin(vP.y*13. - uTime*11. + vP.x*4.), wide = uWide*(.45 + .55*licks)*(.35 + .65*uK)*smoothstep(-.1, .45, n.y)*(1.15 - .3*n.y);
         float f = n.x/max(1e-3, wide), body = 1. - smoothstep(.72, 1., f), heart = 1. - smoothstep(.12, .42, f);
         vec3 c = mix(mix(uDeep, uMain, 1. - smoothstep(.35, .95, f)), uHeart, heart*(.35 + .5*uK));
-        float a = (body*.62 + heart*.25)*min(1., uK*1.6), halo = exp(-n.x*n.x/(uWide*uWide)*2.2)*.3*uK*smoothstep(-.1, .4, n.y);
+        // Right on the blade it is thinner, so that the metal shows through.
+        float a = (body*.62 + heart*.25)*min(1., uK*1.6)*mix(.4, 1., smoothstep(.08, .36, f)), halo = exp(-n.x*n.x/(uWide*uWide)*2.2)*.3*uK*smoothstep(-.1, .4, n.y);
         o = vec4(c*a + uMain*halo*(1. - a), a + halo*.35*(1. - a));
       }`,
   }));

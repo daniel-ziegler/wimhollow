@@ -93,3 +93,8 @@ export function keepWalls(land: Land, body: object | null, caves: readonly { rea
   if (body) land.cavesOf.set(body, walls); else land.caves = walls;
 }
 const keys = new WeakMap<Land, WeakMap<object, string>>();
+
+/** The later caves of the first trail have names of their own, because people took the second for the one they had been in. */
+const CALLED: { readonly [puzzle: string]: string } = { pen: 'Look inside the second cave', glen: 'Look inside the third cave' };
+/** What a goal and Wim call going into the cave of this puzzle. */
+export const lookInside = (puzzle: string): string => CALLED[puzzle] ?? 'Look inside the old cave';

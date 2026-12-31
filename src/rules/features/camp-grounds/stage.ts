@@ -15,7 +15,9 @@ import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeIm
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
+import { ease } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
+import { gainXp } from '../levels';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
 type Spot = { readonly x: number; readonly z: number };
@@ -38,11 +40,13 @@ export interface Camp {
   /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
   readonly size: 'small' | 'medium' | 'large';
   readonly gives: Items;
+  /** XP for everyone there at the end, if it is another amount than its level gives (`CLEARED`). */
+  readonly xp?: number;
   /** With a find that each person doesn't have yet, if there is one. */
   readonly rare?: true;
   /** What else there is to get, in words. */
   readonly bonus?: string;
-  build(stage: Stage): void;
+  build(stage: OnStage): void;
 }
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
@@ -57,6 +61,8 @@ const TAKES = { strong: 0.12, small: 0.5 } as const;
 /** For each friend who is there at the end, everyone gets this much more of what a camp gives, for up to so many friends. From so many people on there is a rare find too, in every camp. */
 const NUMBERS: Readonly<Record<number, string>> = { 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six' };
 const FRIENDS = { more: 0.25, most: 3, rare: 3 } as const;
+/** The XP that everyone there gets for a beaten camp, by its level, on top of what its enemies give. The ways there take long, so without it hunting around home was three times as fast. */
+export const CLEARED = { 5: 150, 7: 350, 10: 550 } as const;
 /** A friend this near counts, in tiles from the middle of a camp, so that nobody waits outside to make it easier. */
 const ALONE = 60;
 /** From this near to one that fights, the others of its squad come along. */
@@ -89,6 +95,8 @@ export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
 
+/** What a camp's file may use of its stage. The lab has a stage of its own for the same camps (isles/stage.ts), each on a small island. */
+export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne'>;
 export class Stage {
   private readonly targets = new Map<number, Foe>();
   private readonly squads: Squad[] = [];
@@ -202,11 +210,13 @@ export class Stage {
       if (!imp) continue;
       const front = this.at(right, up - 1); imp.facing = Math.atan2(front.x - want.x, front.z - want.z);
       if (squad.sleeps) { imp.rests = true; imp.stroll = { x, z, until: Infinity }; }
-      imp.climbs = true; squad.foes.push(imp);
+      imp.climbs = true; squad.foes.push(imp); this.suit(imp);
       return imp;
     }
     return null;
   }
+  /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
+  private suit(imp: Imp) { if (this.camp.group <= 2 && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -310,6 +320,7 @@ export class Stage {
     if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare ?? people >= FRIENDS.rare);
+    for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
   }
 
   private tell() {
@@ -328,6 +339,7 @@ export class Stage {
   step() {
     const { adventure } = this;
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
+    if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) return;
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.beaten.squads.has(n)) { this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }

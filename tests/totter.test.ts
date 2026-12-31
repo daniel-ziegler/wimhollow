@@ -4,6 +4,7 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { harm, healthOf, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
+import { mildOf } from '../src/rules/features/kinds/dread';
 import { fullHealth } from '../src/rules/features/kinds/strength';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
@@ -47,7 +48,7 @@ describe('a Totterstack', () => {
   it('has the same health in all however many stand on each other, and loses none when one falls off', () => {
     for (const [rank, many] of [[0, 3], [3, 4], [5, 5]] as const) {
       const m = place(), foe = m.call(rank), whole = foe.hp, health = () => m.seen.reduce((sum, i) => sum + i[6]!, 0);
-      expect(whole).toBeCloseTo(fullHealth({ ...kindOf({ kind: 'totter', rank }), full: undefined }, { form: 0 }, false), 0);
+      expect(whole).toBeCloseTo(fullHealth({ ...kindOf({ kind: 'totter', rank }), full: undefined }, { form: 0, lasts: mildOf('totter', rank).health }, false), 0);
       m.join(MID, MID + 3); m.run(1.6);
       // A knock from nobody, big enough for one to fall.
       let loose = 1, lost = 0;

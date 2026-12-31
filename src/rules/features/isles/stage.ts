@@ -1,7 +1,7 @@
 // What a camp is made of (/?test=camps): stakes, gates that fall, enemies that wake together, things that can be hit, and ground that is about to hurt.
-// Each camp has a file of its own beside this one and only says what stands where and what happens. index.ts runs them.
+// What stands where and what happens is in the camps' own files, which the game has too: camp-grounds/. index.ts runs them here.
 import type { Adventure } from '../../adventure';
-import { deckMiddle, GROUNDS, isleAt, onIsle, type At, type IsleId } from '../../isles-land';
+import { deckMiddle, GROUNDS, isleAt, onIsle, upOf, type At, type IsleId } from '../../isles-land';
 import type { ItemId, Items } from '../../items';
 import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
@@ -15,33 +15,9 @@ import { fullHealth, kindOf, type ImpKind } from '../kinds';
 import { DREAD } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
+import { FRONT, Squad, type Camp, type Gate, type IsleNews, type Who } from '../camp-grounds/stage';
 
 type Spot = { readonly x: number; readonly z: number };
-/** Who is there and where: its kind, its step on the ladder, and the spot. */
-export type Who = readonly [kind: ImpKind, tier: TierId, right: number, up: number, /** So much of the health that its step would give it, for camps of few people. */ lasts?: number];
-/** For how many people a camp is, and what everyone there gets for it. It is there once a night, so it is worth more than a camp that is soon full again. */
-export interface Camp {
-  readonly name: string;
-  /** What it is about, in a few words: what a group has to do differently here than elsewhere. */
-  readonly idea: string;
-  /** The same at length, for whoever tries it. */
-  readonly line: string;
-  readonly people: string;
-  /** So many people it is tried with, by the computer (npm run balance:league with AIMED=1). */
-  readonly group: 2 | 3 | 4;
-  /** The level that it is meant for: 5 is after the Wartlock with wooden weapons, 7 with silver ones, 10 at the end. */
-  readonly level: 5 | 7 | 10;
-  /** What it is for a good group of that level. struggle: they get through, but have to work for it. hard: they lose now and then. deadly: they mostly lose. */
-  readonly kind: 'struggle' | 'hard' | 'deadly';
-  /** small: a single group in an enclosure. large: two to four times the usual, with several ways. */
-  readonly size: 'small' | 'medium' | 'large';
-  readonly gives: Items;
-  /** With a find that each person doesn't have yet, if there is one. */
-  readonly rare?: true;
-  /** What else there is to get, in words. */
-  readonly bonus?: string;
-  build(stage: Stage): void;
-}
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. */
 const DANGER = 0.4;
 /** So many ranks higher everyone in a camp is than its file says, so that a group of four with the gear of that part of the game has to work together. Tuned with `npm run balance:allies`:
@@ -57,33 +33,6 @@ const STRONG = TIER_IDS.indexOf('elite');
 const TAKES = { strong: 0.12, small: 0.5 } as const;
 /** From this near to one that fights, the others of its squad come along. */
 const TOGETHER = 10;
-
-export class Squad {
-  readonly foes: Imp[] = [];
-  /** They notice nobody by themselves. */
-  sleeps = false;
-  constructor(readonly near: number) {}
-  get left() { return this.foes.filter(f => f.hp > 0).length; }
-  get fights() { return this.foes.some(f => f.hp > 0 && f.target !== null); }
-}
-export interface Gate { readonly open: boolean; fall(): void }
-/** What browsers hear about a camp. */
-export type IsleNews =
-  | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
-  | { t: 'burst'; x: number; z: number; radius: number }
-  | { t: 'bump'; id: number }
-  | { t: 'sound'; what: 'horn' | 'gate' | 'break' | 'coin' | 'out' }
-  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
-  | { t: 'heals'; id: number }
-  /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
-  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
-  | { t: 'asleep'; ids: readonly number[] }
-  | { t: 'begin' }
-  | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };
-export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
-
-/** The turn of a thing whose front looks at the camera, in quarter turns. */
-export const FRONT = 0.467;
 
 export class Stage {
   private readonly things: Thing[] = [];
@@ -114,6 +63,10 @@ export class Stage {
   news(news: IsleNews) { this.adventure.news('isles', news as never); }
   /** Everyone on this island, also who is knocked out. */
   get here(): Player[] { return [...this.adventure.players.values()].filter(p => isleAt(p.x, p.z) === this.id); }
+  /** How far up the screen from the middle something is. */
+  upOf(at: Spot) { return upOf(this.id, at); }
+  /** Whether only one person is here. Then a small camp may go easier on them. */
+  get alone() { return this.adventure.players.size < 2; }
   /** Those who can fight. */
   get able(): Player[] { return this.here.filter(p => !isDown(this.adventure, p)); }
   nearest(to: Spot, within = Infinity): Player | null { return this.able.filter(p => far(p, to) < within).sort((a, b) => far(a, to) - far(b, to))[0] ?? null; }
