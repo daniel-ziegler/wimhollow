@@ -1,7 +1,8 @@
 // The Knightshift: a ghost who still keeps watch over a city that is gone, tall and calm, with one straight sword. A duel in three stages, with two false deaths in it.
 // 1: one sword and a lantern. 2: his hat comes off, and he has two swords. 3: midnight, with a clock of twelve blades behind him.
 // Between two stages he kneels, and two watchmen guard him while his health comes back: the sooner they fall, the less he gets.
-// Only in the combat lab (/?test=feel): no land has a place for him, and he drops nothing yet.
+// He waits behind the storm doors at the end of the Night Watch (features/late.ts), and in the combat lab (/?test=knightshift).
+import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -26,7 +27,9 @@ export const WATCH = {
   /** How long one stride of a lunge or an answer takes. */
   stride: 0.16,
   /** How much harder each stage hits, and how much harder he hits two, three, and four or more people, who have healing and shields. */
-  harder: [1, 1.15, 1.3], group: [1, 1.4, 1.9, 2.8],
+  harder: [1, 1.15, 1.3], group: [1, 1.2, 1.9, 2.8],
+  /** With fewer than four people it has only this share of its health, because they lack a tank or somebody who heals. */
+  few: [0.6, 0.7, 1, 1],
 
   /** He falls, and it is quiet until `lies`. Then his watchmen come, and his health comes back until they are beaten, or until it is all there after `fills` more. least: this share he has in any case.
    * turns: when he changes, after he began to get up. */
@@ -66,6 +69,8 @@ export class Knightshift extends Boss {
   protected readonly key = null;
   protected lockedFor() { return 'He doesn’t look up.'; }
   protected readonly gift = null;
+  protected override readonly late = 'knightshift';
+  protected override readonly xp = LATE_XP.knightshift;
   /** 1, 2 or 3. */
   stage = 1;
   private men: Man[] = []; private nextMan = 1;
@@ -77,6 +82,7 @@ export class Knightshift extends Boss {
   private rung = 0;
 
   /** Between his attacks he goes after whoever he is angriest at, as every harder boss does. */
+  protected override firmFor(here: readonly Player[]) { return WATCH.few[Math.min(4, Math.max(1, here.length)) - 1]!; }
   protected override get chases() { return CHASE.on; }
   private get holds() { return this.act === 'guard' && this.now >= WATCH.guard.up && this.now < WATCH.guard.down; }
 
