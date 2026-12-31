@@ -51,6 +51,8 @@ export interface Weapon {
   walks?: number;
   /** The same for a staff whose beam is on somebody. */
   beams?: number;
+  /** Whoever lets go of the button walks at full speed as soon as the blow is out, see `isLoose` in client/fight.ts. */
+  loose?: true;
   /** The blow goes around a spot this far in front of them, in tiles, and not around themselves. */
   ahead?: number;
   /** It hits whoever is in a line ahead, this far to each side, and `arc` doesn't count. */
@@ -137,7 +139,7 @@ export const WEAPONS = {
     { time: 1040, contact: 600, damage: 28, stagger: 16, push: 0, pull: 0, reach: 12.4, charges: true },
   ], special: { time: 700, contact: 260, damage: 8, stagger: 5, push: 0, pull: 0, reach: 9, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
-  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, moves: [
+  cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
     { time: 970, contact: 485, damage: 8.5, stagger: 12, push: 0, pull: 0, reach: 8.5, charges: true },
   ], special: { time: 640, contact: 250, damage: 9, stagger: 14, push: 9, pull: 0, reach: 3.2, charges: true } },
