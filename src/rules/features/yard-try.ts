@@ -26,6 +26,7 @@ import { chestsBeside, ghostPace } from './ghost-cook';
 import { putIn } from './storage';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
+import { setPulling } from './pulling';
 import { hastenRequests } from './requests';
 import { levelOf, readyAt } from './levels';
 import { lay } from './patchwork';
@@ -43,7 +44,7 @@ const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. ready: one of READY below. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { /** You have the recipe book, with its first dishes. */ book: true } | { outfits: true } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { ready: ReadyId } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+export type YardAsk = { /** What grows is pulled out of the ground, or taken at once. */ pulls: boolean } | { /** You have the recipe book, with its first dishes. */ book: true } | { outfits: true } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { ready: ReadyId } | { /** You are at this level of it, with nothing picked. */ craft: Craft; level: number } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
@@ -220,6 +221,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
   if ('ready' in ask && Object.hasOwn(READY, ask.ready)) getReady(adventure, player, ask.ready);
   if ('craft' in ask && isCraft(ask.craft)) { const { craft } = ask, from = FROM[craft][ask.level - 1]; if (from !== undefined) { keepPicked(adventure, player, pickedBy(adventure, player).filter(id => KNACKS[id].craft !== craft)); if (craft === 'cooking') setSkill(adventure, player, { learned: from, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, from); } }
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
+  if ('pulls' in ask) setPulling(adventure, ask.pulls === true);
   if ('shrine' in ask) putShrine(adventure, player, Math.min(9, Math.max(1, Math.floor(Number(ask.shrine)) || 1)));
   if ('tool' in ask && isItemId(ask.tool)) hold(adventure, player, ask.tool);
   if ('give' in ask) { const items = amounts(ask.give); if (listItems(items).length) adventure.give(player, items); }

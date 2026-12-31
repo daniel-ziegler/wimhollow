@@ -5,7 +5,7 @@ import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Items } from '../src/rules/items';
 import { unpack } from '../src/rules/patchwork';
 import { wornBy } from '../src/rules/features/gear';
-import { canLevelUp, levelOf, xpUpTo } from '../src/rules/features/levels';
+import { canLevelUp, levelOf, NUMBERS, sameShare, xpUpTo } from '../src/rules/features/levels';
 import { boardOf } from '../src/rules/features/patchwork';
 import { buildOf } from '../src/rules/features/build';
 import { contents } from '../src/rules/features/storage';
@@ -140,6 +140,23 @@ it('lets everyone keep the patches that their group knew before patches came in 
   expect(knows('Cleo')).toContain('blue_pendant'); expect(knows('Cleo').filter(id => id !== 'blue_pendant' && (known as readonly string[]).includes(id))).toEqual([]);
 }, 60_000);
 
+it('keeps the level, the waiting levels and the share of the next one of whoever played with the numbers in between', () => {
+  const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
+  const save = new AdventureSave(db);
+  // Those numbers: 60, 130, 230, 400, 650, 950, 1300, 1700 and 2200 for the nine levels, so level 4 began at 420, level 5 at 820 and level 10 at 7620.
+  for (const note of ['levels:longer', 'levels:steeper']) save.note(note, true);
+  const shrines = ['forest1', 'forest2', 'forest3', 'hollow1', 'hollow2', 'hollow3', 'mountain1', 'mountain2', 'mountain3'];
+  for (const [key, xp, used] of [['ada', 820, 3], ['ben', 620, 3], ['cleo', 7620, 9], ['dora', 7620, 0]] as const) { save.note(`levels:xp:${key}`, xp); save.note(`levels:shrines:${key}`, shrines.slice(0, used)); }
+  for (let times = 0; times < 2; times++) {
+    const room = new Room(LANDS[WORLDS.gear](), new Save(db), () => 1e12, undefined, { save: new AdventureSave(db), testing: true, gear: true, random: () => 0.5 });
+    for (const name of ['Ada', 'Ben', 'Cleo', 'Dora']) room.connect({ send: () => {}, close: () => {} }).message(JSON.stringify({ t: 'hello', name }));
+    const adventure = room['adventure']!, people = [...adventure.players.values()];
+    expect(people.map(p => levelOf(adventure, p))).toEqual([4, 4, 10, 1]);
+    expect(people.map(p => canLevelUp(adventure, p))).toEqual([true, false, false, true]);
+    expect(['ada', 'ben', 'cleo', 'dora'].map(key => adventure.recall(`levels:xp:${key}`))).toEqual([xpUpTo(5), (xpUpTo(4) + xpUpTo(5)) / 2, xpUpTo(10), xpUpTo(10)]);
+  }
+});
+
 it('keeps everyone as close to their next level as they were when a level took less, once', () => {
   const sqlite = new DatabaseSync(':memory:'), db: Database = { run: (sql, ...values) => sqlite.prepare(sql).all(...values) as Row[], together: work => work() };
   const map = LANDS[WORLDS.gear](), save = new AdventureSave(db);
@@ -152,5 +169,20 @@ it('keeps everyone as close to their next level as they were when a level took l
     expect([levelOf(adventure, ada!), levelOf(adventure, ben!), levelOf(adventure, cleo!)]).toEqual([4, 4, 4]);
     expect([canLevelUp(adventure, ada!), canLevelUp(adventure, ben!), canLevelUp(adventure, cleo!)]).toEqual([true, false, false]);
     expect(adventure.recall('levels:xp:ben')).toBe((xpUpTo(4) + xpUpTo(5)) / 2);
+  }
+});
+
+it('keeps levels and shares however often the numbers change, also when levels take less again', () => {
+  const upTo = (takes: readonly number[], level: number) => takes.slice(0, level).reduce((a, b) => a + b, 0);
+  const next = NUMBERS.at(-1)!.takes.map(xp => Math.round(xp * 0.57 / 10) * 10), all = [...NUMBERS.map(n => n.takes), next];
+  for (let level = 0; level <= 9; level++) for (const share of [0, 0.5]) {
+    if (level === 9 && share) continue;
+    let xp = upTo(all[0]!, level) + share * (all[0]![level] ?? 0);
+    for (let i = 1; i < all.length; i++) {
+      xp = sameShare(xp, all[i - 1]!, all[i]!);
+      const over = xp - upTo(all[i]!, level);
+      expect(over).toBeGreaterThanOrEqual(0);
+      if (level < 9) expect(Math.abs(over / all[i]![level]! - share)).toBeLessThan(0.02);
+    }
   }
 });

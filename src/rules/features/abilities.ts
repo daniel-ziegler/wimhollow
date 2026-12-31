@@ -14,6 +14,7 @@ import { refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import { stopEating } from './fed';
+import { letGo } from './pulling';
 import { canSpend, hasRightClick, spend } from './spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -61,6 +62,10 @@ export function readyAgain(adventure: Adventure, player: Player, slot: PressSlot
 const pressed = ({ slots }: Build, press: PressSlot): SlotBuild | null => slots[press] ?? (press === 'offhand' && slots.weapon && takesBoth(slots.weapon.item) ? slots.weapon : null);
 /** How long it waits, with its board. With the newer kind of gear the wait of a right click is in clicks.ts. */
 const everyOf = (piece: SlotBuild, ability: Ability): number => (ability.slower?.(piece) ?? 1) * waitWith(rightWait(piece.item) || ability.wait, piece);
+/** Whether it isn't ready yet. */
+export function isWaiting(adventure: Adventure, player: Player, slot: PressSlot): boolean {
+  return !!pressed(buildOf(adventure, player), slot) && (waitsIn(adventure).get(keyOf(adventure, player, slot)) ?? 0) > adventure.now;
+}
 /** Makes it ready this much sooner, in milliseconds. */
 export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms: number) {
   const build = buildOf(adventure, player), piece = pressed(build, slot), ability = piece && ABILITIES[piece.item], all = waitsIn(adventure), key = keyOf(adventure, player, slot), left = Math.max(0, (all.get(key) ?? 0) - adventure.now - ms);
@@ -92,7 +97,7 @@ export const abilities: Feature = {
     const build = buildOf(adventure, player), piece = pressed(build, press);
     if (!piece) return;
     if (up === false) return;
-    stopEating(adventure, player);
+    stopEating(adventure, player); letGo(adventure, player);
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = keyOf(adventure, player, press), ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;

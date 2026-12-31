@@ -51,7 +51,7 @@ export class Hud {
       : tool === 'remove' ? `${touch ? 'Tap' : 'Click'} something nearby to remove it`
       : tool ? `${touch ? 'Tap' : 'Click'} the ground nearby to place it`
       : touch ? 'Tap or hold to walk.'
-      : this.fights ? 'Walk with WASD or the arrow keys. Click to punch.'
+      : this.fights ? 'Walk with WASD or the arrow keys. Click to hit.'
       : 'Walk with WASD, the arrow keys, or hold the mouse.';
   }
 

@@ -5,6 +5,7 @@ import { breaks, COOK_AT, LARDER, type FromLarder } from '../src/rules/cook';
 import { CROPS, WILD_KINDS } from '../src/rules/crops';
 import { COOK_MS } from '../src/rules/dishes';
 import '../src/rules/features';
+import { notePulling } from '../src/rules/pulling';
 import { farmStep } from '../src/rules/features/farm-steps';
 import { CALM, isCalmed } from '../src/rules/features/gathering-more';
 import { backAt } from '../src/rules/features/bosses/boss';
@@ -20,6 +21,7 @@ function start() {
   const skip = () => {}, world = new World(map);
   let now = 1e12;
   const adventure = new Adventure(world, NEW_ADVENTURE, { now: () => now, random: () => 0.5, cleared: skip, tell: skip, keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: skip } }, false, true, true);
+  notePulling(adventure, false); // Plants come out at once here. tests/pulling.test.ts is about pulling them.
   const at = (player: Player, step: string) => { adventure.remember(`guide:step:${adventure.key(player)}`, step); };
   return {
     adventure, at,
