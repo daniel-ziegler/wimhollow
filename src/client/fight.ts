@@ -180,6 +180,8 @@ export class Fight {
   /** When each person lost their last heart, and when they lay down beside the waterfall for Wim to bring them back. */
   readonly fell = new Map<number, number>();
   readonly woke = new Map<number, number>();
+  /** Who walks already, although Wim's light is still on them. */
+  readonly walked = new Set<number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
   private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number }>();
@@ -414,10 +416,11 @@ export class Fight {
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
     } else if ('woke' in m) {
       const who = num(m.woke);
-      this.down.delete(who); this.woke.set(who, now);
+      this.down.delete(who); this.walked.delete(who); this.woke.set(who, now);
       if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
-    } else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
+    } else if ('stood' in m) { const who = num(m.stood); this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
+    else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('fights' in m) this.inCombat = m.fights === true;
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }
   }
