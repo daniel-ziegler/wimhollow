@@ -4,6 +4,8 @@ import type { ImpState } from './imps';
 
 /** much: 1 is the game, 0 none. wide: how much further apart they want to be than their bodies need, as a part of that. speed: how fast they drift apart at most, in tiles a second. free: this much of the rim is given to them, so that nobody trembles at its edge. */
 export const ELBOW = { much: 1, wide: 0.75, speed: 2.2, free: 0.12 };
+/** So near two bodies have to be before `drift` moves either. */
+export const roomFor = (bodies: number) => bodies * (1 + ELBOW.wide * ELBOW.much);
 export const setElbow = (much: number) => { ELBOW.much = Math.max(0, much); };
 
 /** In these it stands where people have seen that it will strike, or is thrown, or can do nothing, so it isn't moved. It still moves others. */
