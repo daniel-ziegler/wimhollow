@@ -303,6 +303,10 @@ export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
 /** So many milliseconds after a blow landed here, the browser may still have stopped it before. */
 const UNEVEN = 200;
+/** What adds to somebody's armor for a moment. */
+export const ARMORS: ((adventure: Adventure, player: Player) => number)[] = [];
+/** All the armor that somebody has right now: from a shield, from food and for a moment. */
+export const armorOf = (adventure: Adventure, player: Player): number => givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0) + ARMORS.reduce((sum, more) => sum + more(adventure, player), 0);
 /** What changes how much a hit hurts, after armor, also one that no shield can stop. Each gets what is left of the damage and returns what is left then. */
 export const HURTS: ((adventure: Adventure, player: Player, damage: number) => number)[] = [];
 /** What can stop a whole hit. Whoever says true has used it up. foe: whose blow it is, or undefined if nobody struck it, such as a falling rock or honey. */
@@ -316,8 +320,6 @@ export const CATCHES: { now: (adventure: Adventure, player: Player) => boolean }
 /** Called once for each swing after that, also for one that hit nobody. */
 export const SWUNG: ((adventure: Adventure, swing: Omit<Struck, 'who'>) => void)[] = [];
 
-/** All the armor that somebody has right now: from a shield and from food. */
-const armorOf = (adventure: Adventure, player: Player): number => givenBy(wornBy(adventure, player)).armor + (fedOf(player).armor ?? 0);
 
 /** Asked when someone would be knocked out: which part of their health they stay up with instead, or 0. Whoever answers has used it up. */
 export const SAVES: ((adventure: Adventure, player: Player) => number)[] = [];

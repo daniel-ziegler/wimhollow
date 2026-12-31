@@ -5,12 +5,13 @@ import { buildFrom } from '../../rules/features/build';
 import { TWICE } from '../../rules/features/elements';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
+import { TOUGH } from '../../rules/features/tough';
 import { givenBy, ownGrudge } from '../../rules/features/shield';
 import { energyIn, ITEMS, shieldSlot, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, pieceOf, PRICE, stepOf, TAG_IDS, TAG_STEPS, work, wornOn, type Board, type Change, type Core, type Tag } from '../../rules/patchwork';
 import { attachedOn, NAMES, PLENTY, signed, sumOf, type Fact } from './board-text';
 import { chainsOn, type Chain } from './chain-text';
-import { linesOf, STATS, toneOf, upper, type Effect } from './effect';
+import { inOne, STATS, toneOf, upper, type Effect } from './effect';
 import { bothOf, isWait, patchEffects } from './effects';
 import { percent } from './stats';
 import { bonusLines, bonusText, TAG_NAMES } from './tags';
@@ -37,7 +38,7 @@ export interface Gains {
 
 /** What a few stats are called among the facts of a piece (board-text.ts). */
 const FACTS: Readonly<Record<string, string>> = { quicker: 'speed', bigger: 'range' };
-const said = (effects: readonly Effect[]) => linesOf(effects).map(l => l.html).join(', ');
+const said = inOne;
 /** What a patch does, with whatever is bad about it in a line of its own. */
 const addedBy = (from: number, patch: ItemId, effects: readonly Effect[]): Added[] => { const bad = effects.filter(e => toneOf(e) === 'pays'), good = effects.filter(e => !bad.includes(e)); return [...(good.length ? [{ from, patch, text: said(good) }] : []), ...(bad.length ? [{ from, patch, text: said(bad), bad: true as const }] : [])]; };
 /** "2 × Cloth Heart, Seedling and Bluebell". */
@@ -79,6 +80,9 @@ export function gainsOf(board: Board): Gains {
     add('steals', NAMES.steals, core.steals, `+${percent(core.steals)}`, slot, [...of('steals'), ...bonus('life', signed(BONUS.life.steals * tags.life.much))], false, core.steals - (stepOf(tags.life.count) ? BONUS.life.steals * tags.life.much : 0), n => `+${percent(n)}`);
     add('crits', NAMES.crits, core.crits, percent(Math.min(KEEN.most, core.crits)), slot, of('crits'));
     add('brims', `${upper(both)} ${PLENTY}`, core.brims, signed(core.brims), slot, of('brims'));
+    const tens = (n: number) => Math.round(n * 10) / 10, flat = (key: 'dares') => core.added.flatMap(({ from, change }): Part[] => (change?.[key] ? [{ from, name: nameOf(from), value: `+${tens(change[key])}` }] : []));
+    add('plates', NAMES.plates, core.plates, percent(Math.min(TOUGH.plates.least, core.plates)), slot, of('plates'));
+    add('dares', NAMES.dares, core.dares, `+${tens(core.dares)}`, slot, flat('dares'));
     add('finishes', NAMES.finishes, core.finishes, `+${percent(core.finishes)}`, slot, of('finishes'));
     const own = ownGrudge(core.item) - 1, grudge = core.grudge - 1 + own;
     add('grudge', NAMES.grudge, grudge, signed(grudge), slot, [...(own ? [{ from: core.placed, name: nameOf(core.placed), value: signed(own) }] : []), ...of('grudge')]);
@@ -88,6 +92,8 @@ export function gainsOf(board: Board): Gains {
   const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
   add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
   add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
+  const armor = (n: number) => `+${Math.round(n * 10) / 10}`;
+  add('clings', NAMES.clings, does.clings, armor(does.clings), null, on.flatMap(({ id, info, much }) => (info.clings ? [{ from: id, name: nameOf(id), value: armor(info.clings * much) }] : [])));
   const guards = Math.min(SHELTER.most, does.guards);
   add('guards', NAMES.taken, -guards, signed(-guards), null, on.flatMap(({ id, info, much }) => (info.guards ? [{ from: id, name: nameOf(id), value: signed(-info.guards * much) }] : [])), true);
   add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
