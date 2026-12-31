@@ -68,5 +68,3 @@ async function bringsKey(header: string | null, fingerprints: readonly string[])
   const print = text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key)))));
   return fingerprints.some(known => same(print, text.encode(known)));
 }
-/** Whether this is the key with that fingerprint. */
-export const isKey = async (key: string, print: string): Promise<boolean> => same(text.encode(hex(new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(key))))), text.encode(print));

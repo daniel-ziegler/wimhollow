@@ -18,7 +18,7 @@ const KEPT = 'team-told';
 
 /** Who gets what it holds. The rules for that are in rules/features/own-puzzles.ts, teaching.ts, chest.ts and regions.ts. */
 function whoGets({ kind, state }: Thing, own: boolean, puzzles: boolean): string | null {
-  if (kind === 'camp_chest') return state.open ? null : state.camp ? 'Everyone here gets what is in it, and more for each friend who came' : 'Everyone close by gets the same from this chest';
+  if (kind === 'camp_chest') return state.open ? null : 'Everyone close by gets the same from this chest';
   if (puzzles && (kind === 'garden' || kind === 'cairns')) return null;
   if (kind === 'garden' || kind === 'cairns') return 'One team: solve it, and everyone gets the reward';
   // On the first trail the chest opens with each person's own puzzle, which says so already.

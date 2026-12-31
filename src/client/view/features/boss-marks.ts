@@ -13,14 +13,14 @@ export const flat = (color: number, opacity: number) => new THREE.MeshBasicMater
 /** A strip or a fan that is on the ground now. */
 interface Shown { mark: Extract<Mark, { shape: 'lane' | 'wedge' }>; group: THREE.Group; mesh: StripMesh; look: StripLook; side: 1 | -1; age: number; lands: number; turns: boolean; off: number }
 /** What each strip and wedge of theirs looks like. */
-const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', charge: 'charge', '': 'bolt', trick: 'bolt' };
+const WAYS: Readonly<Record<string, StripLook>> = { stitch: 'shears', seam: 'seam', thread: 'thread', slash: 'slash', horns: 'horns', '': 'bolt', trick: 'bolt' };
 const FADES = 0.22;
 
 export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
   /** Those that are drawn as what lands there (land-marks.ts). */
-  readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
+  private readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
   /** The bolts in the areas of the two big slams. */
   private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();

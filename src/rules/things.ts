@@ -35,10 +35,6 @@ export const LANDMARK_RADIUS = {
   tent: 0.95, fire: 0.5, stakes: 0.42, banner: 0.15, thistle: 0.3, thistles: 0.5, honeypot: 0.42, skep: 0.5, caps: 0.55, smallcaps: 0.35, whorl: 0, pinwheel: 0.2, bellflower: 0.25,
   /** Old stones at the edge of a hard area, see features/borders.ts. */
   watcher: 0.42, leaner: 0.42, stump: 0.4,
-  /** Only in the camps that are tried in the lab, see features/isles/. */
-  stakesdown: 0, callhorn: 0.5, capsign: 0.5, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, restfire: 0.6, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, boat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
-  /** The winch of the Sunken Chest: a ring of rope on the ground, and the pool that the chest comes up from, in four steps. */
-  windring: 0, pool0: 1.35, pool1: 1.35, pool2: 1.35, pool3: 1.35,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 
@@ -135,18 +131,15 @@ export const THINGS = {
   storage_chest: { name: 'Storage chest', radius: 0.45, state: {}, use: () => 'Open' },
   /** What a thief dropped, which walking there picks up. With `placed`, someone dropped it out of their bar, and it waits for Use. See features/storage.ts. */
   loot: { name: 'Dropped things', radius: 0, state: { item: 'stone', count: 1, placed: false }, use: s => (s.placed ? 'Take' : null) },
-  /** The light that leads to rings of glow caps, while it waits. size: how many rings it has been to. See features/glow-trail.ts. */
-  glow_light: { name: 'Floating glow cap', radius: 0, state: { size: 0 }, use: () => 'Follow' },
   /** The old ruin with the tablet, all in one, and the round spots in it that nobody walks through. See features/ruin.ts. */
   ruin: { name: 'Ruin', radius: 0, state: {} },
   ruin_stone: { name: 'Old stone', radius: s => Number(s.wide), state: { wide: 0.4 } },
   /** Where people level up, each person once at each, in worlds with gear. name says which it is. Who has used it isn't in here, because that is different for everyone: see features/levels.ts. */
   shrine: { name: 'Shrine', radius: 0.62, state: { name: '' } },
   /** What gives an area of the wide land its character: tents, thistles and so on. See features/regions.ts. */
-  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0, worn: 0 } },
+  landmark: { name: 'Landmark', radius: s => LANDMARK_RADIUS[s.look as LandmarkLook] ?? 0, state: { look: 'tent', turn: 0 } },
   /** The chest that a camp of imps guards. It fills up again: until says when. */
-  /** wild: a hoard of shiny things between stones, where animals live. */
-  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0, wild: false }, use: s => (s.open ? null : 'Open') },
+  camp_chest: { name: 'Camp chest', radius: 0.45, state: { region: '', open: false, until: 0 }, use: s => (s.open ? null : 'Open') },
   /** A huge bud, a hollow log or a toppled cap with something in it. It fills up again: until says when. See features/finds.ts. */
   hideaway: { name: 'Hiding place', radius: s => HIDEAWAY.looks[s.look as HideawayLook] ?? 0.6, state: { look: 'log', open: false, until: 0 }, use: s => (s.open ? null : 'Look inside') },
   /** Any piece of furniture. piece says which, by its name in furniture.ts, way how it is turned, in eighths, and on is the table that it stands on. See features/furnishing.ts. */

@@ -198,7 +198,7 @@ export function dividedOutline(outline: Outline, drawn = false, climb = false): 
 
 // ---- what parts the areas ----
 /** A step down in the land: its rim from one end to the other with the lower ground on the left, and the stairs that lead down it. */
-export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; readonly hollow?: true; /** Its stairs are things of their own, as in the camps. */ readonly own?: true; /** It is a bank of grass that people walk up and down anywhere, and not a rock face. */ readonly bank?: true }
+export interface Drop { readonly rim: readonly Point[]; readonly high: number; readonly stairs: readonly Stairs[]; /** It is a bank of grass that people walk up and down anywhere, and not a rock face. */ readonly bank?: true }
 export interface Stairs { readonly x: number; readonly z: number; /** The way down. */ readonly dx: number; readonly dz: number }
 /** How far down the screen the foot of a rock face is seen from its rim, for each tile that it is high. */
 export const SEEN_DOWN = 1.19;
@@ -256,7 +256,7 @@ export function withoutBanks({ wild }: WorldMap, solids: readonly Solid[]): read
   return solids.filter(s => s.of !== undefined || s.radius !== 0.5 || !there.get(near(Math.floor(s.x), Math.floor(s.z)))?.some(t => Math.abs(t.x - s.x) + Math.abs(t.z - s.z) < 1e-4));
 }
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
-export function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
+function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
   const line = evenly(rim, 0.5), stairs: Stairs[] = [], crossing = line.map(([x, z]) => path(x, z));
   const downAt = (i: number) => { const a = line[Math.max(0, i - 6)]!, b = line[Math.min(line.length - 1, i + 6)]!, long = length(b[0] - a[0], b[1] - a[1]); return sideOf((b[0] - a[0]) / long, (b[1] - a[1]) / long); };
   const add = (i: number, apart: number) => { const [x, z] = line[i]!; if (stairs.every(s => length(s.x - x, s.z - z) > apart)) stairs.push({ x, z, ...downAt(i) }); };

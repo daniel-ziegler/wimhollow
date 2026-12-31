@@ -13,7 +13,6 @@ import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { clamp } from '../../../rules/numbers';
 import type { FeatureView, Scene } from './scene';
-import { actor, share } from '../../others';
 
 /** turns: how often it spins in a second. tilt: how far it leans toward the camera, in radians, so that its face shows. wide: half of its trail, in tiles. */
 const SLIDERS = { size: ['Size', 0.5, 2.5], turns: ['Turns a second', 0, 12], tilt: ['Leans toward you', 0, 1.2], high: ['How high it flies', 0.3, 1.2], wide: ['How wide its trail is', 0, 0.9], strong: ['How strong its trail is', 0, 1] } as const;
@@ -67,7 +66,7 @@ function live(game: Game): Scene {
       const places: Record<Thrown, THREE.Matrix4[]> = { silver_shield: [], acorn_shield: [] };
       let shown = 0;
       for (const [who, flight] of fight.flights) {
-        const look = LOOKS[flight.item]; actor(who);
+        const look = LOOKS[flight.item];
         let way = ways.get(flight);
         if (!way) ways.set(flight, way = { places: [], from: 0 });
         // It leaves the hand and not the middle of the body.
@@ -85,9 +84,8 @@ function live(game: Game): Scene {
         if (flight.item !== 'silver_shield') continue;
         // It unfolds as the shield leaves the hand, and folds together again on its last piece home.
         const home = game.people.get(who)?.shown, near = flight.back && home ? clamp((Math.hypot(home.x - x, home.z - z) - 0.4) / 1.6) : 1, open = Math.min(1 - (1 - clamp(flight.age / Math.max(1, LIGHT.grows))) ** 3, near), one = domeAt(shown++);
-        one.visible = open > 0.02; one.position.copy(at); one.quaternion.copy(turn); one.scale.setScalar(THROWS.silver_shield.wide * fight.bigOf(who) * LIGHT.size * (0.35 + 0.65 * open)); one.material.uniforms.uStrong!.value = LIGHT.strong * open * share();
+        one.visible = open > 0.02; one.position.copy(at); one.quaternion.copy(turn); one.scale.setScalar(THROWS.silver_shield.wide * fight.bigOf(who) * LIGHT.size * (0.35 + 0.65 * open)); one.material.uniforms.uStrong!.value = LIGHT.strong * open;
       }
-      actor(null);
       for (const item of ['silver_shield', 'acorn_shield'] as const) batches[item].place(places[item]);
       for (let i = shown; i < domes.length; i++) domes[i]!.visible = false;
     },

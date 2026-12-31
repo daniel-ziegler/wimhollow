@@ -1,7 +1,7 @@
 // The cloth, the thread and the seams of the patchwork. The color of thread and cloth says whose gear a patch helps right now. The stitch is the same on every patch and means nothing.
 // patchwork.ts draws the arrows, the light and what is gray.
 import type { ItemId, WearSlot } from '../../../rules/items';
-import { cellsOf, FIELD, pieceOf, WAYS, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
+import { cellsOf, FIELD, pieceOf, wornIn, type Cell, type Placed } from '../../../rules/patchwork';
 import { around, SLOT_COLORS } from '../kinds';
 import { ELEMENTS, NIGHT, outlineOf, trimOf, typeOf } from '../patch-shapes';
 
@@ -105,7 +105,7 @@ const FINER = 4;
 /** Gear is a badge: woven cloth with a thick edge of thread, one turn beside the other, in the color of its slot. Its cloth is as deep as its edge, because everything else on the board is light: that tells gear from patches and from free spaces. */
 const badge = (cells: readonly Cell[], color: string) => `${lie(around(cells, Q, 3, 17), color, dark(color, 0.5))}${flat(around(cells, Q, 11, 11), weave(dark(color, 0.12), dark(color, 0.22)), `stroke="${dark(color, 0.3)}" stroke-width="1.6"`)}<path d="${ticks(along(cells, 7, 14, 4.6), 3.4, 3.2, 1)}" stroke="${dark(color, 0.28)}" stroke-width="1.5" stroke-linecap="round"/><path d="${ticks(along(cells, 7, 14, 4.6).map(([x, y, a, b]) => [x + b * 1.7, y - a * 1.7, a, b] as const), 2.4, 2, 1)}" stroke="${light(color, 0.35)}" stroke-width="1.1" stroke-linecap="round"/>`;
 /** The cloth of a patch. The threads across have the color of the gear that it helps. */
-export const clothFor = (helps: Helps) => { const across = helps ? light(colorOf(helps), 0.55) : '#f3e3c2'; return weave(mix('#fff3da', across, 0.25), mix('#fff3da', across, 0.8)); };
+const clothFor = (helps: Helps) => { const across = helps ? light(colorOf(helps), 0.55) : '#f3e3c2'; return weave(mix('#fff3da', across, 0.25), mix('#fff3da', across, 0.8)); };
 
 /** Light cloth with threads of a color across. */
 export const tintedCloth = (color: string) => weave(mix('#fffaf0', color, 0.24), mix('#fffaf0', color, 0.36));
@@ -128,8 +128,8 @@ export const linen = (cells: readonly Cell[]) => `${lie(around(cells, Q, -6, 16)
 export const auras = (pieces: readonly Placed[]) => pieces.map(p => { const slot = wornIn(p.item), color = slot && light(SLOT_COLORS[slot], 0.3); return color ? `<path d="${around(cellsOf(p), Q, 3, 17)}" fill="${color}" stroke="${color}" stroke-width="14"/>` : ''; }).join('');
 /** A line of light around a piece, for what is pointed at or in hand. */
 export const halo = (cells: readonly Cell[]) => `<g class="halo" fill="none" stroke="#ffe08a" stroke-linejoin="round">${[[16, 0.22], [10, 0.4], [5, 1]].map(([wide, bright]) => `<path d="${around(cells, Q, 3, 14)}" stroke-width="${wide}" stroke-opacity="${bright}"/>`).join('')}</g>`;
-/** What is picked: black and white dashes that run around it without a gap where they begin (pathLength is a whole number of them), a little off the cloth. Nothing sewn looks like that, so nobody takes it for a part of the patchwork. alone: the rest steps back. */
-export const picks = (cells: readonly Cell[], alone = false) => { const d = around(cells, Q, -6, 18), whole = FIELD * Q + 6, sides = cells.reduce((n, [x, y]) => n + WAYS.filter(([dx, dy]) => !cells.some(c => c[0] === x + dx && c[1] === y + dy)).length, 0); return `${alone ? `<path class="rest" d="M-6 -6H${whole}V${whole}H-6Z${d}" fill="#120d2c" fill-opacity=".4" fill-rule="evenodd"/>` : ''}<g class="picks" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#1d1836" stroke-width="8"/><path class="ants" pathLength="${Math.round((sides * Q + 20) / 22) * 22}" d="${d}" stroke="#fff" stroke-width="4.5"/></g>`; };
+/** What is picked: black and white dashes that run around it, a little off the cloth. Nothing sewn looks like that, so nobody takes it for a part of the patchwork. alone: the rest steps back. */
+export const picks = (cells: readonly Cell[], alone = false) => { const d = around(cells, Q, -6, 18), whole = FIELD * Q + 6; return `${alone ? `<path class="rest" d="M-6 -6H${whole}V${whole}H-6Z${d}" fill="#120d2c" fill-opacity=".4" fill-rule="evenodd"/>` : ''}<g class="picks" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#1d1836" stroke-width="8"/><path class="ants" d="${d}" stroke="#fff" stroke-width="4.5"/></g>`; };
 /** The edge of a piece that has spirit energy. patchwork.css gives it its color and lets it run. */
 /** From the back to the front: its dark edge, its color, and what runs in it. */
 export const LAYERS = ['glow', 'line', 'run'] as const;

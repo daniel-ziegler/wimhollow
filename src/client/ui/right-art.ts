@@ -19,10 +19,8 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   thorn_sword: put(blade(GREEN), 29, 25, 62, 0.98) + dashes('M4 13H15M2 22H9M4 41C9 33 13 31 17 31'),
   // An arc that flies out.
   moonsliver: shape('M20 5C39 11 46 30 39 45 36 30 29 18 13 12 14 9 17 6 20 5Z', '#d8f4f1') + dashes('M5 23 13 29M5 36 17 38M17 21 24 27', TEAL),
-  // Someone who tumbles over in a high arc, ears down, and the wooden blade that heaved them there.
-  greatsword: shape('M45 35C48 18 37 8 20 10L19 21C30 18 38 22 45 35Z', '#f7fff4', 2.4)
-    + put(shape('M-7.5-3.5-10.5-14-.5-8ZM7.5-3.5 10.5-14 .5-8Z', '#c9a2f0', 2.4) + `<circle r="9" fill="#a678d8" stroke="${INK}" stroke-width="2.6"/><path d="M-3.4-1V1M3.4-1V1" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/>`, 17, 19, -128, 0.98)
-    + put(shape('M0-23 6-14V7H-6V-14Z', '#efbd6c', 2.6) + shape('M-9.5 6H9.5V11H-9.5Z', WOOD, 2.6) + shape('M-2.5 11H2.5V18H-2.5Z', '#fff6cf', 2.4), 25, 38.5, 74, 0.88),
+  // Thorns that come out of the ground, higher and higher.
+  greatsword: shape('M4 39C5 32 8 28 9 25 11 29 14 33 15 39Z', GREEN) + shape('M13 39C14 28 18 21 20 15 23 22 27 29 28 39Z', GREEN) + shape('M25 39C26 24 32 13 36 5 39 15 44 27 45 39Z', GREEN) + dashes('M3 43H45'),
   frostfang: dashes('M24 5A19 19 0 0 1 42 29M24 43A19 19 0 0 1 6 19', '#3c7fc0') + dashes('M31 41A19 19 0 0 0 38 37M17 7A19 19 0 0 0 10 11', '#3c7fc0') + put(blade('#a9dcf5'), 24, 24, 45, 0.88),
   harvest_sickle: put(shape('M-13 7C-15-9-2-18 13-13 3-11-5-4-6 7Z', STEEL) + shape('M-13 7H-6V19H-13Z', WOOD), 29, 21, 14) + dashes('M5 14C1 28 9 42 26 43M12 8 9 10'),
   // Two roots that close around something.
@@ -34,8 +32,6 @@ const RIGHT_ART: { readonly [I in ItemId]?: string } = {
   ramhorn_bow: put(arrow(), 10, 17, 180, 0.8) + put(arrow(), 24, 27, 180, 0.8) + put(arrow(), 38, 19, 180, 0.8) + dashes('M4 44H16M31 44H44'),
   bloom_staff: around(petal, 5) + `<circle cx="24" cy="25" r="5.5" fill="${GOLD}" stroke="${INK}" stroke-width="2.8"/>`,
   cloud_staff: around(shape('M-4-13 0-22 4-13Z', GOLD, 2.6), 8) + `<circle cx="24" cy="24" r="9" fill="#fff6cf" stroke="${INK}" stroke-width="3"/>`,
-  // Somebody made of dark, and both blades coming out on the other side of them.
-  nightglass_daggers: `<circle cx="24" cy="24" r="11" fill="#4b2a86" stroke="${INK}" stroke-width="3"/>` + dashes('M3 38C8 40 12 38 15 34') + put(blade('#9d92f5'), 33, 15, 58, 0.62) + put(blade('#9d92f5'), 35, 32, 122, 0.62),
   edelweiss_spear: [[9, 0.72], [24, 1], [39, 0.72]].map(([x, s]) => put(shape('M-2-4H2V20H-2Z', WOOD, 2.6) + shape('M0-20 6.5-7 0-1-6.5-7Z', STEEL), x!, 24, 0, s!)).join(''),
   // A shield that flies off, and the big one, inside its light, with the way back.
   acorn_shield: put(shield(WOOD), 14, 8, 24, 0.68) + dashes('M3 30H13M2 39H16M6 21H11'),

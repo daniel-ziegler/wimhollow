@@ -78,12 +78,9 @@ function chip(adventure: Adventure, player: Player, thing: Thing, ore: Ore, pick
   });
   // The news comes first, so that screens know of a find before it is in the bag.
   tell(adventure, { broke: thing.id, by: player.id, helped: got.map(g => [g.who.id, g.whole, g.items] as [number, boolean, Items]), finds: got.flatMap(g => (g.find ? [[g.who.id, g.find] as [number, Rarity]] : [])) });
-  for (const g of got) for (const heard of BROKE) heard(adventure, g.who, ore, g.items);
   adventure.change(thing, { gone: true, until: now + ORES[ore].back });
   for (const { who, items, whole } of got) { hasMined(adventure, who); if (items.amber) adventure.remember(amberNote(adventure, who), true); adventure.give(who, items); gainXp(adventure, who, XP.harvest, 'harvest'); found(adventure, who, ore, ROCK_TEACHES[ore] + (whole ? WELL_TEACHES : 0)); }
 }
-/** Hears whoever gets something from one that is gone, before they have it. */
-export const BROKE: ((adventure: Adventure, player: Player, ore: Ore, items: Readonly<Items>) => void)[] = [];
 WAVES.push((adventure, player, isIn) => {
   const pick = bestPick(adventure.bag(player));
   if (pick) for (const thing of [...adventure.thingsOf('ore_rock')]) { const { ore } = thing.state; if (!thing.state.gone && isOre(ore) && breaks(pick, ore) && isIn(thing)) chip(adventure, player, thing, ore, pick, 'perfect', workOf(0, 0, ore, pick) * KNACK.wave.hits * armsOf(adventure, player), null); }

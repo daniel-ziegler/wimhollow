@@ -34,7 +34,6 @@ import { Drops, endingAtRims } from '../coast/drops';
 import { CLUMPS } from './rocks';
 import { riverBand, riverStones, shoreAt } from './river';
 import { Pieces } from '../pieces';
-import { MORE } from './answers';
 import { Tread } from './tread';
 import { ahead } from '../ahead';
 import { openAt, Opening } from '../opening';
@@ -111,14 +110,6 @@ const BLOWS = 1, LEANS = 0.7, PLANT = 1.4;
 /** The room that things take up while they shake or fall, in tiles at size 1. */
 const ROOMS = { bush: { reach: 1.5, tall: 1.8 }, tree: { reach: 3.4, tall: 5.5 }, fall: { reach: 6.5, tall: 5.5 } } as const;
 interface Shaken { item: Scenery; x: number; z: number; speedX: number; speedZ: number; rustle: number; push: number; stiff: number; slows: number; rustles: number }
-const RAY = new THREE.Ray(), BACK = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), MET = new THREE.Vector3();
-/** What a blade can reach of a shape: the corners of its lowest triangles, three by three. */
-function lowPart(g: THREE.BufferGeometry): Float32Array {
-  // `position` is only how far a leaf or a line reaches out from there. Leaves and what is behind them are 0 and 1 in `w`, and ink lines are 3 and more.
-  const p = g.getAttribute('aAt'), index = g.index, all: number[] = [], many = index?.count ?? p.count;
-  for (let i = 0; i < many; i += 3) { const own = [0, 1, 2].map(k => index ? index.getX(i + k) : i + k); if (own.every(k => p.getY(k) < 2 && p.getW(k) > 1.5 && p.getW(k) < 2.5) && own.some(k => p.getY(k) > 0.05)) for (const k of own) all.push(p.getX(k), p.getY(k), p.getZ(k)); }
-  return new Float32Array(all);
-}
 const isTree = (s: Scenery) => s.kind === 'oak' || s.kind === 'hollowtree';
 
 /** A rare tree, which is a thing and no scenery. up: on the mountain, where the ground isn't the forest's. */
@@ -710,7 +701,6 @@ export class ForestView implements LandView {
 
     const { x, z } = look.focus;
     this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
-    if (this.drafts.length) { for (const d of this.drafts) d.age += look.elapsed; while (this.drafts[0] && this.drafts[0].age > 1.1) this.drafts.shift(); }
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
     this.regrow();
@@ -817,8 +807,7 @@ export class ForestView implements LandView {
     return out;
   }
 
-  private readonly lows = new WeakMap<THREE.BufferGeometry, Float32Array>();
-  highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
+  private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
   private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, wide = 1, tall = 1 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
@@ -844,27 +833,6 @@ export class ForestView implements LandView {
     if (fast > most) { shaken.speedX *= most / fast; shaken.speedZ *= most / fast; }
     shaken.rustle = Math.min(own.rustles * 1.6, Math.max(shaken.rustle, own.rustles * hard));
   }
-  /** Where a level line meets the bark of a tree or the face of a rock: `at` and which way it faces there. False where it misses. from: where the line begins, with the height over its ground. */
-  surface(item: Scenery, from: THREE.Vector3, way: THREE.Vector3, at: THREE.Vector3, out: THREE.Vector3): boolean {
-    const kind = shapeOf(item), shape = kind === 'oak' ? 'trunk' : kind === 'hollowtree' || kind === 'rock' || kind === 'hollowrock' ? kind : null, g = shape && this.shapes[shape][this.version(item, shape)];
-    if (!g) return false;
-    let low = this.lows.get(g);
-    if (!low) this.lows.set(g, low = lowPart(g));
-    const own = shape === 'trunk' ? stanceOf(item) : null, up = this.highAt(item);
-    TURN.setFromAxisAngle(UP, own?.turn ?? 0); SIZE.setScalar(item.size); if (own) { SIZE.x *= own.thick; SIZE.z *= own.thick; }
-    const place = LEAN.compose(PLACE.set(item.x, up, item.z), TURN, SIZE), back = BACK.copy(place).invert();
-    RAY.origin.copy(from).setY(from.y + up).applyMatrix4(back); RAY.direction.copy(way).transformDirection(back);
-    let least = Infinity;
-    for (let i = 0; i < low.length; i += 9) {
-      A.fromArray(low, i); B.fromArray(low, i + 3); C.fromArray(low, i + 6);
-      if (!RAY.intersectTriangle(A, B, C, false, MET)) continue;
-      const far = MET.distanceToSquared(RAY.origin);
-      if (far < least) { least = far; at.copy(MET); out.subVectors(B, A).cross(C.sub(A)); }
-    }
-    if (least === Infinity) return false;
-    at.applyMatrix4(place); out.transformDirection(place); if (out.dot(way) > 0) out.negate();
-    return true;
-  }
   /** Elements go through the plants, see `Kindle.touch`. */
   kindle(...touch: Parameters<Tread['kindle']['touch']>) { this.tread.kindle.touch(...touch); }
   /** What a blow meets on the ground here. */
@@ -881,18 +849,6 @@ export class ForestView implements LandView {
   flatten(x: number, z: number, reach: number) { this.tread.flatten(x, z, reach, LIES); }
   /** Flapkins fly off from a blow. */
   startle(x: number, z: number, reach: number) { this.flapkins.startle(x, z, reach); }
-  /** The wind of a blow reaches lamps, fires and fireflies. burns: it is made of fire, which makes flames flare up. */
-  waft(x: number, z: number, reach: number, burns: boolean) { if (SKY.uDark.value <= 0) return; this.fireflies.scatter(x, z, reach); this.drafts.push({ x, z, reach: reach + 1, age: 0, burns }); if (this.drafts.length > 6) this.drafts.shift(); }
-  /** A light as the wind of a blow leaves it for a moment: a flame ducks and comes back unevenly. Other lights stay as they are. */
-  inWind(lamp: Lamp): Lamp {
-    if (!this.drafts.length || lamp.color !== LAMPLIGHT.gold) return lamp;
-    let k = 1;
-    for (const { x, z, reach, age, burns } of this.drafts) { const near = 1 - Math.hypot(lamp.x - x, lamp.z - z) / reach; if (near > 0) k += MORE.flicker * Math.min(1, near * 2.5) * Math.exp(-age * 4.2) * (burns ? 0.55 * Math.cos(age * 13) : -0.6 * Math.cos(age * 17)); }
-    k = Math.max(0.25, k); return k === 1 ? lamp : { ...lamp, color: [lamp.color[0] * k, lamp.color[1] * k, lamp.color[2] * k] };
-  }
-  private drafts: { x: number; z: number; reach: number; age: number; burns: boolean }[] = [];
-  /** The map of `kindle`, for what stands on the land. */
-  get kindled() { return this.tread.kindle.map; }
   /** A gust over the plants, see `Tread.gust`. */
   gust(...gust: Parameters<Tread['gust']>) {
     this.tread.gust(...gust);

@@ -5,7 +5,6 @@ import { ROOM } from '../view/room';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
 import type { Stuff } from './look';
-import { fades } from '../others';
 
 export const SHAPES = { band: 0, ball: 1, bolt: 2, mark: 3, pool: 4, beam: 5, shell: 6, pillar: 7, bit: 8 } as const;
 type Three = THREE.Vector3Like;
@@ -432,13 +431,13 @@ export class Skin {
   constructor(shape: keyof typeof SHAPES, readonly element: Stuff | null, seed: number, order: number, more: { kind?: number; opacity?: number; colors?: readonly string[] } = {}) {
     const u = (value: unknown) => ({ value }), l = element && LOOK[element], colors = (more.colors ?? (l ? [l.deep, l.middle, l.bright, l.core] : PLAIN)).map(linear);
     if (element === 'fire' && shape === 'ball') colors.forEach((c, i) => c.multiply(new THREE.Vector3(...LIFT[i]!)).clampScalar(0, 1));
-    this.mesh = new THREE.Mesh(sheet, fades(new THREE.ShaderMaterial({
+    this.mesh = new THREE.Mesh(sheet, new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, defines: { SHAPE: SHAPES[shape], KIND: more.kind ?? (l ? drawnAs(l.kind, shape) : -1) }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
         uSeed: u(Math.floor(seed * 97) % 97), uColors: u(colors), uAt: u(new THREE.Vector3()), uA: u(new THREE.Vector3(1, 0, 0)), uB: u(new THREE.Vector3(0, 0, 1)), uBox: u(new THREE.Vector4(-1, 1, -1, 1)), uNear: u(0), uMelt: u(0),
         uTime: u(0), uQ: u(0), uR: u(1), uHalf: u(4), uWide: u(0.3), uCount: u(16), uLong: u(1), uRough: u(l?.rough ?? 1), uGrain: u(l?.grain ?? 1), uCore: u(l?.coreSize ?? 1), uFlat: u(l?.flat ?? 0.8), uSolid: u((l?.opacity ?? 1) * (more.opacity ?? 1)),
       },
-    })));
+    }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = order;
   }
   set(values: Partial<Record<'uTime' | 'uQ' | 'uR' | 'uHalf' | 'uWide' | 'uCount' | 'uLong' | 'uNear' | 'uMelt' | 'uSolid', number>>) { for (const [k, v] of Object.entries(values)) this.mesh.material.uniforms[k]!.value = v; }

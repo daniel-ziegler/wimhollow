@@ -36,8 +36,6 @@ export const GONE_ITEMS = {
   buttered_squash: { name: 'Buttered Button Squash', needs: { roasted_squash: 1 } }, shining_buttered_squash: { name: 'Buttered Button Squash, boosted', needs: { shining_roasted_squash: 1 } },
   truffle_rounds: { name: 'Golden Moon Truffle Rounds', needs: { morel_skewers: 1 } }, shining_truffle_rounds: { name: 'Golden Moon Truffle Rounds, boosted', needs: { shining_morel_skewers: 1 } },
   gourd_puree: { name: 'Lantern Gourd Purée', needs: { baked_acorn_squash: 1 } }, shining_gourd_puree: { name: 'Lantern Gourd Purée, boosted', needs: { shining_baked_acorn_squash: 1 } },
-  // Bags for what people gather, for some days in the lab. Tobias decided that everything goes into the one inventory.
-  gather_bag: { name: 'Gatherer’s Bag', needs: { brook_flax: 4, branch: 8 } }, gather_bag_amber: { name: 'Amber Gatherer’s Bag', needs: { brook_flax: 12, branch: 8, amber: 5 } }, gather_bag_silver: { name: 'Silver Gatherer’s Bag', needs: { brook_flax: 24, branch: 8, amber: 5, dawnsilver: 6 } },
 } as const satisfies Record<string, { name: string; needs: Items }>;
 /** What grows in a planter instead of a crop that is no longer in the game. */
 export const GONE_CROPS: Readonly<Record<string, CropId>> = { bell_oats: 'buckwheat', crook_barley: 'buckwheat', braided_rye: 'buckwheat', dusk_gourd: 'bellsquash', lantern_gourd: 'acorn_squash', button_squash: 'bellsquash', moon_truffle: 'moonmorel', rose_truffle: 'moonmorel' };

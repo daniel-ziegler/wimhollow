@@ -2,20 +2,18 @@
 // With a Life Pendant attached, the light also heals the friends it meets, and the large one gives them the glow.
 // It is of the second tier, see tiers.ts. Its numbers are WAVES_OF_LIGHT in healing.ts.
 import type { Adventure } from '../adventure';
-import { STEP_MS } from '../config';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
 import { BROKEN, CASTS, enemiesNear, grandOf, healthOf, isDown, moveIn, STRUCK, weaponOf, wield, type Foe } from './combat';
 import { wornBy } from './gear';
 import { glowOf } from './glow';
-import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, lightAt, WAVED, WAVES_OF_LIGHT } from './healing';
+import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVED, WAVES_OF_LIGHT } from './healing';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
-import { dealsAs } from './sources';
 
-/** On its way. ms: for how long. nth: which of the two it is. */
-interface Light { by: Player; x: number; z: number; dir: number; ms: number; far: number; big: number; nth: number; heals: number; damage: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
+/** On its way. at: how far it got, in tiles. nth: which of the two it is. */
+interface Light { by: Player; x: number; z: number; dir: number; at: number; far: number; big: number; nth: number; heals: number; damage: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
 const lights = new WeakMap<Adventure, Light[]>();
 const lightsIn = (adventure: Adventure) => lights.get(adventure) ?? lights.set(adventure, []).get(adventure)!;
 /** What hasn't left the staff yet. */
@@ -33,7 +31,7 @@ CASTS.cloud_staff = (adventure, player, at, quick, _dir, move, into) => {
   const { bigger = 1, element = null } = buildOf(adventure, player).slots.weapon ?? {}, grand = grandOf(adventure, player), big = bigger * grand.reach, power = might(adventure, player) * grand.power, later = (ms: number, run: () => void) => waitingIn(adventure).push({ by: player, at: adventure.now + ms / quick, run });
   later(moveIn('cloud_staff', move, grand.finale).contact - into, () => {
     const { x, z } = player, own = WAVES_OF_LIGHT[move]!, far = own.reach * big, dir = at && gap(at, player) > 0.2 ? Math.atan2(at.x - x, at.z - z) : ahead(adventure, player, far);
-    lightsIn(adventure).push({ by: player, x, z, dir, ms: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
+    lightsIn(adventure).push({ by: player, x, z, dir, at: 0, far, big, nth: move, heals: own.heals * power, damage: own.damage * power, met: new Set([player]) });
     tellTier(adventure, { t: 'wave', by: player.id, x: round(x), z: round(z), dir: round(dir), far: round(far), big: round(big), element, nth: move });
     for (const heard of WAVED) heard(adventure, { player, dir, damage: Math.round(own.damage * power * glowOf(adventure, player) * 10) / 10, move });
     if (move === LAST) for (const heard of CAST) heard(adventure, player, dir);
@@ -66,7 +64,7 @@ function shine(adventure: Adventure, light: Light, to: number) {
     if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
-    dealsAs('swing', () => { wield(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' }); });
+    wield(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
   }
 }
@@ -78,8 +76,9 @@ export function stepLights(adventure: Adventure) {
   const holds = (by: Player) => !isDown(adventure, by) && weaponOf(wornBy(adventure, by)) === 'cloud_staff', soon = waitingIn(adventure), all = lightsIn(adventure);
   for (const w of soon.filter(o => adventure.now >= o.at - 1)) { soon.splice(soon.indexOf(w), 1); if (holds(w.by)) w.run(); }
   for (const light of [...all]) {
-    const to = lightAt(light.far, light.ms += STEP_MS);
+    const to = Math.min(light.far, light.at + LIGHT_GOES.speed / 20);
     if (holds(light.by)) shine(adventure, light, to);
-    if (to >= light.far - 1e-6) all.splice(all.indexOf(light), 1);
+    light.at = to;
+    if (to >= light.far) all.splice(all.indexOf(light), 1);
   }
 }

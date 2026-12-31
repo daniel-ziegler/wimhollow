@@ -398,8 +398,6 @@ export class Chopping implements Scene {
   /** Whether people strike, so that nothing else is asked of them. */
   get busy() { return this.hewing !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** Whether the light swings, so that the next press is a blow. */
-  /** While people time their blows: no card should come then. */
-  get working() { return this.mine.tree !== null || this.hewn !== null; }
   get swings() { return this.here() !== null; }
   /** The tree that people stand right beside, or that they are cutting, and how far its bark is. */
   get closest(): { tree: Grown; far: number } | null {

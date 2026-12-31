@@ -29,8 +29,6 @@ export const WISHES = {
   glaze: simple('glazed_carrots', 'Unicorn carrots, hot and shiny from the pan. Maybe then I’ll find what I lost.', { cloudberry_seed: 2, amber: 3 }),
   roast: simple('squash_roast', 'I can’t stop thinking about squash with a brown crust. Two acorn squashes and a bellsquash, in a hot pan.', { golden_acorn: 1, amber: 3 }),
   crumble: simple('cloudberry_crumble', 'Warm cloudberries, baked until the top cracks. I’d carry your bags for that.', { edelweiss_seed: 2, amber: 3 }),
-  syrup: simple('elderberry_syrup', 'Pick elderberries, and then more elderberries, and let them simmer until they stick to the spoon.', { bilberry_seed: 2, amber: 3 }),
-  tea: simple('edelweiss_tea', 'High up, they make tea from a white flower. Only the flower and hot water. I never got that far.', { golden_acorn: 1, amber: 3 }),
 
   skillet: special('picnic_skillet', 'My picnic basket was robbed on the road. If you catch the thief, fry the sausage with two dewberries.', { golden_acorn: 1, amber: 2 }),
   omelet: special('whirly_omelet', 'The imps have stolen sausages again! Whirl one around in a hot pan with two heartbeets, please.', { edelweiss_seed: 1, amber: 2 }),

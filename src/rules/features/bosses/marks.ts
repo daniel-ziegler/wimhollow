@@ -8,8 +8,8 @@ export type Mark =
   | { shape: 'lane'; x: number; z: number; way: number; long: number; wide: number }
   /** `arc` is to each side. */
   | { shape: 'wedge'; x: number; z: number; way: number; radius: number; arc: number }
-  /** All around, except behind a rock, and except in the places that are `safe`. */
-  | { shape: 'ring'; x: number; z: number; radius: number; rocks: Rock[]; safe?: readonly Rock[] };
+  /** All around, except behind a rock. */
+  | { shape: 'ring'; x: number; z: number; radius: number; rocks: Rock[] };
 
 /** Whoever has a foot in a mark is hit, and not only whoever has their middle in it. */
 export const EDGE = 0.25;
@@ -35,13 +35,12 @@ export function isIn(m: Mark, p: Spot, edge = EDGE): boolean {
     case 'spot': return far(m, p) < m.radius + edge;
     case 'lane': { const { along, aside } = inLane(m, m.way, p); return along > -edge && along < m.long + edge && Math.abs(aside) < m.wide + edge; }
     case 'wedge': return far(m, p) < m.radius && Math.abs(turnTo(m.way, wayTo(m, p))) < m.arc;
-    case 'ring': return far(m, p) < reachOf(m, wayTo(m, p), m.radius, m.rocks) && !m.safe?.some(s => far(s, p) < s.radius);
+    case 'ring': return far(m, p) < reachOf(m, wayTo(m, p), m.radius, m.rocks);
   }
 }
 /** Which way leads out of it. */
 export function outOf(m: Mark, p: Spot): number {
   if (m.shape === 'lane') return m.way + (inLane(m, m.way, p).aside < 0 ? -1 : 1) * Math.PI / 2;
-  if (m.shape === 'ring' && m.safe?.length) return wayTo(p, m.safe.reduce((a, b) => (far(b, p) < far(a, p) ? b : a)));
   return wayTo(m, p);
 }
 /** Whether two straight lines on the ground cross. */

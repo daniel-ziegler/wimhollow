@@ -13,7 +13,6 @@ import { wrap } from './imps';
 import { round } from '../numbers';
 import type { ItemId } from '../items';
 import { MIRROR } from './way-numbers';
-import { dealsAs } from './sources';
 
 const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow']);
 // What it does counts as no blow, so it sets off nothing, and never itself.
@@ -48,7 +47,7 @@ STRUCK.push((adventure, { player, who, damage, dir }) => {
   const piece = mirrorOf(adventure, player);
   if (!piece || !damage) return;
   shows(adventure, player, piece, who);
-  dealsAs('patch', () => { wield(adventure, player, who, dir, { damage: round(damage * piece.mirrors!), stagger: 0, push: 0 }); });
+  wield(adventure, player, who, dir, { damage: round(damage * piece.mirrors!), stagger: 0, push: 0 });
 });
 HEALED.push((adventure, { player, friend, much }) => {
   const piece = mirrorOf(adventure, player);

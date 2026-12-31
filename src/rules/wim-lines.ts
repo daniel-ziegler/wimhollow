@@ -72,7 +72,6 @@ export const WIM_LINES = {
   chest: { part: ANY, when: 'You put your first things into a storage chest. Not said for now, because raids are paused', in: ALL, text: 'Ooh, treasure! Word gets around in this forest, you know.' },
   'salt.some': { part: ANY, when: 'At the cooking station, when you put 3 spirit salt on a dish', in: GEAR, text: 'More.' },
   'salt.full': { part: ANY, when: 'At the cooking station, when you put 10 spirit salt on a dish, which is the most', in: GEAR, text: 'Okay.' },
-  'glow.trail': { part: ANY, when: 'A floating glow cap comes to you in the Mushroom Hollow, and wants you to follow it', in: GEAR, rows: true, text: 'Ooh, a floaty glow cap! Follow it, follow it!\nIt’s back! Follow, follow!' },
   'new.mole': { part: ANY, when: 'The first time you come close to a fence puzzle with two portals. He says it once', in: GEAR, text: 'Those portals? Mice hop right through. Rude.' },
   'new.hogs': { part: ANY, when: 'The first time you come close to a fence puzzle with thistlehogs. He says it once', in: GEAR, text: 'Two hogs. Fence them apart and they’ll cry.' },
   'make.gather': { part: ANY, when: 'You ask Wim, and still need things to make something. Pictures of them show below', in: ALL, text: 'For the {thing}, I think we need these:', fills: THING },
@@ -184,7 +183,6 @@ export const WIM_LINES = {
 
   'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench, with an axe'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
-  'how.brook_flax': how('brook flax', 'Pick it along the Boulder Brook, right behind Ondalo’s beach', ALL),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),
   'how.gear.birch_wood': how('light wood', 'Cut green trees with an axe'), 'how.gear.oak_wood': how('purple wood', 'Cut the purple trees of the Mushroom Hollow with an Amber Axe'), 'how.gear.redwood': how('birch wood', 'Cut the white birches of the Birch Grove with a Silver Axe'),

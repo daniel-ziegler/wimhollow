@@ -75,18 +75,18 @@ function slap(D: Dig, imp: Imp, { adventure, who, sees, full, blow, reach, haste
     return;
   }
   memory.up = D.up;
-  const send = (dir: number, own = true) => {
+  const send = (dir: number) => {
     const places = Array.from({ length: row.count }, (_, i) => {
       // Not quite in a straight line.
       const d = row.first + i * row.apart * reach, side = (i % 2 ? 1 : -1) * STRAYS;
       return { x: imp.x + Math.sin(dir) * d + Math.cos(dir) * side, z: imp.z + Math.cos(dir) * d - Math.sin(dir) * side };
     }), end = places.findIndex(at => !sees(at));
     // It ends at the edge of a cliff or a wall.
-    raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS, own || !D.lane ? undefined : { way: dir, long: row.first + ((end < 0 ? row.count : end) - 1) * row.apart * reach, wide: D.lane });
+    raise(adventure, imp, end < 0 ? places : places.slice(0, end), row.warns / haste, row.each, damage, D.lane && D.lane - STRAYS);
   };
   send(imp.dir);
   // An Elite sends a row at others as well, unless they stand in the first one.
-  if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < D.far + 1.5 && Math.abs(wrap(to(p) - imp.dir)) > 0.35).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.moletain.at - 1)) send(to(p), false);
+  if (isScary(imp)) for (const p of [...adventure.players.values()].filter(p => p !== who && may(p) && far(p) < D.far + 1.5 && Math.abs(wrap(to(p) - imp.dir)) > 0.35).sort((a, b) => far(a) - far(b)).slice(0, SIGNS.moletain.at - 1)) send(to(p));
 }
 
 const isInFront = ({ lane, slam }: Dig, off: number, gap: number) => (lane ? Math.cos(off) > 0 && Math.abs(Math.sin(off)) * gap < lane : Math.abs(off) < slam.arc);

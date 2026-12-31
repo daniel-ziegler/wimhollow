@@ -22,7 +22,7 @@
 #worn .gear > .right { align-self: center; margin-left: calc(-4 * var(--p)); }
 #worn .right-click { position: relative; box-sizing: border-box; display: grid; place-items: center; width: calc(112 * var(--p)); height: calc(112 * var(--p)); border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 50%; background: var(--button); }
 .right-click .right-art { width: 74%; }
-.right-click kbd { top: calc(-28 * var(--p)) !important; }
+.right-click kbd { top: calc(-31 * var(--p)) !important; }
 #hud :is(.right-click, .ability).up { background: #ffe28a; box-shadow: inset 0 0 0 max(6 * var(--p, .5px), 3px) #f0a63c; }
 /* Not enough spirit energy, or no pendant yet that could hold any. */
 :is(#worn .slot, .right-click, .ability):is(.short, .locked) > :is(img, svg:not(.lock)) { filter: grayscale(.8); opacity: .45; }
@@ -42,7 +42,7 @@ svg.lock { display: none; }
 :is(#worn, .ability) .charges i.has { background: var(--gold2); }
 
 /* The round buttons are only for fingers. What waits shows in the slots alone. */
-:root:not(.by-touch) #hud.with-abilities :is(#punch, #dash, #fireball, .ability) { display: none; }
+html:not(.by-touch) #hud.with-abilities :is(#punch, #dash, #fireball, .ability) { display: none; }
 .with-abilities :is(#dash, #fireball, .ability) kbd { display: none; }
 body.at-garden .ability { visibility: hidden; }
 /* The fist of an empty main hand is as good as an item. */
