@@ -74,7 +74,7 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
-  moonwood_lantern: { name: 'Moonwood Lantern', group: 'weapons', wear: 'weapon' },
+  moonwood_lantern: { name: 'Moonwood Harp', group: 'weapons', wear: 'weapon' },
   nightglass_halberd: { name: 'Nightglass Halberd', group: 'weapons', wear: 'weapon', both: true },
   nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },

@@ -17,9 +17,9 @@ const more = (id: string, task: string, name: string, opens: string, line: strin
 export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('snufferer', 'Run out of its shadow when it leaps, and into the light of a lamp when everything goes dark. Is it scary from the start?'),
   ...stop('knightshift', 'He is beaten twice before it counts, and each time he goes harder. Do his big attacks get easier once you know them?'),
-  ...stop('mantis-last', 'Press “From stage 2” at the left. When her scissors flare up, her shadow strikes the same again a second later. Can you learn that beat?'),
+  ...stop('mantis-last', 'Press “The tide” and “The clock” at the left. Can you tell from how she holds her scissors what comes, and where to go?'),
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
-  ...stop('lantern', 'Hold left click on an enemy and watch the light hop on to your friends. PRESS at a friend who is almost down: nothing can knock them out for 3 seconds.'),
+  ...stop('lantern', 'Hold left click on an enemy and watch the notes bounce on to your friends. PRESS for the next of its three songs, and after Shift for the strong one. Can you tell which song is on?'),
   ...stop('greatbow', 'Move until the line on the ground crosses many enemies, and hold left click. PRESS to pull a loose group into one line. Is finding the line fun?'),
   ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click for the slashes. Is the dash quick and precise enough?'),
   ...stop('daggers', 'Hold left click on the big imp for the whole combo, then PRESS at an enemy. Do the cuts have enough force now?'),

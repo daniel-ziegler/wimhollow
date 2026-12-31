@@ -26,10 +26,10 @@ export type Friends = keyof typeof FRIENDS;
 /** How your own numbers show when you hit many enemies at once, in the version with places and paths. */
 export const BUSY = { all: 'As with one enemy', quiet: 'Quieter' } as const;
 export type Busy = keyof typeof BUSY;
-/** How the number of your own blow moves, in the version with places and paths. All are thrown out of the point that was hit: `hit` flies the way of the blow and bends up over the head, `over` goes straight there and on up. `smooth` and `soft` begin as `hit` does and run into the way up of `over` without a corner, one with nearly the whole throw and one with half of it. */
-export const BIRTHS = { hit: 'Out of the hit', smooth: 'Smooth throw', soft: 'Softer throw', over: 'Straight up and on' } as const;
+/** How the number of your own blow moves, in the version with places and paths. All come out of the point that was hit. The game uses `over`, which goes straight over the head and on up, so that it is always clear whom you hit. The others are there to compare: `hit` flies the way of the blow and bends up over the head, and `smooth` and `soft` begin as `hit` does and run into the way up of `over` without a corner, one with nearly the whole throw and one with half of it. */
+export const BIRTHS = { over: 'Straight up and on', hit: 'Out of the hit', smooth: 'Smooth throw', soft: 'Softer throw' } as const;
 export type Birth = keyof typeof BIRTHS;
-export const SOURCES: { way: Way; friends: Friends; busy: Busy; birth: Birth } = { way: 'joined', friends: 'hits', busy: 'all', birth: 'hit' };
+export const SOURCES: { way: Way; friends: Friends; busy: Busy; birth: Birth } = { way: 'joined', friends: 'hits', busy: 'all', birth: 'over' };
 
 type From = Source | 'ally';
 /** size: 1 is a letter of 1.05rem where a tile is `NEAR` points wide. On a larger screen the numbers grow with the enemies. */
@@ -70,6 +70,8 @@ const COUNTS = 1500, SWEEPS = 260;
 const QUIET = { stays: 600, most: 2 };
 /** So many at once. Then friends' go first, then what isn't a blow, the oldest first. */
 const MOST = 26;
+/** Where a number looks for room if others are in its way: so many of its widths to the side, and of its heights up. What goes straight up stays over the head of its own enemy, because beside it, in a crowd, nobody can tell whose it is. */
+const ROOM = [[0, 0], [0, 1], [1, 0], [1, 1], [0, 2], [-1, 1], [1, 2], [2, 0], [2, 1], [0, 3]] as const, NARROW = [[0, 0], [0, 1], [0.5, 0], [-0.5, 0], [0.5, 1], [-0.5, 1]] as const;
 const INK = '#1d1830';
 
 /** The signs that aren't elements, in a square of 24: a stitched patch, a berry, and somebody's head and shoulders. */
@@ -313,7 +315,7 @@ export class SourceNumbers {
     for (const [id, { has }] of this.elements.stacks) { const imp = this.fight.imps.get(id); if (imp?.hp && has.length) others.push({ ...this.app.onScreen({ x: imp.x, y: barHeight(imp) + 0.4, z: imp.z }), w: tile * 0.36 * has.length, h: tile * 0.36 }); }
     const end = placeOn(path, thereOn(path));
     let least = Infinity, best = [0, 0];
-    for (const [side, up] of [[0, 0], [0, 1], [1, 0], [1, 1], [0, 2], [-1, 1], [1, 2], [2, 0], [2, 1], [0, 3]] as const) {
+    for (const [side, up] of (this.rising(n) && SOURCES.birth === 'over' ? NARROW : ROOM)) {
       const dx = side * out * w, dy = -up * h, x = here.x + end.x + dx, y = here.y + end.y + dy;
       const covers = others.reduce((sum, o) => sum + Math.max(0, (w + o.w) / 2 - Math.abs(x - o.x)) * Math.max(0, (h + o.h) / 2 - Math.abs(y - o.y)), 0);
       if (covers < least - 1) { least = covers; best = [dx, dy]; }

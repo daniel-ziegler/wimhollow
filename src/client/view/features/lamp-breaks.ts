@@ -1,5 +1,5 @@
-// What shows that the lamps of a camp can be broken, and how far each one is (rules/features/camp-grounds/lamps.ts): a bar like an enemy's in the color of its fire, pieces that fly off with each blow, a fire that flickers and gets weaker,
-// and a shell around it while enemies fight nearby, which hold it together. The lamp itself falls apart in isle-shapes.ts.
+// What shows that the glowing stones of a camp can be broken, and how far each one is (rules/features/camp-grounds/lamps.ts): a bar like an enemy's in its color, pieces that fly off with each blow, a glow that flickers and gets weaker,
+// and a shell around it while enemies fight nearby, which hold it together. The stone itself falls apart in isle-shapes.ts.
 import * as THREE from 'three';
 import type { IsleNews } from '../../../rules/features/camp-grounds/stage';
 import { heightAt } from '../mountain/ground';
@@ -10,11 +10,11 @@ import { HealthBar } from './health-bar';
 
 type One = Extract<IsleNews, { t: 'lamps' }>['lamps'][number];
 const { golds, corals, teals, stones } = COLORS;
-const TONES = { lampred: corals[2], lampgold: golds[1], lampteal: teals[2] } as const;
+const TONES = { stonered: corals[2], stonegold: golds[1], stoneteal: teals[2] } as const;
 /** The bar counts in these, so that a quarter of a blow shows too. */
 const MOST = 400;
 /** In tiles: how high the bar floats, and the middle and size of the shell. FLIES, FLICKERS: in seconds. */
-const BAR = 2.75, SHELL = { at: 1.2, size: 1.32 }, FLIES = 0.75, FLICKERS = 0.55;
+const BAR = 2.95, SHELL = { at: 1.05, size: 1.5 }, FLIES = 0.75, FLICKERS = 0.55;
 
 export function lampBreaks() {
   const group = new THREE.Group(), chips = new Batch(join([part(boulder(1, 4), stones[2])]), true), sparks = Object.fromEntries(Object.entries(TONES).map(([look, color]) => [look, new Batch(join([bare(part(new THREE.OctahedronGeometry(1), color))]), true)])) as Record<keyof typeof TONES, Batch>;
@@ -64,7 +64,7 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.5, .95, edge), band
         p.shell.position.set(x, y + SHELL.at, z); p.shell.scale.setScalar(size);
         const u = p.shell.material.uniforms; u.uShow!.value = p.holds; u.uHit!.value = hit; u.uAge!.value = now / 1000 % 1000;
       }
-      const at = performance.now(), stone: THREE.Matrix4[] = [], fire: Record<string, THREE.Matrix4[]> = { lampred: [], lampgold: [], lampteal: [] };
+      const at = performance.now(), stone: THREE.Matrix4[] = [], fire: Record<string, THREE.Matrix4[]> = { stonered: [], stonegold: [], stoneteal: [] };
       flying = flying.filter(f => at - f.at < FLIES * 1000);
       for (const f of flying) {
         const t = (at - f.at) / 1000, y = heightAt(f.x, f.z);

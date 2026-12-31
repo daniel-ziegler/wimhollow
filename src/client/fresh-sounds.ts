@@ -38,7 +38,7 @@ export const FRESH_SOUNDS: readonly Fresh[] = [
   weapon('ramhorn_bow', 'Silver Bow', '|bow\\..+'),
   weapon('emberwood_crossbow', 'Silver Crossbow', '|bow\\..+'),
   weapon('emberwood_greatbow', 'Emberwood Greatbow', '|bow\\..+'),
-  weapon('moonwood_lantern', 'Moonwood Lantern', '|hop|warded|saved'),
+  { ...weapon('moonwood_lantern', 'Moonwood Harp', '|hop|song|chorus'), line: 'Hold left click for the notes, then PRESS for the next song. Press Shift and PRESS again for the strong one. Everything else is silent.', about: 'You only hear the harp here. It is the one weapon that still plays notes, because it is a harp. Its blows and the air of your hand have no notes. Useful to hear: do its notes stay pleasant when you hold left click for a long time, and do they fit the songs?' },
   weapon('cloud_staff', 'Silver Wand', '|wave\\..+'),
   weapon('bloom_staff', 'Wooden Staff', '|pulse\\..+'),
   weapon('greatsword', 'Wooden Greatsword', '|scooped|crashed|slam'),
