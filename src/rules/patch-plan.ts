@@ -1,7 +1,7 @@
 // The order of the patches as somebody may want it, for the page where people try and change it (/?test=patches). Nothing here reaches the real game: that goes by patch-order.ts and features/patch-steps.ts.
 // Whoever approves an order there sends it, and then those two are changed by hand.
 import { isItemId, isOnTrial, type ItemId } from './items';
-import { needsPendant, isPatch, KINDS, PIECES, roomOf, TAGS, type Tag } from './patchwork';
+import { isElemental, needsPendant, isPatch, KINDS, PIECES, roomOf, TAGS, type Tag } from './patchwork';
 import { PATCH_PARTS, PATCH_STEPS, stepOfPatch, type PatchStep, type StepId } from './patch-order';
 
 /** Patches that get stronger with each patch of one element. */
@@ -124,7 +124,7 @@ export function standAt({ steps }: Plan, at: number): Stand {
 }
 
 const STARTS = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.starts), DOES = (Object.keys(PIECES) as ItemId[]).filter(item => PIECES[item]!.chain?.does);
-const ELEMENT_PATCHES = (Object.keys(PIECES) as ItemId[]).filter(item => item.endsWith('_patch') && isPatch(item) && !isOnTrial(item) && !PIECES[item]!.chain);
+const ELEMENT_PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isElemental);
 /** What a boss or a rock brings comes with these. */
 const PARTS_AT: { readonly [P in ItemId]?: { level: number; from: string } } = { ember: { level: 5, from: 'the Wartlock' }, storm_pearl: { level: 8, from: 'the Bellwether' }, dawnsilver: { level: 5, from: 'the silver rocks' } };
 
@@ -149,7 +149,7 @@ export function problemsOf(plan: Plan): Problem[] {
       if (chain) some(chain.starts ? DOES : STARTS); else if (PIECES[patch]!.conducts) some(STARTS);
       if (counts) { const { of } = counts; some((Object.keys(KINDS) as ItemId[]).filter(p => KINDS[p] === of)); }
       const collects = COLLECTS[patch]; if (collects) some(tagged(collects));
-      if (patch === 'acorn_cup') some(ELEMENT_PATCHES); else if (bends?.on) some(tagged(bends.on as Tag));
+      if (bends?.on) some(tagged(bends.on as Tag));
       if (roomOf(patch) > pocketsAt(level)) add({ kind: 'pockets', patch, much: roomOf(patch) });
       const part = PATCH_PARTS[patch], from = part && PARTS_AT[part];
       if (from && level < from.level) add({ kind: 'part', patch, from: from.from });

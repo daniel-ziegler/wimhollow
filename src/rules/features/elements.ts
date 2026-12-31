@@ -231,13 +231,13 @@ function strike(adventure: Adventure, player: Player, who: Enemy, damage: number
   dealsAs(by, () => { if ('kind' in who) harm(adventure, player, who, tenth(damage)); else who.hit(player, tenth(damage), dir, stagger, true); });
 }
 /** One throw of the Lightning Pendant, for this part of its damage. */
-export function cast(adventure: Adventure, player: Player, dir: number, part: number, bigger: number, own: readonly Element[] = NONE) {
+export function cast(adventure: Adventure, player: Player, dir: number, part: number, bigger: number, own: readonly Element[] = NONE, might = 1) {
   part *= glowOf(adventure, player);
   const first = along(adventure, player, dir, THROW.range * bigger, THROW.radius * bigger), { who } = first, others = who ? chain(adventure, who, new Set()) : [];
   if (who) strike(adventure, player, who, THROW.damage * part, dir, 'lightning', THROW.stagger * part);
   jump(adventure, player, others, THROW.near * part, 0);
   tell(adventure, { t: 'throw', by: player.id, dir: round(dir), path: [who ? markOf(who) : [0, round(first.x), round(first.z)], ...others.map(markOf)] });
-  if (who) addAll(adventure, player, own.filter(e => e !== 'lightning'), [who], THROW.damage * part);
+  if (who) addAll(adventure, player, SPIRIT.on ? [...new Set<Element>([...own, 'lightning'])] : own.filter(e => e !== 'lightning'), [who], THROW.damage * part, 1, might);
 }
 /** What a patch of Wind, Shadow or Radiance casts: onto the nearest enemy that it can see, and whoever stands around that one. */
 export function callElement(adventure: Adventure, player: Player, call: Call, power: number, own: readonly Element[], might = 1) {

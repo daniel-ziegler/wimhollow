@@ -53,7 +53,7 @@ export const WORDS = {
   speed: { name: 'Speed', find: '(?<!movement |attack )speed', capital: true, means: rule('Weapon: faster attacks', 'Other gear: shorter cooldown') },
   efficacy: { name: 'Efficacy', find: 'efficacy', means: rule('Multiplies every bonus of the gear or patch.', 'Penalties and cooldowns stay the same.') },
   pocket: { name: 'Pocket', find: 'pockets?', means: rule('A square on your patchwork that holds patches.', `+${num(1)} with each level.`) },
-  tag: { name: 'Tag', find: 'tags?', get means() { return rule(`Patches count for their Tag while they have an effect. ${SPIRIT.on ? 'Gear counts for each of its elements.' : 'Gear counts for the pendant that points at it.'}`, `${num(2)}, ${num(4)} and ${num(8)} of the same Tag each add a bonus.`); } },
+  tag: { name: 'Tag', find: 'tags?', get means() { return rule(`Patches count for their Tag while they have an effect. ${SPIRIT.on ? 'Gear counts for each of its elements.' : 'Gear counts for the pendant that points at it.'}`, `${num(4)} and ${num(8)} of the same Tag each add a bonus.`); } },
   bug: { name: 'Bug', find: 'bugs?', means: rule(`A kind of patch: ${allOf('bug')}`) },
   plant: { name: 'Plant', find: 'plants?', capital: true, means: rule(`A kind of patch: ${allOf('plant')}`) },
   bird: { name: 'Bird', find: 'birds?(?! bath)', capital: true, means: rule(`A kind of patch: ${allOf('bird')}`) },
