@@ -55,6 +55,8 @@ interface Spot { tip: THREE.Vector3; inner: THREE.Vector3; at: number; gone: num
 interface Strand { from: number; long: number; deep: number; wide: number; seed: number; /** Whether it rolls up at its end. With all of them it looks like handwriting. */ curls: boolean; points: { at: number; p: THREE.Vector3 }[]; done: boolean }
 interface Puff { p: THREE.Vector3; v: THREE.Vector3; at: number; last: number; size: number; seed: number; tint: Tint }
 interface Trail { look: WindLook; key: object; spots: Spot[]; ms: number; /** How long until the next spot, in milliseconds. */ step: number; share: number; over: boolean; tint: Tint; strong: number; hard: number; seed: number; strands: Strand[]; next: number; shed: number; hand: { x: number; z: number; turn: number }; flies?: Flight | null }
+/** A trail that whoever draws it holds on to. */
+export interface Traced { over: boolean }
 /** What a swing tells about itself in one picture. */
 export interface Blade {
   /** The swing it belongs to: a new one begins a new trail. */ key: object;
@@ -105,7 +107,7 @@ export class Wind {
   private ribbons: { points: readonly RibbonPoint[]; strong: number; seed: number; tint: Tint }[] = [];
   private trails: Trail[] = []; private rings: Ring[] = []; private puffs: Puff[] = [];
   private readonly bursts = new Bursts(this);
-  private readonly latest = new Map<number, Trail>();
+  private readonly latest = new Map<number, Trail>(); private readonly traced = new Set<Trail>();
   private readonly strips = { ground: new Strips('ground', 3000, 1), shimmer: new Strips('shimmer', 3000, 2), brush: new Strips('brush', 9000, 2), strand: new Strips('strand', 12000, 3), puff: new Strips('puff', 3000, 3) };
   constructor() {
     for (const { mesh } of Object.values(this.strips)) this.group.add(mesh); this.group.add(this.bursts.mesh);
@@ -113,7 +115,7 @@ export class Wind {
   }
   /** One of each paint, to be made ready behind the loading screen. */
   first() { return (Object.keys(PAINTS) as PaintName[]).map(name => new THREE.Mesh(this.strips[name].mesh.geometry, PAINTS[name]())); }
-  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.bursts.clear(); }
+  clear() { this.trails = []; this.rings = []; this.puffs = []; this.ribbons = []; this.latest.clear(); this.traced.clear(); this.bursts.clear(); }
 
   /** Call for each picture of a swing that leaves a trail. */
   blade(who: number, { key, from, to, ms, x, z, turn, at, tint, hard, strong, flies }: Blade, now: number) {
@@ -147,6 +149,17 @@ export class Wind {
     t.hand = { x, z, turn };
     if (ms >= to) t.over = true;
   }
+  /** Begins a trail for a blade that tells where it is by itself, moment by moment (`along`). Set `over` when it stops. */
+  trace(tint: Tint, hard: number): Traced {
+    const t: Trail = { look: wind.trail === 'today' ? 'gust' : wind.trail, key: {}, spots: [], ms: 0, step: EACH, share: 0, over: false, tint, strong: 1, hard, seed: Math.random(), strands: [], next: 0, shed: 0, hand: { x: 0, z: 0, turn: 0 } };
+    this.traced.add(t); if (wind.trail !== 'today') this.trails.push(t);
+    return t;
+  }
+  /** Where such a blade is now. The air stays where its tip was. */
+  along(trail: Traced, tip: THREE.Vector3, inner: THREE.Vector3, at: number) {
+    const { spots } = trail as Trail, had = spots.at(-1), gone = had ? had.tip.distanceTo(tip) : 0, took = had ? at - had.at : 0;
+    spots.push({ tip: tip.clone(), inner: inner.clone(), at, gone: had ? had.gone + gone : 0, fast: took > 0 ? clamp(gone / took / FAST) : 1 });
+  }
   /** A stab or a punch, which goes straight: from the hand to its point, and half as wide as `wide`. */
   stab(from: THREE.Vector3, to: THREE.Vector3, wide: number, tint: Tint, now: number) {
     if (wind.trail === 'today') return;
@@ -174,14 +187,18 @@ export class Wind {
   /** Shows a ribbon in the next picture, in the paint of Torn gust and with its width to the camera. shines: it is made of light, and as bright at night as by day. */
   ribbon(points: readonly RibbonPoint[], strong: number, seed: number, tint: Tint, shines = false) { this.ribbons.push({ points, strong, seed: shines ? -1 - seed : seed, tint }); }
 
+  /** Draws this picture's air once more, for whoever moved a blade after `frame`. Without it a trail would end a picture behind its blade. */
+  catchUp(now: number) { this.ribbons = this.streamed; this.frame(now, 0, this.facing); }
+  private streamed: Wind['ribbons'] = []; private readonly facing = new THREE.Quaternion();
   frame(now: number, seconds: number, facing: THREE.Quaternion) {
+    this.facing.copy(facing); this.streamed = this.ribbons;
     if (this.bursts.busy) this.bursts.frame(now, seconds);
     const all = Object.values(this.strips);
     if (!this.trails.length && !this.rings.length && !this.puffs.length && !this.ribbons.length) { for (const s of all) if (s.mesh.visible) { s.begin(); s.end(); } return; }
     eye.set(0, 0, -1).applyQuaternion(facing); right.set(1, 0, 0).applyQuaternion(facing); up.set(0, 1, 0).applyQuaternion(facing);
     for (const s of all) s.begin();
     // Air that nobody adds to any more, because the swing was broken off.
-    const going = new Set(this.latest.values());
+    const going = new Set(this.latest.values()); for (const t of this.traced) if (t.over) this.traced.delete(t); else going.add(t);
     for (const t of this.trails) { if (!going.has(t)) t.over = true; if (t.spots.length && now - t.spots.at(-1)!.at > 120) t.over = true; }
     this.trails = this.trails.filter(t => !t.over || !t.spots.length || now - t.spots.at(-1)!.at < 1400);
     for (const t of this.trails) if (t.spots.length > 1) { if (t.look === 'strands') this.strands(t, now); else if (t.look === 'puffs') this.shed(t); else this.sheet(t, now); }
