@@ -223,7 +223,7 @@ export function* paint<C extends HTMLCanvasElement | OffscreenCanvas = HTMLCanva
 }
 
 /** Copies these squares from the whole picture to the one that shows, in round pieces that overlap, so that the edge of what you know looks like a cloud. */
-export function reveal(pen: Pen, whole: HTMLCanvasElement | OffscreenCanvas | ImageBitmap, map: WorldMap, squares: readonly number[]) {
+export function reveal(pen: Pen, whole: HTMLCanvasElement | OffscreenCanvas, map: WorldMap, squares: readonly number[]) {
   if (!squares.length) return;
   const fine = fineOf(map), start = -before(map), radius = SQUARE * 0.78 * fine, found = squares.map(square => { const at = middleOfSquare(square); return [(at.x - start) * fine, (at.z - start) * fine] as const; });
   pen.save();
@@ -244,14 +244,13 @@ export function reveal(pen: Pen, whole: HTMLCanvasElement | OffscreenCanvas | Im
 
 /** The land as far as you have seen it. The rest is clear. */
 export class MapPicture {
-  shown: HTMLCanvasElement | ImageBitmap;
-  /** The same once more of it has to be drawn. What a worker made can only be shown. */
-  private pen: CanvasRenderingContext2D | null = null;
+  readonly shown: HTMLCanvasElement;
+  private readonly pen: CanvasRenderingContext2D;
   /** In tiles: where it begins, along both sides. */
   readonly start: number;
   /** Points for each tile. */
   readonly fine: number;
-  private readonly whole: HTMLCanvasElement | ImageBitmap;
+  private readonly whole: HTMLCanvasElement;
 
   /** Paints it in small parts, one for each time that it is asked to go on, and then shows these squares of it in the same way. */
   static *slowly(map: WorldMap, pathed: boolean, seen: () => readonly number[]): Generator<void, MapPicture> {
@@ -266,22 +265,13 @@ export class MapPicture {
     }
   }
   /** made: what a worker has painted already (map-maker.ts), and what of it shows. */
-  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement | ImageBitmap, shown?: ImageBitmap) {
+  constructor(readonly map: WorldMap, /** With the path to the mountain. */ readonly pathed = false, painted?: HTMLCanvasElement, shown?: HTMLCanvasElement) {
     if (!painted) { const painting = paint(map, pathed); let part = painting.next(); while (!part.done) part = painting.next(); painted = part.value; }
     this.fine = fineOf(map); this.whole = painted; this.start = -before(map);
-    this.shown = shown ?? canvas(this.whole.width);
+    this.shown = shown ?? canvas(this.whole.width); this.pen = this.shown.getContext('2d')!;
   }
 
-  private get onto(): CanvasRenderingContext2D {
-    if (this.pen) return this.pen;
-    if (this.shown instanceof HTMLCanvasElement) return this.pen = this.shown.getContext('2d')!;
-    const made = canvas(this.shown.width);
-    this.pen = made.getContext('2d')!;
-    this.pen.drawImage(this.shown, 0, 0);
-    this.shown.close(); this.shown = made;
-    return this.pen;
-  }
   /** Shows more of it. */
-  reveal(squares: readonly number[]) { if (squares.length) reveal(this.onto, this.whole, this.map, squares); }
-  forget() { this.onto.clearRect(0, 0, this.shown.width, this.shown.height); }
+  reveal(squares: readonly number[]) { if (squares.length) reveal(this.pen, this.whole, this.map, squares); }
+  forget() { this.pen.clearRect(0, 0, this.shown.width, this.shown.height); }
 }

@@ -39,7 +39,7 @@ export const HUFFBALL: Kind = {
   radius: 0.36, target: 0.64, stroll: 1, sight: 0, lose: 13, roam: 17, sprout: 700,
   range: 2.8, wind: HUFF.sting.wind, lock: HUFF.sting.lock, pounce: HUFF.leap.flight, leap: 4.2, bite: 0.8,
   hurt: 260, dead: 700, temper: Infinity, madPush: 0, killPush: 5, together: 1, tufts: false,
-  // Only in the combat lab until Tobias has tried it.
+  // Its few homes are in ../rares.ts.
   forest: null,
   form: 0, bodyOf: form => HUFF.body[sizeOf(form)]!,
   steady: imp => imp.state !== 'tired',

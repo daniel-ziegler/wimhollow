@@ -19,6 +19,8 @@ import { westBy } from '../moved';
 import type { WorldMap } from '../map';
 import { mountainOf } from '../mountain';
 import { fillBar, hasLookedAt, hasPlaced } from './bag';
+import { densOf } from './combat';
+import type { RareKind } from './rares';
 import { backAt, type BossKind } from './bosses/boss';
 import { cairnsIn } from './cairns';
 import { after, movesText, solve as wayOut } from './cairn-stones';
@@ -90,6 +92,8 @@ export interface Stage {
   readonly falls?: true;
   /** It begins on the way to this camp. Only on land that has it. */
   readonly camp?: GameIsle;
+  /** It begins near this rare enemy. Only on land where that has homes. */
+  readonly rare?: RareKind;
   /** After the story, just inside the inner gate of a late boss. `both`: with the two behind the doors beaten. Only on land that has them. */
   readonly late?: 'open' | 'both';
   /** How far on the way to the ruined market. Only on land that has it. */
@@ -115,6 +119,9 @@ const { mantis, ram, boss } = { mantis: (a: Adventure) => a.land.map.mantis!, ra
 /** Just inside the ring where it fights, or below the glade. */
 const atLate = (kind: LateKind) => (a: Adventure): Spot => { const { map } = a.land, site = map.camps?.find(c => c.id === (kind === 'knightshift' ? 'barracks' : 'larder')); return kind === 'midnight' ? below(mantis(a), 14) : site ? onSite(site, [0, 19]) : CAMP; };
 const atCampOf = (id: GameIsle) => (a: Adventure): Spot => { const site = a.land.map.camps?.find(c => c.id === id); return site ? entranceOf(site) : CAMP; };
+
+/** Some way from where this rare enemy is now, so that people see it before it sees them. */
+const atRare = (kind: RareKind) => (a: Adventure): Spot => { const home = densOf(a).finish().rareHome(kind); return home ? below(home, 11) : CAMP; };
 
 export const STAGES: readonly Stage[] = [
   { id: 'waking', part: 'The first trail', name: 'Waking up', about: 'Wim calls you, and the first puzzle waits', step: 'puzzle' },
@@ -175,6 +182,8 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-well', name: 'The Sunken Chest', about: 'Wind it up while they come over the bridges. For three or four', camp: 'well', at: atCampOf('well') },
   { id: 'camp-brothers', name: 'The Two Brothers', about: 'Both have to fall together. For four', camp: 'brothers', at: atCampOf('brothers') },
   { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
+  { id: 'rare-barkguard', part: 'Rare enemies', name: 'The Barkguard', about: 'Its shield takes nearly everything from the front', rare: 'barkguard', at: atRare('barkguard') },
+  { id: 'rare-huffball', name: 'The Huffball', about: 'Dash as its tentacles arrive, or it drinks from you', rare: 'huffball', at: atRare('huffball') },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
@@ -199,6 +208,7 @@ export const STAGES: readonly Stage[] = [
     gets: { axe_amber: 1 }, gone: ['axe_stone'],
     bag: { birch_wood: 10, branch: 14, stone: 14, reed: 6, thistle_tuft: 8, glow_gem: 8, amber: 6, glowcap: 6, beeswax: 3, bark_curl: 2, starberry: 6 },
   },
+  { id: 'rare-prismhorn', name: 'The Prismhorn', about: 'A rare enemy. Break a half of its shell, or there will be another', rare: 'prismhorn', at: atRare('prismhorn'), level: 7, xp: 60 },
   {
     id: 'bellwether', name: 'The Tollstorm', about: 'The boss on the mountain', at: a => below(ram(a), 13), level: 7, xp: 120, solves: ['mole-1'], learns: ['edelweiss_spear', 'clover_boots'],
     gets: { sky_bell: 1, moonsliver: 1, pick_silver: 1 }, gone: ['thorn_sword', 'pick_amber'], wears: { weapon: 'moonsliver' },
@@ -217,7 +227,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.late || !!lateHome(map, 'knightshift')) && (!s.nearly || map.divided) && (!s.rare || map.mountain === 'climb') && (!['cook', 'stump-spirit', 'spirit-mount', 'riddles', 'mount-bridge'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);

@@ -39,7 +39,7 @@ const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7
 const TALL = 3;
 /** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
 const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
-const TRIES = 4000, REST = 60, TILES = 2500;
+const TRIES = 4000, REST = 8, TILES = 300;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
 /** Every tile that people can walk to from the start, or from another spot. It rests after every so many, because the whole land takes up to a second, but not so often that the shrines come late: without them people read that they have the highest level. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
