@@ -24,7 +24,7 @@ import { slipped } from './moves/slips';
 import type { Blade, More, Person, Pose } from '../game';
 import { shieldOnArm, straps } from './acorn-shield';
 import { bent, Cloth } from './cloth';
-import { ahead, gently } from './ahead';
+import { ahead } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
@@ -577,7 +577,8 @@ export class PeopleView {
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
-  private *weapons(): Generator<void, void> { for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) { const shape = heldShape(item); if (shape) this.items.set(item, shape); yield; } }
+  /** Makes the shape of every weapon, one at a time (`gently`), so that no picture waits 10 milliseconds or more for one when a friend arrives with it or somebody changes theirs in a fight. */
+  *weapons(): Generator<void, void> { for (const item of Object.keys(WEAPONS)) if (isWeapon(item) && item !== 'fists' && !this.items.has(item)) { const shape = heldShape(item); if (shape) this.items.set(item, shape); yield; } }
 
   /** Outfits have a tone more of light than the usual clothes. */
   private readonly formed: THREE.ShaderMaterial;
@@ -588,8 +589,6 @@ export class PeopleView {
     if (!studio) this.group.add(this.feet);
     this.formed = inkFill(marks(PERSON | SOLID)); this.formed.fragmentShader = formed(this.formed.fragmentShader);
     if (!studio && !TESTING_ONE) for (const hood of HOOD_IDS) ahead(() => { cutFor(hood); });
-    // Every weapon, so that no picture waits 10 milliseconds or more for the shape of one when a friend arrives with it or somebody changes theirs in a fight.
-    if (!studio && !TESTING_ONE) gently(this.weapons(), () => {}, () => false);
     if (studio) for (const paint of [this.fill, this.formed, this.line, this.glow]) paint.uniforms = { ...paint.uniforms, ...studio };
   }
 
