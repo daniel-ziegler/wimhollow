@@ -4,7 +4,9 @@ import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CAMP_SITES, campAt, inCamp, onSite } from '../src/rules/camps-land';
 import { STEP_MS } from '../src/rules/config';
 import { nextNight } from '../src/rules/daytime';
-import { densOf, impsIn } from '../src/rules/features/combat';
+import { wayTo } from '../src/client/allies/way';
+import { bossesOf, type BossKind } from '../src/rules/features/bosses';
+import { densOf, heal, impsIn } from '../src/rules/features/combat';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
 import { CALLS } from '../src/rules/features/rally';
@@ -112,4 +114,28 @@ it('takes people to a camp whose horn is blown, but nobody without a call, out o
   adventure.moveTo(ann, horn.x + 0.9, horn.z + 1); ask(ann, { blow: horn.id }); ask(bo, { come: 'terraces' });
   expect(isThere(bo)).toBe(true); expect(isThere(cy)).toBe(false);
   w.run(CALLS); ask(cy, { come: 'terraces' }); expect(isThere(cy)).toBe(false);
+}, 120_000);
+
+it('leads from the storm doors to all three late bosses, and gives everyone who was there their part once', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), here = [ann, bo], has = (item: 'rose_binding' | 'star_sapphire') => here.map(p => adventure.bag(p)[item] ?? 0);
+  const boss = (kind: BossKind) => bossesOf(adventure).find(b => b.kind === kind)!, beatIt = (kind: BossKind) => {
+    for (let i = 0; i < 4000 && boss(kind).act !== 'beaten'; i++) { for (const p of here) { boss(kind)['hitBy'].add(p.id); heal(adventure, p, 500); } if (!boss(kind)['untouched']) boss(kind)['suffer'](ann.id, 400, 0, false); w.run(100); }
+    expect(boss(kind).act, kind).toBe('beaten'); w.run(9000);
+  };
+  openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
+  adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
+  for (const [id, kind, many] of [['barracks', 'knightshift', 1], ['larder', 'snufferer', 2]] as const) {
+    const site = CAMP_SITES.find(s => s.id === id)!, into = () => { const from = onSite(site, [0, 11]), to = onSite(site, [0, 26]); return wayTo(adventure.land, adventure.land.nearestFree(from.x, from.z), to, 2) !== null; };
+    for (const p of here) go(adventure, p, id, GROUNDS[id].begins); w.run(300);
+    expect(into(), `${id}: gate`).toBe(false);
+    for (const imp of stagesOf(adventure).get(id)!.foesHere) beat(imp);
+    w.run(1500); expect(into(), `${id}: open gate`).toBe(true);
+    for (const p of here) go(adventure, p, id, [0, 27]); w.run(3000);
+    beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
+    for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
+  }
+  expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([false, false]);
+  for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
+  expect((boss('seamantis') as { late?: string }).late).toBe('midnight');
+  beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);
 }, 120_000);
