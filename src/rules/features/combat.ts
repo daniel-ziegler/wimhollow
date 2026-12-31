@@ -807,6 +807,7 @@ class Fight {
     let did: number;
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
+    if (!unseen) rouse(adventure, this.imps.friendsOf(imp, player), player);
     adventure.news('combat', { hit: imp.id, by: player.id, hp: imp.hp, dir: round(dir), did: round(did), from: sourceOr('ability'), ...(far && { far }), ...(imp.thrown?.at === adventure.now && { to: [round(imp.thrown.to.x), round(imp.thrown.to.z)], ms: imp.thrown.ms, ends: imp.thrown.at + imp.thrown.ms, ...(imp.thrown.flies && { flies: true }), ...(move.drag && { drags: true }) }) });
     if (imp.hp === 0) this.ended(imp);
   }
@@ -849,6 +850,7 @@ class Fight {
     if (!isQuiet) imp.hitBy.add(key);
     const hero = this.hero(player), had = imp.hp; this.fights(hero);
     const over = this.imps.sting(imp, damage, minds), whom = isQuiet ? null : this.mind(player, imp, had, true);
+    if (minds) rouse(this.adventure, this.imps.friendsOf(imp, player), player);
     if (over) imp.hitBy.add(key); else if (minds && whom !== null) { if (this.adventure.gear) this.imps.turnTo(imp, whom); else imp.target ??= player.id; }
     const did = round(over ? damage : had - imp.hp);
     if (over) this.beaten(player, imp, did); else if (did) this.adventure.news('combat', { stung: imp.id, by: player.id, did, from: sourceOr('patch') });
