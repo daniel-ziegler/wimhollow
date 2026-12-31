@@ -116,7 +116,7 @@ const spirit = new THREE.ShaderMaterial({
 /** How far up an item it is held, in tiles, and how long a sword is from there. */
 export const GRIP = 0.16; export const BLADE = 1.1;
 /** For those that are longer or shorter. Beside the arm, that is what a swing's marks grow from. */
-export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
+export const tipOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 0.76 : weapon === 'emberwood_crossbow' ? 0.86 : weapon === 'storm_staff' ? 1 : weapon === 'nightglass_halberd' ? 1.85 : kinOf(weapon) === 'greatsword' ? 1.6 : weapon === 'edelweiss_spear' ? 1.7 : weapon === 'bellringer' ? 0.9 : weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 0.98 : kinOf(weapon) === 'thorn_sword' ? 1 : kinOf(weapon) === 'acorn_shield' ? 0.4 : BLADE);
 /** A sword for both hands is held higher up its long grip, and the other hand is this far below. */
 const HIGHER = 0.2, LOWER = 0.23, WIDER = 0.4;
 /** The Nightglass Halberd is held with the hands further apart, as one holds a pole. */
@@ -320,6 +320,8 @@ const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).sca
 const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' || item === 'nightglass_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** A shield in the hand that strikes: bigger than on an arm, with the fist around the handle behind its middle. `out` is what brings that middle, 0.27 up the shape, to the hand. */
 const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075, nightglass_shield: 0.075 } } as const;
+/** Something that lies on a weapon, in the same measures as its shape. */
+export const onWeapon = fitted;
 /** Something that lies on the Nightglass Shield, in its own measures, as it is on the one in the hand or on the back. */
 export const onShield = (shape: THREE.BufferGeometry) => fitted(shape.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead.nightglass_shield));
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
@@ -344,6 +346,8 @@ const LIES: Partial<Record<ItemId, Lies>> = {
   edelweiss_spear: slanted([3, 17, -9.1], 0, 0, -0.65), storm_staff: slanted([10, 24, -8.8], 0, 0, -1.1),
   // Bows are flat against the back, their upper end over the shoulder of the hand that takes them, and the string toward the neck.
   willow_bow: slanted([-1.5, 18.2, -9.2], 0.12, 0, 0.68, Math.PI), ramhorn_bow: slanted([-6.8, 22, -8], 0.12, 0, 0.95, Math.PI),
+  // Its upper side is outward, and the limbs are below, away from the hood.
+  emberwood_crossbow: slanted([-6, 21.5, -9.4], 0, Math.PI, 2.45),
   // Shields have their face outward, and lean on the back so that their upper edge stays off the hood.
   acorn_shield: slanted([0, 17.6, -6.4], -0.02, Math.PI, 0), silver_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0), nightglass_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0),
 };
@@ -605,7 +609,7 @@ export class PeopleView {
     if (sharp) this.blades.set(key, usual); else this.items.set(item, usual);
     const made = sharp && !rose ? usual : this.madeOf(item, usual, of);
     // Each bow bends by itself.
-    const bends = kinOf(item) === 'willow_bow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
+    const bends = kinOf(item) === 'willow_bow' && item !== 'emberwood_crossbow', shape = bends ? made.clone() : made, limbs: Limbs | null = bends ? { shape, rest: (shape.getAttribute('position').array as Float32Array).slice(), now: 0 } : null;
     const joint = new THREE.Group(), back = new THREE.Group(), shine = new THREE.Group(), paints: Held['paints'] = [shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)];
     this.cover ??= fitted(sheath());
     if (ethereal) { const mesh = new THREE.Mesh(shape, spirit); mesh.renderOrder = 3; joint.add(mesh); } else this.paint(joint, shape);

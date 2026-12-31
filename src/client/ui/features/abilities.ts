@@ -1,6 +1,7 @@
 // In worlds with gear: what the off-hand and the pendant do. Right click or the comma key uses the off-hand, and Shift or F the pendant.
 // The slots left of the bar show all four abilities and their waits (ui/slot-waits.ts). Whoever plays with their fingers also gets round buttons,
 // two of them from here. The Fire Pendant's own is the Fireball button, which stands where the pendant's is.
+import { HOP } from '../../../rules/features/crossbow';
 import { plungeTo } from '../../../rules/features/nightglass-shield';
 import { KNIVES } from '../../../rules/features/offhands';
 import { knivesLeft } from '../../view/features/offhands';
@@ -70,12 +71,12 @@ export const abilities: StartScreen = app => {
     const stabs = item === 'edelweiss_spear' ? stabsAfter(since === undefined ? 0 : performance.now() - since) : null;
     const aim = at && Math.hypot(at.x - me.x, at.z - me.z) > 0.2 ? Math.atan2(at.x - me.x, at.z - me.z) : fight.looks.get(game.you) ?? me.facing;
     const behind = slot === 'offhand' && item === 'nightglass_daggers' ? fight.comesOut(aim) : null;
-    const dash = behind ?? (stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : slot === 'offhand' && item === 'nightglass_shield' ? { dir: aim, far: plungeTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity) } : null), way = dash?.dir ?? aim, dir = behind?.back ? Math.atan2(-Math.sin(way), -Math.cos(way)) : way;
+    const hops = slot === 'offhand' && item === 'emberwood_crossbow', dash = behind ?? (stabs ? fight.dashTo(aim, stabs) : slot === 'offhand' && item === 'thorn_sword' ? fight.leapTo(aim, LEAP.far, LEAP.stops, LEAP.homes) : slot === 'offhand' && item === 'bellringer' ? { dir: aim, far: jumpTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity, since === undefined ? 0 : heldFor('bellringer', performance.now() - since)) } : slot === 'offhand' && item === 'nightglass_shield' ? { dir: aim, far: plungeTo(at ? Math.hypot(at.x - me.x, at.z - me.z) : Infinity) } : hops ? { dir: aim, far: HOP.far } : null), way = hops ? aim + Math.PI : dash?.dir ?? aim, dir = hops ? aim : behind?.back ? Math.atan2(-Math.sin(way), -Math.cos(way)) : way;
     if (slot === 'offhand') fight.charged = isHeld(item) && since !== undefined ? heldFor(item, performance.now() - since) : 0;
     if (slot === 'offhand' && takesBoth(item)) { const now = performance.now(); if (waitOf('offhand', now).left > 0 || !fight.special(now, dir, stabs === null ? null : stabsOf(stabs), dash?.far, way)) return false; }
     if (stabs) app.ask('spear', { stabs, far: dash!.far });
     else if (behind) app.ask('daggers', { far: behind.far });
-    else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : item === 'nightglass_shield' ? 'nightglassShield' : 'moreRightClicks', { far: dash.far });
+    else if (dash && !hops) app.ask(item === 'bellringer' ? 'rightClicks' : item === 'nightglass_shield' ? 'nightglassShield' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' || item === 'moonwood_lantern' ? app.pointedAt : null;
     app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
