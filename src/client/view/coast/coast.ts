@@ -26,6 +26,9 @@ const MOMENT = { walking: 2.5, hurried: 24 };
 /** Around how many tiles from its middle a piece of the coast reaches. */
 const WIDE = PIECE * 0.75 + 12;
 
+/** The ways around a spot. The large rocks in the sea need water in each, or they would stand in the cliff. */
+const ROUND = [[0, 0], [1, 0], [0.707, 0.707], [0, 1], [-0.707, 0.707], [-1, 0], [-0.707, -0.707], [0, -1], [0.707, -0.707]] as const;
+
 /** Tiles over which rock and columns run into each other, and how long a stretch of coast is at least before it gets a kind of its own. */
 const MIXED = 6, SMALL = 14;
 
@@ -46,11 +49,15 @@ export class CoastView {
   /** Where the Hollow's columns take over from the rock and the other way round, along the line. */
   private readonly borders: readonly { readonly s: number; readonly violet: boolean }[];
 
+  /** Places along the shore, and whether each is the Hollow's. The sea takes its color from all of them, the nearest most, so that one runs into the other without a line. */
+  private readonly kinds: readonly { readonly x: number; readonly z: number; readonly violet: number }[];
+
   constructor(private readonly wild: Wild, private readonly coast: Coast, private readonly size: number, private readonly paint: Paint, private readonly right: THREE.Vector3, private readonly up: THREE.Vector3) {
     if (coast.clouds) { this.bank = paint.cliffs.clone(); this.bank.uniforms = paint.cliffs.uniforms; this.bank.side = THREE.DoubleSide; this.bank.fragmentShader = paint.cliffs.fragmentShader.replace(ROCK_FRAGMENT, () => PUFF_FRAGMENT); paint.cliffs.fragmentShader = intoClouds(paint.cliffs.fragmentShader, true); }
     this.line = new CoastLine(coast, size);
     this.level = (x, z) => coast.level(x, z);
     this.borders = this.turns();
+    this.kinds = Array.from({ length: this.line.pieces * 3 }, (_, i) => { const { x, z } = this.line.middle(i / 3 - 0.5), inside = (at: number) => Math.min(size - 14, Math.max(14, at)); return { x, z, violet: this.violet(inside(x), inside(z)) ? 1 : 0 }; });
     this.group.add((this.gulls = new Gulls()).mesh, onTheSand(coast, driftwood(coast, size, coast.wood)));
   }
 
@@ -101,7 +108,7 @@ export class CoastView {
     }
     // What lies in the water. The largest things stand only where their front can be seen.
     const out = (i: number, far: number) => { const r = rims[Math.min(rims.length - 1, i)]!; return { x: r.x + r.nx * far, z: r.z + r.nz * far, front: r.nx * 0.669 + r.nz * 0.743, violet: violet[Math.min(violet.length - 1, i)]! }; };
-    const roll = chance(n * 37 + 5, 1, 941), middle = out(Math.round(count / 2), 5.2), open = level(middle.x, middle.z) < -3.4 && coast.land(middle.x, middle.z) < -3.4 && middle.front > 0.45 && !middle.violet && coast.misty(middle.x, middle.z) < 0.2;
+    const roll = chance(n * 37 + 5, 1, 941), middle = out(Math.round(count / 2), 7.6), open = level(middle.x, middle.z) < -3.4 && ROUND.every(([a, b]) => coast.land(middle.x + a * 4.6, middle.z + b * 4.6) < -1.8) && middle.front > 0.45 && !middle.violet && coast.misty(middle.x, middle.z) < 0.2;
     const large = open && roll < 0.3;
     if (large) yield* roll < 0.13 ? arch(middle.x, middle.z, level, into) : stack(middle.x, middle.z, n * 7 + 3, level, into);
     for (let k = 0; k < 3; k++) {
@@ -142,8 +149,8 @@ export class CoastView {
   private *flood(i: number, j: number, square: Square): Generator<void> {
     const { coast, level } = this, west = i * SQUARE, north = j * SQUARE, at: number[] = [], sea: number[] = [], run: number[] = [], index: number[] = [], step = SQUARE / CORNERS;
     for (let b = 0; b <= CORNERS; b++) for (let a = 0; a <= CORNERS; a++) {
-      const x = west + a * step, z = north + b * step, y = level(x, z), s = this.line.near(x, z), { x: mx, z: mz } = this.line.middle(s / PIECE - 0.5);
-      let hollow = 0; const inX = Math.min(this.size - 14, Math.max(14, mx)), inZ = Math.min(this.size - 14, Math.max(14, mz)); for (const [u, v] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]] as const) hollow += this.violet(inX + u, inZ + v) ? 0.2 : 0;
+      const x = west + a * step, z = north + b * step, y = level(x, z);
+      let hollow = 0, all = 0; for (const c of this.kinds) { const far = 1 / ((c.x - x) ** 2 + (c.z - z) ** 2 + 6) ** 2; all += far; hollow += far * c.violet; } hollow /= all;
       at.push(x, y, z); sea.push((y - SEA.low) / (SEA.beach - SEA.low), hollow); run.push(...flowAt(this.wild, x + this.up.x * y * LEVEL, z + this.up.z * y * LEVEL));
     }
     for (let b = 0; b < CORNERS; b++) for (let a = 0; a < CORNERS; a++) {
@@ -204,7 +211,7 @@ export class CoastView {
     for (let j = Math.floor((z - reach) / SQUARE); j <= (z + reach) / SQUARE; j++) for (let i = Math.floor((x - reach) / SQUARE); i <= (x + reach) / SQUARE; i++) {
       const mx = (i + 0.5) * SQUARE, mz = (j + 0.5) * SQUARE;
       // The cliffs of the large ruined market reach further out than anything else, but for the start's edge below the larger mountain.
-      if (Math.min(mz > 150 ? mx + MARKET : mx, mz, size - mx, size - mz) < (coast.clouds ? -PAST - 60 : -PAST) || coast.land(mx, mz) > SQUARE) continue;
+      if (Math.min(mz > 150 ? mx + MARKET : mx, mz, size - mx, size - mz) < (coast.clouds ? -PAST - 60 : -PAST) || coast.land(mx, mz) > SQUARE * 1.2) continue;
       const far = this.off(mx, mz, SQUARE * 0.71, look);
       if (far < SOON) squares.push({ i, j, far });
     }
