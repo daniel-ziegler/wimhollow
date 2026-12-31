@@ -21,8 +21,6 @@ export interface Player extends Body {
   credit: number;
   /** What their boots let them do. Without any there is no dash. */
   boots: Dashing | null;
-  /** How many times as fast they walk, with what their boots do on top. features/knacks.ts keeps it up to date, and tells their browser. */
-  quick: number;
   /** Dashes this player may still start. Fills with real time too, up to what the boots hold. */
   charge: number;
   /** Which step of a dash was taken last, or 0. */
@@ -86,7 +84,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -177,7 +175,7 @@ export class World {
       let took = 0;
       while (took < wanted && player.queue.length && player.credit >= 1) {
         const move = this.allowed(player, player.queue.shift()!);
-        this.land.stride(player, move, (player.boots?.pace ?? 1) * player.quick);
+        this.land.stride(player, move, player.boots?.pace);
         if (player.face !== null && !move.dash) player.facing = player.face;
         player.credit--;
         took++;

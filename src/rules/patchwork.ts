@@ -209,9 +209,9 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   lucky_penny: charm(one, [[0, R]], () => ({ crits: 0.15 })),
   spinning_top: charm(two, [[1, R]], () => ({ finales: 1, grander: 1 })),
   dragonfly: charm(two, [[1, R], [0, L]], () => ({ quicker: 0.15 })),
-  hourglass: charm(one, [[0, R]], () => ({ hastens: 0.25 })),
+  hourglass: charm(one, [[0, R]], () => ({ hastens: 0.4 })),
   cuckoo_clock: charm(two, [[1, R]], () => ({ ticks: 1 }), { most: 1 }),
-  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.2 }),
+  pocket_watch: charm([[0, 0], [1, 0], [0, 1]], [], undefined, { cools: 0.4 }),
   grasshopper: charm(one, [[0, R]], () => ({ opens: true })),
   hand_mirror: charm(two, [[1, R]], () => ({ mirrors: 0.35 })),
   prize_pumpkin: charm(four, [[1, R]], () => ({ giant: 0.45, bigger: 0.5, stronger: 0.8, quicker: -0.35 })),
@@ -439,8 +439,7 @@ export const kindles = ({ stronger = 0, quicker = 0, giant }: Change): boolean =
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, hastens, ticks }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
-  // Efficacy makes a Rush stronger (rushWith), and does nothing for a Surge.
-  if (energyIn(item)) return quicker > 0 || (efficacy > 0 && energyIn(item) === 'yellow') || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
+  if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
   // The Speed of a Rain Barrel is that of the energy in it, so it does nothing for anything else.
   if (holds || drums || bleeds) return false;
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';

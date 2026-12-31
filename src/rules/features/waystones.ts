@@ -3,8 +3,9 @@
 import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
-import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
-import { isRiding } from './canoe';
+import { nowAt } from '../moved';
+import { hasWaystones, isAmongCanoes, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
+import { isRiding, makeWay } from './canoe';
 import { isDown, keepSafe, mindsIn } from './combat';
 import { inCombat } from './in-combat';
 import type { Feature } from './feature';
@@ -30,11 +31,10 @@ const ARRIVES = 2500;
 /** People are looked at this often, in milliseconds. */
 const LOOKS = 400;
 
-type Spot = { readonly x: number; readonly z: number };
 /** `all`: their page asked for every one of them, for trying things. That is never saved, so what they really bought stays as it is. */
 interface Mine { lit: Set<WaystoneId>; bought: Set<WaystoneId>; all?: true }
 const canGo = ({ all, bought }: Mine, id: WaystoneId) => all === true || bought.has(id);
-const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number; mountain: boolean; going: Map<Player, { to: WaystoneId | Spot; at: number }> }>();
+const all = new WeakMap<Adventure, { people: Map<string, Mine>; next: number; mountain: boolean; going: Map<Player, { to: WaystoneId; at: number }> }>();
 const worldOf = (adventure: Adventure) => { let of = all.get(adventure); if (!of) all.set(adventure, of = { people: new Map(), next: 0, mountain: isMistCleared(adventure), going: new Map() }); return of; };
 const noteOf = (key: string) => `waystones:${key}`, toldOf = (key: string) => `waystones-told:${key}`;
 function mineOf(adventure: Adventure, player: Player): Mine {
@@ -79,7 +79,7 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   const { land } = adventure, big = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && t.kind !== 'bramble' && far(t, { x, z }) < ROOM + 3);
   for (let r = 0; r < ROOM; r += 1) for (let i = 0, n = Math.max(1, Math.round(r * 5)); i < n; i++) {
     const at = { x: x + Math.round(Math.sin(i / n * Math.PI * 2) * r), z: z + Math.round(Math.cos(i / n * Math.PI * 2) * r) };
-    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5)) return at;
+    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5 && !(t.kind === 'canoe' && isAmongCanoes(land.map, at)))) return at;
   }
   return null;
 }
@@ -91,25 +91,22 @@ function buy(adventure: Adventure, player: Player, id: WaystoneId) {
   save(adventure, player, id);
 }
 const placeOf = (adventure: Adventure, id: WaystoneId) => adventure.thingsOf('waystone').find(t => t.state.stone === id);
-function go(adventure: Adventure, player: Player, id: WaystoneId) { if (placeOf(adventure, id) && canGo(mineOf(adventure, player), id)) takeTo(adventure, player, id); }
-/** They dissolve here and come together again there, unless they fight, ride or lie down. Says whether they are on their way. */
-export function takeTo(adventure: Adventure, player: Player, to: WaystoneId | Spot): boolean {
+function go(adventure: Adventure, player: Player, id: WaystoneId) {
   const { going } = worldOf(adventure);
-  if (going.has(player) || isDown(adventure, player)) return false;
+  if (going.has(player) || !placeOf(adventure, id) || !canGo(mineOf(adventure, player), id) || isDown(adventure, player)) return;
   if (isRiding(adventure, player) || inCombat(adventure, player)) {
     adventure.news('waystones', { stays: true } satisfies WaystoneNews, player);
     adventure.say(player, isRiding(adventure, player) ? 'Not while you are in the canoe.' : 'Not in the middle of a fight.');
-    return false;
+    return;
   }
-  going.set(player, { to, at: adventure.now + DISSOLVES });
+  going.set(player, { to: id, at: adventure.now + DISSOLVES });
   keepSafe(adventure, player, DISSOLVES + ARRIVES);
   adventure.news('waystones', { who: player.id, now: 'leaves' } satisfies WaystoneNews);
-  return true;
 }
-function arrive(adventure: Adventure, player: Player, to: WaystoneId | Spot) {
-  const stone = typeof to === 'string' ? placeOf(adventure, to) : undefined, spot = typeof to === 'string' ? null : to;
-  if ((stone || spot) && !isDown(adventure, player) && !isRiding(adventure, player)) {
-    const at = stone ? besideStone(adventure, player, stone) : adventure.land.nearestFree(spot!.x, spot!.z);
+function arrive(adventure: Adventure, player: Player, id: WaystoneId) {
+  const stone = placeOf(adventure, id);
+  if (stone && !isDown(adventure, player) && !isRiding(adventure, player)) {
+    const at = besideStone(adventure, player, stone);
     adventure.moveTo(player, at.x, at.z);
     keepSafe(adventure, player, ARRIVES);
   }
@@ -122,14 +119,15 @@ export const waystones: Feature = {
     const has = hasWaystones(adventure.land.map), there = new Set<unknown>();
     for (const old of adventure.thingsOf('waystone')) {
       const { stone } = old.state;
-      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, waystoneOf(stone)) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
+      if (has && isWaystoneId(stone) && !there.has(stone) && far(old, nowAt(adventure.land.map, waystoneOf(stone))) < MOVED && standsWell(adventure.land.map, old)) there.add(stone); else adventure.remove(old);
     }
     if (!has) return;
     for (const id of WAYSTONE_IDS) {
-      const at = there.has(id) ? null : roomFor(adventure, waystoneOf(id));
+      const at = there.has(id) ? null : roomFor(adventure, nowAt(adventure.land.map, waystoneOf(id)));
       if (!at) continue;
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
+      if (waystoneOf(id).amongCanoes) makeWay(adventure, at);
     }
     clearViews(adventure, waystoneGround(adventure));
   },

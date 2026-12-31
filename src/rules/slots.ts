@@ -2,7 +2,7 @@
 //
 // A bag only knows how many someone has of each item. All stacks of it are full but one, the started one, which is used
 // up first and fills up first. A slot holds one stack, so an item can have several. What has no slot is in the bag.
-import { allGathered, freeSlot, gatherSpacesIn, isGathered, takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
+import { freeSlot, takesSpace, listItems, spacesIn, spacesUsed, stackOf, stacksOf, type ItemId, type Items } from './items';
 
 export const SLOTS = 9;
 export type Bar = readonly (ItemId | null)[];
@@ -83,8 +83,6 @@ export function settle(bag: Bag, slots: Slots, before: Bag, fills: (item: ItemId
     const had = count(before, item), at = slotsWith(next.bar, item), grew = stacksOf(item, has) - stacksOf(item, had);
     if (grew <= 0) continue;
     if (!fills(item) || (had && !at.length)) continue;
-    // What people gather goes into the bag for it and not into the bar, while there is room.
-    if (isGathered(item) && gatherSpacesIn(bag) > 0 && allGathered(bag, next.bar)) continue;
     for (let some = had || !at.length ? grew : grew - 1; some > 0; some--) {
       const slot = next.bar.indexOf(null);
       if (slot < 0) break;
@@ -92,7 +90,7 @@ export function settle(bag: Bag, slots: Slots, before: Bag, fills: (item: ItemId
     }
   }
   while (spacesUsed(bag, next.bar) > spacesIn(bag)) {
-    const { bar } = next, slot = freeSlot(bag, bar), rest = listItems(bag).filter(([id, has]) => takesSpace(id) && !(isGathered(id) && allGathered(bag, bar)) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
+    const { bar } = next, slot = freeSlot(bag, bar), rest = listItems(bag).filter(([id, has]) => takesSpace(id) && slotsWith(bar, id).length < stacksOf(id, has)).map(([id]) => id);
     const item = rest.findLast(id => !bar.includes(id)) ?? rest.at(-1);
     if (slot < 0 || !item) break;
     next = putIn(bag, next, item, slot);

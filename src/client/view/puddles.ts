@@ -6,9 +6,6 @@ import type { Land } from '../../rules/land';
 import { solidRadius, thingInfo } from '../../rules/things';
 import { MOST_PUDDLES, SKY } from './sky';
 
-/** Something strikes the ground here: a puddle splashes and gets rings. False where there is none. features/rain.ts sets it. big: from 0 to 1. */
-export const pools: { strike: ((x: number, z: number, big: number) => boolean) | null } = { strike: null };
-
 export interface Puddle { x: number; z: number; r: number; own: number }
 /** The land is laid out in squares this many tiles wide, with at most one puddle in each. This share of them has one. */
 const APART = 5.5, SOME = 0.8;

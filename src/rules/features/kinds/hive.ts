@@ -9,10 +9,9 @@ import type { Imp } from '../imps';
 import { brewHoney, flingHoney, HONEY, honeyTarget } from '../honey';
 import { gardenAt, gardensIn } from '../imps';
 import { stun } from '../combat';
-import { isScary } from './dread';
 import { watch } from './fleecer';
 import type { Kind, KindStep } from './kind';
-import { isFrom, tierOf, type TierId } from './ranks';
+import { tierOf, type TierId } from './ranks';
 import type { Loose } from './remade';
 
 /** From one throw to the next, how slowly it backs away from someone close, and how long its arm swings before the honey leaves. */
@@ -38,9 +37,6 @@ export type Hive = Loose<typeof CROWDED> & {
   every?: number;
   /** It throws so many times in a row, by its tier, `apart` from each other: the first at where you are, and the next two each that much further ahead of you. Then it begins again. */
   volley?: { many: Record<TierId, number>; apart: number; damage: number; ahead: number };
-  /** From `from` on it plays by these: it throws further apart, so slowly (`flies`) that whoever sees the mark walks out of it, and one shot at you, the next where you are walking to, in turn.
-   * Only the first of a row leaves a puddle that stays (`lasts`), so that the ground stays free. Nobody has honey of two of them coming at once, and after each row everyone has `rest` without any. */
-  fair?: { from: TierId; every: number; apart: number; flies: number; lasts: number; rest: number; /** What one takes, for the same reason: whoever stays in it has made a mistake. */ damage: number };
   /** A heavy blow while it swells bursts it: it stands there for `dazed`, and honey glues every enemy within `reach` to the spot for `glued`. */
   bursts?: { reach: number; glued: number; dazed: number };
 };
@@ -81,15 +77,9 @@ function wayOut(imp: Imp, { adventure, goal, far }: KindStep): { x: number; z: n
 }
 
 
-/** Until when somebody has honey of a strong one coming, or their rest after it. */
-const busy = new WeakMap<Player, number>();
-/** What dries at once, so that it still splashes. */
-const DRIES = 700;
-
 /** How one with these numbers behaves. */
 export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean => {
-  const { adventure, t, who, goal } = step, { now, players } = adventure, { memory } = imp, fair = C.volley && C.fair && isFrom(C.fair.from, imp.rank) ? C.fair : null;
-  const isFree = (p: Player) => now >= (busy.get(p) ?? 0), takes = (p: Player, wind: number) => { if (fair) busy.set(p, now + wind + memory.left! * (fair.apart + LEAVES + 60) + fair.flies + fair.rest); };
+  const { adventure, t, who, goal } = step, { now, players } = adventure, { memory } = imp;
   if (C.bursts && imp.state === 'dizzy') {
     if (memory.burst) {
       memory.burst = 0;
@@ -122,14 +112,9 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
   }
   /** Begins to throw, and says whether it may already: while enough others attack them it waits, and tries again at the next step. */
   const wind = (at: Player): boolean => {
-    if (fair && !isFree(at)) return false;
     step.set('wind');
     if (imp.state !== 'wind') return false;
-    memory.at = at.id; memory.ready = now + (fair?.every ?? C.every ?? EVERY) / step.haste; memory.left = (C.volley?.many[tierOf(imp.rank)] ?? 1) - 1; memory.nth = 0; imp.dir = step.to(at);
-    takes(at, HIVE.wind);
-    // An Elite throws at somebody else as well.
-    memory.also = 0;
-    if (C.volley && isScary(imp)) { const other = [...players.values()].filter(p => p !== at && step.may(p) && isFree(p) && step.far(p) >= HONEY.nearest && step.far(p) <= HONEY.farthest).sort((a, b) => step.far(a) - step.far(b))[0]; if (other) { memory.also = other.id; takes(other, HIVE.wind); } }
+    memory.at = at.id; memory.ready = now + (C.every ?? EVERY) / step.haste; memory.left = (C.volley?.many[tierOf(imp.rank)] ?? 1) - 1; memory.nth = 0; imp.dir = step.to(at);
     return true;
   };
   switch (imp.state) {
@@ -168,17 +153,15 @@ export function thrower(C: Hive) { return (imp: Imp, step: KindStep): boolean =>
       // They got away. Coming close doesn't stop it any more.
       if (!at || !step.may(at) || step.far(at) > HONEY.farthest + 1.5) { step.set('chase'); return true; }
       step.turn(step.to(at), 10); imp.dir = step.to(at);
-      if (t >= (memory.nth && C.volley ? (fair ?? C.volley).apart : HIVE.wind)) { memory.thrown = 0; step.set('pounce'); }
+      if (t >= (memory.nth && C.volley ? C.volley.apart : HIVE.wind)) { memory.thrown = 0; step.set('pounce'); }
       return true;
     }
     case 'pounce': {
       const at = players.get(memory.at ?? -1);
       step.slow(12);
       if (!memory.thrown && t >= LEAVES) { memory.thrown = 1; if (at) {
-        const { volley } = C, nth = memory.nth!, flies = fair?.flies ?? HONEY.flies, ahead = volley ? volley.ahead * (fair ? nth % 2 : nth % 3) * flies / 1000 : 0, harm = step.blow(fair?.damage ?? volley?.damage ?? HONEY.damage), how = fair ? { flies, lasts: nth ? DRIES : fair.lasts } : {};
-        flingHoney(adventure, imp, { x: at.x + (memory.vx ?? 0) * ahead, z: at.z + (memory.vz ?? 0) * ahead }, harm, step.reach, how);
-        const other = players.get(memory.also || -1);
-        if (volley && other && step.may(other) && step.far(other) <= HONEY.farthest + 1.5) flingHoney(adventure, imp, other, harm, step.reach, how);
+        const { volley } = C, ahead = volley ? volley.ahead * (memory.nth! % 3) * HONEY.flies / 1000 : 0;
+        flingHoney(adventure, imp, { x: at.x + (memory.vx ?? 0) * ahead, z: at.z + (memory.vz ?? 0) * ahead }, step.blow(volley?.damage ?? HONEY.damage), step.reach);
       } }
       if (memory.left && t >= LEAVES + 60) { memory.left--; memory.nth!++; step.set('wind'); } else if (t >= HIVE.pounce) step.set('tired');
       return true;

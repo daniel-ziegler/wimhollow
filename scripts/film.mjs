@@ -66,8 +66,6 @@ export async function film(url, { size = { width: 1280, height: 800 }, scale = 1
   const proxy = !/localhost|127\.0\.0\.1/.test(url) && process.env.HTTPS_PROXY, browser = await playwright().chromium.launch(proxy ? { proxy: { server: proxy } } : {});
   const page = await (await browser.newContext({ viewport: size, deviceScaleFactor: scale })).newPage();
   page.on('pageerror', error => console.log(`ERROR: ${error.message}`));
-  // A paint that the graphics chip can't read isn't drawn, and only the console says so.
-  const unpainted = []; page.on('console', m => { const t = m.text(); if (t.includes('Shader Error') && unpainted.length < 5) unpainted.push(`a paint is not drawn: ${/ERROR: .*/.exec(t)?.[0] ?? t.slice(0, 200)}`); });
   await page.addInitScript(clockwork, same);
   if (before) await page.addInitScript(before);
   await page.goto(url);
@@ -94,7 +92,7 @@ export async function film(url, { size = { width: 1280, height: 800 }, scale = 1
     await sheet.close();
     const { writeFileSync } = await import('node:fs'); writeFileSync(path, Buffer.from(png, 'base64')); console.log(path);
   };
-  return { page, tick, named, strip, unpainted, close: () => browser.close() };
+  return { page, tick, named, strip, close: () => browser.close() };
 }
 
 /** Makes the page of "npm run try" and serves it here. */

@@ -1,7 +1,7 @@
 // Someone eats: the food goes to their mouth, they take a few bites, and fireflies rise from them. Whoever ate something that glows shines in the dark, and food-lights.ts has what else food shows.
 import * as THREE from 'three';
 import type { FoodNews } from '../../../rules/features/food';
-import type { FoodId } from '../../../rules/food';
+import { EATS, type FoodId } from '../../../rules/food';
 import { clamp } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
@@ -15,8 +15,8 @@ import { Guide, Shimmer } from '../food-lights';
 import { LAMPLIGHT, type Lamp } from '../sky';
 import type { FeatureView, Scene } from './scene';
 
-/** In milliseconds: all of it, the hand on its way up or down, and one bite. */
-const RISES = 700, MOONLIGHT = [0xffe27a, 0xfff6cf, 0xffc24a], EATS = 1300, RAISES = 260, BITE = 260;
+/** In milliseconds: how long something of the moon takes to rise, the hand on its way up or down, and one bite. */
+const RISES = 700, MOONLIGHT = [0xffe27a, 0xfff6cf, 0xffc24a], RAISES = 260, BITE = 420;
 
 function live(game: Game): Scene {
   const eating = new Map<number, { food: FoodId; at: number }>(), fight = fightOf(game), group = new THREE.Group(), lamps: Lamp[] = [];
@@ -39,10 +39,12 @@ function live(game: Game): Scene {
     group, lamps, grounded: true, early: true,
     welcome() { eating.clear(); left.clear(); guide.forget(); },
     news(news) {
-      const { who, now: food, saved } = news as FoodNews, life = elementsOf(game).life;
+      const { who, now: food, bites, stops, saved } = news as FoodNews, life = elementsOf(game).life;
       if (saved) life.push(fx => fx.lift('life', () => { const p = game.people.get(who)?.shown ?? { x: 0, z: 0 }; return { x: p.x, z: p.z }; }, 14, 1400));
+      if (bites) eating.set(who, { food: bites, at: performance.now() });
+      // The hand goes down again.
+      if (stops || food) { const on = eating.get(who); if (on && performance.now() - on.at < RAISES) { eating.delete(who); const person = game.people.get(who); if (person) person.shows = null; } else if (on) on.at = Math.min(on.at, performance.now() - EATS.takes + RAISES); }
       if (!food) return;
-      eating.set(who, { food, at: performance.now() });
       let last = { x: 0, z: 0 };
       const at = () => { const p = game.people.get(who)?.shown; if (p) last = { x: p.x, z: p.z }; return last; };
       elementsOf(game).life.push(fx => fx.lift('life', at, 6, 1100));
@@ -54,10 +56,10 @@ function live(game: Game): Scene {
       moons.place(moonsUp(now)); bits.frame(Math.min(100, elapsed) / 1000);
       for (const [who, { food, at }] of eating) {
         const person = game.people.get(who), ms = now - at;
-        if (!person || ms > EATS) { eating.delete(who); if (person) person.shows = null; continue; }
+        if (!person || ms > EATS.takes) { eating.delete(who); if (person) person.shows = null; continue; }
         person.shows = food;
         if (fight.busy(who, now)) continue;
-        const k = clamp(Math.min(ms, EATS - ms) / RAISES), was = person.pose, bite = Math.max(0, Math.sin(ms / BITE * Math.PI * 2)) * k;
+        const k = clamp(Math.min(ms, EATS.takes - ms) / RAISES), was = person.pose, bite = Math.max(0, Math.sin(ms / BITE * Math.PI * 2)) * k;
         person.pose = { ...was, lean: (was?.lean ?? 0) + 0.06 * bite, arms: [was?.arms?.[0] ?? { up: 0, out: 0 }, { up: 1.32 * k - 0.07 * bite, out: 0 }] };
       }
     },

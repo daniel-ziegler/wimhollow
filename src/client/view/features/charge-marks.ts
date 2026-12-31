@@ -8,7 +8,6 @@ import { tuned } from '../../tune';
 import { stepAgo } from '../moves/storm-charge';
 import { onBlade } from '../people';
 import { FACING } from './combat';
-import { fades } from '../../others';
 
 export const CHARGE_LOOKS = { bar: 'A bar over the head', staff: 'Lights along the staff', orbit: 'Lights around you', none: 'None, as before' } as const;
 export type ChargeLook = keyof typeof CHARGE_LOOKS;
@@ -41,7 +40,7 @@ export class ChargeMarks {
 
   private row(who: number) {
     let row = this.rows.get(who); if (row) return row;
-    const made = (color: number, order: number) => { const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(this.shapes.bar[0], fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); mesh.renderOrder = order; mesh.quaternion.copy(FACING); this.group.add(mesh); return mesh; };
+    const made = (color: number, order: number) => { const mesh = new THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>(this.shapes.bar[0], new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide })); mesh.renderOrder = order; mesh.quaternion.copy(FACING); this.group.add(mesh); return mesh; };
     row = { marks: Array.from({ length: STEPS }, () => ({ back: made(DARK, 7), light: made(0xffffff, 8) })), seen: true }; this.rows.set(who, row); return row;
   }
   /** Call it in each picture for whoever is charging. ms: for how long. elements: those on the staff, which take turns. */

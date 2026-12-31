@@ -19,10 +19,6 @@ import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
 import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
-import { FIND_TEACHES } from '../professions';
-import { found, haulOf, luckOf } from './found';
-import { isGathering } from '../gathers';
-import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
@@ -33,18 +29,18 @@ interface Holds { /** How many there are. Most are between the giant flowers, wh
 const down: Holds = { many: 3, looks: ['downnest', 'burrow'], crops: ['dewberry', 'unicorn_carrot'], things: [{ soft_fur: 2 }, { golden_acorn: 1 }] };
 const HOLDS: { readonly [W in Where]?: Holds } = {
   meadow: { many: 16, looks: ['log'], crops: ['dewberry', 'starberry', 'unicorn_carrot'], things: [{ golden_acorn: 1 }, { branch: 4 }, { soft_fur: 1 }] },
-  flowers: { many: 16, looks: ['bud', 'bell', 'seedpod'], crops: ['bellsquash', 'starberry'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
-  giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash', 'unicorn_carrot'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
-  birches: { many: 9, looks: ['birchstump', 'leafpile', 'log'], crops: ['elderberry', 'starberry'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
-  brook: { many: 7, looks: ['nook', 'log'], crops: ['acorn_squash', 'dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
+  flowers: { many: 16, looks: ['bud', 'bell', 'seedpod'], crops: ['bellsquash'], things: [{ beeswax: 2 }, { gem_seed: 2 }, { glow_gem: 3 }, { golden_acorn: 1 }] },
+  giants: { many: 9, looks: ['root', 'giantacorn', 'log'], crops: ['acorn_squash'], things: [{ golden_acorn: 2 }, { soft_fur: 2 }] },
+  birches: { many: 9, looks: ['birchstump', 'leafpile', 'log'], crops: ['unicorn_carrot'], things: [{ whirl_feather: 1 }, { golden_acorn: 1 }] },
+  brook: { many: 7, looks: ['nook', 'log'], crops: ['dewberry'], things: [{ reed: 3 }, { wobble_stone: 1 }] },
   'region-honey': { many: 3, looks: ['comb', 'honeyjar'], crops: ['starberry', 'bellsquash'], things: [{ beeswax: 3 }, { glow_gem: 2 }] },
   'region-down': down, 'region-down2': down,
   beach: { many: 8, looks: ['barrel', 'spiralshell'], crops: ['starberry', 'dewberry'], things: [{ reed: 3 }, { glow_gem: 2 }, { amber: 1 }] },
-  hollow: { many: 8, looks: ['cap'], crops: ['bilberry', 'moonmorel'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
-  caps: { many: 8, looks: ['trumpet', 'cap'], crops: ['bellsquash', 'bilberry'], things: [{ wobble_stone: 1 }, { golden_acorn: 1 }] },
-  glow: { many: 7, looks: ['lampod', 'glowstone'], crops: ['glowcap', 'moonmorel'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
-  shelves: { many: 7, looks: ['shelfstump', 'fallenshelf'], crops: ['heartbeet', 'moonmorel'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
-  puffs: { many: 8, looks: ['crackedpuff', 'puffnest'], crops: ['buckwheat', 'bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
+  hollow: { many: 8, looks: ['cap'], crops: ['glowcap'], things: [{ glowcap: 3 }, { moon_moss: 1 }] },
+  caps: { many: 8, looks: ['trumpet', 'cap'], crops: ['glowcap'], things: [{ wobble_stone: 1 }, { golden_acorn: 1 }] },
+  glow: { many: 7, looks: ['lampod', 'glowstone'], crops: ['glowcap'], things: [{ glowcap: 4 }, { bell_petal: 1 }] },
+  shelves: { many: 7, looks: ['shelfstump', 'fallenshelf'], crops: ['heartbeet'], things: [{ moon_moss: 2 }, { thistle_tuft: 2 }] },
+  puffs: { many: 8, looks: ['crackedpuff', 'puffnest'], crops: ['bilberry'], things: [{ whirl_feather: 1 }, { glowcap: 3 }] },
   'peak-pillars': { many: 3, looks: ['cairnniche', 'cloudnest'], crops: ['cloudberry', 'edelweiss'], things: [{ cloud_wool: 1 }, { whirl_feather: 1 }] },
   'peak-larch': { many: 3, looks: ['needleheap', 'nest'], crops: ['cloudberry'], things: [{ golden_acorn: 2 }, { horn_chip: 1 }] },
   'peak-springs': { many: 3, looks: ['steamcone', 'warmbowl'], crops: ['cloudberry'], things: [{ glow_gem: 3 }, { reed: 3 }] },
@@ -121,13 +117,11 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
-function find(adventure: Adventure, player: Player, id: number, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * (isGathering(adventure) ? luckOf(adventure, player) : 1) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = haulOf(adventure, player, gives, timesOf(adventure, player, 'cache', id));
+function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = { ...gives };
   for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
-  found(adventure, player, 'hideaway', FIND_TEACHES.hideaway);
-  hunted(adventure, player, 'cache', id);
   gainXp(adventure, player, XP.gather, 'gather');
   adventure.news('bag', { got: lucky ?? (Object.keys(gives)[0] as ItemId) }, player);
 }
@@ -147,7 +141,7 @@ export const finds: Feature = {
       if (thing.state.open) return;
       const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
-      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, thing.id, String(thing.state.look), gives);
+      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
       if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);
     },
   },

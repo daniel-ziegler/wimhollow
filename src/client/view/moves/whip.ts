@@ -14,13 +14,10 @@ export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfan
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
 /** Where parts of the body are at which moments, for a strike in which each of them has a time of its own: [ms, where] one after another. Between two of them it goes in one curve. */
 export type Tracks = Partial<Record<PartOf, readonly (readonly [ms: number, at: number])[]>>;
-/** A blade that ends behind them on one side goes on over the head to the other side, where the next round begins. from: when it sets off, in milliseconds. keys: where parts of the body are at which moments on the way. The last one has all of them. */
-export interface Carry { from: number; keys: readonly (readonly [ms: number, at: Partial<Body>])[] }
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
   /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; /** It comes down from above, and the blade gets there in one curve. */ lofts?: boolean; /** It comes back the other way, so the blade has to turn around in between. */ turns: boolean } | null;
-  /** Where it goes on to after it ended, over the head, whether something follows or not. */ carries?: Carry;
   /** It goes from one side to the other, and not straight ahead or down from above. */ sweeps: boolean;
   /** The blade keeps to its own way until it lands, for one that comes over the head. */ own: boolean;
   /** One of those that the blade gets to in one curve, from wherever it was (loft.ts). */ lofts?: boolean;
@@ -88,7 +85,7 @@ const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === '
 const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
 
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
-export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
@@ -115,12 +112,7 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries }: W
       after = ms => { const t = ms - goesOn; return t < stop ? on(t) : settles(on(stop), going, on(stop), 0.02, t - stop); };
     } else {
       const soon = Math.min(0.03, 5 / Math.max(60, cut.rest - goesOn)), to = calm[p];
-      const calms = (ms: number) => settles(lands, leaves, to, soon, ms - goesOn);
-      if (carries) {
-        // It takes the blade up right where it slows down, so that it never stands still on the wrong side.
-        const { from: sets, keys } = carries, x = calms(sets), way = through([[sets, x], ...keys.flatMap(([ms, at]) => (at[p] === undefined ? [] : [[ms, at[p]] as const]))], x - calms(sets - 1));
-        after = ms => (ms < sets ? calms(ms) : way(ms));
-      } else after = calms;
+      after = ms => settles(lands, leaves, to, soon, ms - goesOn);
     }
     parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
   }

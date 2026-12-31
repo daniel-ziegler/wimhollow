@@ -28,7 +28,7 @@ const LEADING = 7;
 export const plantCode = (kind: PlantKind, color: number) => INDEX[kind] * 4 + color;
 const LYING = 1; // how many at the end of the list lie flat on the water
 /** The drawings that land with only grass and daisies needs. */
-export const PLAIN: ReadonlySet<Stamp> = new Set<Stamp>(['fern', 'grass', 'daisy', 'leaves', 'solid', 'foot', 'widefoot', 'mound']);
+export const PLAIN: ReadonlySet<Stamp> = new Set<Stamp>(['grass', 'daisy', 'leaves', 'solid', 'foot', 'widefoot', 'mound']);
 export const FIRST_LYING = PLANTS.length - LYING;
 
 export interface Bed { data: Uint16Array<ArrayBuffer>; /** How many to draw for 0, 1, 2... plants on each tile. */ upTo: number[] }
@@ -209,7 +209,7 @@ export function* growBed(wild: Wild, cx: number, cz: number, bareness: (x: numbe
       } else if (layer < LEADING) {
         const own = wild.plain ? null : shore > 0.35 ? floraAt(wild, t.x + dx, t.z + dz, roll, shore) : undefined;
         const drift = own === undefined && shore > 0.6 ? driftAt(t.x + dx, t.z + dz, t.woods, t.path, t.hollow) : null;
-        if (wild.plain) { if (wild.ferns?.(t.x + dx, t.z + dz)) { if (roll < 0.24) kind = 'fern'; } else if (roll > 0.985) kind = 'daisy'; }
+        if (wild.plain) { if (roll > 0.985) kind = 'daisy'; }
         else if (own !== undefined) { if (own && t.path > 1.2) [kind, color] = own; }
         else if (t.hollow) { if (drift && shore > 1.2) { if (roll < drift[2]) [kind, color] = drift; } else if (roll > 0.994) kind = 'dusktuft'; }
         else if (drift) { if (roll < drift[2]) [kind, color] = drift; }

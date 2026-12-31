@@ -31,7 +31,7 @@ export function tuneSwings(weapon: Exclude<WeaponName, 'fists'>, base: readonly 
   }
   const shapes: readonly (PullShape | undefined)[] = PULL_SHAPES[weapon] ?? [];
   const hits = base.map((cut, i) => {
-    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked && !cut.hurls, aimed = !clocked && !cut.hurls && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Ability ${nth + 1}` : 'Ability', [back, land] = cut.body;
+    const rule = rules[i]!, nth = i - own.moves.length, posed = !cut.acts && !clocked && !cut.hurls, aimed = !clocked && !cut.hurls && !cut.arc && !cut.path && !cut.thrust, name = nth < 0 ? `Hit ${i + 1}` : more.length > 1 ? `Special ${nth + 1}` : 'Special', [back, land] = cut.body;
     const values = {
       wind: cut.from, cut: cut.for, after: Math.max(0, rule.time - cut.from - cut.for), stop: stops[i] ?? 0, holds: cut.holds, strong: cut.oomph ?? 1, push: rule.push, pull: rule.pull, begins: shapes[i]?.before ?? 0, fades: shapes[i]?.after ?? 0, aside: shapes[i]?.aside ?? 0,
       away: degrees(back[0]), into: degrees(land[0]), lean: Math.round(land[1] / RAD), low: land[2], step: Math.abs(land[3]), high: cut.leaps?.high ?? 0,

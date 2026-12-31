@@ -1,7 +1,6 @@
 // The nine items in each person's bar, and the recipes they gather for. What is in the bag itself is in adventure.ts.
 import type { Adventure } from '../adventure';
-import { isFood } from '../food';
-import { freeSlot, gatherSpacesIn, gatherSpacesUsed, isGathered, itemInfo, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
+import { freeSlot, RECIPES, holds, isItemId, isKeepsake, isLoose, isRecipeId, isSeed, wearOf, listItems, RECIPE_IDS, roomFor, stackOf, toolSlotOf, type ItemId, type Items, type RecipeId } from '../items';
 import { isPatch } from '../patchwork';
 import { EMPTY_BAR, inSlotOf, NO_SLOTS, place, rearrange, settle, SLOTS, slotsWith, stacksIn, tidy, without, type Slots } from '../slots';
 import { INTRO_KEEPS, KNOWN } from '../teaches';
@@ -154,13 +153,6 @@ function makeSlot(bag: Readonly<Items>, slots: Slots, item: ItemId, hand: number
 /** Puts one of those into their bar at once, for someone who leaves with it. */
 export function intoBarNow(adventure: Adventure, player: Player, item: ItemId) {
   const kept = read(adventure, player) ?? NOTHING_YET(adventure), slots = makeSlot(adventure.bag(player), kept, item, handSlots.get(player));
-  if (slots !== kept) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part });
-}
-/** Someone has their first gatherer's bag: the wood, stones and gems in their bar move into it, so that the bar is free. What they can eat or plant stays, because they may want it in hand. */
-export function gathersIn(adventure: Adventure, player: Player) {
-  const kept = read(adventure, player) ?? NOTHING_YET(adventure), bag = adventure.bag(player), size = gatherSpacesIn(bag);
-  let slots: Slots = kept;
-  kept.bar.forEach((item, i) => { if (item && isGathered(item) && !isFood(item) && !itemInfo(item).use && gatherSpacesUsed(bag, slots.bar) < size) slots = without(bag, slots, i); });
   if (slots !== kept) write(adventure, player, { ...kept, bar: slots.bar, part: slots.part });
 }
 /** Someone crafted this, so it is in their hand: from its slot in the bar, or from the slot for what is new while the bar is full. What has a place of its own goes there at once. */

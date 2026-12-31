@@ -1,6 +1,7 @@
 // What this browser believes about the world: you, moved at once, and everyone else, a moment behind.
 import type { SickleId } from '../rules/crops';
 import { layGardens } from './fencing';
+import { standsOn } from './market-place';
 import { STEP_MS, STEPS_PER_MESSAGE } from '../rules/config';
 import { Land, type Body, type Move } from '../rules/land';
 import { itemInfo, NOTHING_WORN, type ItemId, type Items, type RecipeId, type Worn } from '../rules/items';
@@ -107,7 +108,7 @@ export class Game {
 
   constructor(public landName: LandName, private readonly send: (message: ClientMessage) => boolean, /** Whether this world has gear, roles and levels. */ readonly gear = false, /** Whether it begins with the longer first trail. */ readonly intro = false, /** The land, if it was made ahead. */ made: WorldMap | null = null) {
     this.map = made ?? LANDS[landName]();
-    layGardens(this.map);
+    layGardens(this.map); standsOn(this.map);
     this.land = new Land(this.map);
   }
 
@@ -121,7 +122,7 @@ export class Game {
     switch (m.t) {
       case 'welcome':
         // An older world may stand on older land than new ones do.
-        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); }
+        if (m.wild && m.wild.land !== this.landName) { this.landName = m.wild.land; this.map = LANDS[m.wild.land](); layGardens(this.map); standsOn(this.map); }
         this.land = new Land(this.map, m.objects, m.wild);
         for (const thing of m.adventure?.things ?? []) this.land.putThing(thing);
         this.bag = m.adventure?.bag ?? {}; this.bar = EMPTY_BAR;
@@ -192,10 +193,8 @@ export class Game {
 
   private tickNow(now: number) { return (this.clock ?? 0) + now / STEP_MS; }
 
-  /** How many times as fast you walk by what you have learned, as the server last said (features/knacks.ts). */
-  fleet = 1;
-  /** With what your boots do on top. The server asks them too, see World. */
-  private get quick() { const { boots } = this.worn; return (boots ? itemInfo(boots).dash?.pace ?? 1 : 1) * this.fleet; }
+  /** How much faster your boots make you. The server asks them too, see World. */
+  private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
   private correct(x: number, z: number, ack: number) {

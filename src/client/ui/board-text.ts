@@ -44,7 +44,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   const n = numbersOf(piece), was = numbersOf(plain(piece.item)), { quicker, grudge } = piece, facts: Fact[] = [], of = (all: readonly number[] = []) => all.join(', ');
   const add = (sort: string, now: string, before: string, word: string, worse = false) => { if (now) facts.push({ sort, value: now, word, changed: now !== before, was: before, worse }); }, less = (a: readonly number[] = [], b: readonly number[] = []) => a.reduce((x, y) => x + y, 0) < b.reduce((x, y) => x + y, 0);
   const energy = energyIn(piece.item);
-  if (energy) { const { most, fights } = ENERGIES[energy], gains = `${tenth(fights * quicker)}`; const holds = holdsOf(energy, piece.holds); add('energy', `${holds}`, `${most}`, STATS.holds, holds < most); add('gains', gains, `${fights}`, `${STATS.flow} ${lower(WHENS.fight)}`, quicker < 1); if (energy === 'yellow' && piece.efficacy !== 1) facts.push(factOf('efficacy', more('efficacy', piece.efficacy - 1))); if (piece.bleeds) add('bleeds', `${ENERGY_PATCHES.health}`, '', lower(NAMES.bleeds), true); return facts; }
+  if (energy) { const { most, fights } = ENERGIES[energy], gains = `${tenth(fights * quicker)}`; const holds = holdsOf(energy, piece.holds); add('energy', `${holds}`, `${most}`, STATS.holds, holds < most); add('gains', gains, `${fights}`, `${STATS.flow} ${lower(WHENS.fight)}`, quicker < 1); if (piece.bleeds) add('bleeds', `${ENERGY_PATCHES.health}`, '', lower(NAMES.bleeds), true); return facts; }
   add('damage', of(n.deals), of(was.deals), STATS.damage, less(n.deals, was.deals));
   add('jumps', of(n.jumps), '', `${STATS.damage} to ${LIGHTNING.jumps} more enemies`);
   // Only the last hit of most combos heals.
@@ -70,7 +70,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
-  pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
+  pricks: upper(STATS.hits), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');

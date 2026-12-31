@@ -15,7 +15,6 @@ import { strike } from './echoes';
 import { heal, isLast } from './healing';
 import type { Imp } from './imps';
 import { powerOf } from './kinds/ranks';
-import { dealsAs } from './sources';
 
 type Enemy = Imp | Foe;
 /** An enemy as the browser knows it: its id, or 0 for a boss, and where it was. */
@@ -76,7 +75,7 @@ const doesOn = (adventure: Adventure, who: Enemy): { element: Element; s: Stack;
   const all = worldOf(adventure).on.get(who);
   return all ? [...all].map(([element, s]) => { const rules = rulesFor(element, bendsOf(adventure, s.by)); return { element, s, most: rules.most, hold: holdOn(adventure, all, element, rules) }; }) : [];
 };
-function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number, by: Element) { if (damage >= 0.05 && !isGone(adventure, who)) dealsAs(by, () => { harm(adventure, player, who, tenth(damage)); }); }
+function hurt(adventure: Adventure, player: Player, who: Enemy, damage: number) { if (damage >= 0.05 && !isGone(adventure, who)) harm(adventure, player, who, tenth(damage)); }
 
 const room = new WeakMap<Player, { left: number; at: number }>();
 function mend(adventure: Adventure, from: Player, to: Player, much: number): boolean {
@@ -107,18 +106,18 @@ function darken(adventure: Adventure, player: Player, element: Element, hits: re
   const mine = marks.get(player) ?? marks.set(player, { of: element, on: new Map(), bonus: new Set(), told: '' }).get(player)!;
   for (const { who } of hits) if (!isGone(adventure, who)) { const was = mine.on.get(who)?.many ?? 0; mine.on.set(who, { many: Math.max(was, Math.min(most, was + hold.marks!.each)), most, until: now + lasts, at: now }); }
   choose(adventure, player, mine);
-  for (const { who, damage } of hits) hurt(adventure, player, who, damage * deeper(adventure, player, mine, who), element);
+  for (const { who, damage } of hits) hurt(adventure, player, who, damage * deeper(adventure, player, mine, who));
 }
 /** Their clone does the same swing, on whoever has the most of their stacks. For a swing that hit several, it goes by the hardest hit. */
-function clone(adventure: Adventure, player: Player, hits: readonly Struck[], /** For a single hit that has it to itself: from which side it strikes, and then it is whoever was hit, however many stacks they have. */ way?: number) {
+function clone(adventure: Adventure, player: Player, hits: readonly Struck[]) {
   const mine = worldOf(adventure).marks.get(player), item = buildOf(adventure, player).slots.weapon?.item, rules = mine && rulesFor(mine.of, bendsOf(adventure, player)).hold.marks;
   if (!mine || !item || !rules?.copies) return;
   choose(adventure, player, mine);
-  const [first] = mine.bonus, who = way === undefined ? first : hits[0]!.who, own = who && mine.on.get(who); if (!own || (way === undefined && own.many < rules.from)) return;
+  const [who] = mine.bonus, own = who && mine.on.get(who); if (!own || own.many < rules.from) return;
   const damage = Math.max(...hits.map(h => h.damage)) * rules.copies, { dir, move } = hits[0]!;
-  strike(adventure, player, { item, slot: 'weapon', move, element: 'shadow', dir, to: who, dark: Math.min(1, own.many / own.most), ...(way !== undefined && { way }) }, () => {
+  strike(adventure, player, { item, slot: 'weapon', move, element: 'shadow', dir, to: who, dark: Math.min(1, own.many / own.most) }, () => {
     if (isGone(adventure, who)) return;
-    tell(adventure, { t: 'copy', by: player.id, at: markOf(who), part: round(own.many / own.most) }); hurt(adventure, player, who, damage * (1 + deeper(adventure, player, mine, who)), 'shadow');
+    tell(adventure, { t: 'copy', by: player.id, at: markOf(who), part: round(own.many / own.most) }); hurt(adventure, player, who, damage * (1 + deeper(adventure, player, mine, who)));
   });
 }
 function fade(adventure: Adventure, player: Player, mine: Marks) {
@@ -161,20 +160,20 @@ export function soak(adventure: Adventure, player: Player, elements: readonly El
     if (finisher && flares && burns && elements.includes(element)) {
       const left = burnOf(adventure, on.get(who)!, element, s).map(b => ({ ...b, damage: b.rate * s.many * (b.until - now) / 1000 * flares.part }));
       on.get(who)!.delete(element); flared.push({ at: markOf(who), many: s.many, of: element });
-      for (const { by, damage } of left) hurt(adventure, by, who, damage, element);
+      for (const { by, damage } of left) hurt(adventure, by, who, damage);
     }
     if (heals) {
       const much = damage * heals.part * s.many, to = [...adventure.players.values()].filter(p => !isDown(adventure, p) && (p === player || (heals.friends > 0 && far(p, player) <= heals.reach))).filter(p => mend(adventure, player, p, p === player ? much : much * heals.friends));
       if (to.length) tell(adventure, { t: 'heal', by: player.id, at: markOf(who), to: to.map(p => p.id) });
     }
-    if (shines) { lit.push({ at: markOf(who), reach: tenth(shines.reach), many: s.many }); for (const o of enemiesNear(adventure, who, shines.reach)) hurt(adventure, player, o, damage * shines.part * s.many, element); }
+    if (shines) { lit.push({ at: markOf(who), reach: tenth(shines.reach), many: s.many }); for (const o of enemiesNear(adventure, who, shines.reach)) hurt(adventure, player, o, damage * shines.part * s.many); }
   }
   // After everything else that these hits do, so that each of them still counts all stacks that were there.
   if (strikes.length) tell(adventure, { t: 'burst', by: player.id, at: strikes.map(({ path, many }) => ({ path: path.map(markOf), many })) });
   for (const { path, damage, burst } of strikes) path.forEach((who, i) => {
     if (isGone(adventure, who)) return;
     if (!('kind' in who)) who.mind?.shake(burst.staggers); else if (burst.stuns) stun(adventure, who, burst.stuns * powerOf(who.kind, who.rank).dazed, burst.rests);
-    hurt(adventure, player, who, damage * (i ? burst.jumped : 1), 'lightning');
+    hurt(adventure, player, who, damage * (i ? burst.jumped : 1));
   });
   for (const element of marked) darken(adventure, player, element, hits);
   if (flared.length) tell(adventure, { t: 'flare', by: player.id, at: flared });
@@ -195,14 +194,14 @@ export const stacks: Feature = {
   left(adventure, player) { swings.get(adventure)?.delete(player); for (const all of worldOf(adventure).on.values()) for (const s of all.values()) s.fed.delete(player); worldOf(adventure).marks.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
-    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, hit.some(h => isLast(adventure, player, h.move))); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); } }
+    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { soak(adventure, player, buildOf(adventure, player).slots.weapon?.elements ?? [], hit, hit.some(h => isLast(adventure, player, h.move))); clone(adventure, player, hit); } }
     for (const [player, own] of world.marks) fade(adventure, player, own);
     for (const [who, all] of world.on) {
       for (const [element, s] of all) if (now >= s.until) all.delete(element);
       let slow = 1;
       for (const { element, s, hold: { burns, slows } } of doesOn(adventure, who)) {
         if (slows) slow -= slows.part * s.many;
-        if (burns && now >= s.bite) { s.bite = now + BITE; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * BITE / 1000, element); }
+        if (burns && now >= s.bite) { s.bite = now + BITE; for (const { by, rate } of burnOf(adventure, all, element, s)) hurt(adventure, by, who, rate * s.many * BITE / 1000); }
       }
       // Stacks of whoever fell stay until here, so that what a defeat sets off can still ask for them.
       const gone = isGone(adventure, who);

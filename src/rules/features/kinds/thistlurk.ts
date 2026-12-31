@@ -1,10 +1,7 @@
 // The Thistlurk: a golden thistle that stands there as a closed bud until someone comes near. Then it opens up,
 // shows its way on the ground, whirls along it like a saw blade, and once more if it missed, on higher steps up to five times (more.ts). Then it is out of breath.
 // A few hits in a row make it close up. Small hits hardly hurt it then, but a heavy one cracks it open.
-import { follow } from './aim';
-import { closesIn } from './closers';
 import { prowlers } from './cub';
-import { isScary, SIGNS } from './dread';
 import { isHeavy, type Kind } from './kind';
 import { moreOf } from './more';
 import { TURNING } from './turning';
@@ -24,9 +21,7 @@ export const LURK = {
   hits: 3, hides: 1300, again: 5000, shell: 0.3, first: 1,
 };
 /** What `form` says. */
-export const SHUT = 1, /** An Elite is on its way back along the way that it came (dread.ts). */ BACK = 2;
-/** How far it whirls. */
-export const leapOf = (imp: Parameters<typeof isScary>[0], reach: number) => LURK.leap * reach * (isScary(imp) ? SIGNS.thistlurk.longer : 1);
+export const SHUT = 1;
 
 export const THISTLURK: Kind = {
   one: 'Thistlurk', many: 'Thistlurks', some: 'A Thistlurk',
@@ -52,9 +47,6 @@ export const THISTLURK: Kind = {
     const { adventure, t, goal, who, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp, { prey } = prowlers(step, LURK.near);
     const calm = () => { imp.target = null; imp.form = 0; memory.angry = memory.sore = memory.shutting = 0; set(goal ? 'chase' : 'idle'); };
     const open = (at: { x: number; z: number }) => { imp.form = 0; imp.dir = to(at); set('peek'); };
-    follow(imp, who);
-    // Out of breath after it, as after its last whirl.
-    if (closesIn(imp, step, { damage: LURK.damage, push: 1, done: () => { memory.whirled = 1; set('tired'); } })) return true;
     switch (imp.state) {
       case 'idle': {
         const seen = prey();
@@ -76,14 +68,12 @@ export const THISTLURK: Kind = {
         if (t >= LURK.wind) { imp.bitten = false; memory.whirled = 1; memory.goes = (memory.goes ?? 0) + 1; set('slash'); }
         return true;
       case 'slash': {
-        if (t >= LURK.whirl && imp.form !== BACK && isScary(imp)) { imp.dir += Math.PI; imp.facing = imp.dir; imp.form = BACK; set('slash'); return true; }
         if (t >= LURK.whirl) {
-          if (imp.form === BACK) imp.form = 0;
           imp.vx *= 0.2; imp.vz *= 0.2; memory.angry = 1;
           if (!imp.bitten && memory.goes! < LURK.times + moreOf('thistlurk', imp.rank) && who && far(who) < LURK.leap + 1.5 && sees(who)) open(who); else set('tired');
           return true;
         }
-        const speed = leapOf(imp, step.reach) / LURK.whirl * 1000;
+        const speed = LURK.leap * step.reach / LURK.whirl * 1000;
         imp.vx = Math.sin(imp.dir) * speed; imp.vz = Math.cos(imp.dir) * speed;
         for (const p of adventure.players.values()) if (memory[`cut${p.id}`] !== imp.since && far(p) < LURK.wide * step.reach && step.may(p) && sees(p)) { memory[`cut${p.id}`] = imp.since; if (step.hurt(p, LURK.damage, 1)) imp.bitten = true; }
         return true;

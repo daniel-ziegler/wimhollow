@@ -21,7 +21,7 @@ export const CRAGS = {
   },
 } as const;
 
-export interface Stone { readonly id: number; /** The enemy that brings it up. */ readonly by: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
+export interface Stone { readonly id: number; readonly x: number; readonly z: number; /** When it comes up, and when it crumbles. */ readonly rises: number; readonly ends: number; hp: number; /** Who hit it last. */ hitBy: number; up: boolean; foe: Foe | null; /** What it takes from whoever stands there as it comes up. */ readonly damage: number; /** Whoever's middle is this near then is hurt. */ readonly hits: number }
 /** A blast from the horn of `by` that is on its way. `gone`: how far it has come. */
 export interface Blast { readonly by: Imp; readonly way: Way; gone: number; readonly hit: Set<Player>; /** What it takes, from what it usually does and how often it has bounced. */ readonly blow: (damage: number, bounces: number) => number; /** How much wider it gets with each bounce. 0: not at all. */ readonly grows: number }
 
@@ -36,28 +36,16 @@ export type CragNews =
   /** Where the blast of the Oompaw `by` will go, now that it doesn't turn any more: x and z of each point of its way. Then the blast itself. */
   | { t: 'aim' | 'blast'; by: number; way: readonly number[]; /** It still turns, and this is where the blast would go now: off a stone. */ still?: 1 }
   /** The coat of the Fleecer `by` lies here. null: it has it on again. */
-  | { t: 'coat'; by: number; at: readonly [number, number] | null }
-  /** The zap of a Blarebell made someone slow for `left`, so that they keep `pace` of their speed. left is 0 when it is over. */
-  | { t: 'numb'; who: number; left: number; pace: number };
+  | { t: 'coat'; by: number; at: readonly [number, number] | null };
 
-interface Crags { stones: Stone[]; /** The Moletains that are out of the ground. raises: stones are about to come up from it. */ peaks: (Mirror & { readonly raises: boolean })[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; /** Who is slow after a zap, and until when. */ readonly numb: Map<Player, { until: number; pace: number }>; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
+interface Crags { stones: Stone[]; /** The Moletains that are out of the ground. raises: stones are about to come up from it. */ peaks: (Mirror & { readonly raises: boolean })[]; blasts: Blast[]; readonly coats: Map<number, { by: Imp; x: number; z: number }>; next: number; readonly turns: WeakMap<Player, { by: Imp; until: number }> }
 const crags = new WeakMap<Adventure, Crags>();
 export function cragsIn(adventure: Adventure): Crags {
   let found = crags.get(adventure);
-  if (!found) crags.set(adventure, found = { stones: [], peaks: [], blasts: [], coats: new Map(), next: 1, numb: new Map(), turns: new WeakMap() });
+  if (!found) crags.set(adventure, found = { stones: [], peaks: [], blasts: [], coats: new Map(), next: 1, turns: new WeakMap() });
   return found;
 }
 export const tell = (adventure: Adventure, news: CragNews, to?: Player) => adventure.news('crags', news as unknown as News, to);
-
-/** Makes someone slow, except when they dash. */
-export function numb(adventure: Adventure, who: Player, lasts: number, pace: number) {
-  cragsIn(adventure).numb.set(who, { until: adventure.now + lasts, pace }); adventure.land.numb.set(who, pace);
-  tell(adventure, { t: 'numb', who: who.id, left: lasts, pace });
-}
-export function wakeUp(adventure: Adventure, who: Player) {
-  if (!cragsIn(adventure).numb.delete(who)) return;
-  adventure.land.numb.delete(who); tell(adventure, { t: 'numb', who: who.id, left: 0, pace: 1 });
-}
 
 /** Only one attack is on its way to each person at a time, whichever of the three it comes from. Says whether this one may begin. */
 export function takeTurn(adventure: Adventure, who: Player, by: Imp, ms: number): boolean {
@@ -78,7 +66,7 @@ export function raise(adventure: Adventure, by: Imp, places: readonly { x: numbe
   for (const { x, z } of places) {
     path.push(x, z);
     if (!fits(adventure, { x, z })) continue;
-    const wait = warns + apart * i++, stone: Stone = { id: here.next++, by: by.id, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage, hits };
+    const wait = warns + apart * i++, stone: Stone = { id: here.next++, x: round(x), z: round(z), rises: now + wait, ends: now + wait + lasts, hp, hitBy: 0, up: false, foe: null, damage, hits };
     here.stones.push(stone);
     tell(adventure, { t: 'stone', id: stone.id, x: stone.x, z: stone.z, in: wait, left: wait + lasts });
   }

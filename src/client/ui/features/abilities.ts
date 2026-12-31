@@ -16,14 +16,13 @@ import { fightOf } from '../../fight';
 import { fireballsOf } from '../../fireball';
 import { buttonSigns, hasRight, SlotWaits } from '../slot-waits';
 import { MORE_TIPS, rightPart } from '../tip';
-import { pieceNow } from '../stats';
 import { effectLines } from '../effect';
 import { tellRightKnown } from '../right-known';
 import { spiritOf } from '../../spirit';
 import { releaseOf } from '../../release';
 import './abilities.css';
 import { CLICKS, rightCosts } from '../../../rules/clicks';
-import { RELEASES, rushWith, SPIRIT } from '../../../rules/spirit';
+import { RELEASES, SPIRIT } from '../../../rules/spirit';
 import { aimed, clickless, inPuzzle, keyAim, type StartScreen } from './screen';
 import { hands } from '../../hands';
 
@@ -75,7 +74,7 @@ export const abilities: StartScreen = app => {
     else if (dash) app.ask(item === 'bellringer' ? 'rightClicks' : 'moreRightClicks', { far: dash.far });
     // Only healing looks at whom somebody points at.
     const who = item === 'life_pendant' ? app.pointedAt : null;
-    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }), ...(slot === 'offhand' && { seen: fight.sees }) });
+    app.ask('abilities', { press: slot, dir: Math.round(dir * 1000) / 1000, ...(at && { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100 }), ...(who !== null && { who }) });
     return true;
   };
   const made = (slot: PressSlot) => {
@@ -145,7 +144,7 @@ export const abilities: StartScreen = app => {
     const cut = fight.interrupt(now);
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
     app.foretell('release', { by: game.you, kind, ms: kind === 'yellow' ? RELEASES.yellow.lasts : null, ...(kind === 'blue' && drums && { drums }) });
-    if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);
+    if (kind === 'yellow') fight.hasten(1 + RELEASES.yellow.quicker);
   };
   const pressShift = () => {
     const now = performance.now(), { surge, drums } = releaseOf(game), ms = energy() === 'blue' && surge && !drums ? 0 : shiftIn(now);
@@ -222,13 +221,12 @@ export const abilities: StartScreen = app => {
       const { offhand, pendant } = game.worn, { boots } = dash, swing = fight.swingLeft(now);
       // A beam has nothing to wait for. Its slot is lit for as long as it is on.
       // With the newer kind of gear the weapon's slot never dims, not even for a slow swing, because the only wait there is belongs to the right click.
-      const surge = energy() === 'blue' && releaseOf(game).surge;
       signs.show('weapon', fight.channels ? { left: 0, every: 0, on: fight.channel } : SPIRIT.on || swing.every < SLOW_SWING ? { left: 0, every: 0 } : swing);
-      const second = { surge, ...waitOf(heldIn(game.worn, 'offhand'), now), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
+      const second = { surge: energy() === 'blue' && releaseOf(game).surge, ...waitOf(heldIn(game.worn, 'offhand'), now), short: !affords(now), locked: locked(), ...(offhand === 'silver_knives' && { charges: [knivesLeft(), KNIVES.most] as const }), ...(charged !== undefined && { on: true, ...(charges() !== 'rightClicks' && { charges: charges() === 'spear' ? [stabsAfter(now - charged), RUSH.held.length + 1] as const : [jumpsOf(chargeOf(now - charged)), STORM.jumps] as const }) }) };
       // With the newer kind of gear the right click has a sign of its own, so that the weapon never looks as if all of it had to wait.
       if (SPIRIT.on) { signs.show('right', second); if (has('offhand')) signs.show(slots.offhand.button, second); } else signs.show('offhand', second);
       signs.show('boots', boots ? { left: Math.max(0, 1 - dash.charge) * boots.recharge, every: boots.recharge, charges: [Math.floor(Math.min(boots.charges, dash.charge) + 1e-6), boots.charges] } : { left: 0, every: 0 });
-      const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf(pendant, now), short: energy() !== null && !surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
+      const third = pendant === 'fire_pendant' ? { left: (1 - fire.charge(now)) * FIREBALL.every, every: FIREBALL.every } : { ...waitOf(pendant, now), short: energy() !== null && !second.surge && !spiritOf(game).has(RELEASES[energy()!].costs, now) };
       signs.show('pendant', third);
       if (SPIRIT.on && has('pendant')) signs.show(slots.pendant.button, third);
     },

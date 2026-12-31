@@ -20,8 +20,6 @@ export class ToBench {
   /** The best way, null when there is none, or undefined until it is known. An older answer stays until there is a new one. */
   way: WayToBench | null | undefined = undefined;
   private search: { from: Spot; left: Thing[]; best: WayToBench | null; on: { thing: Thing; route: Route } | null } | null = null;
-  /** kind: what it looks for, also a place to cook. */
-  constructor(private readonly kind: 'workbench' | 'cooking_fire' = 'workbench') {}
   private from: Spot | null = null; private since = -Infinity; private stale = true;
 
   /** Things changed: a workbench came or went, or a door closed. */
@@ -47,7 +45,7 @@ export class ToBench {
   private begin(land: Land, me: Spot, now: number) {
     const from = { x: me.x, z: me.z }, far = (t: Thing) => Math.hypot(t.x - from.x, t.z - from.z);
     this.from = from; this.since = now; this.stale = false;
-    this.search = { from, left: [...land.ofKind(this.kind)].filter(t => far(t) <= NEAR).sort((a, b) => far(a) - far(b)), best: null, on: null };
+    this.search = { from, left: [...land.ofKind('workbench')].filter(t => far(t) <= NEAR).sort((a, b) => far(a) - far(b)), best: null, on: null };
   }
   private go(land: Land, search: NonNullable<ToBench['search']>, budget: number) {
     const until = performance.now() + budget;

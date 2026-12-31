@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { HORN, OOMPAW, type Horn } from '../../../rules/features/kinds/oompaw';
-import { CLOSERS } from '../../../rules/features/kinds/closers';
-import { reactsFor, springOf, whiteAt } from './reacts';
+import { reactsOf } from '../../../rules/features/reacts';
+import { springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { even, MARK, petal, spot, type Egg } from '../face';
 import { ball, Beast, faceOn, hump, join, lathe, O, past, put, part, strokeOf, type Mood, type P } from './beast';
@@ -93,7 +93,7 @@ export class OompawFigure extends Beast {
   }
   get core(): Core { return { on: this.body, at: [0, 0.5, 0], wide: 0.46 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, { blast, toot, slide, plug } = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), breath = Math.sin(time * 2.2);
+    const { state, t } = imp, { blast, toot, slide, plug } = this.numbers(), time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), breath = Math.sin(time * 2.2);
     let puff = 0.05, y = 0, tall = 1 + breath * 0.012, pitch = 0, roll = 0, nod = 0.04 + breath * 0.02, look = 0, hatUp = 0, hatTilt = -0.12, bell = 1, tip = 0, back = 0, hot = 0, size = 1, spin = 0, armsUp = 0, shake = 0, mood: keyof OompawFigure['faces'] = state === 'idle' || state === 'tired' ? 'calm' : 'puff';
     if (state === 'chase' || state === 'idle') { const walk = clamp(imp.speed / 1); roll = Math.sin(time * 9) * 0.07 * walk; y = Math.abs(Math.sin(time * 9)) * 0.05 * walk; if (state === 'idle') { look = Math.sin(time * 0.6) * 0.35; roll += Math.sin(time * 1.1) * 0.03; } }
     switch (state) {
@@ -102,9 +102,6 @@ export class OompawFigure extends Beast {
         const q = clamp(t / blast.warns), e = smooth(clamp(q / 0.72)), held = smooth(clamp((q - 0.68) / 0.32)); puff = 0.1 + 1.0 * e + 0.35 * held; tall = 1 + 0.1 * e - 0.07 * held; pitch = -0.24 * e; back = 0.17 * e + 0.05 * held; hatUp = 0.05 * e + 0.09 * held; nod = -0.2 * e + 0.12 * held; shake = 0.008 * e + 0.022 * held; bell = 1 - 0.12 * e + (0.42 + 0.06 * Math.sin(t * 0.07)) * held; hot = 0.12 * e + 0.3 * held; mood = held > 0.1 ? 'cross' : 'puff'; break;
       }
       case 'brace': { const e = smooth(clamp(t / toot.breath)), q = clamp(t / toot.breath); puff = 0.1 + 0.95 * e; tall = 1 + 0.07 * e; pitch = -0.13 * e; back = 0.09 * e; hatUp = 0.05 * e; nod = -0.12 * e; shake = q > 0.7 ? 0.012 : 0; bell = 1 - 0.08 * e; hot = q > 0.75 ? 0.25 : 0; mood = 'cross'; break; }
-      // For whoever shoots at it from afar: a short, sharp breath, and the zap kicks it back a little.
-      case 'crouch': { const C = CLOSERS.oompaw, q = clamp(t / C.wind), e = smooth(clamp(q / 0.7)), held = t > C.wind - 180; puff = 0.1 + 0.75 * e; tall = 1 + 0.06 * e; pitch = -0.16 * e; back = 0.1 * e; hatUp = 0.05 * e; nod = -0.1 * e; shake = held ? 0.022 : 0.008 * e; bell = 1 - 0.22 * e + (held ? 0.1 : 0); hot = held ? 0.35 : 0.14 * e; mood = 'cross'; break; }
-      case 'spring': { const e = Math.exp(-t / 110); puff = 0.8 * e; pitch = 0.24 * Math.exp(-t / 60) - 0.12 * e; back = 0.2 * e; tall = 1 - 0.12 * e; hatUp = 0.2 * hump(t / 300); bell = 1 + 0.5 * e; shake = 0.02 * e; hot = 0.3 * e; mood = 'cross'; break; }
       case 'blow': {
         // All of it at once. It is thrown back behind the horn, and its hat flies up.
         const e = Math.exp(-t / 210); puff = 1.35 * Math.exp(-t / 90) + 0.05; pitch = 0.34 * Math.exp(-t / 70) - 0.3 * hump(t / 520); back = 0.34 * e; tall = 1 - 0.2 * e; hatUp = hump(t / 640) * 0.75; hatTilt = -0.12 + smooth(clamp(t / 640)) * 6.283; bell = 1 + 0.75 * e * (1 + 0.2 * Math.sin(t * 0.09)); shake = 0.03 * e; hot = 0.3 * e; mood = t < 420 ? 'cross' : 'calm'; break;
@@ -125,7 +122,7 @@ export class OompawFigure extends Beast {
       case 'dead': { const q = clamp(t / 420); pitch = -1.5 * out3(q); y = hump(q) * 0.6 * reacts.fling; spin = q * 2 * reacts.fling; armsUp = 1.5; hatUp = q * 0.9; hatTilt = q * 5; mood = 'ouch'; size = 1 - smooth(clamp((t - 480) / 300)); break; }
       case 'sprout': size = past(clamp(t / OOMPAW.sprout)); y = hump(t / OOMPAW.sprout) * 0.3; break;
     }
-    if (state !== 'dead') tall *= 1 + springOf(imp, sinceHit, 0.2);
+    if (state !== 'dead') tall *= 1 + springOf(imp.kind, sinceHit, 0.2);
     this.puffed += (puff - this.puffed) * Math.min(1, seconds * 18); this.tip += (tip - this.tip) * Math.min(1, seconds * 12);
     const wide = (1 / Math.sqrt(tall)) * (1 + 0.1 * Math.max(0, this.puffed - 0.5)), sx = shake * Math.sin(now * 0.09);
     this.group.visible = size > 0.01; this.group.position.set(imp.x, 0, imp.z); this.group.rotation.y = imp.facing + spin; this.group.scale.setScalar(SIZE * Math.max(0.01, size));
@@ -138,6 +135,6 @@ export class OompawFigure extends Beast {
     this.horn.position.set(LIPS[0] + sx, LIPS[1] - 0.42 * lying, LIPS[2]); this.horn.rotation.x = -0.42 * lying; this.bell.scale.setScalar(bell);
     this.sled.rotation.z = roll * 0.4;
     for (const [name, f] of Object.entries(this.faces)) f.visible = name === mood;
-    this.light(whiteAt(imp, now), hot);
+    this.light(whiteAt(imp.kind, sinceHit), hot);
   }
 }

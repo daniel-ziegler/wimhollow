@@ -19,7 +19,6 @@ import { nocks } from '../people';
 import { looseAt, pullOf } from './bow-pose';
 import { bossCore, coresOf, Stuck } from './cores';
 import type { FeatureView, Scene } from './scene';
-import { actor, isQuiet, share, small } from '../../others';
 
 type Look = Element | 'none' | 'honey';
 /** Those that are mixed by rules (client/makings/). */
@@ -59,7 +58,7 @@ function ranged(bow: 'willow_bow' | 'ramhorn_bow') {
 }
 const ARROWS = { willow_bow: arrowsOf('willow_bow', false), ramhorn_bow: arrowsOf('ramhorn_bow', true) };
 
-interface Line { ribbon: Ribbon; look: Look; busy: boolean; /** Somebody else's. */ quiet: boolean }
+interface Line { ribbon: Ribbon; look: Look; busy: boolean }
 interface Mark { at: number; ms: number; show: (q: number, ribbon: Ribbon) => void; line: Line }
 
 function live(game: Game): Scene {
@@ -69,8 +68,8 @@ function live(game: Game): Scene {
   const lines: Line[] = [], marks: Mark[] = [];
   /** Lines are kept and used again, because there can be many at once. */
   const lineOf = (look: Look): Line | null => {
-    let line = lines.find(l => !l.busy && l.look === look && l.quiet === isQuiet());
-    if (!line) { if (lines.filter(l => l.look === look).length >= MOST_TRAILS) return null; line = { ribbon: new Ribbon(TRAILS[look]), look, busy: false, quiet: isQuiet() }; line.ribbon.mesh.visible = false; group.add(line.ribbon.mesh); lines.push(line); }
+    let line = lines.find(l => !l.busy && l.look === look);
+    if (!line) { if (lines.filter(l => l.look === look).length >= MOST_TRAILS) return null; line = { ribbon: new Ribbon(TRAILS[look]), look, busy: false }; line.ribbon.mesh.visible = false; group.add(line.ribbon.mesh); lines.push(line); }
     line.busy = true; return line;
   };
   const mark = (look: Look, at: number, ms: number, show: Mark['show']) => { const line = lineOf(look); if (line) marks.push({ at, ms, show, line }); };
@@ -166,7 +165,7 @@ function live(game: Game): Scene {
   const flies = (a: SeenArrow, look: Look, far: number, now: number, own: typeof ARROWS.willow_bow) => {
     const k = a.down ? clamp((now - a.down) / FADES) : 0, stopped = a.down > 0 && game.land.stopsShot(a.x + Math.sin(a.dir) * (a.far + 0.15), a.z + Math.cos(a.dir) * (a.far + 0.15), 0.06), on = far + (stopped ? 0 : DRIFTS * (1 - (1 - k) ** 2)), size = 1 + (own.bigSize - 1) * clamp(far / 1.2), at = tip(a, on), way = along(a, on), start = Math.max(0, on - own.bigLong * (1 - 0.75 * k));
     let mesh = ghosts[seen++]; if (!mesh) { mesh = new THREE.Mesh(solid.shape, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })); mesh.renderOrder = 10; group.add(mesh); ghosts.push(mesh); }
-    mesh.visible = true; mesh.position.copy(at).addScaledVector(way, -LONG * size); mesh.quaternion.setFromUnitVectors(UP, way); mesh.scale.setScalar(size); mesh.material.opacity = (1 - k) * share(); mesh.material.color.set(look === 'none' ? 0xffffff : GLOWS[look]);
+    mesh.visible = true; mesh.position.copy(at).addScaledVector(way, -LONG * size); mesh.quaternion.setFromUnitVectors(UP, way); mesh.scale.setScalar(size); mesh.material.opacity = 1 - k; mesh.material.color.set(look === 'none' ? 0xffffff : GLOWS[look]);
     if (on > 0.05) lineOf(look)?.ribbon.show(q => tip(a, start + (on - start) * q), 0, 1, q => own.bigWide * q * (1 - k) ** 1.3, EYE);
   };
 
@@ -220,14 +219,13 @@ function live(game: Game): Scene {
       /** An arrow with its tip here, pointing this way. An arrow looks the same on the string, on its way and in whoever it hits, so that you can follow it. */
       const put = (look: Look, at: THREE.Vector3, way: THREE.Vector3, long = 1, thick = long, flies = 0) => { const place = new THREE.Matrix4().compose(at.clone().addScaledVector(way, -LONG * long), turn.setFromUnitVectors(UP, way), one.set(thick, long, thick)); (look === 'none' ? still : bright.get(look)!).push(place); if (look === 'fire') burns.push({ place, flies }); };
 
-      for (const [who, swing] of fight.swings) if (!loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && fight.busy(who, now) && !fight.down.has(who) && msOf(swing, now) >= looseAt(swing.weapon, swing.move)) { actor(who); loosed.add(swing); ready.set(who, 0); loose(who, swing); }
-      actor(null);
+      for (const [who, swing] of fight.swings) if (!loosed.has(swing) && kinOf(swing.weapon) === 'willow_bow' && fight.busy(who, now) && !fight.down.has(who) && msOf(swing, now) >= looseAt(swing.weapon, swing.move)) { loosed.add(swing); ready.set(who, 0); loose(who, swing); }
       for (const w of [...waiting]) if (now - w.at > ALONE) waiting.splice(waiting.indexOf(w), 1);
       state.arrows = state.arrows.filter(a => (a.sure || now - a.at < ALONE) && !(a.until && now >= a.until));
 
       seen = 0;
       for (const a of state.arrows) {
-        actor(a.by); const look = lookOf(a), own = paceOf(a.by), size = a.ray ? own.bigSize : own.size, thick = (a.ray ? size : size * own.thick) * small();
+        const look = lookOf(a), own = paceOf(a.by), size = a.ray ? own.bigSize : own.size, thick = a.ray ? size : size * own.thick;
         // It stops in whoever it meets as you see it. If the server knows better, it flies on from there.
         if (a.meets && !a.meets.sure && a.sure && !a.fell && now - Math.max(a.meets.at, a.sure) > WAITS) {
           if (a.meets.who !== null) a.past.add(a.meets.who);

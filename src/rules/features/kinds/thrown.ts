@@ -6,7 +6,7 @@ type Spot = { readonly x: number; readonly z: number };
 /** tiles: how far. ms: how long it takes. flies: it flies off, and whoever it meets is stunned with it. */
 export interface Throw { readonly tiles: number; readonly ms: number; readonly flies: boolean }
 /** A throw on its way. at: when it began. by, saw: whose blow it was, and which moment they saw then. short: something solid ended it sooner. met: whom it flew into. */
-export interface Thrown extends Throw { readonly from: Spot; readonly to: Spot; readonly at: number; readonly by: number; readonly saw: number; readonly short: boolean; readonly met: Set<number>; /** Through the air and at an even speed, over everyone's head: see features/greatsword.ts. */ readonly aloft?: true }
+export interface Thrown extends Throw { readonly from: Spot; readonly to: Spot; readonly at: number; readonly by: number; readonly saw: number; readonly short: boolean; readonly met: Set<number> }
 
 /** How much of the way is behind it, after this part of the time: fast at first, and then slower and slower. */
 export const wayOf = (part: number) => { const left = 1 - Math.max(0, Math.min(1, part)); return 1 - left * left; };

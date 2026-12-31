@@ -1,7 +1,7 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
-import { APART, WORLD } from './address';
+import { APART } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
@@ -18,7 +18,6 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
-import { actor, others, ownerOf } from './others';
 import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -72,7 +71,7 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
-      if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
+      if (APART && ELSEWHERE.has(name)) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
@@ -104,11 +103,7 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
-  foretell(feature: FeatureName, news: unknown) {
-    others.you = this.game.you;
-    for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) { actor(ownerOf(feature, news)); part.news?.(news); }
-    actor(null);
-  }
+  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
@@ -175,9 +170,7 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    others.you = this.game.you;
-    for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
-    actor(null);
+    for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;

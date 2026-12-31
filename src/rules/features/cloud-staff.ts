@@ -11,7 +11,6 @@ import { glowOf } from './glow';
 import { balmOnHit, CAST, glow, heal, HEALED, livens, mendsWith, neediest, LIGHT_GOES, WAVED, WAVES_OF_LIGHT } from './healing';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
-import { dealsAs } from './sources';
 
 /** On its way. at: how far it got, in tiles. nth: which of the two it is. */
 interface Light { by: Player; x: number; z: number; dir: number; at: number; far: number; big: number; nth: number; heals: number; damage: number; met: Set<Player | Imp | Foe>; /** It hit an enemy before. */ struck?: boolean }
@@ -65,7 +64,7 @@ function shine(adventure: Adventure, light: Light, to: number) {
     if (livens(piece) && !light.struck) heal(adventure, by, by, WAVES_OF_LIGHT[nth]!.back * might(adventure, by), 'staff', piece);
     met.add(who); light.struck = true;
     const { dir } = light, damage = Math.round(light.damage * glowOf(adventure, by) * 10) / 10;
-    dealsAs('swing', () => { zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' }); });
+    zap(adventure, by, who, dir, { damage, stagger: moveIn('cloud_staff', nth).stagger, push: 0, still: true, light: nth === LAST ? 'last' : 'light' });
     for (const heard of STRUCK) heard(adventure, { player: by, who, damage, dir, move: nth });
   }
 }

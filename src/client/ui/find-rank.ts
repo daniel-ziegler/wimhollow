@@ -25,9 +25,6 @@ const GEMS: Record<Rank, readonly [outline: string, light: string, dark: string]
   epic: ['M20 1 26 12 38 10 32 20 38 30 26 28 20 39 14 28 2 30 8 20 2 10 14 12Z', 'M20 1 14 12 20 20ZM2 10 14 12 20 20 8 20ZM38 10 26 12 20 20Z', 'M20 39 26 28 20 20ZM38 30 26 28 20 20 32 20ZM2 30 14 28 20 20Z'],
 };
 export const gem = (rank: Rank) => { const [outline, light, dark] = GEMS[rank]; return `<svg class="gem" viewBox="-2 -2 44 44" aria-hidden="true"><path class="all" d="${outline}"/><path class="light" d="${light}"/><path class="dark" d="${dark}"/><path class="edge" d="${outline}"/></svg>`; };
-const INKS: Record<Rank, readonly [all: string, light: string, dark: string]> = { uncommon: ['#62c893', '#dcf8e6', '#23704e'], rare: ['#4f9fea', '#d9ecff', '#235c98'], superb: ['#9a68e4', '#ecdcff', '#56359f'], epic: ['#f8b42c', '#fff3c4', '#96560c'] };
-/** The same stone in 100 by 100, for the corner of a picture (kinds.ts), where the page's colors don't reach. */
-export const gemArt = (rank: Rank) => { const [outline, ...sides] = GEMS[rank], [all, ...inks] = INKS[rank]; return `<g transform="translate(6 6) scale(2.2)"><path d="${outline}" fill="${all}"/>${sides.map((d, i) => `<path d="${d}" fill="${inks[i]}"/>`).join('')}<path d="${outline}" fill="none" stroke="#1d1830" stroke-width="4" stroke-linejoin="round"/></g>`; };
 /** Small lights that come and go around the tag, more for each step: how far right and down, in percent, and how large. */
 const LIGHTS: readonly (readonly [x: number, y: number, size: number])[] = [[97, 8, 1.1], [30, 3, 0.7], [70, 97, 0.8], [3, 88, 0.85], [84, 30, 0.6], [52, 0, 0.9], [99, 70, 0.7], [16, 100, 0.65]];
 const SPARKS: Record<Rank, number> = { uncommon: 3, rare: 4, superb: 6, epic: 8 };

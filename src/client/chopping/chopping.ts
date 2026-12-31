@@ -9,8 +9,6 @@ import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
 import type { Move } from '../../rules/land';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { MARK_INK, MARKS, markAt, markShape, type Mark } from '../grades';
-import { chainText, countBlow, fliesNow, wider, trial } from '../skills';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
 import { closestIn, Seen } from '../seen';
@@ -49,7 +47,7 @@ const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 
 const EVERY = HEW.fall + HEW.bites + HEW.lift;
 /** The color of each axe's slashes. */
 const EDGES: Record<AxeId, number> = { axe_stone: 0xffe2a0, axe_amber: 0xff9a3c, axe_silver: 0xf39ad0, axe_rose: 0xff8fb8, axe_night: 0x9a8cff };
-const GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
+const MISSED = 0xf0705c, INK = 0x2b2440, GOLD = 0xffd45f, CREAM = 0xfff3c0, DUST = [0xe6d9ba], LIES = 1.34;
 /** The light comes by itself once people stand this close to the bark of a tree, in tiles. A press works from a little further off. */
 const BESIDE = 0.8;
 /** In milliseconds. A stump can be cleared while its tree still falls. From the last blow until settles after the tree has come apart, only a press that people hold for this long counts, so that nobody clears it by going on chopping. */
@@ -88,8 +86,6 @@ const paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.
 
 const flat = (shape: THREE.BufferGeometry, color: number, order: number, turn: THREE.Quaternion | null = FACING) => { const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); mesh.renderOrder = order; if (turn) mesh.quaternion.copy(turn); mesh.visible = false; mesh.frustumCulled = false; return mesh; };
 function starShape(thin: number) { const s = new THREE.Shape(); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, r = i % 2 ? thin : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } return new THREE.ShapeGeometry(s); }
-/** A sign over its dark edge. */
-const signOf = (mark: Mark, order: number) => [flat(markShape(mark, true), MARK_INK, order), flat(markShape(mark), MARKS[mark], order + 1)];
 function rayShape(count: number) {
   const at: number[] = [], light: number[] = []; for (let i = 0; i < count; i++) { const a = i / count * Math.PI * 2, w = Math.PI / count * (i % 2 ? 0.34 : 0.52); at.push(0, 0, 0, Math.sin(a + w), Math.cos(a + w), 0, Math.sin(a - w), Math.cos(a - w), 0); light.push(1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0); }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(light, 4));
@@ -117,16 +113,12 @@ export class Chopping implements Scene {
   private readonly cutters = new Map<number, Cutter>(); private readonly bits = new Bits(); readonly sounds = new WoodSounds();
   private readonly items = new Map<ItemId, Batch[]>(); private drops: Drop[] = []; private loose: Loose[] = [];
   /** Flat bars that face the camera, for the track of the light. */
-  private readonly bars = Array.from({ length: 48 }, () => flat(new THREE.PlaneGeometry(1, 1), 0xffffff, 12)); private barsUsed = 0;
+  private readonly bars = Array.from({ length: 32 }, () => flat(new THREE.PlaneGeometry(1, 1), 0xffffff, 12)); private barsUsed = 0;
   private readonly cutsShown = Array.from({ length: 4 }, () => [flat(slashShape(0.2), GOLD, 17), flat(slashShape(0.09), 0xffffff, 18)] as const); private slashes: Slash[] = [];
   private readonly wedges: { at: THREE.Vector3; speed: THREE.Vector3; turn: THREE.Quaternion; axis: THREE.Vector3; age: number; look: TreeLook; size: number; tall: number; floor: number }[] = [];
   private readonly flash = [flat(starShape(0.34), GOLD, 16), flat(starShape(0.3), CREAM, 17)]; private flashed = { at: -1e9, size: 1 };
   private readonly wave = flat(new THREE.RingGeometry(0.9, 1, 40), CREAM, 16);
-  /** The light itself, which is a star, a dot or a cross, by where it is. Each of them over its dark edge. */
-  private readonly light = { perfect: signOf('perfect', 15), good: signOf('good', 15), bad: signOf('bad', 15) };
-  /** The same signs beside the track: a star over the gold, and a cross at each end. */
-  private readonly signs: Record<Mark, THREE.Mesh[][]> = { perfect: [signOf('perfect', 7)], good: [], bad: [signOf('bad', 7), signOf('bad', 7)] };
-  private readonly swinging = [...Object.values(this.light), ...Object.values(this.signs).flat()].flat();
+  private readonly dot = [flat(new THREE.CircleGeometry(0.085, 20), INK, 14), flat(new THREE.CircleGeometry(0.055, 20), CREAM, 15)]; private readonly glint = flat(starShape(0.2), 0xffffff, 16);
   private readonly rays = [0, 1].map(() => { const m = flat(rayShape(9), GOLD, 3); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
   private readonly pillar = [0, 1].map(() => { const m = flat(pillarShape(), GOLD, 2, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(42))); Object.assign(m.material, { depthTest: true, vertexColors: true }); return m; });
   private readonly stars = Array.from({ length: 4 }, () => flat(starShape(0.13), GOLD, 12));
@@ -151,7 +143,7 @@ export class Chopping implements Scene {
     this.marks = Object.fromEntries(TREE_LOOKS.map(look => [look, new Marks(look)])) as Record<TreeLook, Marks>;
     this.low.add(this.bits.mesh);
     soonShown([...WOOD_IDS.flatMap(w => [...Object.keys(givesOf(w, true)) as ItemId[], ...Object.values(FINDS[w])]), 'clover']);
-    this.group.add(this.rings.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.swinging, ...this.rays, ...this.pillar, ...this.stars);
+    this.group.add(this.rings.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.dot, this.glint, ...this.rays, ...this.pillar, ...this.stars);
   }
   onLand(land: ForestView) { this.forest = land; land.bare = this.bare; land.unearthed(this.bare); land.grew = id => this.grow(id); }
 
@@ -253,10 +245,8 @@ export class Chopping implements Scene {
     return all.sort((p, q) => p.far - q.far).map(o => o.t);
   }
   /** The one that people stand right beside, and how far its bark is. */
-  /** Whether people are at it, so that nothing big should come up in front of them. */
-  get working() { return this.mine.tree !== null || this.hewn !== null; }
   get closestStump(): { tree: Grown; far: number } | null {
-    const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood, trial.on)); if (!tree) return null;
+    const { x, z } = this.game.position, tree = this.stumpsHere.find(t => cuts(this.axe, t.wood)); if (!tree) return null;
     const far = Math.hypot(tree.x - x, tree.z - z) - tree.wide; return far < BESIDE ? { tree, far } : null;
   }
   /** The stump under a press. Beside the tree that you just felled, a press anywhere close is for its stump. */
@@ -264,7 +254,7 @@ export class Chopping implements Scene {
   /** Whether you are at work on a stump. */
   get hewn() { return this.hewing?.it ?? null; }
   /** People hold on to a stump: one swing after the other, until it bursts or they let go. Without the light. */
-  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood, trial.on)) this.hewing = { it, since: this.now, struck: false, let: false }; }
+  hew(it: Grown) { if (this.hewing?.it.id === it.id) this.hewing.let = false; else if (cuts(this.axe, it.wood)) this.hewing = { it, since: this.now, struck: false, let: false }; }
   /** They let go. A swing that has begun still lands, and a short press is one blow. */
   letGo() { if (this.hewing) this.hewing.let = true; }
   private goOn() {
@@ -335,7 +325,7 @@ export class Chopping implements Scene {
   private cutterOf(id: number): Cutter { let c = this.cutters.get(id); if (!c) this.cutters.set(id, c = { axe: 'axe_stone', arm: 0, turn: 0, blow: null, last: null, tree: null, touched: -1e9 }); return c; }
   /** The axe you would use, or null. */
   get axe() { return bestAxe(this.game.bag); }
-  cuttable(t: Grown) { return cuts(this.axe, t.wood, trial.on) && !isHeld(this.game.land, t); }
+  cuttable(t: Grown) { return cuts(this.axe, t.wood) && !isHeld(this.game.land, t); }
   /** The trees in reach, the closest first. */
   get reachable(): readonly Grown[] {
     const { land, position: { x, z } } = this.game;
@@ -411,14 +401,14 @@ export class Chopping implements Scene {
     if (!t || !me || !axe || this.held || near === this.taken) return;
     if (mine.blow) this.land(this.game.you, mine, mine.blow);
     if (this.now - this.stroke > HELD.rests) this.streak = 0;
-    const off = (q - near) * long, before = this.streak, timed = gradeOf(off, long, t.it.wood, axe, wider()), grade = !this.begun.has(t.it.id) && fliesNow() ? 'perfect' : timed, good = isGood(grade), hits = countBlow(grade);
+    const off = (q - near) * long, before = this.streak, grade = gradeOf(off, long, t.it.wood, axe), good = isGood(grade);
     this.begun.add(t.it.id);
     // Swinging out from the trunk, the light passes the same spot as on its way in, so it turns around there without a jump.
     this.q = off < 0 ? near - 1 + (near - q) : q; this.taken = Math.floor(this.q);
     // After a miss it keeps its speed, so that people can learn it.
     this.held = { until: this.now + (good ? HELD.hit : HELD.miss), grade, next: good ? newPace(long, Math.random) : long };
     this.streak = grade === 'perfect' ? before + 1 : grade === 'good' ? before : 0; this.stroke = this.now; mine.axe = axe;
-    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe, trial.on) * hits });
+    this.sent.push({ tree: t, long: Math.round(long), adds: workOf(grade, long, before, t.it.wood, axe) });
     this.start(me, mine, t, grade, isBig(long), this.streak, this.expects(t));
     // After the start, because a world of your own answers at once.
     this.links?.strike(t.it.id, Math.round(off), Math.round(long));
@@ -454,7 +444,7 @@ export class Chopping implements Scene {
       this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [edge, CREAM], y); if (c.axe === 'axe_amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], y, 0.25);
       if (AXES[c.axe].twice) this.echo = { tree: t, at: now + 240, target, slant: -slant };
     } else if (good) { this.sounds.note(Math.min(streak, 7)); this.slashAt(target, slant, 0.6, 0xffffff); }
-    if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', chainText() || (perfect && streak > 1 ? `${streak} in a row` : ''), this.links.onScreen({ x: this.anchor(t).x, y: y + 0.95 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
+    if (own) this.links?.panel.hit(perfect ? big ? 'Big one!' : 'Perfect!' : grade === 'good' ? 'Good' : grade === 'early' ? 'Too early' : 'Too late', perfect ? 'perfect' : good ? 'good' : 'miss', perfect && streak > 1 ? `${streak} in a row` : '', this.links.onScreen({ x: this.anchor(t).x, y: y + 0.75 + (own ? this.above * 0.8 : 0), z: this.anchor(t).z }));
     if (t.fell) this.timber(t); else if (own && t.work >= DONE) t.waits = now;
   }
   /** The second strike of a silver axe, by itself. The server counted it with the first. */
@@ -573,7 +563,6 @@ export class Chopping implements Scene {
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
     this.now = now; this.seen.frame(now, elapsed); if (near) this.inView = near;
-    if (this.mine.tree) this.links?.panel.untell();
     if (this.held && now >= this.held.until) { this.long = this.held.next; this.held = null; this.heard = -1; }
     if (!this.held) { this.q += Math.min(200, now - (this.ran || now)) / this.long; this.reach += (REACH[isBig(this.long) ? 'big' : 'quick'] - this.reach) * Math.min(1, elapsed / 130); }
     this.ran = now;
@@ -753,7 +742,7 @@ export class Chopping implements Scene {
     if (tall) this.pillar.forEach((m, i) => { m.visible = true; paint(m, light, (i ? 0.85 : 0.5) * (1 - leaves)); m.position.set(shown.at.x, 0, shown.at.z).addScaledVector(TO_CAMERA, -0.8); m.position.y = floor; m.scale.set((i ? 0.7 : rarity === 'epic' ? 2.4 : 1.6) * (1 + 0.07 * Math.sin(now / 180 + i)), 7 * up + 0.01, 1); });
     this.stars.forEach((s, i) => { const a = now / 620 + i * 1.57, q = (now / 700 + i * 0.27) % 1; s.visible = true; paint(s, light, 1); s.position.copy(at); s.position.x += Math.sin(a) * 0.5; s.position.z += Math.cos(a) * 0.5; s.position.y += 0.3 * size + 0.2 * Math.sin(a * 1.7); s.position.addScaledVector(TO_CAMERA, 0.6); s.scale.setScalar(0.2 * Math.sin(Math.PI * q) * (1 - leaves) + 0.001); });
     if (rarity === 'epic' && !leaves && !this.calm.matches) for (; shown.rained < age / 28; shown.rained++) this.bits.throw('leaf', 1, at.x, at.z, 0, Math.PI, 0.7, [GOLD, 0xffe9a0, 0xf2b63d], 3.4, 3.4);
-    if (tall && shown.to === this.game.you) this.links?.panel.dims(leaves || this.mine.tree ? null : this.links.onScreen({ x: at.x, y: 1.6, z: at.z }));
+    if (tall && shown.to === this.game.you) this.links?.panel.dims(leaves ? null : this.links.onScreen({ x: at.x, y: 1.6, z: at.z }));
   }
 
   // ---- what shows you when ----
@@ -763,7 +752,7 @@ export class Chopping implements Scene {
   private beside(t: Tree, y: number, u: number, v: number) { return this.anchor(t).add(new THREE.Vector3(0, y, 0)).addScaledVector(TO_CAMERA, 1.4).addScaledVector(RIGHT, u).addScaledVector(HIGHER, v); }
   private bar(at: THREE.Vector3, wide: number, tall: number, color: number, opacity = 1, order = 12, spin = 0) { const m = this.bars[this.barsUsed++]; if (!m) return; m.visible = true; m.position.copy(at); m.scale.set(Math.max(0.001, wide), Math.max(0.001, tall), 1); if (spin) m.quaternion.copy(upright(spin)); else m.quaternion.copy(FACING); m.renderOrder = order; paint(m, color, opacity); }
   private drawMarks() {
-    const { now, me } = this, t = this.here(); this.barsUsed = 0; for (const m of [...this.bars, ...this.swinging]) m.visible = false;
+    const { now, me } = this, t = this.here(); this.barsUsed = 0; for (const m of [...this.bars, ...this.dot, this.glint]) m.visible = false;
     // Not for someone who only walks past.
     if (t && this.links && now > t.grown + 500 && (!me?.walking || now - this.mine.touched < 2500)) this.drawSwing(t);
     const q = (now - this.flashed.at) / 260;
@@ -771,22 +760,17 @@ export class Chopping implements Scene {
     const w = (now - this.flashed.at) / 380; this.wave.visible = w < 1; this.wave.scale.setScalar(this.flashed.size * (0.4 + 1.3 * out3(clamp(w)))); paint(this.wave, CREAM, 0.8 * (1 - clamp(w)));
     this.cutsShown.forEach((pair, i) => { const s = this.slashes[i], p = s ? (now - s.from) / 300 : 1; pair.forEach((m, k) => { m.visible = !!s && p < 1; if (!s || p >= 1) return; const goes = out3(clamp(p / 0.35)), fades = 1 - clamp((p - 0.35) / 0.65); m.position.copy(s.at); m.quaternion.copy(upright(s.turn)); m.scale.set(s.size * (0.25 + 0.75 * goes), s.size * (0.25 + 0.75 * fades), 1); paint(m, k ? 0xffffff : s.color, Math.min(1, fades * 1.6)); }); });
   }
-  /** The track of the light with its three parts, each exactly as wide as the rules say: thick gold is perfect, teal is good, thin coral is bad. The light takes the sign of where it is. */
+  /** The track of the light, gold where it cuts, and the light itself with its tail. */
   private drawSwing(t: Tree) {
-    const { above, q, long } = this, big = isBig(long), held = this.held?.grade, { gold, right } = windowsOf(long, t.it.wood, this.axe!, wider()), edge = gold / long, good = right / long;
-    const mark: Mark = held ? held === 'perfect' ? 'perfect' : isGood(held) ? 'good' : 'bad' : markAt(q - Math.round(q), edge, good);
-    const place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
-    const piece = (a: number, b: number, thick: number, color: number, opacity: number, order: number, more = 0.02) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far + more, thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
-    const part = (from: number, to: number, count: number, thick: number, color: number, order: number) => { if (Math.abs(to - from) > 0.004) for (let i = 0; i < count; i++) { const step = (to - from) / count, a = from + i * step; piece(a, a + step, thick + 0.055, MARK_INK, 0.9, order, 0.055); piece(a, a + step, thick, color, 1, order + 1, 0.012); } };
-    for (const side of [-1, 1]) { part(side * good, side * 0.5, 3, 0.035, MARKS.bad, 7); part(side * edge, side * good, 4, 0.085, MARKS.good, 9); }
-    part(-edge, edge, 6, 0.15, mark === 'perfect' ? CREAM : MARKS.perfect, 11);
-    if (!held) for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 0.13 - 0.02 * i, 0xffffff, 0.6 - 0.09 * i, 13); }
-    // A cross at both ends and a star over the middle say which is which without their colors.
-    const size = big ? 1.25 : 1, sign = (kind: Mark, k: number, u: number, v: number, scale: number) => this.signs[kind][k]!.forEach(m => { m.visible = true; m.position.copy(spot(u, v)); m.scale.setScalar(scale); });
-    for (const k of [0, 1]) { const { u, v } = place(k - 0.5); sign('bad', k, u + (k ? 0.13 : -0.13), v + 0.03, 0.085 * size); }
-    sign('perfect', 0, 0, place(0).v + 0.21, 0.1 * size);
-    const { u, v } = place(q), at = spot(u, v);
-    for (const kind of ['perfect', 'good', 'bad'] as const) this.light[kind].forEach((m, k) => { m.visible = kind === mark; m.position.copy(at); m.renderOrder = held ? 20 + k : 15 + k; /* never hidden behind the flash of a hit */ m.scale.setScalar((big ? 0.17 : 0.13) * (kind === 'perfect' ? 1.5 : 1) * (held ? 1.25 : 1)); if (k) paint(m, held ? MARKS[kind] : 0xffffff, 1); });
+    const { above } = this;
+    const { q, long } = this, big = isBig(long), parts = big ? 16 : 12, held = this.held?.grade, { gold } = windowsOf(long, t.it.wood, this.axe!), edge = gold / long, near = held ? held === 'perfect' : Math.abs(q - Math.round(q)) <= edge, place = (k: number) => { const u = this.reach * Math.sin(k * Math.PI); return { u, v: 0.2 * (u / 0.82) ** 2 - 0.02 + above }; }, spot = (u: number, v: number) => this.beside(t, Math.min(t.high, NOTCH.reach), u, v);
+    const piece = (a: number, b: number, share: number, thick: number, color: number, opacity: number, order: number) => { const p = place(a), e = place(b), far = Math.hypot(e.u - p.u, e.v - p.v); this.bar(spot((p.u + e.u) / 2, (p.v + e.v) / 2), far * share + (share === 1 ? 0.02 : 0), thick, color, opacity, order, Math.atan2(e.v - p.v, e.u - p.u) || 1e-6); };
+    // Gold exactly as far as a blow is perfect.
+    for (const from of [-0.5, edge]) for (let i = 0; i < parts / 2; i++) { const step = (0.5 - edge) / (parts / 2); piece(from + i * step, from + (i + 1) * step, 0.62, 0.05, CREAM, 0.7, 11); }
+    for (let i = 0; i < 6; i++) piece(edge * (i / 3 - 1), edge * ((i + 1) / 3 - 1), 1, 0.075, near ? 0xffffff : GOLD, 0.95, 11);
+    if (!held) for (let i = 5; i > 0; i--) { const step = 16 / long; piece(q - i * step, q - (i - 1) * step, 1, 0.15 - 0.022 * i, GOLD, 0.7 - 0.1 * i, 12); }
+    const { u, v } = place(q), at = spot(u, v); this.dot.forEach((m, k) => { m.visible = true; m.position.copy(at); m.renderOrder = held ? 20 + k : 14 + k; /* never hidden behind the flash of a hit */ m.scale.setScalar((big ? 1.7 : 1.25) * (held ? 1.25 : 1)); paint(m, k ? held && !isGood(held) ? MISSED : held === 'perfect' || !held && big ? GOLD : 0xffffff : INK, 1); });
+    this.glint.visible = near && !held; this.glint.position.copy(at); this.glint.scale.setScalar(big ? 0.32 : 0.22);
   }
 }
 

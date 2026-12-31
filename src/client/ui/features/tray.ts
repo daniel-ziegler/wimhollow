@@ -1,0 +1,194 @@
+// The building tray, on trial at ?test=tray: one screen for all that people build, walls and floors as well as furniture, in place of the wand's buttons and the furniture list.
+// It only chooses. The wand (building.ts) and the furnishing screen (furnishing.ts) still do the work on the ground, each for its own pieces, and the tray puts the right one in your hands.
+// There can be any number of pieces, so there are tabs by kind, a style to keep to, a search, and what you used last. Each card says what it takes. How much you have shows on pointing at a cost.
+import { costOf as wallCost, isStone, isWall, STONE_PIECES, type Piece } from '../../../rules/features/building-plan';
+import { costOf, hangs, isPieceId, nameOf, PACKS, PACK_IDS, packOf, partOf, PIECE_IDS, type Pack, type Part, type PieceId } from '../../../rules/furniture';
+import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
+import { CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
+import { PLAIN, type Finish, type Style } from '../../../rules/house';
+import { wand } from '../../building';
+import { furnishing } from '../../furnishing';
+import { hands } from '../../hands';
+import { drawnIn } from '../drawn';
+import { pieceUrl } from '../furniture-pictures';
+import { picture } from '../pictures';
+import { PICTURES } from './building-pictures';
+import { housePicture, type What } from './tray-pictures';
+import type { App } from './screen';
+import './tray.css';
+// Cut out of the pictures of the furniture, so that the tabs all look alike.
+import beds from '../tray/beds.webp';
+import seats from '../tray/seats.webp';
+import tables from '../tray/tables.webp';
+import storage from '../tray/storage.webp';
+import lights from '../tray/lights.webp';
+import decor from '../tray/decor.webp';
+
+/** A piece of a house and its style, such as 'wall:stone'. */
+type House = `${What}:${Style}`;
+type Id = House | (typeof STONE_PIECES)[number] | PieceId;
+type Kind = 'walls' | 'floors' | 'roofs' | 'bed' | 'seat' | 'table' | 'store' | 'light' | 'decor';
+type Tab = Kind | 'all' | 'recent';
+/** What each card builds, with its tab, its name and what else people may type for it. */
+const HOUSE: Record<What, { tool: Piece; kind: Kind; name: string; words: string; pane?: true; up?: true }> = {
+  wall: { tool: 'wall', kind: 'walls', name: 'wall', words: '' }, window: { tool: 'wall', kind: 'walls', name: 'window', words: 'wall glass', pane: true }, door: { tool: 'door', kind: 'walls', name: 'door', words: 'wall' },
+  floor: { tool: 'floor', kind: 'floors', name: 'floor', words: '' }, deck: { tool: 'floor', kind: 'floors', name: 'raised floor', words: 'platform porch deck high', up: true }, stairs: { tool: 'stairs', kind: 'floors', name: 'stairs', words: 'steps' },
+  roof: { tool: 'roof', kind: 'roofs', name: 'roof', words: 'roofing tiles' },
+};
+const WHATS = Object.keys(HOUSE) as What[];
+/** What a style is called in the name of a piece. */
+const STYLED: Record<Style, string> = { '': 'Wood', stone: 'Cottage', leaf: 'Greenwood', mush: 'Mushroom', shore: 'Driftwood', spirit: 'Spirit' };
+const isYard = (id: Id): id is (typeof STONE_PIECES)[number] => isStone(id);
+const isHouse = (id: Id): id is House => id.includes(':');
+const read = (id: House) => { const [what, style] = id.split(':') as [What, Style]; return { what, style, ...HOUSE[what] }; };
+/** What the wand builds for a card. */
+const toolOf = (id: Exclude<Id, PieceId>): Piece => (isHouse(id) ? read(id).tool : id);
+const finishOf = (id: Id): Finish => { if (!isHouse(id)) return PLAIN; const { style, pane = false, up = false } = read(id); return { style, pane, up }; };
+const KINDS: Record<Part, Kind> = { bed: 'bed', night: 'table', desk: 'light', light: 'light', table: 'table', seat: 'seat', store: 'store', small: 'decor', rug: 'decor', deco: 'decor', special: 'decor' };
+/** What else people may type for a kind. */
+const WORDS: Record<Kind, string> = { walls: 'building house', floors: 'building house', roofs: 'building house', bed: 'bed sleep', seat: 'seat chair stool sit', table: 'table desk', store: 'storage shelf cupboard cabinet', light: 'light lamp', decor: 'decor decoration' };
+const FORMS: readonly [Form, string][] = [[STRAIGHT, 'Straight'], [CURVE, 'Small curve'], [LARGE_CURVE, 'Large curve']];
+const RECENT = 12, KEYS = 9;
+const line = (d: string, wide = 2.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const CLOCK = line('M12 3a9 9 0 1 0 .01 0M12 7v5l3.500 2'), ALL = line('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'), LENS = line('M10.500 4a6.500 6.500 0 1 0 .01 0M15.500 15.500 20 20'), UP = line('m5 15 7-7 7 7', 3), CHECK = line('m5 12.500 4.500 5L19 7', 3.4);
+const MOVE = line('M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500', 2.2);
+const face = (id: PieceId) => `<img src="${pieceUrl(id)}" alt="" draggable="false">`;
+const tabFace = (url: string) => `<img src="${url}" alt="" draggable="false">`;
+const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('window', 'stone')], ['floors', 'Floors', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['bed', 'Beds', tabFace(beds)], ['seat', 'Seats', tabFace(seats)], ['table', 'Tables', tabFace(tables)], ['store', 'Storage', tabFace(storage)], ['light', 'Lights', tabFace(lights)], ['decor', 'Decor', tabFace(decor)]];
+const kindOf = (id: Id): Kind => (isYard(id) ? 'walls' : isHouse(id) ? read(id).kind : KINDS[partOf(id)]);
+const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? read(id).style || 'wood' : packOf(id));
+const STYLES: readonly [string, string][] = [['', 'Any style'], ['wood', 'Wood'], ['stonework', 'Rough stone'], ...PACK_IDS.map(id => [id, PACKS[id].name] as [string, string])];
+const titleOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'Stone wall' : 'Gate') : isHouse(id) ? `${STYLED[read(id).style]} ${read(id).name}` : nameOf(id));
+const takes = (id: Id): Items => (isPieceId(id) ? costOf(id) : wallCost(toolOf(id), isWall(toolOf(id)) && wand.tool === toolOf(id) ? wand.form : STRAIGHT, finishOf(id)));
+const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+const EVERY: readonly Id[] = [...WHATS.flatMap(what => (['', ...PACK_IDS] as const).map((style): House => `${what}:${style}`)), ...STONE_PIECES, ...PIECE_IDS];
+const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf(id)]} ${isHouse(id) ? read(id).words : ''} ${partOf(id as PieceId) === 'rug' ? 'carpet' : ''} ${STYLES.find(([style]) => style === styleOf(id))![1]} ${listItems(takes(id)).map(([item]) => itemInfo(item).name).join(' ')}`)]));
+
+export function startTray(app: App) {
+  const { game } = app, box = document.createElement('section'), key = (name: string) => `<kbd>${name}</kbd>`;
+  box.id = 'tray'; box.hidden = true; box.setAttribute('aria-label', 'Build');
+  box.innerHTML = `<div class="forms" role="toolbar" aria-label="Shape"></div>
+<div class="tabs" role="tablist">${TABS.map(([id, name, pic]) => `<button type="button" role="tab" data-tab="${id}" title="${name}">${pic}<span>${name}</span></button>`).join('')}</div>
+<div class="find"><select aria-label="Style">${STYLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select><label>${LENS}<input type="text" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>
+<button type="button" class="round seek" aria-label="Search">${LENS}</button>
+<div class="cards"></div>
+<button type="button" class="more" aria-label="Show more at once" title="Show more at once">${UP}</button>
+<div class="deeds"><button type="button" data-do="turn">${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" title="Pick up furniture and move it"><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take">${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set"><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done">${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
+  document.getElementById('hud')!.append(box);
+  const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
+  let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '';
+
+  /** What the wand builds now. */
+  let held: Exclude<Id, PieceId> | null = null;
+  const hand = () => furnishing.hands!;
+  const isOpen = () => wand.out || furnishing.out;
+  const chosen = (): Id | null => (furnishing.out ? furnishing.held?.piece ?? null : wand.out && wand.tool !== 'take' ? (held && toolOf(held) === wand.tool ? held : isStone(wand.tool) ? wand.tool : 'wall:') : null);
+  const has = (id: Id) => isYard(id) || (isHouse(id) ? !read(id).style || furnishing.has.packs.includes(read(id).style as Pack) : furnishing.has.packs.includes(packOf(id)) || (furnishing.has.kept[id] ?? 0) > 0);
+  const enough = (id: Id) => (isPieceId(id) ? hand().canMake(id) : holds(game.bag, takes(id)));
+  /** What the cards show. A search looks through everything, whichever tab is open. */
+  function shown(): readonly Id[] {
+    const words = plain(search.value).split(' ').filter(Boolean), from = words.length || tab === 'all' ? EVERY : tab === 'recent' ? recent : EVERY.filter(id => kindOf(id) === tab);
+    const found = from.filter(id => has(id) && (!style.value || styleOf(id) === style.value) && words.every(word => ` ${SOUGHT.get(id)!}`.includes(` ${word}`)));
+    // What is called so comes before what is only made of it.
+    const named = (id: Id) => words.every(word => ` ${plain(titleOf(id))}`.includes(` ${word}`));
+    return words.length ? [...found.filter(named), ...found.filter(id => !named(id))] : found;
+  }
+  const refuse = (id: Id) => { const card = list.querySelector<HTMLElement>(`[data-id="${id}"]`); card?.classList.remove('no'); void card?.offsetWidth; card?.classList.add('no'); };
+  function useWand(id: Exclude<Id, PieceId> | null) { if (furnishing.out) hand().stop(); wand.start(); held = id; wand.tool = id ? toolOf(id) : 'take'; wand.finish = id ? finishOf(id) : PLAIN; wand.draw(); }
+  function choose(id: Id) {
+    if (isPieceId(id)) {
+      if (furnishing.held?.piece === id && !furnishing.held.from) { hand().drop(); return; }
+      if (!hand().canMake(id)) { refuse(id); return; }
+      if (!furnishing.out) hand().start();
+      hand().take(id);
+    } else { if (!isWall(toolOf(id)) && wand.form >= CURVE) { wand.form = STRAIGHT; wand.turn = 0; } useWand(id); }
+    if (tab !== 'recent') recent = [id, ...recent.filter(other => other !== id)].slice(0, RECENT); else if (!recent.includes(id)) recent.push(id);
+    // It would lie over the ground that people now want to build on.
+    box.classList.remove('tall');
+    draw();
+    list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  const move = () => { if (furnishing.out) hand().drop(); else hand().start(); };
+  const turn = () => { if (furnishing.out) hand().turn(1); else if (wand.tool !== 'take') wand.turnOn(); draw(); };
+  const done = () => { if (furnishing.out) hand().stop(); if (wand.out) furnishing.empties(); if (wand.tool === 'take') { held = 'wall:'; wand.tool = 'wall'; wand.finish = PLAIN; } };
+
+  /** In eighths of a turn. null: it can't be turned. */
+  function eighths(): number | null {
+    const id = chosen();
+    if (!id) return null;
+    if (isPieceId(id)) return hangs(id) && furnishing.at ? furnishing.at.way : furnishing.held!.way;
+    // A roof takes its shape from all its tiles, so it has no way to face.
+    const tool = toolOf(id);
+    if (tool === 'roof') return null;
+    if (tool === 'floor') return wand.form === DIAGONAL ? 1 : 0;
+    if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
+    return wand.form === DIAGONAL && tool !== 'stone_gate' ? wand.turn * 2 + 1 : (tool === 'stairs' ? wand.turn : wand.turn % (isWall(tool) && wand.form ? 4 : 2)) * 2;
+  }
+  function draw() {
+    const open = isOpen();
+    if (box.hidden === open) { box.hidden = !open; document.body.classList.toggle('tray', open); if (!open) { search.value = ''; box.classList.remove('seeking'); } }
+    if (!open) return;
+    const now = chosen(), { bag } = game, all = shown(), taking = wand.out && wand.tool === 'take';
+    cards.draw(all.length ? all.map((id, i) => {
+      const kept = !isPieceId(id) ? 0 : furnishing.has.kept[id] ?? 0;
+      const cost = kept ? `<em>${kept} put away</em>` : listItems(takes(id)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}: you have ${bag[item] ?? 0}">${picture(item, false, true)}${of}</span>`).join('');
+      return `<button type="button" data-id="${id}" class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
+    }) : [`<p>${search.value ? 'Nothing found' : tab === 'recent' ? 'What you build shows up here' : 'Nothing in this style'}</p>`]);
+    for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(!search.value && b.dataset.tab === tab));
+    const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
+    shapes.hidden = !wall;
+    if (looks !== shaped) shapes.innerHTML = shaped = looks;
+    const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');
+    const drawing = `<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="46" fill="#fdf4df" stroke="#5a3823" stroke-width="4"/>${dots}<rect x="-19" y="-7" width="38" height="14" rx="3" fill="#dba468" stroke="#4a3022" stroke-width="3" transform="rotate(${(at ?? 0) * 45})"/></svg>`;
+    if (drawing !== dialed) dial.innerHTML = dialed = drawing;
+    q<HTMLButtonElement>('[data-do=turn]').disabled = at === null;
+    q('[data-do=take]').setAttribute('aria-pressed', String(taking));
+    q('[data-do=move]').setAttribute('aria-pressed', String(furnishing.out && !furnishing.held));
+    q('.set').hidden = !(hands.touch && furnishing.held);
+  }
+  wand.shown = furnishing.shown = draw;
+
+  box.addEventListener('click', e => {
+    const on = e.target as Element, of = (what: string) => on.closest<HTMLElement>(`[data-${what}]`)?.dataset[what], id = of('id'), to = of('tab'), form = of('form'), act = of('do');
+    if (!on.closest('.find')) (document.activeElement as HTMLElement | null)?.blur();
+    if (id) choose(id as Id);
+    else if (to) { tab = to as Tab; search.value = ''; list.scrollTo(0, 0); draw(); }
+    else if (form) { if (Number(form) || wand.form >= CURVE) { wand.form = Number(form) as Form; wand.turn = 0; } wand.draw(); }
+    else if (act === 'turn') turn(); else if (act === 'move') move(); else if (act === 'take') useWand(null); else if (act === 'set') hand().set(); else if (act === 'done') done();
+    else if (on.closest('.more')) { box.classList.toggle('tall'); list.scrollTo(0, 0); }
+    else if (on.closest('.seek')) { if (box.classList.toggle('seeking')) search.focus(); else { search.value = style.value = ''; draw(); } }
+  });
+  search.addEventListener('input', () => { list.scrollTo(0, 0); draw(); });
+  search.addEventListener('keydown', e => {
+    e.stopPropagation();
+    if (e.key === 'Escape') { search.value = ''; search.blur(); draw(); } else if (e.key === 'Enter') { const first = shown()[0]; search.blur(); if (first) choose(first); }
+  });
+  style.addEventListener('change', () => { style.blur(); list.scrollTo(0, 0); draw(); });
+
+  // Taking back is the same for everything: the button and then a click, or the right mouse button at any time. Furniture is looked for first, because it stands on the floors.
+  const canvas = document.getElementById('view');
+  window.addEventListener('pointerdown', e => {
+    if (!isOpen() || e.target !== canvas) return;
+    if (!(e.pointerType === 'mouse' && e.button === 2) && !(wand.out && wand.tool === 'take' && e.button === 0)) return;
+    const thing = hand().pieceAt({ x: e.clientX, y: e.clientY });
+    if (thing) hand().putAway(thing.id);
+    if (thing || (furnishing.out && e.button === 2)) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+
+  return {
+    turn(): boolean { if (!wand.out) return false; turn(); return true; },
+    frame() { if (!begun && game.bag.builders_wand && !document.getElementById('loading')) { begun = true; useWand('wall:'); } },
+    key(code: string): boolean {
+      if (!isOpen()) return false;
+      const digit = /^Digit([1-9])$/.exec(code)?.[1];
+      if (digit) { const id = shown()[Number(digit) - 1]; if (id) choose(id); return true; }
+      if (code === 'KeyR') turn(); else if (code === 'KeyX' && !furnishing.held?.from) useWand(null);
+      else if (code === 'Escape' && furnishing.held) hand().drop();
+      else if (code === 'KeyB' || code === 'KeyG' || code === 'KeyQ' || code === 'Escape') done();
+      // Not at once, or the box would get the slash too.
+      else if (code === 'Slash') setTimeout(() => { box.classList.add('seeking'); search.focus(); });
+      else return false;
+      return true;
+    },
+  };
+}

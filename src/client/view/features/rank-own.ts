@@ -4,14 +4,9 @@ import * as THREE from 'three';
 import type { ImpKind } from '../../../rules/features/kinds';
 import { stackedAt } from '../../../rules/features/kinds/totter';
 import { petal } from '../face';
-import { BELL_TONES, bellPaint } from './bellstilt-figure';
-import { part } from '../shapes';
-import { clamp, smooth } from '../../../rules/numbers';
-import { soft, toward, type Tones } from '../soft';
 import { ball, lathe, type Model, tube, type P } from '../model';
 import type { Growth } from './rank-looks';
 import { mountain } from './moletain-figure';
-import { barkguard, huffball, prismhorn } from './rare-own';
 
 const TAU = Math.PI * 2, O: P = [0, 0, 0];
 /** What one of five steps has, from Scrapper to Champion. */
@@ -156,39 +151,23 @@ function totter(g: Growth, step: number, n: number) {
   });
 }
 
-/** One bell flower that hangs from 0, `s` tall: a cap of leaves, a bell with a rib in each of its petals, whose tips curl out and are lighter, and a clapper that shows below. */
-function bellflower(m: Model, s: number, [deep, main, pale]: Tones, inner: number, leaf: number) {
-  const PETALS = 5;
-  // Up the outside and back down the inside, so that it has an ink line all around.
-  const wavy = (points: readonly (readonly [number, number])[]) => {
-    const g = new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 40), p = g.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), low = Math.max(0, (-y - 0.45) / 0.55), wave = Math.cos(Math.atan2(x, z) * PETALS), wide = 1 + 0.07 * wave + low * 0.2 * wave;
-      p.setXYZ(i, x * wide * s, (y - low * low * 0.2 * wave) * s, z * wide * s);
-    }
-    return g;
-  };
-  const cup = part(wavy([[0, -0.3], [0.24, -0.4], [0.31, -0.7], [0.46, -0.93], [0.58, -0.98], [0.6, -0.93], [0.47, -0.82], [0.39, -0.62], [0.36, -0.36], [0.27, -0.14], [0, -0.06]]), main);
-  m.solid(soft(cup, [deep, main, pale], bellPaint(pale, s, 0.72, 0.94, 0.75)));
-  m.mark(wavy([[0, -0.34], [0.22, -0.44], [0.29, -0.7], [0.44, -0.935]]), deep);
-  round(PETALS, a => { const on = (r: number, y: number): P => [Math.sin(a) * r * s, y * s, Math.cos(a) * r * s]; m.mark(tube([on(0.33, -0.22), on(0.4, -0.45), on(0.45, -0.68), on(0.6, -0.92)], t => 0.022 * s * (1.25 - t), 8, 4), deep); });
-  round(4, a => m.add(petal(6, 5), leaf, [0, -0.02 * s, 0], [2.3, a, 0], [0.13 * s, 0.4 * s, 0.05 * s]), 0.4);
-  m.add(ball(8, 6), inner, [0, -1.0 * s, 0], O, 0.14 * s);
+/** One bell flower that hangs from 0, `s` tall. */
+function bellflower(m: Model, s: number, color: number, inner: number) {
+  m.add(lathe([[0, 0.02 * s], [0.2 * s, -0.08 * s], [0.3 * s, -0.42 * s], [0.4 * s, -0.7 * s], [0.52 * s, -0.86 * s], [0.4 * s, -0.8 * s], [0.24 * s, -0.5 * s], [0, -0.3 * s]]), color);
+  m.add(ball(8, 6), inner, [0, -0.86 * s, 0], O, 0.13 * s);
 }
 /** The Bellstilt: small bells hang from its legs like from an arch, more with every step. Ferns curl up on top, and a flower opens there. */
 function bellstilt(g: Growth, step: number) {
   const color = by(step, 0x5aa8e0, 0x3a78d8, 0x4a50c8, 0xdfe6ff, 0x2a2a60), inner = by(step, 0xf2b63d, 0xffc84a, 0xffd86a, 0x9a8af0, 0xfff07a), leaf = by(step, 0x4f9a5a, 0x3f8f6a, 0x3a7a7a, 0x4a6aa0, 0x3a4a70);
-  const tones = BELL_TONES[by(step, 'scrapper', 'veteran', 'elite', 'master', 'champion')];
   const { bell, frame } = g.own;
   g.each('thighs', (m, i) => {
-    const hang = by<readonly (readonly [number, number, number])[]>(step, [[1.08, 0.04, 0.26]], [[1.1, 0.04, 0.3], [0.52, 0.21, 0.2]], [[1.14, 0.04, 0.36], [0.6, 0.19, 0.27]], [[1.16, 0.04, 0.4], [0.68, 0.16, 0.24], [0.42, 0.22, 0.2]], [[1.18, 0.04, 0.44], [0.68, 0.16, 0.3], [0.42, 0.22, 0.24]]);
-    for (const [z, y, s] of hang) m.in([0, y - 0.03, z], [0, i, 0], () => bellflower(m, s, tones, inner, leaf));
-    // A twig bends out over each knee and carries the largest one, clear of the leg, and a curl grows on past it.
-    { const [z, y] = hang[0]!; m.add(tube([[0, 0.1, 0.86], [0, 0.17, 0.95], [0, 0.16, z - 0.03], [0, y - 0.06, z]], t => 0.03 * (1.15 - 0.45 * t), 12, 6), leaf); }
+    const hang = by<readonly (readonly [number, number, number])[]>(step, [[0.86, 0.07, 0.24]], [[0.86, 0.07, 0.29], [0.5, 0.21, 0.2]], [[0.88, 0.07, 0.34], [0.56, 0.2, 0.25]], [[0.9, 0.07, 0.38], [0.66, 0.16, 0.24], [0.42, 0.22, 0.2]], [[0.9, 0.07, 0.42], [0.66, 0.16, 0.3], [0.42, 0.22, 0.24]]);
+    for (const [z, y, s] of hang) m.in([0, y - 0.03, z], [0, i, 0], () => bellflower(m, s, color, inner));
+    // A curl grows on past each knee.
     if (step >= 2) { const s = 0.13 + 0.045 * step; m.add(tube([[0, 0.08, 0.86], [0, 0.1 + s, 0.93], [0, 0.1 + s * 1.7, 0.93 + s * 0.4], [0, 0.1 + s * 1.5, 0.93 + s * 0.95], [0, 0.1 + s * 1.05, 0.93 + s * 0.75], [0, 0.1 + s * 1.2, 0.93 + s * 0.5]], t => 0.036 * (1 - t * 0.5), 18, 6), leaf); }
   });
   // Longer petals around the mouth of the bell, which turn up at their ends.
-  if (step >= 3) g.onto(bell!, m => round(step === 3 ? 7 : 9, a => { const s = by(step, 0, 0, 0.26, 0.32, 0.4), at = (r: number, y: number): P => [Math.sin(a) * r, y, Math.cos(a) * r]; m.solid(soft(part(tube([at(0.52, -0.76), at(0.66 + s * 0.4, -1), at(0.68 + s, -0.98), at(0.7 + s * 1.15, -0.98 + s * 0.6)], t => 0.075 * Math.sin(Math.PI * (0.25 + 0.72 * t)), 10, 6), tones[1]), tones, c => toward(c, new THREE.Color(tones[2]), 0.85 * smooth(clamp((Math.hypot(c.p.x, c.p.z) - 0.6) / 0.3))))); }, 0.2));
+  if (step >= 3) g.onto(bell!, m => round(step === 3 ? 7 : 9, a => { const s = by(step, 0, 0, 0.26, 0.32, 0.4), at = (r: number, y: number): P => [Math.sin(a) * r, y, Math.cos(a) * r]; m.add(tube([at(0.52, -0.76), at(0.66 + s * 0.4, -1), at(0.68 + s, -0.98), at(0.7 + s * 1.15, -0.98 + s * 0.6)], t => 0.075 * Math.sin(Math.PI * (0.25 + 0.72 * t)), 10, 6), color); }, 0.2));
   g.onto(frame!, m => {
     round(1 + step, a => { const s = 0.18 + 0.045 * step, at = (r: number, y: number): P => [Math.sin(a) * r * s, 0.12 + y * s, Math.cos(a) * r * s]; m.add(tube([at(0.2, 0), at(0.7, 0.9), at(1.2, 1.7), at(1.9, 1.75), at(1.95, 1.3), at(1.55, 1.25)], t => 0.04 * (1 - t * 0.5), 18, 6), leaf); }, 0.5);
     if (step >= 4) {
@@ -312,4 +291,4 @@ function netter(g: Growth, step: number) {
   }, [head.tip ?? 0, 0, 0]);
 }
 
-export const OWN: { readonly [K in ImpKind]?: (g: Growth, step: number, n: number) => void } = { whirl, cub, thistlurk, hive, totter, bellstilt, fleecer, oompaw, moletain, netter, huffball, prismhorn, barkguard };
+export const OWN: { readonly [K in ImpKind]?: (g: Growth, step: number, n: number) => void } = { whirl, cub, thistlurk, hive, totter, bellstilt, fleecer, oompaw, moletain, netter };

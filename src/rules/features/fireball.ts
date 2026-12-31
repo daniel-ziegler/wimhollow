@@ -34,8 +34,6 @@ const EARLY = 150;
 export const hasFireball = (worn: Worn): boolean => worn.pendant === 'fire_pendant';
 
 export type FireballNews =
-  /** A blow has set one off that comes in so many milliseconds. Only for how it looks (client/view/off-blade.ts), and it can still fail. */
-  | { t: 'soon'; by: number; ms: number }
   | { t: 'ball'; id: number; by: number; x: number; z: number; way: number; far: number; /** Whom it turns to, as x and z. */ to?: [number, number] }
   | { t: 'burst'; id: number; x: number; z: number }
   /** It went around a bend: every spot on its way, x and z by turns, where it flies now, and whom it turns to. */

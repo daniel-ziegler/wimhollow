@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { bestAxe } from '../chopping';
 import { PLAYER_RADIUS, USE_REACH, USE_SLACK } from '../config';
-import { gatherBagOf, givesFor, isGatherBag, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Recipe, type RecipeId } from '../items';
+import { givesFor, isRecipeId, itemInfo, listItems, RECIPES, type Items, type Recipe, type RecipeId } from '../items';
 import type { Land } from '../land';
 import { tileAt } from '../map';
 import { shinesOnHome } from '../spirit-lamp';
@@ -11,7 +11,7 @@ import { spotFor, type Spot } from '../spots';
 import { farToUse, thingInfo } from '../things';
 import { arrivalOn } from '../waterfall';
 import type { Player } from '../world';
-import { gathersIn, hasPlaced, justMade } from './bag';
+import { hasPlaced, justMade } from './bag';
 import { CAIRNS_REACH } from './cairns';
 import type { Feature } from './feature';
 import { hasOwnReached } from './guide-steps';
@@ -113,19 +113,18 @@ const atWorkbench = (adventure: Adventure, player: Player) =>
 
 function craft(adventure: Adventure, player: Player, recipe: RecipeId, count: number): boolean {
   if (!adventure.hasLearned(player, recipe)) return false;
-  const hand = byHand(adventure.gear, recipe), makes = RECIPES[recipe].makes, first = isGatherBag(makes) && !gatherBagOf(adventure.bag(player));
+  const hand = byHand(adventure.gear, recipe);
   if (!hand && !atWorkbench(adventure, player)) { adventure.say(player, 'Walk back to a workbench to craft.'); return false; }
   if (count > enoughFor(adventure.bag(player), recipe) || !adventure.take(player, needsFor(recipe, count))) return false;
   adventure.give(player, { [RECIPES[recipe].makes]: count * givesFor(recipe) });
   if (adventure.bag(player)[RECIPES[recipe].makes]) justMade(adventure, player, RECIPES[recipe].makes);
-  if (first) gathersIn(adventure, player);
   madeFirst(adventure, player, recipe);
   if (hand) {
     // Theirs is made, so the first puzzle doesn't bring another.
-    const note = benchNote(adventure, player), firstOne = !adventure.recall(note);
+    const note = benchNote(adventure, player), first = !adventure.recall(note);
     adventure.remember(note, true);
     // Only the first one is celebrated. Any other just goes into their hand.
-    if (!atWorkbench(adventure, player)) adventure.news('bag', firstOne ? { got: recipe, made: true } : { made: true }, player);
+    if (!atWorkbench(adventure, player)) adventure.news('bag', first ? { got: recipe, made: true } : { made: true }, player);
   }
   return true;
 }

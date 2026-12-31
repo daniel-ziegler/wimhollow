@@ -67,11 +67,6 @@ const ICONS = {
   spin: icon(dot(0, 0, 9), [dot(0, 0, 9), '#59b3a4', 1.2], ['M0.5 0Q3 -2.6 4.6 0.6Q5 5 0 5.4Q-6 5 -5.8 -0.6Q-5 -6.4 1.2 -6.4', null, 1.8]),
   bell: icon(BELL, [BELL, '#6d63c6', 1.2], [dot(0, 7.6, 1.9), '#ffdf86', 0.8]),
   shrine: icon(`${dot(0, 0, 8)}${RING}`, [dot(0, 0, 7), '#3fc7b4'], [WHIRL, '#e4fff7'], [RING, '#e6d9ba', 1.2]),
-  sprig: icon('M0 10V1Q-9 1 -9 -8Q-1 -8 0 -1Q1 -8 9 -8Q9 1 0 1V10', ['M0 10V0', null, 2.6], ['M0 1Q-9 1 -9 -8Q-1 -8 0 1Z', '#8fd18a', 1.4], ['M0 1Q9 1 9 -8Q1 -8 0 1Z', '#5fae7c', 1.4]),
-  mark: icon('M0 -10L3 -3.6L10 -3L4.8 1.6L6.4 8.6L0 4.8L-6.4 8.6L-4.8 1.6L-10 -3L-3 -3.6Z', ['M0 -10L3 -3.6L10 -3L4.8 1.6L6.4 8.6L0 4.8L-6.4 8.6L-4.8 1.6L-10 -3L-3 -3.6Z', '#f39ad0', 1.4]),
-  nugget: icon('M-9 5L-6 -5L1 -9L8 -4L9.5 5L2 9H-5Z', ['M-9 5L-6 -5L1 -9L8 -4L9.5 5L2 9H-5Z', '#8d8794', 1.4], ['M-4 3L-2 -3L3 -4L5 1L1 5Z', '#ffb13d', 1]),
-  birch: icon(`${dot(0, -3, 7.5)}M-1.8 3H1.8V10H-1.8Z`, ['M-1.8 2H1.8V10H-1.8Z', '#fff8e6', 1.2], [dot(0, -3, 7), '#ffd45f', 1.4]),
-  cache: icon('M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', ['M0 -10L3 -3L10 0L3 3L0 10L-3 3L-10 0L-3 -3Z', '#a5a4f2', 1.4]),
   spent: icon(`${dot(0, 0, 8)}${LEFT}`, [dot(0, 0, 7), '#6f6a7a', 1], [LEFT, '#a59aa0', 1.2], ['M-3.6 0.2L-1 3L4 -3.2', null, 2.6]),
   waystone: { ...icon(`${HORNS_OF}${GEM_BIG}`, [HORNS_OF, '#fff3c0', 1.2], [GEM_BIG, '#3fa9ff', 1.2], [FACET_BIG, '#e4f6ff']), glow: '#7fd4ff' },
   // Not bought yet.
@@ -80,6 +75,8 @@ const ICONS = {
   home: icon('M-10 0L0 -9.5L10 0H7V8.5H-7V0Z', ['M-7 -1H7V8.5H-7Z', '#fbf3dc', 1], ['M-10 0L0 -9.5L10 0Z', '#3fa99f', 1.2], ['M0 7.4Q-4.6 4.4 -4.2 2.3Q-3.4 0.6 -1.6 1.1Q-0.5 1.4 0 2.6Q0.5 1.4 1.6 1.1Q3.4 0.6 4.2 2.3Q4.6 4.4 0 7.4Z', '#3fa99f']),
   // Only where the whole land shows, see map-whole.ts.
   start: icon(`${POLE}${FLAG}`, [POLE, '#b0714a', 1], [FLAG, '#f0634a', 1.2]),
+  /** The stump with the old spirit. */
+  stump: icon('M-8 8V-5L-5 -9L-1 -6L3 -10L8 -4V8Q0 11 -8 8Z', ['M-8 8V-5L-5 -9L-1 -6L3 -10L8 -4V8Q0 11 -8 8Z', '#8a6a55', 1.2], ['M-8 0Q0 -4 8 0V8Q0 11 -8 8Z', '#c9a987', 1.2]),
   soup: icon('M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', ['M-8.5 -2.5H8.5Q8.5 7.5 0 7.5T-8.5 -2.5Z', '#57527f', 1.2], ['M-9.5 -2.5H9.5V-4.6H-9.5Z', '#948fbe', 1.2], ['M-6.5 -4.8Q0 -11.5 6.5 -4.8Z', '#c9785a', 1.2]),
   trader: icon(`${ROLL}${PACK}`, [ROLL, '#59b3a4', 1.2], [PACK, '#b0714a', 1.2], ['M-7.5 -2Q0 3.6 7.5 -2V-3.5H-7.5Z', '#dba468', 1], ['M-1.8 0.4H1.8V4H-1.8Z', '#ffdf86', 0.9]),
   gate: icon('M-7 -7H7V7H-7Z', ['M-7 -7H-3.4V7H-7Z', '#b9a68c', 1], ['M-3.4 -8H0V7H-3.4Z', '#dccdb2', 1], ['M0 -6.6H3.6V7H0Z', '#b9a68c', 1], ['M3.6 -7.6H7V7H3.6Z', '#dccdb2', 1], ['M-7.6 -2H7.6V0.6H-7.6Z', '#96765a', 1]),

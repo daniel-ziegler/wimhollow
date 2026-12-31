@@ -18,27 +18,25 @@
 
 > **On Hit:** applies 1 Burn
 > **Finisher:** Stuns all enemies within 4.2 tiles for 0.5 s
-> **Ability:** deals 10 damage to all enemies within 2.6 tiles
+> **On Trigger:** deals 10 damage to all enemies within 2.6 tiles, at most every 1.5 s
 
 - **The trigger stands first and is bold.** Without one, the effect is always there.
 - **A stack has four lines:** what applies it, what each stack does, how many there can be and how long they last, and what refreshes them.
 - **Numbers are colored,** and they are what this person really gets: "1.5 damage per second per stack (7% of your damage per second)".
 - **Say a thing once.** Lines about the same moment or piece stand below each other, and only the first says which. A definition doesn't repeat the tooltip, so an element patch, which tells all about its stacks, doesn't explain them again on C.
 - **What stacks do has one form:** what a stack does, how long and up to how many in one line, then what they come to together, then that new ones refresh the old ones.
-- **A triggered patch says in one sentence what it does:** "**Ability:** triggers a Fireball that deals 14 damage to the nearest enemy", "**Ability:** deals 10 damage to all enemies within 2.6 tiles", and anything else in short lines below. Tobias asked for this, in place of "Special: triggers this patch" and a second line "On Trigger: …".
 - **A price or penalty is red.**
 - **Arrows are shown, not said.** Tobias asked for this. A line about whatever lies at an arrow begins with a small arrow of the same color, so no text says "at yellow arrow". What people have in their hand is always a "Weapon", also a shield.
 - **A Combo shows as a strip,** one box for each hit with its damage. The Finisher is last and gold. An effect that a patch adds to a weapon has the same marks in front, lit for the hits that it happens at.
-- **The left click is an attack, and its blows are hits. Everything else is an Ability.** Tobias chose these words, and no text says "Special" for them. In the code it is still `special`.
 - **Details of a word stay in the word.** A tooltip says "Stuns", and pointing at it says what a Stun is.
 
 | Trigger | When |
 | --- | --- |
-| On Hit | Every attack (left click, the Finisher too) and the Ability of the weapon (right click), for each enemy they hit. A dash and Shift don't count, also when they deal damage |
+| On Hit | Every hit of a Combo, for each enemy it hits. The Finisher is a hit too, and so are right clicks |
 | Weapon Hit | For what counts: every 4th Weapon Hit. A hit of the weapon on any enemy, and one swing counts once. A number that counts always says what it counts |
 | Finisher | The last hit of a Combo |
-| Ability | Everything but the left click: Right Click (weapon), Dash (boots) or Shift (pendant). It triggers a patch from behind, where its green arrow is. The Finisher does that too, although it is an attack, and the word says so. Something that is only about some of these names them instead |
-| On Trigger | The gear behind the patch used its Ability or a Finisher, or another patch triggered it. The patch itself says "Ability" instead |
+| Special | Whatever triggers a patch from behind, where its green arrow is: Finisher or Right Click (weapon), Dash (boots) or Shift (pendant). Something that is only about some of these names them instead |
+| On Trigger | The gear behind the patch used its Special, or another patch triggered it |
 | Hit 1, 2 | Only these hits of the Combo |
 | Held 0.9 s | The button was held that long |
 

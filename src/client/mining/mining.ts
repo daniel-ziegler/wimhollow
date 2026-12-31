@@ -7,11 +7,9 @@ import { itemInfo, type ItemId } from '../../rules/items';
 import { wrap } from '../../rules/features/imps';
 import type { BlowNews, BrokeNews, MiningNews } from '../../rules/features/mining';
 import { wayAround } from '../../rules/features/way';
-import { ORES, bestPick, BLOW, breaks, DONE, FINDS, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
+import { ORES, bestPick, BLOW, breaks, DONE, FINDS, givesOf, isGood, isOre, judge, PICKS, POWER, ROCK_REACH, sweetFor, timeFor, workOf, type Ore, type PickId, type Quality, type Rarity } from '../../rules/mining';
 import { RARITY_WORDS } from '../../rules/rare';
 import { clamp, out3, smooth } from '../../rules/numbers';
-import { MARK_INK, MARKS, markAt, markShape, type Mark } from '../grades';
-import { chainText, countBlow, fliesNow, wider, trial } from '../skills';
 import type { Thing } from '../../rules/things';
 import { arriving } from '../arriving';
 import { pressedAt } from '../pace';
@@ -60,7 +58,7 @@ const FLAT = Math.hypot(TO_CAMERA.x, TO_CAMERA.z), RIGHT = { x: TO_CAMERA.z / FL
 /** How a rock shudders: pushed over by a blow, and swinging back once. */
 const SHUDDER = { push: 1.5, stiff: 620, slows: 26 };
 /** The closing ring moves this many tiles in a millisecond, and is this wide exactly on time. It never stops, so what is left of the band is the time that is left. */
-const PACE = 0.0016, MID = 0.46;
+const PACE = 0.00125, MID = 0.36;
 /** How far people walk to a rock that they clicked from out of reach, and how close to its middle they stop, in tiles. Within reach they strike from wherever they are. */
 const WALKS = 14, BESIDE = 1.33;
 
@@ -77,7 +75,7 @@ interface Rock {
   /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number;
   /** How many cells fell off already. */ gone: number;
   /** Whether it is there to be seen. */ stands: boolean; grown: number;
-  /** The server's word that it is broken, and when it bursts. */ broken: BrokeNews | null; bursts: number | null; /** Since when your last blow waits for that word. */ waits: number | null; find: { who: number; rarity: Rarity; item: ItemId } | null;
+  /** The server's word that it is broken, and when it bursts. */ broken: BrokeNews | null; bursts: number | null; /** Since when your last blow waits for that word. */ waits: number | null; find: { who: number; rarity: Rarity } | null;
   tilt: { x: number; z: number; flat: number }; speed: { x: number; z: number; flat: number };
   /** The corner that glints, and since when. */ glint: { corner: number; at: number } | null;
   /** Light in the cracks after a good blow. */ shine: number;
@@ -98,12 +96,6 @@ function rayShape(count: number) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(light, 4));
 }
 const bandOf = (color: number, order: number) => flat(new THREE.RingGeometry(1, 2, 72, 1), color, order);
-/** A broken line around a circle of one, this thick. */
-function dashes(count: number, thick: number) {
-  const at: number[] = [], each = Math.PI * 2 / count, more = (thick - 0.04) / 2;
-  for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) { const p = (s: number, r: number) => { const a = i * each + (s - 1.5) / 3 * (each * 0.55 + more * 2); return [Math.cos(a) * r, Math.sin(a) * r, 0]; }, inner = 1 - thick / 2, outer = 1 + thick / 2; at.push(...p(k, inner), ...p(k + 1, inner), ...p(k + 1, outer), ...p(k, inner), ...p(k + 1, outer), ...p(k, outer)); }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-}
 /** Gives a ring other edges, so that its line stays as thin at every size. */
 function ringOf(mesh: THREE.Mesh, inner: number, outer: number) {
   const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, half = at.count / 2;
@@ -124,14 +116,10 @@ export class Mining implements Scene {
   private readonly stars = Array.from({ length: 4 }, () => flat(starShape(0.13), GOLD, 12));
   /** On the rock you are at: a white star over a dark one, and a ring that spreads. */
   private readonly marks = [flat(starShape(0.2), 0x2b2440, 10), flat(starShape(0.15), 0xffffff, 11), flat(new THREE.RingGeometry(0.9, 1, 40), 0xffffff, 10)] as const;
-  /** The band that the closing ring has to be in, each part exactly as wide as the rules say: teal is good, the gold middle between its dark edges perfect. */
-  private readonly band = [bandOf(MARK_INK, 9), bandOf(MARKS.good, 10), bandOf(MARK_INK, 11), bandOf(MARKS.perfect, 12)] as const;
-  /** Around the band and within it is bad: a broken coral line outside, and coral ground inside. */
-  private readonly beyond = [flat(dashes(18, 0.075), MARK_INK, 9), flat(dashes(18, 0.04), MARKS.bad, 10), flat(new THREE.CircleGeometry(1, 40), MARKS.bad, 9)] as const;
-  /** In the middle: the sign of what a blow would be now, over its dark edge. */
-  private readonly signs = (['perfect', 'good', 'bad'] as const).map(mark => ({ mark, parts: [flat(markShape(mark, true), MARK_INK, 15), flat(markShape(mark), MARKS[mark], 16)] }));
+  /** The band that the closing ring has to be in: all of it is good, and the gold middle perfect. */
+  private readonly band = [bandOf(0x2b2440, 9), bandOf(0xb9a9d6, 10), bandOf(GOLD, 11)] as const;
   /** The ring that closes, light over dark. */
-  private readonly closing = [bandOf(0x2b2440, 13), bandOf(0xffffff, 14)] as const;
+  private readonly closing = [bandOf(0x2b2440, 12), bandOf(0xffffff, 13)] as const;
   private readonly flash = [flat(starShape(0.34), GOLD, 13), flat(starShape(0.3), CREAM, 14)]; private flashed = { at: -1e9, size: 1, perfect: false };
   /** A ring that a perfect blow sends out. */
   private readonly ripple = [flat(new THREE.RingGeometry(0.8, 1.05, 56), 0x2b2440, 12), flat(new THREE.RingGeometry(0.84, 1, 56), GOLD, 13)];
@@ -154,7 +142,7 @@ export class Mining implements Scene {
   constructor(private readonly game: Game) {
     this.low.add(this.bits.mesh, this.sparks.mesh);
     soonShown(Object.values(ORES).flatMap(o => Object.keys(o.gives) as ItemId[])); soonShown(Object.values(FINDS).flatMap(f => Object.values(f)));
-    this.group.add(this.low, ...this.stars, ...this.marks, ...this.band, ...this.beyond, ...this.signs.flatMap(s => s.parts), ...this.closing, ...this.flash, ...this.ripple, ...this.rays);
+    this.group.add(this.low, ...this.stars, ...this.marks, ...this.band, ...this.closing, ...this.flash, ...this.ripple, ...this.rays);
   }
   onLand(land: ForestView) { this.forest = land; }
 
@@ -167,7 +155,7 @@ export class Mining implements Scene {
   news(sent: unknown) {
     const news = sent as MiningNews;
     this.list(true);
-    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const rock = this.rocks.get(id); if (rock) { rock.truth = work; this.setWork(rock, work); if (!work) this.begun.delete(id); } } return; }
+    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const rock = this.rocks.get(id); if (rock) { rock.truth = work; this.setWork(rock, work); } } return; }
     if ('blow' in news) this.heard(news); else if ('broke' in news) this.broken(news);
   }
   private heard({ blow: id, by, pick, quality, streak, work }: BlowNews) {
@@ -186,10 +174,10 @@ export class Mining implements Scene {
     const rock = this.rocks.get(news.broke), { you } = this.game;
     if (!rock) return;
     const own = news.finds.find(([who]) => who === you) ?? news.finds[0];
-    rock.broken = news; rock.find = own ? { who: own[0], rarity: own[1], item: FINDS[rock.ore][own[1]] } : null; this.begun.delete(rock.id);
+    rock.broken = news; rock.find = own ? { who: own[0], rarity: own[1] } : null;
     // What you get is in your bag already, but it still has to come out of the rock.
     const got = news.helped.find(([who]) => who === you);
-    if (got && rock.stands && rock.kind) for (const item of [...Object.keys(got[2]) as ItemId[], ...(own?.[0] === you ? [FINDS[rock.ore][own[1]]] : [])]) arriving.set(item, performance.now() + 8000);
+    if (got && rock.stands && rock.kind) for (const item of [...Object.keys(givesOf(rock.ore, got[1])) as ItemId[], ...(own?.[0] === you ? [FINDS[rock.ore][own[1]]] : [])]) arriving.set(item, performance.now() + 8000);
     if (!rock.kind || !rock.stands) { this.vanish(rock); return; }
     if (this.miners.get(news.by)?.blow?.rock !== rock) this.shatter(rock);
   }
@@ -247,7 +235,7 @@ export class Mining implements Scene {
   /** The pickaxe you would use, or null. */
   get pick() { return bestPick(this.game.bag); }
   /** Whether it is good enough for this rock. */
-  breaks(rock: Rock) { return breaks(this.pick, rock.ore, trial.on); }
+  breaks(rock: Rock) { return breaks(this.pick, rock.ore); }
   /** The rock under a point of the ground as the mouse sees it. */
   rockAt(ground: { x: number; z: number }): Rock | null {
     const from = new THREE.Vector3(ground.x, yours.lift, ground.z), off = new THREE.Vector3();
@@ -262,8 +250,6 @@ export class Mining implements Scene {
   /** Beside the rock you are mining, a press anywhere close to it goes on with that. */
   engaged(ground: { x: number; z: number }) { const rock = this.here(); return rock && this.now - Math.max(this.mine.touched, this.stroke) < 3500 && Math.hypot(ground.x - rock.x, ground.z - rock.z) < 3.4 ? rock : null; }
   /** Whether people swing, hold or are on their way, so that nothing else is asked of them. */
-  /** Whether people are at it, also between two blows, so that nothing big should come up in front of them. */
-  get working() { return this.busy || this.now - this.mine.touched < 2500; }
   get busy() { return this.isDown || this.going !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
@@ -284,7 +270,7 @@ export class Mining implements Scene {
 
   /** Begins to hold at a rock, or walks there first. holds: false for a tap on a button, which is over already. */
   down(rock: Rock, holds = true) {
-    const { pick } = this; if (!pick || !breaks(pick, rock.ore, trial.on)) return;
+    const { pick } = this; if (!pick || !breaks(pick, rock.ore)) return;
     this.mine.pick = pick; this.isDown = holds;
     if (!this.near(rock)) { this.go(rock); return; }
     this.adopt(rock);
@@ -301,13 +287,10 @@ export class Mining implements Scene {
   stopWalking() { this.going = null; }
   private hold() { if (this.now - this.stroke > BLOW.rests) this.streak = 0; this.press = { at: this.now, started: false, sweet: sweetFor(this.streak) }; }
   private readonly seen = new Seen();
-  /** The rocks that you have struck, until they are whole again. */
-  private readonly begun = new Set<number>();
   private letGo(press: { at: number; sweet: number }, at: number) {
     const rock = this.here(), { me, mine } = this;
     if (!rock || !me || mine.blow || !rock.glint || this.breathless) return;
-    const off = Math.round(at - press.at - press.sweet), before = this.streak, timed = judge(off, rock.ore, mine.pick, wider()), quality = !this.begun.has(rock.id) && fliesNow() ? 'perfect' : timed, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick, trial.on, quality) * countBlow(quality));
-    this.begun.add(rock.id);
+    const off = Math.round(at - press.at - press.sweet), quality = judge(off, rock.ore, mine.pick), before = this.streak, work = Math.min(1, rock.work + workOf(off, before, rock.ore, mine.pick));
     this.streak = isGood(quality) ? before + 1 : 0;
     this.links?.strike(rock.id, off);
     this.start(me, mine, rock, quality, this.streak, work, mine.arm.strain);
@@ -388,7 +371,7 @@ export class Mining implements Scene {
     if (own) {
       if (perfect) this.sounds.perfect(streak - 1);
       if (good) { this.flashed = { at: now, size: perfect ? 0.8 + 0.16 * flow : 0.32, perfect }; for (const f of [...this.flash, ...this.ripple]) f.position.copy(target).addScaledVector(TO_CAMERA, 0.6); }
-      this.links?.panel.hit(quality, chainText() || (streak > 1 ? `${streak} in a row` : ''), this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
+      this.links?.panel.hit(quality, streak, this.links.onScreen({ x: target.x, y: y + 0.6, z: target.z }));
     }
     const cracks = this.crackable(rock);
     if (breaks) {
@@ -417,7 +400,7 @@ export class Mining implements Scene {
     const { find } = rock, swells = find ? REVEAL[find.rarity].swells : 0, by = this.miners.get(rock.broken!.by), holds = by?.last ? Math.max(0, by.last.at + by.last.holds - this.now) : 0;
     rock.waits = null; rock.bursts = this.now + holds + swells; rock.glint = null; rock.shine = 1.6; this.crackable(rock).all(this.now, 1);
     if (!find) return;
-    rock.cracks!.tint(LIGHTS[find.item]!); this.sounds.swells((holds + swells) / 1000, find.rarity === 'epic');
+    rock.cracks!.tint(LIGHTS[FINDS[rock.ore][find.rarity]]!); this.sounds.swells((holds + swells) / 1000, find.rarity === 'epic');
     if (find.rarity === 'epic' && this.near(rock, 8)) this.links?.panel.dims(this.links.onScreen({ x: rock.x, y: 0.7, z: rock.z }));
   }
   private shed(rock: Rock, cell: number, dir: number) {
@@ -439,17 +422,17 @@ export class Mining implements Scene {
     // Beside something rare, the usual things lie around in full sight, and go into the bag after it.
     const { find } = rock, times = find && REVEAL[find.rarity], later = times ? (times.rises + times.stays + 450) / 1000 : 0;
     let n = 0;
-    for (const [item, count] of Object.entries((got ?? helped.find(([who]) => who === by))?.[2] ?? {}) as [ItemId, number][]) for (let i = 0; i < count; i++, n++) {
+    for (const [item, count] of Object.entries(givesOf(rock.ore, whole)) as [ItemId, number][]) for (let i = 0; i < count; i++, n++) {
       const a = Math.random() * Math.PI * 2, far = (0.5 + Math.random() * 0.6) * (times ? 1.6 : 1), ore = isOre(item) && item !== 'stone', high = ore ? 0.9 : 0;
       this.drops.push({ item, to, floor: rock.y, size: (ore ? 1.15 - 0.3 * i : 0.8) * (whole ? 1 : 0.68), at: new THREE.Vector3(rock.x, rock.y + 0.4 + high * 0.1, rock.z), speed: new THREE.Vector3(Math.sin(a) * far, 3.1 + Math.random() * 0.9 + high, Math.cos(a) * far), age: 0, waits: 0.72 + later + n * (times ? 0.13 : 0.075) + high * 0.12, landed: false, turn: Math.random() * 6 });
     }
     if (mine && !whole) this.links?.panel.chipped(this.links.onScreen({ x: rock.x, y: 1.5, z: rock.z }));
-    if (find) this.reveal(rock, find.who, find.rarity, find.item);
+    if (find) this.reveal(rock, find.who, find.rarity);
     this.vanish(rock);
   }
   /** Something rare was in there. */
-  private reveal(rock: Rock, who: number, rarity: Rarity, item: ItemId) {
-    const epic = rarity === 'epic', times = REVEAL[rarity], { you, people } = this.game, light = LIGHTS[item]!;
+  private reveal(rock: Rock, who: number, rarity: Rarity) {
+    const item = FINDS[rock.ore][rarity], epic = rarity === 'epic', times = REVEAL[rarity], { you, people } = this.game, light = LIGHTS[item]!;
     this.keep();
     this.shown = { item, rarity, to: who, at: new THREE.Vector3(rock.x, 0, rock.z), floor: rock.y, from: this.now };
     for (const m of this.rays) (m.material as THREE.MeshBasicMaterial).color.set(light);
@@ -472,7 +455,6 @@ export class Mining implements Scene {
   // ---- every picture ----
   frame(now: number, elapsed: number, near?: Near) {
     this.now = now; this.seen.frame(now, elapsed); this.list();
-    if (this.busy) this.links?.panel.untell();
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
@@ -658,8 +640,7 @@ export class Mining implements Scene {
     const { now, press, mine } = this, rock = this.going || !this.pick ? null : this.here(), [inkStar, star, halo] = this.marks;
     const glints = rock?.glint && now > rock.glint.at && !mine.blow, charging = rock?.glint && press?.started && !mine.blow ? now - press.at - press.sweet : null;
     for (const m of this.marks) m.visible = !!glints;
-    for (const m of [...this.band, ...this.beyond, ...this.closing]) m.visible = charging !== null;
-    for (const s of this.signs) for (const m of s.parts) m.visible = false;
+    for (const m of [...this.band, ...this.closing]) m.visible = charging !== null;
     if (rock && glints) {
       const age = now - rock.glint!.at, size = press?.started ? 0.75 : 1.25, pop = size * (age < 120 ? out3(age / 120) * (1 + 0.5 * Math.sin(age / 120 * Math.PI)) : 1), beat = 1 + 0.13 * Math.sin(now / 150), at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), q = (now % 1100) / 1100;
       for (const m of this.marks) m.position.copy(at);
@@ -667,20 +648,18 @@ export class Mining implements Scene {
       halo.scale.setScalar(size * (0.1 + 0.22 * out3(q))); (halo.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - q) * clamp(age / 200);
     }
     if (rock && charging !== null) {
-      const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = timeFor(rock.ore, mine.pick, wider()), late = charging > right, state: Mark = markAt(charging, perfect, right), best = Math.abs(charging) <= perfect, size = Math.max(0.03, MID - lockedIn(charging, perfect) * PACE), seen = clamp((now - press!.at) / 90);
+      const at = this.world(rock, rock.glint!.corner).addScaledVector(TO_CAMERA, 0.5), { right, perfect } = timeFor(rock.ore, mine.pick), late = charging > right, inside = Math.abs(charging) <= right, best = Math.abs(charging) <= perfect, size = Math.max(0.03, MID - lockedIn(charging, perfect) * PACE), seen = clamp((now - press!.at) / 90);
       // It snaps into the gold and stays locked there for as long as a blow is perfect.
       if (best && now - this.locked > 400) { this.locked = now; this.sounds.lock(); }
       const pop = best ? Math.exp(-(now - this.locked) / 45) : 0, thick = best ? 1.75 + 0.9 * pop : 1;
-      const [under, band, edges, middle] = this.band, [rim, dashed, ground] = this.beyond, [dark, light] = this.closing, paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
-      for (const m of [...this.band, ...this.beyond, ...this.closing]) m.position.copy(at);
-      paint(under, MARK_INK, 0.9 * seen); paint(band, late ? 0x7d948f : MARKS.good, seen); paint(edges, MARK_INK, seen); paint(middle, late ? 0xa88874 : MARKS.perfect, seen);
-      paint(rim, MARK_INK, 0.8 * seen); paint(dashed, MARKS.bad, seen); paint(ground, late ? MARKS.bad : 0x8f3352, (late ? 0.6 : 0.45) * seen);
-      for (const m of [rim, dashed]) m.scale.setScalar(MID + right * PACE + 0.08); ground.scale.setScalar(Math.max(0.01, MID - right * PACE));
-      ringOf(under, MID - right * PACE - 0.026, MID + right * PACE + 0.026); ringOf(band, MID - right * PACE, MID + right * PACE); ringOf(edges, MID - perfect * PACE - 0.014, MID + perfect * PACE + 0.014); ringOf(middle, MID - perfect * PACE, MID + perfect * PACE);
+      const [under, band, middle] = this.band, [dark, light] = this.closing, paint = (m: THREE.Mesh, color: number, opacity: number) => { const to = m.material as THREE.MeshBasicMaterial; to.color.set(color); to.opacity = opacity; };
+      for (const m of [...this.band, ...this.closing]) m.position.copy(at);
+      paint(under, 0x2b2440, 0.75 * seen); paint(band, late ? 0x8f6f86 : inside ? CREAM : 0xb9a9d6, (inside ? 0.85 : 0.6) * seen); paint(middle, late ? 0xa88874 : GOLD, seen);
+      ringOf(under, MID - right * PACE - 0.026, MID + right * PACE + 0.026); ringOf(band, MID - right * PACE, MID + right * PACE); ringOf(middle, MID - perfect * PACE, MID + perfect * PACE);
       for (const m of [...this.band, ...this.closing]) m.scale.setScalar(1 + 0.2 * pop);
-      ringOf(dark, size - 0.023 * thick - 0.021, size + 0.023 * thick + 0.021); ringOf(light, size - 0.023 * thick, size + 0.023 * thick); paint(dark, 0x2b2440, seen); paint(light, late ? MARKS.bad : best ? pop > 0.35 ? 0xffffff : 0xffe58a : 0xffffff, seen);
-      const [darkStar, star, halo] = this.marks; darkStar.visible = star.visible = false;
-      for (const s of this.signs) if (s.mark === state) s.parts.forEach(m => { m.visible = true; m.position.copy(at); m.scale.setScalar(state === 'perfect' ? 0.25 + 0.22 * pop : 0.15); (m.material as THREE.MeshBasicMaterial).opacity = seen; });
+      ringOf(dark, size - 0.023 * thick - 0.021, size + 0.023 * thick + 0.021); ringOf(light, size - 0.023 * thick, size + 0.023 * thick); paint(dark, 0x2b2440, seen); paint(light, late ? 0xf0876a : best ? pop > 0.35 ? 0xffffff : 0xffe58a : 0xffffff, seen);
+      const [, star, halo] = this.marks;
+      if (best) { star.scale.setScalar(0.34 + 0.3 * pop); this.marks[0].scale.setScalar(0.39 + 0.3 * pop); }
       const out = clamp((now - this.locked) / 170);
       if (out < 1) { halo.visible = true; halo.position.copy(at); halo.scale.setScalar(MID * (1.1 + 1.1 * out3(out))); (halo.material as THREE.MeshBasicMaterial).opacity = 1 - out; }
     }

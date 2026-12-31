@@ -1,6 +1,5 @@
 // What you press to mine: hold the mouse, a finger or E at a rock, and let go when the ring is in the band.
-import { trial } from '../../skills';
-import { breaks, ORES, PICK_IDS, pickFor, PICKS, type Ore } from '../../../rules/mining';
+import { ORES, pickFor, type Ore } from '../../../rules/mining';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { fightOf } from '../../fight';
@@ -20,9 +19,7 @@ export const mining: StartScreen = app => {
   let good = learned(), key = false, told = -Infinity;
   const danger = () => { const { x, z } = game.position; const angry = fight.nearest(x, z, ANGRY, true); return fight.isDown || angry !== null && !(angry === fight.boss && fight.boss.resting) || fight.nearest(x, z, IN_REACH) !== null; };
   /** Says what a rock takes. */
-  /** Says once for each kind of rock that a better pickaxe is much quicker, where gathering is on trial. */
-  const slow = new Set<Ore>(), begins = (ore: Ore) => { const { pick } = rocks; if (!trial.on || !pick || PICKS[pick].level >= ORES[ore].tier || slow.has(ore)) return; slow.add(ore); app.say(`This takes long with your ${itemInfo(pick).name}. It is much quicker with the ${itemInfo(PICK_IDS.find(id => PICKS[id].level >= ORES[ore].tier)!).name}.`); };
-  const without = (ore: Ore) => { if (performance.now() - told > 2500) { told = performance.now(); app.say(rocks.pick ? `You need the ${itemInfo(trial.on ? PICK_IDS.find(id => breaks(id, ore, true))! : pickFor(ore)).name} for this rock.` : 'You need a pickaxe. Craft one at a workbench.'); } };
+  const without = (ore: Ore) => { if (performance.now() - told > 2500) { told = performance.now(); app.say(rocks.pick ? `You need the ${itemInfo(pickFor(ore)).name} for this rock.` : 'You need a pickaxe. Craft one at a workbench.'); } };
   /** Stands for the button over a rock while you are at work on it, because it would hide the ring. */
   const nothing = document.createElement('i');
 
@@ -40,7 +37,7 @@ export const mining: StartScreen = app => {
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); rocks.sounds.wake();
     if (!rocks.breaks(rock)) { without(rock.ore); return; }
     try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ }
-    key = false; begins(rock.ore); rocks.down(rock);
+    key = false; rocks.down(rock);
   }, true);
   for (const type of ['pointerup', 'pointercancel'] as const) window.addEventListener(type, e => { if (e.isPrimary && !key) rocks.up(); }, true);
   window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat) key = true; }, true);
@@ -55,7 +52,7 @@ export const mining: StartScreen = app => {
       return { word: 'Mine', name: ORES[rock.ore as Ore].name, far: rocks.busy ? 0 : far, at: { x: rock.x, y: 1.35, z: rock.z }, thing: rock.id, ...(rocks.busy && { sign: nothing }), use() {
         rocks.sounds.wake();
         // On a phone the button is let go before this runs, so it only brings people there.
-        if (!rocks.breaks(rock)) without(rock.ore); else { begins(rock.ore); rocks.down(rock, key); }
+        if (!rocks.breaks(rock)) without(rock.ore); else rocks.down(rock, key);
       } };
     },
     steer: move => rocks.steer(move),
