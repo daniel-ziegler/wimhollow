@@ -6,8 +6,8 @@ import { hands } from '../../hands';
 import { BODY, BONES } from '../../steed/body';
 import { clamp, ease, mix, RIDE, Spring, steed } from '../../steed/ride';
 import { Tail } from '../../steed/tail';
+import { water } from '../../steed/water';
 import { INK_VALUES } from '../ink';
-import { fightOf } from '../../fight';
 import { SKY } from '../sky';
 import { Bits } from './bits';
 import type { ForestView } from '../forest/forest';
@@ -93,11 +93,11 @@ function live(game: Game): Scene {
   const flops = [0, 1].map(() => ({ ear: new Spring(0, 11, 0.75), lobe: new Spring(0, 9, 0.65), yaw: new Spring(0, 8, 0.8) })); let headWas = 1.9, headFast = 0;
   let air = 0, nose = 0, bank = 0, fast = 0, holds = 0;
 
-  /** Its hooves on a pond: a ring and a few drops where each comes down, and a small plip or plop. */
+  /** Its hooves on a pond: a ring and a few drops where each comes down, and a soft note. */
   let land: ForestView | null = null, leapt = false, wet = 0; const rounds = [0, 0, 0, 0], falls: string[] = [], bits = new Bits(); bits.mesh.visible = false; group.add(bits.mesh);
   function hoof(name: string, big: number) {
     const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (!land?.splash(at.x, at.z)) return;
-    bits.throw('drop', Math.round(2 + 4 * big), at.x, at.z, steed.facing, 1.5, 0.8 + 1.3 * big, WET, 0.05, 0.06); wet = 1.5; if (game.me) fightOf(game).note({ t: 'splash', who: game.me.id, big: big * 0.8 });
+    bits.throw('drop', Math.round(2 + 4 * big), at.x, at.z, steed.facing, 1.5, 0.8 + 1.3 * big, WET, 0.05, 0.06); wet = 1.5; water.step(big);
   }
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
