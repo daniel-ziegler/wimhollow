@@ -15,7 +15,7 @@ import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
 import { leansOf } from './features/bow-pose';
 import { Sleeve } from './sleeve';
-import { CALM_WALK, GAITS, gaits } from './moves/gait';
+import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { isSheathed, LETS_GO, overHead, smooth } from './moves/sheath';
 import { slipped } from './moves/slips';
@@ -503,7 +503,7 @@ export class PeopleView {
   /** How deep someone stands in water here, from 0 to 1. */
   wading: (x: number, z: number) => number = () => 0;
   /** How high the ground is that someone stands on. */
-  footing: (x: number, z: number) => number = () => 0;
+  footing: (x: number, z: number, story?: number) => number = () => 0;
   /** How high the top of the rock is that someone stands on there, or null anywhere else. */
   perch: (x: number, z: number) => number | null = () => null;
 
@@ -681,7 +681,7 @@ export class PeopleView {
       figure.group.visible = there;
       if (!there) { figure.label.hidden = true; figure.was.x = x; figure.was.z = z; for (const all of [wielded, carriedOn, nocks, blossoms, inHands]) all.delete(person.id); continue; }
       if (person.outfit) figure.dress?.wear(person.outfit, seconds);
-      const ground = person.pose?.afloat ? 0 : this.footing(x, z);
+      const ground = person.pose?.afloat ? 0 : this.footing(x, z, person.shown.story ?? 0);
       figure.group.position.set(x + (person.lunge?.x ?? 0), ground + (person.pose?.lift ?? 0) - (person.pose?.afloat ? 0 : DEEP * this.wading(x, z)), z + (person.lunge?.z ?? 0));
       // The usual shadow never falls on rocks.
       const high = this.perch(x, z), perch = high !== null, from = perch ? shadow : shadowOnRock, to = perch ? shadowOnRock : shadow;
@@ -692,7 +692,7 @@ export class PeopleView {
       if (step) { figure.group.position.x += Math.sin(turn) * step; figure.group.position.z += Math.cos(turn) * step; }
       figure.group.rotation.set(-1.4 * lie, turn, 0, 'YXZ');
       figure.sway += ((person.walking ? 1 : 0) - figure.sway) * Math.min(1, seconds * 12);
-      figure.stride += seconds * 13 * figure.sway;
+      figure.stride += seconds * 13 * figure.sway * (1 + RUNS.quick * (gaits.get(person.id)?.run ?? 0));
       const { was, way } = figure, dx = x - was.x, dz = z - was.z, gone = Math.hypot(dx, dz), soon = Math.min(1, seconds * 14);
       if (person.walking && gone > 1e-4) { way.x += (dx / gone - way.x) * soon; way.z += (dz / gone - way.z) * soon; }
       was.x = x; was.z = z;
