@@ -1,6 +1,7 @@
 // The enemy camps, which stand first in the list for combat (/?test=feel), from the easiest to the hardest (IN_ORDER in rules/features/isles/index.ts).
 // Each opens on the page for camps (/?test=camps) with a group that the computer plays, and the bar at the top asks about it there (address.ts). The link to one is /?test=camp-lamps.
 import type { FreshRest } from './fresh-rest';
+import { asked } from './quiet';
 import type { IsleId } from '../rules/isles-land';
 
 /** Those that are settled. They leave the list, and their links still open them. */
@@ -10,11 +11,11 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
   id: `camp-${id}`, round, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`, ...(SETTLED.includes(id) && { old: true as const }),
   about: `${now ? `New in this round: ${now}` : 'The camp is set for the new enemies, and everyone wears gear for its level.'} It is meant for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
 });
-/** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what is new today. */
+/** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what matters most for Tobias comes first, as on the project's status page. */
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
-  { id: 'elements-run' }, { id: 'pandragon', round: 1 }, { id: 'daggers', round: 4 }, { id: 'hit-stop' }, { id: 'forked-twig', round: 2 }, { id: 'swing-rares' }, { id: 'knightshift', round: 6 }, { id: 'lantern', round: 2 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'crossbow', round: 2 }, { id: 'halberd', round: 2 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'busy-fight', round: 8 }, { id: 'mantis-last', round: 4 }, { id: 'ember-clogs', round: 2 }, { id: 'world-fires' }, { id: 'cursor' }, { id: 'wand-elements', round: 6 },
+  { id: 'elements-run' }, { id: 'pandragon', round: 1 }, { id: 'daggers', round: 4 }, { id: 'halberd', round: 2 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'busy-fight', round: 8 }, { id: 'knightshift', round: 6 }, { id: 'mantis-last', round: 4 }, { id: 'lantern', round: 2 }, { id: 'hit-stop' }, { id: 'from-where-it-is' }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'swing-rares' }, { id: 'wand-elements', round: 6 }, { id: 'land-answers', round: 2 }, { id: 'world-fires' }, { id: 'acorn-bash', round: 2 }, { id: 'crossbow', round: 2 }, { id: 'ember-clogs', round: 2 }, { id: 'cursor' }, { id: 'short-tips', round: 2 }, { id: 'forked-twig', round: 2 },
 ];
-export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
+export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = asked([
   // It has no copy in the lab, so it opens where it stands in the world.
   { id: 'camp-frozen', round: 2, by: 'Tobias', where: 'lab', task: 'C51de', tests: 'done', opens: 'stage=camp-frozen&party=damage.4.good.best&time=day', name: 'New camp: The Frozen Five, on the mountain', line: 'Beat the imps at the fire, then break the ice of whoever you want to fight first. The burst blinds every enemy nearby. Try two or three at once: the chest then gives more. Is it hard enough now?',
     about: 'New in this round: all five are of the highest rank now, and four levels above it. In simulated fights good groups of four won 6 of 10, and nearly all before. With five levels and all their health hardly any group won. The chest gives two golden acorns, blue silk and dawnsilver. It is for a group of four around level 9 and can be done alone too, because who comes out of the ice is weaker then. Beaten ones stay beaten until the next night. In the panel you choose your role, the size of the group, or to go alone. Useful to hear: is it clear what to do, is freeing several at once worth the risk, and is it as hard as you like?' },
@@ -34,4 +35,4 @@ export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   camp('brothers', 4, 'The Two Brothers', 'Two old Grumpeaks. Whoever falls first gets up again, unless his brother falls too before the circle is full.', 'the two still come from the mountain, but all their helpers are from the area now: Totterstacks and imps instead of Woolgathers and Blarebells.', 6),
   camp('town', 4, 'Kettle Cliff (large)', 'Take the whole imp town on its cliff. Two ways lead in, you can rest at the quiet fire, and the chief waits at the top.', 'the dock joins the land properly, and the ground has the colors of the Hollow. The fights are the same.', 6),
   camp('court', 4, 'The Mushroom Court', 'Go to the feast in the Hollow: past the doorkeepers, through the dancers and up to the Bellstilt at the high table.', 'everyone there lives in the Mushroom Hollow now, except for the Blarebell, who has come to play the music. A big Totterstack dances where the Woolgather did.', 6),
-];
+]);
