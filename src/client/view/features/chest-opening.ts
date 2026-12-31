@@ -7,7 +7,9 @@ import { arriving } from '../../arriving';
 import { ChestSounds } from '../../chest-sounds';
 import type { Game } from '../../game';
 import { openedOf, type Opening } from '../../opened';
+import { LOCK_SHOWS, PULL, PULLS, RATTLES, rattleAt, refusedOf } from '../../refused';
 import { held } from '../held';
+import { rattleOf } from '../rattle';
 import { Batch, custom } from '../ink';
 import { shapeOfItem, soonShown } from '../items';
 import { heightAt } from '../mountain/ground';
@@ -138,18 +140,41 @@ export function openingChests(game: Game) {
     });
   }
 
+  /** The chests that rattle now because they stay shut, and since when. */
+  const rattling = new Map<number, number>(), refused = refusedOf(game);
+  /** A chest that somebody pulls at in vain: it jerks to the sides, and its lid bangs against the lock. */
+  function drawRattles(now: number) {
+    for (const [id, since] of refused) {
+      const thing = game.land.things.get(id), t = now - since, over = t >= RATTLES || !thing || thing.state.open === true || opened.now.has(id);
+      if (rattling.get(id) !== since && !over) {
+        rattling.set(id, since);
+        sounds.wake(); sounds.near(clamp((HEARD - far(thing, game.position)) / (HEARD - 3))); sounds.refuses(PULL / 1000, PULLS);
+        // What animals gather has no lid, so it only wobbles.
+        if (thing.state.wild === true) rattleOf(game).strike(id, FACING_YOU, 1.4);
+      }
+      if (over) { if (t >= LOCK_SHOWS) refused.delete(id); if (rattling.delete(id) && !opened.now.has(id)) held.free(id); continue; }
+      if (thing.state.wild === true) continue;
+      held.hold(id);
+      const { shake, lid: up } = rattleAt(t), camp = thing.kind === 'camp_chest', look = thing.state.lock === 'key' ? 'key' : 'shut';
+      const box = placed(thing.x + RIGHT.x * shake * 0.08, heightAt(thing.x, thing.z) + Math.abs(shake) * 0.05, thing.z + RIGHT.z * shake * 0.08, Number(thing.state.turn ?? 0) * Math.PI / 2, 1, 1 + 0.08 * up, 0, shake * 0.1);
+      const lid = new THREE.Matrix4().makeRotationX(-0.3 * up).setPosition(0, HINGE.y, HINGE.z).premultiply(box);
+      puts(camp ? 'camp' : 'box', box, () => [new Batch(boxShape(camp))]); puts('lid', lid, () => [new Batch(lidShape())]); puts(`lock ${look}`, lid, () => [new Batch(lockShape(look), true)]);
+    }
+  }
+
   function ends(one: Opening) { held.free(one.thing.id); heard.delete(one); for (const item of one.items) arriving.delete(item); if (opened.now.get(one.thing.id) === one) opened.now.delete(one.thing.id); }
   return {
     group, lamps,
     first: () => [new THREE.Mesh(shaftShape(), shaftPaint()), new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), new THREE.MeshBasicMaterial({ color: COLORS.golds[2], transparent: true, depthWrite: false }))],
-    welcome() { for (const one of [...heard.keys()]) ends(one); opened.welcome(); },
+    welcome() { for (const id of rattling.keys()) held.free(id); rattling.clear(); refused.clear(); for (const one of [...heard.keys()]) ends(one); opened.welcome(); },
     frame(now: number) {
       opened.look();
       lamps.length = 0;
-      if (!opened.now.size && !heard.size) return;
+      if (!opened.now.size && !heard.size && !refused.size) return;
       // One that shuts while its things still fly, or that is gone.
       for (const one of [...heard.keys()]) if (opened.now.get(one.thing.id) !== one || !game.land.things.has(one.thing.id)) ends(one);
       for (const list of places.values()) list.length = 0;
+      drawRattles(now);
       let lit = 0;
       for (const one of [...opened.now.values()]) {
         const { thing, shuts, items } = one, wild = thing.state.wild === true, when = plan(items.length), t = Math.max(0, now - one.at), over = shuts ? TIMES.shuts : when.ends;
