@@ -568,7 +568,7 @@ const daggerCuts = (): readonly Cut[] => DAGGER_CUTS[DAGGERS.round] ??= danceNow
   const { rests, holds, oomph, trails } = danceNow(), side = (i % 2 ? 1 : -1) * (i > 7 ? -1 : 1);
   return { flows: true, body: ACTED, blade: trails[i] || i > 7 ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
 });
-const DAGGER_CUTS: { [R in 1 | 2]?: readonly Cut[] } = {};
+const DAGGER_CUTS: { [R in 2 | 3]?: readonly Cut[] } = {};
 const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
 /** When the halberd's chop lands. */
 const CHOP = WEAPONS.nightglass_halberd.moves[5].contact;
@@ -702,7 +702,7 @@ const snappier = (weapon: WeaponName, cuts: readonly Cut[]): readonly Cut[] => c
 });
 const SNAPPED = new Map<WeaponName, readonly Cut[]>();
 const waysOf = (weapon: WeaponName): readonly Cut[] | undefined => {
-  if (weapon === 'nightglass_daggers' && DAGGERS.round === 1) return daggerCuts(); // its sliders are for the newest round
+  if (weapon === 'nightglass_daggers' && DAGGERS.round === 2) return daggerCuts(); // its sliders are for the newest round
   const moved = MOVED.get(weapon) ?? SNAPPED.get(weapon); if (moved && WHIP.on) return moved;
   const cuts = MOVED.get(weapon) ?? (weapon === 'thorn_sword' && WHIP.on ? BEST : undefined) ?? OWN[weapon] ?? WAYS[kinOf(weapon)];
   if (!WHIP.on || !cuts || !SNAPS[weapon]) return cuts;

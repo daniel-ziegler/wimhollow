@@ -106,7 +106,7 @@ export function comboEffects(name: WeaponName, piece: SlotBuild = plain(name as 
   })();
   // More elements than anything else takes, and stronger ones.
   const { takes, imbues } = (SPIRIT.on && pieceOf(name as ItemId)) || {}, holds: Effect[] = [...(takes ? [{ does: { k: 'elements', many: takes } } satisfies Effect] : []), ...(imbues ? [{ does: stat('imbued', imbues) } satisfies Effect] : [])];
-  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...more];
+  return [target, ...holds, ...areas, ...(weapon.tip ? [{ does: { k: 'tip', from: weapon.tip.from, by: weapon.tip.harder - 1 } } satisfies Effect] : []), ...(weapon.moves[0]!.back ? [{ does: { k: 'behind', by: weapon.moves[0]!.back - 1 } } satisfies Effect] : []), ...more];
 }
 
 /** The two damages of the Silver Staff's right click: pressed, and charged all the way. */
@@ -158,7 +158,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];
     case 'moonsliver': return [{ does: hit, to: 'way', within: reach + ARC.past }];
-    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees, behind: true } }, vanishes().length === 1 ? { does: hit, to: 'line' } : { does: { k: 'blows', each: vanishes().map(m => moveIn(item, m).damage * power) }, to: 'all', within: reach }];
+    case 'nightglass_daggers': return [{ does: { k: 'move', far: VANISH.sees, behind: true } }, { does: { k: 'blows', each: vanishes().map(m => moveIn(item, m).damage * power) }, to: 'all', within: reach }];
     case 'greatsword': return [{ does: hit, to: 'cone', within: reach }, { does: { k: 'stun' }, to: 'hit', lasts: TOSS.dizzy * efficacy }, { does: { k: 'toss', much: special!.damage * TOSS.part * power }, to: 'hit' }, { does: damage(special!.damage * TOSS.splash * power), to: 'others', within: TOSS.near * bigger }];
     case 'nightglass_halberd': return [{ does: { k: 'hooks' }, to: 'first', within: HOOK_IN.reach * bigger }, { does: { k: 'blows', each: [HOOK_IN.catches, HOOK_IN.lands].map(part => special!.damage * part * power) }, to: 'first' }, { does: { k: 'stun' }, to: 'first', lasts: HOOK_IN.dizzy * efficacy }, { does: hit, to: 'others', within: reach }, { does: { k: 'pull' }, to: 'others' }];
     case 'frostfang': { const { many, each } = turnsOf(quicker); return [{ does: { k: 'spins' }, lasts: spinning().for }, { does: damage(special!.damage * each * power), to: 'all', within: reach, times: many }]; }
