@@ -11,7 +11,7 @@ import { areDensPlanned, densOf, impsIn, rouse } from './combat';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { hides } from './gathering';
-import { spotOf, standsOf, VILLAGE, VILLAGES, type Village } from './villages';
+import { spotOf, standsOf, VILLAGE, VILLAGES, villageOf, type Village } from './villages';
 
 /** One thing to stand in an area: its look, how far from the middle, which way in radians, and its quarter turns. */
 type Mark = readonly [look: LandmarkLook, out: number, way: number, turn?: number];
@@ -54,9 +54,22 @@ function build(adventure: Adventure, region: Region, village: Village) {
     adventure.add('landmark', x, z, { look, turn });
   }
 }
+/** How far the ground is covered by what people walk over, which has no radius. */
+const LIES: { readonly [L in LandmarkLook]?: number } = { warrug: 2.6, bedroll: 1 };
+/** Bushes that grow over what the imps put up go, and so do flowers under a rug. Worlds that had their villages before get this once too. */
+function tidy(adventure: Adventure, region: Region, village: Village) {
+  const { land } = adventure, bushes = land.map.scenery.filter(s => s.kind === 'bush' && far(s, region) < region.radius + 9 && !land.felled.has(s.id));
+  for (const { look, at } of standsOf(village)) {
+    const spot = spotOf(region, at), lies = LIES[look] ?? 0;
+    for (let dx = -lies; dx <= lies; dx++) for (let dz = -lies; dz <= lies; dz++) if (Math.hypot(dx, dz) <= lies) adventure.clearGround(spot.x + dx, spot.z + dz);
+    if (look !== 'wall' && look !== 'wallface') for (const bush of bushes) if (Math.hypot(bush.x - spot.x, bush.z - spot.z) < LEAVES * bush.size + Math.max(lies, LANDMARK_RADIUS[look])) adventure.fell(bush.id);
+  }
+}
+/** How far a bush's leaves reach, for its size. */
+const LEAVES = 1.3;
 function furnish(adventure: Adventure, region: Region) {
   const { land } = adventure, { scenery } = land.map, near = scenery.filter(s => far(s, region) < region.radius + 9), stood: { x: number; z: number; r: number }[] = [];
-  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !land.inMarket(x, z) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6;
+  const fits = (x: number, z: number, r: number, gap: number) => land.isFree(x, z, r + 0.15) && !land.inMarket(x, z) && !near.some(s => hides(s, x, z)) && stood.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r + gap) && (land.map.wild?.path(x, z) ?? 9) > r + 0.6 && (land.map.wild?.shore(x, z) ?? 9) > 1;
   const chest = CHESTS[region.id];
   if (chest) {
     const { x, z } = land.nearestFree(region.x + chest.x, region.z + chest.z);
@@ -99,6 +112,12 @@ export const regions: Feature = {
       const village = VILLAGES[region.id];
       if (village) build(adventure, region, village); else furnish(adventure, region);
       adventure.remember(note, village ? VILLAGE : true);
+    }
+    for (const region of areasOf(adventure)) {
+      const village = villageOf(adventure, region.id), note = `regions:tidy:${region.id}`;
+      if (!village || adventure.recall(note)) continue;
+      tidy(adventure, region, village);
+      adventure.remember(note, true);
     }
   },
   joined(adventure, player) {
