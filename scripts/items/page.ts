@@ -12,6 +12,7 @@ import { MATERIALS } from '../../src/client/makings/matter';
 import { roseOf } from '../../src/client/rose';
 import { remade } from '../../src/client/view/gear/remade';
 import { POSES } from './poses';
+import { GEAR_ITEMS, GEAR_RECIPES } from '../../src/rules/gear-items';
 
 /** What has a picture in the bag's style although it is no item. */
 const OTHERS: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = { 'lent-lantern': () => handLantern(true) };
@@ -58,3 +59,5 @@ function draw(item: ItemId, outlined: boolean, /** Lying flat with its handle on
   return from2.toDataURL('image/webp', 0.9);
 }
 Object.assign(window, { draw, weigh: (item: ItemId) => { const t = performance.now(), { solid, glow } = shapeOf(item); return [Math.round(performance.now() - t), ((solid?.index?.count ?? 0) + (glow?.index?.count ?? 0)) / 3]; } });
+
+Object.assign(window, { all: [GEAR_ITEMS, GEAR_RECIPES] });

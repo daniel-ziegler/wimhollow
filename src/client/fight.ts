@@ -149,7 +149,7 @@ export type Happening =
   | { t: 'echo'; who: number; x: number; z: number; heavy: number }
   /** You wanted to shoot, but have no quiver on. */
   | { t: 'no-arrows'; who: number }
-  | { t: 'dash'; who: number }
+  | { t: 'dash'; who: number; /** One of a Flit, which cuts. */ flit?: true }
   /** Someone begins a run in place of a dash, with a Simmering Pot on their boots. */
   | { t: 'run'; who: number }
   /** The Wooden Greatsword digs up whoever stands there, and they come down again, see view/features/greatsword.ts. many: how many it lifts, or fall together. */
@@ -871,8 +871,11 @@ export class Fight {
   /** How long you have to go on with your combo once the next hit could come. */
   private get chain() { return chainOf(this.weapon, this.quickOf(this.game.you)); }
 
+  /** A dash of yours went through somebody and cut them. */
+  cuts(ms: number) { this.holdFor(ms * this.fresh); }
+
   /** Someone dashes, which cuts their punch short, but not your combo. */
-  dashed(who: number, now: number) {
+  dashed(who: number, now: number, flit = false) {
     if (who === this.game.you) {
       const last = this.swings.get(who), { kept } = this, until = Math.max(now, dashOf(this.game).ends) + Math.max(HERO.dashed, this.chain);
       if (last && last.move < WEAPONS[last.weapon].moves.length && now <= last.at + this.moveOf(last).time + this.chain + (last.flows ? FINALE.waits : 0)) this.kept = { weapon: last.weapon, move: last.move, finale: last.finale ?? 0, ...(last.turned && { turned: true }), until };
@@ -880,7 +883,7 @@ export class Fight {
     }
     this.swings.delete(who); this.looks.delete(who);
     if (who === this.game.you) { if (this.pairs) this.wish = null; this.flurry = null; this.leaps = true; this.again = this.rests = -1e9; const { answers } = this; this.answers = []; for (const answer of answers) this.receive(answer, now); }
-    this.news_.push({ t: 'dash', who });
+    this.news_.push({ t: 'dash', who, ...(flit && { flit }) });
   }
 
   /** Someone begins a run. It is only walking, faster, so a swing goes on. */

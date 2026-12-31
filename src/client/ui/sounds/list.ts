@@ -39,7 +39,7 @@ export const ROUNDS: Readonly<Record<string, Round>> = {
 export const roundOf = (key: string) => ROUNDS[key]?.round ?? 1;
 
 const ONE = 'imp,still', at = (game: Game) => ({ x: game.position.x, z: game.position.z });
-const feelOf = (weapon: WeaponName, element: Element | null = null, pendant: 'yellow_pendant' | 'blue_pendant' = 'yellow_pendant'): Feel => ({ weapon: weapon as Feel['weapon'], offhand: null, pendant, boots: 'leather_boots', joints: {}, ...(element && { turns: [`${element}.weapon` as NonNullable<Feel['turns']>[number]] }) });
+const feelOf = (weapon: WeaponName, element: Element | null = null, pendant: 'yellow_pendant' | 'blue_pendant' | 'white_pendant' = 'yellow_pendant'): Feel => ({ weapon: weapon as Feel['weapon'], offhand: null, pendant, boots: 'leather_boots', joints: {}, ...(element && { turns: [`${element}.weapon` as NonNullable<Feel['turns']>[number]] }) });
 const swing = (weapon: WeaponName, move: number) => (game: Game): Happening => ({ t: 'swing', who: game.you, move, weapon });
 const hit = (weapon: WeaponName, kind: ImpKind = 'imp') => (game: Game): Happening => ({ t: 'hit', by: game.you, imp: -1, kind, ...at(game), dir: 0, weapon });
 const plain: Alone = { move: 0, element: null };
@@ -201,6 +201,7 @@ const USUAL: readonly Entry[] = [
   you('dash', 'You', 'Dash', 'Your dash, with nothing on it.', g => ({ t: 'dash', who: g.you }), { does: 'dash', meet: 'none', feel: sword }),
   you('release.yellow', 'You', 'Shift with the yellow pendant: Rush', 'The energy leaves the pendant and reaches the weapon.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: false }), { does: 'shift', meet: ONE, feel: sword }),
   you('release.blue', 'You', 'Shift with the blue pendant: Surge', 'Deeper and slower than Rush.', g => ({ t: 'release', who: g.you, kind: 'blue', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'blue_pendant') }),
+  you('release.white', 'You', 'Shift with the white pendant: Flit', 'You get light. The dashes after it have a sound of their own.', g => ({ t: 'release', who: g.you, kind: 'white', again: false }), { does: 'shift', meet: ONE, feel: feelOf(SWORD, null, 'white_pendant') }),
   you('bit', 'You', 'You are hurt', 'An enemy hits you. In the fight it takes a few seconds until one does.', g => ({ t: 'bit', who: g.you, dir: 0 }), { does: 'wait', meet: 'cub,only.cub.rush', feel: sword }),
   you('release.yellow.again', 'You', 'Shift with the yellow pendant, pressed again', 'Only the ring at the end of Rush.', g => ({ t: 'release', who: g.you, kind: 'yellow', again: true }), null),
   you('release.blue.again', 'You', 'Shift with the blue pendant, pressed again', 'Only the ring at the end of Surge.', g => ({ t: 'release', who: g.you, kind: 'blue', again: true }), null),

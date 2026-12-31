@@ -196,7 +196,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   wooden_quiver: wear(two, 0),
   leather_boots: wear(two, 2), clover_boots: wear(two, 2), ember_clogs: wear(two, 2),
   fire_pendant: { ...wear(one, 3, [[0, R]]), turns: 'fire' }, lightning_pendant: { ...wear(one, 3, [[0, R], [0, L]]), turns: 'lightning' }, life_pendant: { ...wear(one, 3, [[0, R], [0, U]]), turns: 'life' },
-  yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
+  yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3), white_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
   friendship_braid: { cells: one, arrows: [[0, R]], charm: true, braids: true, most: 1 },
   clothespin: { cells: one, arrows: [[0, R]], charm: true, rooms: 1 }, clothesline: { cells: two, arrows: [[1, R]], charm: true, rooms: 2 },
@@ -478,8 +478,8 @@ export const kindles = ({ stronger = 0, quicker = 0, giant }: Change): boolean =
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, hastens, ticks, plates, dares, simmers }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
-  // Efficacy makes a Rush stronger (rushWith), and does nothing for a Surge.
-  if (energyIn(item)) return quicker > 0 || (efficacy > 0 && energyIn(item) === 'yellow') || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
+  // Efficacy makes a Rush (rushWith) and the cuts of a Flit stronger, and does nothing for a Surge.
+  if (energyIn(item)) return quicker > 0 || (efficacy > 0 && energyIn(item) !== 'blue') || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
   if (simmers) return wearOf(item) === 'weapon' || wearOf(item) === 'boots';
   // The Speed of a Rain Barrel is that of the energy in it, so it does nothing for anything else.
   if (holds || drums || bleeds) return false;

@@ -102,6 +102,7 @@ export const GEAR_ITEMS = {
   // These hold spirit energy and are no element, see spirit.ts.
   yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
   blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
+  white_pendant: { name: 'White Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'white' },
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
@@ -428,6 +429,7 @@ export const GEAR_RECIPES = {
   // Pendants with spirit energy. Blue takes more, because it is for bigger moments.
   yellow_pendant: { makes: 'yellow_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, cloud_wool: 2 } },
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
+  white_pendant: { makes: 'white_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, mountain_heart: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },

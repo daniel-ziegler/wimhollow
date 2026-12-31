@@ -80,7 +80,8 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 
 /** What Shift does with a pendant's energy. */
 export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
-  const { yellow, blue } = RELEASES, rush = rushWith(efficacy);
+  const { yellow, blue, white } = RELEASES, rush = rushWith(efficacy);
+  if (energy === 'white') return [{ does: stat('charge', white.dashes, true), lasts: white.lasts }, { when: 'dash_hit', does: { k: 'damage', much: white.damage * efficacy }, to: 'enemy' }];
   return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
 }
 
@@ -130,6 +131,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (drums) {
     const { ring, longer, longest } = ENERGY_PATCHES;
     add({ k: 'longer', ms: longer * drums, most: longest }, { what: 'yellow_pendant', when: 'rush' });
+    add(stat('charge', ENERGY_PATCHES.dashes * drums, true), { what: 'white_pendant', when: 'flit' });
     add({ k: 'damage', much: ring.damage * drums }, { what: 'blue_pendant', when: 'surge', to: 'all', within: ring.reach }); add({ k: 'push' }, { what: 'blue_pendant', when: 'surge', to: 'all', within: ring.reach });
   }
   return all;
