@@ -6,7 +6,7 @@ import type { GameIsle } from '../isles-land';
 import { far } from '../numbers';
 import type { Player } from '../world';
 import { CAMPS } from './camp-grounds';
-import { noteOf, type Beaten } from './camp-grounds/stage';
+import { noteOf, type Beaten, type Camp } from './camp-grounds/stage';
 import { hasWon } from './ending';
 import { levelOf } from './levels';
 
@@ -14,10 +14,10 @@ export interface CampNews { /** Those that are over until nightfall. */ readonly
 /** Behind the storm doors, where goals of their own lead. */
 const LATE: ReadonlySet<GameIsle> = new Set<GameIsle>(['barracks', 'larder']);
 const NUMBERS = ['one', 'two', 'three', 'four'];
-/** Whether a camp is for so many people, by its own words, such as "Two to four" or "Four, or one with patience". */
-export function suits(words: string, many: number): boolean {
-  const said = (words.toLowerCase().match(/\b(one|two|three|four)\b/g) ?? []).map(word => NUMBERS.indexOf(word) + 1);
-  return many === 1 ? said.includes(1) : (said[0] ?? 1) <= many;
+/** Whether a camp is for so many people, by its own words, such as "Two to four" or "Four, or one with patience". Two people aren't sent to one that is tuned for four: in `npm run balance:places` they never got through those. */
+function suits({ people, group }: Camp, many: number): boolean {
+  const said = (people.toLowerCase().match(/\b(one|two|three|four)\b/g) ?? []).map(word => NUMBERS.indexOf(word) + 1);
+  return many === 1 ? said.includes(1) : (said[0] ?? 1) <= many && group <= many + 1;
 }
 /** So many levels below their own a camp may be. */
 const BELOW = 2;
@@ -30,7 +30,7 @@ export function campNews(adventure: Adventure, player: Player): CampNews | null 
   const isOver = (id: GameIsle) => { const note = adventure.recall(noteOf(id)) as Beaten | undefined; return note?.done === true && adventure.moment < note.until; };
   const beaten = sites.filter(site => isOver(site.id)).map(site => site.id), many = adventure.players.size;
   // Not far below their level either: there they would only lose time on the way up.
-  const open = sites.filter(({ id }) => !beaten.includes(id) && CAMPS[id].level <= level && CAMPS[id].level >= level - BELOW && suits(CAMPS[id].people, many));
+  const open = sites.filter(({ id }) => !beaten.includes(id) && CAMPS[id].level <= level && CAMPS[id].level >= level - BELOW && suits(CAMPS[id], many));
   const most = Math.max(...open.map(({ id }) => CAMPS[id].level)), last = sent.get(player);
   const next = open.find(site => site.id === last) ?? open.filter(({ id }) => CAMPS[id].level === most).sort((a, b) => far(entranceOf(a), player) - far(entranceOf(b), player))[0];
   if (next) sent.set(player, next.id); else sent.delete(player);
