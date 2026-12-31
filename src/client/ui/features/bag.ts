@@ -652,6 +652,7 @@ export const bag: StartScreen = app => {
     return true;
   }
   furnishing.empties = () => take(null);
+  wand.start = () => { if (inSlot(hand) !== 'builders_wand') build(); };
   wand.stop = () => { if (inSlot(hand) === 'builders_wand') take(null); };
   /** Empties a slot of what you wear. A weapon for both hands goes off from the off-hand's slot too, which it fills. */
   function takeOff(slot: string): boolean {

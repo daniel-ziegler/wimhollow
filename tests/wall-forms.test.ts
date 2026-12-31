@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { planFor } from '../src/rules/features/building-plan';
 import { homesIn, isHome } from '../src/rules/homes';
 import { Land } from '../src/rules/land';
+import { covers, floorAt } from '../src/rules/spots';
 import type { ThingKind } from '../src/rules/things';
 import { CURVE, DIAGONAL, LARGE_CURVE, tilesThrough, type Form } from '../src/rules/wall-forms';
 
@@ -62,4 +63,32 @@ it('a curve can be turned where it stands', () => {
   expect(planFor(land, NOBODY, 'wall', 21.2, 20.8, LARGE_CURVE, 3)).toMatchObject({ x: 21, z: 21, turn: 3, instead: curve });
   land.deleteThing(1);
   for (const [x, z] of [[20, 20], [21, 20], [20, 21], [21, 21]] as const) expect(land.thingsOn(x, z)).toEqual([]);
+});
+
+describe('a floor turned by 45 degrees', () => {
+  const field = () => new Land({ size: 40, scenery: [], spawn: { x: 5, z: 5 }, tiles: Array(1600).fill('grass') });
+  const lay = (land: Land, id: number, x: number, z: number, form: Form = DIAGONAL) => { const plan = planFor(land, NOBODY, 'floor', x, z, form); if (plan) land.putThing({ id, kind: 'floor', x: plan.x, z: plan.z, state: form ? { form, turn: 0 } : {} }); return plan; };
+  it('covers the ground without gaps or overlaps beside others, and refuses those out of line', () => {
+    const land = field();
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) expect(lay(land, 100 + i * 10 + j, 20 + i + j, 20 + i - j)).toMatchObject({ form: DIAGONAL });
+    for (let x = -1.95; x < 2; x += 0.13) for (let z = -1.95; z < 2; z += 0.13) expect([...land.things.values()].filter(f => covers(f, { x: 20 + x, z: 20 + z }))).toHaveLength(1);
+    expect(lay(land, 1, 21, 20)).toBe(null); expect(lay(land, 1, 20, 20)).toBe(null);
+    // A straight one fits under half of one, and not where two hide it.
+    expect(lay(land, 1, 20.5, 20.5, 0)).toBe(null); expect(lay(land, 1, 24.5, 20.5, 0)).toMatchObject({ x: 24.5, z: 20.5 });
+    expect(floorAt(land, { x: 24.9, z: 20.9 })?.id).toBe(1); expect(floorAt(land, { x: 24.1, z: 20.1 })?.id).not.toBe(1);
+  });
+  it('has diagonal walls and a door around it that close a home, and lets people through only when the door is open', () => {
+    const land = field(), sides = [[20.5, 20.5, 0], [19.5, 19.5, 0], [20.5, 19.5, 1], [19.5, 20.5, 1]] as const;
+    lay(land, 1, 20, 20);
+    sides.forEach(([x, z, turn], i) => { expect(planFor(land, NOBODY, 'wall', x, z, DIAGONAL, turn)).not.toBe(null); land.putThing({ id: 10 + i, kind: 'wall', x, z, state: { form: DIAGONAL, turn } }); });
+    expect(planFor(land, NOBODY, 'door', 20.5, 20.5, DIAGONAL, 0)?.instead?.id).toBe(10);
+    expect(planFor(land, NOBODY, 'door', 20.5, 20.5, DIAGONAL, 1)).toBe(null);
+    for (const open of [false, true]) {
+      land.deleteThing(10); land.putThing({ id: 10, kind: 'door', x: 20.5, z: 20.5, state: { form: DIAGONAL, turn: 0, open } });
+      const at = { x: 20, z: 20, facing: 0 };
+      for (let i = 0; i < 40; i++) land.walk(at, { dx: Math.SQRT1_2, dz: Math.SQRT1_2 });
+      expect(at.x + at.z > 41).toBe(open);
+      expect(homesIn(land, [...land.things.values(), { id: 99, kind: 'lantern', x: 20.1, z: 20.1, state: {} }]).size).toBeGreaterThan(0);
+    }
+  });
 });

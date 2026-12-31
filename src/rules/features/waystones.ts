@@ -4,8 +4,8 @@ import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { far } from '../numbers';
 import { nowAt } from '../moved';
-import { hasWaystones, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
-import { isRiding } from './canoe';
+import { hasWaystones, isAmongCanoes, isWaystoneId, priceOf, standsWell, stoneFor, waystoneOf, WAYSTONE_IDS, type WaystoneId } from '../waystones';
+import { isRiding, makeWay } from './canoe';
 import { isDown, keepSafe, mindsIn } from './combat';
 import { inCombat } from './in-combat';
 import type { Feature } from './feature';
@@ -79,7 +79,7 @@ function roomFor(adventure: Adventure, { x, z }: { x: number; z: number }) {
   const { land } = adventure, big = [...adventure.things.values()].filter(t => t.kind !== 'pickup' && t.kind !== 'bramble' && far(t, { x, z }) < ROOM + 3);
   for (let r = 0; r < ROOM; r += 1) for (let i = 0, n = Math.max(1, Math.round(r * 5)); i < n; i++) {
     const at = { x: x + Math.round(Math.sin(i / n * Math.PI * 2) * r), z: z + Math.round(Math.cos(i / n * Math.PI * 2) * r) };
-    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5)) return at;
+    if (land.isFree(at.x, at.z, 1.2) && standsWell(land.map, at) && !big.some(t => far(t, at) < 2.5 && !(t.kind === 'canoe' && isAmongCanoes(land.map, at)))) return at;
   }
   return null;
 }
@@ -127,6 +127,7 @@ export const waystones: Feature = {
       if (!at) continue;
       for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]] as const) adventure.clearGround(at.x + dx, at.z + dz);
       adventure.add('waystone', at.x, at.z, { stone: id });
+      if (waystoneOf(id).amongCanoes) makeWay(adventure, at);
     }
     clearViews(adventure, waystoneGround(adventure));
   },
