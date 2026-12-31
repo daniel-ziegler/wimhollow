@@ -67,10 +67,10 @@ if (process.env.SCARIES) STRONGHOLD.scary = Number(process.env.SCARIES);
 /** HEALTH=2: twice the health for all of them. */
 const TIMES = Number(process.env.HEALTH ?? 1);
 const DANGER = Number(process.env.DANGER ?? 0.35), BIGS = Object.fromEntries([...Object.entries(HUNTS).map(([id, h]) => [id, h.big] as const), ...PEAKS.map(p => [p.area as string, p.big] as const)].flatMap(([id, big]) => (big ? [[`strong-${id}`, big] as const] : [])));
-const BOSSES = ['toad', 'seamantis', 'bellwether'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
+const BOSSES = ['toad', 'seamantis', 'bellwether', 'knightshift'] as const, FIGHTS = [...Object.keys(MIXES), ...BOSSES, ...ISLE_IDS];
 
 /** How far people walk from where they wake up to each boss, in tiles, on the divided land. */
-const BACK = { toad: 72, seamantis: 33, bellwether: 82 }, FAR = { x: valley.spawn.x > 45 ? 3 : valley.spawn.x + 45, z: 3 };
+const BACK = { toad: 72, seamantis: 33, bellwether: 82, knightshift: 80 }, FAR = { x: valley.spawn.x > 45 ? 3 : valley.spawn.x + 45, z: 3 };
 interface One { name: string; taken: number; healed: number; downs: number; minds: number; saw: number; still: number }
 interface Result { /** How many swings there were, and how many of them hurt somebody. */ swings: { all: number; hit: number }; /** What a boss did how much of the time, and how many of its attacks were large ones, for each minute. */ does: Record<string, number>; large: number; /** All of them were down at once. */ wiped: boolean; done: boolean; seconds: number; all: One[]; ms: number }
 function run(fight: string, group: string, seed: number, say: boolean): Result {
@@ -101,7 +101,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
   const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : 300, begun = performance.now();
-  const does: Record<string, number> = {}; let large = 0, was_ = '';
+  const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;
   for (let t = 0; t < most * 1000; t += STEP_MS) {
@@ -129,6 +129,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();
+    if (say && big && 'stage' in big && ['kneels', 'rises', 'beaten'].includes(big.act) && big.act !== told) console.log(`   ${(t / 1000).toFixed(0)} s: ${big.act}, stage ${String(big.stage)}, health ${Math.round(big.health)} of ${big.full}`);
+    if (big) told = big.act;
     if (swung) { swung = false; if (all.some((o, i) => healthOf(adventure, players[i]!).health < o.had)) swings.hit++; }
     for (const [i, one] of all.entries()) {
       const p = players[i]!, { health, most: full } = healthOf(adventure, p), down = isDown(adventure, p);

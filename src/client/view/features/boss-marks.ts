@@ -20,7 +20,7 @@ export class Marks {
   readonly group = new THREE.Group();
   readonly all = new Map<number, Shown>();
   /** Those that are drawn as what lands there (land-marks.ts). */
-  private readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
+  readonly lands = new Map<number, { mesh: LandMesh; age: number; lands: number; off: number }>();
   private readonly volts = new VoltMarks();
   /** The bolts in the areas of the two big slams. */
   private readonly storms = new Map<number, { bolts: GroundLightning; age: number; lands: number; off: number }>();
