@@ -3,6 +3,7 @@
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
 import { rightWait } from '../../rules/clicks';
 import { SHELTER } from '../../rules/features/combat';
+import { TOUGH } from '../../rules/features/tough';
 import { LIGHTNING } from '../../rules/features/elements';
 import { givesOf, ownGrudge } from '../../rules/features/shield';
 import { KEEN } from '../../rules/features/keen';
@@ -10,7 +11,7 @@ import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { isDry, cellsOf, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { inOne, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, bendEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -60,6 +61,8 @@ function factsOf(piece: SlotBuild): Fact[] {
   if (piece.mirrors) add('mirrors', part(piece.mirrors), '', `${STATS.damage} from a ${lower(NAMES.mirrors)}`);
   if (piece.brims) add('brims', signed(piece.brims), '', `${STATS[bothOf(piece)]} ${PLENTY}`);
   if (piece.drinks) add('drinks', `+${tenth(piece.drinks)}`, '', NAMES.drinks);
+  if (piece.plates) add('plates', part(Math.min(TOUGH.plates.least, piece.plates)), '', lower(NAMES.plates));
+  if (piece.dares) add('dares', `+${tenth(piece.dares)}`, '', NAMES.dares);
   if (piece.finishes) facts.push(factOf('finishes', { ...more('damage', piece.finishes), if: { below: KEEN.low } }));
   if (isShield(piece.item)) { const { health, armor } = givesOf(piece.item); add('health', `+${health}`, `+${health}`, STATS.health); add('armor', `+${armor}`, `+${armor}`, STATS.armor); }
   if (grudge !== 1 || isShield(piece.item)) { const own = ownGrudge(piece.item); add('grudge', signed(grudge - 1), own === 1 ? '' : signed(own - 1), STATS.grudge, grudge < own); }
@@ -71,6 +74,7 @@ export const NAMES = {
   health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
   pricks: upper(STATS.hits), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
+  plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`,
 } as const;
 /** The numbers of a worn piece, from what it has by itself to what it has now. */
 export const numbersTable = (facts: readonly Fact[]) => (facts.length ? `<dl class="stats">${facts.map(f => `<div><dt>${NAMES[f.sort as keyof typeof NAMES]}</dt><dd>${f.changed ? `${f.was && f.sort !== 'wait' ? `<small>${f.was} →</small> ` : ''}<b class="${f.worse ? 'worse' : 'better'}">${f.value}</b>` : f.value}</dd></div>`).join('')}</dl>` : '');
@@ -81,12 +85,12 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = linesOf(effects).map(l => l.html).join(', '); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
+    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = inOne(effects); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
   });
 }
 /** What a patch does to something, and in a red row of its own what that costs. */
 export function rowsOf(tone: Tone, name: string, effects: readonly Effect[]): string[] {
-  const say = (all: readonly Effect[]) => linesOf(all).map(l => l.html).join(', '), costs = tone === 'gains' ? effects.filter(e => e.bad) : [], rest = effects.filter(e => !costs.includes(e)), yours = costs.filter(isPricks), others = costs.filter(e => !isPricks(e));
+  const say = inOne, costs = tone === 'gains' ? effects.filter(e => e.bad) : [], rest = effects.filter(e => !costs.includes(e)), yours = costs.filter(isPricks), others = costs.filter(e => !isPricks(e));
   return [...(rest.length ? [row(tone, name, say(rest))] : []), ...(others.length ? [row('pays', name, say(others))] : []), ...(yours.length ? [row('pays', 'You', say(yours))] : [])];
 }
 const isPricks = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits';
@@ -97,7 +101,7 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
-  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, linesOf(bendEffects(bend)).map(l => l.html).join(', '))];
+  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, inOne(bendEffects(bend)))];
   const kindled = does.kindles.get(from), patch = kindled && does.arrows.find(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item))?.to;
   if (kindled && patch != null) return rowsOf('gains', ITEMS[board.pieces[patch]!.item].name, [kindledEffect(kindled.by), ...(kindled.pricks ? [pricksEffect(kindled.pricks)] : [])]);
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });
@@ -213,10 +217,11 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
 export interface Sum { slots: { slot: WearSlot; item: ItemId; facts: Fact[] }[]; whole: Fact[] }
 /** The numbers of everything on a board. */
 export function sumOf(board: Board): Sum {
-  const { slots, health, pricks, guards } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
+  const { slots, health, pricks, guards, clings } = buildFrom(board, wornOn(board)), { cools } = work(board), whole: Fact[] = [];
   if (health) whole.push(factOf('health', more('health', health, true)));
   if (pricks) whole.push({ sort: 'pricks', value: signed(pricks), word: STATS.hits, changed: true, worse: true });
   if (guards) whole.push(factOf('guards', { ...more('taken', -Math.min(SHELTER.most, guards)), to: 'group', within: SHELTER.reach }));
+  if (clings) whole.push({ sort: 'clings', value: `+${tenth(clings)}`, word: `${STATS.armor} per enemy close by`, changed: true, worse: false, was: '' });
   if (cools) whole.push(factOf('cools', more('cooldowns', -cools)));
   return { slots: WEAR_SLOTS.flatMap(slot => { const piece = slots[slot]; return piece ? [{ slot, item: piece.item, facts: factsOf(piece) }] : []; }), whole };
 }
