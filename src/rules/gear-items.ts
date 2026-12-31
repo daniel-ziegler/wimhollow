@@ -223,7 +223,7 @@ export const GEAR_ITEMS = {
   edelweiss_seed: { name: 'Edelweiss seed', group: 'plants', use: 'Plant' },
   /** The two rare finds of the garden, see STARLIT and HEIRLOOM in planters.ts. */
   heirloom_seed: { name: 'Heirloom seed', group: 'plants', use: 'Plant' },
-  starlit_fruit: { name: 'Starlit fruit', group: 'plants' },
+  starlit_fruit: { name: 'Starlit fruit', group: 'plants', use: 'Use' },
   dewberry: { name: 'Dewberry', group: 'plants' },
   bellsquash: { name: 'Bellsquash', group: 'plants' },
   moonmorel: { name: 'Moonmorel', group: 'plants' },
@@ -403,6 +403,7 @@ export const GEAR_RECIPES = {
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
+  heirloom_seed: { makes: 'heirloom_seed', needs: { starlit_fruit: 5 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },
