@@ -6,6 +6,7 @@ import { FEATURES } from '../../rules/features';
 import { bossesOf } from '../../rules/features/bosses';
 import { ahead, inLane, isIn, turnTo, wayTo as wayFrom, type Spot } from '../../rules/features/bosses/marks';
 import { buildOf } from '../../rules/features/build';
+import { flits } from '../../rules/features/release';
 import { healthOf, impsIn, isDown, WEAPONS, weaponOf, type Weapon } from '../../rules/features/combat';
 import { wornBy } from '../../rules/features/gear';
 import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../rules/features/grudges';
@@ -327,8 +328,8 @@ export class Ally {
     if (out?.item === 'nightglass_daggers' && scene.now > goneAt(out) - 700 && !isAway(adventure, me)) { const { x, z } = whereIs(out, scene.now); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, { x, z }), x, z, again: true }); return; }
     // Rush or Surge first, and then their right click whenever there is energy for it.
     const { pendant } = buildOf(adventure, me).slots, item = wornBy(adventure, me).weapon;
-    // The dashes of a Flit go right through whom they fight, one after the other between their swings.
-    if (me.extra > 0 && gap < 1.6 && now >= this.flitsAt && !isNetted(adventure, me)) { this.flitsAt = now + 700; this.dash = 1; this.dashWay = dir; return; }
+    // In a Flit whose dashes have an element, they go right through whom they fight, between their swings.
+    if (pendant?.elements.length && me.charge >= 1 && flits(adventure, me) && gap < 1.6 && now >= this.flitsAt && !isNetted(adventure, me)) { this.flitsAt = now + 700; this.dash = 1; this.dashWay = dir; return; }
     if (pendant && gap < weapon.reach + 1 && canSpend(adventure, me, 24)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });
     if (item && !HELD[item] && gap < (weapon.reach > 4 ? 7 : 4.5) && random() < 0.08 && canSpend(adventure, me, rightCosts(item) + 3)) FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: target.x, z: target.z });
   }
