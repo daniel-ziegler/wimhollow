@@ -9,4 +9,4 @@ What a piece is made of, what a pack costs and where a piece fits is in `src/rul
 
 Never rename a pack or a piece: worlds save them by name (`stone_bed`).
 
-`set-plain.ts` has the plain furniture that needs no pack: the same sixteen pieces for each entry in `SETS`, which says its colors and how its legs, headboards, backs and drawers are made.
+`set-plain.ts` has the plain furniture that needs no pack: the same twenty-one pieces for each entry in `SETS`, which says its colors and how its legs, headboards, backs and drawers are made.
