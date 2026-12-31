@@ -26,7 +26,7 @@ export const barracks: Camp = {
   idea: 'Two posts with a drum each. Silence it, or the whole barracks wakes.',
   name: 'Brightbeard’s Barracks', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
   line: 'The watch of the old city never went home. A post on each side of the yard has a drum: once a fight there has begun, break it soon, or everybody who sleeps in the barracks comes out. When nobody is left, the gate opens to the one who still walks his rounds.',
-  gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 6 }, rare: true,
+  gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 2 }, rare: true,
   build(s: Stage) {
     // ---- the yard ----
     for (const r of [-6, 6]) { s.put('pierlamp', r, -37.6, FRONT); s.put('banner', r * 1.2, -35.4); }
@@ -65,7 +65,7 @@ export const larder: Camp = {
   idea: 'Three stolen lamps. Freeing one heals you and blinds whoever guards it, once.',
   name: 'Where the Lamps Went', people: 'Four', size: 'large', group: 4, level: 10, kind: 'deadly',
   line: 'Something carried the lamps of the old city here, one by one. Each hollow has one of them: hit it until it breaks, and its light heals everyone near and blinds the enemies around it, but only once, so wait for the right moment. When nobody is left, the way opens to whoever wanted all that light.',
-  gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 6 }, rare: true,
+  gives: { violet_silk: 1, blue_silk: 2, golden_acorn: 2 }, rare: true,
   build(s: Stage) {
     for (const [r, u] of [[-5.6, -37.4], [5.6, -37.4], [-25, -18.6], [-12.6, -16], [25.4, -5], [13.4, 1.8]] as const) s.put(r > 0 ? 'bigcap' : 'smallcaps', r, u, FRONT);
     for (const [r, u] of [[7.4, -33.6], [-7, -24.4], [-26, -9.4], [26, 5.4], [-4.4, 7]] as const) s.put('deadwood', r, u, FRONT + r);

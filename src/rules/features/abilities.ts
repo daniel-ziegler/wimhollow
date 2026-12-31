@@ -27,6 +27,8 @@ export interface Ability {
   slower?(piece: SlotBuild): number;
   /** Returns false if nothing came of it, and then there is no wait. */
   use(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild, build: Build): boolean;
+  /** What a second press does while something that it sent out is still there (sent.ts). It costs nothing and has no wait. */
+  again?(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild): void;
 }
 /** The Fire Pendant isn't here, because fireball.ts has had its own message and button since before there were slots. */
 export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant: release('yellow'), blue_pendant: release('blue') };
@@ -106,6 +108,7 @@ export const abilities: Feature = {
     stopEating(adventure, player); letGo(adventure, player);
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = keyOf(adventure, player, press), ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
+    if (asked.again === true) { ability.again?.(adventure, player, { dir: wrap(dir), power: 1, at: number(x) && number(z) ? { x, z } : null, who: null }, piece); return; }
     const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;
     // Shift stops what they do. It goes on being remembered while it can't go off yet.
     if (energy) {
