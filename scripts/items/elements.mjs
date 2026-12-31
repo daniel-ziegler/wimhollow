@@ -6,21 +6,9 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const INK = '#4b2f3f', THREAD = '#fff3d6';
-/** Two threads that go over and under each other, with a knot and loose ends at both sides. */
-const braid = colors => {
-  const at = (x, s) => 62 + s * 17 * Math.sin((x - 40) / 176 * 3 * Math.PI), way = (from, to, s) => Array.from({ length: 13 }, (_, i) => { const x = from + (to - from) * i / 12; return `${i ? 'L' : 'M'}${x.toFixed(1)} ${at(x, s).toFixed(1)}`; }).join('');
-  const piece = (from, to, k) => `<path d="${way(from, to, k ? -1 : 1)}" fill="none" stroke-width="27" stroke-linecap="butt"/><path d="${way(from - 1, to + 1, k ? -1 : 1)}" fill="none" stroke="${colors[k]}" stroke-width="15" stroke-linecap="butt"/>`, part = 176 / 6;
-  // At every crossing the other thread is on top.
-  const pieces = Array.from({ length: 6 }, (_, i) => { const top = Math.floor((i + 1) / 2) % 2; return [1 - top, top].map(k => piece(40 + i * part, 40 + (i + 1) * part, k)).join(''); }).join('');
-  const ends = [-1, 1].map(s => { const x = 128 + s * 92; return colors.map((c, k) => `<path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke-width="20"/><path d="M${x} 62l${s * 26} ${k ? 16 : -16}" stroke="${c}" stroke-width="9"/>`).join('') + `<circle cx="${x}" cy="62" r="13" fill="#ffe9b0"/>`; }).join('');
-  // The dot at the top leaves room for the outline, which the felt would cut off otherwise.
-  return `<path d="M128 14v1" stroke="none"/>${pieces}${ends}`;
-};
 /** Round buttons of felt with a face, and a sign on top. felt, rim: the button. sign: what grows out of it, in a field of 256 by 256 with the button's middle at 128, 160.
  * Those that change what elements do: more stacks, friends, and another way to burn. */
 const PLAIN = {
-  friendship_braid: { felt: '#f4b6bc', rim: '#cf7f8c', sign: braid(['#f0743a', '#6cc7bd']) },
-  acorn_cup: { felt: '#c98a5a', rim: '#96603f', sign: `<path d="M74 40c4 40 26 56 54 56s50-16 54-56Z" fill="#a0683c"/><path d="M90 58h76M100 76h56" stroke="${THREAD}" stroke-width="4" stroke-dasharray="9 7"/><path d="M70 40h116" stroke-width="16" stroke="${INK}"/><path d="M72 40h112" stroke="#c99a63" stroke-width="7"/>` },
   honey_drop: { felt: '#f0a530', rim: '#c9781c', sign: `<path d="M128 8c16 28 34 42 34 62a34 34 0 0 1-68 0c0-20 18-34 34-62Z" fill="#ffc23d"/><path d="M112 72c0 10 5 16 13 18" fill="none" stroke="#fff3c0" stroke-width="6"/>` },
   night_owl: { felt: '#4d4680', rim: '#2f2a52', sign: `<path d="M80 10c8 12 20 16 48 16s40-4 48-16c8 22 8 50-4 72H84C72 60 72 32 80 10Z" fill="#8470b8"/><circle cx="108" cy="52" r="17" fill="#ffd257"/><circle cx="148" cy="52" r="17" fill="#ffd257"/><circle cx="108" cy="52" r="5" fill="#2a1c2e"/><circle cx="148" cy="52" r="5" fill="#2a1c2e"/><path d="M122 66h12l-6 11Z" fill="#f29a3a"/>` },
   tinderbox: { felt: '#9a8272', rim: '#6d594d', sign: `<path d="M84 92L160 34M172 92L96 34" stroke-width="28"/><path d="M84 92L160 34M172 92L96 34" stroke="#c98a5a" stroke-width="14"/><path d="M128 8c8 16 22 24 20 42c-1 12-10 19-20 19s-19-7-20-19c-1-16 14-24 20-42Z" fill="#ff9a3c"/>` },
@@ -121,18 +109,18 @@ const beads = (r, ...at) => `<svg xmlns="http://www.w3.org/2000/svg" width="256"
 ${at.map(([x, y]) => `<g transform="translate(${x} ${y}) scale(${r / 40})"><circle r="40" fill="#a4dcf0" stroke="${INK}" stroke-width="6"/><circle cy="4" r="22" fill="#fff3b0" opacity=".75"/><path d="M-27-8c4-11 11-16 20-19" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/><circle cx="-11" cy="3" r="5" fill="#2a1c2e"/><circle cx="11" cy="3" r="5" fill="#2a1c2e"/><path d="M-6 12q6 6 12 0" fill="none" stroke="#2a1c2e" stroke-width="3" stroke-linecap="round"/><ellipse cx="-20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/><ellipse cx="20" cy="12" rx="5" ry="3.5" fill="#ff9db0"/></g>`).join('')}</svg>`;
 const STRINGS = { bead_string: beads(38, [44, 128], [128, 128], [212, 128]), bead_corner: beads(50, [66, 72], [190, 72], [190, 190]) };
 
-/** On trial: lesser and greater element patches, and a burst without an element. */
+/** Greater element patches, which are three of the lesser one's sign, and a burst without an element. */
 const shrunk = (look, x, y, size) => `<g transform="translate(${x} ${y}) scale(${size})">${look.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</g>`, whole = inside => `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">${inside}</svg>`;
-const TRIAL = {
-  ...Object.fromEntries(['fire', 'wind'].flatMap(e => [[`lesser_${e}`, whole(shrunk(SIGNS[e], 38, 42, 0.7))], [`greater_${e}`, whole(shrunk(SIGNS[e], 0, 62, 0.56) + shrunk(SIGNS[e], 114, 62, 0.56) + shrunk(SIGNS[e], 38, 18, 0.7))]])),
-  seed_pod: figure('<path d="M128 26C186 60 214 108 208 158C202 212 166 236 128 236S54 212 48 158C42 108 70 60 128 26Z" fill="#8fc46a"/><path d="M128 26C152 66 160 120 154 232M128 26C104 66 96 120 102 232" fill="none"/><path d="M128 40C142 80 146 130 142 234H114C110 130 114 80 128 40Z" fill="#d9f0a8" stroke-width="4"/>', '<path d="M74 118C68 160 76 196 92 212M182 118C188 160 180 196 164 212"/>', [128, 160, 0.9]),
+const LATER = {
+  ...Object.fromEntries(Object.keys(SIGNS).map(e => [`greater_${e}`, whole(shrunk(SIGNS[e], 0, 62, 0.56) + shrunk(SIGNS[e], 114, 62, 0.56) + shrunk(SIGNS[e], 38, 18, 0.7))])),
+  firecracker: figure('<path d="M128 26C186 60 214 108 208 158C202 212 166 236 128 236S54 212 48 158C42 108 70 60 128 26Z" fill="#8fc46a"/><path d="M128 26C152 66 160 120 154 232M128 26C104 66 96 120 102 232" fill="none"/><path d="M128 40C142 80 146 130 142 234H114C110 130 114 80 128 40Z" fill="#d9f0a8" stroke-width="4"/>', '<path d="M74 118C68 160 76 196 92 212M182 118C188 160 180 196 164 212"/>', [128, 160, 0.9]),
 };
 
 const root = fileURLToPath(new URL('../../', import.meta.url)), find = createRequire(import.meta.url);
 let playwright;
 try { playwright = find('playwright'); } catch { playwright = find(`${execSync('npm root -g', { encoding: 'utf8' }).trim()}/playwright`); }
 const browser = await playwright.chromium.launch(), page = await browser.newPage();
-const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS, ...TRIAL };
+const all = { ...Object.fromEntries([...Object.entries(SIGNS).map(([e, look]) => [`${e}_patch`, look]), ...Object.entries(PLAIN).map(([item, look]) => [item, svg(look)])]), ...PENDANTS, ...SPELLS, ...STRINGS, ...CLOCKS, ...ROOMS, ...POTS, ...LATER };
 for (const item of process.argv.length > 2 ? process.argv.slice(2) : Object.keys(all)) {
   const url = await page.evaluate(async src => {
     const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(src)}`; await image.decode();

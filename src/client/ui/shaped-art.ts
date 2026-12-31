@@ -25,6 +25,8 @@ export function shapedArt(placed: Placed, cells: readonly Cell[] = cellsOf(place
   }
   // An element is its own sign, as large as its cloth has room for.
   if (elementOf(placed.item) && cells.length === 1) return part(clothUrl(placed.item)!, 0, q * 0.84);
+  // A greater one is three of its sign in a row, the middle one in front.
+  if (elementOf(placed.item) && cells.length === 2) { const [ax, ay] = mid(0), [bx, by] = mid(1), url = clothUrl(placed.item)!, sign = (at: number, size: number) => `<image href="${url}" x="${ax + (bx - ax) * at - size / 2}" y="${ay + (by - ay) * at - size / 2}" width="${size}" height="${size}"/>`; return sign(-0.08, q * 0.6) + sign(1.08, q * 0.6) + sign(0.5, q * 0.84); }
   if (typeOf(placed.item) === 'spell') return part(clothUrl(placed.item)!, 0, q * 0.76);
   switch (placed.item) {
     // A cherry on each square. They stay upright.

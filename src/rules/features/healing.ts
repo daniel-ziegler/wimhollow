@@ -198,7 +198,7 @@ CASTS.bloom_staff = (adventure, player, at, quick) => {
   const mends = mendsWith(buildOf(adventure, player).slots.weapon), mine = healingIn(adventure), { now } = adventure, { to, foe } = chosen(adventure, player, at, mine.kept.get(player));
   const time = WEAPONS.bloom_staff.moves[0].time / quick;
   // Whoever tries to heal with it hears why it doesn't, once.
-  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= STAFF.aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch pointing at it.'); }
+  if (!mends && !foe && at && !told.has(player) && [...adventure.players.values()].some(p => p !== player && gap(p, at) <= STAFF.aim)) { told.add(player); adventure.say(player, 'This staff heals only with a Life Patch beside it.'); }
   // With nobody to heal but themselves, the next cast looks again.
   mine.kept.set(player, { to: to === player ? null : to, foe, free: freeAt(adventure, player) });
   const { power } = grandOf(adventure, player);
