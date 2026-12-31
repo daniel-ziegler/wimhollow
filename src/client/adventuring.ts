@@ -282,7 +282,8 @@ export class Adventuring implements App {
       // A finger out of reach walks there. A mouse puts it where the see-through one stands.
       const { position } = this.game, at = this.pointer && placing.ghost?.item === this.aimed ? placing.ghost : ghostAt(this.game, this.aimed, { x, z });
       if (!this.pointer && Math.hypot(x - position.x, z - position.z) > USE_REACH) return false;
-      this.useItem(this.aimed, at);
+      // The sign over it already says why it can't go there.
+      if (!(at === placing.ghost && placing.ghost.why && !placing.ghost.allowed)) this.useItem(this.aimed, at);
       return true;
     }
     const goal = this.pointer || wand.out || this.still || this.fighting(performance.now()) ? null : this.toGather(this.links.under(true));

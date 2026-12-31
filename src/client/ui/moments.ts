@@ -23,6 +23,8 @@ export interface Moment {
   quiet?: boolean;
   /** Called when it comes up. */
   begins?(): void;
+  /** It was cut short once and shows for the second and last time. */
+  again?: boolean;
 }
 /** What to do with it, for things that go on the ground or open a boss. */
 export const WHAT_NOW: { readonly [I in ItemId]?: string } = { gem_seed: 'Plant it in a planter and watch it grow', rose_binding: 'Click it in your bag to upgrade your weapon', workbench: 'Place it on the ground', storage_chest: 'Place it on the ground', spirit_lamp: 'Place it in your base', canoe: 'Put it on the river', homeward_button: 'It takes you home. Here is its place', spirit_whistle: 'It calls your Spirit Mount', ...Object.fromEntries(PLANTER_SEEDS.map(seed => [seed, 'Plant it in a planter'])), planter: 'Place it on the ground', garden_plot: 'Place it on the ground', planter_row: 'It runs away from you', long_planter: 'It runs away from you', shade_cover: 'Put it over a planter', rain_chain: 'Put it over a garden plot', heirloom_seed: 'Put it beside a plant to turn it golden', starlit_fruit: 'Put it on a growing plant to make it ripe', grumble_honey: 'A spice: it makes a dish last longer', spirit_salt: 'Put it on a dish at your cooking station', pilfered_sausage: 'Cook it, such as with two acorn squash', ...Object.fromEntries(FITS.map(item => [item, isTrinket(item) ? 'Hang it on a planter with a frame' : 'Put it on a planter'])), cooking_fire: 'Place it on the ground', lantern: 'Place it on the ground', stone_wall: 'Take it in hand and build', golden_thimble: 'Wakes the Seamantis. You keep it', waking_coal: 'Wakes the Wartlock. You keep it', sky_bell: 'Wakes the Tollstorm. You keep it', needle: 'Open your bag to start your patchwork' };
@@ -88,8 +90,8 @@ export const moments = {
   frame(now: number, game: Game, covered: boolean) {
     const waits = moments.inTheWay(game, now) || covered;
     if (now_ && waits && now < now_.until) {
-      // Whoever has seen most of it doesn't need it again.
-      if (now - now_.since < (now_.until - now_.since) / 2) waiting.unshift({ ...now_.moment, begins: undefined });
+      // Whoever has seen most of it doesn't need it again, and nobody needs it a third time, long after it happened.
+      if (now - now_.since < (now_.until - now_.since) / 2 && !now_.moment.again) waiting.unshift({ ...now_.moment, begins: undefined, again: true });
       now_.until = now;
     }
     if (now_) {
