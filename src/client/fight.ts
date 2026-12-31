@@ -176,7 +176,7 @@ export type Happening =
   | { t: 'caught'; by: number; x: number; z: number }
   | { t: 'cast' | 'healed'; who: number }
   /** One of the three pulses of a Wooden Staff, from 0. */
-  | { t: 'pulse'; who: number; n: number }
+  | { t: 'pulse'; who: number; n: number; /** Whom it heals. */ to?: number }
   /** It is on and finds nobody, so that nothing comes out of it. part: 1 as it begins, and less while it goes on. */
   | { t: 'fizzle'; who: number; part: number }
   /** Shift lets the energy of a pendant go. again: a Surge waits already. */

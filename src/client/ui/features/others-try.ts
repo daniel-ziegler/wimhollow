@@ -21,7 +21,7 @@ export function othersTry({ mark, pressed }: Pick<ReturnType<typeof marking>, 'm
   const again = () => { slider.replaceChildren(...[othersSlider, restSlider].map(s => sliderLine(s, () => { mark(); changed(); }))); };
   again();
   return inside(row('When a friend hits an enemy, its body', ...([[false, 'Stays calm'], [true, 'Jolts, as before']] as const).map(([all, name]) => pressed(button(name, () => { jolts.all = all; mark(); changed(); }), () => jolts.all === all))).part,
-    row('How many of your friends’ hits you hear', ...([[true, 'One now and then'], [false, 'All, as before']] as const).map(([few, name]) => pressed(button(name, () => { crowd.few = few; mark(); changed(); }), () => crowd.few === few))).part,
+    row('How many of your friends’ hits you hear', ...([[true, 'Only the ones that matter'], [false, 'All, as before']] as const).map(([few, name]) => pressed(button(name, () => { crowd.few = few; mark(); changed(); }), () => crowd.few === few))).part,
     row('Shaking of the screen', ...([[true, 'Only for big things'], [false, 'As before']] as const).map(([calm, name]) => pressed(button(name, () => { shaking.calm = calm; mark(); changed(); }), () => shaking.calm === calm))).part,
     row('When several people push the same enemy', ...([[true, 'Less each time'], [false, 'In full, as before']] as const).map(([on, name]) => pressed(button(name, () => { setShared(on); mark(); changed(); }), () => SHARED.on === on))).part,
     row('What others do in a fight', ...STEPS.map(([much, name]) => pressed(button(name, () => { setOthers(much); again(); mark(); changed(); }), () => others.fight === much))).part, slider, says,
