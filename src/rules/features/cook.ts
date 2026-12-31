@@ -1,6 +1,8 @@
 // The mushroom that cooks in the Mushroom Hollow. Once someone is ready for the Wartlock, Wim smells its soup. It asks each of them a riddle: which four things go into the pot, and in which order?
 // Whoever finds out gets the Cooking Book, a cooking fire and its recipe, and only then do the goals about farming and cooking begin. Becca asked for that, because all of it came at once after the Seamantis.
 import type { Adventure } from '../adventure';
+import { CROPS } from '../crops';
+import { FARM_ONLY, hasPlenty } from '../plenty';
 import { breaks, COOK_AT, hasCook, isMix, POT_AT } from '../cook';
 import { far } from '../numbers';
 import type { ThingKind } from '../things';
@@ -32,6 +34,14 @@ export function thank(adventure: Adventure, player: Player) {
   adventure.learnFor(player, 'cooking_fire');
   if (!adventure.bag(player).cooking_fire) adventure.give(player, { cooking_fire: 1 });
   findKeptPages(adventure, player);
+  giveSeeds(adventure, player);
+}
+/** One seed each of what gives no fruit in the wild, once for everyone, also for those who found out its riddle before it had any. */
+function giveSeeds(adventure: Adventure, player: Player) {
+  const note = `cook:seeds:${adventure.key(player)}`;
+  if (!hasPlenty(adventure.land.map) || adventure.recall(note)) return;
+  adventure.remember(note, true);
+  adventure.give(player, Object.fromEntries(FARM_ONLY.map(crop => [CROPS[crop].seed, 1])));
 }
 
 export const cook: Feature = {
@@ -46,6 +56,7 @@ export const cook: Feature = {
     if (!hasCook(adventure.land.map)) return;
     // They could cook before there was a cook.
     if (hasBook(adventure, player) && adventure.hasLearned(player, 'cooking_fire') && cookStage(adventure, player) !== 'done') setCookStage(adventure, player, 'done');
+    if (cookStage(adventure, player) === 'done') giveSeeds(adventure, player);
     adventure.news('cook', { stage: cookStage(adventure, player) } satisfies CookNews, player);
   },
   /** { hear: true }: its riddle. { mix }: four things out of its larder, in order. */
