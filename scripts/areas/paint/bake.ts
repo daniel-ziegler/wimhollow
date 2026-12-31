@@ -2,7 +2,7 @@
 // Paints every big thing of the areas once, as the camera sees it: a sheet of pictures for each area, how near each point is, and a list of where everything lies on them. ?a=area
 import { STYLE } from '../src/client/view/forest/style';
 const q = new URLSearchParams(location.search), name = q.get('a');
-const { LOOKS } = await import('./looks'), NEW = ['mounds', 'hanging', 'spires', 'queens'].includes(name), look = LOOKS[NEW ? 'flowers' : name] ?? {};
+const { LOOKS } = await import('./looks'), NEW = ['mounds', 'hanging', 'spires', 'queens', 'queens2'].includes(name), look = LOOKS[NEW ? 'flowers' : name] ?? {};
 const deep = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) deep(to[k], from[k]); else to[k] = from[k]; };
 deep(STYLE, look.style ?? {}); globalThis.__mossy = look.mossy; globalThis.__painted = look.painted; globalThis.__foot = look.foot; globalThis.__run = look.run;
 if (name === 'giants') globalThis.__light = look.light; // the glowing one gets its dark from the game
