@@ -10,7 +10,7 @@ import stone from './set-stone'; import leaf from './set-leaf'; import spirit fr
 const RAW = { stone, leaf, spirit, mush, shore, ...plain }, TOP = { stone: 0.595, leaf: 0.62, spirit: 0.605, mush: 0.605, shore: 0.61 };
 const KEYS = ['bed', 'night', 'desk', 'light', 'table', 'seat', 'store', 'small', 'rug', 'deco', 'special'];
 /** The most triangles of one piece. */
-const MOST = { desk: 3000, small: 3500, night: 4500, light: 5000, seat: 6000, rug: 5000, stool: 1500, round: 3000, bench: 3000 }, LARGE = 8000, SIMPLE = 4000;
+const MOST = { desk: 3000, small: 3500, night: 4500, light: 5000, seat: 6000, rug: 5000, stool: 1500, round: 3000, bench: 3000, flowerbox: 3000, pot: 2200, shrub: 2600, trough: 3800, barrel: 3200 }, LARGE = 8000, SIMPLE = 4000;
 const round = n => Math.round(n * 1000) / 1000;
 const room = {}, only = process.argv[2];
 mkdirSync('src/client/view/home-furniture', { recursive: true });

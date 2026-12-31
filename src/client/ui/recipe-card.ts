@@ -25,6 +25,7 @@ export const sign = (count: number) => `<span class="sign"><svg viewBox="0 0 100
 /** Leaves for a corner, pointing up and left. */
 export const spray = (where: string) => `<svg class="spray ${where}" viewBox="0 0 100 100" aria-hidden="true">${leaf(58, 64, -92, 1.15, LEAF.lime)}${leaf(60, 58, 4, 1.15, LEAF.mint)}${leaf(58, 62, -66, 1.5, LEAF.iris)}${leaf(62, 58, -22, 1.5, LEAF.grass)}${leaf(60, 60, -44, 1.75, LEAF.lilac)}</svg>`;
 
+const STAR = `<svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>`;
 /** From 0 to 1, past it and back. */
 export const pop = (t: number) => 1 + 2.9 * (t - 1) ** 3 + 1.9 * (t - 1) ** 2;
 /** Seconds: how long it can't be closed, so that a press meant for the chest doesn't, and how long it flies. */
@@ -33,9 +34,13 @@ const WALKING = /^(Key[WASD]|Arrow\w+|Space)$/;
 
 /** Something that someone gave you, with what it is in a few words. It has a card to itself. */
 export interface Given { gift: ItemId; about: string }
+/** The whole crafting book, with a place for each recipe still to learn. It has a card to itself too. */
+export interface Whole { book: string }
 /** A recipe, a page for the recipe book, or a gift. */
-export type Unlocked = { recipe: RecipeId } | { page: DishId } | Given;
-const makesOf = (one: Unlocked): ItemId => ('page' in one ? one.page : 'gift' in one ? one.gift : RECIPES[one.recipe].makes), pictureOf = (one: Unlocked) => ('page' in one ? picture(one.page, false, true) : picture(makesOf(one)));
+export type Unlocked = { recipe: RecipeId } | { page: DishId } | Given | Whole;
+/** Whether it never shares a card. */
+export const isAlone = (one: Unlocked): boolean => 'gift' in one || 'book' in one;
+const makesOf = (one: Exclude<Unlocked, Whole>): ItemId => ('page' in one ? one.page : 'gift' in one ? one.gift : RECIPES[one.recipe].makes), pictureOf = (one: Exclude<Unlocked, Whole>) => ('page' in one ? picture(one.page, false, true) : picture(makesOf(one)));
 
 export class RecipeCard {
   private readonly all = document.createElement('div');
@@ -68,21 +73,26 @@ export class RecipeCard {
   show(recipes: readonly Unlocked[]) {
     const [recipe] = recipes;
     if (!recipe) return;
-    const many = recipes.length > 1;
+    const many = recipes.length > 1, listed = recipes.filter((one): one is Exclude<Unlocked, Whole> => !('book' in one));
     this.card.classList.toggle('many', many); this.card.classList.toggle('lots', recipes.length > 6);
     if (many) {
-      this.card.setAttribute('aria-label', `New recipes: ${recipes.map(r => ITEMS[makesOf(r)].name).join(', ')}. Put them in your bag.`);
-      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${recipes.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong></span>`).join('')}</span>`;
-    } else this.one(recipe);
+      this.card.setAttribute('aria-label', `New recipes: ${listed.map(r => ITEMS[makesOf(r)].name).join(', ')}. Put them in your bag.`);
+      this.card.innerHTML = `${SHEET('New recipes!')}<span class="in">${listed.map(r => `<span>${pictureOf(r)}<strong>${ITEMS[makesOf(r)].name}</strong></span>`).join('')}</span>`;
+    } else if ('book' in recipe) this.whole(recipe.book); else this.one(recipe);
     this.age = 0; this.bursts = 0; this.left = null;
     this.all.hidden = false;
     this.frame(0);
   }
-  private one(recipe: Unlocked) {
+  private whole(picture: string) {
+    this.card.setAttribute('aria-label', 'Your crafting book: it has a place for everything you can learn. Put it away.');
+    this.card.innerHTML = `${SHEET('Crafting book!')}
+      <span class="in"><span class="hero">${STAR}${picture}</span><strong>It’s all yours</strong><span class="needs">It has a place for everything you can learn</span></span>`;
+  }
+  private one(recipe: Exclude<Unlocked, Whole>) {
     const { name } = ITEMS[makesOf(recipe)], title = 'gift' in recipe ? 'A gift!' : 'New recipe!';
     this.card.setAttribute('aria-label', `${'gift' in recipe ? 'A gift' : 'New recipe'}: ${name}. Put it in your bag.`);
     this.card.innerHTML = `${SHEET(title)}
-      <span class="in"><span class="hero"><svg class="star" viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 74)}" fill="#ffdf86"/><polygon points="${star(14, 80, 62)}" fill="#fff8dc"/></svg>${pictureOf(recipe)}</span><strong>${name}</strong>
+      <span class="in"><span class="hero">${STAR}${pictureOf(recipe)}</span><strong>${name}</strong>
       <span class="needs">${'page' in recipe ? 'For your recipe book' : 'gift' in recipe ? recipe.about : listItems(RECIPES[recipe.recipe].needs).map(([item, count]) => `<span>${picture(item)}<b>${count}</b>${ITEMS[item].name}</span>`).join('')}</span></span>`;
   }
   close() { if (this.open && this.left === null && this.age > STAYS) this.left = this.age; }
