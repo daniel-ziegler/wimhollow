@@ -94,7 +94,7 @@ export const larder: Camp = {
     const hollows: readonly { look: HoardLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
       { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['bellstilt', 'veteran', -4, -27.4], ['whirl', 'veteran', 3.4, -31]], more: [[4, ['whirl', 'veteran', 1, -25.4]]] },
       { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['bellstilt', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
-      { look: 'hoardred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
+      { look: 'hoardred', at: [23, 5], who: [['huffball', 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
     ];
     const squads = hollows.map(({ look, at, who, more }) => {
       const heap = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });

@@ -281,9 +281,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** Whether her scissors will cut it where it is now. Not while she still turns, because then they may land somewhere else. */
   const caught = (a: Spot, b: Spot) => [...marks.all.values()].some(m => m.look === 'shears' && m.off < 0 && m.age > MANTIS.snip.aims + SETTLES && m.mark.shape === 'lane' && cross(a, b, at, ahead(at, at.facing + m.mark.way, m.mark.long)));
 
-  /** How much of the Pandragon stays while you are behind it. It is so tall that you would lose sight of yourself. */
-  const FAINT = 0.45, OF_YOU = [0.2, 0.6, 1].flatMap(y => [-0.2, 0.2].map(side => [side, y] as const));
-  let fade: ((much: number) => void) | null = null, behind = new Opening();
+  /** The Pandragon is so tall that you would lose sight of yourself behind it, so it opens around you. These points of you count. */
+  const OF_YOU = [0.2, 0.6, 1].flatMap(y => [-0.2, 0.2].map(side => [side, y] as const));
+  let fade: ReturnType<typeof fading> | null = null, behind = new Opening(); const here = new THREE.Vector3();
   const clear = () => {
     if (figure) group.remove(figure.group);
     if (silk) group.remove(silk.group);
@@ -634,7 +634,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
         if (fade && figure instanceof PandragonFigure) {
           figure.group.updateMatrixWorld(true);
           const low = me ? heightAt(me.x, me.z) : 0, hid = me && act !== 'rise' && act !== 'beaten' ? figure.hides(OF_YOU.map(([side, y]) => new THREE.Vector3(me.x + side * TO_CAMERA.z, low + y, me.z - side * TO_CAMERA.x)), TO_CAMERA) : 0;
-          fade(1 - (1 - FAINT) * behind.frame(openAt(-hid, 0, -4), elapsed));
+          fade(behind.frame(openAt(-hid, 0, -4), elapsed), here.set(me?.x ?? here.x, low + 0.6, me?.z ?? here.z), TO_CAMERA);
         }
         if (silk && !open) {
           // It shakes while she wakes up in it, and then she cuts her way out.
