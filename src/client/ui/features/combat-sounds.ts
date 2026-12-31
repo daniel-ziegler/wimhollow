@@ -147,7 +147,7 @@ export class FightSounds {
   private weaveAs(key: string, parts: readonly Sounding[], at: number, near: number, pace: number) {
     if (!parts.length) return;
     this.heard?.(key, parts.map(p => p.source));
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const tune = this.tunes(key), take = tune.take ? takesOf(key).find(one => one.id === tune.take)?.parts : undefined;
     this.woven!.play(tuned(take ? take(parts) : parts, tune), at + tune.late / 1000 / pace, near, pace, { out: this.through(tune), pitch: tune.pitch, long: tune.long, vary: tune.vary });
   }
@@ -222,7 +222,7 @@ export class FightSounds {
     const more = Math.max(0, tune.vary - 1), other = (1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more)) * (tired < 1 || (newSounds.on && !alone && h.t === 'thud' && h.by !== game.you) ? 0.92 + Math.random() * 0.16 : 1), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
     if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
-    if (this.only && !this.only.has(key)) return;
+    if (this.only ? !this.only.has(key) : newSounds.only && !newSounds.only.test(key)) return;
     const loud = close * tired * tune.loud * louder * (h.t === 'thud' && !alone ? this.amid(h, game, t) : newSounds.on && !alone && WARNS.test(key) && !ANSWERS.has(key) ? ROOM.warns * (SOFT[key] ?? 1) : 1), out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
     /** Everything about a sound's times goes by this: `when` counts from t. */
     const then = (when: number) => Math.max(a.currentTime, t + (when - t) * tune.long + tune.late / 1000), high = (hertz: number) => Math.min(a.sampleRate * 0.49, Math.max(10, hertz * tune.pitch * other));
@@ -253,8 +253,8 @@ export class FightSounds {
       s.buffer = sound; s.playbackRate.value = pitch * tune.pitch; g.gain.setValueAtTime(volume, when); g.gain.setValueAtTime(volume, when + length * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, when + length);
       s.connect(g).connect(out); s.start(when); s.stop(when + length + 0.02);
     };
-    /** The cracks in the shield go up a scale, whatever they are made of. */
-    const climbs = h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    /** Each crack in the shield is a little higher than the last, but far too little for a tune. */
+    const climbs = h.t === 'cracks' ? 1 + 0.02 * Math.min(4, h.n - 1) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
     const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';
