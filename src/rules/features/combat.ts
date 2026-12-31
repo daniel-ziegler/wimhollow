@@ -405,6 +405,8 @@ class Fight {
     hero.armor = -1; hero.alone = false; hero.dashes = player.dashes; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player); tellCombat(this.adventure, player);
+    const lie = [...this.adventure.players.values()].filter(p => p !== player && this.hero(p).downUntil).map(p => p.id);
+    if (lie.length) this.adventure.news('combat', { lie }, player);
   }
 
   /** Tells what someone fights with, and what their board makes of it. */

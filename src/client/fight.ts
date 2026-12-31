@@ -426,6 +426,9 @@ export class Fight {
       const who = num(m.drained), health = num(m.health);
       if (who === you) this.health = health;
       if (!health) { this.down.add(who); this.fell.set(who, now); this.news_.push({ t: 'fell', who, dir: 0 }); }
+    } else if ('lie' in m) {
+      // Who was down already when you came.
+      if (Array.isArray(m.lie)) for (const who of m.lie) this.down.add(num(who));
     } else if ('woke' in m) {
       const who = num(m.woke);
       this.down.delete(who); this.walked.delete(who); this.woke.set(who, now);
