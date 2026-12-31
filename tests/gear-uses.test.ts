@@ -4,7 +4,7 @@ import { cellsOf, inField, wornIn, work, type Board, type Placed } from '../src/
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { CLICKS } from '../src/rules/clicks';
 import { STEP_MS } from '../src/rules/config';
-import { spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/combat';
+import { hurtPlayer, spawnFoe, SWUNG, WEAPONS } from '../src/rules/features/combat';
 import { giveGlow, GLOW } from '../src/rules/features/glow';
 import { REMADE } from '../src/rules/features/kinds/remade';
 import { lay, liftPockets } from '../src/rules/features/patchwork';
@@ -53,7 +53,15 @@ function meadow(sews: Board, foes = 1) {
   run(10_000);
   return { adventure, ada, run, press, punch, heard, /** What this costs the enemy. */ harm(act: () => void) { lost = 0; act(); return lost; } };
 }
-const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => { const m = meadow(sews); before(m); return m.harm(() => { m.press('offhand'); m.run(4000); }); };
+const right = (sews: Board, before: (m: ReturnType<typeof meadow>) => void = () => {}) => {
+  const m = meadow(sews); before(m);
+  return m.harm(() => {
+    m.press('offhand'); m.run(1000);
+    // The light of the Moonwood Lantern only bursts when it saves somebody.
+    if (sews.pieces[0]!.item === 'moonwood_lantern') m.run(STEP_MS, () => { hurtPlayer(m.adventure, m.ada, 1e4, 0); });
+    m.run(3000);
+  });
+};
 
 it.each(RIGHT)('a Surge makes the right click of %s as much stronger as it says, once', weapon => {
   const plain = right(sewn(weapon, 'blue_pendant')!), surge = right(sewn(weapon, 'blue_pendant')!, m => { m.press('pendant'); m.run(200); });

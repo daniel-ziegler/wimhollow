@@ -2,6 +2,7 @@
 // call to the graphics chip of its own: about 50 for one Totterstack. Fused, there is one call for all colors, one for all lines and one for all shadows.
 // The figure still moves and hides its own parts as before. They stay in the scene, and only say where they are. Those that never move by themselves leave it.
 import * as THREE from 'three';
+import { finished } from './ahead';
 import { fill, MOST_PARTS, paintForParts, shadow } from './ink';
 import { simpler } from './simpler';
 
@@ -216,7 +217,9 @@ export function cover(figure: THREE.Object3D, paint: THREE.ShaderMaterial, which
 }
 
 /** Fuses all parts of a finished figure that share a paint. Call it once, after everything is added. Parts whose shape changes while people play have to be in `except`. */
-export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []) {
+export const fuse = (figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []) => finished(fuseSlowly(figure, except));
+/** The same in small parts: it goes on after each shape that it had to make coarser. */
+export function* fuseSlowly(figure: THREE.Object3D, except: readonly THREE.BufferGeometry[] = []): Generator<void> {
   figure.updateMatrixWorld(true);
   const kinds = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>(), toFigure = figure.matrixWorld.clone().invert(), known = new Map<string, Places>();
   figure.traverse(o => { if (!canFuse(o) || except.includes(o.geometry)) return; const key = `${o.material.id} ${o.renderOrder} ${o.frustumCulled}`; const list = kinds.get(key); if (list) list.push(o); else kinds.set(key, [o]); });
@@ -228,7 +231,11 @@ export function fuse(figure: THREE.Object3D, except: readonly THREE.BufferGeomet
     // Parts reach further while the figure moves, jumps or swings.
     around.radius *= 1.8;
     around.applyMatrix4(toFigure);
-    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes = parts.map(p => (steps ? recolored.get(p.geometry)?.from ?? p.geometry : simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis())));
+    const steps = first.material === shadow ? parts.map(p => SHADOW_STEP / Math.max(1e-4, p.matrixWorld.getMaxScaleOnAxis())) : null, shapes: THREE.BufferGeometry[] = [];
+    for (const [k, p] of parts.entries()) {
+      if (steps) { const from = recolored.get(p.geometry)?.from ?? p.geometry; coarse(from, steps[k]!); shapes.push(from); } else shapes.push(simply(p.geometry, p.matrixWorld.getMaxScaleOnAxis()));
+      yield;
+    }
     const nodes = parts.map(p => (resting.has(p) ? p.parent! : p)), key = nodes.map(n => n.id).join(' '), had = known.get(key), places = had ?? new Places(figure, nodes);
     known.set(key, places);
     const whole = wholeOf(shapes, steps), fused = new Fused(places, !had, whole, paintForParts(first.material)!, around);

@@ -12,6 +12,7 @@ import { wimText } from '../../wim-lines';
 import { moments } from '../moments';
 import { picture } from '../pictures';
 import { isCovered } from './companion';
+import { showing } from '../showing';
 import type { StartScreen } from './screen';
 import { overWim } from './wim-bubble';
 import './wim.css';
@@ -39,7 +40,7 @@ const CROSS = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke
 export const cook: StartScreen = app => {
   const { game } = app, fight = fightOf(game), wim = companionOf(game), hud = document.getElementById('hud')!, bubble = document.createElement('div'), panel = document.createElement('section');
   /** What it still has to say, and since when it says the first of that. */
-  let lines: string[] = [], favors = false, since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false;
+  let lines: string[] = [], favors = false, since = 0, open = false, mix: (FromLarder | null)[] = Array(PLACES).fill(null), broken = -1, wrongs = 0, calm = 0, sent = false, says = '', chats = 0, gift = Infinity, seen = false, last = 0;
   bubble.id = 'cook-says'; bubble.className = 'wim-says'; bubble.hidden = true; bubble.setAttribute('role', 'status');
   panel.id = 'riddle'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'The cook’s riddle');
   hud.append(bubble, panel);
@@ -104,7 +105,9 @@ export const cook: StartScreen = app => {
     },
     key(code) { if (!open || code !== 'Escape') return false; close(); return true; },
     frame(now) {
-      const at = cookIn(game);
+      const at = cookIn(game), passed = Math.min(100, now - last); last = now;
+      // The card of its new recipes lay over its thanks, which were gone by the time that people had read it.
+      if (lines.length && showing.big) { since += passed; gift += passed; }
       if (now > gift) { gift = Infinity; moments.tell({ title: 'A gift from the cook', rows: [{ picture: picture('recipe_book'), name: itemInfo('recipe_book').name, text: 'It is in your bag, under Cooking' }, { picture: picture('cooking_fire'), name: itemInfo('cooking_fire').name, text: 'Place it on the ground' }] }); }
       if (!at) return;
       // It says so first, and only then the smell shows. Once Wim has said it, `leadsIn` does nothing more.

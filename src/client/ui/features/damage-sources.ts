@@ -2,6 +2,7 @@
 // Every tick has a number of its own, whole and rounded up. Nothing is added up, because that hides the source.
 // The game uses `joined`: a number is born white where the blow lands, in the same picture as the flash and the sound, and jumps to the place of its source on a way of its own. Its letters say what it is (damage-letters.ts), without a sign.
 // The others are there to compare in /?test=damage-sources: a small sign beside the number, only the way it moves, and only a fixed place.
+import { overHeads } from '../over-heads';
 import { whole } from '../../../rules/numbers';
 import type { Source } from '../../../rules/features/sources';
 import { elementsOf } from '../../elements';
@@ -112,7 +113,7 @@ export class SourceNumbers {
   private all: Live[] = [];
   /** From 0, a few enemies, to 1, a crowd. Only where numbers are quieter then. */
   private crowd = 0; private lead: Harm | null = null; private led = { at: -1e9, much: 0 }; private readonly recent = new Map<Harm['who'], number>();
-  private readonly fight; private readonly elements; private readonly hud = document.getElementById('hud')!;
+  private readonly fight; private readonly elements;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
   constructor(private readonly app: App) { this.fight = fightOf(app.game); this.elements = elementsOf(app.game); }
 
@@ -181,7 +182,7 @@ export class SourceNumbers {
     n.path.rises *= k;
     n.at.y = this.height(h.who) * n.part + n.over;
     this.follow(n); this.settle(n, now); if (this.rising(n)) this.push(n, now); this.move(n, now);
-    this.hud.prepend(pin); app.pin(pin, n.at); this.all.push(n);
+    overHeads().prepend(pin); app.pin(pin, n.at); this.all.push(n);
     const others = mine ? [] : this.all.filter(o => o.from === 'ally' && o.who === h.who);
     if (others.length > QUIET.most) this.away(others[0]!);
     if (this.all.length > MOST) {

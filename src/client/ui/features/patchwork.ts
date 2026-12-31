@@ -2,9 +2,9 @@
 // Drag a piece with the mouse or a finger, or tap it and then a spot. It shows what would change before you let go. bag.ts gives the page its place.
 import { hands } from '../../hands';
 import { newItems } from '../new-items';
+import { NOT_NOW } from '../../../rules/features/in-combat';
 import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
-import { COMBAT } from '../../../rules/features/in-combat';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
 import { cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
@@ -778,7 +778,7 @@ export const patchwork: StartScreen = app => {
     const comes = () => { const mine = all.filter(a => a.from === inHand), shines = inHand < 0 ? [] : shinesOn(shown, inHand, does_); const others = changes(before, after), more = touch ? others : []; if (shines.length) return [...shines, ...more].join('<br>'); if (mine.length && !wornIn(mine[0]!.patch) && !does_.off.size) return `${doesHere(mine).join('')}${triggers(mine, inHand, o => ITEMS[shown.pieces[o]!.item].name).join('')}${[drawsOn(shown, inHand, does_)].flatMap(t => (t ? [aside(t)] : [])).join('')}`; const why = inHand < 0 ? null : whyNot(shown, inHand, does_), lines = [...all.filter(a => a.from === inHand).map(a => `<b>${a.text}.</b>`), ...more]; const drawn = why || inHand < 0 ? null : drawsOn(shown, inHand, does_); if (drawn) lines.unshift(drawn); return why ? [why, ...lines].join('<br>') : lines.join('<br>') || (others.length ? '' : 'Nothing changes.'); };
     // The one that was just put on comes first.
     const isNew = (p: Placed) => p.item === newest?.item && p.x === newest.x && p.y === newest.y, loose = shown.pieces.flatMap((p, id) => { const why = whyNot(shown, id, does_); return why ? [{ text: `<b>${ITEMS[p.item].name}</b><br>${why}`, is: isNew(p) }] : []; }).sort((a, b) => +b.is - +a.is).map(l => l.text);
-    const line = fights ? `You can change your patchwork ${COMBAT.lasts / 1000} seconds after a fight.` : sorry ? sorry
+    const line = fights ? NOT_NOW : sorry ? sorry
       : preview && h!.what === 'group' ? preview.ok ? changes(before, after).join('<br>') || 'Everything keeps working as it did.' : 'There is no room for all of it here.'
       : preview ? preview.ok ? `${preview.swap ? `<b>${swapText(preview.swap, h!)}.</b><br>` : preview.pushes?.bags.length ? `<b>No room with it: ${preview.pushes.bags.map(p => ITEMS[p.item].name).join(' and ')}.</b><br>` : preview.carries ? `<b>Its ${preview.cells.length > 1 ? 'pockets come' : 'pocket comes'} along.</b><br>` : ''}${comes()}` : `${reasonOf(h!, preview.cells)}.`
       : praise ? praise

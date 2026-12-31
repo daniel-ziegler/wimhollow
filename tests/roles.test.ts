@@ -848,6 +848,17 @@ describe('changing gear in a fight', () => {
     run(12_000); press('pendant'); expect(uses()).toBe(1);
     run(9000); press('pendant'); expect(uses()).toBe(2);
   });
+  it('keeps the patchwork as it is until half a second after the fight', () => {
+    const m = meadow(); m.adventure.remember('levels:xp:ada', xpUpTo(5));
+    const ada = m.join('Ada', X, Z, 'needle', 'thorn_sword', 'cloth_heart'), foe = m.imp(X, Z + 3), hold = (target: number | null) => () => { Object.assign(foe, { target, state: 'hurt', x: X, z: Z + 3 }); };
+    const hearts = () => boardOf(m.adventure, ada).pieces.filter(p => p.item === 'cloth_heart').length, asks = (pieces: unknown[]) => m.ask(ada, 'patchwork', { board: { spaces: [[3, 2], [4, 2]], pieces } }), sword = ['thorn_sword', 2, 1, 0], heart = ['cloth_heart', 3, 2, 0];
+    m.ask(ada, 'gear', { wear: 'thorn_sword' });
+    asks([sword, heart]); expect(hearts()).toBe(1); asks([sword]); expect(hearts()).toBe(0);
+    m.run(500, hold(ada.id)); asks([sword, heart]); expect(hearts()).toBe(0);
+    m.run(300, hold(null)); asks([sword, heart]); expect(hearts()).toBe(0);
+    m.run(400, hold(null)); asks([sword, heart]); expect(hearts()).toBe(1);
+    expect(inCombat(m.adventure, ada)).toBe(true);
+  });
   it('heals nobody who takes a shield off and puts it on again', () => {
     const { m, ada, wear } = fighting('thorn_sword', 'silver_shield'), hero = () => healthOf(m.adventure, ada) as { health: number; most: number };
     hero().health = 40; const { most } = hero();

@@ -30,8 +30,8 @@ export const TOAD = {
   /** For someone alone. */
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
-  /** solo: its health in a world of one's own. With 850, someone alone with what they have at first lost nearly every simulated fight (`npm run balance:solo`). */
-  gear: { health: 850, solo: 650, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
+  /** solo: its health in a world of one's own. With 650 and full harm, someone alone lost 13 to 14 of 16 simulated fights with what they have at first, and 8 to 12 with the gear of level 4. Now it is 9 and 2 to 4 (`npm run balance:solo`). */
+  gear: { health: 850, solo: 500, /** Its harm there. */ soloHarm: 0.7, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
   /** Each further person near adds `more` of that, 0.8 for 80%. That is less than one more person does, so friends always make it faster, as Tobias wants. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
@@ -269,6 +269,7 @@ const hurtAt = new WeakMap<Player, number>();
 const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: number; z: number }, push: number, shielded = true) => {
   const { boss } = fightOf(adventure);
   if (boss && isGroup(boss)) damage *= CROWD.harm;
+  if (boss?.gear && !CROWD.on) damage *= TOAD.gear.soloHarm;
   if (hurtPlayer(adventure, player, damage, wayTo(from, player), push, shielded ? TOAD_ID : undefined)) hurtAt.set(player, adventure.now);
 };
 

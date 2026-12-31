@@ -212,9 +212,25 @@ const evenly = (line: readonly Point[], each: number): [x: number, z: number, dx
 /** Its rim is as rough as everything else here. */
 const roughly = (line: readonly Point[], salt: number) => along(line, 6).map(([x, z]): Point => [x + 24 * (noise(x / 17 + 60, z / 17 + 60, salt) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 1) - 0.5), z + 24 * (noise(x / 17 + 60, z / 17 + 60, salt + 2) - 0.5) + 2.6 * (noise(x / 5 + 60, z / 5 + 60, salt + 3) - 0.5)]);
 
+interface Near { readonly high: number; readonly s: Stairs }
+const NO_STAIRS: readonly Near[] = [], BLOCK = 16, stairsIn = new WeakMap<readonly Drop[], Map<number, readonly Near[]>>();
+/** Those that may be within 8 tiles of a spot, known for each square of the land, because every blade of grass asks. */
+function stairsAt(drops: readonly Drop[], x: number, z: number): readonly Near[] {
+  let known = stairsIn.get(drops);
+  if (!known) stairsIn.set(drops, known = new Map());
+  const a = Math.floor(x / BLOCK), b = Math.floor(z / BLOCK), key = (b + 500) * 10_000 + a + 500;
+  let found = known.get(key);
+  if (!found) {
+    const reach = BLOCK / 2 + 8.1, near = drops.flatMap(({ high, stairs }) => stairs.filter(s => Math.abs(s.x - (a + 0.5) * BLOCK) < reach && Math.abs(s.z - (b + 0.5) * BLOCK) < reach).map(s => ({ high, s })));
+    known.set(key, found = near.length ? near : NO_STAIRS);
+  }
+  return found;
+}
 /** Whether something is on the stairs of a step or right at their foot, as they are drawn, so that no grass covers them. */
 export function onStairs(drops: readonly Drop[] | undefined, x: number, z: number): boolean {
-  return drops?.some(({ high, stairs }) => stairs.some(s => {
+  if (!drops) return false;
+  const near = stairsAt(drops, x, z);
+  return near !== NO_STAIRS && near.some(({ high, s }) => {
     const a = x - s.x, b = z - s.z;
     if (Math.abs(a) > 8 || Math.abs(b) > 8) return false;
     // Down the stairs, which lead away from the rim and toward the camera, and across them.
@@ -222,7 +238,7 @@ export function onStairs(drops: readonly Drop[] | undefined, x: number, z: numbe
     if (whole < 0.3) return false;
     const down = (a * s.dx + b * s.dz) / whole, across = (b - dz * down) * s.dx - (a - dx * down) * s.dz;
     return down > -0.1 && down < 1.2 && Math.abs(across) < STAIRS_WIDE + 0.4;
-  })) ?? false;
+  });
 }
 /** Whether something is in the strip in front of a rim where its rock face is drawn, or right beside it. */
 export const atRockFace = (drops: readonly Drop[] | undefined, x: number, z: number) => drops?.some(({ rim, high }) => {

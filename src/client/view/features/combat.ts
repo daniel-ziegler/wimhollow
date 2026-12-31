@@ -43,7 +43,7 @@ import { footingAt } from '../forest/soil';
 import { CARRY, DEEP, onBlade, tipOf } from '../people';
 import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { DAGGERS_READY, daggerMoves, danceNow } from '../moves/dagger-dance';
-import { fuse } from '../fused';
+import { fuseSlowly } from '../fused';
 import { calmer, heldOf, PARTS, type Body, type PartOf } from '../moves/body';
 import { springAt } from '../moves/springs';
 import { charging, settled, shooting } from '../moves/storm-charge';
@@ -66,7 +66,8 @@ import { frameOver, HealthBar, wideFor } from './health-bar';
 import { barHeight } from './bar-height';
 import { orderOf } from './bar-room';
 import { badgeOf, besideBar } from './rank-badges';
-import { coatFor } from './coats';
+import { finished } from '../ahead';
+import { coatSlowly } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
 import { rankWays, waysText } from './rank-ways';
 import { HIT_LOOKS, hitLook, hitsOf } from './hit-looks';
@@ -185,6 +186,14 @@ const UPRIGHT = { wide: 1, tall: 1, hop: 0 };
 const softOf = (imp: SeenImp) => softFor(imp.kind, (FIGURES[imp.kind].tallNow?.(imp) ?? FIGURES[imp.kind].tall) * (kindOf(imp).power?.size ?? 1));
 /** When several enemies come at once, those further away than this many tiles wait for the next picture once so many milliseconds are spent. */
 const CLOSE = 6, NEW_MS = 4;
+/** An enemy's figure in the looks of its rank, made in small parts: all at once held the picture up for 100 ms on a slow computer when the first of its rank came. */
+function* figureFor({ kind, rank }: SeenImp): Generator<void, Figure> {
+  const figure = FIGURES[kind].make(); yield;
+  if (rankWays.trait !== 'details') yield* coatSlowly(kind, rank, figure);
+  dressFor(kind, rank, figure.spots); yield;
+  yield* fuseSlowly(figure.group);
+  return figure;
+}
 class Foe {
   readonly group = new THREE.Group();
   private readonly sting: Sting | null; private readonly worn: Worn | null;
@@ -203,8 +212,9 @@ class Foe {
   /** How high it flies just now. */
   private aloft = 0;
   private readonly figure: Figure; private readonly lane; private readonly marks;
-  constructor({ kind, rank }: SeenImp, private readonly game: Game) {
-    this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
+  constructor(imp: SeenImp, private readonly game: Game, figure = finished(figureFor(imp))) {
+    const { kind, rank } = imp;
+    this.figure = figure; this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
     this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
@@ -615,6 +625,14 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     // The right click: they fold together over the light, and thrust it up over their head with the whole body.
     { thrust: true, glows: true, body: [[-0.5, 0.32, 6, 0.5, 0, 0, 0.6, 0.3, 0.6], [0.15, -0.16, -1.6, 0.9, 0, 0, 1.6, 0.9, -0.3], [0.1, -0.08, 0, 0.8, 0, 0, 1.1, 0.8, -0.15]], blade: [{ ...flat(-0.2, 0.9, 0.85), hands: { yaw: -0.2, elev: -0.5 } }, { ...flat(0, 1.45, 1.35), hands: { yaw: 0.1, elev: 0.95 } }, { ...flat(0, 1.4, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], leaps: { high: 4, from: 185, to: 400 }, from: 175, for: 75, stays: 90, rest: 620, holds: 110, oomph: 1.8 },
   ],
+  // They lob the light out of the lantern: from low at one side up and across, then back the other way, and for the last one they take it far over the shoulder and bring it down in front with the whole body.
+  moonwood_lantern: [
+    { flows: true, body: [[-0.85, -0.02, 2, -0.7, 0, 0, 0.6, 0.3], [0.7, 0.18, 2.8, 1, 0, 0, 0.3, -0.45], [0.8, 0.1, 2.2, 0.8, 0, 0, 0.4, -0.2]], blade: [flat(-1.9, -0.1, 1.2), flat(1, 0.45, 1.45), beside(flat(1.5, 0.35, 1.3))], from: 140, for: 120, rest: 500, holds: 110, oomph: 1.1 },
+    { flows: true, body: [[0.85, -0.02, 2, 0.7, 0, 0, 0.6, -0.3], [-0.7, 0.18, 2.8, -0.9, 0, 0, 0.3, 0.45], [-0.8, 0.1, 2.2, -0.7, 0, 0, 0.4, 0.2]], blade: [flat(1.9, -0.1, 1.2), flat(-1, 0.45, 1.45), flat(-1.5, 0.35, 1.3)], from: 140, for: 120, rest: 500, holds: 110, oomph: 1.1 },
+    { glows: true, lofts: true, strains: [180, 345], body: [[1.4, -0.14, 3.6, 1, 0, 0, 0.5, -0.5, -0.25], [-0.6, 0.34, 3.4, -1, 0, 0, 0.8, 0.4, 0.25], READY], blade: [{ ...flat(2.2, 0.95, 1.15), hands: { yaw: 1.3, elev: 0.5 } }, flat(-0.6, 0.05, 1.65), READY_BLADE], pace: [0.25, 0.5], from: 340, for: 120, stays: 150, rest: 850, holds: 140, oomph: 1.9 },
+    // The right click: they lift it high in front of them, for the friend to see.
+    { thrust: true, glows: true, body: [[-0.3, 0.2, 4, 0.4, 0, 0, 0.6, 0.2, 0.35], [0.15, -0.12, -1.2, 0.9, 0, 0, 1.4, 0.7, -0.22], [0.1, -0.06, 0, 0.8, 0, 0, 1, 0.6, -0.12]], blade: [{ ...flat(-0.2, 0.5, 0.95), hands: { yaw: -0.2, elev: -0.3 } }, { ...flat(0, 1.35, 1.35), hands: { yaw: 0.1, elev: 0.9 } }, { ...flat(0, 1.3, 1.2), hands: { yaw: 0.1, elev: 0.7 } }], from: 95, for: 75, stays: 130, rest: 540, holds: 110, oomph: 1.4 },
+  ],
   // The head lies on the ground far behind. They fold down over it, brace, and throw themselves the other way, but it only moves once the whole body pulls. Then it flies, and pulls them along until they catch it on the other side.
   // For the blow from above it rests behind them, upside down. They crouch, heave it up with an arched back, jump, and fold together over it as it comes down.
   bellringer: [
@@ -896,7 +914,7 @@ function twirling(turns: number, from: Stance, fromBlade: Blade, came: Going): (
   };
 }
 function swung(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, came: Going): { stance: Stance; blade: Blade; spin?: number } {
-  const cut = waysOf(weapon)![move]!, end = cut.from + cut.for, shines = kinOf(weapon) === 'thorn_sword' || kinOf(weapon) === 'greatsword' || weapon === 'bellringer' || weapon === 'edelweiss_spear' || weapon === 'cloud_staff' ? 1 : 0;
+  const cut = waysOf(weapon)![move]!, end = cut.from + cut.for, shines = kinOf(weapon) === 'thorn_sword' || kinOf(weapon) === 'greatsword' || weapon === 'bellringer' || weapon === 'edelweiss_spear' || weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : 0;
   if (cut.arc && ms < cut.from) {
     // Most of the way back in 260 ms, and then it strains a little further and trembles until it falls.
     const more = clamp((ms - 180) / (cut.from - 180)), t = (cut.lifts ? smooth(clamp(ms / cut.lifts)) : out3(clamp(ms / 260))) * 0.88 + smooth(more) * 0.12, shake = Math.sin(ms / 9) * 0.03 * Math.sin(Math.PI * more);
@@ -945,7 +963,7 @@ function grounded(stance: Stance, blade: Blade, high: number, hop: number): Blad
 }
 
 /** How much further a weapon reaches than its blade and an arm. What the Silver Wand sends out goes on by itself. Its marks grow with that, so that they show what it hits. */
-export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' ? 1 : kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
+export const grownOf = (weapon: WeaponName) => (weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : kinOf(weapon) === 'acorn_shield' ? 1.25 : WEAPONS[weapon].reach / (tipOf(weapon) + 0.3));
 /** How long the end of a swing is held once it is over, in milliseconds. */
 const lingers = (weapon: WeaponName, move: number) => { const cut = waysOf(weapon)?.[move]; return cut ? cut.holds * 1.5 + 80 : 0; };
 /** How much of a turn the trail of the spin is long. */
@@ -1012,7 +1030,7 @@ class Slash {
     const trail = turns ? { from: spinning().from, for: spinning().for + SPIN.ends * 0.45 } : weapon === 'storm_staff' && moves ? trailOf(move, moves) : null, grown = grownOf(weapon) * big, long = tipOf(weapon), cut = waysOf(weapon)![move]!, { from: begins, for: goes } = trail ?? seen(cut), end = begins + goes, { wide: widens, tail: TAIL, fade: FADE, strong } = trails.get(weapon) ?? TRAIL;
     this.mesh.visible = !cut.thrust && ms > begins + 8 && ms < end + FADE;
     if (!this.mesh.visible) return;
-    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : OWN[weapon] || weapon === 'cloud_staff' ? 1 : 0]!);
+    this.mesh.geometry.setAttribute('color', this.colors[lent === 'stronger' ? 4 : lent === 'mends' ? 3 : OWN[weapon] || weapon === 'cloud_staff' || weapon === 'moonwood_lantern' ? 1 : 0]!);
     const over = clamp((ms - end) / FADE), last = Math.min(ms, end), tail = turns ? TAIL / TRAIL.tail * TWIRLS * spinning().for / turns : trail && move || cut.spin || cut.path || Math.abs(cut.blade[1].yaw - cut.blade[0].yaw) > 4.5 ? TAIL * 1.5 : TAIL, first = mix(Math.max(begins, last - tail), end - 1, 1 - (1 - over) ** 2), wide = Math.min(long * 0.92, (cut.arc ? 1 : 0.8) * Math.min(1.4, cut.oomph ?? 1) * widens) * (1 - 0.7 * over);
     this.mesh.material.opacity = (1 - over ** 3) * strong;
     for (let i = 0; i <= STEPS; i++) {
@@ -1116,6 +1134,8 @@ class CombatScene implements Scene {
   readonly group = new THREE.Group();
   private readonly fight;
   private readonly foes = new Map<number, Foe>();
+  /** Those that aren't finished yet. */
+  private readonly making = new Map<number, Generator<void, Figure>>();
   figureOf(id: number): THREE.Object3D | null { return this.foes.get(id)?.body ?? null; }
   private readonly bits = new Bits();
   private readonly sparks = new BlowSparks();
@@ -1159,11 +1179,21 @@ class CombatScene implements Scene {
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
     for (const h of fight.happened) if (h.t === 'hit' && moves(h.by)) { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
-    const until = performance.now() + NEW_MS, { you } = game, at = game.people.get(you)?.shown;
-    let made = 0;
+    // A slow computer has few pictures, so it does more in each.
+    const until = performance.now() + (document.getElementById('loading') ? 100 : Math.max(NEW_MS, Math.min(12, elapsedMs / 5))), { you } = game, at = game.people.get(you)?.shown;
     // The nearest first, and the others in the next pictures. They come into sight a little later at most.
     const far = (imp: SeenImp) => (at ? Math.hypot(imp.x - at.x, imp.z - at.z) : 0), waits = [...fight.imps.values()].filter(imp => !this.foes.has(imp.id)).sort((a, b) => far(a) - far(b));
-    for (const imp of waits) { if (made++ && far(imp) > CLOSE && performance.now() > until) break; const foe = new Foe(imp, game); this.foes.set(imp.id, foe); this.group.add(foe.group); }
+    if (!waits.length) this.making.clear(); else for (const id of this.making.keys()) if (!fight.imps.has(id)) this.making.delete(id);
+    for (const imp of waits) {
+      let work = this.making.get(imp.id);
+      if (!work) this.making.set(imp.id, work = figureFor(imp));
+      let part = work.next();
+      while (!part.done && (far(imp) <= CLOSE || performance.now() < until)) part = work.next();
+      if (!part.done) break;
+      this.making.delete(imp.id);
+      const foe = new Foe(imp, game, part.value); this.foes.set(imp.id, foe); this.group.add(foe.group);
+      if (performance.now() > until && far(imp) > CLOSE) break;
+    }
     for (const imp of fight.imps.values()) {
       let foe = this.foes.get(imp.id);
       // The combat page changes how the steps show while they stand there.

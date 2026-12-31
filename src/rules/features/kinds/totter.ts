@@ -59,7 +59,7 @@ export function slamOf(form: number, gear = false, size = 1, after?: { slams: nu
   // The third one of an Elite goes all around it (dread.ts).
   const sweeps = REMADE.on && after !== undefined && after.slams === 2 && n > 1 && isScary({ kind: 'totter', rank: after.rank, mild: after.mild });
   if (REMADE.on) size *= STACK.size * STACK.second.larger[tier];
-  return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? (SIGNS.totter.wind + longer(LONGER.totter.sweep)) * pace : Math.max(longer(LONGER.totter.least), (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker), fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
+  return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? (SIGNS.totter.wind + longer('totter', LONGER.totter.sweep)) * pace : Math.max(longer('totter', LONGER.totter.least), (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker), fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
@@ -151,7 +151,7 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     case 'tired':
       step.slow(9);
-      if (t >= slam.tired - (most > 2 ? longer(LONGER.totter.rests) : 0)) step.set('chase');
+      if (t >= slam.tired - (most > 2 ? longer('totter', LONGER.totter.rests) : 0)) step.set('chase');
       return true;
     // Thrown out, and by now the others are gone.
     case 'tumble': return dizzy(imp, step);

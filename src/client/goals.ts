@@ -154,8 +154,8 @@ function onward(game: Game, told: GoalsNews): Goal[] {
   if (level === 1 && !told.won) return [...shrineGoal(game), ...farm];
   const roles = rolesGoal(game), open = roles.every(goal => goal.done) || isBeyond(game, told);
   const soup = soupGoal(game, told);
-  // With the coal in their bag, people meet the cook first and then wake the Wartlock.
-  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
+  // With the coal in their bag, people meet the cook first and then wake the Wartlock. The way to the cook's friend is long, so the Wartlock shows beside it.
+  return [...shrineGoal(game), ...roles, ...(soup.length && !told.won && game.bag.waking_coal && cookStageOf(game) !== 'done' ? soup : [...(open ? nextLight(game, told) : []), ...soup]), ...farm];
 }
 /** Farther from the old spirit than this, only the yellow leaves lead there, because Becca wants people to look for them. In tiles. */
 const LEAVES_LEAD = 24;
@@ -339,7 +339,7 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
   const { bag, position } = game, things = [...game.land.things.values()], far = (t: { x: number; z: number }) => Math.hypot(t.x - position.x, t.z - position.z);
   const near = (is: (thing: Thing) => boolean, wide = 1.6) => (): Place[] => { const t = things.filter(is).sort((a, b) => far(a) - far(b))[0]; return t ? [{ x: t.x, z: t.z, wide, ...STARS }] : []; };
   const bench = near(t => t.kind === 'workbench', 1.8), fire = near(t => t.kind === 'cooking_fire', 2), nowhere = () => [];
-  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} ${then}`, crafts: [item], places: bench });
+  const make = (item: 'planter' | 'pail' | 'cooking_fire', what: string, then: string) => (bag[item] ? { text: `Put down your ${what}`, names: { [what]: item }, places: nowhere } : { text: `Craft a ${itemInfo(item).name} at a workbench, ${then}`, crafts: [item], places: bench });
   switch (step) {
     case 'pick': return { text: 'Pick a plant that grows wild beside a path', places: near(t => wildCrop(t) !== null && !t.state.gone) };
     case 'plant': {
@@ -357,11 +357,11 @@ function farmNow(game: Game, step: FarmStep): Pick<Goal, 'text' | 'count' | 'cra
     case 'book': return { text: 'Read the recipe book beside the ruins', places: near(t => t.kind === 'recipe_book', 1.2) };
     case 'cook': {
       if (!things.some(t => t.kind === 'cooking_fire')) return make('cooking_fire', 'cooking fire', 'to cook on');
-      // The easy dish of the book that you have the most for.
+      // The easy dish of the book that you have the most for. It names only what is still missing, because "2/3" didn't tell people which one.
       const [dish, needs, have] = BASICS.map(id => { const needs = listItems(mixOf(id)); return [id, needs, needs.reduce((sum, [item, of]) => sum + Math.min(of, bag[item] ?? 0), 0)] as const; }).reduce((best, next) => (next[2] > best[2] ? next : best));
-      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.filter(([item, of]) => (bag[item] ?? 0) < of).map(([item]) => item);
+      const all = needs.reduce((sum, [, of]) => sum + of, 0), missing = needs.flatMap(([item, of]) => { const more = of - (bag[item] ?? 0); return more > 0 ? [{ item, more }] : []; });
       if (have === all || things.some(t => t.kind === 'cooking_fire' && t.state.mix)) return { text: 'Cook your first dish at your cooking fire', names: { 'cooking fire': 'cooking_fire' }, places: fire };
-      return { text: `Gather for ${itemInfo(dish).name}: ${listed(needs.map(([item, of]) => `${of} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, names: byName([dish, ...needs.map(([item]) => item)]), places: near(t => { const crop = wildCrop(t); return crop !== null && missing.includes(CROPS[crop].fruit) && !t.state.gone; }) };
+      return { text: `Gather for ${itemInfo(dish).name}: ${listed(missing.map(({ item, more }) => `${more}${bag[item] ? ' more' : ''} ${itemInfo(item).name}`))}`, count: `${have}/${all}`, names: byName([dish, ...missing.map(({ item }) => item)]), places: near(t => { const crop = wildCrop(t); return crop !== null && missing.some(({ item }) => item === CROPS[crop].fruit) && !t.state.gone; }) };
     }
     case 'grow': case 'kitchen': case 'oven': {
       const { name, dishes, needs } = STATION[GROWS[step]! - 1]!, station = step === 'grow' ? 'cooking fire' : 'cooking station', made = cookbook.book.made.length, short = listItems(needs).filter(([item, of]) => (bag[item] ?? 0) < of);

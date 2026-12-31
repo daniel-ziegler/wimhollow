@@ -1,9 +1,9 @@
 /* The bar beside everything that scrolls in a window, made of what the window is made of: a groove in the page, and a piece of leather in it. With a finger there is none, as everywhere on phones.
    scrollbar-width and scrollbar-color have to be auto, or Chrome and Safari ignore the rest. Firefox can't draw it and gets the two colors. */
 html[data-look]:not(.by-touch) {
-  --bar-groove: rgb(110 70 35 / .16); --bar-edge: rgb(110 70 35 / .28); --bar-thumb: #b97a45; --bar-lit: #cf9058; --bar-line: #6d4529;
-  #hud .patchwork { --bar-groove: rgb(10 35 45 / .3); --bar-edge: rgb(10 35 45 / .45); --bar-thumb: #59b3a4; --bar-lit: #74c9ba; --bar-line: #123a48; }
-  #hud .crate { --bar-groove: rgb(30 12 4 / .4); --bar-edge: rgb(30 12 4 / .55); --bar-thumb: #c58a4e; --bar-lit: #dba364; --bar-line: #3a2214; }
+  --bar-groove: rgb(110 70 35 / .16); --bar-thumb: #b97a45; --bar-lit: #cf9058; --bar-line: #6d4529;
+  #hud .patchwork { --bar-groove: rgb(10 35 45 / .3); --bar-thumb: #59b3a4; --bar-lit: #74c9ba; --bar-line: #123a48; }
+  #hud .crate { --bar-groove: rgb(30 12 4 / .4); --bar-thumb: #c58a4e; --bar-lit: #dba364; --bar-line: #3a2214; }
   #hud#hud#hud#hud#hud :is(.pockets, .tells, .makes, .craft, .telling .says, .tray, .sum, .about, #cookbook .cover > div) { scrollbar-width: auto; scrollbar-color: auto;
     &::-webkit-scrollbar { width: 13px; height: 13px; background: none; }
     &::-webkit-scrollbar-button { display: none; }
