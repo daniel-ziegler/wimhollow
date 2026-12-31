@@ -25,6 +25,9 @@ export function settle(fights: boolean, passed: number) {
   calm = fights ? Math.max(0, calm - passed / FADES) : Math.min(1, calm + passed / FADES); mix();
 }
 
+/** Whether you are in a fight, and not a few seconds after one. */
+export const inFight = (): boolean => calm < 0.5;
+
 /** Whether what others hit jolts, leans and flinches as much as from your own hits. With several people around one enemy it never stood still. In the address: `&jolts=all`. */
 export const jolts = { all: false };
 /** Whether a blow by this person moves the body that it hits, on this screen. Where the enemy really is stays the same for everybody. */
