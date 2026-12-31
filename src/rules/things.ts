@@ -6,6 +6,7 @@ import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
 import { RARE_FOOT } from './rare-tree';
 import { nearestOnWall } from './wall-forms';
+import { isFlight, nearestOnFlight, RAIL } from './flights';
 import { nearestOnPiece, roundness } from './furniture';
 
 /** Small and flat, because all of it is sent and saved each time it changes. */
@@ -116,7 +117,7 @@ export const THINGS = {
   floor: { name: 'Floor', radius: 0, grid: 'floor', state: { style: '', up: false } },
   door: { name: 'Door', radius: s => (s.open ? 0 : 0.08), grid: 'edge', state: { turn: 0, open: false, style: '' }, use: s => (s.open ? 'Close' : 'Open') },
   /** From the ground up to a raised floor, in place of a floor. A roof is one tile of a larger one, which takes its shape from all its tiles. style, pane and up are in house.ts. */
-  stairs: { name: 'Stairs', radius: 0, grid: 'floor', state: { turn: 0, style: '' } },
+  stairs: { name: 'Stairs', radius: s => (s.tall === true ? RAIL : 0), grid: 'floor', state: { turn: 0, style: '' } },
   roof: { name: 'Roof', radius: 0, grid: 'roof', state: { style: '' } },
   /** Low walls for around a yard, and the gate in them. shape only changes how the stones lie. With a lantern inside, nothing bothers people in there while nights are dangerous, see homes.ts. */
   stone_wall: { name: 'Stone wall', radius: 0.13, grid: 'edge', state: { turn: 0, shape: 0, form: 0 } },
@@ -160,6 +161,7 @@ export function nearestOn(thing: Thing, to: { x: number; z: number }): { x: numb
   }
   if (kind === 'cooking_fire') return nearestAlong(thing, stepOf(thing), to);
   if (kind === 'furniture') return nearestOnPiece(thing, to);
+  if (isFlight(thing)) return nearestOnFlight(thing, to);
   // Its two posts, on the corners of the plot that are left and right on the screen.
   if (kind === 'rain_chain') { const s = to.x - x > to.z - z ? 1 : -1; return { x: x + s * CHAIN_POST, z: z - s * CHAIN_POST }; }
   return thingInfo(kind).grid === 'edge' ? nearestOnWall(thing, to) : { x, z };

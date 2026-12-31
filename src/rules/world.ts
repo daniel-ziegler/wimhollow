@@ -84,7 +84,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...landingOn(this.land.map), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, charge: Infinity, dash: 0, dashWay: { dx: 0, dz: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
     this.players.set(player.id, player);
     return player;
   }
@@ -93,7 +93,7 @@ export class World {
 
   /** Puts someone somewhere else at once, or as near as there is room. */
   moveTo(player: Player, x: number, z: number) {
-    Object.assign(player, this.land.nearestFree(x, z));
+    Object.assign(player, this.land.nearestFree(x, z), { story: 0 });
     // Forget steps meant for the old place.
     player.queue.length = 0;
     player.dash = 0;
@@ -103,7 +103,7 @@ export class World {
 
   /** Puts someone exactly there, also over water. */
   carry(player: Player, x: number, z: number, facing: number) {
-    Object.assign(player, { x, z, facing });
+    Object.assign(player, { x, z, facing, story: 0 });
     player.queue.length = 0;
     player.dash = 0;
     player.ack = player.received;
@@ -132,7 +132,7 @@ export class World {
 
   /** Where someone will be once their dash is over, or where they are without one. */
   dashEnds(player: Player): { x: number; z: number } {
-    const at = { x: player.x, z: player.z, facing: 0 }, comes = this.dashComes(player);
+    const at = { x: player.x, z: player.z, facing: 0, story: player.story }, comes = this.dashComes(player);
     let done = comes ? 0 : player.dash, way = comes ? player.queue.find(move => move.dash === 1)! : player.dashWay;
     if (!comes && !done) return at;
     const { cavesOf } = this.land, walls = cavesOf.get(player);

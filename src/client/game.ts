@@ -81,8 +81,8 @@ export class Game {
   readonly foundBy = new Map<RecipeId, number>();
 
   /** Where your own steps have taken you, ahead of the server. */
-  private body: Body = { x: 0, z: 0, facing: 0 };
-  private before: Body = { x: 0, z: 0, facing: 0 };
+  private body: Body = { x: 0, z: 0, facing: 0, story: 0 };
+  private before: Body = { x: 0, z: 0, facing: 0, story: 0 };
   /** Leftover from a correction, faded out so you don't jump. */
   private slip = { x: 0, z: 0 };
   private pending: { seq: number; move: Move }[] = [];
@@ -146,8 +146,8 @@ export class Game {
         // Follow late news slowly and early news quickly.
         this.clock += (guess - this.clock) * (guess > this.clock ? 0.3 : 0.02);
         this.behind.late((this.clock - guess) * STEP_MS);
-        for (const [id, x, z, facing] of m.moved) {
-          if (id === this.you) { this.correct(x, z, m.ack ?? 0); continue; }
+        for (const [id, x, z, facing, story = 0] of m.moved) {
+          if (id === this.you) { this.correct(x, z, story, m.ack ?? 0); continue; }
           const person = this.people.get(id);
           if (!person) continue;
           const last = person.samples.at(-1)!;
@@ -158,7 +158,7 @@ export class Game {
             if (walked && gap <= WALKS_ON) this.behind.late((gap - 1) * STEP_MS); else person.samples.push({ ...last, tick: m.tick - 1 });
           }
           person.aims ||= x === last.x && z === last.z && facing !== last.facing;
-          person.samples.push({ x, z, facing, tick: m.tick });
+          person.samples.push({ x, z, facing, story, tick: m.tick });
           if (person.samples.length > 40) person.samples.shift();
         }
         break;
@@ -187,7 +187,7 @@ export class Game {
   }
 
   private meet(p: PlayerInfo, tick: number) {
-    const at = { x: p.x, z: p.z, facing: p.facing };
+    const at = { x: p.x, z: p.z, facing: p.facing, story: p.story ?? 0 };
     this.people.set(p.id, { id: p.id, name: p.name, look: p.look, wears: null, samples: [{ ...at, tick }], shown: at, walking: false, pose: null, hand: null, holds: null, drawn: 0, flash: 0, aims: false, shield: null, off: null, quiver: null, well: 1 });
   }
 
@@ -197,10 +197,10 @@ export class Game {
   private get quick() { const { boots } = this.worn; return boots ? itemInfo(boots).dash?.pace : 1; }
 
   /** The server says where you were after step `ack`. Start from there and replay the steps it hasn't seen. */
-  private correct(x: number, z: number, ack: number) {
+  private correct(x: number, z: number, story: number, ack: number) {
     this.pending = this.pending.filter(p => p.seq > ack);
     const old = { ...this.body };
-    this.body.x = x; this.body.z = z;
+    this.body.x = x; this.body.z = z; this.body.story = story;
     for (const p of this.pending) this.land.stride(this.body, p.move, this.quick);
     this.body.facing = old.facing;
     const dx = old.x - this.body.x, dz = old.z - this.body.z, gap = Math.hypot(dx, dz);
@@ -243,6 +243,7 @@ export class Game {
       x: this.before.x + (this.body.x - this.before.x) * share + this.slip.x,
       z: this.before.z + (this.body.z - this.before.z) * share + this.slip.z,
       facing: turning(me, this.body.facing, TURNS.usual + TURNS.settling * this.settling, elapsedMs),
+      story: this.body.story ?? 0,
     };
     this.settling = Math.max(0, this.settling - elapsedMs / TURNS.lasts);
     this.behind.frame(elapsedMs);
@@ -259,7 +260,7 @@ export class Game {
   }
 
   /** You are in something that moves, such as a canoe: you are there, whatever steps you took. */
-  carry(at: Body) { this.body = { ...at }; this.before = { ...at }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...at }; this.me.walking = false; } }
+  carry(at: Body) { this.body = { story: 0, ...at }; this.before = { ...this.body }; this.slip = { x: 0, z: 0 }; if (this.me) { this.me.shown = { ...this.body }; this.me.walking = false; } }
 
   /** An attack carries you along, by so much in each of the next steps. */
   pullAlong(dir: number, steps: readonly number[]) { this.stopPull(); this.pulls = steps.map(part => [fine(Math.sin(dir) * part), fine(Math.cos(dir) * part)] as const); }
@@ -296,7 +297,7 @@ function show(person: Person, tick: number, elapsedMs: number) {
   // News of someone turning on the spot comes only now and then, so they turn softly.
   const soft = 80;
   person.walking = to !== undefined && from.tick <= tick && Math.hypot(to.x - from.x, to.z - from.z) > 1e-3;
-  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs) }; return; }
+  if (!to || from.tick > tick) { person.shown = { x: from.x, z: from.z, facing: turning(person, from.facing, soft, elapsedMs), story: from.story ?? 0 }; return; }
   const share = (tick - from.tick) / (to.tick - from.tick);
-  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs) };
+  person.shown = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share, facing: turning(person, turn(from.facing, to.facing, share), soft, elapsedMs), story: (share < 0.5 ? from : to).story ?? 0 };
 }
