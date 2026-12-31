@@ -20,6 +20,28 @@ export function rootsOf(key: string) {
   return { roots, reach };
 }
 
+/** How far the painted foot of one reaches each way on the ground, in tiles: `bigWide` in scripts/areas/paint/kit.ts at height 0. */
+export function footOf(key: string) {
+  const { size, look, turn } = BIG[key]!, { roots } = rootsOf(key);
+  return (way: number) => {
+    const a = way + turn, root = Math.max(0, ...roots.map(([b, long, w]) => long * Math.exp(-((Math.abs(Math.atan2(Math.sin(way - b), Math.cos(way - b))) / w) ** 1.7))));
+    return (0.54 + 0.02 * Math.cos(a * 9 + look) + 0.011 * Math.cos(a * 16) + 0.02 * Math.cos(a * 4 + look * 2) + root) * size;
+  };
+}
+const EDGE = 180, edges = new Map<string, readonly (readonly [x: number, z: number])[]>();
+/** Whether something this wide would touch a root or trunk as it is drawn. People walk over the low ends of roots, so `Land.isFree` doesn't know of those. Only for placing things on the server. */
+export function onRoots({ scenery }: Pick<WorldMap, 'scenery'>, { x, z }: { x: number; z: number }, wide: number): boolean {
+  return scenery.some(s => {
+    if (Math.abs(s.x - x) > 12 || Math.abs(s.z - z) > 12) return false;
+    const key = bigKey(s); if (!key) return false;
+    const foot = footOf(key), dx = (x - s.x) / s.size, dz = (z - s.z) / s.size;
+    if (Math.hypot(dx, dz) < foot(Math.atan2(dz, dx))) return true;
+    let edge = edges.get(key);
+    if (!edge) edges.set(key, edge = Array.from({ length: EDGE }, (_, i) => { const a = (i / EDGE) * Math.PI * 2, r = foot(a); return [Math.cos(a) * r, Math.sin(a) * r] as const; }));
+    return edge.some(([ex, ez]) => Math.hypot(ex - dx, ez - dz) * s.size < wide);
+  });
+}
+
 const ROOM = 0.8, CELL = 16; // tiles on each side of the middle between two of them where no root stops anyone
 /** What stops people on a map, with the giant trunks and stumps only as wide as described above. */
 export function solidsOf(map: WorldMap): readonly Solid[] {
