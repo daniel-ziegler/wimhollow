@@ -8,7 +8,7 @@ import { hungOn, type PieceId } from '../furniture';
 import { openGround } from './raid-try';
 
 /** byWall: people begin in front of a row of thatched walls with windows and doors, instead of in the wooden house. */
-export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'puzzle' | null = null) {
+export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doors' | 'floors' | 'upstairs' | 'puzzle' | null = null) {
   adventure.give(player, { stone_wall: 60 });
   const at = [[-1, -9], [1, -9], [-3, -10], [2, -11], [8, 0], [-9, 0], [0, 9], [9, 7], [-9, 7]].map(([x, z]) => openGround(adventure, { x: player.x + x!, z: player.z + z! }, 3, 3, 4)).find(spot => spot && [...adventure.thingsOf('floor')].every(f => Math.hypot(f.x - spot.x, f.z - spot.z) > 4));
   if (at) tryStone(adventure, at);
@@ -16,6 +16,7 @@ export function tryTray(adventure: Adventure, player: Player, by: 'walls' | 'doo
   if (home && by === 'walls') tryRow(adventure, player, home);
   if (home && by === 'doors') tryDoors(adventure, player, home);
   if (home && by === 'floors') tryRoom(adventure, player, home);
+  if (home && by === 'upstairs') tryUpstairs(adventure, player, home);
   // One that is still under the grass, whose ground stays closed.
   if (home && by === 'puzzle') { const garden = ALL_GARDENS.find(g => g.id === 'hogs-small')!; adventure.add('garden', Math.floor(home.x) + 0.5, Math.floor(home.z) + 9.5, { board: garden.id, fence: fenceText([garden.board.start]), solved: false, up: false, waits: false }); adventure.moveTo(player, Math.floor(home.x) + 4, Math.floor(home.z) + 13); }
 }
@@ -43,6 +44,18 @@ function tryRoom(adventure: Adventure, player: Player, home: { x: number; z: num
   for (const [u, v, turn] of [[0.5, -0.5, 1], [5.5, -0.5, 0], [0.5, 12.5, 0], [5.5, 12.5, 1]] as const) wall(u, v, { turn });
   for (const u of [1, 3, 5]) for (const v of [-1, 1, 3]) { const spot = at(u, v); adventure.add('floor', spot.x, spot.z, { style, form: 1, turn: 0 }); }
   const { x: px, z: pz } = at(3, 6); adventure.moveTo(player, px, pz);
+}
+/** A house without a second floor yet: its stairs end right at the back wall, and people begin at their foot. slanted: turned by 45 degrees, as people also build them. */
+function tryUpstairs(adventure: Adventure, player: Player, home: { x: number; z: number }, slanted = false) {
+  const x = Math.floor(home.x) - 1, z = Math.floor(home.z) + 11, style = 'clay', form = slanted ? 1 : 0;
+  // From the corner at the back on the left: a tiles to the right and b to the front.
+  const at = (a: number, b: number) => (slanted ? { x: x + a + b - 5, z: z - a + b } : { x: x + a - 3, z: z + b - 2 });
+  for (let a = -1; a <= 7; a += 1) for (let b = -1; b <= 6; b += 1) { const spot = at(a, b); adventure.clearGround(spot.x, spot.z); }
+  const add = (kind: 'wall' | 'door' | 'floor' | 'stairs', a: number, b: number, state: ThingState) => { const spot = at(a, b); adventure.add(kind, spot.x, spot.z, { style, form, ...state }); };
+  for (let a = 0.5; a < 6; a++) { add('wall', a, 0, { turn: 0 }); add(a === 3.5 ? 'door' : 'wall', a, 5, { turn: 0 }); for (let b = 0.5; b < 5; b++) add('floor', a, b, { style: 'cream', turn: 0 }); }
+  for (let b = 0.5; b < 5; b++) for (const a of [0, 6]) add('wall', a, b, { turn: 1 });
+  add('stairs', 5.5, slanted ? 1 : 1.5, { style: 'cedar', turn: 0, tall: true });
+  const { x: px, z: pz } = at(5.5, slanted ? 2.6 : 3.6); adventure.moveTo(player, px, pz);
 }
 function tryStone(adventure: Adventure, at: { x: number; z: number }) {
   const { x, z } = at, style = 'stone';
