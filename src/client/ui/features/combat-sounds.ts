@@ -3,7 +3,7 @@ import { toneOf } from '../../songs';
 import { stringOf } from '../string-sound';
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { kinOf, moveIn } from '../../../rules/features/combat';
+import { kinOf, moveIn, WEAPONS } from '../../../rules/features/combat';
 import { fightOf, whenOf, type Happening } from '../../fight';
 import type { Game } from '../../game';
 import { openedOf } from '../../opened';
@@ -213,7 +213,7 @@ export class FightSounds {
     const a = this.audio;
     if (!a || !this.on) return;
     const at = 'x' in h ? h : game.people.get(h.who)?.shown, me = game.position, close = alone ? 1 : (at ? 1 - Math.hypot(at.x - me.x, at.z - me.z) / FAR : 0) * loudness(h);
-    if (close <= 0 || (!alone && !isHeard(h, performance.now()))) return;
+    if (close <= 0 || (!alone && !isHeard(h, performance.now(), h.t === 'swing' && h.move > 0 && h.move === WEAPONS[h.weapon].moves.length - 1))) return;
     const t = a.currentTime + 0.001;
     const key = keyOf(h), tired = alone ? 1 : this.worn(key, t); this.to = this.wayOf(h, game, key, !!alone, h.t === 'bit' || h.t === 'fell' ? 1 : tired * Math.sqrt(close));
     if (weaving.on && this.weave(h, game, t, close, alone)) return;
