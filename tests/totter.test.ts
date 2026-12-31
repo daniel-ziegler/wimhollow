@@ -5,6 +5,7 @@ import { STEP_MS } from '../src/rules/config';
 import { harm, healthOf, impsIn, spawnFoe } from '../src/rules/features/combat';
 import { IMP_KIND_IDS, kindOf } from '../src/rules/features/kinds';
 import { mildOf } from '../src/rules/features/kinds/dread';
+import { powerIn } from '../src/rules/features/kinds/ranks';
 import { fullHealth } from '../src/rules/features/kinds/strength';
 import type { WorldMap } from '../src/rules/map';
 import { World, type Player } from '../src/rules/world';
@@ -70,7 +71,7 @@ describe('the rare enemies, which split, grow or come back', () => {
         if (ticks++ % 8 === 0 && all.length) { ada.x = MID; ada.z = MID + 2; Object.assign(healthOf(m.adventure, ada), { health: 1000 }); harm(m.adventure, ada, first === 'newest' && ticks % 3 ? all.at(-1)! : all[0]!, 9); }
       });
       expect(came).toBeGreaterThan(0); expect(living()).toEqual([]); expect(most).toBeLessThanOrEqual(7);
-      expect(m.adventure.bag(ada)[find]).toBe(4);
+      expect(m.adventure.bag(ada)[find]).toBe(powerIn('champion', 'finds'));
     }
   });
 
