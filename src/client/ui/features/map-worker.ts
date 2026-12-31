@@ -26,7 +26,9 @@ addEventListener('message', async ({ data: { land, pathed, squares } }: MessageE
     let part = painting.next();
     while (!part.done) part = painting.next();
     const picture = part.value, shown = canvas(picture.width, picture.height);
-    reveal(shown.getContext('2d')!, picture, map, all ?? [...squares!, ...hints]);
+    // A few squares at a time: with thousands of round pieces in one go, the browser drew nothing at all.
+    const pen = shown.getContext('2d')!, wanted = all ?? [...squares!, ...hints];
+    for (let i = 0; i < wanted.length; i += 24) reveal(pen, picture, map, wanted.slice(i, i + 24));
     const strips = (from: OffscreenCanvas) => Promise.all(Array.from({ length: Math.ceil(from.height / ROWS) }, (_, i) => createImageBitmap(from, 0, i * ROWS, from.width, Math.min(ROWS, from.height - i * ROWS))));
     const made: Painted = { size: picture.width, whole: await strips(picture), shown: await strips(shown) };
     postMessage(made, { transfer: [...made.whole, ...made.shown] });
