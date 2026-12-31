@@ -1,5 +1,5 @@
 // Whether someone is in combat. This is the one place that decides it, for everything that waits for a fight to be over: health and energy that come back,
-// changing gear, going home, waystones, patches that work "in Combat", and what the browser holds back. Tobias asked for it to depend only on an enemy that
+// changing the patchwork, going home, waystones, patches that work "in Combat", and what the browser holds back. Tobias asked for it to depend only on an enemy that
 // is after you or after a friend close by. A weapon in hand, a swing at nothing, a tree or a rock never counts.
 import type { Adventure } from '../adventure';
 import { far } from '../numbers';

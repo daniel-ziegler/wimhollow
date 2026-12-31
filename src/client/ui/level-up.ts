@@ -35,7 +35,7 @@ export class LevelUp {
   }
   stop() { newPocket.flies = false; this.now_ = null; this.app.pin(this.cloth, null); }
 
-  /** The bag has it. */
+  /** The button has it. */
   private lands() {
     this.stop();
     newPocket.mark(true); newPocket.changed(); newPocket.busyUntil = performance.now() + 500;

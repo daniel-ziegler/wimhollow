@@ -56,6 +56,8 @@ import { hasPlaceFor } from '../../placing';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
+import { PatchCalls } from '../../patch-calls';
+import '../patch-calls.css';
 import { newPocket } from '../../new-pocket';
 import { newItems, newMark } from '../new-items';
 import { roomLeft } from '../../room-left';
@@ -262,6 +264,7 @@ export const bag: StartScreen = app => {
   /** What this browser ever had in an inventory. Whatever isn't among it is new, see new-items.ts. */
   const everHad = new Set<ItemId>(kept.read<ItemId[]>('ever-had') ?? []);
   /** Patches that came since you last saw your patchwork, for the mark on its tab. */
+  const patchCalls = new PatchCalls(game);
   const newPatches = new Set<ItemId>(kept.read<ItemId[]>('new-patches') ?? []);
   let settled = 0, before: Readonly<Record<string, number | undefined>> | null = null, beforeMine: Readonly<Items> = {};
   /** Something on its way out of the bar while the bag is closed: to another slot, into the bag or onto the ground. In the open bag carry.ts does that. */
@@ -486,7 +489,7 @@ export const bag: StartScreen = app => {
       called.add(name); kept.write('called', [...called]); lookedAt = 0;
     }
   }
-  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + (i + (small() ? 4 : 0)) * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${item === 'heirloom_seed' ? ' beside a plant' : goesOver(item) ? ' on a planter' : needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
+  const call = (item: ItemId, i: number) => `<span class="call" style="--at: ${i === FRESH ? 88 : 8 + (i + (small() ? 4 : 0)) * 10.5}%"><kbd>${(i + 1) % 10}</kbd>${itemInfo(item).use} your ${ITEMS[item].name.toLowerCase()}${item === 'heirloom_seed' ? ' beside a plant' : item === 'starlit_fruit' ? ' on a growing plant' : goesOver(item) ? ' on a planter' : needsPlanter(item, game.gear) ? ' in a planter' : ''}!</span>`;
   const slots = (below = false) => { calls = calling(); return `<div class="strap">${below && small() ? '<i class="for-gear"><b></b><u></u></i>' : ''}${bar.map((kept, i) => {
     const n = stackIn(i)?.count ?? 0, item = kept && n && !comes(kept) ? kept : null, keeps = slotted.keeps?.[i] ?? null, is = [keeps && 'keeps', keeps && !item && 'waits', !open && hand === i && 'on', item && landed === item && 'landed', calls === i && 'calls'].filter(Boolean).join(' ');
     return `<button type="button" class="slot ${is}" data-at="slot-${i}" data-slot="${i}"${unfolded || belowChest() ? newMark(item) : ''}${rareMark(item)} ${item ?? keeps ? `data-tip="${item ? nextIn(item) : keeps}"${item ? mixed(item) : ''}` : ''} aria-label="${i + 1}: ${item ? `${ITEMS[item].name}, ${n}` : 'empty'}${keeps ? `, kept for ${ITEMS[keeps].name}` : ''}" ${open ? '' : `aria-pressed="${hand === i}"`}><kbd>${i + 1}</kbd>${item ? `${picture(item)}<b class="count">${n}</b>${better(item)}` : keeps ? picture(keeps) : ''}${keeps ? PIN : ''}${item && calls === i ? call(item, i) : ''}</button>`;
@@ -1011,7 +1014,7 @@ export const bag: StartScreen = app => {
     if (slotFor(item) !== slot || !spares({ ...game.worn, ...(takesBoth(item) && { offhand: null }), [slot]: item }) || wearsAtOnce(app, item)) return;
     app.ask('gear', { wear: item });
   }
-  /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight the rules let nobody change, so there it only comes up for a click. */
+  /** What else in the bag goes into a slot of what you wear, and the row that shows it over that slot while the bag is closed. In a fight it only comes up for a click, so that it isn't in the way of a mouse that goes past. */
   const swapsFor = (slot: WearSlot) => listItems(game.bag).map(([item]) => item).filter(item => slotFor(item) === slot && heldIn(game.worn, slot) !== item).sort(byKind);
   const swaps = new SwapRow(hud, { others: swapsFor, wear, may: () => !busy() && !card.open && !fightOf(game).isDown, mayRest: () => !inFight() });
   /** Puts some of an item into the open chest. The rules say what is in both afterwards. */
@@ -1507,6 +1510,8 @@ export const bag: StartScreen = app => {
       if (at && (fightOf(game).isDown || Math.hypot(at.x - game.position.x, at.z - game.position.z) > USE_REACH + 0.4 || !game.land.reaches(game.position, at))) show(false);
       if (now - lookedAt > LOOKS_EVERY) { lookedAt = now; if (!open && (calling() !== calls || dashCalling() !== dashCalls || energyCalling() !== energyCalls)) draw(); }
       const covered = busy() || isVictory() || document.body.matches('.picking') || document.getElementById('loading') !== null;
+      const toPatches = patchCalls.frame(now, open && showsBoard) && (open || !covered && !isBig());
+      hud.classList.toggle('patchwork-calls', toPatches && !open); pack.classList.toggle('patchwork-calls', toPatches && open);
       // All that comes while you fight is said in one go after it.
       // The moment of a new level comes first, and then the recipes that it brings.
       if (now < newPocket.busyUntil) { sayAt = Math.max(sayAt, newPocket.busyUntil); bigAt = Math.max(bigAt, newPocket.busyUntil); }

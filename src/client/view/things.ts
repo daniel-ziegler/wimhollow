@@ -15,7 +15,7 @@ import { groundAt, heightAt } from './mountain/ground';
 import { baseOf } from './decks';
 import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
-import { skinOf, styleOf } from '../../rules/house';
+import { skinOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
 import { Roofs, roofWord, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
@@ -176,7 +176,7 @@ export class ThingsView {
       if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${styleOf(state)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
       if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {

@@ -46,6 +46,8 @@ interface Options {
   least: { w: number; h: number };
   /** The size at which --p is one pixel, for a page that grows with its window. Without it, a bigger window shows more. */
   unit?: { w: number; h: number };
+  /** For something with a look of its own, which is a window only at times, such as the big map. `on` says whether it is one now, and only what fits `handle` moves it. It isn't raised above other windows. */
+  own?: { on(): boolean; handle: string };
 }
 
 export class Pane {
@@ -64,14 +66,14 @@ export class Pane {
 
   constructor(readonly element: HTMLElement, private readonly o: Options) {
     this.put = { large: kept.read<Box>(`window-${o.name}`), small: kept.read<Box>(`window-${o.name}-small`) };
-    element.classList.add('pane');
+    element.classList.add(o.own ? 'own-pane' : 'pane');
     this.body.className = 'body';
     element.append(this.body, ...EDGES.map(edge => { const e = document.createElement('i'); e.className = 'edge'; e.dataset.edge = edge; return e; }));
     element.addEventListener('pointerdown', e => {
-      this.raise();
-      if (e.button !== 0 || !windowed() || this.held) return;
+      if (!o.own) this.raise();
+      if (e.button !== 0 || !this.on() || this.held) return;
       const on = e.target as Element, edge = on.closest<HTMLElement>('[data-edge]')?.dataset.edge;
-      if (edge) this.grab(e, edge); else if (on.closest('button, input')) { if (on.closest('.tabs button')) this.tab = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
+      if (edge) this.grab(e, edge); else if (o.own) { if (on.closest(o.own.handle)) this.grab(e, ''); } else if (on.closest('button, input')) { if (on.closest('.tabs button')) this.tab = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
       else { const down = e.clientY - element.getBoundingClientRect().top; if (on === element || on.matches('.tabs, .lining') || down < (on.closest('.patchwork') ? 50 : 62)) this.grab(e, ''); }
     });
     // The end of a drag that began on a tab doesn't open that tab.
@@ -95,6 +97,7 @@ export class Pane {
     addEventListener('resize', () => this.place());
     onRoom(() => this.place());
   }
+  private on() { return windowed() && (this.o.own?.on() ?? true); }
   /** Another place for a while. Null gives the usual one back. */
   lend(place: ((within: Box) => Box) | null) { this.lent = place; }
   /** Back to its usual place, from where the person put it. */
@@ -118,7 +121,7 @@ export class Pane {
   }
   /** Puts it there, or where it was, and always so that its top can be reached. */
   place(to: Box | null = null, remember = false) {
-    const { element: { style, classList }, o } = this, on = windowed();
+    const { element: { style, classList }, o } = this, on = this.on();
     classList.toggle('windowed', on);
     if (!on) { for (const what of ['left', 'top', 'width', 'height', '--p']) style.removeProperty(what); return; }
     const all = room(), size = little() ? 'small' : 'large', at = to ?? this.lent?.(all) ?? this.put[size] ?? o.home(all), usual = at.moved ? o.home(all) : at, { w, h } = usual, wide = clamp(w, Math.min(o.least.w, all.w), all.w), least = Math.min(o.least.h, all.h), top = clamp(at.y, all.y, all.y + all.h - TOP);

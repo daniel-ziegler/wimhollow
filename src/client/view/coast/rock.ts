@@ -122,7 +122,8 @@ export function* columns(west: number, north: number, east: number, south: numbe
       if (many <= 0 || (many < 1 && (d < 0.12 || chance(i, j, 886) > many * 1.15))) continue;
       const sea = level(cx, cz), wide = 0.6 + 2.1 * ss(0.3, 0.72, noise(cx * 0.28, cz * 0.3, 883)), t = clamp((d + 0.15) / wide), group = noise(cx * 0.75, cz * 0.8, 884), own = chance(i, j, 885), lid = d < 0.12;
       let y = lid ? 0.015 + 0.05 * own : Math.min(-0.22 - 0.4 * own, sea * t ** 0.85 * 1.02 - (group - 0.5) * 2.4 + (own - 0.5) * 0.5);
-      if (y < sea - 0.15 || (t >= 1 && own < 0.7)) continue;
+      // One that ends under water isn't seen, and only its foam would lie there.
+      if (y < sea + 0.06 || (t >= 1 && own < 0.7)) continue;
       if (t >= 1) y = sea + 0.1 + own * 0.7;
       if (many < 1) y = Math.min(y, sea + 0.25 + own * 0.4 + (-0.5 - sea) * many * many);
       // The part of the ground that is nearer to it than to any other.

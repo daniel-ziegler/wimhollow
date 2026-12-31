@@ -98,7 +98,8 @@
 #hud .tip-text .shape ~ .fx.same > i.dot { left: 1rem; }
 #hud dl.words .fx { font-size: 1em; margin-top: .15rem; }
 /* A main hand's combo: each hit with its damage, and the Finisher at the end in gold. */
-#hud .tip-text .combo { display: flex; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
+/* Seven of them are wider than a small tooltip, and with larger text sooner still. Then the last ones go into a second row. */
+#hud .tip-text .combo { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .3rem; margin: .1rem 0 .3rem; }
 #hud .combo span { display: grid; justify-items: center; gap: .1rem; min-width: 1.9rem; padding: .2rem .35rem .15rem; border-radius: .5rem; background: #efe0ba; line-height: 1.15; }
 #hud .combo i { width: .5rem; height: .5rem; border: 1.5px solid #1d1830; border-radius: 50%; background: #d9604c; }
 #hud .combo small { font: 700 .7rem/1.1 Nunito, ui-rounded, system-ui, sans-serif; color: #7a5130; }

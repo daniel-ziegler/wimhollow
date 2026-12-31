@@ -31,6 +31,12 @@
 #hearts .you .got { stroke: #a48ff0; transition: stroke-dasharray .5s ease-out; }
 #hearts .you b { position: absolute; left: 50%; bottom: -.3rem; translate: -50% 0; box-sizing: border-box; display: grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .2rem; border: 2px solid var(--ink); border-radius: 1rem; background: #e4daf9; color: var(--ink); font: 600 .85rem/1 Fredoka, sans-serif; }
 #hearts .you.no-xp :is(b, .got) { display: none; }
+/* A tiny shield at the lower left of the rim, only with armor (armor.ts). A finger gets more room than it sees. */
+#hearts .armor { position: absolute; z-index: 1; right: calc(var(--round) * .76); bottom: 0; width: 1.15rem; height: 1.15rem; border-radius: .4rem; pointer-events: auto; cursor: help; }
+#hearts .armor svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 .1rem 0 rgb(29 24 48 / .42)); }
+#hearts .armor::before { content: ""; position: absolute; inset: -.25rem; }
+#hearts .armor:focus-visible { outline: 3px solid #fff8e4; outline-offset: 2px; }
+:where(.by-touch) { #hearts .armor::before { inset: -.6rem -.35rem -.9rem -1.2rem; } }
 /* A level is waiting at a shrine. */
 #hearts .you.full .got { stroke: #ffc94d; }
 #hearts .you.full b { background: #ffdf86; }
