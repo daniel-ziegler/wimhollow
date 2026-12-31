@@ -12,7 +12,7 @@ import * as silk from './gear/silk';
 import * as trophies from './gear/trophies';
 import { amberPick, dawnsilver, nightglass, nightPick, roseBinding, rosePick, roseQuartz, silverPick, stonePick } from './gear/picks';
 import { amberWhetstone, silverWhetstone } from './gear/whetstones';
-import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
+import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, emberClogs, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
 import { canoe } from './canoe';
 import { moonPiece } from './market/moon-piece';
 import { amberBackpack, cookingBook, deeperBackpack, flaxBackpack, goldenBackpack, homewardButton, spiritWhistle } from './luggage';
@@ -34,7 +34,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodLantern, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_shield: silverShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
-  clover_boots: cloverBoots, lightning_pendant: lightningPendant, life_pendant: lifePendant,
+  clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),

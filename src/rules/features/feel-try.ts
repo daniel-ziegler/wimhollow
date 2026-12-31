@@ -269,7 +269,7 @@ export function unsewn(feel: Feel): Feel {
 
 export interface Feel {
   weapon: (typeof CHOICES.weapon)[number]; offhand: (typeof CHOICES.offhand)[number]; pendant: (typeof CHOICES.pendant)[number];
-  boots: 'leather_boots' | 'clover_boots';
+  boots: 'leather_boots' | 'clover_boots' | 'ember_clogs';
   joints: { readonly [J in JointId]?: Patch };
   suns?: readonly Sun[];
   /** Element patches on gear. */
@@ -280,7 +280,7 @@ export interface Feel {
   ways?: readonly Way[];
   board?: SewnId;
 }
-const BOOTS = ['leather_boots', 'clover_boots'] as const;
+const BOOTS = ['leather_boots', 'clover_boots', 'ember_clogs'] as const;
 const among = <T>(all: readonly T[], value: unknown): value is T => (all as readonly unknown[]).includes(value);
 export function feelOf(value: unknown): Feel | null {
   if (typeof value !== 'object' || value === null) return null;

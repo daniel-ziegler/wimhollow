@@ -91,7 +91,7 @@ export const weaponMaps: StartScreen = app => {
     const learned = step === 'known' || step === 'made', needs = learned ? `<h4>What the recipe needs</h4><ul>${rows(RECIPES[id].needs)}</ul>` : '';
     // Always in view below what scrolls, because it is what people came for.
     const foot = learned ? `<p>${step === 'made' ? 'You have made it.' : 'You know the recipe. Craft it at a workbench.'}</p>`
-      : step === 'own' ? `<p>The puzzle is marked with this picture on your map, in ${BIOMES[biome].replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.</p><button type="button" class="buy" data-look>Open the map</button>`
+      : step === 'own' ? `<p>The puzzle is marked with this picture on your map, in ${BIOMES[biome].replace(/^The /, 'the ').replace(/^Foot /, 'the foot ')}. Solve it to learn the recipe.</p><button type="button" class="buy" data-opens-map>Open the map</button>`
       : `<h4>Price of the map</h4><ul>${rows(price)}</ul>${step === 'later' ? `<p class="danger">That place is too dangerous for you yet. Come back when you are level ${level}.</p>` : ''}<button type="button" class="buy" data-buy="${id}" ${step === 'sold' && holds(game.bag, price) ? '' : 'disabled'}>${step === 'later' ? `From level ${level}` : 'Buy the map'}</button>`;
     return `<button type="button" class="back" data-back aria-label="Back to all maps">${ARROW}</button><div class="tells">${about}${needs}${tells}</div><div class="foot">${foot}</div>`;
   }
@@ -119,7 +119,7 @@ export const weaponMaps: StartScreen = app => {
     else if (on.closest('[data-deer]')) app.ask('steed', { buy: true });
     else if (on.closest('[data-name]')) handOver.renames();
     else if (buy) { shown = buy as MapId; app.ask('weaponMaps', { buy }); }
-    else if (on.closest('[data-look]')) { show(false); HOME.map(true); }
+    else if (on.closest('[data-opens-map]')) { show(false); HOME.map(true); }
     else if (on.closest('[data-back]')) { shown = null; riddle = null; draw(); }
     else if (id) { shown = id as MapId | 'deer'; draw(); }
     // So that the keys reach the game again.

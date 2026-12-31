@@ -190,7 +190,7 @@ export const PIECES: { readonly [I in ItemId]?: PieceInfo } = {
   acorn_shield: wear(two, 3), silver_shield: wear(four, 4), silver_knives: wear(two, 3), willow_bow: wear(three, 3),
   // No patch works on a quiver, and none takes it for a piece behind that could pay, because it does nothing by itself.
   wooden_quiver: wear(two, 0),
-  leather_boots: wear(two, 2), clover_boots: wear(two, 2),
+  leather_boots: wear(two, 2), clover_boots: wear(two, 2), ember_clogs: wear(two, 2),
   fire_pendant: { ...wear(one, 3, [[0, R]]), turns: 'fire' }, lightning_pendant: { ...wear(one, 3, [[0, R], [0, L]]), turns: 'lightning' }, life_pendant: { ...wear(one, 3, [[0, R], [0, U]]), turns: 'life' },
   yellow_pendant: wear(one, 3), blue_pendant: wear(one, 3),
   fire_patch: elemental('fire'), lightning_patch: elemental('lightning'), life_patch: elemental('life'), wind_patch: elemental('wind'), shadow_patch: elemental('shadow'), radiance_patch: elemental('radiance'),
