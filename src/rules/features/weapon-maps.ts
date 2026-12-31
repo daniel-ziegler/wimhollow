@@ -32,7 +32,8 @@ function mineOf(adventure: Adventure, player: Player): Mine {
   let mine = people.get(key);
   if (!mine) {
     const saved = adventure.recall(noteOf(key)) as { been?: unknown; own?: unknown; made?: unknown } | null | undefined;
-    people.set(key, mine = { been: saved ? list(saved.been, isBiomeId) : seenBefore(adventure, player), own: list(saved?.own, isMapId), made: list(saved?.made, isMapId) });
+    people.set(key, mine = { // Also for whoever was in an area before it had a map.
+      been: new Set([...list(saved?.been, isBiomeId), ...seenBefore(adventure, player)]), own: list(saved?.own, isMapId), made: list(saved?.made, isMapId) });
   }
   return mine;
 }

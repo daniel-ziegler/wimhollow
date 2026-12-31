@@ -7,6 +7,10 @@ import { handLantern } from '../../src/client/view/furniture';
 import { lilyPail, pail } from '../../src/client/view/planter';
 import { silkPicture } from '../../src/client/view/gear/silk';
 import { harvestSickle } from '../../src/client/view/gear/worn';
+import { CAN_BE_ROSE } from '../../src/rules/features/rose';
+import { MATERIALS } from '../../src/client/makings/matter';
+import { roseOf } from '../../src/client/rose';
+import { remade } from '../../src/client/view/gear/remade';
 import { POSES } from './poses';
 
 /** What has a picture in the bag's style although it is no item. */
@@ -23,6 +27,8 @@ chalk.fragmentShader = chalk.fragmentShader.replace(/void main\(\) \{[^]*$/, 'vo
 const MORE: Record<string, () => { solid?: THREE.BufferGeometry; glow?: THREE.BufferGeometry }> = {
   pale_silk: () => silkPicture('pale'), blue_silk: () => silkPicture('blue'), violet_silk: () => silkPicture('violet'), golden_silk: () => silkPicture('golden'),
   'harvest_sickle-amber': () => harvestSickle('whet_amber'), 'harvest_sickle-silver': () => harvestSickle('whet_silver'), 'pail-full': () => ({ solid: pail(1) }), 'pail_lily-full': () => ({ solid: lilyPail(1) }) };
+// Weapons of rose quartz, recolored as in people's hands (`madeOf` in view/people.ts).
+for (const item of CAN_BE_ROSE) MORE[`${item}-rose`] = () => { const { solid, glow } = ITEM_SHAPES[item](), of = (shape?: THREE.BufferGeometry) => shape && remade(shape, item !== 'harvest_sickle' && item !== 'ramhorn_bow', MATERIALS[roseOf(item)].colors, item === 'ramhorn_bow'); return { solid: of(solid), glow: of(glow) }; };
 const shapeOf = (item: ItemId) => (OTHERS[item] ?? MORE[item] ?? ITEM_SHAPES[item])();
 
 /** `outlined`: only white lines, for a recipe that nobody has made yet. */
