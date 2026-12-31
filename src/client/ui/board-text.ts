@@ -52,6 +52,7 @@ function factsOf(piece: SlotBuild): Fact[] {
   const heals = (all: readonly number[] = []) => of(all.slice(0, -1).some(h => h) ? all : all.slice(-1));
   add('healing', heals(n.heals), heals(was.heals), STATS.healing, less(n.heals, was.heals));
   if (n.wait) add('wait', seconds(n.wait), seconds(was.wait!), STATS.cooldown, n.wait > was.wait!); else if (quicker !== 1) add('speed', signed(quicker - 1), '', STATS.speed, quicker < 1);
+  if (n.charges! > 1) add('dashes', `${n.charges}`, `${was.charges}`, lower(NAMES.dashes));
   if (n.bigger !== 1) add('range', signed(n.bigger - 1), '', STATS.range, n.bigger < 1);
   if (piece.efficacy !== 1) facts.push(factOf('efficacy', more('efficacy', piece.efficacy - 1)));
   if (piece.steals) facts.push(factOf('steals', more('steal', piece.steals)));
@@ -71,7 +72,7 @@ function factsOf(piece: SlotBuild): Fact[] {
 
 /** What each number is called where it stands before the value, here and on the Patchwork page (gains.ts). */
 export const NAMES = {
-  health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
+  health: upper(STATS.health), armor: STATS.armor, damage: upper(STATS.damage), jumps: 'Lightning jumps', healing: upper(STATS.healing), wait: upper(STATS.cooldown), speed: STATS.speed, dashes: 'Dashes in a row', range: upper(STATS.range), efficacy: STATS.efficacy, grudge: STATS.grudge, steals: STATS.steal, crits: STATS.crit, taken: upper(STATS.taken),
   finales: `Extra ${WHENS.finisher}s`, opens: 'First hit after a dash', mirrors: 'Ghost that repeats each hit', finishes: `${upper(STATS.damage)} below ${part(KEEN.low)} health`,
   pricks: upper(STATS.hits), burn: upper(STATS.burn), energy: upper(STATS.holds), gains: STATS.flow, bleeds: `Health per missing ${STATS.energy}`, brims: upper(PLENTY), drinks: `${STATS.energy} per ${lower(WHENS.dash_hit)}`,
   plates: 'Off one hit per plate', dares: `${STATS.armor} after a ${lower(WHENS.dash_hit)}`, clings: `${STATS.armor} per enemy close by`,

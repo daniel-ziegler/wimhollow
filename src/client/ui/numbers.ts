@@ -76,7 +76,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
   }
   switch (item as ItemId) {
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
-    case 'leather_boots': case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }
     case 'fire_pendant': case 'lightning_pendant': return { ...all, wait: THROW.every / quicker, deals: again(THROW.damage * stronger, twice), near: again(THROW.near * stronger, twice) };
   }

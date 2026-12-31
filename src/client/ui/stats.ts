@@ -65,13 +65,13 @@ function gear(piece: SlotBuild): Stat[] {
     ];
   }
   const { pace = 1 } = itemInfo(item).dash ?? {};
-  const dash = (): Stat[] => [...(n.charges! > was.charges! ? [{ name: 'Dashes in a row', value: `<b class="better">${n.charges}</b>` }] : []), cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
+  const dash = (): Stat[] => [...(n.charges! > 1 ? [{ name: 'Dashes in a row', value: mark(`${n.charges}`, n.charges!, was.charges!) }] : []), cooldown(), ...(pace > 1 ? [{ name: 'Movement speed', value: `+${percent(pace - 1)}`, much: pace }] : [])];
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
     case 'acorn_shield': return worn(piece);
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
-    case 'leather_boots': case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
   }
 }
