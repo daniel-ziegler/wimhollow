@@ -151,6 +151,12 @@ export class SeamantisFigure extends BossFigure {
   }
   /** The tips of the blades and the pivot, in the world, for what flies off them. */
   tip(out: THREE.Vector3) { return this.scissors.localToWorld(out.set(0, 0, 1.6)); }
+  /** The pivot of her scissors and both points, for what burns on them. */
+  edges(): [pivot: THREE.Vector3, left: THREE.Vector3, right: THREE.Vector3] {
+    this.scissors.updateWorldMatrix(true, true);
+    const [left, right] = this.halves.map((h, i) => new THREE.Vector3(i ? 0.03 : -0.03, 0, 1.75).applyMatrix4(h.matrixWorld)) as [THREE.Vector3, THREE.Vector3];
+    return [new THREE.Vector3(0, 0, 0.1).applyMatrix4(this.scissors.matrixWorld), left, right];
+  }
   /** Where the points of her scissors are, and how far down the blades their wind reaches. */
   blades(): BladeEnd[] {
     this.scissors.updateWorldMatrix(true, true);
