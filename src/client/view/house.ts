@@ -41,8 +41,8 @@ export const LOOKS: { readonly [S in Style]: Look } = {
   clay: { wall: 'bricks', tones: [[0x8a4632, 0xc4714f, 0xe29a74], [0x80402e, 0xb66546, 0xd48c68]], trim: [0x6a4a38, 0xa47c5c, 0xcaa480], bar: [0xb8a588, 0xf0e2c4, 0xfcf4e0], door: [0x4c4a3c, 0x7c7a5c, 0xa8a680], floor: 'tiles', ground: [0x8a4632, 0xd08a62, 0xc27a54], base: [0x85786a, 0xb8a992, 0xdccfb4], roof: [0x8e5240, 0x824937, 0x9c5f4b, 0x764130] },
   gray: { wall: 'field', tones: [[0x77726a, 0xaaa396, 0xd0c9ba], [0x6c675f, 0x9a9386, 0xc2baaa], [0x837c70, 0xbab2a2, 0xdcd5c6]], trim: [0x5e4634, 0x8c6a4c, 0xb48e68], bar: [0x5e4634, 0x8c6a4c, 0xb48e68], door: [0x3c4c56, 0x5e7682, 0x8ca2ac], floor: 'flags', ground: [0x77726a, 0xc0b8a8, 0xb0a898], base: [0x6c675f, 0x9a9386, 0xc2baaa], roof: [0x6a6a6e, 0x5f5f64, 0x77777a, 0x56565a] },
 };
-/** A style and a design in one word, such as 'oak.glass' (skinOf in rules/house.ts). */
-const lookOf = (skin: string) => { const [style, cut = ''] = skin.split('.') as [Style, Cut?]; return { ...LOOKS[style], style, cut }; };
+/** A style and a design in one word, such as 'oak.glass', and for a window also its own style, such as 'oak.round.cream' (skinOf in rules/house.ts). */
+const lookOf = (skin: string) => { const [style, cut = '', frame = style] = skin.split('.') as [Style, Cut?, Style?]; return { ...LOOKS[style], style, cut, frame }; };
 /** From 0 to 1, always the same for the same numbers. */
 export const roll = (a: number, b: number) => { const k = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return k - Math.floor(k); };
 export const shade = (color: number, by: number) => new THREE.Color(color).multiplyScalar(by).getHex();
@@ -135,6 +135,19 @@ function windowShape({ half, low, high, bars, rungs }: Hole, cut: Cut, deep: num
   if (cut === 'shut') for (const s of [-1, 1]) for (const z of [-1, 1]) frame.push(box(0.17, tall + 0.04, 0.035, door, [s * (half + 0.125), y, z * (deep / 2 - 0.01)]), ...[-0.2, -0.07, 0.06, 0.19].map(k => box(0.12, 0.05, 0.05, door, [s * (half + 0.125), y + k, z * (deep / 2 - 0.005)], 0, 1.12)));
   return frame;
 }
+const holesOf = (cut: Cut, bend: unknown) => HOLES[cut as (typeof WINDOWS)[number]].map(h => (bend ? { ...h, at: h.at * 0.8, half: Math.min(h.half, 0.28) } : h));
+/** The wall's own look with the wood of its window. */
+const framed = (look: ReturnType<typeof lookOf>): Look => { const { trim, bar, door } = LOOKS[look.frame]; return { ...look, trim, bar, door }; };
+/** The hole of a window as one solid piece. */
+function filled({ half, low, high }: Hole, cut: Cut, deep: number, tones: Tones): THREE.BufferGeometry[] {
+  const disc = (y: number) => soft(new THREE.CylinderGeometry(half, half, deep, 24).rotateX(QUARTER).translate(0, y, 0), tones);
+  return cut === 'round' ? [disc((low + high) / 2)] : cut === 'arched' ? [disc(high - half), box(half * 2, high - half - low, deep, tones, [0, (high - half + low) / 2, 0])] : [box(half * 2, high - low, deep, tones, [0, (low + high) / 2, 0])];
+}
+/** Only the window, a little thicker than in its wall, to show what goes in or comes out. */
+export function windowAlone(skin: string, form: Form): THREE.BufferGeometry {
+  const look = lookOf(skin), { long, at, bend } = runOf(form), deep = bend ? 0.33 : 0.25;
+  return join(holesOf(look.cut, bend).map(h => { const [x, z, turn] = at(long / 2 + h.at); return put(join([...windowShape(h, look.cut, deep, framed(look)), ...filled(h, look.cut, deep - 0.01, look.bar)]), [x, 0, z], [0, turn, 0]); }));
+}
 /** low: only its very bottom, where the whole wall would hide the room that you are in (low.ts). */
 export function wallShape(skin: string, form: Form, pane: boolean, low = false): THREE.BufferGeometry {
   const look = lookOf(skin), { style, cut, wall, tones, trim, base } = look, { long, at, bend } = runOf(form), top = TALL - BEAM, bits: Bit[] = [], faces: Smooth[] = [], dark = tones.map(([deep]): Tones => [shade(deep, 0.7), shade(deep, 0.8), shade(deep, 0.95)]);
@@ -155,7 +168,7 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false):
   else { const high = style ? 0.2 : 0.37; feet(high); rail(high, top, 0.08, dark[0]); bits.push(...course(long, style ? 0.33 : 0.25, 0, high, top, 0.13, tones, 6, style ? 0.16 : 0.05)); if (!style) rail(0.37, 0.46, 0.18); }
   if (low) rail(LOW - 0.07, LOW, 0.21); else rail(top, TALL, 0.23);
   const made: THREE.BufferGeometry[] = [], gap = 0.006, middle = long / 2;
-  const holes = pane && !low ? HOLES[cut as (typeof WINDOWS)[number]].map(h => (bend ? { ...h, at: h.at * 0.8, half: Math.min(h.half, 0.28) } : h)) : [];
+  const holes = pane && !low ? holesOf(cut, bend) : [];
   for (const q of holes.reduce((all, h) => pierced(all, middle + h.at, h), bits)) {
     const pieces = bend ? Math.ceil((q.b - q.a) / 0.27) : 1;
     for (let i = 0; i < pieces; i++) {
@@ -165,7 +178,7 @@ export function wallShape(skin: string, form: Form, pane: boolean, low = false):
     }
   }
   for (const f of faces) made.push(smooth(f, long, at, !!bend, holes));
-  for (const h of holes) { const [x, z, turn] = at(middle + h.at); made.push(put(join(windowShape(h, cut, bend ? 0.32 : 0.24, look)), [x, 0, z], [0, turn, 0])); }
+  for (const h of holes) { const [x, z, turn] = at(middle + h.at); made.push(put(join(windowShape(h, cut, bend ? 0.32 : 0.24, framed(look))), [x, 0, z], [0, turn, 0])); }
   return join(made);
 }
 /** Where walls meet or end. */

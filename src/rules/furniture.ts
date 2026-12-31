@@ -146,7 +146,8 @@ export function holderOf(land: Land, at: Stands): Thing | undefined { for (const
 export const isHeld = (land: Land, at: Stands) => holderOf(land, at) !== undefined;
 
 /** Why a piece can't stand somewhere, in words for players, and the number of what is in its way. */
-export interface Refusal { why: string; by?: number }
+/** near: the closed ground that it is too close to. */
+export interface Refusal { why: string; by?: number; near?: Closed }
 /** What the world keeps free, see features/furnishing.ts, which knows where the puzzles are. */
 export interface Closed { x: number; z: number; radius: number; why: string }
 /** Null when it fits. but: the numbers of what doesn't count, because it is what is being moved. */
@@ -167,7 +168,7 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
       if (land.beyond(x, z) ? !land.hasRoom(x, z, 0.05) : tile === undefined || tile === 'water') return { why: 'Too close to the water' };
       if (!land.beyond(x, z) && land.steep(x, z)) return { why: 'It’s too steep here' };
     }
-    for (const c of closed) if (farFromBox(box, c) < c.radius) return { why: c.why };
+    for (const c of closed) if (farFromBox(box, c) < c.radius) return { why: c.why, near: c };
     for (const { x, z } of tilesAround(box, wide)) for (const s of land.roundOn(x, z)) if (farFromBox(box, s) < s.radius - 0.02) return { why: 'A tree, bush or rock is in the way' };
   }
   if (!hangs(piece) && !at.on) for (const stairs of land.flights) if (storyOf(stairs) === land.level || storyOf(stairs) === land.level - 1) {

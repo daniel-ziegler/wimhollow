@@ -32,6 +32,8 @@
 #build-says[hidden] { display: none; }
 #build-says b { font-weight: 600; }
 #build-says span { display: block; color: #6b4a2c; font-size: .85rem; }
+#build-says em, #furniture-says em { display: block; font-style: normal; font-weight: 500; font-size: .82rem; color: #4a3022; }
+#build-says, #furniture-says { width: max-content; max-width: min(24rem, calc(100vw - 1.5rem)); white-space: normal; text-wrap: balance; }
 #build-says.bad { background: #fbe3d6; border-color: #a02f22; }
 #build-says.bad span { color: #a02f22; }
 #build-says.no :is(b, span) { animation: no .3s; }
