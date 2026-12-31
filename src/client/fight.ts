@@ -6,6 +6,7 @@ import { alongLine, chainOf, isWeapon, weaponOf, moveIn, kinOf, WEAPONS, HERO, S
 import { bladeOf, ONE_BY_ONE, sweepTime, touches } from '../rules/features/blade-way';
 import { intoOf } from '../rules/features/way-numbers';
 import { FINALE, finaleReach, nextFinale, whirlOf, whirls, WINDS } from '../rules/features/finale';
+import { REVIVE } from '../rules/features/revive';
 import { pullAlong, pulled, pullShape } from '../rules/features/swing-pull';
 import { isThrown, THROWS } from '../rules/features/shield';
 import { ShieldFlight } from './shield-flight';
@@ -17,10 +18,10 @@ import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLast
 import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
 import { isRank } from '../rules/features/kinds/ranks';
+import type { Energy } from '../rules/spirit';
 import type { BossKind } from '../rules/features/bosses';
 import { PLAYER_RADIUS, PULL, STEP_MS } from '../rules/config';
 import type { ItemId } from '../rules/items';
-import type { Energy } from '../rules/spirit';
 import { bladeWay, DRAWN, passes, SPIN, turnsOf } from '../rules/features/twirl';
 import { roam } from '../rules/features/kinds/roomy';
 import { alongThrow, endOf } from '../rules/features/kinds/thrown';
@@ -164,6 +165,8 @@ export type Happening =
   | { t: 'release'; who: number; kind: Energy; again: boolean }
   /** A fireball that someone threw goes off. */
   | { t: 'boom'; x: number; z: number; by?: number }
+  /** Somebody who was knocked out comes down on the ground. */
+  | { t: 'flop'; who: number; x: number; z: number }
   /** Something heavy comes down. */
   | { t: 'slam'; x: number; z: number }
   /** The Wartlock grumbles in its shell, or bursts out of it. */
@@ -192,6 +195,8 @@ export class Fight {
   readonly woke = new Map<number, number>();
   /** Who walks already, although Wim's light is still on them. */
   readonly walked = new Set<number>();
+  /** When they got up on the spot, without Wim. */
+  readonly stood = new Map<number, number>();
   private readonly armed = new Map<number, WeaponName>();
   /** What someone's board makes of their weapon: how quick it is, and how far it reaches. */
   private readonly built = new Map<number, { quick: number; big: number; /** How many finales their combo has. */ finales: number; /** See rules/features/ways.ts. */ opens: boolean; giant: number; /** See rules/features/simmer.ts. */ simmers: number }>();
@@ -399,7 +404,10 @@ export class Fight {
       this.down.delete(who); this.walked.delete(who); this.woke.set(who, now);
       if (who === you) { this.health = num(m.health); this.safeUntil = now + HERO.safeAwake; }
       this.news_.push({ t: 'woke', who });
-    } else if ('stood' in m) { const who = num(m.stood); this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
+    } else if ('stood' in m) {
+      const who = num(m.stood), fell = this.fell.get(who), woke = this.woke.get(who) ?? -Infinity;
+      if (fell !== undefined && (woke < fell || now - woke < REVIVE.land * 1000)) this.stood.set(who, now);
+      this.down.delete(who); this.fell.delete(who); this.woke.delete(who); }
     else if ('tuft' in m) this.news_.push({ t: 'tuft', who: num(m.tuft), x: num(m.x), z: num(m.z), item: isItemId(m.item) ? m.item : 'thistle_tuft' });
     else if ('fights' in m) this.inCombat = m.fights === true;
     else if ('most' in m) { this.health = num(m.health); this.most = num(m.most); if (m.down === true) this.down.add(you); else this.down.delete(you); }

@@ -3,10 +3,12 @@ import { matching } from '../../../rules/features/storage';
 import { isLoose, ITEMS, listItems, stackOf, stacksOf, takesSpace, type ItemId, type Items } from '../../../rules/items';
 import type { Bar } from '../../../rules/slots';
 import type { Thing } from '../../../rules/things';
+import { crateLook } from '../crate-look';
 import { picture } from '../pictures';
 import { rareMark } from '../rare-look';
 import type { Lying } from '../places';
 import './chest-window.css';
+import './crate.css';
 import './wim.css';
 
 /** For the storage screen, which hears from the rules: bag.ts fills these in. */
@@ -22,8 +24,17 @@ export const shelvesOf = (inside: Items, order: (a: ItemId, b: ItemId) => number
   return Array.from({ length: all }, (_, nth) => ({ item, nth, count: takesSpace(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
 });
 
+
+const slotsOf = (cells: readonly (Lying | null)[]) => cells.map((c, i) => (c ? `<button type="button" class="pocket" data-at="stored-${i}" data-cell="${i}" data-stored="${c.item}"${rareMark(c.item)} data-nth="${c.nth}" data-tip="${c.item}" aria-label="${ITEMS[c.item].name}, ${c.count}">${picture(c.item)}${isLoose(c.item) || c.count > 1 ? `<b class="count">${c.count}</b>` : ''}<span>${ITEMS[c.item].name}</span></button>` : `<div class="pocket none" data-cell="${i}"></div>`)).join('');
+const wimSays = (says: string | null) => (says ? `<div class="wim-line" role="status">${WIM}<p>${says.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p></div>` : '');
+const deeds = (chest: Thing, bag: Readonly<Items>, bar: Bar, cells: readonly (Lying | null)[]) => `<button type="button" data-at="match" data-match ${listItems(matching(chest, bag, bar)).length ? '' : 'disabled'} title="Puts everything in that this chest already has some of">Put matching in</button><button type="button" data-at="all" data-all ${cells.some(Boolean) ? '' : 'disabled'}>Take all</button><button type="button" data-at="tidy-chest" data-tidy="chest" title="Sorts the chest by kind">Sort</button>`;
+
 /** The chest: its pockets, where each thing stays in its own, what Wim says, and the buttons. */
 export const chestPage = (chest: Thing, bag: Readonly<Items>, bar: Bar, cells: readonly (Lying | null)[], says: string | null): string => `<section class="stored whole-names">
-    <div class="pockets">${cells.map((c, i) => (c ? `<button type="button" class="pocket" data-at="stored-${i}" data-cell="${i}" data-stored="${c.item}"${rareMark(c.item)} data-nth="${c.nth}" data-tip="${c.item}" aria-label="${ITEMS[c.item].name}, ${c.count}">${picture(c.item)}${isLoose(c.item) || c.count > 1 ? `<b class="count">${c.count}</b>` : ''}<span>${ITEMS[c.item].name}</span></button>` : `<div class="pocket none" data-cell="${i}"></div>`)).join('')}</div>
-    ${says ? `<div class="wim-line" role="status">${WIM}<p>${says.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p></div>` : ''}
-    <footer><button type="button" data-at="match" data-match ${listItems(matching(chest, bag, bar)).length ? '' : 'disabled'} title="Puts everything in that this chest already has some of">Put matching in</button><button type="button" data-at="all" data-all ${cells.some(Boolean) ? '' : 'disabled'}>Take all</button><button type="button" data-at="tidy-chest" data-tidy="chest" title="Sorts the chest by kind">Sort</button></footer></section>`;
+    <div class="pockets">${slotsOf(cells)}</div>
+    ${wimSays(says)}
+    <footer>${deeds(chest, bag, bar, cells)}</footer></section>`;
+/** The same above the small inventory: nine slots in a row, in a box of its own. */
+export const crateOf = (chest: Thing, bag: Readonly<Items>, bar: Bar, cells: readonly (Lying | null)[], says: string | null, shut: string): string => `<section class="crate" data-crate="${crateLook.is}"><u></u><i></i><i></i><i></i><i></i>
+    <header>${picture('storage_chest', false, true)}<h2><span>Storage </span>chest</h2>${deeds(chest, bag, bar, cells)}${shut}</header>
+    <div class="pockets">${slotsOf(cells)}</div>${wimSays(says)}</section>`;

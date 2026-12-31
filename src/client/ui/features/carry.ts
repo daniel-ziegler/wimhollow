@@ -59,7 +59,7 @@ export function carrying(host: Host) {
     return laid('bag', mine().filter(takesSpace).flatMap(item => host.stacks(item).flatMap((s, nth) => (s.slot === null ? [{ item, count: s.count, started: s.started, nth }] : []))), spacesIn(host.bag()));
   }
   /** A few pockets more than it has things, because a chest never gets full. */
-  const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
+  const inChest = (): (Lying | null)[] => { const at = host.chest(); return at ? laid(chestOf(), at.stacks, host.quick() ? Math.max(27, Math.ceil((at.stacks.length + 1) / 9) * 9) : Math.max(20, Math.ceil((at.stacks.length + 1) / 5) * 5)) : []; };
   /** What takes no pocket. In the bar it lies there. */
   const spare = (item: ItemId) => host.bag()[item] ?? 0;
   const unpocketed = () => mine().filter(item => !takesSpace(item) && !(item === 'deeper_backpack' && packOf(host.bag())) && spare(item) > 0 && host.stacks(item).every(s => s.slot === null));
@@ -138,7 +138,7 @@ export function carrying(host: Host) {
     const now = performance.now();
     landing = landing.filter(l => l.until > now);
     for (const e of hud.querySelectorAll('.lands')) e.classList.remove('lands');
-    for (const e of hud.querySelectorAll('.shuts, .takes')) e.classList.remove('shuts', 'takes');
+    for (const e of hud.querySelectorAll('.shuts, #worn .takes')) e.classList.remove('shuts', 'takes');
     for (const l of landing) elementOf(l.place, l.item)?.classList.add('lands');
     document.body.classList.toggle('carrying', !!held); const seed = !!held && isSeed(held.item); document.body.classList.toggle('carrying-seed', seed); document.body.classList.toggle('carrying-gear', !!held && !seed && !takesSpace(held.item)); document.body.classList.toggle('grabs', !!press?.moving); document.body.classList.toggle('dragging', !!press?.moving);
     if (!held || !host.isOpen()) { ghost.hidden = true; says(''); flier?.e.remove(); flier = null; return; }

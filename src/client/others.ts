@@ -25,7 +25,7 @@ export function settle(fights: boolean, passed: number) {
 }
 
 /** A small heart over a friend who has little health left, in place of the name and bar that were there. below: from how little on, as a part of all their health. It goes a little above that. In the address: `&hurt=0.5`, and 0 leaves it out. */
-export const hurtSign = { on: true, below: 0.35, gone: 0.07 };
+export const hurtSign = { on: true, /** Their whole health in a small bar instead (ally-bars.ts). */ bar: true, below: 0.35, gone: 0.07 };
 
 /** What the address asks for. main.ts hands it over, because the tests have none. */
 export function askedOf(query: URLSearchParams) {

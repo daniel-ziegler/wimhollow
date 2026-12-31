@@ -4,7 +4,7 @@ import type { ItemId } from '../../rules/items';
 import { TEST } from '../address';
 import { RARITY_WORDS } from '../../rules/rare';
 import { gearTop } from './gear-top-on';
-import { chooseCarried, menuButtons } from './menus-on';
+import { chooseCarried, chooseCrate, menuButtons } from './menus-on';
 import { showLook } from './looks';
 import { rareLook, rareNow } from './rare-now';
 import './rare-look.css';
@@ -24,7 +24,8 @@ export function rareSwitch(redraw: () => void, ask: (carry: object) => void = ()
   const draw = () => { marks(); element.innerHTML = menuButtons(); };
   element.addEventListener('pointerdown', e => e.stopPropagation());
   element.addEventListener('click', e => {
-    const { load, rows } = (e.target as Element).closest('button')?.dataset ?? {}, carry = chooseCarried(load, rows);
+    const { load, rows, crate } = (e.target as Element).closest('button')?.dataset ?? {}, carry = chooseCarried(load, rows);
+    if (chooseCrate(crate)) { draw(); redraw(); return; }
     if (carry) { ask(carry); draw(); redraw(); }
   });
   document.body.append(element); draw();

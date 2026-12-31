@@ -15,6 +15,7 @@ import { alongPerch, isPerched, STEEP } from './waterfall';
 import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } from './map';
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
+import { lifts, tooSteep } from './house';
 import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
@@ -116,10 +117,13 @@ export class Land {
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
     return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }
+  /** How many raised floors and stairs there are. Without any, nobody has to ask how high they stand, see house.ts. */
+  raises = 0;
   /** Adds a thing, or replaces the one with the same number. */
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
+    if (lifts(thing)) this.raises++;
     if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket(westBy(this.map));
     const alike = this.thingsByKind.get(thing.kind);
     if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
@@ -130,6 +134,7 @@ export class Land {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
+    if (lifts(thing)) this.raises--;
     if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market, westBy(this.map));
     this.thingsByKind.get(thing.kind)?.delete(thing);
     for (const key of this.keysOf(thing)) {
@@ -504,7 +509,7 @@ export class Land {
     }
     // Slide along water and the world's edge. A cliff never moves anyone against the way they walk, or they would shake in its corners.
     const goes = (toX: number, toZ: number) => {
-      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ)) return false;
+      if (((atCliff || wedged) && (toX - body.x) * move.dx + (toZ - body.z) * move.dz < 1e-6) || !this.canWalk(toX, toZ) || (this.raises > 0 && tooSteep(this, body, toX, toZ))) return false;
       body.x = toX; body.z = toZ;
       return true;
     };
