@@ -31,7 +31,7 @@ export const STRONGHOLD = {
   silk: 0.25,
   /** And so many times the usual chance for rarer things (rarer.ts), for the same reason as the prize. */
   rare: 3,
-  /** With the scary Elites (kinds/dread.ts) only so many of them, the leader first, are above a Veteran. In `npm run balance:gains` groups win against all of them too, but fall about twice as often for hardly more silk. */
+  /** Where they have the scary Elites (kinds/dread.ts), which is only in the lab's trials, only so many of them, the leader first, are above a Veteran. In `npm run balance:gains` groups win against all of them too, but fall about twice as often for hardly more silk. */
   scary: 2,
 };
 /** What a stronghold with these enemies gives. */
@@ -39,7 +39,7 @@ export const prizeOf = (who: Big['camps'][number]['who']): readonly ItemId[] => 
 /** Who is in a stronghold of this danger, or null if it is a usual home. */
 export function strongholdAt(big: Big, danger: number): Big['camps'][number]['who'] | null {
   const who = danger >= RAISES ? big.camps.findLast(c => danger >= c.from)?.who ?? null : null;
-  if (!who || !DREAD.on) return who;
+  if (!who || !DREAD.on || !DREAD.below) return who;
   let left = STRONGHOLD.scary;
   return who.map(one => (!isFrom('elite', rankOf(one[1])) || left-- > 0 ? one : [one[0], 'veteran'] as const));
 }

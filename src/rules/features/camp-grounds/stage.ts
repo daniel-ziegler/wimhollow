@@ -15,6 +15,7 @@ import { addFoe, canFight, harm, hurtPlayer, impsIn, isDown, removeFoe, removeIm
 import { luckyFind } from '../drops';
 import type { Imp } from '../imps';
 import { fullHealth, kindOf, type ImpKind } from '../kinds';
+import { ease } from '../kinds/dread';
 import { lastsAt } from '../kinds/lasting';
 import { rankOf, TIER_IDS, type TierId } from '../kinds/ranks';
 
@@ -202,11 +203,13 @@ export class Stage {
       if (!imp) continue;
       const front = this.at(right, up - 1); imp.facing = Math.atan2(front.x - want.x, front.z - want.z);
       if (squad.sleeps) { imp.rests = true; imp.stroll = { x, z, until: Infinity }; }
-      imp.climbs = true; squad.foes.push(imp);
+      imp.climbs = true; squad.foes.push(imp); this.suit(imp);
       return imp;
     }
     return null;
   }
+  /** In a camp for one or two, its Elites go easy on somebody who has come alone. That is settled before the first blow and stays so, also when a friend comes later. */
+  private suit(imp: Imp) { if (this.camp.group <= 2 && ease(imp, this.alone)) imp.hp = fullHealth(kindOf(imp), imp, true); }
   /** One that fell gets up again there and goes for the closest person. lasts: with that part of its health. It gives nothing more. */
   again(squad: Squad, kind: ImpKind, tier: TierId, at: Spot, lasts: number): Imp | null {
     if (this.bare || this.done) return null;
@@ -328,6 +331,7 @@ export class Stage {
   step() {
     const { adventure } = this;
     for (const p of this.here) if (!this.read.has(p.id)) this.hear(p);
+    if (this.camp.group <= 2) for (const imp of this.foesHere) if (imp.target === null && imp.hp === fullHealth(kindOf(imp), imp, true)) this.suit(imp);
     if (this.done) return;
     this.squads.slice(0, this.first).forEach((squad, n) => { if (squad.foes.length && !squad.left && !this.beaten.squads.has(n)) { this.beaten.squads.add(n); this.remember(); } });
     for (const s of [...this.laters]) if (this.now >= s.at) { this.laters.splice(this.laters.indexOf(s), 1); s.run(); }
