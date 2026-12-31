@@ -19,7 +19,9 @@ import { LEAP } from '../rules/features/right-clicks-more';
 import { DAGGERS } from '../rules/features/dagger-rounds';
 import { turnLasts, vanishes, VANISH } from '../rules/features/daggers';
 import { carriesOn, carrySteps, LUNGE, lungeHolds, lungeOf, lungeSteps, stabLasts } from '../rules/features/spear';
-import { IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
+import { pullOf } from '../rules/features/gather';
+import { HOOK_IN, hookWay } from '../rules/features/halberd';
+import { DRAG, IMP_STATES, wrap, type ImpState } from '../rules/features/imps';
 import { IMP_KIND_IDS, kindOf, paceOf, type ImpKind } from '../rules/features/kinds';
 import { isRank } from '../rules/features/kinds/ranks';
 import type { Energy } from '../rules/spirit';
@@ -46,7 +48,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: BASH.before ? [42, 46, 70, 0, 90] : [70, 20, 49, 0, 90], nightglass_daggers: [40, 40, 40, 44, 34, 40, 50, 88, 40, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], nightglass_halberd: [70, 70, 118, 40, 120], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -90,7 +92,7 @@ const APART = 0.55;
 const CHARGING = 0.5, RUSHING = 0;
 
 /** A throw that this browser shows by itself, from the moment of the hit on. ends: when it is over by the server's clock, once the server has said so. flies: see Throw. */
-interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Somebody else's blow: it sets off softly instead of with a jerk. */ glides?: true; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number }
+interface Flung { from: { x: number; z: number }; to: { x: number; z: number }; at: number; ms: number; flies: boolean; ends: number | null; /** Somebody else's blow: it sets off softly instead of with a jerk. */ glides?: true; /** Through the air, so many tiles high in the middle, and turning over once. */ high?: number; /** On the hook of a Nightglass Halberd, around whoever swings it. off, gap: where it was as it was caught, from the way they look, and caught: when that shows here. */ around?: { by: number; dir: number; off: number; gap: number; caught: number } }
 /** So long a throw waits for the server's word before it is taken back, and how soon a difference between the two is gone, in milliseconds. */
 /** The first part of the way comes on slowly, and from then on it is where it really is. */
 const softly = (q: number) => q * smooth(Math.min(1, q / 0.35));
@@ -468,7 +470,7 @@ export class Fight {
     for (const id of this.imps.keys()) if (!here.has(id)) this.imps.delete(id);
   }
 
-  private mark(imp: SeenImp, dir: number, by: number, now: number, far = false, /** It is the last one of a swing that hit several. */ last = false) {
+  private mark(imp: SeenImp, dir: number, by: number, now: number, far = false, /** It is the last one of a swing that hit several. */ last = false, /** It drags it toward so far ahead of you. */ gathers = by === this.game.you && !far ? this.gathersTo() : 0) {
     // A kind that is hard on this side takes no harm. The blade swings on.
     const { damage, push } = this.blowOf(by);
     if (kindOf(imp).takes?.(imp, dir, { damage, push, far }) === 0) { imp.hitAt = now; if (moves(by)) { imp.feltAt = now; imp.feltGentle = false; } imp.hitDir = dir; this.news_.push({ t: 'clink', by, x: imp.x - Math.sin(dir) * kindOf(imp).target, z: imp.z - Math.cos(dir) * kindOf(imp).target, dir, weapon: this.weaponOf(by), heavy: false, sparks: !far }); return; }
@@ -478,20 +480,51 @@ export class Fight {
     if (by === this.game.you && !far && imp.hp > 0) this.guess(imp);
     // Your own blow throws it at once. Everything else comes with the server's word, see flingAs.
     const left = pushLeft(imp.pushes, by, now, true), goes = by === this.game.you && !far && imp.state !== 'stunned' ? kindOf(imp).thrown?.({ push: push * left }) : null;
+    const pulls = gathers && by === this.game.you && !far && imp.hp > damage && kindOf(imp).thrown && !elementsOf(this.game).ethereal.has(by) ? pullOf(this.game.position, this.swings.get(by)?.dir ?? dir, gathers, imp, kindOf(imp).power?.pushed) : null;
+    if (pulls) { if (imp.state !== 'stunned') this.fling(imp, endOf(this.game.land, imp, pulls.way, pulls.tiles), DRAG.ms, false, now, null); return; }
     if (!goes) return;
     const { tiles, ms, flies } = shorter(goes, left);
     imp.pushes = pushedBy(imp.pushes, by, tiles, now);
     this.fling(imp, endOf(this.game.land, imp, dir, tiles), ms, flies, now, null);
   }
+  /** How far ahead of you the blow that lands now brings everyone together, or 0. */
+  private gathersTo(): number { const swing = this.swings.get(this.game.you); return swing ? (this.moveOf(swing).gathers ?? 0) * this.bigOf(this.game.you) : 0; }
   private fling(imp: SeenImp, { x, z }: { x: number; z: number }, ms: number, flies: boolean, now: number, ends: number | null) { delete imp.off; imp.flung = { from: { x: imp.x, z: imp.z }, to: { x, z }, at: now, ms, flies, ends }; }
   /** Somebody tossed it over their head. ends: by the server's clock. */
   tossed(id: number, to: { x: number; z: number }, ms: number, ends: number, high: number) { const imp = this.imps.get(id); if (imp) { this.fling(imp, to, ms, false, this.now, ends); imp.flung!.high = high; } }
+  /** The hook of a Nightglass Halberd has it. On your own screen the turn has begun already, so it catches up with the blade. */
+  hooked(id: number, by: number, to: { x: number; z: number }, dir: number, off: number, gap: number, ms: number, ends: number) {
+    const imp = this.imps.get(id), swing = this.swings.get(by); if (!imp) return;
+    this.fling(imp, to, ms, false, this.now, ends);
+    if (swing?.weapon === 'nightglass_halberd' && swing.move === WEAPONS.nightglass_halberd.moves.length) imp.flung!.at = Math.min(this.now, swing.at + WEAPONS.nightglass_halberd.special.contact / swing.quick);
+    imp.flung!.around = { by, dir, off, gap, caught: this.now };
+  }
+  /** Where the one on the hook is: out at the end of the blade, and at last where it lands. */
+  private onHook({ from, to, at, around }: Flung): { x: number; z: number } {
+    const { by, dir, off, gap, caught } = around!, me = (by === this.game.you ? this.game.position : this.game.people.get(by)?.shown) ?? from, t = this.now - at;
+    const comes = smooth(Math.min(1, (this.now - caught) / 110)), way = dir + off + wrap(hookWay(t) - off) * comes, far = gap + (HOOK_IN.holds - gap) * comes, drops = smooth(Math.max(0, Math.min(1, (t / HOOK_IN.swings - 0.8) / 0.2)));
+    const x = me.x + Math.sin(way) * far, z = me.z + Math.cos(way) * far;
+    return { x: x + (to.x - x) * drops, z: z + (to.z - z) * drops };
+  }
+  /** One picture of your own turn with the hook: whoever it comes past is hit now, and not only once the server says so. */
+  private hooks(swing: Swing, now: number) {
+    const { contact } = WEAPONS.nightglass_halberd.special, { reach } = WEAPONS.nightglass_halberd.special, { x, z } = this.game.position, t = (now - swing.at) * swing.quick - contact;
+    if (t <= 0 || this.down.has(this.game.you)) return;
+    const was = swing.way ?? hookWay(0), is = swing.way = hookWay(t), met = swing.met ??= new Set<number>();
+    if (is === was) return;
+    for (const imp of this.imps.values()) {
+      const dx = imp.x - x, dz = imp.z - z, way = Math.atan2(dx, dz);
+      if (met.has(imp.id) || imp.flung?.around || met.size >= WEAPONS.nightglass_halberd.most || !this.standing(imp) || Math.hypot(dx, dz) > reach * this.bigOf(this.game.you) + kindOf(imp).target + 0.1 || !passes(way - swing.dir, was, is)) continue;
+      met.add(imp.id); this.mark(imp, way, this.game.you, now, false, false, HOOK_IN.ahead);
+    }
+  }
   /** The server says where a hit throws it. If your screen shows that throw already, it only ends in the server's place. */
   private flingAs(imp: SeenImp, m: Record<string, unknown>, now: number) {
     if (!Array.isArray(m.to)) return;
     const to = { x: num(m.to[0]), z: num(m.to[1]) }, { flung } = imp;
     // Your own blows are on the list already, but not what you threw or shot.
     if ((m.by !== this.game.you || !flung || flung.ends !== null) && !m.drags) imp.pushes = pushedBy(imp.pushes, num(m.by), Math.hypot(to.x - imp.x, to.z - imp.z), now);
+    if (flung?.around) { flung.ends = num(m.ends); return; }
     if (!flung || flung.ends !== null || m.by !== this.game.you) { this.fling(imp, to, num(m.ms), m.flies === true, now, num(m.ends)); if (!moves(num(m.by))) imp.flung!.glides = true; return; }
     // A little further here or there is made up for once it has landed, so that a hit always looks the same.
     flung.ends = num(m.ends);
@@ -540,6 +573,7 @@ export class Fight {
       if (now - swing.at > move.time + Math.max(500, chainOf(swing.weapon, this.quickOf(who)) + 50) + (swing.flows ? FINALE.waits : 0)) this.swings.delete(who);
     }
     for (const [who, swing] of this.swings) if (swing.turns) this.turn(who, swing, swing.turns, now);
+    { const mine = this.swings.get(this.game.you); if (mine?.weapon === 'nightglass_halberd' && mine.move === WEAPONS.nightglass_halberd.moves.length) this.hooks(mine, now); }
     // Nothing holds up a shield in the air: not a hit, not a blow that you take, and not the slow moment after the last enemy.
     for (const [who, flight] of this.flights) this.flies(who, flight, elapsedMs, now);
     if (this.flurry) {
@@ -626,7 +660,7 @@ export class Fight {
     imp.z = from.z + ((to?.z ?? from.z) - from.z) * share;
     const { flung } = imp;
     if (flung) {
-      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, q = Math.min(1, t / flung.ms), here = flung.high ? { x: flung.from.x + (flung.to.x - flung.from.x) * q, z: flung.from.z + (flung.to.z - flung.from.z) * q } : alongThrow(flung.from, flung.to, flung.glides ? softly(q) : q);
+      const t = this.now - flung.at, over = flung.ends === null ? t > FLUNG.waits : at >= flung.ends, q = Math.min(1, t / flung.ms), here = flung.around ? this.onHook(flung) : flung.high ? { x: flung.from.x + (flung.to.x - flung.from.x) * q, z: flung.from.z + (flung.to.z - flung.from.z) * q } : alongThrow(flung.from, flung.to, flung.glides ? softly(q) : q);
       if (over && t >= flung.ms) { imp.off = { x: (imp.off?.x ?? 0) + here.x - imp.x, z: (imp.off?.z ?? 0) + here.z - imp.z }; imp.flung = undefined; }
       else { imp.x = here.x; imp.z = here.z; }
     }

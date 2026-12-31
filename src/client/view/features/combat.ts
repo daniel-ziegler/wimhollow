@@ -15,6 +15,7 @@ import { STAFF } from '../../../rules/features/healing';
 import { heldFor, isHeld } from '../../../rules/features/right-clicks';
 import { ARC, arcFar } from '../../../rules/features/right-clicks-more';
 import { rushCharge } from '../../../rules/features/spear';
+import { HOOK_IN, hookWay } from '../../../rules/features/halberd';
 import { bladeWay, DRAWN, SPIN, spinning } from '../../../rules/features/twirl';
 import { BOLTS } from '../../../rules/features/magic-bolt';
 import { chargeOf } from '../../../rules/features/storm-staff';
@@ -229,6 +230,15 @@ class Foe {
     if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
     const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true; this.aloft = 0;
+    if (flung?.around) {
+      // On the hook it hangs a little above the ground and leans away from whoever swings it.
+      const q = clamp((now - flung.at) / flung.ms), by = this.game.people.get(flung.around.by)?.shown;
+      if (q < 1) {
+        this.aloft = 0.42 * Math.sin(Math.PI * Math.min(1, q * 1.15)); matrix.makeTranslation(imp.x, this.aloft, imp.z);
+        if (by) tip(matrix, Math.atan2(imp.x - by.x, imp.z - by.z), 0.7 * Math.sin(Math.PI * q));
+        matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z)); return;
+      }
+    }
     if (flung?.high) {
       // Tossed through the air: it turns over once, around its middle.
       const q = clamp((now - flung.at) / flung.ms), middle = FIGURES[imp.kind].tall * 0.45;
@@ -546,6 +556,11 @@ const daggerCuts = (): readonly Cut[] => DAGGER_CUTS[DAGGERS.round] ??= danceNow
   return { flows: true, body: ACTED, blade: trails[i] || i > 7 ? [flat(side * 2, 0, 1.1), flat(-side * 1.7, 0, 1.3), flat(-side * 1.7, 0, 1.3)] : [flat(0, 0, 1), flat(0, 0, 1.7), flat(0, 0, 1.7)], from, for: to - from, rest: rests[i]!, holds: holds[i]!, oomph: oomph[i]!, ...(trails[i] === null && { thrust: true as const }) };
 });
 const DAGGER_CUTS: { [R in 1 | 2]?: readonly Cut[] } = {};
+const stretched = (tracks: Tracks, by: number): Tracks => Object.fromEntries((Object.entries(tracks) as [PartOf, readonly (readonly [number, number])[]][]).map(([p, keys]) => [p, keys.map(([ms, v]) => [ms * by, v] as const)]));
+/** When the halberd's chop lands. */
+const CHOP = WEAPONS.nightglass_halberd.moves[2].contact;
+/** The speeds with which its hook sets off and ends, so that the body turns exactly as `hookWay` says. */
+const HOOKS = [0.45, 1.55] as const;
 /** The second tier of weapons, each of which goes its own ways. */
 const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // Their moves are in moves/dagger-dance.ts. Here is only when they cut, which way for whoever is hit, and how hard.
@@ -565,6 +580,13 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
     { body: [[1.7, 0.02, 3.6, 0.9, 0, 0, 0, 0], [-1.15, 0.3, 3.8, -1.3, 0, 0, 0, 0], [-1.4, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.9, 0.3, [1.95, -0.1], 1.1), two(-2.3, -0.06, [-0.6, -0.3], 1.35), two(-2.65, 0, [-0.7, -0.3], 1.2)], pace: [0.25, 0.5], from: 325, for: 128, rest: 700, holds: 170, oomph: 1.7 },
     { tracks: SLAMS, via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 6.5, from: 335, to: 478 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.2, 1.4, 0, 0, 0, 0, 0.75], [1.05, 0.24, 4.6, 1.2, 0, 0, 0, 0, 0.45]], blade: [cleaving(0), cleaving(1), two(1.75, -0.2, [1.35, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, bites: 0.16, from: 330, for: 150, stays: 240, rest: 990, holds: 170, oomph: 2.4 },
     { body: [[-1.25, 0.14, 4.8, -1.1, 0, 0, 0, 0, 0.3], [-0.2, 0.1, 3, 0.9, 0, 0, 0, 0, 0.1], [0.6, 0.18, 3.2, 1, 0, 0, 0, 0, 0.15]], blade: [two(DRAWN, -0.04, [-0.7, -0.45], 1.1), two(-0.35, -0.08, [-0.15, -0.25], 1.5), two(0.95, -0.06, [0.75, -0.4], 1.2)], sinks: true, from: spinning().from, for: spinning().for, rest: WEAPONS.frostfang.special.time, holds: 120, oomph: 1.25 },
+  ],
+  // Two flat sweeps at knee height, as if everyone were raked together, and the axe that is heaved up and comes down on them. The last is the hook: it goes in ahead, and the whole body turns around once with whoever is on it (`hookWay` in rules/features/halberd.ts has the same way).
+  nightglass_halberd: [
+    { body: [[-1.7, 0.12, 4.6, -1, 0, 0, 0, 0, 0.2], [1.1, 0.34, 4.4, 1.3, 0, 0, 0, 0, 0.12], [1.35, 0.24, 3.8, 1.2, 0, 0, 0, 0, 0.1]], blade: [two(-2.5, 0.02, [-1.1, -0.35], 1.1), two(1.75, -0.16, [1.25, -0.5], 1.45), two(2.15, -0.1, [1.55, -0.45], 1.2)], pace: [0.25, 0.4], from: 318, for: 150, rest: 700, holds: 170, oomph: 1.5 },
+    { body: [[1.7, 0.12, 4.6, 1, 0, 0, 0, 0, 0.2], [-1.1, 0.34, 4.4, -1.3, 0, 0, 0, 0, 0.12], [-1.35, 0.28, 3.4, -1.3, 0, 0, 0, 0]], blade: [two(2.55, 0.02, [1.8, -0.35], 1.1), two(-1.85, -0.16, [-0.5, -0.5], 1.45), two(-2.3, -0.06, [-0.65, -0.4], 1.2)], pace: [0.25, 0.4], from: 288, for: 150, rest: 670, holds: 170, oomph: 1.5 },
+    { tracks: stretched(SLAMS, CHOP / 480), via: { at: -110, points: { yaw: -2.85, elev: 1.05, roll: 0 }, goes: { yaw: -0.011, elev: -0.005 } }, leaps: { high: 9, from: 370, to: CHOP - 2 }, body: [[-0.4, -0.22, -0.6, -1.1, 0, 0, 0, 0, -0.5], [0.1, 0.36, 5.4, 1.5, 0, 0, 0, 0, 0.8], [-0.4, 0.24, 4.2, 0.6, 0, 0, 0, 0, 0.35]], blade: [cleaving(0), cleaving(1), two(-1.3, -0.2, [-0.3, -0.75], 1.05)], arc: cleaving, lofts: true, over: HEAVE.over, from: CHOP - 150, for: 150, stays: 280, rest: 1090, holds: 190, oomph: 2.7 },
+    { body: [[-0.5, 0.42, 5, 1.7, 0, 0, 0, 0, 0.35], [-0.15, -0.16, 3.4, 0.7, 0, 0, 0, 0, -0.25], [0.35, 0.3, 4.6, 1.2, 0, 0, 0, 0, 0.35]], blade: [two(hookWay(0), -0.02, [-0.35, -0.3], 1.55), two(0, 0, [0, -0.2], 1.5), two(0.5, -0.2, [0.4, -0.5], 1.25)], sinks: true, spin: Math.PI * 2, pace: HOOKS, from: WEAPONS.nightglass_halberd.special.contact, for: HOOK_IN.swings, rest: 1150, holds: 130, oomph: 1.8 },
   ],
   // A dance that never stops turning the same way. A slice runs on into two turns of the whole body, which climb and wind up into a charge, and that lets go into one more wide turn. The fifth sends the bolt out of the back end.
   // The shield turns upright far behind the shoulder, the whole body goes after it, and all of its face lands at once. After a breath come two quick slashes with the rim.
@@ -742,12 +764,13 @@ const seen = (cut: Cut) => (cut.tracks ? { from: cut.from + cut.for * 0.45, for:
 function swinging(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, came: Going = STILL): { stance: Stance; blade: Blade; spin?: number; hop: number } {
   const cut = waysOf(weapon)![move]!, held = swung(weapon, move, ms, from, fromBlade, came);
   const hop = hopOf(cut, ms);
-  return { ...held, ...(cut.acts && { stance: acting(cut, ms, from) }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }), hop };
+  return { ...held, ...(cut.acts && { stance: acting(cut, ms, from) }), ...(LONG.has(weapon) && { blade: skimming(weapon, held.stance, held.blade, hop, cut, ms) }), hop };
 }
 const tipAt = new THREE.Vector3();
-/** The Silver Greatsword is so long that a low blade would be in the ground. Its tip runs along the grass instead, except where a blow drives it in. */
-function skimming(stance: Stance, blade: Blade, hop: number, { bites = 0, from, for: long, stays = 0 }: Cut, ms: number): Blade {
-  const end = from + long, reach = tipOf('frostfang') + 0.04, low = 0.07 - (bites + 0.07) * Number(bites > 0) * clamp((ms - from) / long) * (1 - smooth(clamp((ms - end - stays) / 160)));
+/** These are so long that a low blade would be in the ground. Their tip runs along the grass instead, except where a blow drives it in. The head of the halberd is wide, so it stays higher, and only its edge bites. */
+const LONG: ReadonlySet<WeaponName> = new Set(['frostfang', 'nightglass_halberd']);
+function skimming(weapon: WeaponName, stance: Stance, blade: Blade, hop: number, { bites = 0, from, for: long, stays = 0 }: Cut, ms: number): Blade {
+  const end = from + long, reach = tipOf(weapon) + 0.04, above = weapon === 'nightglass_halberd' ? 0.32 : 0.07, low = above - (bites + above) * Number(bites > 0) * clamp((ms - from) / long) * (1 - smooth(clamp((ms - end - stays) / 160)));
   let lifted = blade;
   // Lifting it moves the hands a little too, so it looks twice.
   for (let i = 0; i < 2; i++) {
@@ -768,7 +791,7 @@ function springing(weapon: WeaponName, move: number, from: Stance, fromBlade: Bl
 const hurls = (weapon: WeaponName, move: number) => !!waysOf(weapon)?.[move]?.hurls;
 const whips = (weapon: WeaponName, move: number) => WHIP.on && WHIPPED.has(weapon) && !!waysOf(weapon)?.[move];
 /** How far around a moment a swing is evened out, in milliseconds. The longest blades show the most of a corner. */
-const EVEN: { readonly [W in WeaponName]?: number } = { frostfang: 28, bellringer: 18, greatsword: 16, acorn_maul: 14 };
+const EVEN: { readonly [W in WeaponName]?: number } = { frostfang: 28, nightglass_halberd: 26, bellringer: 18, greatsword: 16, acorn_maul: 14 };
 /** A swing as its cut has it, which goes on as fast as each part went before (for each second). */
 function hauledBy(weapon: WeaponName, move: number, from: Stance, fromBlade: Blade, sped: Body | null): (ms: number) => Body {
   const was = bodyOf({ stance: from, blade: fromBlade, more: null }), going = sped ? goingFrom(heldOf(was), heldOf(Object.fromEntries(PARTS.map(p => [p, was[p] + sped[p] / 1000])) as Body), 1) : STILL;
@@ -805,7 +828,7 @@ function whipping(weapon: WeaponName, move: number, from: Stance, fromBlade: Bla
   return ms => {
     const held = heldOf(led(ms)), hop = hopOf(cut, ms), late = ms - end, spin = leaves && late >= 0 ? leaves * late * Math.exp(-late / LEANS_ON) : swung(weapon, move, ms, from, fromBlade, STILL).spin;
     const nod = cut.nods && held.more ? nodding(cut.nods, ms) : 0;
-    return { ...held, ...(nod && { more: { ...held.more!, head: [held.more!.head[0], held.more!.head[1] + nod, held.more!.head[2]] as const } }), hop, ...(spin !== undefined && { spin }), ...(weapon === 'frostfang' && { blade: skimming(held.stance, held.blade, hop, cut, ms) }) };
+    return { ...held, ...(nod && { more: { ...held.more!, head: [held.more!.head[0], held.more!.head[1] + nod, held.more!.head[2]] as const } }), hop, ...(spin !== undefined && { spin }), ...(LONG.has(weapon) && { blade: skimming(weapon, held.stance, held.blade, hop, cut, ms) }) };
   };
 }
 /** A swing as it goes on from how somebody stood, and from the swing before it if that is still going. */
@@ -869,7 +892,7 @@ function twirling(turns: number, from: Stance, fromBlade: Blade, came: Going): (
       spin = run(all + DRAWN - out.yaw, all);
       stance = each(turning, still, smooth(q)); blade = { ...blend(out, rests, smooth(q)), yaw: way - spin };
     }
-    return { stance, blade: skimming(stance, blade, 0, cut, 0), spin, hop: 0 };
+    return { stance, blade: skimming('frostfang', stance, blade, 0, cut, 0), spin, hop: 0 };
   };
 }
 function swung(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, came: Going): { stance: Stance; blade: Blade; spin?: number } {

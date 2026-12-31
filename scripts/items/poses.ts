@@ -2,7 +2,7 @@
 import type { ItemId } from '../../src/rules/items';
 
 export const POSES: { readonly [I in ItemId]?: { turn?: readonly [number, number, number]; from?: number } } = {
-  bloom_staff: { turn: [0.25, 0.2, -0.72], from: 0.15 }, nightglass_daggers: { turn: [0, 0.15, 0], from: 0.05 }, harvest_sickle: { turn: [0, 0.25, -0.5], from: 0.1 }, acorn_maul: { turn: [0, -0.2, -0.5], from: 0.1 },
+  bloom_staff: { turn: [0.25, 0.2, -0.72], from: 0.15 }, nightglass_halberd: { turn: [0, 0.2, -0.75], from: 0.05 }, nightglass_daggers: { turn: [0, 0.15, 0], from: 0.05 }, harvest_sickle: { turn: [0, 0.25, -0.5], from: 0.1 }, acorn_maul: { turn: [0, -0.2, -0.5], from: 0.1 },
   acorn_shield: { turn: [0, -0.42, 0.08], from: 0.12 },
   wooden_quiver: { turn: [0, 0.3, -0.42], from: 0.12 },
   silver_knives: { turn: [0, 0.15, -0.35], from: 0.05 },
