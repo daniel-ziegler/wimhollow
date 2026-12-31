@@ -84,7 +84,7 @@ import { fromRight, KINDS, LAID, LAY, RELAID, type Slot } from '../../../rules/f
 import { TURNED } from '../../../rules/features/turned';
 import type { FeatureView, Near, Scene } from './scene';
 import { Cuts } from './cuts';
-import { Stir } from './stir';
+import { HEAD, Stir } from './stir';
 import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
@@ -1280,7 +1280,7 @@ class CombatScene implements Scene {
     this.group.add(this.wind.group, this.wave.mesh, this.bits.mesh, this.sparks.mesh, this.gashes.group, this.cuts.mesh, this.marks.mesh, ...this.stars.map(s => s.mesh));
   }
   first() { const lane = new Lane('imp').mesh; lane.visible = true; return [lane, new Marks('imp', 1).group, new Streak().mesh, new Slash().mesh, new Cuts().mesh, ...this.wind.first()]; }
-  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); }
+  onLand(land: ForestView) { this.stir.land = land; this.group.add(land.clippings.mesh); under.at = (x, z) => land.groundAt(x, z); under.mow = (...a) => land.mow(...a); }
   welcome() { this.fight.welcome(); this.wind.clear(); }
   get walkers() {
     return [...this.fight.imps.values()].filter(imp => imp.state !== 'dead').flatMap(imp => this.foes.get(imp.id)?.steps ?? [{ x: imp.x, z: imp.z, r: FIGURES[imp.kind].wide }]);
@@ -1534,8 +1534,10 @@ class CombatScene implements Scene {
     const rings = weapon !== 'bellringer';
     if (rings && wind.ring === 'today') this.wave.at = now; this.wave.size = Math.sqrt(hard) * (ahead ? (step.reach ?? own.reach) * 0.95 : grownOf(weapon)) * big; this.wave.mesh.position.set(x, 0.05, z);
     if (rings) this.wind.ring({ x, z, far: this.wave.size * 1.2, from: 0.3, at: now, ends: now + 200, early: 2.4, tint: tintOf(weapon, elementsOf(this.game).edges.get(who)) });
-    this.bits.throw('dust', Math.round(9 * hard), x, z, 0, Math.PI, 2.6 * Math.sqrt(hard), DUST); if (this.stir.land?.groundAt(x, z) !== 'water') this.bits.throw('petal', 5, x, z, dir, 0.9, 2.2, FRESH);
-    if (hard > 1) { this.bits.throw('dust', Math.round(5 * hard), x, z, 0, Math.PI, 4, SOIL); if (rings) this.stir.ring(x, z, 2.4 * hard, 0.8 * hard, now); }
+    // What flies up does so from below the weapon itself, such as the head of a hammer, also where its ring goes out from closer by.
+    const head = ahead ? Math.max(far, HEAD * big) : far, px = at.x + Math.sin(dir) * head, pz = at.z + Math.cos(dir) * head;
+    this.bits.throw('dust', Math.round(9 * hard), px, pz, 0, Math.PI, 2.6 * Math.sqrt(hard), DUST); under.mow?.(px, pz, 4, dir, 0.9, 3.4);
+    if (hard > 1) { this.bits.throw('dust', Math.round(5 * hard), px, pz, 0, Math.PI, 4, SOIL); if (rings) this.stir.ring(x, z, 2.4 * hard, 0.8 * hard, now); }
     if (who === this.game.you) this.kicks(dir, 0.14 * hard, now);
   }
 
@@ -1550,7 +1552,7 @@ class CombatScene implements Scene {
   private crowns(who: number, at: { x: number; z: number }, weapon: WeaponName, dir: number, move: number, now: number) {
     const own: Weapon = WEAPONS[weapon], { ahead = own.ahead, arc = own.arc } = moveIn(weapon, move), around = arc > 2.5 && !ahead, far = around || kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'bloom_staff' ? 0 : ahead ?? own.reach * 0.7, x = at.x + Math.sin(dir) * far, z = at.z + Math.cos(dir) * far;
     if (WHIRL.ring > 0) { this.wind.ring({ x, z, far: WHIRL.ring * (around ? own.reach * 0.8 : 1), from: 0.2, at: now, ends: now + 260, early: 2.6, tint: tintOf(weapon, elementsOf(this.game).edges.get(who)) }); this.stir.ring(x, z, 1.6 * WHIRL.ring, 0.9, now); }
-    this.bits.throw('dust', 10, x, z, 0, Math.PI, 3.2, DUST); this.bits.throw('petal', 12, x, z, dir, 1.6, 3, FRESH);
+    this.bits.throw('dust', 10, x, z, 0, Math.PI, 3.2, DUST); under.mow?.(x, z, 8, dir, 1.6, 3.4);
     if (who === this.game.you && WHIRL.shake > 0) this.kicks(dir, WHIRL.shake, now);
   }
 
@@ -1646,7 +1648,7 @@ class CombatScene implements Scene {
       }
       case 'rush': case 'scoot': case 'lurk': if (h.kind !== 'fleecer') bits.throw(h.t === 'lurk' ? 'petal' : 'dust', 6, h.x, h.z, 0, Math.PI, 1.6, h.t === 'lurk' ? FIGURES[h.kind].fluff : DUST); break;
       case 'boom': this.stir.ring(h.x, h.z, 2.4, 1, now); break;
-      case 'scooped': bits.throw('dust', 9, h.x, h.z, h.dir + Math.PI, 0.9, 3.2, SOIL); bits.throw('petal', 3, h.x, h.z, h.dir + Math.PI, 0.8, 2.4, FRESH); if (h.by === this.game.you) this.kicks(h.dir + Math.PI, h.many ? 0.2 : 0.06, now); break;
+      case 'scooped': bits.throw('dust', 9, h.x, h.z, h.dir + Math.PI, 0.9, 3.2, SOIL); under.mow?.(h.x, h.z, 3, h.dir + Math.PI, 0.8, 2.6); if (h.by === this.game.you) this.kicks(h.dir + Math.PI, h.many ? 0.2 : 0.06, now); break;
       case 'crashed': {
         if (moves(h.by)) for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < 0.7) this.foes.get(imp.id)?.squeezed(imp, h.dir, 0.4, now);
         bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 4, DUST); bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 2.6, SOIL); this.stir.ring(h.x, h.z, 1.9, 1, now);
@@ -1667,7 +1669,7 @@ class CombatScene implements Scene {
       case 'tip': this.star(h.x - Math.sin(h.dir) * 0.3, 0.7, h.z - Math.cos(h.dir) * 0.3, 0.8, now, true); bits.throw('petal', 5, h.x, h.z, h.dir, 0.5, 5.5, [0xffffff, 0xf7cb52]); if (h.by === this.game.you) this.kicks(h.dir, 0.1, now); break;
       // The ground trembles once more, without another ring.
       // Dust and grass go around with it. The last turn sends the air out all around. Nothing shakes, because it goes on for so long.
-      case 'turn': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 2.6, DUST); bits.throw('petal', 3, h.x, h.z, 0, Math.PI, 3.4, FRESH); if (h.n >= h.of) { bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.2, GLINTS); this.stir.ring(h.x, h.z, 3.2, 1.1, now); } break;
+      case 'turn': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 2.6, DUST); under.mow?.(h.x, h.z, 3, 0, Math.PI, 3.6); if (h.n >= h.of) { bits.throw('petal', 8, h.x, h.z, 0, Math.PI, 4.2, GLINTS); this.stir.ring(h.x, h.z, 3.2, 1.1, now); } break;
       case 'bolt': if (h.n) { this.star(h.x, 0.7, h.z, 0.5, now, true); if (h.by === this.game.you) this.fight.halt(35); } break;
       // n: how far it was charged, from 0 to 10.
       case 'blast': { const much = h.n / 10; bits.throw('dust', Math.round(6 + 10 * much), h.x, h.z, 0, Math.PI, 2.4 + 1.6 * much, SOIL); this.star(h.x, 0.7, h.z, 0.6 + 0.5 * much, now); this.stir.ring(h.x, h.z, 1.6 + 2.2 * much, 0.7 + 0.9 * much, now); if (h.by === this.game.you) { this.kicks(h.dir + Math.PI, 0.1 + 0.2 * much, now); this.fight.halt(35 + 60 * much); } break; }
@@ -1691,7 +1693,7 @@ class CombatScene implements Scene {
           // What the arrow does to whom it met comes with the hit itself, see `struck`.
           if (h.n < 4) this.star(h.x - Math.sin(h.dir) * 0.2, 0.62, h.z - Math.cos(h.dir) * 0.2, 0.5, now, true);
           bits.throw('dust', 2, h.x, h.z, h.dir, 0.35, 5, [CREAM]);
-        } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); bits.throw('petal', 1, h.x, h.z, back, 0.7, 2, FRESH); this.stir.arrow(h.by, h, h.dir, now); }
+        } else if (h.does === 'stick') { bits.throw('dust', 3, h.x, h.z, back, 0.7, 1.8, DUST); under.mow?.(h.x, h.z, 1, back, 0.7, 2); this.stir.arrow(h.by, h, h.dir, now); }
         else if (h.does === 'fan' || h.does === 'ray') {
           bits.throw('dust', 7, h.x, h.z, back, 0.8, 2.2, DUST);
           this.stir.loosed(h, h.dir, 1.6);

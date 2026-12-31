@@ -19,7 +19,13 @@ const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colo
 /** Dust that begins higher than this comes off something that stands there, not off the ground. */
 const LOW = 0.25;
 /** Says what lies on the ground. The land that is drawn sets it (combat.ts). */
-export const under: { at: ((x: number, z: number) => Ground) | null } = { at: null };
+export const under: { at: ((x: number, z: number) => Ground) | null; /** Throws up what grows there instead (`mow` in forest.ts), and says whether anything does. */ mow: ((x: number, z: number, many: number, dir: number, spread: number, speed: number, wide?: number, soil?: readonly number[]) => boolean) | null } = { at: null, mow: null };
+/** So many pieces of plants for each piece of dust. */
+const MOWN = 0.75;
+/** They are lighter than earth and fly further. */
+const FURTHER = 1.45;
+/** Dust as dark as this is earth. */
+const isSoil = (colors: readonly number[]) => colors[0]! >> 16 < 0xa0;
 const TURNED = new THREE.Color();
 const within = ([least, most]: Range) => least + Math.random() * (most - least);
 
@@ -41,7 +47,9 @@ export class Bits {
   }
   /** dir and spread: which way they fly, in radians. y: how high they start. wide: how far around the place they start. */
   throw(sort: BitSort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = sort === 'dust' ? 0.08 : 0.6, wide = 0) {
-    const other = sort === 'dust' && y <= LOW && under.at ? INSTEAD[under.at(x, z)] : undefined;
+    const low = sort === 'dust' && y <= LOW, ground = low && under.at?.(x, z), other = ground ? INSTEAD[ground] : undefined;
+    // Rain on grass gives both.
+    if (low && (ground === 'land' || ground === 'wet') && under.mow?.(x, z, Math.ceil(count * MOWN * (ground === 'wet' ? 0.6 : 1)), dir, spread, speed * FURTHER, Math.max(0.4, wide), isSoil(colors) ? colors : undefined) && ground === 'land') return;
     if (other) { sort = other.sort; colors = other.colors; count = Math.ceil(count * other.share); }
     this.fling(PIECES[sort], count, x, z, dir, spread, speed, colors, y, wide);
   }

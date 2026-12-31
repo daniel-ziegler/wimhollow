@@ -13,7 +13,7 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
 });
 /** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what matters most for Tobias comes first, as on the project's status page. */
 export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
-  { id: 'elements-run', round: 3 }, { id: 'halberd', round: 3 }, { id: 'pandragon', round: 3 }, { id: 'daggers', round: 5 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'knightshift', round: 8 }, { id: 'mantis-last', round: 4 }, { id: 'lantern', round: 4 }, { id: 'white-pendant' }, { id: 'wand-elements', round: 8 }, { id: 'land-answers', round: 2 }, { id: 'crossbow', round: 2 },
+  { id: 'elements-run', round: 3 }, { id: 'halberd', round: 3 }, { id: 'pandragon', round: 3 }, { id: 'daggers', round: 5 }, { id: 'greatbow' }, { id: 'nightglass-shield', round: 2 }, { id: 'knightshift', round: 9 }, { id: 'mantis-last', round: 4 }, { id: 'lantern', round: 4 }, { id: 'white-pendant' }, { id: 'wand-elements', round: 8 }, { id: 'land-answers', round: 3 }, { id: 'crossbow', round: 2 },
 ];
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = asked([
   // It has no copy in the lab, so it opens where it stands in the world.
