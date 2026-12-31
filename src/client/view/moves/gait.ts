@@ -20,6 +20,8 @@ const WALK = { lean: 0.11, twist: 0.2, sway: 1.1, tip: 0.075, up: 2.4, press: 0.
 export const CALM_WALK = tuned('leather_boots', 'Walking', { arms: 0.46, wobble: 0.5 }, { arms: ['How far the arms swing', 0, 1.2], wobble: ['How much the body wobbles', 0, 1.5] });
 /** How hard setting off presses the body together, in lengths each second. Stopping pushes nothing: everything comes to rest in one soft movement and never swings past it, because Tobias didn't want them to rock back and forth. */
 const PUSH = 1.6;
+/** A run, next to walking. lean: how much further they lean. arms and reach: how much further arms and feet go. quick: how much faster the steps are. */
+export const RUNS = { lean: 0.24, arms: 1, reach: 0.3, quick: 0.35 } as const;
 
 /** A dash in poses. Everything is on top of standing or walking, and `ahead` is the way they dash. */
 const DASH_KEYS = [
@@ -53,6 +55,9 @@ export class Gait {
   /** Since a strike came out of the dash, in milliseconds. */
   private struck = Infinity;
 
+  /** They run in place of a dash (Dashing.runs), and how much of that shows by now, from 0 to 1. */
+  runs = false; run = 0;
+
   dash() { this.dashing = 0; this.struck = Infinity; }
   /** The dash turns into a strike: the body goes on into that, and nobody has to land first. */
   strikes() { if (this.dashing < OVER && this.struck === Infinity) this.struck = 0; }
@@ -66,7 +71,8 @@ export class Gait {
     const dashes = this.dashing < OVER;
     if (walking !== this.walked) { this.walked = walking; if (!dashes && walking) this.give.v += PUSH; }
     this.much += ((walking ? 1 : 0) - this.much) * (1 - Math.exp(-seconds * (walking ? 16 : 11)));
-    const lean = follow(this.lean, walking ? WALK.lean : 0, seconds, 13, 1), press = follow(this.give, 0, seconds, 24, 1);
+    this.run += ((this.runs && walking ? 1 : 0) - this.run) * (1 - Math.exp(-seconds * 12));
+    const lean = follow(this.lean, walking ? WALK.lean + RUNS.lean * this.run : 0, seconds, 13, 1), press = follow(this.give, 0, seconds, 24, 1);
     const d = (part: DashPart) => (dashes ? curve(DASH_WAYS[part], 0, Math.max(0, this.dashing - (LATE[part] ?? 0))) * stays : 0), air = d('hop');
     // A dash has steps of its own.
     const much = this.much * (dashes ? Math.min(1, Math.max(0, (this.dashing - 230) / 180)) : 1) * (1 - Math.min(1, hop / 5)), swing = Math.sin(stride) * much, lift = Math.cos(stride) * much;
@@ -74,7 +80,7 @@ export class Gait {
       const way = i ? -1 : 1, reach = d(i ? 'far' : 'near'), high = Math.max(0, lift * way);
       foot.position.x = (i ? 3.2 : -3.2) + swing * way * side * STEP.side + reach * side;
       foot.position.y = high * STEP.lift + air + hop;
-      foot.position.z = swing * way * ahead * STEP.ahead + reach * ahead + step * way;
+      foot.position.z = swing * way * ahead * STEP.ahead * (1 + RUNS.reach * this.run) + reach * ahead + step * way;
       // The heel comes up behind and the toes come up in front.
       foot.rotation.x = -swing * way * ahead * STEP.toes * (0.4 + high) + air * 0.22 + 0.6 * Math.min(1, hop / 5);
     });
@@ -91,7 +97,7 @@ export class Gait {
     if (arms) for (const [arm, way, held] of [[parts.armL, 1, raised[0]], [parts.armR, -1, raised[1]]] as const) {
       // Against the legs, a little behind them, and out to the sides as they catch themselves.
       const back = d('arms'), late = Math.sin(stride - 0.5) * much;
-      arm.rotation.x += (late * way * ahead * CALM_WALK.arms + back - press * 0.8 - arm.rotation.x) * (1 - held);
+      arm.rotation.x += (late * way * ahead * CALM_WALK.arms * (1 + RUNS.arms * this.run) + back - press * 0.8 - arm.rotation.x) * (1 - held);
       arm.rotation.z += (-way * (0.07 * much + Math.max(0, -back) * 0.5 + Math.abs(press) * 1.4) - arm.rotation.z) * (1 - held);
     }
     parts.head.rotation.x += -over * 0.45 + d('head') - press * 0.7; parts.head.rotation.y += swing * WALK.twist * ahead * wobbles * 0.8; parts.head.rotation.z += lift * WALK.tip * 0.7 * wobbles;

@@ -6,7 +6,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { buildOf } from './build';
 import { clearLights, stepLights } from './cloud-staff';
-import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, zap, type Foe } from './combat';
+import { enemiesNear, isDown, STRUCK, stun, SWUNG, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import type { Imp } from './imps';
 import { tellTier } from './tier-news';
@@ -67,7 +67,7 @@ export const tiers: Feature = {
         }
         hit.add(who);
         if (dir === null) stun(adventure, who, TOLL.stuns * (buildOf(adventure, by).slots.weapon?.efficacy ?? 1));
-        dealsAs('swing', () => { zap(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true }); });
+        dealsAs('swing', () => { wield(adventure, by, who, dir ?? Math.atan2(dx, dz), { damage, stagger: 6, push: 0, still: true }); });
       }
       wave.at = to;
       if (to >= wave.far) all.splice(all.indexOf(wave), 1);

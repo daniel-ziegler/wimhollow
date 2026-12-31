@@ -26,7 +26,7 @@ type From = Source | 'ally';
 const STYLE: Readonly<Record<From, { color: string; size: number }>> = {
   swing: { color: CREAM, size: 1.65 }, ability: { color: CREAM, size: 1.95 },
   fire: { color: TINTS.fire![1], size: 1.4 }, lightning: { color: TINTS.lightning![1], size: 1.5 }, shadow: { color: '#cf82ff', size: 1.4 }, radiance: { color: TINTS.radiance![1], size: 1.4 }, life: { color: TINTS.life![1], size: 1.4 }, wind: { color: TINTS.wind![1], size: 1.4 },
-  patch: { color: '#ffb0cf', size: 1.45 }, food: { color: '#e8c39a', size: 1.4 }, ally: { color: '#c6cfdf', size: 1 },
+  patch: { color: '#ffb0cf', size: 1.45 }, simmer: { color: '#ff7f97', size: 1.5 }, food: { color: '#e8c39a', size: 1.4 }, ally: { color: '#c6cfdf', size: 1 },
 };
 /** Your own strong blows, as before: from so much on, or the last of a combo. */
 const MUCH = 15, STRONG = 1.4;
@@ -57,6 +57,7 @@ function signOf(from: From): string {
   switch (from) {
     case 'swing': case 'ability': return '';
     case 'patch': return sign(`${drawn('M2 2H22V22H2Z', color)}<path d="M6 6H18V18H6Z" fill="none" stroke="${INK}" stroke-width="2.200" stroke-dasharray="3 3.500"/>`);
+    case 'simmer': return sign(drawn('M3 9H21V15C21 20 17 22 12 22S3 20 3 15ZM8 5A2 2 0 1 0 8 1A2 2 0 0 0 8 5ZM15 6A2.500 2.500 0 1 0 15 1A2.500 2.500 0 0 0 15 6Z', color));
     case 'food': return sign(`${drawn('M12 8C5 4 1 9 2 14C3 20 8 23 12 21C16 23 21 20 22 14C23 9 19 4 12 8Z', color)}${drawn('M12 7C12 3 15 0 19 0C19 4 16 7 12 7Z', color)}`);
     case 'ally': return sign(`${drawn('M12 12.500A5.700 5.700 0 1 0 12 1A5.700 5.700 0 0 0 12 12.500ZM1.500 23C1.500 17.500 6 14.500 12 14.500S22.500 17.500 22.500 23Z', color)}`);
     default: return plainSymbol(from, color);
@@ -182,6 +183,7 @@ export class SourceNumbers {
       case 'lightning': return { x0: 0, y0: -1.5 * tile, x: 0, y: -0.1 * tile, rises: 22 };
       case 'fire': at(0.7); return { x0: -side * wide, y0: 0, x: -side * wide, y: 0, rises: 34 };
       case 'shadow': at(0.1); return { x0: -side * wide * 1.1, y0: 0.35 * tile, x: -side * wide * 1.1, y: 0, rises: 22 };
+      case 'simmer': at(1); return { x0: 0, y0: 0, x: 0, y: -0.1 * tile, rises: 30 };
       case 'radiance': case 'life': case 'wind': at(1); return { x0: 0, y0: 0, x: -side * wide * 1.2, y: -0.1 * tile, rises: 22 };
       case 'patch': case 'food': at(0.55); return { x0: side * (wide + tile), y0: 0, x: side * (wide + 0.2 * tile), y: 0, rises: 18 };
       case 'ally': at(0.35); return { x0: -way.x * tile * 1.1, y0: 0, x: -(Math.abs(way.x) < 0.3 ? 0.3 * side : way.x) * (wide + 0.35 * tile), y: 0.1 * tile, rises: 14 };
@@ -198,6 +200,8 @@ export class SourceNumbers {
       case 'fire': at(0.55); return { x0: out * 0.55, y0: up * 0.25, x: out, y: 0, rises: 34, waits: 15 };
       case 'shadow': at(0.15); return { x0: out * 0.75, y0: up * 0.3, x: out, y: 0, rises: 8, waits: 15 };
       case 'lightning': at(0.85); return { x0: out * 0.5, y0: -1.3 * tile, x: out, y: 0, rises: 10 };
+      // Out of the bubbles on the enemy, on the other side than burns, so that both can be read.
+      case 'simmer': at(0.75); return { x0: -out * 0.4, y0: up * 0.2, x: -out, y: 0, rises: 26, waits: 15 };
       case 'radiance': case 'life': case 'wind': at(0.75); return { x0: 0, y0: 0, x: out, y: 0, rises: 14, waits: 15 };
       case 'patch': case 'food': at(0.6); return { x0: -out - 0.5 * tile, y0: 0, x: -out, y: 0, rises: 12, hops: tile * 0.3 };
       case 'ally': at(0); return { x0: hit.x, y0: -up * 0.3, x: hit.x * 1.4, y: tile * 0.16, rises: -6, waits: 15 };
@@ -215,7 +219,7 @@ export class SourceNumbers {
     const wide = (n.who === 'boss' ? 1.3 : 0.3 + 0.14 * this.height(n.who)) * this.tile(n.at) + 12, still = (x: number, part: number): Path => { n.part = part; n.over = part === 1 ? OVER : 0; return { x0: x, y0: 0, x, y: 0, rises: 22 }; };
     switch (n.from) {
       case 'swing': case 'ability': return still(0, 1);
-      case 'patch': case 'food': return still(-wide, 0.6);
+      case 'patch': case 'food': case 'simmer': return still(-wide, 0.6);
       case 'ally': return still(0, -0.1);
       default: return still(wide, 0.6);
     }
