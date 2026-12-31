@@ -175,6 +175,9 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     const late = kind === 'seamantis' ? 'midnight' : kind as LateKind;
     for (let i = 0; i < 90; i++) { w.run(100); expect(hasBeaten(adventure, ann, late), `${kind}: won with its gift`).toBe((adventure.bag(ann).golden_silk ?? 0) > silk); }
   };
+  // What Ann's list of goals hears about whom she has beaten.
+  let told: readonly string[] = []; const news = adventure.news.bind(adventure);
+  adventure.news = ((feature: string, data: { late?: { beaten: readonly string[] } }, player?: Player) => { if (feature === 'goals' && player === ann) told = data.late?.beaten ?? []; news(feature as never, data as never, player); }) as never;
   openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
   for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 0]] as const) {
@@ -187,6 +190,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     // Whoever falls there wakes up outside its door, and not at a waystone minutes away.
     const door = onSite(site, [0, -42]); expect(far(wakesAt(adventure, ann), door), `${kind}: wakes`).toBeLessThan(14);
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
+    expect(told, `${kind}: goals`).toContain(kind);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
   expect(here.map(p => (['nightglass_halberd', 'moonwood_lantern', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true, false], [true, true, false]]);

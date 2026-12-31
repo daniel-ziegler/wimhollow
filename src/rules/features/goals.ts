@@ -35,7 +35,7 @@ export const goals: Feature = {
     const bench = adventure.recall(BENCH) === true;
     for (const player of adventure.players.values()) {
       const step = ownStep(adventure, player), waits = waitsFor(adventure, player), farm = farmStep(adventure, player), storm = hasStorm(adventure, player), trader = isForTrader(adventure, player), late = storm ? lateNews(adventure, player) : null;
-      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), ...(storm && { storm }), ...(late && { late }), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }), ...(farm && { farm }), ...(isForRiver(adventure, player) && { river: true as const }), ...(trader && { trader }) }, text = `${news.read} ${news.won} ${storm} ${step} ${bench} ${farm} ${news.river} ${trader} ${JSON.stringify(waits)}`;
+      const news: GoalsNews = { read: hasGoals(adventure, player), won: hasWon(adventure, player), ...(storm && { storm }), ...(late && { late }), bench, ...(step && step !== 'done' && { guide: step }), ...(waits && { waits }), ...(farm && { farm }), ...(isForRiver(adventure, player) && { river: true as const }), ...(trader && { trader }) }, text = JSON.stringify(news);
       if (heard.get(player) === text) continue;
       heard.set(player, text);
       adventure.news('goals', news as unknown as Note, player);
