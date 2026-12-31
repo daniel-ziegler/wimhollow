@@ -1,5 +1,6 @@
 // What the bosses after the Wartlock have in common: health that grows with the players near, a stagger bar, walking, and pauses between attacks.
 // The numbers here are the Wartlock's, as they ended up after many rounds of playing: see TOAD in ../toad.ts.
+import { takesOf, tempoOf } from '../sung';
 import { RARE_ODDS, TROPHIES } from '../drops';
 import { BOSS_SILK } from '../silk';
 import type { Adventure, Note } from '../../adventure';
@@ -243,7 +244,7 @@ export abstract class Boss {
     this.health = this.full;
     const boss = this;
     const mind: Mind = { id: this.id, get fights() { return boss.fights; }, get target() { return boss.target?.id ?? null; }, hitBy: this.hitBy, shake: part => this.shake(part) };
-    this.foe = { mind, get left() { return boss.health / boss.full; }, get x() { return boss.x; }, get z() { return boss.z; }, get facing() { return boss.facing; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage, stagger, thrown ?? false) };
+    this.foe = { mind, get left() { return boss.health / boss.full; }, get x() { return boss.x; }, get z() { return boss.z; }, get facing() { return boss.facing; }, radius: this.radius, hit: (player, damage, _dir, stagger, thrown) => this.hit(player, damage * takesOf(mind), stagger, thrown ?? false) };
     addFoe(adventure, this.foe);
     this.share();
   }
@@ -413,11 +414,11 @@ export abstract class Boss {
     if (!who) { this.idle(); return; }
     this.bored = 0;
     const away = far(this, who);
-    if (this.rest > 0) this.rest -= this.foe?.mind?.slowed ?? 1;
+    if (this.rest > 0) this.rest -= tempoOf(this.foe?.mind);
     else if (this.choose(who, away)) return;
     if (away > this.body + 0.75) {
       if (act !== 'walk') this.begin('walk');
-      this.go(this.toward(who), Math.min(BOSS.runs, Math.max(BOSS.speed, BOSS.speed + away - 8)));
+      this.go(this.toward(who), Math.min(BOSS.runs, Math.max(BOSS.speed, BOSS.speed + away - 8)) * (this.foe?.mind?.sung?.walks ?? 1));
     } else if (act !== 'wait') this.begin('wait');
     this.face(wayTo(this, who), 0.13);
   }
@@ -427,7 +428,7 @@ export abstract class Boss {
     if (!who) { this.chasing = 0; this.begin('wait'); return; }
     this.target = who;
     if (this.chasing <= 0 && this.act === 'chase' && this.age === 1) this.chasing = steps(CHASE.most);
-    this.chasing -= this.foe?.mind?.slowed ?? 1;
+    this.chasing -= tempoOf(this.foe?.mind);
     const { hurts, slower } = SWINGS[this.kind], reach = SWINGS[this.kind].reach * this.longer, away = far(this, who), way = wayTo(this, who), lands = CHASE.lands * slower, over = this.chasing <= 0 || this.hurried;
     const ends = () => { this.chasing = 0; this.rest = steps(0.25); this.last = ''; this.begin('wait'); };
     if (this.act === 'swing') {
@@ -439,7 +440,7 @@ export abstract class Boss {
     }
     if (over) { ends(); return; }
     if (away < reach - 0.3 && now > 0.1) { this.begin('swing'); return; }
-    this.go(this.toward(who), chaseSpeed(away, slower)); this.face(way, 0.25);
+    this.go(this.toward(who), chaseSpeed(away, slower) * (this.foe?.mind?.sung?.walks ?? 1)); this.face(way, 0.25);
   }
   /** Beaten: it hands out what everyone gets, and goes. */
   private goodbye(now: number) {

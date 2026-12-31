@@ -36,8 +36,8 @@ export const sentBy = (adventure: Adventure, player: Player): Sent | undefined =
 export const send = (adventure: Adventure, player: Player, sent: Sent) => { outIn(adventure).set(player, sent); };
 export const callOff = (adventure: Adventure, player: Player): boolean => outIn(adventure).delete(player);
 
-/** Their messages come unevenly, so it is still there for a moment, and may have come a little further on their screen. In milliseconds and in tiles. */
-const LATE = 350, OFF = 2.5;
+/** Their messages come unevenly, so it is still there for a moment, and may have come a little further on their screen: so many milliseconds of its flight, and so many tiles at least. */
+const LATE = 350, OFF = { ms: 130, least: 2.5 };
 /** Call in every step. Whoever falls or puts the weapon away loses it. Returns those whose time is over. */
 export function fades(adventure: Adventure, item: ItemId): Player[] {
   const over = [...outIn(adventure)].filter(([player, sent]) => sent.item === item && (adventure.now > goneAt(sent) + LATE || isDown(adventure, player) || weaponOf(wornBy(adventure, player)) !== item)).map(([player]) => player);
@@ -45,11 +45,11 @@ export function fades(adventure: Adventure, item: ItemId): Player[] {
   return over;
 }
 /** They dash to where it is now, with this blow at the end, or these with `lasts` as in Fight.flurry, which also hits everyone on the way if it has `line` and `behind`. to: where their browser saw it. Returns false if it isn't out or isn't there. */
-export function dashTo(adventure: Adventure, player: Player, to: Spot | null, weapon: WeaponName, move: number | readonly number[], power = 1, lasts: (move: number, next: number) => number = () => 0): boolean {
+export function dashTo(adventure: Adventure, player: Player, to: Spot | null, weapon: WeaponName, move: number | readonly number[], power = 1, lasts: (move: number, next: number) => number = () => 0, /** Happens as each of them lands, instead of an ordinary blow. */ run?: (nth: number) => void): boolean {
   const sent = sentBy(adventure, player);
-  if (!sent || !to || gap(whereIs(sent, adventure.now), to) > OFF) return false;
+  if (!sent || !to || gap(whereIs(sent, adventure.now), to) > Math.max(OFF.least, sent.own.fast * OFF.ms / 1000)) return false;
   const far = Math.min(gap(player, to), sent.own.far * 2);
-  if (!flurry(adventure, player, Math.atan2(to.x - player.x, to.z - player.z), typeof move === 'number' ? [move] : move, lasts, (move, quick) => holdsFor(far, weapon, move, quick), power)) return false;
+  if (!flurry(adventure, player, Math.atan2(to.x - player.x, to.z - player.z), typeof move === 'number' ? [move] : move, lasts, (move, quick) => holdsFor(far, weapon, move, quick), power, run)) return false;
   callOff(adventure, player);
   adventure.lunge(player, far + 1, 20); keepSafe(adventure, player, sent.own.safe);
   return true;

@@ -1,4 +1,5 @@
 // Fighting, health and drops. The server decides every hit. How imps behave is in imps.ts.
+import { takesOf } from './sung';
 import type { Adventure } from '../adventure';
 import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
@@ -212,10 +213,11 @@ export const WEAPONS = {
   nightglass_shield: { reach: 1.5, arc: 1.65, most: 8, hearts: 0, from: 4.2, moves: [
     { time: 400, contact: 190, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
     { time: 420, contact: 180, damage: 9, stagger: 14, push: 1.2, pull: 0.2, charges: true },
-    { time: 480, contact: 220, damage: 10, stagger: 18, push: 1, pull: 0.55, reach: 1.7, arc: 1, charges: true },
-    { time: 900, contact: 430, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
-  ], special: { time: 380, contact: 170, damage: 5, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
-    { time: 420, contact: 90, damage: 5, stagger: 10, push: 1.5, pull: 0, reach: 1.3, line: 0.9, behind: 0.6, steps: true, charges: true },
+    { time: 350, contact: 220, damage: 11, stagger: 18, push: 1, pull: 0.85, reach: 1.7, arc: 1, charges: true },
+    { time: 780, contact: 370, damage: 14, stagger: 28, push: 3, pull: 0.45, reach: 2, arc: Math.PI, charges: true },
+  ], special: { time: 340, contact: 130, damage: 6, stagger: 8, push: 0, pull: 0, reach: 9, line: 0.6, charges: true, afar: true }, then: [
+    // It hits whoever they pass on the way, at that moment (`RAMS` in nightglass-shield.ts), and nobody by itself.
+    { time: 420, contact: 90, damage: 7, stagger: 10, push: 1.5, pull: 0, steps: true, charges: true, afar: true },
   ] },
   /** It takes both hands. Three slashes to and fro, the third the biggest, and two hits from a whole turn of the body. How it moves is one curve over all five, with these times in it (client/view/moves/storm-dance.ts), so change both together. Its special is in storm-staff.ts. */
   storm_staff: { reach: 2.55, arc: 1.9, most: 10, hearts: 0, from: 4.7, moves: [
@@ -823,6 +825,13 @@ class Fight {
     using = null;
     for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
   }
+  /** They go through someone with their weapon held out: a blow up close, which lands on one after the other. */
+  rams(player: Player, who: Imp | Foe, dir: number, { damage: usual, stagger, push }: Blow, move: number) {
+    const { adventure } = this, piece = buildOf(adventure, player).slots.weapon, damage = round(usual * this.might(player));
+    this.fights(this.hero(player));
+    dealsAs('ability', () => { slowly(adventure, player, who, damage, damage => { if ('kind' in who) this.hit(player, who, dir, { damage, push }, false, isCalm(piece)); else who.hit(player, damage, dir, piece?.ethereal ? 0 : stagger); }); });
+    for (const heard of STRUCK) heard(adventure, { player, who, damage, dir, move });
+  }
   /** It is back in their hand, which ends that swing. */
   caught(player: Player, dir: number, damage: number, move: number) { for (const heard of SWUNG) heard(this.adventure, { player, dir, damage: round(damage * this.might(player)), move }); }
 
@@ -885,7 +894,8 @@ class Fight {
     if (unseen) (imp.grazed ??= new Map()).set(key, adventure.now); else imp.hitBy.add(key);
     // A Huffball that holds them has some of their strength.
     const weak = weakOf(adventure, player);
-    if (weak < 1) move = { ...move, damage: round(move.damage * weak) };
+    const much = weak * takesOf(imp);
+    if (much !== 1) move = { ...move, damage: round(move.damage * much) };
     let did: number;
     if (calm && !kindOf(imp).takes && imp.hp > move.damage) { this.imps.sting(imp, move.damage, true, player.id); did = had - imp.hp; } else did = this.imps.strike(imp, dir, move, far, { by: player.id, ...saw });
     if (unseen && imp.hp > 0) imp.target = null; else { imp.hitBy.add(key); this.imps.turnTo(imp, this.mind(player, imp, had, far)); }
@@ -930,6 +940,7 @@ class Fight {
   /** Harm on top of a blow, by an imp's own rules. */
   sting(player: Player, imp: Imp, damage: number) {
     if (imp.state === 'dead' || imp.state === 'sprout') return;
+    damage *= takesOf(imp);
     const key = this.adventure.key(player), grazed = imp.grazed?.get(key) ?? -Infinity;
     // It burns on after a hit that nobody saw, or whoever did it is long gone.
     const isQuiet = !imp.hitBy.has(key) && this.adventure.now - grazed < GRAZED, minds = !isQuiet && Math.hypot(player.x - imp.x, player.z - imp.z) <= LEASH.lingers;
@@ -1018,6 +1029,7 @@ export const zap = (adventure: Adventure, player: Player, who: Imp | Foe, dir: n
 export const wield = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow) => { slowly(adventure, player, who, blow.damage, damage => { zap(adventure, player, who, dir, { ...blow, damage }); }); };
 /** For features/shield-throw.ts: see Fight. */
 export const hurled = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number, grudge: number) => { fightIn(adventure).hurled(player, who, dir, blow, move, grudge); };
+export const rams = (adventure: Adventure, player: Player, who: Imp | Foe, dir: number, blow: Blow, move: number) => { fightIn(adventure).rams(player, who, dir, blow, move); };
 export const caught = (adventure: Adventure, player: Player, dir: number, damage: number, move: number) => { fightIn(adventure).caught(player, dir, damage, move); };
 /** Ends a blow of theirs that hasn't landed. */
 export const cutShort = (adventure: Adventure, player: Player) => { fightIn(adventure).cutShort(player); };
