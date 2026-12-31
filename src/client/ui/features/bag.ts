@@ -425,7 +425,7 @@ export const bag: StartScreen = app => {
   /** The storage chest that is open, and what it has. */
   const chest = () => (chestWindow.on === null ? undefined : game.land.things.get(chestWindow.on));
   const inChest = (item: ItemId) => { const at = chest(); return at ? asSlots(contents(at))[item] ?? 0 : 0; };
-  const shelf = (item: ItemId, nth: number) => { const at = chest(); return at ? shelvesOf(asSlots(contents(at)), byName).find(s => s.item === item && s.nth === nth)?.count ?? 0 : 0; };
+  const shelf = (item: ItemId, nth: number) => { const at = chest(); return at ? shelvesOf(asSlots(contents(at)), byName, mine()).find(s => s.item === item && s.nth === nth)?.count ?? 0 : 0; };
   /** Which small slot a tool has, in worlds with gear. */
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
@@ -468,11 +468,13 @@ export const bag: StartScreen = app => {
   /** A row that Ondalo's backpack adds comes in for a moment. */
   let rowsWere = 0, grewFrom = 999, grewAt = 0, askedAt = 0;
   const isTest = TEST === 'gear-on-top';
+  /** With this few slots left, the closed tab shows the number too. */
+  const NEARLY = 3;
   /** The small button above the hotbar, and the rest of the inventory while it is unfolded: the same slots in the same order as in the bag, and the seeds in one small row. */
   const unfolds = () => {
     if (!game.gear || (open && !small())) return '';
-    const shows = unfolded || belowChest(), used = inUse(mine(), bar, keptEmpty()), all = slotsIn(game.bag, bar), special = !shows ? bestRank(unseen) : null, only = small();
-    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows ? `<span>Inventory${shows ? ` <b class="${used >= all ? 'full' : ''}">${used}/${all}</b>` : ''}</span>` : ''}<kbd>I</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
+    const shows = unfolded || belowChest(), used = inUse(mine(), bar, keptEmpty()), all = slotsIn(game.bag, bar), special = !shows ? bestRank(unseen) : null, only = small(), nearly = all - used <= NEARLY;
+    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows || nearly ? `<span>Inventory${shows || nearly ? ` <b class="${used >= all ? 'full' : nearly ? 'low' : ''}">${used}/${all}</b>` : ''}<em class="is-now">full</em></span>` : ''}<kbd>I</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
     const head = only && menus.onEdge ? `<div class="heads">${button}${menuButton()}</div>` : button;
     if (!shows) return head;
     const cells = carry.inBag();
@@ -777,7 +779,7 @@ export const bag: StartScreen = app => {
   /** Moving things by hand in the open bag. */
   const carry = carrying({
     hud, main, crate, behind, bag: mine, isOpen: () => (open || unfolded) && parting === null, slots: () => bar.length, keeps: () => slotted.keeps, onItems: () => !open || page === 'items', quick: () => (unfolded && !open) || belowChest(), stacks: stacksOf, inSlot, stackIn, worn: () => game.worn, gear: () => game.gear, order: (a, b) => (gearTop.on && game.gear ? SORTS[sortedBy][1] : byKind)(a, b), shows: item => !onBoard(item),
-    chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(asSlots(contents(at)), byKind).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item) })) } : null; },
+    chest: () => { const at = chest(); return at ? { id: at.id, stacks: shelvesOf(asSlots(contents(at)), byKind, mine()).map(({ item, count, nth }) => ({ item, count, nth, started: takesSpace(item) && count < stackOf(item, mine()) })) } : null; },
     move, wear, takeOff, putIn, takeOut, drop: (item, stack, at) => { if (unfolded && at) putDown(item, stack?.slot ?? null, at, stack); else dropFrom(item, stack); }, wearsAtOnce: item => wearsAtOnce(app, item), chooses, say: text => { note = text; if ((unfolded || belowChest()) && text) app.say(text); }, draw, reads: () => cookbook.show(),
   });
   let showsBoard = false, upWas = '';

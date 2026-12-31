@@ -18,9 +18,9 @@ export const chestWindow: { /** The chest that is open. */ on: number | null; to
 const WIM = '<svg class="wim" viewBox="0 0 48 48" aria-hidden="true" stroke="#5f9fd8" stroke-width="2" stroke-linejoin="round"><path d="M18 28C10 28 4 23 3 15c8 0 14 4 16 10ZM30 28c8 0 14-5 15-13-8 0-14 4-16 10Z" fill="#a6d6ff"/><path d="M25 3c1 8 10 13 10 25 0 9-5 16-11 16S13 37 13 28c0-7 5-10 7-15 2 2 3 4 3 6 3-4 4-10 2-16Z" fill="#d8f0ff"/><path d="M24 24c1 4 4 6 4 11 0 4-2 6-4 6s-4-2-4-6c0-5 3-7 4-11Z" fill="#fff" stroke="none"/></svg>';
 
 export interface Shelf { item: ItemId; count: number; nth: number }
-/** One for each stack, as in the bag. */
-export const shelvesOf = (inside: Items, order: (a: ItemId, b: ItemId) => number): Shelf[] => listItems(inside).sort(([a], [b]) => order(a, b)).flatMap(([item, has]) => {
-  const all = stacksOf(item, has), size = stackOf(item);
+/** One for each stack, as large as those in the inventory of whoever looks: a chest only counts, so each sees their own stacks whole. */
+export const shelvesOf = (inside: Items, order: (a: ItemId, b: ItemId) => number, mine?: Readonly<Items>): Shelf[] => listItems(inside).sort(([a], [b]) => order(a, b)).flatMap(([item, has]) => {
+  const all = stacksOf(item, has, mine), size = stackOf(item, mine);
   return Array.from({ length: all }, (_, nth) => ({ item, nth, count: takesSpace(item) ? (nth < all - 1 ? size : has - (all - 1) * size) : has }));
 });
 

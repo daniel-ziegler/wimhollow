@@ -4,7 +4,7 @@ import { Adventure, NEW_ADVENTURE, type Note } from '../src/rules/adventure';
 import { slotsOf } from '../src/rules/features/bag';
 import { contents, stored } from '../src/rules/features/storage';
 import { DEFENDED, RAID_AT, RAIDS } from '../src/rules/features/waves';
-import { stackOf } from '../src/rules/items';
+import { inUse, itemInfo, ITEM_IDS, slotItem, slotsIn, stackOf, takesSpace, wearOf, type Items } from '../src/rules/items';
 import type { WorldMap } from '../src/rules/map';
 import { World } from '../src/rules/world';
 
@@ -114,6 +114,27 @@ describe('dropping things out of the bar', () => {
     const bar = (who = r.ada) => (r.adventure.recall(`bag:${r.adventure.key(who)}`) as { bar: (string | null)[] } | undefined)?.bar.filter(Boolean);
     return { ...r, ben, drag, take, bar, piles: () => r.adventure.thingsOf('loot') };
   }
+
+  it('gives back what fell from a full inventory once there is room, all of it, to nobody else', () => {
+    const { adventure, ada, ben, piles } = two();
+    adventure.joined(ada); adventure.joined(ben);
+    adventure.give(ada, { stone: 5000 }); adventure.step();
+    const there = () => piles().reduce((sum, p) => sum + Number(p.state.count), 0), has = adventure.bag(ada).stone!;
+    expect(there()).toBe(5000 - has); expect(there()).toBeGreaterThan(0);
+    // It lies within reach of both, and only waits for the one it fell from.
+    ben.x = piles()[0]!.x; ben.z = piles()[0]!.z; for (let i = 0; i < 5; i++) adventure.step();
+    expect(adventure.bag(ben).stone).toBeUndefined(); expect(adventure.bag(ada).stone).toBe(has);
+    adventure.take(ada, { stone: 30 }); for (let i = 0; i < 5; i++) adventure.step();
+    expect(adventure.bag(ada).stone).toBe(has); expect(there()).toBe(5000 - has - 30);
+  });
+  it('never takes more kinds from the ground than there are slots', () => {
+    const { adventure, ada, piles } = two();
+    adventure.joined(ada);
+    const all: Items = Object.fromEntries(ITEM_IDS.filter(id => takesSpace(id) && id !== 'canoe' && !wearOf(id) && !itemInfo(id).own && !slotItem(id).includes('_backpack')).slice(0, 60).map(id => [id, 1]));
+    adventure.give(ada, all); for (let i = 0; i < 80; i++) adventure.step();
+    const bag = adventure.bag(ada), { bar } = slotsOf(adventure, ada);
+    expect(inUse(bag, bar)).toBeLessThanOrEqual(slotsIn(bag, bar)); expect(piles().length).toBeGreaterThan(0);
+  });
 
   it('puts all of it in one pile, which waits until someone takes it, once', () => {
     const { adventure, ada, ben, drag, take, bar, piles } = two();

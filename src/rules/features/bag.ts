@@ -118,14 +118,21 @@ const fills = (gear: boolean, placed: readonly ItemId[]) => (item: ItemId) => !h
 /** The slots of someone's bar once their bag went from `before` to this. */
 export const settled = (adventure: Adventure, bag: Readonly<Items>, slots: Slots, before: Readonly<Items>, placed: readonly ItemId[] = []) => settle(bag, slots, before, fills(adventure.gear, placed));
 export const slotsOf = (adventure: Adventure, player: Player): Slots => read(adventure, player) ?? NO_SLOTS;
+/** What each person's bag held when it was last looked at. */
+const seen = new WeakMap<Player, Readonly<Items>>();
+/** Their slots with all that they got since the last step in place. Without it, a second new item would count on the slot that the first one takes. */
+function slotsNow(adventure: Adventure, player: Player): Slots {
+  const bag = carried(adventure, player), before = seen.get(player), slots = slotsOf(adventure, player);
+  return !before || before === bag ? slots : settled(adventure, bag, slots, before, read(adventure, player)?.placed);
+}
 /** How many more of an item someone can carry. */
-export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => (alwaysInBar(item) ? Infinity : roomFor(carried(adventure, player), item, openTo(slotsOf(adventure, player), item)) + (wearsNew(adventure, player, item) ? 1 : 0));
+export const roomOf = (adventure: Adventure, player: Player, item: ItemId) => (alwaysInBar(item) ? Infinity : roomFor(carried(adventure, player), item, openTo(slotsNow(adventure, player), item)) + (wearsNew(adventure, player, item) ? 1 : 0));
 /** Whether they put on the first of these at once, because nothing is in its place (wornBy). Then it takes no slot. */
 const wearsNew = (adventure: Adventure, player: Player, item: ItemId) => { const slot = wearOf(item), worn = wornBy(adventure, player); return slot !== undefined && !adventure.bag(player)[item] && !worn[slot] && !(slot === 'offhand' && takesBoth(worn.weapon)) && !(takesBoth(item) && worn.offhand); };
 /** How much of these someone can take along right now, all together. The rest has no room. */
 export function fitting(adventure: Adventure, player: Player, items: Readonly<Items>): Items {
   const fits: Items = {}, dressed = new Set<string>();
-  let bag = carried(adventure, player), slots = slotsOf(adventure, player);
+  let bag = carried(adventure, player), slots = slotsNow(adventure, player);
   for (const [id, count] of listItems(items)) {
     const item = slotItem(id), wear = wearOf(item), on = wear && !dressed.has(wear) && wearsNew(adventure, player, item) ? 1 : 0;
     if (on) dressed.add(wear!);
@@ -147,8 +154,6 @@ export function partWith(adventure: Adventure, player: Player, item: ItemId, cou
   write(adventure, player, { ...kept, ...next });
 }
 
-/** What each person's bag held when it was last looked at. */
-const seen = new WeakMap<Player, Readonly<Items>>();
 /** For something that somebody just put into the bag by hand, right after `give`: it stays there and takes no slot of the bar by itself, unless only the bar has room. */
 export function staysInBag(adventure: Adventure, player: Player, some: ItemId) {
   const item = slotItem(some);
