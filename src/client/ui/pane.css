@@ -20,6 +20,8 @@
 .sizing, .sizing * { cursor: inherit !important; }
 
 /* Its top, by which it is moved: the tabs on the left, the buttons on the right. */
+.pane.windowed:not(.chest), .pane.windowed .tabs { cursor: grab; }
+.pane.windowed > .body > .lining { cursor: default; }
 #hud .pane.windowed .lining { inset: 50px 11px 11px; border-width: 3px; border-radius: 17px; background: var(--t0); }
 #hud .pane.windowed .lining.has-board { background: #37315a; }
 #hud .pane.windowed .tabs { left: 24px; top: 9px; translate: none; gap: 5px; }
