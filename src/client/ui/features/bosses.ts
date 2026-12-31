@@ -26,7 +26,7 @@ const nameOf = (kind: BossKind, last: boolean) => (last ? 'The Midnight Seamanti
 const RING = 'The paper dolls are closing in! Break one of them to get out.', RINGED = 'met-dolls';
 /** Its health shows for whoever is this near, in tiles. */
 const NEAR = 14;
-const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'The Knightshift', snufferer: 'The Snufferer' };
+const NAMES: Record<BossKind, string> = { seamantis: 'The Seamantis', get bellwether() { return REMADE.on ? 'The Tollstorm' : 'The Bellwether'; }, knightshift: 'Brightbeard', snufferer: 'The Snufferer' };
 /** The two bosses after the Tollstorm have no songs of their own yet, so they borrow the waltz of the Seamantis. */
 const songOf = (kind: BossKind) => `boss-${kind === 'knightshift' || kind === 'snufferer' ? 'seamantis' : kind}` as const;
 /** Each time the Seamantis ties you, until you have jammed her scissors once. */
@@ -39,7 +39,7 @@ const SHADOW = 'That’s your own shadow! It swings whenever you swing. Hit it u
 const TALL_ONE = { tall: 20, up: 1.8 };
 /** What the Seamantis says when she gives up, and how high over the ground the tip of its bubble is. */
 const LINE = 'Fine, you got me… for now! Next time I’ll sew tighter.', OVER = 3.75, /** Room beside it, in points. */ EDGE = 10;
-/** What the Knightshift says: as he meets you, both times that he gets up again, and at the end. */
+/** What Brightbeard says: as he meets you, both times that he gets up again, and at the end. */
 const KNIGHT = { meets: 'A visitor! At last! Come on, come on, show me!', again: ['Ha! What a fight! Again, again! And this time properly!', 'Oh, I haven’t had this much fun in two hundred years. Once more, with everything!'], ends: 'Hah… thank you. Best night of my life.', high: 2.9 };
 /** "Boss defeated!" comes once she has flown out of the picture. */
 const AFTER = MANTIS.farewell.flies + 2;
@@ -54,7 +54,7 @@ export const bosses: StartScreen = app => {
   hud.append(bar, title, says);
   /** Where she kneels, and when she was beaten. */
   let yields: { x: number; z: number; at: number } | null = null;
-  /** Where the Knightshift is while he says something, and until when. */
+  /** Where Brightbeard is while he says something, and until when. */
   let speaks: { x: number; z: number; text: string; until: number } | null = null;
   // The light goes dim while the Bellwether's storm is out.
   const storm = document.createElement('div'); storm.id = 'boss-storm'; hud.before(storm);

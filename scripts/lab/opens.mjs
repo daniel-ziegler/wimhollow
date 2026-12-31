@@ -9,7 +9,7 @@ import { film } from '../film.mjs';
 const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? null : given.splice(at, 2)[1]; };
 /** only: these entries, by their links. all: also those that were answered long ago. parts: links, plain, next, return, and rest for the second list (/?test=rest, client/fresh-rest.ts), screens for the one for windows (/?test=screens, client/fresh-screens.ts), and tonight for what one night brought (/?test=tonight, client/fresh-tonight.ts). */
 const url0 = take('url'), only = take('only')?.split(','), parts = take('parts')?.split(',') ?? ['links', 'plain', 'next', 'return', 'rest', 'screens', 'tonight'], ALL = given.includes('--all'), LOG = given.includes('--log'), QUICK = given.includes('--quick');
-const { module: { FRESH } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh.ts', import.meta.url))), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_TONIGHT } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-tonight.ts', import.meta.url))), { module: { FRESH_SCREENS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-screens.ts', import.meta.url))), { module: { FIRST, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
+const { module: { FRESH } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh.ts', import.meta.url))), { module: { FRESH_REST } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-rest.ts', import.meta.url))), { module: { FRESH_TONIGHT } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-tonight.ts', import.meta.url))), { module: { FRESH_SCREENS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-screens.ts', import.meta.url))), { module: { AHEAD, FRESH_CAMPS } } = await runnerImport(fileURLToPath(new URL('../../src/client/fresh-camps.ts', import.meta.url)));
 /** What another entry asks about too isn't offered by itself. */
 const covered = new Set(FRESH.flatMap(f => f.covers ?? [])), waits = f => !f.old && !covered.has(f.id);
 const offered = FRESH.filter((f, i) => (ALL || waits(f)) && FRESH.findIndex(o => o.id === f.id) === i && (!only || only.includes(f.id)));
@@ -76,14 +76,17 @@ if (parts.includes('return')) jobs.push(() => run('a browser that was here befor
   it = await open(`/?test=${list[0].id}`, before); says(`the link to ${list[0].id}, which was answered here`, await it.has(list[0].id)); await it.close();
 }));
 if (parts.includes('links')) for (const f of links) jobs.push(() => run(`/?test=${f.id}`, async () => { const it = await open(`/?test=${f.id}`); says(`/?test=${f.id}`, await it.has(f.id)); await it.close(); }));
-// Camps that are settled are left out on the way. The plain link opens what stands before the camps (FIRST in fresh-camps.ts) while that waits, and "Next" there loads the first camp. Otherwise it opens the first camp. "Next" goes to the second in the same page, and past the last one to the fights.
+// Camps that are settled are left out on the way. The plain link opens what stands before the camps (AHEAD in fresh-camps.ts) while any of that waits, and "Next" goes through those and then loads the first camp. Otherwise it opens the first camp. "Next" goes to the second in the same page, and past the last one to the fights.
 if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps waiting', async () => {
   const camps = FRESH_CAMPS.filter(waits), { page, tick, close } = await film(`${base}/?test=feel`, { warm: 5, size: { width: 1280, height: 800 } }), wrong = [], title = () => page.evaluate(() => document.querySelector('#newer .bar .title')?.textContent ?? ''), next = () => page.evaluate(() => [...document.querySelectorAll('#newer .bar button')].find(b => b.textContent === 'Next').click());
   page.on('pageerror', e => wrong.push(`error: ${e.message}`)); await tick(1500);
-  const ahead = FIRST && FRESH.find(f => f.id === FIRST.id && waits(f));
+  const early = AHEAD.map(a => FRESH.find(f => f.id === a.id)).filter(f => f && waits(f)), ahead = early.at(-1);
+  // address.ts goes by the round given there, and an old one would open the camps while the line still waits.
+  for (const a of AHEAD) { const f = FRESH.find(f => f.id === a.id); if (!f || (f.round ?? 0) !== (a.round ?? 0)) wrong.push(`AHEAD has round ${a.round ?? 0} of ${a.id}, fresh.ts has ${f?.round ?? 0}`); }
   if (ahead) {
-    if (await title() !== ahead.name) wrong.push(`the bar says “${await title()}”, not “${ahead.name}”`);
-    await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); if (!page.url().endsWith(`/?test=${camps[0].id}`)) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
+    for (const f of early) { if (await title() !== f.name) wrong.push(`the bar says “${await title()}”, not “${f.name}”`); if (f !== ahead) { await next(); await tick(900); } }
+    // The page writes its address anew while it is open, which waitForNavigation takes for a new page.
+    const to = u => u.search === `?test=${camps[0].id}`; await Promise.all([page.waitForURL(to, { timeout: 60_000 }).catch(() => {}), next()]); if (!to(new URL(page.url()))) wrong.push(`after ${ahead.id} it went to ${page.url()}`);
     await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500);
   }
   for (const f of camps) { const is = await title(); if (is !== f.name) wrong.push(`the bar says “${is}”, not “${f.name}”`); if (!page.url().includes(`test=${f === camps[0] ? 'feel' : f.id}`) && !page.url().includes(`test=${f.id}`)) wrong.push(`loading it again would open something else: ${page.url()}`); 
@@ -92,7 +95,7 @@ if (parts.includes('plain')) jobs.push(() => run('the plain link, with camps wai
     if (then && [f, then].some(c => c.opens.startsWith('stage='))) { await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]); await page.waitForFunction(() => !document.getElementById('loading') && document.querySelector('#newer .bar .title')?.textContent, null, { timeout: 180_000 }); await tick(1500); }
     else if (then) { await next(); await tick(900); }
   }
-  const first = FRESH.find(f => waits(f) && f !== ahead); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
+  const first = FRESH.find(f => waits(f) && !early.includes(f)); await Promise.all([page.waitForNavigation({ timeout: 60_000 }), next()]);
   if (!page.url().endsWith(`/?test=${first.id}`)) wrong.push(`after the last camp it went to ${page.url()}`);
   says('the camps, one after the other', wrong); await close();
 }));
