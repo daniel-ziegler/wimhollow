@@ -59,8 +59,8 @@ void main() { vec2 p = vAt*.95, bend = vec2(ns(p*1.1 + uTime*.22), ns(p*1.1 - uT
 }`,
 };
 
-/** What an Elite shoots: petals that come off her own rim while she swings her bell back, fill with light there, and are flung off it. petal: how long each is, big: how large its light is next to what it hits, long: how far that trails, plucks: the share of the time until one has come loose, and off how far. */
-const LIGHT = { petal: 0.56, big: 0.95, long: 1.9, plucks: 0.4, off: 0.22 };
+/** What an Elite shoots: petals that come off her own rim while she swings her bell back, fill with light there, and are flung off it. petal: how long each is, big: how large its light is next to what it hits, long: how far that trails, bursts: how large at most what flies off where one ends, plucks: the share of the time until one has come loose, and off how far. */
+const LIGHT = { petal: 0.45, big: 0.95, long: 1.5, bursts: 1.05, plucks: 0.4, off: 0.22 };
 /** How long until a petal, wherever on the rim it left, is on its path and down at its own height, in seconds. */
 const COMES = 0.22, PLAIN_COMES = 0.34;
 
@@ -132,7 +132,7 @@ function live(game: Game): Scene {
         if (toss) toss.let ??= now;
         gathers.delete(m.by); shotAt.set(m.by, now); darts.set(m.id, { x: m.x, z: m.z, dir: m.dir, at: now, speed: m.speed ?? SPEED, big: m.big ?? 1, side, off });
       }
-      else if (m.t === 'gone') { splashes.push({ x: m.x, z: m.z, at: now, size: (m.hit ? 1.5 : 1) * Math.min(1.3, darts.get(m.id)?.big ?? 1) }); darts.delete(m.id); }
+      else if (m.t === 'gone') { splashes.push({ x: m.x, z: m.z, at: now, size: (m.hit ? 1.5 : 1) * Math.min(LIGHT.bursts, darts.get(m.id)?.big ?? 1) }); darts.delete(m.id); }
       else if (m.left > 0) sick.set(m.who, now + m.left); else sick.delete(m.who);
     },
     frame(now) {
@@ -147,7 +147,7 @@ function live(game: Game): Scene {
         const comes = d.big > 1 ? COMES : PLAIN_COMES, still = 1 - smooth(clamp(age / comes)), rises = -d.off.y * still / (d.speed * comes) * 1.5;
         if (d.big > 1) {
           const big = hitsAt({ strong: { speed: d.speed, big: d.big, blow: 0 } }) * LIGHT.big;
-          shining.push({ x: x + d.off.x * still, y: HEIGHT + d.off.y * still + 0.05 * Math.sin(age * 9), z: z + d.off.z * still, dir: d.dir, rises, big, petal: LIGHT.petal, long: Math.min(LIGHT.long, 0.5 + far), seed: d.at % 100 + d.side, gone: clamp((far - FLIES + 0.8) / 0.8) });
+          shining.push({ x: x + d.off.x * still, y: HEIGHT + d.off.y * still + 0.05 * Math.sin(age * 9), z: z + d.off.z * still, dir: d.dir, rises, big, petal: LIGHT.petal, long: Math.min(LIGHT.long, 0.4 + far), seed: d.at % 100 + d.side, gone: clamp((far - FLIES + 0.8) / 0.8) });
           continue;
         }
         flying.push(new THREE.Matrix4().compose(spot.set(x + d.off.x * still, HEIGHT + d.off.y * still, z + d.off.z * still), turn.setFromEuler(new THREE.Euler(-Math.atan(rises), d.dir, age * 9, 'YXZ')), scale.setScalar(DART * d.big)));
@@ -167,7 +167,7 @@ function live(game: Game): Scene {
         for (let side = -most; side <= most; side++) {
           const rim = rimOf(by, side, LIGHT.off * off);
           if (!rim) continue;
-          if (scary) shining.push({ ...rim, big: 0.08 + 0.42 * fills, petal: LIGHT.petal * (0.4 + 0.6 * off), long: 0.5, seed: at % 100 + side, charge: Math.min(0.999, fills) });
+          if (scary) shining.push({ ...rim, big: 0.06 + 0.34 * fills, petal: LIGHT.petal * (0.4 + 0.6 * off), long: 0.4, seed: at % 100 + side, charge: Math.min(0.999, fills) });
           else flying.push(new THREE.Matrix4().compose(spot.set(rim.x, rim.y, rim.z), turn.setFromEuler(new THREE.Euler(-Math.atan(rim.rises), rim.dir, 0, 'YXZ')), scale.setScalar(DART * (0.3 + 0.7 * off))));
         }
       }

@@ -1,11 +1,10 @@
 // What people can eat, in worlds with gear, and what it does for them. The server and the browser both work with this.
 // Each plant has one buff of its own: a small one raw, a stronger one when two of it are in a dish, and the strongest with three. It works only for whoever eats.
-import { KNACK } from './professions';
 import { DISHES, isDishId, plantsOf, unboosted, versionOf, type DishId, type FINE_SALAD, type Version } from './dishes';
-import { MENU, type DeliciousId, type ShiningId } from './gear-items';
+import { MENU, type DeliciousId, type ExquisiteId, type ShiningId } from './gear-items';
 import { LASTS as DISH_LASTS } from './station';
 import type { ItemId } from './items';
-import { FIXED, isTrick, seasonOf, spicesIn, type Season } from './spices';
+import { FIXED, isTrick, lastsIn, seasonOf, spicesIn, strongIn, type Season } from './spices';
 import { phaseAt } from './daytime';
 
 /** The buffs and how much each does: raw, with two of the plant in a dish, with three, and with two or three of it out of the oven. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
@@ -151,9 +150,9 @@ const LIST = {
 } satisfies { readonly [I in ItemId]?: Food };
 
 /** What a version of a dish has more than the plain one: this part of its strength and of its time. Tobias chose these. */
-export const BETTER: Readonly<Record<Version, { stronger: number; longer: number }>> = { plain: { stronger: 0, longer: 0 }, tasty: { stronger: 0.25, longer: 0.5 }, delicious: { stronger: 0.5, longer: 1 } };
+export const BETTER: Readonly<Record<Version, { stronger: number; longer: number }>> = { plain: { stronger: 0, longer: 0 }, tasty: { stronger: 0.25, longer: 0.5 }, delicious: { stronger: 0.5, longer: 1 }, exquisite: { stronger: 0.6, longer: 1.25 } };
 /** How many times as strong and as long as the plain dish: what the version adds, and what honey and edelweiss do. */
-const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season); return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer : 0) }; };
+const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season), more = 1 + strongIn(season) / 100; return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger * more : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer * more : 0) + lastsIn(season) / 100 }; };
 /** What can be a little stronger. The others only count in whole steps, or there is nothing about them that could be more, so in a better dish they just last longer. */
 const GROWS: readonly BuffId[] = ['mends', 'shows', 'armor', 'crits', 'hearts', 'glows', 'luck', 'flow', 'saves', 'rages', 'strikes', 'quick'];
 const neat = (much: number) => Math.round(much * 1000) / 1000;
@@ -167,12 +166,12 @@ function better(food: Food, { strength, length }: { strength: number; length: nu
   const more = food.heals && { ...food.heals, much: Math.round(food.heals.much * strength) };
   return food.does ? { ...food, ...(more && { heals: more }), does: stronger(food.does, strength), lasts: Math.round(food.lasts * length) } : only({ ...more!, times: Math.round(more!.times * length) });
 }
-export type FoodId = keyof typeof LIST | ShiningId | DeliciousId;
+export type FoodId = keyof typeof LIST | ShiningId | DeliciousId | ExquisiteId;
 const COOKED: readonly (DishId | typeof FINE_SALAD)[] = [...(Object.keys(DISHES) as DishId[]), 'fine_star_salad'];
-const versions = (ids: readonly (DishId | typeof FINE_SALAD)[], name: 'shining' | 'delicious') => ids.map(id => [`${name}_${id}`, better(LIST[id], timesOf(`${name}_${id}` as FoodId))]);
-export const FOODS = { ...LIST, ...Object.fromEntries([...versions(COOKED, 'shining'), ...versions(MENU, 'delicious')]) } as Readonly<Record<FoodId, Food>>;
+const versions = (ids: readonly (DishId | typeof FINE_SALAD)[], name: 'shining' | 'delicious' | 'exquisite') => ids.map(id => [`${name}_${id}`, better(LIST[id], timesOf(`${name}_${id}` as FoodId))]);
+export const FOODS = { ...LIST, ...Object.fromEntries([...versions(COOKED, 'shining'), ...versions(MENU, 'delicious'), ...versions(MENU, 'exquisite')]) } as Readonly<Record<FoodId, Food>>;
 /** What it does with these spices on it. Their tricks are in features/spices.ts. */
-export const foodWith = (food: FoodId, season?: Season): Food => (spicesIn(season).some(id => !isTrick(id)) ? better(LIST[unboosted(food)], timesOf(food, season)) : FOODS[food]);
+export const foodWith = (food: FoodId, season?: Season): Food => (lastsIn(season) || spicesIn(season).some(id => !isTrick(id)) ? better(LIST[unboosted(food)], timesOf(food, season)) : FOODS[food]);
 /** Edelweiss is a spice now and nobody eats it by itself, but what it did for those who had just eaten it goes on. */
 export const isFood = (item: unknown): item is FoodId => typeof item === 'string' && Object.hasOwn(FOODS, item);
 export const isEdible = (item: unknown): item is FoodId => isFood(item) && item !== 'edelweiss';
@@ -183,10 +182,6 @@ export const healsInAll = (id: FoodId): number => { const { heals: h } = FOODS[i
 export interface Eaten { food: FoodId; until: number; lasts: number; does: Buffs; season?: Season }
 /** How many foods work at once, however many buffs each has. Those that only heal don't count, unless there is a spice in them. */
 export const MOST_FOODS = 3;
-/** What someone's cooking knacks do for what they eat. glows: how many times as long a boosted dish works. foods: how many work at once. */
-export interface Eater { readonly glows: number; readonly foods: number }
-export const PLAIN_EATER: Eater = { glows: 1, foods: MOST_FOODS };
-export const eaterOf = (longGlow: boolean, appetite: boolean): Eater => ({ glows: longGlow ? KNACK.lasts : 1, foods: appetite ? KNACK.foods : MOST_FOODS });
 const idsIn = (does: Buffs) => Object.keys(does) as BuffId[];
 /** Another food with a buff that already works is of use once less than this part of it is left. */
 const RENEWS = 0.5;
@@ -203,7 +198,7 @@ const surprises = ({ food, does }: Pick<Eaten, 'food' | 'does'>) => idsIn(surpri
 
 /** Each recipe works once for each person, whatever its version and its spices. */
 const sameRecipe = (a: FoodId, b: FoodId) => unboosted(a) === unboosted(b);
-const RANKS = { plain: 0, tasty: 1, delicious: 2 } as const satisfies Record<Version, number>;
+const RANKS = { plain: 0, tasty: 1, delicious: 2, exquisite: 3 } as const satisfies Record<Version, number>;
 const rankOf = (food: FoodId) => RANKS[versionOf(food)];
 /** Whether this is the same recipe but weaker than what works already: a lower version, or the same one with nothing better about it. What was used up of the old one doesn't count any more. */
 function isWeaker(old: Eaten, next: Eaten): boolean {
@@ -213,43 +208,43 @@ function isWeaker(old: Eaten, next: Eaten): boolean {
   return !(next.lasts > old.lasts || trick(next, old)) && (next.lasts < old.lasts || more(old, next) || trick(old, next));
 }
 /** The better one of the same recipe that still works for someone, which is why they don't feel like eating this. null if there is none. */
-export function betterOne(eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): FoodId | null {
-  const next = eating(food, now, season, by);
+export function betterOne(eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season): FoodId | null {
+  const next = eating(food, now, season);
   return eaten.find(e => e.until > now && isWeaker(e, next))?.food ?? (healing && sameRecipe(healing, food) && rankOf(healing) > rankOf(food) ? healing : null);
 }
 
 /** What stays while someone eats, and what that does. The trick of a spice works as long as the dish, and in one that only heals as long as a dish made there would. */
-function eating(food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten {
-  const { does = {}, lasts } = foodWith(food, season), long = Math.round((FOODS[food].does || !tricksOn(season).length ? lasts : DISH_LASTS.board * timesOf(food, season).length) * (versionOf(food) === 'plain' ? 1 : by.glows));
+function eating(food: FoodId, now: number, season?: Season): Eaten {
+  const { does = {}, lasts } = foodWith(food, season), long = FOODS[food].does || !tricksOn(season).length ? lasts : Math.round(DISH_LASTS.board * timesOf(food, season).length);
   return { food, until: now + long, lasts: long, does, ...(season && { season }) };
 }
 /** Whatever would never count again doesn't keep its place. */
 const stays = (others: readonly Eaten[], next: Eaten) => others.filter(e => !covered(e, e.until, [next])).sort((a, b) => a.until - b.until);
-/** What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than work at once for them, the one that ends the soonest makes room. */
-export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten[] | null {
-  const next = eating(food, now, season, by), { lasts } = next, old = eaten.filter(e => e.until > now && !(FOODS[food].special && surprises(e) && e.food !== food));
+/** What works after someone eats this too, or null if it would bring them nothing. The same buff from two foods doesn't add up: the stronger counts, and the weaker takes over when that one ends. When there are more than MOST_FOODS, the one that ends the soonest makes room. */
+export function afterEating(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season): Eaten[] | null {
+  const next = eating(food, now, season), { lasts } = next, old = eaten.filter(e => e.until > now && !(FOODS[food].special && surprises(e) && e.food !== food));
   const twins = old.filter(e => sameRecipe(e.food, food)), same = twins.find(e => rankOf(e.food) >= rankOf(food)), others = old.filter(e => !twins.includes(e));
   if (twins.some(e => isWeaker(e, next))) return null;
   // A better version always goes in the place of the one before.
-  if (twins.length && !same) return [...stays(others, next).slice(-(by.foods - 1)), next];
+  if (twins.length && !same) return [...stays(others, next).slice(-(MOST_FOODS - 1)), next];
   if (same ? now + lasts - same.until < AGAIN || same.season === season && covered(next, now + lasts, others) : covered(next, now + lasts * RENEWS, old)) return null;
   const stay = stays(others, next);
-  return [...stay.slice(Math.max(0, stay.length + 1 - by.foods)), next];
+  return [...stay.slice(Math.max(0, stay.length + 1 - MOST_FOODS)), next];
 }
 /** From how close a friend gets a share of a dish that is made for sharing, in tiles. */
 export const SHARES = 6;
 export const isShared = (food: FoodId): boolean => { const id = unboosted(food); return isDishId(id) && DISHES[id].shares === true; };
-/** What works for a friend close by after somebody else ate this: its buffs, without the surprise and without the trick of a spice. null if it would bring them nothing, or if as many other foods as can work for them already, because nobody loses what they chose themselves. */
-export function afterShare(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER): Eaten[] | null {
-  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id))), all = eating(food, now, fixed, by), hidden = surpriseOf(food);
+/** What works for a friend close by after somebody else ate this: its buffs, without the surprise and without the trick of a spice. null if it would bring them nothing, or if three other foods work for them already, because nobody loses what they chose themselves. */
+export function afterShare(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season): Eaten[] | null {
+  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id)), lastsIn(season), strongIn(season)), all = eating(food, now, fixed), hidden = surpriseOf(food);
   const next = { ...all, does: Object.fromEntries(Object.entries(all.does).filter(([buff]) => !Object.hasOwn(hidden, buff))) as Buffs };
   const old = eaten.filter(e => e.until > now), twins = old.filter(e => sameRecipe(e.food, food));
   if (covered(next, now + next.lasts * RENEWS, old) || twins.some(e => surprises(e) || isWeaker(e, next))) return null;
   const stay = stays(old.filter(e => !twins.includes(e)), next);
-  return stay.length < by.foods ? [...stay, next] : null;
+  return stay.length < MOST_FOODS ? [...stay, next] : null;
 }
 /** Whether someone would eat this now. healing: the food whose health is still coming back to them. */
-export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season, by: Eater = PLAIN_EATER) => betterOne(eaten, healing, food, now, season, by) === null && (FOODS[food].does || tricksOn(season).length ? afterEating(eaten, food, now, season, by) !== null : healing !== food);
+export const canEat = (eaten: readonly Eaten[], healing: FoodId | null, food: FoodId, now: number, season?: Season) => betterOne(eaten, healing, food, now, season) === null && (FOODS[food].does || tricksOn(season).length ? afterEating(eaten, food, now, season) !== null : healing !== food);
 /** Everything that works for them right now. */
 export const buffsNow = (eaten: readonly Eaten[], now: number): Buffs => {
   const all: { [B in BuffId]?: number } = {};

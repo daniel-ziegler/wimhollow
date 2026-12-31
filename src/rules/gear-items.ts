@@ -56,9 +56,12 @@ type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
 /** A tasty dish is an item of its own: `shining_` and the id of the plain one. So is a delicious one, with `delicious_`. */
 export type ShiningId = `shining_${keyof Dishes}`;
 export type DeliciousId = `delicious_${(typeof MENU)[number]}`;
+/** Better still, and only from a cook who picked that at the last level. */
+export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
 const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Tasty ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
 const DELICIOUS_ITEMS = Object.fromEntries(MENU.map(id => [`delicious_${id}`, { name: `Delicious ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<DeliciousId, ItemInfo>>;
+const EXQUISITE_ITEMS = Object.fromEntries(MENU.map(id => [`exquisite_${id}`, { name: `Exquisite ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<ExquisiteId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
 export const GEAR_ITEMS = {
@@ -133,6 +136,7 @@ export const GEAR_ITEMS = {
   spinning_top: { name: 'Spinning Top', group: 'weapons' },
   grasshopper: { name: 'Grasshopper', group: 'weapons' },
   hand_mirror: { name: 'Hand Mirror', group: 'weapons' },
+  simmering_pot: { name: 'Simmering Pot', group: 'weapons' },
   prize_pumpkin: { name: 'Prize Pumpkin', group: 'weapons' },
   dragonfly: { name: 'Dragonfly', group: 'weapons' },
   pocket_watch: { name: 'Pocket Watch', group: 'weapons' }, hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
@@ -229,6 +233,7 @@ export const GEAR_ITEMS = {
   // The same, tasty and delicious.
   ...SHINING_ITEMS,
   ...DELICIOUS_ITEMS,
+  ...EXQUISITE_ITEMS,
   elderberry: { name: 'Moonlit elderberry', group: 'plants' },
   acorn_squash: { name: 'Acorn squash', group: 'plants' },
   unicorn_carrot: { name: 'Unicorn carrot', group: 'plants' },
@@ -444,6 +449,7 @@ export const GEAR_RECIPES = {
   pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 2 } },
   grasshopper: { makes: 'grasshopper', needs: { violet_silk: 1, reed: 4, thistle_tuft: 3, owl_feather: 1 } },
+  simmering_pot: { makes: 'simmering_pot', needs: { violet_silk: 2, amber: 3, stone: 4, thistle_tuft: 3 } },
   hand_mirror: { makes: 'hand_mirror', needs: { violet_silk: 3, birch_wood: 2, amber: 3, blue_amber: 1, sunstone: 1 } },
   prize_pumpkin: { makes: 'prize_pumpkin', needs: { golden_silk: 3, bellsquash: 8, beeswax: 2, sunstone: 1, golden_leaf: 1 } },
   sun_button: { makes: 'sun_button', needs: { blue_silk: 3, beeswax: 1, thistle_tuft: 2, blue_amber: 1 } },

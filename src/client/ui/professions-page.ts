@@ -5,8 +5,8 @@ import { RARE_LYING } from '../../rules/features/gathering';
 import { FINDS as ROCK_FINDS, isOre, ORES } from '../../rules/mining';
 import { findOf, WOOD_IDS, WOODS } from '../../rules/chopping';
 import { ITEMS, listItems, RECIPES, recipesOf, type ItemId, type Items, type RecipeId } from '../../rules/items';
-import { bigsOf, bringsAt, CRAFT_IDS, CRAFTS, FROM, isBigJump, KNACKS, knacksAt, levelAt, rankOf, smallsText, SWAP, topOf, type Big, type Craft, type KnackId } from '../../rules/professions';
-import { learned, picked, waiting } from '../skills';
+import { CRAFT_IDS, CRAFTS, FROM, isBigJump, KNACKS, knacksAt, levelAt, picksOf, rankOf, SWAP, topOf, type Big, type Craft, type KnackId } from '../../rules/professions';
+import { brings, lacks, soFar, learned, picked, waiting } from '../skills';
 import { knowsDish } from './cooking-page';
 import { picture } from './pictures';
 import { rareMark } from './rare-look';
@@ -51,8 +51,8 @@ function track(craft: Craft): string {
 function picks(craft: Craft, at: Big, bag: Readonly<Items>): string {
   const level = levelAt(craft, learned[craft]), open = level >= at, pair = knacksAt(craft, at), mine = pair.find(id => picked.has(id)), waits = open && !mine, pays = (bag.glow_gem ?? 0) >= SWAP.glow_gem;
   const one = (id: KnackId) => {
-    const on = open && id === mine, swap = open && mine !== undefined && !on, { name, text, item } = KNACKS[id];
-    return `<button type="button" class="pick ${on ? 'on' : ''}" data-at="knack-${id}" data-knack="${id}" aria-pressed="${on}" ${!open || on || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${text}</small></span>${on ? '<em>Yours</em>' : swap ? `<em>Swap for ${SWAP.glow_gem} ${ITEMS.glow_gem.name}</em>` : waits ? '<em>Pick this</em>' : ''}</button>`;
+    const on = open && id === mine, swap = open && mine !== undefined && !on, { name, text, item } = KNACKS[id], lack = lacks(id);
+    return `<button type="button" class="pick ${on ? 'on' : ''}" data-at="knack-${id}" data-knack="${id}" aria-pressed="${on}" ${!open || on || lack || (swap && !pays) ? 'disabled' : ''}>${picture(item, false, true)}<span><b>${name}</b><small>${text}</small>${lack ? `<small class="lack">${lack}</small>` : ''}</span>${lack ? '' : on ? '<em>Yours</em>' : swap ? `<em>Swap for ${SWAP.glow_gem} ${ITEMS.glow_gem.name}</em>` : waits ? '<em>Pick this</em>' : ''}</button>`;
   };
   return `<section class="picks ${waits ? 'waits' : open ? 'got' : 'later'}"><h3>Level ${at}${waits ? ': pick one' : ''}</h3><div>${pair.map(one).join('<i>or</i>')}</div></section>`;
 }
@@ -71,11 +71,11 @@ function findCard(craft: Craft, item: ItemId, bag: Readonly<Items>, recipes: Rea
 }
 
 export function professionsPage(craft: Craft, chosen: ItemId | null, bag: Readonly<Items>, recipes: ReadonlySet<RecipeId>, gear: boolean, back: string): string {
-  const level = levelAt(craft, learned[craft]), next = FROM[craft][level], small = smallsText(craft, level), sources = sourcesOf(craft), known = craft === 'cooking' ? DISH_IDS.filter(knowsDish) : [];
-  const brings = craft === 'cooking' ? `<h3 class="part-of">Dishes you know <b>${known.length}/${DISH_IDS.length}</b><button type="button" data-at="to-dishes" data-page="cooking">All dishes</button></h3><div class="tiles">${known.map(id => pocket(id, bag, chosen, 'todish')).join('')}</div>`
+  const level = levelAt(craft, learned[craft]), next = FROM[craft][level], small = soFar(craft, level), sources = sourcesOf(craft), known = craft === 'cooking' ? DISH_IDS.filter(knowsDish) : [];
+  const found = craft === 'cooking' ? `<h3 class="part-of">Dishes you know <b>${known.length}/${DISH_IDS.length}</b><button type="button" data-at="to-dishes" data-page="cooking">All dishes</button></h3><div class="tiles">${known.map(id => pocket(id, bag, chosen, 'todish')).join('')}</div>`
     : sources.map(({ name, always, rare }) => `<h3 class="part-of">${name}</h3><div class="tiles">${[...always, ...rare].map(item => pocket(item, bag, chosen, 'find')).join('')}</div>`).join('');
-  const about = `<h2>What gives you points</h2><div class="says">${TEACHES[craft].map(line => `<p>${line}</p>`).join('')}${small ? `<h3>Your levels so far</h3>${small.split(', ').map(line => `<p>${line.replace(/^./, first => first.toUpperCase())}.</p>`).join('')}` : ''}${next ? `<h3>Next level</h3><p>${next - learned[craft]} more points to level ${level + 1}. ${bringsAt(craft, level + 1)}.</p>` : '<p>You have reached the highest level.</p>'}</div>`;
+  const about = `<h2>What gives you points</h2><div class="says">${TEACHES[craft].map(line => `<p>${line}</p>`).join('')}${small ? `<h3>Your levels so far</h3>${small.split(', ').map(line => `<p>${line.replace(/^./, first => first.toUpperCase())}.</p>`).join('')}` : ''}${next ? `<h3>Next level</h3><p>${next - learned[craft]} more points to level ${level + 1}. ${brings(craft, level + 1)}.</p>` : '<p>You have reached the highest level.</p>'}</div>`;
   return `<section class="professions gear-top ${chosen ? 'opened' : ''}">${list(craft)}
-    <div class="craft"><header>${picture(PICTURE[craft])}<div><h2>${CRAFTS[craft].name}</h2><p>${rankOf(craft, level)}, level ${level}</p></div><span>${next ? `${learned[craft]} of ${next} points` : 'Highest level'}</span></header>${track(craft)}${bigsOf(craft).map(at => picks(craft, at, bag)).join('')}${brings}</div>
+    <div class="craft"><header>${picture(PICTURE[craft])}<div><h2>${CRAFTS[craft].name}</h2><p>${rankOf(craft, level)}, level ${level}</p></div><span>${next ? `${learned[craft]} of ${next} points` : 'Highest level'}</span></header>${track(craft)}${picksOf(craft).map(at => picks(craft, at, bag)).join('')}${found}</div>
     <aside class="telling">${chosen ? `<button type="button" class="back" data-at="back" data-unfind aria-label="Back to the points">${back}</button>${findCard(craft, chosen, bag, recipes, gear)}` : about}</aside></section>`;
 }

@@ -6,7 +6,7 @@ import * as more from './gear/more-charms';
 import { CROP_ITEMS } from './crops';
 import { GEM_CHIPS } from './gear/gem-chips';
 import { fireShape } from './features/cooking';
-import { DISH_SHAPES, DELICIOUS_SHAPES, fineSalad, SHINING_SHAPES } from './dishes';
+import { DISH_SHAPES, DELICIOUS_SHAPES, EXQUISITE_SHAPES, fineSalad, SHINING_SHAPES } from './dishes';
 import * as materials from './gear/materials';
 import * as silk from './gear/silk';
 import * as trophies from './gear/trophies';
@@ -44,7 +44,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   turtle: () => more.elementPatch('turtle'), burdock: () => more.elementPatch('burdock'), red_kerchief: () => more.elementPatch('kerchief'),
   glass_bead: () => more.elementPatch('bead'), bead_string: () => more.beads([[-0.2, 0.2], [0, 0.2], [0.2, 0.2]]), bead_corner: () => more.beads([[-0.1, 0.32], [0.1, 0.32], [0.1, 0.12]]), frog: () => more.elementPatch('frog'), pinwheel: () => more.elementPatch('pinwheel'), fairy_ring: () => more.elementPatch('ring'), garden_gnome: () => more.elementPatch('gnome'), bird_bath: () => more.elementPatch('bath'),
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
-  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, pocket_watch: more.pocketWatch, hourglass: more.hourglass, clothespin: more.clothespin, clothesline: more.clothesline, cuckoo_clock: more.cuckooClock,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, simmering_pot: more.simmeringPot, pocket_watch: more.pocketWatch, hourglass: more.hourglass, clothespin: more.clothespin, clothesline: more.clothesline, cuckoo_clock: more.cuckooClock,
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling, rainbow_ribbon: more.rainbowRibbon,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,
   golden_thimble: materials.goldenThimble, waking_coal: materials.wakingCoal, sky_bell: materials.skyBell, living_thread: materials.livingThread, ember: materials.ember, storm_pearl: materials.stormPearl, needle: materials.needle,
@@ -55,7 +55,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, deeper_backpack: deeperBackpack, flax_backpack: flaxBackpack, amber_backpack: amberBackpack, golden_backpack: goldenBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
   pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
-  ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES,
+  ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES, ...EXQUISITE_SHAPES,
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   
   reed: materials.reed, brook_flax: materials.brookFlax, moon_moss: materials.moonMoss, edelweiss: materials.edelweiss, bell_petal: materials.bellPetal, amber: materials.amber, 

@@ -1,11 +1,11 @@
 // The Cooking page of the bag: every dish that you know, with what goes in and how much of it you have, and the shapes of those that you still have to find.
 // It comes with the recipe book, see giveBook in rules/features/cooking.ts. ui/features/cooking.ts hears from the server, and ui/features/bag.ts shows the page.
 import { LADLE, oddsOf, PER_SPICE, SALT } from '../../rules/cooks';
+import { chance, CRAFTS, FROM, isBigJump, KNACK, type Craft, knacksAt, levelAt, titleOf } from '../../rules/professions';
+import { before, brings, hasKnack, learned } from '../skills';
 import { WATER } from '../../rules/crops';
 import { allPlants, DISH_IDS, DISHES, EMPTY_BOOK, FILLINGS, INGREDIENTS, isFromEnemies, isIngredient, isPlatter, isRareDish, PLACES, plantsOf, type Book, type DishId, type Ingredient } from '../../rules/dishes';
-import { BETTER, BUFF_OF, EATS, FOODS, type BuffId } from '../../rules/food';
-import { bringsAt, CRAFTS, FROM, isBigJump, KNACK, type Craft, levelAt, smallOf, titleOf } from '../../rules/professions';
-import { eater, hasKnack, learned } from '../skills';
+import { BETTER, BUFF_OF, EATS, FOODS, MOST_FOODS, type BuffId } from '../../rules/food';
 import { hands } from '../hands';
 import { holds, ITEMS, listItems, RECIPES, type ItemId, type Items } from '../../rules/items';
 import { HOME_IDS, HOMES } from '../../rules/planters';
@@ -80,17 +80,16 @@ export const LADLE_PICTURE = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke
 export const foundText = (): string => { const { book: { made }, ladle } = cookbook, all = DISH_IDS.length; return `${made.length} of ${all} dishes made<span class="ladle ${ladle ? 'won' : ''}">${LADLE_PICTURE}${ladle ? `Golden ladle: ${percent(LADLE)} more in 100 dishes come out tasty` : 'Make them all to win a golden ladle'}</span>`; };
 
 const percent = (part: number) => Math.round(part * 100);
-/** A chance as people read it, with a half where that matters. */
-const chance = (part: number) => `${part < 0.1 ? Math.round(part * 1000) / 10 : percent(part)}%`;
 /** How often a dish of yours comes out better than plain at a station of this step. */
 export function oddsText(step: number, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
-  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt, glow: hasKnack('warm_glow') ? KNACK.glow : 0 });
-  return `${dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`}, ${chance(delicious)} delicious`;
+  const { tasty, delicious } = oddsOf(step, learned.cooking, cookbook.ladle, { spices: spices.length, salt, since: before.cooking });
+  const fine = hasKnack('exquisite') ? KNACK.cook.exquisite : 0;
+  return `${dish && isRareDish(dish) ? 'always tasty' : `${chance(tasty)} tasty`}, ${chance(delicious * (1 - fine))} delicious${fine ? `, ${chance(delicious * fine)} exquisite` : ''}`;
 }
 /** Your cooking level with a bar that fills up toward the next one, and your chances for a better dish. step: at a station of this step, with these spices, or null for what your level brings anywhere. */
 export function cookSign(step: number | null, spices: readonly SpiceId[] = [], dish: DishId | null = null, salt = 0): string {
-  const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1, boost = smallOf('cooking', cooking);
-  const says = step !== null ? oddsText(step, spices, dish, salt) : boost ? `${percent(boost)} more in 100 dishes tasty` : 'Every new dish teaches you a lot';
+  const { cooking } = learned, level = levelAt('cooking', cooking), from = FROM.cooking[level - 1]!, next = FROM.cooking[level], full = next ? (cooking - from) / (next - from) : 1;
+  const says = step !== null ? oddsText(step, spices, dish, salt) : next ? 'Every new dish teaches you a lot' : 'The highest level';
   return `<div class="skill"><b aria-label="Cooking level ${level}">${level}</b><span>${titleOf('cooking', level)}</span><i role="img" aria-label="${next ? `${cooking} of ${next} points to the next level` : 'The highest level'}"><u style="width:${percent(full)}%"></u></i><small>${says}</small></div>`;
 }
 /** How long the card of a finished dish stays, in milliseconds, and longer when it tells something new. It has no buttons and lets every click through: the dish is in the bag already. */
@@ -98,7 +97,7 @@ export const CARD_MS = { plain: 3200, new: 5500 } as const;
 /** Where the finished dish is. The server has put it there by the time this is asked, and lays it on the ground if the bag is full. */
 export const whereDish = (bag: Readonly<Items>, item: ItemId) => `<p class="soft kept">${bag[item] ? `In your bag: ${bag[item]}` : 'Your bag is full, so it lies beside you.'}</p>`;
 /** For a new level: its number, the new title if it has one, and what it brings. */
-export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${bringsAt(craft, level)}.${isBigJump(level) ? ' Click the level in your bag.' : ''}`;
+export const roseWords = (craft: Craft, level: number) => `${CRAFTS[craft].name} level ${level}! ${isBigJump(level) ? `You’re ${/^[AE]/.test(titleOf(craft, level)) ? 'an' : 'a'} ${titleOf(craft, level)} now. ` : ''}${brings(craft, level)}.${isBigJump(level) && knacksAt(craft, level).length ? ' Click the level in your bag.' : ''}`;
 /** Says once that you reached a new level, or nothing. */
 export function roseText(): string {
   const { rose } = cookbook;
@@ -118,11 +117,11 @@ export function howToCook(): string {
     ${part('dewberry', '1. Pick', 'Berries, squash and mushrooms grow wild beside the paths. Each gives you a seed too, but a wild plant is gone once you pick it.')}
     ${part('planter', '2. Plant', 'Craft a planter at a workbench, put it down and plant the seed in it.', 'Mushrooms love the dark. They grow at night, or all day under a Shade Cover.')}
     ${part('cooking_fire', '3. Cook', `Craft a Cooking Fire (${listItems(fire).map(([item, n]) => `${n} ${item === 'branch' ? 'branches' : item === 'stone' ? 'stones' : ITEMS[item].name}`).join(' and ')}), put it down and open it. Put in three ingredients and press the button.`, 'Try three of the same plant first. In a mix, the plant that is in it twice has the stronger buff. If a mix doesn’t work, you get everything back.')}
-    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and hold ${hands.touch ? '“Eat”' : 'E or the mouse'} for ${EATS.takes / 1000} seconds. You walk slowly meanwhile, and a swing or a dash ends it. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${eater().foods} different foods work at once, and each recipe once. A better version takes the place of a weaker one.`)}
+    ${part('dewberry_compote', '4. Eat', 'Star berries heal you, and so do dishes with one in them. Every other plant has a buff of its own.', `Take food in hand and hold ${hands.touch ? '“Eat”' : 'E or the mouse'} for ${EATS.takes / 1000} seconds. You walk slowly meanwhile, and a swing or a dash ends it. A raw plant helps you for ${minutes(FOODS.dewberry.lasts)} minutes, a dish for ${minutes(Math.min(...lasts))} to ${minutes(Math.max(...lasts))}.`, `Up to ${MOST_FOODS} different foods work at once, and each recipe once. A better version takes the place of a weaker one.`)}
     ${part('pail', '5. Water', `Your first dish teaches you to craft a pail. Fill it at a pond and water your plants once a day. After ${WATER.most} days of water they grow ${WATER.quicker * WATER.most === 1 ? 'twice as fast' : `${Math.round(WATER.quicker * WATER.most * 100)}% faster`}.`, 'A dry plant never dies. It only takes longer.')}
     <section class="wide"><h4>Pot, pan, board or oven</h4><p>Click one at your station to see what is made there. Your mix goes to the right place by itself, and the button says which: Cook, Fry, Chop or Bake.</p><p>In the pan, press it once when the ring closes. A good flip makes a tasty or delicious dish more likely, and a missed one costs nothing.</p><p>At first you only have the pot. Press Upgrade at your station to see what the next step needs:</p><ol>${steps}</ol></section>
     <section class="wide"><h4>If a mix doesn’t work</h4><p>Sometimes you hear that two of your ingredients go well together. Leave those two in and try another plant as the third.</p><p>Recipe pages turn up while you explore and after you beat a boss. You can make a dish before you find its page.</p></section>
-    <section class="wide"><h4>Tasty and delicious</h4><p>Every dish that you make can come out better than plain. A <b>tasty</b> one lasts ${percent(BETTER.tasty.longer)}% longer and is ${percent(BETTER.tasty.stronger)}% stronger. A <b>delicious</b> one lasts twice as long and is ${percent(BETTER.delicious.stronger)}% stronger, but that is very rare.</p><p>It happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most. Dishes with sausage are always at least tasty.</p></section>
+    <section class="wide"><h4>Tasty and delicious</h4><p>Every dish that you make can come out better than plain. A <b>tasty</b> one lasts ${percent(BETTER.tasty.longer)}% longer and is ${percent(BETTER.tasty.stronger)}% stronger. A <b>delicious</b> one lasts twice as long and is ${percent(BETTER.delicious.stronger)}% stronger, but that is very rare. A master can learn to make <b>exquisite</b> ones, which are better still.</p><p>It happens more often the better you cook and the further your station has grown. Every dish teaches you, and a new one teaches the most. Dishes with sausage are always at least tasty.</p></section>
     <section class="wide"><h4>Spices</h4><p>From the ${STATION.find((_, i) => spicesAt(i + 1) > 0)!.name} on, you can add spices after your three ingredients. You never need one.</p><p><b>${ITEMS.grumble_honey.name}</b> makes a dish last ${percent(FIXED.longer)}% longer.<br><b>${ITEMS.edelweiss.name}</b> makes it ${percent(FIXED.stronger)}% stronger.<br><b>Any plant</b> that you cook with adds a small trick of its own.</p><p>Each spice makes a delicious dish less likely, by ${percent(1 - PER_SPICE)}% of the chance.</p></section>
     <section class="wide"><h4>${ITEMS.spirit_salt.name}</h4><p>Crafted from ${ITEMS.pale_silk.name.toLowerCase()} and a stone. Put up to ${SALT.most} on a dish, and it’s more likely to come out tasty or delicious. The first ones help the most, and a better cook gets more out of each.</p></section>
     <section class="wide"><h4>Special dishes</h4><p><b>Surprises:</b> some dishes also do something that no plant can. The book tells you once you have made one. Only one of those works at a time.</p><p><b>To share:</b> friends close by get some of what a Dewberry Bowl or a Picnic Skillet does when you eat it.</p><p><b>Pies:</b> some dishes are the filling of a pie. Put the whole dish in the oven with two more plants, and two pies come out.</p><p><b>From enemies:</b> Thistle Imps drop sausages, and Grumblehives drop honey.</p></section>

@@ -1,6 +1,5 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import { snapOf } from './snaps';
-import { holdOf, moodOf, Sign, type Mood } from './signs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
@@ -177,7 +176,7 @@ const softOf = (imp: SeenImp) => softFor(imp.kind, (FIGURES[imp.kind].tallNow?.(
 const CLOSE = 6, NEW_MS = 4;
 class Foe {
   readonly group = new THREE.Group();
-  private readonly sting: Sting | null; private readonly worn: Worn | null; private readonly sign: Sign; private mood: Mood = { up: 0, down: 0, age: 0 };
+  private readonly sting: Sting | null; private readonly worn: Worn | null;
   /** Holds the figure, and leans with the blow that hit it. */
   private readonly leans = new THREE.Group();
   private readonly tilt = { x: 0, z: 0, flat: 0 }; private readonly speed = { x: 0, z: 0, flat: 0 };
@@ -195,7 +194,7 @@ class Foe {
     this.figure = FIGURES[kind].make(); if (rankWays.trait !== 'details') coatFor(kind, rank, this.figure); dressFor(kind, rank, this.figure.spots); fuse(this.figure.group); this.lane = new Lane(kind); this.marks = new Marks(kind, rank);
     this.leans.matrixAutoUpdate = false; this.leans.add(this.figure.group);
     this.group.add(this.lane.mesh, this.leans, this.marks.group);
-    this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null; this.sign = new Sign(this.group, this.figure.group, this.figure.bare);
+    this.sting = game.gear ? new Sting(this.figure) : null; this.worn = game.gear ? new Worn(this.figure.group, this.figure.bare) : null;
   }
   /** A blow landed. across: as in `acrossOf`. Big ones lean less, and one that only burns or stings them goes on, so it leans half as far. */
   struck(imp: SeenImp, dir: number, across: 1 | -1 | 0 | null, weapon: WeaponName) {
@@ -216,7 +215,7 @@ class Foe {
     // How it holds itself comes on slowly, so that nothing jumps when it begins to attack.
     const holds = imp.rank ? postureOf(imp, now) : null;
     if (holds) this.leant += (holds.lean - this.leant) * Math.min(1, seconds * 14);
-    const { hop: bounce } = holds ?? UPRIGHT, stands = holdOf(this.mood), broad = (holds ?? UPRIGHT).wide * stands.wide, high = (holds ?? UPRIGHT).tall * stands.tall;
+    const { wide: broad, tall: high, hop: bounce } = holds ?? UPRIGHT;
     matrix.identity(); this.leans.matrixWorldNeedsUpdate = true; this.aloft = 0;
     if (flung?.high) {
       // Tossed through the air: it turns over once, around its middle.
@@ -228,7 +227,7 @@ class Foe {
       }
     }
     const pressed = squeeze.much && since < 0.5 ? squeeze.much * Math.exp(-since * 11) * Math.cos(since * 26) : 0;
-    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap && broad === 1 && high === 1) return;
+    if (far + Math.abs(tilt.flat) + Math.abs(pressed) + up < 0.002 && !holds && !snap) return;
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
     tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x + (snap ? Math.sin(snap.dir) * snap.far : 0), up + bounce, imp.z + (snap ? Math.cos(snap.dir) * snap.far : 0)), Math.atan2(tilt.x, tilt.z), far);
@@ -247,21 +246,20 @@ class Foe {
     this.hitAt = imp.hitAt;
     if (imp.hitAt - this.movedAt > restOf(soft) || imp.hitAt < this.movedAt || imp.state === 'dead') this.movedAt = imp.hitAt;
     if (imp.hitAt - this.litAt > WHITE_RESTS || imp.hitAt < this.litAt || imp.state === 'dead') this.litAt = imp.hitAt;
-    this.mood = moodOf(this.game, imp, seconds); this.lean(imp, now, seconds);
+    this.lean(imp, now, seconds);
     const seen = slower(imp, now, soft, this.movedAt, this.litAt);
     if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
     else if (!this.figure.steps) this.figure.group.position.y += footingAt(this.game.land.map, imp.x, imp.z); // long legs find the ground by themselves
-    this.sign.frame(imp, this.mood, this.group.position.y + this.aloft, now);
     this.lane.show(imp); this.marks.show(imp, now); this.marks.group.position.y += this.aloft;
   }
   get steps() { return this.figure.steps; }
   get body() { return this.figure.group; }
   get core() { return this.figure.core; }
   get hand() { return this.figure.hand; }
-  dispose() { this.sting?.dispose(); this.worn?.dispose(); this.sign.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
+  dispose() { this.sting?.dispose(); this.worn?.dispose(); this.figure.dispose(); this.lane.mesh.material.dispose(); this.marks.dispose(); }
 }
 
 /** A body in a fight, in the terms of Pose: how it stands, each arm's up and out, and how far it bends at the waist. */
@@ -441,20 +439,19 @@ const curling = (from: Blade, to: Blade) => (t: number): Blade => {
 /** from: how far along they begin to curl up, and bend: how late most of that comes. level: how the blade points as it goes across, and hands: how high the hands are then. */
 const CURL = { from: 0.58, bend: 1.3, level: -0.04, hands: -0.42 };
 const curls = (from: Blade, to: Blade, rests: Blade): Pick<Cut, 'blade' | 'path'> => ({ blade: [from, to, rests], path: curling(from, to) });
-/** The way over the head after the third hit. Both arms go up, so the blade hangs down behind the back with its tip near the ground, passes there from one side to the other, and comes up again at the other shoulder. */
-const OVERHEAD: NonNullable<Cut['carries']> = { from: 715, to: 1330, body: [-0.85, -0.02, 2, -0.3, 0, 0, 0, 0], blade: two(-2.05 + Math.PI * 2, 0.75, [-1.05, 0], 1.35), over: [
-  // First the hands go up beside them, and the blade follows once it is clear of the hood.
-  [775, { armYaw: 1.6, armElev: 0, far: 1.5, yaw: 2.6 }],
-  [830, { armYaw: 1.3, armElev: 0.8, far: 2.5, yaw: 2.55, elev: 0.4 }],
-  [890, { armYaw: 0.9, armElev: 1.5, far: 3.35, yaw: 2.8, elev: 0.3 }],
-  [980, { armYaw: 0.4, armElev: 1.95, far: 3.75, yaw: 3.2, elev: -1.1, twist: 0.3, drop: -1, headLean: -0.12 }],
-  [1110, { armYaw: 0.2, armElev: 1.85, far: 3.65, yaw: 3.8, elev: -1.1, twist: -0.3, drop: -0.5, headLean: -0.12 }],
+/** The way over the head after the third hit, from one shoulder to the other: the hands go up in front of the forehead, no further than the arms reach, and the blade tips back over the head and hangs down behind the back for a moment. It may cut through the hood a little there. Arms that let go of the shoulders looked much worse. */
+const OVERHEAD: NonNullable<Cut['carries']> = { from: 715, to: 1330, body: [-0.85, -0.02, 2, -0.3, 0, 0, 0, 0], blade: two(-2.05 + Math.PI * 2, 0.75, [-0.5, 0], 1.05), over: [
+  [780, { armYaw: 1.25, armElev: 0.15, far: 1.3, yaw: 2.5, elev: 0.9 }],
+  [865, { armYaw: 0.2, armElev: 0.65, far: 1.4, yaw: 2.9, elev: 1.35, twist: 0.35, lean: -0.05 }],
+  [950, { armYaw: -0.5, armElev: 0.9, far: 1.4, yaw: 3.3, elev: 0.75, twist: -0.1, lean: 0.08 }],
+  [1020, { armYaw: -0.7, armElev: 1.15, far: 1.4, yaw: 3.45, elev: -0.1, twist: -0.3, lean: 0.1 }],
+  [1110, { armYaw: -0.6, armElev: 0.85, far: 1.25, yaw: 3.85, elev: 0.2, twist: -0.45, lean: 0.03 }],
 ] };
 const GREAT: readonly Cut[] = [
-  { body: CUTS[0]!.body, blade: [two(-1.95, 0.45, [-1.15, -0.1], 1.35), two(1.8, -0.12, [1.5, -0.3], 1.15), two(2.15, -0.08, [1.6, -0.3], 1.05)], from: 200, for: 124, rest: 450, holds: 200 },
+  { body: CUTS[0]!.body, blade: [two(-2.15, 0.45, [-0.6, -0.15]), two(1.8, -0.12, [1.5, -0.3], 1.15), two(2.15, -0.08, [1.6, -0.3], 1.05)], from: 200, for: 124, rest: 450, holds: 200 },
   { body: CUTS[1]!.body, blade: [two(2, 0.1, [1.65, -0.25]), two(-1.8, 0.12, [-0.45, -0.25], 1.15), two(-2.15, 0.25, [-0.55, -0.2])], from: 171, for: 122, rest: 430, holds: 200 },
   // Wound up until the blade is almost straight behind them, and then through all of the front in one go, until it is almost straight behind them on the other side. Short of a whole turn.
-  { body: [[-1.35, -0.1, 3.4, -1.3, 0, 0, 0.7, 0.2, -0.18], [1.3, 0.26, 3.6, 1.3, 0, 0, 0.3, -0.6, 0.12], [1.45, 0.2, 3, 1.2, 0, 0, 0.3, -0.6, 0.06]], blade: [two(-2.95, -0.4, [-1.25, -0.3], 1.15), two(2.4, -0.05, [1.6, -0.25], 1.35), two(2.5, -0.16, [1.65, -0.3], 1.3)], from: 535, for: 130, rest: 1090, holds: 60, carries: OVERHEAD, oomph: 1.5 },
+  { body: [[-1.35, -0.1, 3.4, -1.3, 0, 0, 0.7, 0.2, -0.18], [1.3, 0.26, 3.6, 1.3, 0, 0, 0.3, -0.6, 0.12], [1.45, 0.2, 3, 1.2, 0, 0, 0.3, -0.6, 0.06]], blade: [two(-2.95, -0.4, [-1.25, -0.3], 1.15), two(2.4, -0.05, [1.6, -0.25], 1.2), two(2.5, -0.16, [1.65, -0.3], 1.1)], from: 535, for: 130, rest: 1090, holds: 60, carries: OVERHEAD, oomph: 1.5 },
   // The right click: they stab it into the ground ahead, low under everyone there, and heave it up and over their head like a shovel. Upright is a quarter turn, so what is more than that hangs down behind them.
   { body: [[-0.25, 0.4, 5.2, 1.2, 0, 0, 0, 0, 0.6], [0.1, -0.24, -0.6, -0.6, 0, 0, 0, 0, -0.4], [0.1, -0.12, 1, -0.4, 0, 0, 0, 0, -0.2]], blade: [two(0.05, -0.36, [0.15, -0.72], 1.25), two(0.05, 2.25, [0.2, 1.25], 1.2), two(0.05, 2.05, [0.2, 1.15], 1.1)], sinks: true, leaps: { high: 2.5, from: 345, to: 520 }, from: 300, for: 130, stays: 150, rest: 880, holds: 60, oomph: 1.3 },
 ];

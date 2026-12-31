@@ -1,5 +1,5 @@
-// What the Drizzlepot does, see rules/features/tending.ts: its water in the air (pour.ts) and its pool. And the leaves that rise around any enemy that another one mends.
-// How enemies show that they are stronger or weaker is in signs.ts.
+// What the Drizzlepot does, see rules/features/tending.ts: its water in the air (pour.ts) and its pool. And two signs that go for everybody who helps other enemies:
+// leaves rise around whoever mends, and arrows climb around whoever is stronger for now.
 import * as THREE from 'three';
 import { DRIZZLEPOT } from '../../../rules/features/kinds/drizzlepot';
 import { RAGES } from '../../../rules/features/kinds/drizzlepot-rage';
@@ -17,7 +17,6 @@ import { fillMark, landMark } from './land-marks';
 import { Pour } from './pour';
 import { stripMesh, type StripMesh } from './strip';
 import type { FeatureView, Scene } from './scene';
-import { signScene, signsOf } from './signs';
 import { mouthOf } from './supporter-figures';
 
 const TAU = Math.PI * 2, WATER = [0x6fd0e0, 0xa8e6ee, 0xe6fbfc] as const;
@@ -54,12 +53,14 @@ const groundPaint = (seed: number) => new THREE.ShaderMaterial({
   uniforms: { uR: { value: 0.01 }, uAge: { value: 0 }, uShow: { value: 1 }, uSeed: { value: seed }, uWet: { value: 0 } },
 });
 const leafShape = () => join([part(put(petal(8, 6), [0, 0, 0], [0, 0, 0], [0.075, 0.28, 0.035]), 0x7cc25a), part(put(petal(5, 5), [0, 0.03, 0.02], [0, 0, 0], [0.02, 0.21, 0.03]), 0xe6f6b0)]);
+/** An arrow that points up, thick enough to be seen from every side. */
+const arrowShape = () => join([-1, 1].map(s => part(put(new THREE.CapsuleGeometry(0.036, 0.13, 3, 8), [s * 0.052, 0, 0], [0, 0, s * 0.78]), 0xff9a3c)));
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), bits = new Bits(), aims = new Map<number, Aim>(), grounds = new Map<number, Ground>(), jets = new Map<number, Jet>(), falling: Jet[] = [], newest = new Map<number, number>(), furies = new Map<number, Fury>();
-  const leaves: { on: number; age: number; way: number }[] = [];
-  const leaf = new Batch(leafShape(), true), signs = signScene(game);
-  group.add(bits.mesh, leaf.group, signs.group);
+  const strong = new Map<number, { age: number; left: number }>(), leaves: { on: number; age: number; way: number }[] = [];
+  const leaf = new Batch(leafShape(), true), arrow = new Batch(arrowShape(), true);
+  group.add(bits.mesh, leaf.group, arrow.group);
   const at = (x: number, y: number, z: number, turn: number, size: number, thick = size) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(turn ? 0.4 : 0, turn, 0, 'YXZ')), new THREE.Vector3(Math.max(0.001, size), Math.max(0.001, size), Math.max(0.001, thick)));
   const sizeOf = (imp: SeenImp) => kindOf(imp).power?.size ?? 1;
   const lift = (id: number) => { const a = aims.get(id); if (a) { if (a.mark) { group.remove(a.mark); a.mark.material.dispose(); } aims.delete(id); } };
@@ -80,7 +81,7 @@ function live(game: Game): Scene {
   };
   return {
     group, first: () => { const p = new Pour(); p.group.visible = true; return [p.group]; },
-    welcome() { for (const id of [...furies.keys()]) ends(id); for (const id of [...aims.keys()]) lift(id); for (const id of [...grounds.keys()]) dry(id); for (const j of [...jets.values(), ...falling.splice(0)]) shut(j); jets.clear(); newest.clear(); signs.clear(); leaves.length = 0; },
+    welcome() { for (const id of [...furies.keys()]) ends(id); for (const id of [...aims.keys()]) lift(id); for (const id of [...grounds.keys()]) dry(id); for (const j of [...jets.values(), ...falling.splice(0)]) shut(j); jets.clear(); newest.clear(); strong.clear(); leaves.length = 0; },
     news(news) {
       const m = news as TendNews;
       switch (m.t) {
@@ -103,12 +104,11 @@ function live(game: Game): Scene {
         }
         case 'gone': dry(m.id); break;
         case 'mend': for (const on of m.to) for (let i = 0; i < 2; i++) leaves.push({ on, age: -0.18 * i, way: Math.random() * TAU }); break;
-        case 'strong': { const { strong } = signsOf(game), was = strong.get(m.imp), o = fightOf(game).imps.get(m.imp); if (!was && o) bits.throw('drop', 9, o.x, o.z, 0, Math.PI, 2.2, WATER, FIGURES[o.kind].tall * 0.8 * sizeOf(o), 0.25); strong.set(m.imp, Math.max(m.ms / 1000, was ?? 0)); break; }
-        case 'weak': { const { weak } = signsOf(game); weak.set(m.imp, Math.max(m.ms / 1000, weak.get(m.imp) ?? 0)); break; }
+        case 'strong': { const was = strong.get(m.imp), o = fightOf(game).imps.get(m.imp); if (!was && o) bits.throw('drop', 9, o.x, o.z, 0, Math.PI, 2.2, WATER, FIGURES[o.kind].tall * 0.8 * sizeOf(o), 0.25); strong.set(m.imp, { age: was?.age ?? 0, left: Math.max(m.ms / 1000, was?.left ?? 0) }); break; }
       }
     },
     frame(_now, elapsed) {
-      const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), greens: THREE.Matrix4[] = [], pours = new Set<number>();
+      const s = Math.min(elapsed, 100) / 1000, { imps } = fightOf(game), ups: THREE.Matrix4[] = [], greens: THREE.Matrix4[] = [], pours = new Set<number>();
       for (const [id, a] of aims) {
         const { m } = a, q = (a.age += s) * 1000 / m.ms, from = imps.get(m.by);
         // A blow stopped it, or the news of its landing is lost.
@@ -158,6 +158,13 @@ function live(game: Game): Scene {
       }
       for (const by of [...jets.keys()]) if (!pours.has(by)) lets(by);
       for (let i = falling.length - 1; i >= 0; i--) { const j = falling[i]!; if (!j.pour.frame(s, null, j.to, 0, 1)) { shut(j); falling.splice(i, 1); } }
+      for (const [id, t] of strong) {
+        const o = imps.get(id); t.age += s; t.left -= s;
+        if (!o || o.state === 'dead' || t.left < 0) { strong.delete(id); continue; }
+        const { wide, tall } = FIGURES[o.kind], k = sizeOf(o), show = clamp(t.left / 0.3) * clamp(t.age / 0.15);
+        // Three pairs of arrows climb as it begins. As long as it lasts, only one smaller pair does, and they always look at the camera.
+        for (let i = 0; i < 3; i++) { const q = (t.age * 0.85 + i / 3) % 1, a = i / 3 * TAU + 0.5, r = wide * k + 0.14, size = (i ? 1.25 * clamp((1.3 - t.age) / 0.3) : 0.95) * show * Math.min(1, Math.sin(q * Math.PI) * 2.2); for (const up of [0, 0.13]) ups.push(at(o.x + Math.sin(a) * r, (0.15 + q * tall * 0.85) * k + up, o.z + Math.cos(a) * r, 0, size)); }
+      }
       for (let i = leaves.length - 1; i >= 0; i--) {
         const l = leaves[i]!, o = imps.get(l.on), q = (l.age += s) / 0.9;
         if (!o || q >= 1) { leaves.splice(i, 1); continue; }
@@ -165,7 +172,7 @@ function live(game: Game): Scene {
         const { wide, tall } = FIGURES[o.kind], k = sizeOf(o), a = l.way + q * 3, r = (wide + 0.15) * k;
         greens.push(at(o.x + Math.sin(a) * r, 0.1 + out3(q) * tall * k, o.z + Math.cos(a) * r, a + Math.PI / 2, 1.15 * (1 - q ** 3), 1.15));
       }
-      signs.frame(s); leaf.place(greens); bits.frame(s);
+      arrow.place(ups); leaf.place(greens); bits.frame(s);
     },
   };
 }

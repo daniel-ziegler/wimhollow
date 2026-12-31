@@ -95,11 +95,11 @@ export const slicing: StartScreen = app => {
     app.ask('slicing', { stop: true });
     level = n; won = null; cardAt = 0; card.hidden = true; table.clear(); table.setLevel(n); view(); begin(); draw();
   }
-  function shows({ item, first, xp, second }: NonNullable<typeof won>) {
+  function shows({ item, first, xp }: NonNullable<typeof won>) {
     const rose = roseText(), version = versionOf(item), boosted = version !== 'plain';
-    card.classList.toggle('fine', boosted); card.classList.toggle('delicious', version === 'delicious');
+    card.classList.toggle('fine', boosted); card.classList.toggle('delicious', version === 'delicious' || version === 'exquisite'); card.classList.toggle('exquisite', version === 'exquisite');
     card.innerHTML = `${first || boosted ? `<b class="new">${boosted ? `${VERSION_NAMES[version]}!` : 'New dish!'}</b>` : ''}<div class="hero"><svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="${star(14, 98, 76)}" fill="#ffdf86"/><polygon points="${star(14, 82, 65)}" fill="#fff8dc"/></svg>${picture(item, false, true)}</div><h2>${ITEMS[item].name}</h2>
-      <p>${shortOf(item)}</p><p class="soft">${first ? 'It’s in your recipe book now.' : boosted ? '' : 'An even beat makes a tasty one more likely.'}</p>${second ? '<p class="soft">Your ghost cook brought 1 more.</p>' : ''}${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
+      <p>${shortOf(item)}</p><p class="soft">${first ? 'It’s in your recipe book now.' : boosted ? '' : 'An even beat makes a tasty one more likely.'}</p>${xp ? xpText(xp) : ''}${rose ? `<p class="rose">${rose}</p>` : ''}${whereDish(game.bag, item)}`;
     card.hidden = false; won = null; cardAt = 0; cardFor = performance.now() + (first || xp || boosted || rose ? CARD_MS.new : CARD_MS.plain);
     draw();
   }

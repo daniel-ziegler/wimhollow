@@ -689,7 +689,7 @@ describe('cutting wood', () => {
   it('gives a rare tree once to everyone close by', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'axe_silver'), idle = m.join('Bo', X + 5, Z), away = m.join('Cy', X + 25, Z), tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'golden' }), blow = { tree: -tree.id, off: 0, long: 500 };
     const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0), stands = () => m.adventure.things.has(tree.id);
-    for (let i = 0; i < 60 && stands(); i++) { m.run(900); m.ask(ada, 'chopping', blow); }
+    for (let i = 0; i < 90 && stands(); i++) { m.run(900); m.ask(ada, 'chopping', blow); }
     expect(stands()).toBe(false);
     const had = has(); expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(had[2]).toBe(0);
     m.run(900); m.ask(ada, 'chopping', blow); expect(has()).toEqual(had);

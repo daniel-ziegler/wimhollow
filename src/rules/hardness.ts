@@ -1,4 +1,4 @@
-// How long each tool takes on each tier of trees and rocks, where gathering is on trial (rules/gathers.ts). Elsewhere every tree and rock keeps its own toughness.
+// How long each tool takes on each tier of trees and rocks. Rare trees always go by it, and all others only where gathering is on trial (rules/gathers.ts). Elsewhere those keep their own toughness.
 // Tobias's rule: every tier takes many times longer than the one before, and a better tool helps a little with what is easy and enormously with what is hard.
 
 /** first: seconds for the first tier with a stone tool. tier: how many times longer each tier takes with one. basic: what a silver tool, two steps better, makes of the time for the first tier. gains: what it makes of it once more for each tier above. */

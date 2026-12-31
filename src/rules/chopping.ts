@@ -76,7 +76,7 @@ export function treeBy(land: Land, id: number): Tree | undefined {
   const thing = land.things.get(-id); return thing?.kind === 'rare_tree' ? rareOf(land, thing) ?? undefined : undefined;
 }
 /** Whether it is cut down now. */
-export const isCut = (land: Land, id: number) => (id < 0 ? land.things.get(-id)?.state.gone !== false : land.felled.has(id));
+export const isCut = (land: Land, id: number) => (id < 0 ? !land.things.has(-id) : land.felled.has(id));
 /** Whether a rare tree got away from people and is here now. Then no map, goal or knack shows it, until someone comes upon it. */
 export const isAway = (land: Land, id: number) => Number(land.things.get(-id)?.state.fled) > 0;
 /** Closed brambles this near hold a tree. Those trees are part of the hedge, and without them people could walk around the first puzzle. */
@@ -131,22 +131,22 @@ export const soonest = (long: number, grade: Grade) => HELD.hit - HELD.late + lo
 /** How much stronger each perfect one in a row makes the next. */
 export const POWER = [1, 1.25, 1.5, 1.8, 2.1] as const;
 /** The work that an oak of plain toughness takes, and the largest share of a tree that one strike does, so that the best axe still has a few to enjoy. */
-const NEEDS = 18, MOST = 0.2, /** On trial. */ MOST_TRIAL = 0.34;
+const NEEDS = 18, MOST = 0.2, /** Of a rare one, and on trial. */ MOST_TIMED = 0.34;
 /** before: how many perfect blows came right before. */
 export const hardOf = (grade: Grade, long: number, before: number) => { const { hard } = PACE[isBig(long) ? 'big' : 'quick']; return grade === 'perfect' ? hard * POWER[Math.min(before, POWER.length - 1)]! : grade === 'good' ? hard * 0.6 : 0.4; };
 /** How much somebody with some practice gets done in a second with each axe, in the numbers of `hardOf`, and how much of that at the first trees, which are over before a row of perfect blows gets long. Measured, so that `secondsFor` comes true. */
 const DOES: Record<AxeId, number> = { axe_stone: 2.3, axe_amber: 2.6, axe_silver: 2.75, axe_rose: 2.6, axe_night: 2 }, SHORT = 0.8;
-/** The share of a whole tree that a blow does. trial: where gathering is on trial, by the times of hardness.ts. It has no default, so that the server and the browser never differ. */
+/** The share of a whole tree that a blow does. Rare trees go by the times of hardness.ts, and so do all others where gathering is on trial. trial has no default, so that the server and the browser never differ. */
 export function workOf(grade: Grade, long: number, before: number, wood: Wood, axe: AxeId, trial: boolean): number {
-  const { bite, twice, level } = AXES[axe], tier = WOODS[wood].level, needs = trial ? secondsFor(level, tier) * DOES[axe] * (tier === 1 ? SHORT : 1) : NEEDS * WOODS[wood].tough / bite;
-  const once = Math.min(trial ? MOST_TRIAL : MOST, hardOf(grade, long, before) / needs);
-  // On trial the second strike is in the times already. Counted here too, a silver axe would be slower than an amber one for whoever never hits perfectly.
-  return once * (grade === 'perfect' && !trial ? 1 + twice : 1);
+  const { bite, twice, level } = AXES[axe], tier = WOODS[wood].level, hard = hardOf(grade, long, before);
+  // The second strike of a perfect blow is in the times already. Counted here too, a silver axe would be slower than an amber one for whoever never hits perfectly.
+  if (trial || isRare(wood)) return Math.min(MOST_TIMED, hard / (secondsFor(level, tier) * DOES[axe] * (tier === 1 ? SHORT : 1)));
+  return Math.min(MOST, hard * bite / (NEEDS * WOODS[wood].tough)) * (grade === 'perfect' ? 1 + twice : 1);
 }
 /** From here on a tree falls. */
 export const DONE = 0.995;
-/** About how many milliseconds someone with some practice needs for a tree with just the right axe, where gathering is on trial. */
-export const needsFor = (wood: Wood): number => secondsFor(AXES[axeFor(wood)].level, WOODS[wood].level) * 1000;
+/** About how many milliseconds someone with some practice needs for a rare tree with just the right axe. */
+export const needsFor = (wood: RareWood): number => secondsFor(AXES[axeFor(wood)].level, WOODS[wood].level) * 1000;
 /** What a felled tree leaves. A few blows take it away for good, without the light, and then the tree never comes back. apart and rests: the milliseconds that lie at least between two blows, and after the last blow until its stump can be struck, which is while the tree falls, because Tobias wants it so. */
 export const STUMP = { blows: 3, apart: 300, rests: 450, gives: 1 } as const;
 /** Whoever has at least this share of perfect blows on a tree gets more of its wood. */
