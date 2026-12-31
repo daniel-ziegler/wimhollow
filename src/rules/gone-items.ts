@@ -17,6 +17,10 @@ export const GONE_ITEMS = {
   friendship_braid: { name: 'Friendship Braid', needs: { golden_silk: 3, reed: 4, soft_fur: 2, golden_leaf: 1, star_sapphire: 1 } },
   acorn_cup: { name: 'Acorn Cup', needs: { golden_silk: 3, birch_wood: 2, bark_curl: 1, silver_acorn: 1, golden_leaf: 1 } },
   rainbow_ribbon: { name: 'Rainbow Ribbon', needs: { golden_silk: 3, reed: 4, bell_petal: 1, sunstone: 1, star_sapphire: 1 } },
+  // Taken out because another patch does the same: the Quick Feather, the Clothespin and the Hourglass.
+  dragonfly: { name: 'Dragonfly', needs: { blue_silk: 3, reed: 4, whirl_feather: 2, owl_feather: 1 } },
+  clothesline: { name: 'Clothesline', needs: { violet_silk: 3, birch_wood: 4, reed: 4, red_resin: 1, silver_acorn: 1 } },
+  pocket_watch: { name: 'Pocket Watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   // It made a weapon help friends. The weapon alone decides that now.
   helping_hand: { name: 'Helping Hand', needs: { thistle_tuft: 3, glow_gem: 1 } },
   // Plants, when each one that stayed got a buff of its own.

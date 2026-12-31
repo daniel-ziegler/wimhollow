@@ -22,15 +22,15 @@ export const BOARDS_OF: { readonly [B in BuildId]: { readonly [L in Level]: read
   },
   chain: {
     5: KITS[5].Sword!, 10: KITS[10].Sword!,
-    7: [['moonsliver', 4, 1, 3], ['leather_boots', 0, 2, 2], ['blue_pendant', 3, 4, 3], ['woodpecker', 3, 2, 1], ['fireball_patch', 3, 3, 3], ['fire_patch', 1, 3, 3], ['pocket_watch', 1, 4, 2], ['rain_barrel', 3, 5, 3]],
+    7: [['moonsliver', 4, 1, 3], ['leather_boots', 0, 2, 2], ['blue_pendant', 3, 4, 3], ['woodpecker', 3, 2, 1], ['fireball_patch', 3, 3, 3], ['fire_patch', 1, 3, 3], ['rain_barrel', 3, 5, 3]],
   },
   shadow: {
     5: [['thorn_sword', 4, 2, 2], ['leather_boots', 2, 0, 0], ['blue_pendant', 0, 5, 1], ['shadow_patch', 3, 2, 0], ['quick_feather', 5, 2, 2], ['lightning_patch', 2, 1, 3], ['quilted_heart', 6, 4, 1], ['quick_feather', 3, 4, 0]],
     7: [['moonsliver', 1, 3, 0], ['leather_boots', 2, 5, 3], ['blue_pendant', 5, 5, 1], ['shadow_patch', 1, 2, 1], ['night_owl', 5, 3, 2], ['sunflower', 2, 3, 1], ['bluebell', 0, 3, 3]],
-    10: [['moonsliver', 3, 3, 0], ['leather_boots', 4, 5, 0], ['yellow_pendant', 4, 1, 2], ['shadow_patch', 2, 3, 0], ['night_owl', 5, 6, 3], ['bramble_thorn', 2, 4, 0], ['pocket_watch', 1, 5, 3], ['cloth_heart', 1, 4, 2], ['gem_heart', 3, 6, 1], ['full_moon', 4, 3, 2], ['life_patch', 5, 4, 1], ['bluebell', 4, 4, 2]],
+    10: [['moonsliver', 3, 3, 0], ['leather_boots', 4, 5, 0], ['yellow_pendant', 4, 1, 2], ['shadow_patch', 2, 3, 0], ['night_owl', 5, 6, 3], ['bramble_thorn', 2, 4, 0], ['cloth_heart', 1, 4, 2], ['gem_heart', 3, 6, 1], ['full_moon', 4, 3, 2], ['life_patch', 5, 4, 1], ['bluebell', 4, 4, 2]],
   },
   lightning: {
-    5: [['thorn_sword', 4, 2, 2], ['leather_boots', 2, 0, 0], ['blue_pendant', 0, 4, 2], ['lightning_patch', 3, 2, 0], ['quick_feather', 5, 2, 2], ['dragonfly', 2, 4, 2], ['life_patch', 1, 0, 0], ['cloth_heart', 0, 2, 2]],
+    5: [['thorn_sword', 4, 2, 2], ['leather_boots', 2, 0, 0], ['blue_pendant', 0, 4, 2], ['lightning_patch', 3, 2, 0], ['quick_feather', 5, 2, 2], ['quick_feather', 2, 4, 2], ['life_patch', 1, 0, 0], ['cloth_heart', 0, 2, 2]],
     7: [['storm_staff', 1, 2, 0], ['leather_boots', 2, 5, 2], ['blue_pendant', 0, 4, 0], ['lightning_patch', 2, 3, 2], ['storm_kite', 0, 2, 1], ['bramble_thorn', 1, 1, 1], ['cloth_heart', 2, 6, 2], ['life_patch', 3, 4, 1], ['bluebell', 2, 0, 1], ['radiance_patch', 2, 2, 2]],
     10: [['storm_staff', 1, 3, 3], ['leather_boots', 2, 2, 3], ['yellow_pendant', 3, 0, 3], ['lightning_patch', 3, 2, 2], ['storm_kite', 0, 3, 0], ['quick_feather', 1, 5, 3], ['bramble_thorn', 5, 4, 2], ['bluebell', 5, 3, 1], ['fairy_ring', 4, 6, 0], ['gem_heart', 1, 2, 0], ['bolt_patch', 2, 0, 2], ['quilted_heart', 0, 6, 2], ['slingshot', 1, 0, 2]],
   },

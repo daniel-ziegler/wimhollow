@@ -24,12 +24,12 @@ export interface Hold {
 export interface Elemental { /** What people see. */ name: string; /** What its stacks are called. */ stack: string; /** The most stacks. */ most: number; /** Without another hit they are gone after this long. */ lasts: number; hold: Hold }
 
 export const ELEMENTALS: Record<Element, Elemental> = {
-  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { rate: 1.3 } } },
-  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.07, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
+  fire: { name: 'Fire', stack: 'Burn', most: 5, lasts: 6000, hold: { burns: { rate: 1.5 } } },
+  lightning: { name: 'Lightning', stack: 'Charge', most: 5, lasts: 6000, hold: { bursts: { part: 0.055, stuns: 1000, rests: 1500, staggers: 0.08, jumps: 0, jumped: 0.5, reach: 3.5 } } },
   life: { name: 'Life', stack: 'Life Spirit', most: 5, lasts: 6000, hold: { heals: { part: 0.04, friends: 0, reach: 6 } } },
   wind: { name: 'Wind', stack: 'Gust', most: 5, lasts: 6000, hold: { slows: { part: 0.08 } } },
-  shadow: { name: 'Shadow', stack: 'Shadow', most: 100, lasts: 6000, hold: { marks: { part: 0.006, each: 4, fades: 20, from: 10, copies: 0.12 } } },
-  radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.025, reach: 3 } } },
+  shadow: { name: 'Shadow', stack: 'Shadow', most: 100, lasts: 6000, hold: { marks: { part: 0.0045, each: 4, fades: 20, from: 10, copies: 0.12 } } },
+  radiance: { name: 'Radiance', stack: 'Glow', most: 5, lasts: 6000, hold: { shines: { part: 0.02, reach: 3 } } },
 };
 
 /** Changes numbers of a Hold by their names, such as 'burns.rate'. What isn't there stays away. */
