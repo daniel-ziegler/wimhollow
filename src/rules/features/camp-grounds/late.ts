@@ -54,7 +54,7 @@ export const barracks: Camp = {
     s.put('rack', -9.6, -26.4, FRONT + 0.2); s.put('rack', 9.8, -26, FRONT - 0.2); s.put('warrug', 0, -28, FRONT); s.put('crates', 11.6, -33.4, FRONT); s.put('fire', 0, -23.6);
     const yard = s.squad(crowd(s, [['barkguard', 'elite', 0, -29], ['imp', 'elite', -4, -27], ['imp', 'veteran', 4, -27]], [[4, ['netter', 'veteran', 0, -25]]]), { near: 6 });
     // ---- a post on each side ----
-    const posts = ([[-1, [['imp', 'elite', -19, -14], ['mender', 'veteran', -22, -11]], [[3, ['imp', 'veteran', -17.4, -10.6]]]], [1, [['oompaw', 'elite', 19, -14]], [[3, ['netter', 'elite', 22, -11]], [4, ['imp', 'veteran', 17.4, -10.6]]]]] as const).map(([side, who, more]) => {
+    const posts = ([[-1, [['imp', 'elite', -19, -14], ['mender', 'veteran', -22, -11]], [[3, ['imp', 'veteran', -17.4, -10.6]]]], [1, [['cub', 'master', 19, -14], ['cub', 'elite', 21.4, -12.6]], [[3, ['netter', 'elite', 22, -11]], [4, ['imp', 'veteran', 17.4, -10.6]]]]] as const).map(([side, who, more]) => {
       s.put('lookout', side * 25.4, -16.6, FRONT); s.put('pierlamp', side * 15.4, -15.6, FRONT); s.put('crates', side * 26, -10.6, FRONT); s.put('logseat', side * 22.6, -7.4, FRONT); s.put('banner', side * 17.6, -6.6);
       return { drum: s.put('drum', side * 20.4, -8, FRONT), squad: s.squad(crowd(s, who, more), { near: 6 }), up: true, called: 0, over: false };
     });
@@ -94,7 +94,7 @@ export const larder: Camp = {
     const hollows: readonly { look: HoardLook; at: readonly [number, number]; who: readonly Who[]; more: readonly For[] }[] = [
       { look: 'hoardgold', at: [5.4, -26.4], who: [['whirl', 'elite', 0, -29], ['bellstilt', 'veteran', -4, -27.4], ['whirl', 'veteran', 3.4, -31]], more: [[4, ['whirl', 'veteran', 1, -25.4]]] },
       { look: 'hoardgreen', at: [-22.6, -8.6], who: [['prismhorn', 'elite', -19, -13], ['bellstilt', 'veteran', -20.6, -9.4]], more: [[3, ['drizzlepot', 'elite', -23, -12]], [4, ['whirl', 'veteran', -16.4, -10.6]]] },
-      { look: 'hoardred', at: [23, 5], who: [['huffball', s.adventure.players.size > 3 ? 'champion' : 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
+      { look: 'hoardred', at: [23, 5], who: [['huffball', 'elite', 20, 1]], more: [[3, ['whirl', 'elite', 17, 2.6]], [4, ['bellstilt', 'elite', 23.6, -1.4]]] },
     ];
     const squads = hollows.map(({ look, at, who, more }) => {
       const heap = s.put(look, ...at), squad = s.squad(crowd(s, who, more), { near: 6.5 });

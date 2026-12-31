@@ -88,6 +88,13 @@ export class PandragonFigure extends BossFigure {
   get core(): Core { return { on: this.chest, at: [0, 0, 0], wide: 0.95 }; }
   /** Its body changes its shape all the time, so that is drawn by itself. */
   override fuse() { fuse(this.group, [this.body]); return this; }
+  /** How many of these points it hides from the camera, all in the world. from: the way to the camera, 1 long. */
+  hides(points: readonly THREE.Vector3[], from: THREE.Vector3): number {
+    const balls = this.spots.filter((_, i) => i % 3 === 0).map((f, i) => ({ at: this.inside.localToWorld(f.p.clone()), r: thickAt(i * 3 / (STEPS - 1)) * 1.1 }));
+    balls.push({ at: this.head.localToWorld(new THREE.Vector3(0, 0.3, 0.5)), r: 1.9 }, ...this.legs.map(l => ({ at: l.paw.getWorldPosition(new THREE.Vector3()), r: 0.85 })));
+    const way = new THREE.Vector3();
+    return points.filter(p => balls.some(({ at, r }) => { way.subVectors(at, p); const far = way.dot(from); return far > 0 && way.lengthSq() - far * far < r * r; })).length;
+  }
   /** Where the end of its tail is, for the air behind it. */
   tailAt(share = 1) { return this.inside.localToWorld(this.spots[Math.round((STEPS - 1) * share)]!.p.clone()); }
 

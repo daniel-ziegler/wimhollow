@@ -272,7 +272,7 @@ export class SourceNumbers {
   /** Out of the very point where the weapon met the enemy, where its flash is too (`spot` in view/features/hit-looks.ts), and off the way that the blow drives them. */
   private thrown(n: Live, h: Harm): Path {
     const { game } = this.app, imp = h.who === 'boss' ? undefined : this.fight.imps.get(h.who), on = imp ?? h, tall = this.height(h.who), swing = this.fight.swings.get(game.you), me = game.position;
-    const dir = imp && imp.hitBy === game.you ? imp.hitDir : Math.atan2(on.x - me.x, on.z - me.z), off = h.who === 'boss' ? 0.8 : FIGURES[imp?.kind ?? 'imp'].wide * 0.55, way = drivenBy(dir, swing ? acrossOf(swing.weapon, swing.move) : 0);
+    const dir = imp && imp.hitBy === game.you ? imp.hitDir : Math.atan2(on.x - me.x, on.z - me.z), off = h.who === 'boss' ? 0.8 : FIGURES[imp?.kind ?? 'imp'].wide * 0.55, way = drivenBy(dir, swing ? acrossOf(swing.weapon, swing.move, swing.turned) : 0);
     const pin = this.app.onScreen({ x: on.x, y: tall + OVER, z: on.z }), y = Math.min(1.15, Math.max(0.45, (h.who === 'boss' ? tall : FIGURES[imp?.kind ?? 'imp'].tall) * 0.48)), x = on.x - Math.sin(dir) * off, z = on.z - Math.cos(dir) * off;
     const spot = this.app.onScreen({ x, y, z }), goes = this.app.onScreen({ x: x + Math.sin(way), y: y + THROWN.up, z: z + Math.cos(way) }), dx = goes.x - spot.x, dy = goes.y - spot.y, long = Math.hypot(dx, dy) || 1, x0 = spot.x - pin.x, y0 = spot.y - pin.y;
     const lift = this.lift(h.who, n), tile = this.tile(n.at), begins = { x0, y0, waits: BORN };

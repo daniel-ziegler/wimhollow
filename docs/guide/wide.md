@@ -131,6 +131,7 @@ Read this before you change anything in the worlds `divided` and `wide`. The pla
   - **Everyone who is there gets what the chest gives.** No camp may move people or clear something outside its own ground.
   - **Crafted things belong to creatures that craft.** Wild animals live between rocks, roots and water, and no camp hangs on a trap.
   - `npm run balance:places` plays each one through with one, two and four computer players (`ONLY=court SAY=2` tells what happens). Alone, the Honey Terraces and the Mushroom Court are meant for a group.
+  - `PLACE=world npm run balance:late-camps` sends the computer's allies in the best gear through the two camps before the late bosses. `LIVES=100` lets them come back after all have fallen, as in the game, where whoever was beaten stays beaten until the next night.
 - What stands in one, and the chests of the two camps, is in `features/regions.ts`, its shapes in `client/view/features/regions.ts`. A camp's chest opens once no imp is near, and fills again after ten minutes.
 - Things are put there when a world first opens, so a change to them only shows in a new world.
 - Imps here notice only who comes close (`BUMPS` in `imps.ts`), and always drop a thistle tuft. Whoever is beaten wakes beside the waterfall, however far they were, except on the divided land, which has waystones.
