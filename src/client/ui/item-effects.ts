@@ -327,9 +327,9 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   return [...(USES[item]?.() ?? []), ...from, ...(HINTED.includes(item) ? [use('hint')] : [])];
 }
 /** What Shift does with a pendant, and what that costs. Null for any other item. */
-export function shiftOf(item: ItemId): { name: string; effects: Effect[]; price: Price } | null {
+export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: string; effects: Effect[]; price: Price } | null {
   const energy = energyIn(item);
-  return energy ? { name: RELEASES[energy].name, effects: releaseEffects(energy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
+  return energy ? { name: RELEASES[energy].name, effects: releaseEffects(energy, piece.efficacy), price: { energy: RELEASES[energy].costs, wait: RELEASES[energy].wait } } : null;
 }
 
 /** The first line of all that, in plain words, for a small card or a list. */
