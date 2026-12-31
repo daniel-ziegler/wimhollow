@@ -11,6 +11,9 @@
 .moment li b { display: block; font: 600 1rem/1.15 Fredoka, sans-serif; color: inherit; }
 #gathered .moment b { font: 600 1rem/1.15 Fredoka, sans-serif; color: inherit; }
 #gathered .moment small { display: block; padding: 0; background: none; font-size: .78rem; line-height: 1.2; text-shadow: none; }
+/* What a new level makes better: the number at the right, below the one before. */
+#gathered .moment small.gain { display: flex; justify-content: space-between; align-items: baseline; gap: .9rem; font-size: .9rem; line-height: 1.35; }
+#gathered .moment small.gain b { font-size: .95rem; white-space: nowrap; }
 /* Over the call to put something down (.call in bag.css), whose words it would run into. */
 @media (min-width: 661px) { #hud:has(.call) #gathered .moment:not(.quiet) { margin-bottom: 3.3rem; } }
 /* The quiet kind: no more than a line like "+2 Gem fruit". It stays above the row of #hint, which can reach this far. */

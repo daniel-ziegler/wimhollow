@@ -49,7 +49,7 @@ const list = (on: Craft) => `<nav class="crafts" aria-label="Professions">${CRAF
 
 function track(craft: Craft): string {
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], part = next ? (learned[craft] - FROM[craft][level - 1]!) / (next - FROM[craft][level - 1]!) : 0;
-  return `<ol class="track" style="--done:${Math.min(1, (level - 1 + part) / (topOf(craft) - 1))}" aria-label="Level ${level} of ${topOf(craft)}">${FROM[craft].map((_, i) => { const at = i + 1, large = at === 1 || isBigJump(at); return `<li class="${isBigJump(at) ? 'big' : ''} ${at <= level ? 'got' : ''} ${at === level ? 'now' : ''}"><b>${at}</b>${large ? `<small>${rankOf(craft, at)}</small>` : ''}</li>`; }).join('')}</ol>`;
+  return `<ol class="track ${topOf(craft) >= 12 ? 'long' : ''}" style="--done:${Math.min(1, (level - 1 + part) / (topOf(craft) - 1))}" aria-label="Level ${level} of ${topOf(craft)}">${FROM[craft].map((_, i) => { const at = i + 1, large = at === 1 || isBigJump(at); return `<li class="${isBigJump(at) ? 'big' : ''} ${at <= level ? 'got' : ''} ${at === level ? 'now' : ''}"><b>${at}</b>${large ? `<small>${rankOf(craft, at)}</small>` : ''}</li>`; }).join('')}</ol>`;
 }
 
 function picks(craft: Craft, at: Big, bag: Readonly<Items>): string {
@@ -61,7 +61,7 @@ function picks(craft: Craft, at: Big, bag: Readonly<Items>): string {
   // At the last level people pick any one more, out of what is left at the levels where they have one.
   const left = bigsOf(craft).filter(b => b < at).flatMap(b => { const own = pickedAt(craft, b, picked); return own ? knacksAt(craft, b).filter(id => id !== own) : []; });
   const inside = !free ? knacksAt(craft, at).map(one).join('<i>or</i>') : !open ? '' : left.map(one).join('<i>or</i>');
-  return `<section class="picks ${waits ? 'waits' : open ? 'got' : 'later'}"><h3>Level ${at}${free ? ': pick any one more that you haven’t taken yet' : waits ? ': pick one' : ''}</h3>${inside ? `<div>${inside}</div>` : ''}</section>`;
+  return `<section class="picks ${waits ? 'waits' : open ? 'got' : 'later'}"><h3>Level ${at}${free ? ': pick any one more that you haven’t taken yet' : waits ? ': pick one' : ''}</h3>${inside ? `<div class="${inside.split('<i>or</i>').length > 2 ? 'many' : ''}">${inside}</div>` : ''}</section>`;
 }
 
 const pocket = (item: ItemId, bag: Readonly<Items>, chosen: ItemId | null, data: 'find' | 'todish') => { const n = bag[item] ?? 0; return `<button type="button" class="pocket ${chosen === item ? 'picked' : ''}" data-at="find-${item}" data-${data}="${item}"${rareMark(item)} aria-pressed="${chosen === item}">${picture(item)}${n ? `<b class="count">${n}</b>` : ''}<span>${ITEMS[item].name}</span></button>`; };

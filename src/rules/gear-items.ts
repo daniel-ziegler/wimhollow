@@ -435,7 +435,7 @@ export const GEAR_RECIPES = {
   honey_drop: { makes: 'honey_drop', needs: { violet_silk: 3, beeswax: 4, glow_gem: 2, red_resin: 1, glowing_heartwood: 1 } },
   tinderbox: { makes: 'tinderbox', needs: { golden_silk: 3, birch_wood: 3, stone: 4, glow_mushroom: 1, sunstone: 1 } },
   night_owl: { makes: 'night_owl', needs: { violet_silk: 3, moon_moss: 3, whirl_feather: 2, owl_feather: 1, ember_feather: 1 } },
-  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 3, thistle_tuft: 4 } },
+  cloth_heart: { makes: 'cloth_heart', needs: { pale_silk: 1, glow_gem: 2, thistle_tuft: 4 } },
   quilted_heart: { makes: 'quilted_heart', needs: { violet_silk: 3, cloth_heart: 1, glow_gem: 8, bellsquash: 6, golden_acorn: 2 } },
   gem_heart: { makes: 'gem_heart', needs: { golden_silk: 3, quilted_heart: 1, glow_gem: 25, cloudberry: 6, star_sapphire: 1, sunstone: 1, ember: 1 } },
   // The newer patches. The strongest take something rare, and those that begin with an element take only what people have by the first Needle.

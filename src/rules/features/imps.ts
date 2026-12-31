@@ -110,6 +110,8 @@ export interface Imp {
   rests?: boolean;
   /** Goes around whatever is between it and whom it chases, such as up the stairs of a camp on a hill. Others run straight at them. */
   climbs?: boolean;
+  /** It fell before and got up again, so it gives nothing any more. Otherwise a bed that grows back would be the best place to gather. */
+  regrown?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
   stun: { ms: number; again: number; /** When the last one ended, or will. */ over: number };
   /** Where it walks to get around something on the way home, and until when. */

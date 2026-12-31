@@ -511,7 +511,7 @@ export const bag: StartScreen = app => {
   const unfolds = () => {
     if (!game.gear || (open && !small())) return '';
     const shows = unfolded || belowChest(), used = inUse(mine(), bar, keptEmpty()), all = slotsIn(game.bag, bar), special = !shows ? bestRank(unseen) : null, only = small(), nearly = all - used <= NEARLY;
-    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows || nearly ? `<span>Inventory${shows || nearly ? ` <b class="${used >= all ? 'full' : nearly ? 'low' : ''}">${used}/${all}</b>` : ''}<em class="is-now">full</em></span>` : ''}<kbd>I</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
+    const button = `<button type="button" class="unfold" data-at="unfold" aria-expanded="${shows}" aria-label="${shows ? 'Close your inventory' : 'Open your inventory'}">${only ? '' : ARROW(shows)}${only || shows || nearly ? `<span class="says-full">Inventory${shows || nearly ? ` <b class="${used >= all ? 'full' : nearly ? 'low' : ''}">${used}/${all}</b>` : ''}<em class="is-now">full</em></span>` : ''}<kbd>I</kbd>${special ? `<i class="waits" data-rank="${special}">${gem(special)}</i>` : ''}</button>`;
     const head = only && menus.onEdge ? `<div class="heads">${button}${menuButton()}</div>` : button;
     if (!shows) return head;
     const cells = carry.inBag();
