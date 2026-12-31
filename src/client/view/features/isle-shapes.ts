@@ -95,6 +95,9 @@ const stormPillar = (): Shape[] => [
 ];
 const bolt = (y: number): Shape[] => ([[-0.02, 0.36, 0.5], [0.05, 0, -0.62], [-0.05, -0.34, 0.5]] as const).map(([x, up, lean]) => put(part(block(0.1, 0.46, 0.06, 0.02), golds[2]), [x, y + up, 0.3], [0, 0, lean]));
 const stormDoor = (): Shape[] => [part(block(1.06, 2.5, 0.5, 0.06), stones[1], 0, 1.25), part(block(0.84, 2.1, 0.56, 0.05), stones[2], 0, 1.27), part(block(1.1, 0.16, 0.6, 0.04), golds[0], 0, 2.5), ...bolt(1.4)];
+/** What each slab of a gate has on top for the group that keeps it shut: a round stone that shines like the pillars' as long as they live, and is a dull one with a crack once they have fallen. */
+const slabLight = (worn: number): Shape[] => (worn ? [part(new THREE.CylinderGeometry(0.2, 0.3, 0.2, 8), golds[1], 0, 2.66), part(worn === 1 ? ball(0.33) : boulder(0.24, 5), worn === 1 ? golds[1] : stones[0], 0, worn === 1 ? 3 : 2.9)] : []);
+const slabGlow = (): Shape[] => [bare(part(ball(0.335), golds[2], 0, 3)), bare(part(ball(0.2), golds[3], 0.05, 3.05, 0.17))];
 const stormDoorOpen = (): Shape[] => [part(block(1.06, 0.1, 0.5, 0.03), stones[1], 0, 0.03), part(block(1.1, 0.06, 0.6, 0.02), golds[0], 0, 0.08)];
 /** A floor on four legs with a ladder and a roof of big leaves. */
 const lookout = (): Shape[] => [
@@ -642,7 +645,7 @@ export const ISLE_SHAPES = {
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
-  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: () => ({ solid: stormDoor() }), stormdooropen: () => ({ solid: stormDoorOpen() }),
+  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: (worn = 0) => ({ solid: [...stormDoor(), ...slabLight(worn)], ...(worn === 1 && { glow: slabGlow() }) }), stormdooropen: () => ({ solid: stormDoorOpen() }),
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
