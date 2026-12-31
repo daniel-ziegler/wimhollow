@@ -12,12 +12,12 @@ import { BIOMES, shrineSpots } from './shrine-spots';
 
 export const MOST_LEVEL = 10;
 /** The XP that it takes to get from level 1 to 2, from 2 to 3 and so on. The first ones come quickly, and then each takes clearly more than the one before.
- * Tobias asked for 3 to 4 times as much in all as before, with the first two about the same. `npm run balance:xp` measures how much hunting gives.
+ * Tobias asked for 2.5 times as much in all as before, with the first two about the same. `npm run balance:xp` measures how much hunting gives.
  * The last line counts, and the ones before are what the levels took once. To change the numbers, add a line with a new note and never edit one that is merged: each world goes through the lines it hasn't had yet, so everyone keeps their level and their share of the next one (`keepShare`). */
 export const NUMBERS: readonly { /** Saved with each world that has these. */ readonly note: string; readonly takes: readonly number[] }[] = [
   { note: 'levels:longer', takes: [60, 120, 180, 240, 300, 360, 420, 480, 540] },
   { note: 'levels:steeper', takes: [60, 130, 230, 400, 650, 950, 1300, 1700, 2200] },
-  { note: 'levels:steepest', takes: [60, 150, 350, 750, 1450, 2500, 4100, 6700, 10_600] },
+  { note: 'levels:steepest', takes: [60, 140, 300, 600, 1100, 1900, 3050, 4700, 7200] },
 ];
 const TAKES = NUMBERS.at(-1)!.takes;
 /** The XP that it takes to get from this level to the next. */
