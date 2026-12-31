@@ -13,7 +13,7 @@ import type { Build, SlotBuild } from '../../rules/features/build';
 import { RING, ringOf } from '../../rules/features/boots';
 import { energyIn, wearOf, type ItemId, type WearSlot } from '../../rules/items';
 import { BONUS, CHAIN, ELEMENT_IDS, KIND_IDS, kindles, pieceOf, PRICE, takesOf, TAG_IDS, TICK, type Added, type Around, type Change, type Element, type Kind, type PieceInfo, type Tag, type Zone } from '../../rules/patchwork';
-import { ENERGY_PATCHES, GIVES, RELEASES, SPIRIT, type Energy } from '../../rules/spirit';
+import { ENERGY_PATCHES, GIVES, RELEASES, rushWith, SPIRIT, type Energy } from '../../rules/spirit';
 import type { At, Does, Effect, Place, Stat, WHENS, What } from './effect';
 import { lentBy, numbersOf } from './numbers';
 
@@ -75,9 +75,9 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 }
 
 /** What Shift does with a pendant's energy. */
-export function releaseEffects(energy: Energy): Effect[] {
-  const { yellow, blue } = RELEASES;
-  return energy === 'yellow' ? [{ does: stat('attack', yellow.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: yellow.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
+export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
+  const { yellow, blue } = RELEASES, rush = rushWith(efficacy);
+  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
 }
 
 // ---- patches ----

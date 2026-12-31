@@ -439,7 +439,8 @@ export const kindles = ({ stronger = 0, quicker = 0, giant }: Change): boolean =
 /** Whether a charm does anything for this piece. If not, it isn't attached. Boots only dash: without a pendant they have no damage, no healing and no reach. */
 function helps({ item, element }: Core, { efficacy = 0, stronger = 0, quicker = 0, bigger = 0, grudge = 0, twice, mends, steals, crits, finishes, finales, opens, mirrors, giant, holds, drums, drinks, brims, bleeds, hastens, ticks }: Change): boolean {
   // A pendant with energy has nothing but that, which comes back faster with more Speed.
-  if (energyIn(item)) return quicker > 0 || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
+  // Efficacy makes a Rush stronger (rushWith), and does nothing for a Surge.
+  if (energyIn(item)) return quicker > 0 || (efficacy > 0 && energyIn(item) === 'yellow') || !!mends || !!holds || !!drums || !!bleeds || !!hastens;
   // The Speed of a Rain Barrel is that of the energy in it, so it does nothing for anything else.
   if (holds || drums || bleeds) return false;
   if (drinks) return SPIRIT.on && wearOf(item) === 'boots';
