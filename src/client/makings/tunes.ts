@@ -21,7 +21,7 @@ export const PLAIN: Tune = { loud: 1, pitch: 1, long: 1, vary: 1, bass: 0, brigh
 /** Approved in the sound lab. */
 export const TUNES: Readonly<Record<string, Partial<Tune>>> = {};
 /** Sounds that the game didn't have before, and that only the sound lab plays until they are approved. Take a key out once it is. */
-export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'plunges']);
+export const NEW: ReadonlySet<string> = new Set([...['claw', 'smash', 'rush', 'gathers', 'throws', 'pours', 'bursts', 'great', 'quenched'].map(sound => `wartlock.${sound}`), ...SCENE_SOUNDS.filter(sound => !BORROWED[sound]).map(sound => `scene.${sound}`), 'slash.thistlurk.big', 'sends', 'comes', 'pops']);
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });

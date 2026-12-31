@@ -36,8 +36,8 @@ export class Errand {
   private along: { way: WayToBench; next: number; best: number; turns: number; health: number; finds: ToBench; then: (bench: Thing) => void } | null = null;
 
   constructor(private readonly game: Game, private readonly use: (thing: Thing) => void, private readonly say: (text: string) => void) {
-    // First of all listeners, so that whatever was pressed can begin a new one. Control and C only explain words, see ui/words.ts.
-    window.addEventListener('keydown', e => { if (!e.repeat && e.key !== 'Control' && e.code !== 'KeyC') this.stop(); }, true);
+    // First of all listeners, so that whatever was pressed can begin a new one. Control only shows more of a tooltip, see ui/words.ts.
+    window.addEventListener('keydown', e => { if (!e.repeat && e.key !== 'Control') this.stop(); }, true);
     window.addEventListener('pointerdown', () => this.stop(), true);
     window.addEventListener('blur', () => this.stop());
   }

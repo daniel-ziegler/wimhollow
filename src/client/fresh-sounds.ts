@@ -34,7 +34,7 @@ export const FRESH_SOUNDS: readonly Fresh[] = [
   weapon('frostfang', 'Silver Greatsword', '|turn.*'),
   weapon('nightglass_halberd', 'Nightglass Halberd', '|scooped|crashed|slam'),
   weapon('bellringer', 'Silver Hammer', '|toll|slam'),
-  weapon('nightglass_shield', 'Nightglass Shield', '|cracks|lets-out|plunges|slam'),
+  weapon('nightglass_shield', 'Nightglass Shield', '|cracks|lets-out|sends|comes|pops|slam'),
   weapon('ramhorn_bow', 'Silver Bow', '|bow\\..+'),
   weapon('emberwood_crossbow', 'Emberwood Crossbow', '|bow\\..+'),
   weapon('moonwood_lantern', 'Moonwood Lantern', '|hop|warded|saved'),

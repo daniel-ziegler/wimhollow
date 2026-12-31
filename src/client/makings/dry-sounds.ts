@@ -65,4 +65,7 @@ export const DRY: Readonly<Record<string, (typeof VOICES)[string][number]>> = {
   'boss.jam': ['dry', 'The scissors jam', ['snip', 1.23, 0.8], ['plate', 0.51, 1.3, 0.08, 0.1], ['snip', 1.02, 0.75, 0.3, 0.3], ['plate', 0.51, 1.2, 0.08, 0.4], ['scrape', 0.51, 1.4, 0.2, 0.42]],
   'boss.shade': ['dry', 'A cut, then air', ['snip', 1.76, 0.8], ['swish', 1.55, 0.8, 0.4, 0.1], ['cloth', 0.52, 0.8, 0.25, 0.1]],
   'snap.netter': ['dry', 'The net snaps tight', ['cloth', 0.4, 1.2], ['snip', 0.23, 1.3, 0.08], ['creak', 0.2, 1.6, 0.1]],
+  sends: ['dry', 'A quick push of air', ['gust', 1.35, 1.25, 0.2], ['swish', 0.94, 1.2, 0.15], ['cloth', 0.54, 1.2, 0.1]],
+  comes: ['dry', 'You rush after it', ['gust', 1.6, 1, 0.3], ['cloth', 0.8, 0.9, 0.15], ['swish', 0.8, 0.85, 0.2, 0.04]],
+  pops: ['dry', 'The mark breaks', ['crash', 1.44, 1.5, 0.1], ['clack', 1.44, 1.1, 0.08], ['whump', 1.44, 1.1, 0.15]],
 };
