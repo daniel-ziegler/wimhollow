@@ -3,6 +3,7 @@
 // Small moths carry lamps to it. A beaten one leaves its lamp on the ground, and when the Snufferer puts out all light, only whoever stands at such a lamp is safe.
 // Between two stages it lies there and small moths feed it their light: the sooner they fall, the less health it gets back.
 // Only in the combat lab (/?test=feel): no land has a place for it, and it drops nothing yet.
+import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -74,6 +75,8 @@ export class Snufferer extends Boss {
   protected readonly key = null;
   protected lockedFor() { return 'It doesn’t stir.'; }
   protected readonly gift = null;
+  protected override readonly late = 'snufferer';
+  protected override readonly xp = LATE_XP.snufferer;
   /** 1, 2 or 3. */
   stage = 1;
   private moths: Moth[] = []; private lamps: (Lamp & { until: number })[] = []; private next = 1;

@@ -2,6 +2,7 @@
 // 1: one sword and a lantern. 2: his hat comes off, and he has two swords. 3: midnight, with a clock of twelve blades behind him.
 // Between two stages he kneels, and two watchmen guard him while his health comes back: the sooner they fall, the less he gets.
 // Only in the combat lab (/?test=feel): no land has a place for him, and he drops nothing yet.
+import { LATE_XP } from '../late';
 import type { Player } from '../../world';
 import { WALK_SPEED } from '../../config';
 import { addFoe, removeFoe, type Foe } from '../combat';
@@ -66,6 +67,8 @@ export class Knightshift extends Boss {
   protected readonly key = null;
   protected lockedFor() { return 'He doesn’t look up.'; }
   protected readonly gift = null;
+  protected override readonly late = 'knightshift';
+  protected override readonly xp = LATE_XP.knightshift;
   /** 1, 2 or 3. */
   stage = 1;
   private men: Man[] = []; private nextMan = 1;

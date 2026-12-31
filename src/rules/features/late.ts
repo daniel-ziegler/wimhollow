@@ -1,0 +1,51 @@
+// What waits after the Tollstorm: two camps in far corners of the land, each with a hard boss at its end, and once somebody has beaten both, the Midnight Seamantis in the glade where they met her first.
+// The doors stay shut for everyone until somebody in this world has beaten the Tollstorm, as the way up the mountain opens after the Wartlock.
+import type { Adventure } from '../adventure';
+import { onSite, type CampSite } from '../camps-land';
+import type { Items } from '../items';
+import type { WorldMap } from '../map';
+import type { Player } from '../world';
+import { hasStorm } from './tower';
+
+export const LATE_KINDS = ['knightshift', 'snufferer', 'midnight'] as const;
+export type LateKind = (typeof LATE_KINDS)[number];
+/** The camp that each lives behind. */
+const CAMP_OF: { readonly [K in LateKind]?: string } = { knightshift: 'barracks', snufferer: 'larder' };
+/** The middle of the ground where it fights, or nothing on land without a place for it. */
+export function lateHome(map: WorldMap, kind: LateKind): { x: number; z: number } | undefined {
+  if (kind === 'midnight') return map.mantis;
+  const site = (map.camps as readonly CampSite[] | undefined)?.find(s => (s.id as string) === CAMP_OF[kind]);
+  return site && onSite(site, [0, 34]);
+}
+
+const DOORS = 'late:open';
+/** Whether the doors are open here. Once they are, they stay so. */
+export function lateOpen(adventure: Adventure): boolean {
+  if (adventure.recall(DOORS) === true) return true;
+  if (![...adventure.players.values()].some(p => hasStorm(adventure, p))) return false;
+  adventure.remember(DOORS, true);
+  return true;
+}
+
+const wonNote = (kind: LateKind, key: string) => `late:won:${kind}:${key}`;
+export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) => adventure.recall(wonNote(kind, adventure.key(player))) === true;
+/** Whether both are beaten, which brings the Midnight Seamantis. */
+export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
+
+/** What each gives everyone who was there: the first time, and every other time. */
+const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again: Items } } = {
+  knightshift: { first: { golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
+  snufferer: { first: { golden_silk: 1, sunstone: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
+  midnight: { first: { golden_silk: 3, star_sapphire: 1, sunstone: 1, black_opal: 1 }, again: { golden_silk: 1, nightglass: 4 } },
+};
+/** So much XP for each. */
+export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as const;
+/** What someone gets now, once: it counts as beaten from then on. */
+export function lateGifts(adventure: Adventure, player: Player, kind: LateKind): { items: Items; first: boolean } {
+  const first = !hasBeaten(adventure, player, kind);
+  if (first) adventure.remember(wonNote(kind, adventure.key(player)), true);
+  return { items: first ? GIVES[kind].first : GIVES[kind].again, first };
+}
+/** For the goals: whether the doors are open, and whom they have beaten. */
+export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }
+export const lateNews = (adventure: Adventure, player: Player): LateNews | null => (lateHome(adventure.land.map, 'knightshift') && lateOpen(adventure) ? { open: true, beaten: LATE_KINDS.filter(kind => hasBeaten(adventure, player, kind)) } : null);

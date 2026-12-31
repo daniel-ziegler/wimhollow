@@ -2,6 +2,8 @@
 // Stage 1: she keeps cutting people's shadows loose. Stage 2: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Stage 3 is short, and there is hardly a pause between two attacks.
 import type { Player } from '../../world';
 import { addFoe, isDown, removeFoe, type Foe } from '../combat';
+import { isOnOwn } from '../guide-steps';
+import { LATE_XP } from '../late';
 import { far, round } from '../../numbers';
 import { BOSS_SILK } from '../silk';
 import { sewnBy, SEWN } from './bellwether';
@@ -49,6 +51,13 @@ export class LastSeamantis extends Seamantis {
   protected override readonly shadeOf = SHADOWS;
   protected override get keeps() { return null; }
   protected override get longer() { return LAST.wider; }
+  protected override readonly key = null;
+  protected override readonly late = 'midnight';
+  protected override readonly xp = LATE_XP.midnight;
+  /** Whoever hasn't had their own fight with the Seamantis yet isn't part of this one. */
+  protected override counts(p: Player) { return !isOnOwn(this.adventure, p); }
+  protected override canWake(p: Player) { return this.counts(p); }
+  protected override gifts(p: Player) { return this.giftsOf(p); }
   stage = 1;
   /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */
   private repeats = false; private around: Spot | null = null; private strikes = 0;
