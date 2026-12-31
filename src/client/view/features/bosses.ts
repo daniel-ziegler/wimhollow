@@ -44,7 +44,7 @@ import { BladeGlow } from './blade-glow';
 import { POOL, pools } from './stacks';
 import { BladeTrail } from './blade-trail';
 import { bead, button, knot, needle, SeamantisFigure, wisp } from './seamantis-figure';
-import { fallenShape, thrownShape } from './brightbeard-shapes';
+import { fallenShape, flownShape, thrownShape } from './brightbeard-shapes';
 import { KnightshiftFigure } from './knightshift-figure';
 import { PandragonFigure } from './pandragon-figure';
 import { bun, safeFlower, snackPanda, thorns } from './pandragon-shapes';
@@ -212,6 +212,13 @@ function sceneOf(game: Game, kind: BossKind): Scene {
   /** Light that falls from the sky, and lines of it over the ground: what Brightbeard's weapons do. */
   const pillar = ({ x, z }: Spot, size: number) => elementsOf(game).drawn.push({ element: 'radiance', ms: 700, draw: fx => fx.strike('radiance', x, z, 520, size) });
   const rays = (from: Spot, ways: readonly number[], near: number, long: number, wide: number) => { for (const w of ways) { const a = ahead(from, w, near), b = ahead(from, w, long); air.stab(new THREE.Vector3(a.x, aboveYou(from.x, from.z) + 0.5, a.z), new THREE.Vector3(b.x, aboveYou(from.x, from.z) + 0.35, b.z), wide, tintOfBody('knightshift', 'radiance'), performance.now()); } };
+  /** His arrows on their way, from where he held them on his bow to the end of their line. */
+  const arrows: { from: THREE.Vector3; to: THREE.Vector3; size: number; age: number; up: boolean }[] = [], FLIES = 0.15;
+  const looses = (spot: Spot, way: number, up = false) => {
+    const held = figure instanceof KnightshiftFigure ? figure : null, from = held && !Number.isNaN(held.arrowAt.x) ? group.worldToLocal(held.arrowAt.clone()) : new THREE.Vector3(spot.x, aboveYou(spot.x, spot.z) + 1.6, spot.z), end = ahead(spot, way, WATCH.shots.long);
+    const to = up ? from.clone().add(new THREE.Vector3(Math.sin(way) * 3, 13, Math.cos(way) * 3)) : new THREE.Vector3(end.x, aboveYou(spot.x, spot.z) + 0.35, end.z);
+    arrows.push({ from, to, size: held?.arrowSize ?? 1.5, age: 0, up }); air.stab(from, to, up ? 0.26 : 0.36, tintOfBody('knightshift', 'radiance'), performance.now());
+  };
   /** The trail of each of Brightbeard's swings is there only while his weapon is fast, from `leads` seconds before it lands. */
   const SWUNG = [
     ...[0, 1].map(n => ({ act: 'pounds', lands: WATCH.pounds.lands[n]!, leads: 0.1, arc: 1.5, far: WATCH.pounds.radius[n]!, y: 0.6, deep: 1.1, ms: 230, back: n === 1, heavy: true })),
@@ -242,6 +249,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     const from = swungAt.act === act && age >= swungAt.age ? swungAt.age : -1; swungAt = { act, age };
     const sound = (sound: string) => fight.note({ t: 'boss', sound, x: at.x, z: at.z });
     if (from >= 0) for (const s of SWUNG) if (s.act === act && from < s.lands - s.leads && age >= s.lands - s.leads) { claw('knightshift', at.x, at.z, at.facing, s.arc, s.far, s); sound('swoosh'); if (s.heavy) sound('leap'); }
+    if (act === 'rains' && from >= 0) { const { first, every, shows, times } = WATCH.rains, many = times[Number(news?.more.stage ?? 1) - 1]!; for (let i = 0; i < many; i++) { const lets = first - shows + i * every; if (from < lets && age >= lets) looses(at, at.facing, true); } }
     // The hammer tears up the ground where he drags it.
     const { headAt, drags } = figure, went = Math.min(1, Math.hypot(headAt.x - headWas.x, headAt.z - headWas.z)); headWas.copy(headAt); scraped += seconds;
     if (drags < 0.8 || act === 'home') { hauled = 0; return; }
@@ -295,7 +303,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
     figure = null; silk = null; open = false; news = null; shown = ''; thread = needleOut = null; blows.length = parcels.length = shots.length = bands.length = webs.length = seams.length = needles.length = 0; boulders.clear(); marks.clear();
     for (const r of rings) dropRing(r); rings.length = 0;
     if (kind === 'seamantis') fight.knots.length = 0;
-    storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = 0; flowers.clear(); if (field) field.visible = false; falling.length = 0; shadow.visible = false;
+    storm?.clear(); armsOn = false; lambs.clear(); snackers.clear(); growths.length = falls.length = 0; flowers.clear(); if (field) field.visible = false; falling.length = arrows.length = 0; shadow.visible = false;
     nudge.x = nudge.z = 0; thump = 9; line.visible = edge.visible = false;
   };
   const blow = (m: Hit) => {
@@ -395,7 +403,7 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       // The ground breaks in lines all around him.
       case 'cracks': { const { lines, long } = WATCH.quakes, ways = Array.from({ length: lines }, (_, i) => way + i * Math.PI * 2 / lines); rays({ x, z }, ways, 1, long, 0.4); note('thud'); note('crash'); note('lit'); shake(0.4); for (const w of ways) for (const d of [3, 6, 9]) { const c = ahead({ x, z }, w, d); burst('chunk', c.x, 0.1, c.z, 2, 3.4, 0.8); burst('dust', c.x, 0.1, c.z, 3, 2.4, 1.3); } break; }
       // One arrow, straight through everybody.
-      case 'arrow': rays({ x, z }, [way], 1, WATCH.shots.long, 0.36); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
+      case 'arrow': looses({ x, z }, way); if (performance.now() - forked > 60) { forked = performance.now(); note('snap'); note('swoosh'); note('lit'); shake(0.12); } burst('dust', x, 0.12, z, 6, 2.4, 1.1); break;
       case 'skyward': note('soars'); note('lit'); shake(0.08); break;
       case 'drops': pillar({ x, z }, 0.9); if (performance.now() - forked > 60) { forked = performance.now(); note('clang'); note('lit'); shake(0.12); } ring('knightshift', x, z, WATCH.rains.radius); burst('dust', x, 0.15, z, 12, 3, 1.4); falling.push({ x, z, age: 0 }); break;
       // His sword: cuts, once around, dashes, and the hours of the clock.
@@ -766,6 +774,9 @@ function sceneOf(game: Game, kind: BossKind): Scene {
       for (let i = falling.length - 1; i >= 0; i--) if ((falling[i]!.age += seconds) > 0.6) falling.splice(i, 1);
       for (const b of [...coming, ...falling.map(f => ({ x: f.x, z: f.z, y: 0, size: 1 - over(f.age, 0.3, 0.6) }))]) blades.push(matrix(b.x, b.y, b.z, 0.8, [1.5 * b.size, 1.5, 1.5 * b.size]));
       place('fallen', fallenShape, blades, true);
+      const shot: THREE.Matrix4[] = [];
+      for (let i = arrows.length - 1; i >= 0; i--) { const a = arrows[i]!, t = (a.age += seconds) / FLIES; if (t > 1) { arrows.splice(i, 1); continue; } const way = a.to.clone().sub(a.from), p = a.from.clone().addScaledVector(way, t); shot.push(matrix(p.x, p.y, p.z, Math.atan2(way.x, way.z), a.size, -Math.atan2(way.y, Math.hypot(way.x, way.z)))); }
+      place('flown', flownShape, shot, true);
       const spearsNow: THREE.Matrix4[] = [];
       for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i]!, t = (f.age += seconds) / 0.32; if (t > 1) { flights.splice(i, 1); continue; } const e = ahead(f, f.way, t * WATCH.rows.long); spearsNow.push(matrix(e.x, 0.75, e.z, f.way, [2.3, 2.3, 2.3])); }
       place('thrown', thrownShape, spearsNow, true);
