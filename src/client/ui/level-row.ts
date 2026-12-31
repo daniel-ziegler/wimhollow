@@ -2,7 +2,7 @@
 import { bigsOf, bringsAt, CRAFT_IDS, CRAFTS, FROM, KNACK_IDS, KNACKS, levelAt, smallsText, titleOf, type Craft } from '../../rules/professions';
 import type { Game } from '../game';
 import { standingOf } from '../levels';
-import { craftsHere, hasKnack, learned, waiting } from '../skills';
+import { craftsHere, hasKnack, learned, trial, waiting } from '../skills';
 import { MORE_TIPS } from './tip';
 
 const bar = (part: number) => `<i aria-hidden="true"><u style="width:${Math.round(Math.min(1, part) * 100)}%"></u></i>`;
@@ -20,7 +20,7 @@ const HOW: Readonly<Record<Craft, string>> = {
 };
 for (const craft of CRAFT_IDS) MORE_TIPS.set(`${craft}-level`, () => {
   const level = levelAt(craft, learned[craft]), next = FROM[craft][level], big = bigsOf(craft).find(b => b > level + 1);
-  const small = smallsText(craft, level), waits = waiting(craft).length;
-  const lines = [...(waits ? ['Click to pick a knack'] : []), ...(small ? [small] : []), ...KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => KNACKS[id].text), ...(next ? [`Level ${level + 1}: ${bringsAt(craft, level + 1)}`] : []), ...(big ? [`Level ${big}: ${bringsAt(craft, big)}`] : []), ...(next ? [HOW[craft]] : [])];
+  const small = smallsText(craft, level, trial.on), waits = waiting(craft).length;
+  const lines = [...(waits ? ['Click to pick a knack'] : []), ...(small ? [small] : []), ...KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => KNACKS[id].text), ...(next ? [`Level ${level + 1}: ${bringsAt(craft, level + 1, trial.on)}`] : []), ...(big ? [`Level ${big}: ${bringsAt(craft, big, trial.on)}`] : []), ...(next ? [HOW[craft]] : [])];
   return `<div class="tip-text"><h2>${titleOf(craft, level)}</h2><p class="kind"><span>${CRAFTS[craft].name} level ${level}${next ? ` · ${learned[craft]} of ${next} points` : ' · The highest'}</span></p>${lines.map(line => `<p class="fx">${line}</p>`).join('')}</div>`;
 });

@@ -4,6 +4,7 @@ import type { Grade } from '../chopping';
 import { isGathering } from '../gathers';
 import { isGathered, listItems, type ItemId, type Items } from '../items';
 import { beatOf, chainAfter, flies, HIDES, KNACK, luckFrom, NO_FLOW, paceFrom, SURE, wideFrom, yieldFrom, type Flow, type KnackId } from '../professions';
+import { plantsFrom } from '../plenty';
 import type { Player } from '../world';
 import { placeOf } from './area-mix';
 import { heal, healthOf } from './combat';
@@ -65,6 +66,11 @@ export function haulOf(adventure: Adventure, player: Player, items: Readonly<Ite
   return got;
 }
 /** What lies around one by one is never less than that. */
+/** The same for a plant, which gives all of it at level 1 already and grows more slowly from there (rules/plenty.ts). */
+export function plantsOf(adventure: Adventure, player: Player, items: Readonly<Items>, times = 1): Items {
+  const learned = learnedOf(adventure, player, 'gathering');
+  return haulOf(adventure, player, items, times * plantsFrom(learned) / yieldFrom(learned));
+}
 export const atLeast = (adventure: Adventure, player: Player, item: ItemId, many: number): Items => (!isGathering(adventure) || shareOf(adventure, player) <= 1 ? { [item]: many } : haulOf(adventure, player, { [item]: many }));
 
 /** Something rare that is no luck. Without an item it is the next of `SURE`. */

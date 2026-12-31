@@ -122,25 +122,29 @@ export const isKnack = (value: unknown): value is KnackId => typeof value === 's
 export const knacksAt = (craft: Craft, at: Big) => KNACK_IDS.filter(id => KNACKS[id].craft === craft && KNACKS[id].at === at);
 
 // ---- in words ----
+/** How much more somebody at the last level gets than at the first, from wild plants and from harvests, where gathering is on trial. What it does is in plenty.ts. */
+export const PLANTS_GROW = 0.5, HARVEST_GROWS = 1.08;
 /** What the jump to this level brings, for players. */
-export function bringsAt(craft: Craft, level: number): string {
+export function bringsAt(craft: Craft, level: number, gathers = false): string {
   const names = isBigJump(level) ? knacksAt(craft, level).map(id => KNACKS[id].name) : [], pick = names.length ? `Pick one: ${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : '';
   if (craft === 'gathering') {
     const gain = (Object.keys(GAINS) as Gain[]).find(id => (GAINS[id].at as readonly number[]).includes(level));
     const also = gain && { luck: `rare finds are ${pc(GAINS.luck.each)} likelier`, gold: `you have ${pc(GAINS.gold.each)} more time for a perfect blow`, sees: `finds show on your map from ${seesAt(level)} tiles away`, pace: `you walk ${pc(GAINS.pace.each)} faster outside fights` }[gain];
-    return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
+    return `${pick ? `${pick}. Also you` : 'You'} gather ${pc(YIELD.more / YIELD.first)} more wood and stone and ${pc(PLANTS_GROW / (topOf(craft) - 1))} more from plants, stacks hold ${Math.round(STACK * STACKS.each)} more${also ? `, and ${also}` : ''}`;
   }
+  if (craft === 'farming' && gathers) return `${pick ? `${pick}. Also your` : 'Your'} harvests grow by ${pc(HARVEST_GROWS / (topOf(craft) - 1))}${pick ? '' : `, and what you plant grows ${pc(SMALL.farming)} faster`}`;
   if (pick) return pick;
   return craft === 'cooking' ? `1 more in ${Math.round(1 / SMALL.cooking)} dishes comes out boosted` : `What you plant grows ${Math.round(SMALL.farming * 100)}% faster`;
 }
 /** What the levels have brought so far, for players, or nothing yet. */
-export function smallsText(craft: Craft, level: number): string {
+export function smallsText(craft: Craft, level: number, gathers = false): string {
   if (craft === 'gathering') {
     const luck = sumOf('luck', level), gold = sumOf('gold', level), pace = sumOf('pace', level), sees = seesAt(level);
     const more = (level - 1) * YIELD.more / YIELD.first;
-    return [...(more ? [`you gather ${pc(more)} more than at level 1`] : []), ...(level > 1 ? [`stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
+    return [...(more ? [`you gather ${pc(more)} more wood and stone than at level 1`, `wild plants give you ${pc(PLANTS_GROW * (level - 1) / (topOf(craft) - 1))} more`] : []), ...(level > 1 ? [`stacks hold ${Math.round(STACK * (stacksAt(level) - 1))} more`] : []), ...(sees ? [`finds show on your map from ${sees} tiles away`] : []), ...(luck ? [`rare finds are ${pc(luck)} likelier`] : []), ...(gold ? [`you have ${pc(gold)} more time for a perfect blow`] : []), ...(pace ? [`you walk ${pc(pace)} faster outside fights`] : [])].join(', ').replace(/^./, first => first.toUpperCase());
   }
   const all = Math.round(smallsAt(level) * SMALL[craft] * 100);
+  if (craft === 'farming' && gathers && level > 1) return [`Your harvests are ${pc(HARVEST_GROWS * (level - 1) / (topOf(craft) - 1))} bigger than at level 1`, ...(all ? [`what you plant grows ${all}% faster`] : [])].join(', ');
   return !all ? '' : craft === 'farming' ? `What you plant grows ${all}% faster` : `${all} more in 100 dishes come out boosted`;
 }
 

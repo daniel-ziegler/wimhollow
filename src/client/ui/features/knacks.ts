@@ -24,7 +24,7 @@ export const knacks: StartScreen = app => {
 
   function draw() {
     if (!craft) return;
-    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], small = smallsText(craft, level), pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
+    const points = learned[craft], level = levelAt(craft, points), begins = FROM[craft][level - 1]!, next = FROM[craft][level], small = smallsText(craft, level, trial.on), pays = (game.bag.glow_gem ?? 0) >= SWAP.glow_gem;
     // On a phone only this one shows at first: where a pick is still open, or else the last one reached.
     const bigs = bigsOf(craft), now = bigs.find(at => level >= at && !knacksAt(craft!, at).some(id => picked.has(id))) ?? bigs.filter(at => level >= at).at(-1) ?? bigs[0];
     const rows = bigs.map(at => {

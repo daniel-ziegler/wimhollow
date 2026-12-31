@@ -111,7 +111,7 @@ export function layYard(adventure: Adventure) {
 }
 
 /** As if so much more time had gone by for whatever grows or comes back. */
-function hasten(adventure: Adventure, ms: number) {
+export function hasten(adventure: Adventure, ms: number) {
   const { now } = adventure;
   for (const thing of [...adventure.things.values()]) {
     if (!GROWS.includes(thing.kind)) continue;

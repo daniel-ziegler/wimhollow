@@ -28,7 +28,9 @@ import { GARDENS, reachOf, type Garden } from './puzzle-board';
 import { gardensLaid } from './puzzle-places';
 import { givesMore, underMoon } from './fed';
 import { noteOf, sporeFrom } from './wild-crops';
-import { atLeast, found, haulOf } from './found';
+import { atLeast, found, haulOf, plantsOf } from './found';
+import { picked } from './sprouts';
+import { PICKED } from '../plenty';
 import { isGathering } from '../gathers';
 import { hunted, timesOf } from './hunt';
 import { FIND_TEACHES } from '../professions';
@@ -228,7 +230,8 @@ export const gathering: Feature = {
       hasTaken(adventure, player);
       // Twigs, stones, ice and gem seeds aren't worth a harvest moon.
       const many = PLANTS.has(item) ? underMoon(adventure, player, { [item]: 1 })[item]! : 1;
-      if (isSought(thing) && isGathering(adventure)) adventure.give(player, haulOf(adventure, player, { [item]: many * PIECES }, timesOf(adventure, player, 'plant', thing.id)));
+      if (isGathering(adventure) && (item === 'glowcap' || item === 'edelweiss')) adventure.give(player, plantsOf(adventure, player, { [item]: many * PICKED[item] }, timesOf(adventure, player, 'plant', thing.id)));
+      else if (isSought(thing) && isGathering(adventure)) adventure.give(player, haulOf(adventure, player, { [item]: many * PIECES }, timesOf(adventure, player, 'plant', thing.id)));
       else adventure.give(player, FINDS.has(item) && !RARE_LYING.includes(item) ? atLeast(adventure, player, item, many) : { [item]: many });
       if (CROP_FRUITS.has(item) && givesMore(adventure, player)) adventure.give(player, { [item]: 1 });
       justFound(adventure, player, item);
@@ -237,7 +240,7 @@ export const gathering: Feature = {
       if (isSought(thing)) hunted(adventure, player, 'plant', thing.id);
       if (item === 'chest_key') keyTaken(adventure, player);
       const wait = backAfter(adventure, thing);
-      if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else { tookExtra(adventure, thing); adventure.remove(thing); }
+      if (wait) adventure.change(thing, { gone: true, until: adventure.now + wait }); else { tookExtra(adventure, thing); picked(adventure, thing); adventure.remove(thing); }
     },
   },
 };
