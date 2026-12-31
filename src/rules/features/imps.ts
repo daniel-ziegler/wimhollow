@@ -137,6 +137,8 @@ export interface Imp {
   lasts?: number;
   /** It isn't a scary one, though others of its kind and step are, and its blows take only this part. See kinds/dread.ts. */
   mild?: number;
+  /** In a camp: for how many people it was made easier, see `ease` there. */
+  eased?: number;
   /** The same object for all parts of one enemy. `band`: which of the wild ones it is. */
   readonly troupe: { band: unknown };
   /** How much of its whole health healers gave it back in this fight, see kinds/mender.ts. */
@@ -274,7 +276,7 @@ export class Imps {
   private split(imp: Imp, form: number): Imp | null {
     const { x, z, orders, kind, rank, home } = imp, made = this.spawn(x, z, orders, kind, rank, imp.lasts, true, !imp.mild);
     if (!made) return null;
-    const part: Imp = { ...made, form, home, stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
+    const part: Imp = { ...made, form, home, ...(imp.mild && { mild: imp.mild }), stun: { ...imp.stun }, troupe: imp.troupe, ...(imp.night && { night: true as const }), target: imp.target, hitBy: new Set(imp.hitBy) };
     this.all.set(part.id, part);
     this.set(part, 'tumble');
     return part;

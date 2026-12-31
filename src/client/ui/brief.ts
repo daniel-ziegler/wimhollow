@@ -78,7 +78,7 @@ function other(item: ItemId): string {
   if (isEdible(item)) { const lasts = does.find(e => e.lasts)?.lasts, own = does.slice(0, 2).map(({ lasts: _, ...e }) => e); return `${effectLines(own)}${lasts ? `<p class="lasts">${time(lasts)}</p>` : ''}`; }
   if (!does.length) return firsts(all, 2);
   // Not where it goes, but what comes of it. A tool also names what it newly opens.
-  const isPlace = ({ does: d }: Effect) => d.k === 'use' && PLACES.includes(d.use), gains = does.filter(e => !isPlace(e)), opens = gains.find(({ does: d }) => d.k === 'use' && (d.use === 'breaks' || d.use === 'cuts')), first = gains[0] ?? does[0]!, table = statTable(item, 'brief');
+  const isPlace = ({ does: d }: Effect) => d.k === 'use' && PLACES.includes(d.use), gains = does.filter(e => !isPlace(e)), opens = gains.find(({ does: d }) => d.k === 'use' && (d.use === 'breaks_in' || d.use === 'cuts_in')), first = gains[0] ?? does[0]!, table = statTable(item, 'brief');
   return `${table}${table && !gains.length ? '' : firsts(opens && opens !== first ? [first, opens] : [first], 2)}`;
 }
 const lengthOf = (html: string) => plainOf(html).replace(/\s+/g, ' ').trim().length;

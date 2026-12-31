@@ -2,7 +2,7 @@
 // Every `from` is a place in board.pieces, so that a page can light up where something comes from.
 import { tagsShown } from '../tags-shown';
 import { buildFrom } from '../../rules/features/build';
-import { TWICE } from '../../rules/features/elements';
+import { TWICE } from '../../rules/features/way-numbers';
 import { KEEN } from '../../rules/features/keen';
 import { SHELTER } from '../../rules/features/combat';
 import { TOUGH } from '../../rules/features/tough';
