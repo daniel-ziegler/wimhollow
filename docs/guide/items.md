@@ -194,7 +194,7 @@ It is so in every world with gear. `/?test=pull-plants` has a switch to how it w
 - **It ends** with any new step, a dash, a blow, a hit or a net, and the plant stays. Whoever still holds the direction they came from goes on pulling (`SAME` in `client/ui/features/pulling.ts`).
 - **It looks rooted, not planted.** No heap of earth: the foot stands a little in the ground (`STANDS_IN` in `client/view/features/gathering.ts`), and wild crops are drawn without the heap that they have in planters (`client/view/heap.ts`). Tobias didn't want the heaps.
 - **One grab, then one steady pull.** The person steps up to the plant, takes hold once and leans back more and more until it plops out, never up and down. `heave` in `client/pulls.ts` is that curve and `gripOf` how high the hands hold, which follows from how tall the plant is drawn. The pose is in `client/view/features/pulling.ts`.
-- **The switch** is a saved note of the world, like the one in `rules/gathers.ts`, and only the test page writes it. Worlds without gear take everything at once, and look as before.
+- **The switch** is a saved note of the world, and only the test page writes it. Worlds without gear take everything at once, and look as before.
 
 ## Furniture
 
