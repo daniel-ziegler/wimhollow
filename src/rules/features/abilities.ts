@@ -31,7 +31,7 @@ export interface Ability {
   again?(adventure: Adventure, player: Player, aim: Aim, piece: SlotBuild): void;
 }
 /** The Fire Pendant isn't here, because fireball.ts has had its own message and button since before there were slots. */
-export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant: release('yellow'), blue_pendant: release('blue') };
+export const ABILITIES: { readonly [I in ItemId]?: Ability } = { yellow_pendant: release('yellow'), blue_pendant: release('blue'), white_pendant: release('white') };
 
 /** What the browser hears: this slot is ready again in `ready` of `every` milliseconds. */
 export interface AbilityNews { slot: PressSlot; ready: number; every: number }

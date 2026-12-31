@@ -30,7 +30,7 @@ export const FRESH_SOUNDS: readonly Fresh[] = [
   sound('shadow', 'Shadow on your weapon', 'Hold left click. You only hear what Shadow adds to each blow.', 'element\\.shadow', { feel: `${GEAR('moonsliver')},shadow.weapon` }),
   sound('radiance', 'Radiance on your weapon', 'Hold left click. You only hear what Radiance adds to each blow.', 'element\\.radiance', { feel: `${GEAR('moonsliver')},radiance.weapon` }),
   sound('shift', 'What Shift does', 'Press Shift, wait until it is ready again, and press it once more.', 'release\\..+|shot'),
-  sound('healed', 'You heal a friend', 'Aim at a friend who is hurt and hold left click.', 'healed', { feel: GEAR('bloom_staff'), ally: 'hurt' }),
+  sound('healed', 'You are healed', 'Hold left click on the imp. The last blow of each combo heals you.', 'healed', { feel: `${GEAR('harvest_sickle')},life.weapon` }),
   weapon('frostfang', 'Silver Greatsword', '|turn.*'),
   weapon('nightglass_halberd', 'Nightglass Halberd', '|scooped|crashed|slam'),
   weapon('bellringer', 'Silver Hammer', '|toll|slam'),

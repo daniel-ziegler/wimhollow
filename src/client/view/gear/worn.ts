@@ -184,13 +184,17 @@ export function lightningPendant(): Shape {
   const bolt = outline([[0.035, 0.36], [-0.085, 0.185], [-0.012, 0.185], [-0.045, 0.055], [0.09, 0.245], [0.012, 0.245], [0.07, 0.36]]);
   return pendant(0x24508a, 0x86d6fa, [piece(slab(bolt, 0.03, 0.006), 0xe0fcff, [0.004, -0.045, 0.02], O, [1.32, 1.3, 1])]);
 }
-/** The two that hold spirit energy (rules/spirit.ts): a quick spark, and a calm drop. */
+/** Those that hold spirit energy (rules/spirit.ts): a quick spark, a calm drop, and a feather. */
 export function yellowPendant(): Shape {
   const spark = outline([[0, 0.345], [0.035, 0.235], [0.125, 0.2], [0.035, 0.165], [0, 0.055], [-0.035, 0.165], [-0.125, 0.2], [-0.035, 0.235]]);
   return pendant(0x6b4a12, 0xffd23f, [piece(slab(spark, 0.03, 0.006), 0xffe06a, [0, -0.03, 0.02], O, [1.15, 1.15, 1])]);
 }
 export function bluePendant(): Shape {
   return pendant(0x17346e, 0x63b6ff, [piece(slab(drop(0.56), 0.03, 0.006), 0x6cc0ff, [0, 0.02, 0.02])]);
+}
+export function whitePendant(): Shape {
+  const plume = outline([[-0.1, 0.045], [-0.075, 0.13], [-0.1, 0.17], [-0.07, 0.235], [-0.085, 0.265], [-0.01, 0.345], [0.1, 0.39], [0.105, 0.29], [0.075, 0.275], [0.08, 0.215], [0.035, 0.195], [0.03, 0.14], [-0.045, 0.115]]);
+  return pendant(0x4a5a8c, 0xeef3ff, [piece(slab(plume, 0.03, 0.006), 0xf6f9ff, [0, -0.005, 0.02]), rod([[-0.1, 0.045, 0.045], [-0.03, 0.17, 0.05], [0.07, 0.33, 0.045]], 0.011, 0x8fa2d6, 8, 6)]);
 }
 export function lifePendant(): Shape {
   const side = (s: 1 | -1) => [flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, 1, 10), flank([[0, 0.17], [s * 0.05, 0.215], [s * 0.1, 0.285]], t => 0.036 * Math.sin(Math.PI * Math.min(1, t * 0.92 + 0.08)) ** 0.8, () => 0.016, -1, 10)].map((g, i) => piece(g, i ? 0x83ea3e : 0xcbff94, [0, 0, 0.03]));

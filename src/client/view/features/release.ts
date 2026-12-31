@@ -1,8 +1,9 @@
 // Energy that someone let go with Shift. It comes out of the pendant and goes into them: a glint on the chest, light that runs out from there over their whole body while they gather and straighten up, and then a rim that stays for as long as it lasts, with a thin wisp off the shoulders now and then. Nothing is drawn around them or on the ground.
-// Yellow is a Rush and stays on the body. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
+// Yellow is a Rush and stays on the body. White is a Flit and does too, in the color of its element, and what its dashes look like is in dash.ts. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import { clamp, mix, smooth } from '../../../rules/numbers';
+import { tonesOf } from '../../makings/mix';
 import type { Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
 import type { Game, Pose } from '../../game';
@@ -17,7 +18,7 @@ import { fades } from '../../others';
 /** In milliseconds from the press: when the light leaves the pendant, how long it takes to cover them, and when it has settled. */
 const LEAVES = 70, CROSSES = 330, SETTLED = 700;
 /** How strong the light is at its peak, while a Rush goes on, and while a Surge waits in the weapon. */
-const PEAK = 1.15, STAYS: Record<Energy, number> = { yellow: 0.6, blue: 0.34 };
+const PEAK = 1.15, STAYS: Record<Energy, number> = { yellow: 0.6, blue: 0.34, white: 0.5 };
 /** How long it takes to go at the end, and how long a Surge flares as it is used. */
 const FADES = 350, FLARES = 460;
 /** each: one comes every so many milliseconds. lasts: how long it is there. tall: how far it climbs, in tiles. wide: half its width. */
@@ -77,7 +78,7 @@ function live(game: Game): Scene {
     group,
     welcome() { for (const who of [...auras.keys()]) drop(who); },
     news(news) {
-      const { by, kind, ms, more, drums, again } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
+      const { by, kind, ms, more, drums, again, element } = news as unknown as ReleaseNews, now = performance.now(), had = auras.get(by);
       // One that is used in the same moment still shows as it goes.
       if (ms === 0) { if (had) { had.ends = Math.min(had.ends, now + (kind === 'blue' ? FLARES : FADES)); if (kind === 'blue') had.used = now; } return; }
       // Pressed again while it waits: it flares once more.
@@ -86,11 +87,11 @@ function live(game: Game): Scene {
       // Your own is shown as you press Shift. What the server says a moment later only corrects it.
       if (had && by === game.you && had.kind === kind && now - had.at < FORETOLD && had.ends > now && had.used < 0) { had.ends = ms === null ? Infinity : now + ms; if (drums) had.drums = true; return; }
       drop(by); fight.note({ t: 'release', who: by, kind, again: false });
-      const all = new THREE.Group(), on = stuck(by), [edge, middle, core] = POWERS[kind];
+      const all = new THREE.Group(), on = stuck(by), tones = element ? tonesOf(element) : POWERS[kind], [edge, middle, core] = tones as readonly [string, string, string];
       const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
       const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back)); m.frustumCulled = false; on.add(m); return m; }) : [];
-      on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false;
+      on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false; lightUp(by).tones = tones;
       auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, used: -1, again: -1e9, drums: !!drums, group: all, glint, wisps, on, shells });
     },
     frame(now) {
