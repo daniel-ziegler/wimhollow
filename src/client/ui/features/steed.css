@@ -1,5 +1,5 @@
 /* The round button that calls the Spirit Mount, over the one that takes you home. */
-#steed { --wide: calc(118 * var(--bar)); position: absolute; left: calc(50% + 824 * var(--bar)); bottom: calc(var(--floor) + 140 * var(--bar)); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-items: center; background: #3f6f9c; box-shadow: inset 0 0 0 max(5 * var(--bar), 2.5px) #fbf3dc, 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
+#steed { --wide: calc(118 * var(--bar)); position: absolute; left: calc(50% + 824 * var(--bar)); bottom: var(--floor); width: var(--wide); height: var(--wide); min-height: 0; padding: 0; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 50%; display: grid; place-items: center; background: #3f6f9c; box-shadow: inset 0 0 0 max(5 * var(--bar), 2.5px) #fbf3dc, 0 calc(6 * var(--bar)) 0 rgb(29 24 48 / .42); pointer-events: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: opacity .3s, left .2s; }
 #steed[hidden] { display: none; }
 #steed img { width: 78%; height: 78%; object-fit: contain; transition: transform .12s; }
 /* The whistle has just landed here. */
@@ -10,7 +10,17 @@
 #steed.rests img { filter: grayscale(.8) brightness(.75); }
 #steed kbd { position: absolute; left: calc(-9 * var(--bar)); top: calc(-12 * var(--bar)); min-width: max(35 * var(--bar), .95rem); height: max(35 * var(--bar), .95rem); display: grid; place-items: center; border: max(3 * var(--bar), 2px) solid #1d1830; border-radius: 2rem; background: #fbf3dc; color: #1d1830; font: 600 max(21 * var(--bar), .62rem)/1 Fredoka, sans-serif; }
 #hud:has(.slot.fresh) #steed { left: calc(50% + 977 * var(--bar)); }
-:where(.by-touch) #hud #steed { --wide: 2.75rem; left: calc(50% + 740 * var(--bar) - 1.375rem); bottom: calc(var(--floor) + 158 * var(--bar) + 3.6rem); }
+/* In one line with the satchel, and with the Homeward Button once there is one. */
+#hud:has(#homeward:not([hidden])) #steed { left: calc(50% + 962 * var(--bar)); }
+#hud:has(#homeward:not([hidden])):has(.slot.fresh) #steed { left: calc(50% + 1115 * var(--bar)); }
+/* For fingers the dash comes right after the satchel, and the whistle after that. */
+:root.by-touch #hud#hud#hud #steed { --wide: 2.75rem; left: calc(50% + 849 * var(--bar) + max(150 * var(--bar), 3.5rem) + .5rem); bottom: calc(var(--floor) + 8 * var(--bar)); }
 :where(.by-touch) #steed kbd { display: none; }
-@media (max-width: 660px) { #hud #steed { --wide: 2.75rem; left: auto; right: calc(18px + 3.3rem); bottom: calc(var(--above) + 65px); } }
+@media (max-width: 660px) {
+  :root #hud#hud#hud#hud #steed { --wide: 42px; left: auto; right: 146px; bottom: calc(var(--above) + 9px); }
+  /* What people wear leaves it that much room. */
+  #hud.with-abilities:has(#steed:not([hidden])) #worn { --p: min(.34px, (100vw - 176px) / 735); }
+  #hud.with-abilities:has(#steed:not([hidden])):has(#satchel.has-new) #worn { --p: min(.34px, (100vw - 195px) / 735); }
+  :root #hud#hud#hud#hud:has(#satchel.has-new) #steed { right: 164px; }
+}
 body:is(.at-garden, .at-pot, .at-table) #steed { opacity: 0; pointer-events: none; visibility: hidden; }
