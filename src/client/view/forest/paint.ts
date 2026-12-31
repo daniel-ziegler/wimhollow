@@ -7,6 +7,7 @@ import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stam
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, MOST_PUDDLES, SKY, SKY_GLSL } from '../sky';
+import { CLIPPING_FRAGMENT, CLIPPING_VERTEX } from './clippings';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
@@ -421,6 +422,8 @@ ${HIGH_GLSL}${SLOPE}
   return {
     values: u,
     ground: ground({}), plants: plants(),
+    /** For blades of grass that fly off, see clippings.ts. */
+    clippings: make(CLIPPING_VERTEX, CLIPPING_FRAGMENT, false, { side: THREE.DoubleSide }),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
     /** For the running water of the brook, see river.ts. */

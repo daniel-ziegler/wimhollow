@@ -14,6 +14,7 @@ import { OBJECTS } from '../../../rules/objects';
 import { solidRadius, thingInfo } from '../../../rules/things';
 import { LAMPLIGHT, LATE, lateShadows, SKY, type Lamp } from '../sky';
 import { LIGHT } from '../palette';
+import { Clippings, type Grown } from './clippings';
 import { Flapkins } from './flapkins';
 import { Fireflies, flowerLamp, moonsIn } from './night';
 import type { LandView, Look } from '../land';
@@ -216,6 +217,8 @@ export class ForestView implements LandView {
   private readonly fireflies: Fireflies;
   private readonly flapkins = new Flapkins((cx, cz) => this.inTheWay(cx, cz));
   private readonly paint: Paint;
+  /** Blades of grass that were cut off. They fly in front of everything still, so whoever cuts them draws them (combat.ts). */
+  readonly clippings: Clippings;
   private readonly right: THREE.Vector3;
   private readonly up: THREE.Vector3;
   private readonly away: THREE.Vector3;
@@ -306,6 +309,7 @@ export class ForestView implements LandView {
     if (this.wild.area) { this.areas = new AreaThings(land.map.scenery, id => this.land.felled.has(id), id => this.bare.has(id), { right: this.right, up: this.up, from: this.lookFrom }); this.group.add(this.areas.group); }
     this.ripples = new Ripples((x, z) => this.inWater(x, z));
     this.paint = makePaint(this.map, this.place, this.tread, new THREE.Vector4(start, start, 1 / tiles, 1 / tiles), grassTints(this.wild, start, tiles), bankMap(this.wild), { right: this.right, up: this.up, away: this.away }, this.wild.plain && !this.wild.trees ? PLAIN : undefined);
+    this.clippings = new Clippings(this.paint.clippings);
     if (this.areas) { this.heaps = new Heaps(land.map.scenery, this.paint.soil); this.group.add(this.heaps.group); }
     this.group.add(feet(this.paint.values.uTime, this.paint.values.uPeople));
     if (this.wild.raised) {
@@ -481,7 +485,7 @@ export class ForestView implements LandView {
     return [...[paint.ground, paint.bank].map(p => new THREE.Mesh(p === paint.bank ? this.bankShape : this.groundShape, p)), ...[paint.plants, paint.bankPlants].map(p => new THREE.Mesh(blades, p)), ...this.stands.map(s => s.mesh)];
   }
   /** Samples of what comes near only later, see `Scene.first`. */
-  first() { return this.shore?.first() ?? []; }
+  first() { return [this.clippings.sample(), ...(this.shore?.first() ?? [])]; }
 
   /** The path to the mountain, on land that has one. */
   showPath(open: boolean) {
@@ -915,8 +919,8 @@ export class ForestView implements LandView {
     const [x, z, reach] = gust, same = this.gusts.find(g => Math.hypot(g.x - x, g.z - z) + reach < Math.max(g.reach, 3.5));
     if (same) { same.reach = Math.max(same.reach, Math.hypot(same.x - x, same.z - z) + reach); same.left = BLOWS; } else this.gusts.push({ x, z, reach, left: BLOWS });
   }
-  /** The small plants that someone comes past on their way from one place to another, this far to each side: where, and the color of their petals, or null for grass and leaves. */
-  *passed(from: { x: number; z: number }, to: { x: number; z: number }, wide: number): Generator<{ x: number; z: number; petal: number | null }> {
+  /** The small plants that someone comes past on their way from one place to another, this far to each side: where, the color of their petals, or null for grass and leaves, and that of their leaves, or null for grass, which has the color of the ground. */
+  *passed(from: { x: number; z: number }, to: { x: number; z: number }, wide: number): Generator<Grown & { petal: number | null }> {
     const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz), chunkOf = (v: number) => Math.floor(v / CHUNK);
     if (!long) return;
     for (let cz = chunkOf(Math.min(from.z, to.z) - wide); cz <= chunkOf(Math.max(from.z, to.z) + wide); cz++) for (let cx = chunkOf(Math.min(from.x, to.x) - wide); cx <= chunkOf(Math.max(from.x, to.x) + wide); cx++) {
@@ -925,7 +929,7 @@ export class ForestView implements LandView {
         const x = (cx + bed.data[i]! / 65535) * CHUNK, z = (cz + bed.data[i + 1]! / 65535) * CHUNK, ahead = ((x - from.x) * dx + (z - from.z) * dz) / long;
         if (ahead <= 0 || ahead > long || Math.abs((x - from.x) * dz - (z - from.z) * dx) / long > wide) continue;
         const code = bed.data[i + 2]!, kind = PLANTS[code >> 2]!;
-        if (kind !== 'boulder' && kind !== 'pad') yield { x, z, petal: STYLE.plants[kind].petals[code & 3] ?? null };
+        if (kind !== 'boulder' && kind !== 'pad') yield { x, z, petal: STYLE.plants[kind].petals[code & 3] ?? null, leaf: kind === 'grass' ? null : STYLE.plants[kind].leaf };
       }
     }
   }
@@ -1052,7 +1056,7 @@ export class ForestView implements LandView {
     this.fireflies.dispose(); this.flapkins.dispose(); lateShadows(null); this.lateMap.dispose();
     this.shore?.dispose(); this.drops?.dispose(); this.map.dispose(); this.tread.dispose(); this.place.dispose(); this.sea?.dispose(); this.paint.values.uTints.value.dispose(); this.paint.values.uBank.value.dispose(); this.areas?.dispose(); this.heaps?.dispose(); this.paint.values.uStamps.value.dispose(); this.paint.values.uBlades.value.dispose(); this.paint.values.uClouds.value.dispose(); this.paint.values.uRocks.value.dispose(); this.paint.values.uShore.value.dispose();
     for (const band of this.river?.children ?? []) (band as THREE.Mesh).geometry.dispose(); this.paint.river.dispose();
-    this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.tops.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
+    this.clippings.dispose(); this.paint.clippings.dispose(); this.paint.ground.dispose(); this.paint.plants.dispose(); this.paint.trees.dispose(); this.paint.tops.dispose(); this.paint.leaves.dispose(); this.paint.nearby.dispose(); this.paint.soil.dispose(); this.groundShape.dispose(); this.card.dispose(); this.bendy.dispose();
   }
 }
 
