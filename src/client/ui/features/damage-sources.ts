@@ -323,7 +323,7 @@ export class SourceNumbers {
       const covers = others.reduce((sum, o) => sum + Math.max(0, (w + o.w) / 2 - Math.abs(x - o.x)) * Math.max(0, (h + o.h) / 2 - Math.abs(y - o.y)), 0);
       if (covers < least - 1) { least = covers; best = [dx, dy]; }
       // A little is fine for what follows itself, such as one bite of a burn after the other.
-      if (covers < w * h * 0.12) break;
+      if (covers < w * h * (loose ? 0.02 : 0.12)) break;
     }
     path.x += best[0]!; path.y += best[1]!; if (!n.drawn) { path.x0 += best[0]!; path.y0 += best[1]!; }
   }
