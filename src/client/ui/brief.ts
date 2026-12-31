@@ -4,7 +4,7 @@ import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
 import { isEdible } from '../../rules/food';
 import { wearOf, type ItemId } from '../../rules/items';
-import { drawOf, isPatch, pieceOf } from '../../rules/patchwork';
+import { drawOf, elementOf, isPatch, pieceOf } from '../../rules/patchwork';
 import { SPIRIT } from '../../rules/spirit';
 import { effectLines, inOne, lower, pips, plainOf, priceLine, SHORT, time, toneOf, upper, WHENS, type Effect } from './effect';
 import { patchEffects } from './effects';
@@ -67,7 +67,8 @@ const HOWS: readonly string[] = ['sets', 'heard'];
 function patch(item: ItemId): string {
   const all = patchEffects(item, RATE.bends()), energy = SPIRIT.on && drawOf(item), price = energy ? priceLine({ energy, each: 'trigger' }) : '';
   // Its name says which element it gives. What a stack of that does is what people want to know.
-  if (pieceOf(item)?.turns) return `${price}${firsts(all.slice(1), 2)}`;
+  if (pieceOf(item)?.runs) return `${price}${firsts(all, 3)}`;
+  if (elementOf(item)) return `${price}${firsts(all.slice(1), 2)}`;
   const kind = all.filter(e => toneOf(e) !== 'pays'), first = kind[0], good = first && HOWS.includes(first.does.k) ? kind.slice(0, 2) : kind.slice(0, 1), bad = all.find(e => toneOf(e) === 'pays');
   return `${price}${firsts(good, 2, true)}${bad ? bad.does.k === 'by' ? '<p class="fx pays"><i class="pays"></i><span>Weakens the gear there</span></p>' : firsts([bad], 1, true) : ''}`;
 }

@@ -458,7 +458,7 @@ describe('healing', () => {
   });
   it('and it leaves earlier by as long as news takes, so that its hits are heard of in time, but never at once', () => {
     const leaves = (away: number) => { const m = meadow(), ada = m.join('Ada', X, Z, 'cloud_staff'); m.run(300); m.ask(ada, 'combat', { punch: 0, seen: m.now() - 130 - away }); let ms = 0; while (ms < 1000 && !m.news('tiers').some(n => n.t === 'wave')) { m.run(STEP_MS); ms += STEP_MS; } return ms; };
-    expect(leaves(0) - leaves(100)).toBe(100); expect(leaves(1e6)).toBeGreaterThan(0);
+    expect(leaves(0) - leaves(50)).toBe(50); expect(leaves(1e6)).toBeGreaterThan(0);
   });
   it('from the beam and from the light of a wand stops no attack and pushes nobody', () => {
     for (const staff of ['bloom_staff', 'cloud_staff'] as const) for (const rank of [0, 3, 5]) {
@@ -791,6 +791,7 @@ describe('cutting wood', () => {
 });
 
 describe('a bow and its quiver', () => {
+  afterEach(() => { SPIRIT.on = false; });
   const hurt = (m: ReturnType<typeof meadow>, who: Player, foe = m.imp(who.x, who.z + 3)) => { m.punch(who, 0); m.run(900, () => { foe.x = who.x; foe.z = who.z + 3; }); return 1000 - foe.hp; };
   it('only shoots with one, and a new one goes on in place of a shield', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'willow_bow', 'acorn_shield'), foe = m.imp(X, Z + 3);
@@ -813,6 +814,20 @@ describe('a bow and its quiver', () => {
       return foe.target !== ada.id && Math.hypot(foe.x - ada.x, foe.z - ada.z) > was - 1;
     });
     expect(calm).toEqual([]);
+  });
+  it('goes through everybody with the greatbow, wakes nobody far away, and pulls a loose group into one line', () => {
+    const from = Z - 9, m = meadow(), ada = m.join('Ada', X, from, 'emberwood_greatbow', 'wooden_quiver'), foes = [3, 6, 9, 16, 24].map(z => m.imp(X, from + z)), [, , , asleep, fights] = foes;
+    const hold = () => foes.forEach((foe, i) => { foe.x = X; foe.z = from + [3, 6, 9, 16, 24][i]!; foe.state = 'hurt'; }), lost = () => foes.map(f => 1000 - f.hp);
+    asleep!.target = null; fights!.target = ada.id;
+    m.punch(ada, 0); m.run(1500, () => { hold(); asleep!.target = null; });
+    const [a, b, c, d, e] = lost() as [number, number, number, number, number];
+    expect(d).toBe(0); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b); expect(e).toBeGreaterThan(c);
+    SPIRIT.on = true;
+    const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
+    for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
+    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(800);
+    for (const foe of loose) expect(foe.hp).toBeLessThan(1000);
+    for (const foe of loose) expect(Math.abs(foe.x - X)).toBeLessThan(0.7);
   });
 });
 

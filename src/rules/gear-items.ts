@@ -74,7 +74,7 @@ export const GEAR_ITEMS = {
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
   /** One of the endgame weapons. A late boss teaches its recipe, see FROM_BOSSES in teaches.ts. */
-  moonwood_lantern: { name: 'Moonwood Lantern', group: 'weapons', wear: 'weapon' },
+  moonwood_lantern: { name: 'Moonwood Harp', group: 'weapons', wear: 'weapon' },
   nightglass_halberd: { name: 'Nightglass Halberd', group: 'weapons', wear: 'weapon', both: true },
   nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
@@ -84,7 +84,8 @@ export const GEAR_ITEMS = {
   acorn_maul: { name: 'Thistle Hammer', group: 'weapons', wear: 'weapon' },
   acorn_shield: { name: 'Acorn Shield', group: 'weapons', wear: 'offhand', shield: true },
   /** Always a weapon. */
-  emberwood_crossbow: { name: 'Emberwood Crossbow', group: 'weapons', wear: 'weapon', bow: true },
+  emberwood_crossbow: { name: 'Silver Crossbow', group: 'weapons', wear: 'weapon', bow: true },
+  emberwood_greatbow: { name: 'Emberwood Greatbow', group: 'weapons', wear: 'weapon', bow: true },
   nightglass_shield: { name: 'Nightglass Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   silver_shield: { name: 'Silver Shield', group: 'weapons', wear: 'weapon', both: true, shield: true },
   // For doing damage, see features/offhands.ts.
@@ -103,6 +104,8 @@ export const GEAR_ITEMS = {
   // What goes on the patchwork board.
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
+  // On trial, only on boards of the lab (LAB_ONLY in items.ts).
+  lesser_fire: { name: 'Lesser Fire Patch', group: 'weapons' }, greater_fire: { name: 'Greater Fire Patch', group: 'weapons' }, lesser_wind: { name: 'Lesser Wind Patch', group: 'weapons' }, greater_wind: { name: 'Greater Wind Patch', group: 'weapons' }, spirit_bolt: { name: 'Spirit Bolt', group: 'weapons' }, seed_pod: { name: 'Seed Pod', group: 'weapons' },
   fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
   whirlwind_patch: { name: 'Whirlwind', group: 'weapons' }, claw_patch: { name: 'Shadow Claw', group: 'weapons' }, sunbeam_patch: { name: 'Sunbeam', group: 'weapons' },
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
@@ -367,7 +370,7 @@ export const GEAR_RECIPES = {
   golden_thread: { makes: 'golden_thread', needs: { golden_silk: 5 } },
   rose_binding: { makes: 'rose_binding', needs: { rose_quartz: 6, golden_wood: 3 } },
   moonwood_lantern: { makes: 'moonwood_lantern', needs: { nightglass: 8, moon_wood: 3 } },
-  emberwood_crossbow: { makes: 'emberwood_crossbow', needs: { nightglass: 8, ember_wood: 3 } },
+  emberwood_greatbow: { makes: 'emberwood_greatbow', needs: { nightglass: 8, ember_wood: 3 } },
   nightglass_shield: { makes: 'nightglass_shield', needs: { nightglass: 8, moon_wood: 3 } },
   nightglass_halberd: { makes: 'nightglass_halberd', needs: { nightglass: 8, ember_wood: 3 } },
   nightglass_daggers: { makes: 'nightglass_daggers', needs: { nightglass: 8, moon_wood: 3 } },
@@ -393,6 +396,8 @@ export const GEAR_RECIPES = {
   frostfang: { makes: 'frostfang', needs: { greatsword: 1, dawnsilver: 10, horn_chip: 2, star_iron: 2, moonstone: 1, oak_wood: 2, mountain_heart: 1 } },
   bellringer: { makes: 'bellringer', needs: { acorn_maul: 1, oak_wood: 3, dawnsilver: 8, iron_nugget: 3, star_iron: 2, golden_acorn: 1, storm_pearl: 1 } },
   ramhorn_bow: { makes: 'ramhorn_bow', needs: { willow_bow: 1, redwood: 6, horn_chip: 2, red_resin: 2, owl_feather: 2, mountain_heart: 1 } },
+  // It was an endgame weapon of ember wood once, which is where its id is from.
+  emberwood_crossbow: { makes: 'emberwood_crossbow', needs: { dawnsilver: 8, oak_wood: 3, iron_nugget: 2, star_iron: 1, owl_feather: 1 } },
   cloud_staff: { makes: 'cloud_staff', needs: { bloom_staff: 1, birch_wood: 4, dawnsilver: 6, cloud_wool: 3, blue_amber: 1, mountain_heart: 1 } },
   edelweiss_spear: { makes: 'edelweiss_spear', needs: { redwood: 3, dawnsilver: 8, edelweiss: 2, moonstone: 1, red_resin: 2, living_thread: 1 } },
   storm_staff: { makes: 'storm_staff', needs: { bloom_staff: 1, redwood: 3, dawnsilver: 8, cloud_wool: 2, moonstone: 2, red_resin: 1, whirl_eye: 1 } },

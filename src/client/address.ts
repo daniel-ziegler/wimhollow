@@ -4,7 +4,7 @@ import { isLone } from '../rules/lone-worlds';
 import { ADVENTURES, HOME, isSharedWorld, isWorldName, type WorldName } from '../rules/lands';
 import { takesNotes } from '../rules/notes';
 import { SPIRIT } from '../rules/spirit';
-import { FIRST, FRESH_CAMPS } from './fresh-camps';
+import { AHEAD, FRESH_CAMPS } from './fresh-camps';
 import { FRESH_REST } from './fresh-rest';
 import { FRESH_SCREENS } from './fresh-screens';
 import { FRESH_TONIGHT } from './fresh-tonight';
@@ -23,7 +23,7 @@ function restOf(): (typeof FRESH_REST)[number] | null {
   const done = answers(), waits = (f: { readonly id: string; readonly round?: number; readonly old?: true }) => !f.old && !done.some(d => d.startsWith(`${f.id} `) && Number(d.slice(f.id.length + 1)) >= (f.round ?? 0));
   // The camps stand first in the list for combat, so its plain link opens one of them while any waits, unless something of the usual page comes before them.
   if (short) return SHORT[short].find(f => f.id === typed.get('item')) ?? SHORT[short].find(waits) ?? SHORT[short][0] ?? null;
-  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 && !(FIRST && waits(FIRST)) ? FRESH_CAMPS.find(waits) ?? null : null);
+  if (test !== 'rest') return FRESH_CAMPS.find(f => f.id === test) ?? (test === 'feel' && typed.size === 1 && !AHEAD.some(waits) ? FRESH_CAMPS.find(waits) ?? null : null);
   return [...FRESH_REST, ...FRESH_CAMPS].find(f => f.id === typed.get('item')) ?? FRESH_REST.find(waits) ?? FRESH_REST.find(f => !f.old) ?? null;
 }
 const rest = restOf();

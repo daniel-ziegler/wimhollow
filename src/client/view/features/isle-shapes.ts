@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import { COLORS } from '../palette';
-import { bare, block, leaf, boulder, fine, part, put } from '../shapes';
+import { bare, block, crystal, leaf, boulder, fine, part, put } from '../shapes';
 
 const { woods, stones, corals, golds, plums, pinks, violets, leaves, teals, ice, mist } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -66,6 +66,45 @@ function lamp(color: number | null, worn = 0): ReturnType<Drawn> {
   };
 }
 
+/** Food for the Pandragon in a round basket, heaped as high as a person: berries and apples, pumpkins and honey, or bamboo and buns. Each blow (`worn` from 0 to 4) knocks some of it down beside the basket. Once it has fallen over (`kind` null), the basket lies there and the rest is around it. */
+type Food = 'red' | 'gold' | 'green';
+const HEAP = Array.from({ length: 19 }, (_, i) => { const row = i < 9 ? 0 : i < 15 ? 1 : i < 18 ? 2 : 3, first = [0, 9, 15, 18][row]!, many = [9, 6, 3, 1][row]!, a = (i - first) / many * Math.PI * 2 + row * 0.5; return [Math.sin(a) * [0.52, 0.34, 0.17, 0][row]!, 0.66 + row * 0.24, Math.cos(a) * [0.52, 0.34, 0.17, 0][row]!, a] as const; });
+const food = (kind: Food, i: number): Shape[] => {
+  const stalk = part(new THREE.CylinderGeometry(0.018, 0.024, 0.1, 5), woods[1], 0, 0.2);
+  if (kind === 'red') return i % 3 ? [part(ball(0.19, 0.92), corals[i % 2 ? 1 : 2]), stalk, put(part(leaf(0.14, 0.06, 0.2), leaves[2]), [0, 0.19, 0], [0, i, 0])] : [[0, 0, 0.1], [0.12, 0, -0.07], [-0.12, 0, -0.07], [0, 0.14, 0]].map(([x, y, z]) => part(ball(0.11), violets[1], x, y, z));
+  if (kind === 'gold') return i % 3 ? [...[0, 1, 2, 3, 4].map(k => { const a = k / 5 * Math.PI * 2; return part(ball(0.12, 1.25), golds[k % 2 ? 1 : 0], Math.sin(a) * 0.1, 0, Math.cos(a) * 0.1); }), stalk] : [part(new THREE.CylinderGeometry(0.15, 0.17, 0.26, 12), woods[3]), part(torus(0.15, 0.035, 7, 14).rotateX(Math.PI / 2), golds[2], 0, 0.13), part(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 12), golds[1], 0, 0.13)];
+  return i % 3 ? [part(ball(0.2, 0.72), stones[4]), part(ball(0.05), pinks[2], 0, 0.15)] : [part(ball(0.17, 0.9), leaves[2]), ...[0, 2.1, 4.2].map(a => put(part(leaf(0.3, 0.13, 0.4), leaves[3]), [0, 0.02, 0], [0.5, a, 0]))];
+};
+const basket = (): Shape[] => [part(new THREE.LatheGeometry([[0, 0], [0.52, 0], [0.66, 0.3], [0.72, 0.62], [0.64, 0.62], [0.58, 0.4], [0, 0.4]].map(([x, y]) => new THREE.Vector2(x, y)), 20), woods[2]), part(torus(0.69, 0.06, 7, 24).rotateX(Math.PI / 2), woods[3], 0, 0.62), part(torus(0.63, 0.035, 6, 24).rotateX(Math.PI / 2), woods[1], 0, 0.24)];
+/** Tall stalks of bamboo that stand in the green basket, with their joints. */
+const bamboo = (gone: number): Shape[] => [0, 1, 2, 3].filter(i => i >= gone).flatMap(i => { const a = i * 1.5 + 2.2, from = V(Math.sin(a) * 0.34, 0.4, Math.cos(a) * 0.34), to = V(Math.sin(a) * 0.62, 2.15 - (i % 2) * 0.3, Math.cos(a) * 0.62); return [pole(from, to, 0.06, leaves[i % 2 ? 2 : 1]), ...[0.35, 0.65].map(t => { const m = from.clone().lerp(to, t); return part(ball(0.075, 0.5), leaves[3], m.x, m.y, m.z); }), ...[0.6, 2.4].map(b => put(part(leaf(0.4, 0.12, 0.3), leaves[3]), [to.x, to.y - 0.05, to.z], [0.7, a + b, 0]))]; });
+function foodHeap(kind: Food | null, worn = 0): ReturnType<Drawn> {
+  const beside = (kindOf: Food, many: number, out: number) => Array.from({ length: many }, (_, i) => { const a = i * 2.4 + 0.7, r = out + 0.3 * (i % 3) / 2; return food(kindOf, i).map(p => put(p, [Math.sin(a) * r, 0.16, Math.cos(a) * r], [0.5 * (i % 3), a, 0.4])); }).flat();
+  if (kind === null) return { solid: [...basket().map(p => put(p, [-0.35, 0.62, 0], [0, 0.4, -1.45])), ...(['red', 'gold', 'green'] as const).flatMap((k, i) => beside(k, 3, 0.8 + i * 0.12).map(p => put(p, [0.3, 0, 0], [0, i * 2, 0])))] };
+  // The top goes first.
+  return { solid: [...basket(), ...HEAP.slice(0, HEAP.length - worn * 3).flatMap(([x, y, z, a], i) => food(kind, i).map(p => put(p, [x, y, z], [0.15, a, 0]))), ...(kind === 'green' ? bamboo(worn) : []), ...beside(kind, worn * 2, 0.95)] };
+}
+
+/** An old stone as tall as a person with their arms up. Its gray shell has split open at the front, and its heart glows in a color: each of the five shards of the shell comes off with a blow (`worn` from 0 to 4), and the heart gets smaller. One that is broken (`tones` null) is a dull stump between its pieces. */
+const SHARDS = [[-0.36, 0.06, 1.5, 0.2, 0.3], [0.38, 0.02, 1.25, -0.24, 0.29], [-0.16, -0.34, 1.95, 0.05, 0.36], [0.24, -0.32, 1.7, -0.1, 0.32], [0.06, 0.4, 0.62, 0.04, 0.24]] as const;
+const LOSES = [4, 1, 0, 3] as const;
+function glowStone(tones: readonly number[] | null, worn = 0): ReturnType<Drawn> {
+  const lost = tones ? LOSES.slice(0, worn) : [0, 1, 2, 3, 4], small = tones ? 1 - 0.07 * worn : 0.5;
+  const shard = (radius: number, tall: number, n: number) => crystal(radius, tall).rotateY(n * 1.3), heart = (radius: number, tall: number) => crystal(radius, tall);
+  const hearts = [[0, 0.02, 0.36, 1.62, 0], [-0.27, 0.16, 0.2, 0.95, 0.22], [0.28, 0.14, 0.21, 1.08, -0.2]] as const;
+  return {
+    solid: [
+      ...[0, 1, 2, 3, 4, 5].map(i => { const a = i * 1.05 + 0.3; return part(boulder(0.24 + 0.07 * (i % 3), i + 2), stones[1 + i % 3]!, Math.sin(a) * 0.52, 0.08, Math.cos(a) * 0.48); }),
+      ...SHARDS.map(([x, z, tall, lean, radius], n) => (lost as readonly number[]).includes(n)
+        ? put(part(shard(radius * 0.8, tall * 0.55, n), stones[1 + n % 3]!), [Math.sin(n * 2.2 + 0.6) * 0.62, 0.14, Math.cos(n * 2.2 + 0.6) * 0.62], [1.5, n * 2.2 + 0.6, 0])
+        : put(part(shard(radius, tall, n), stones[2 + n % 2]!), [x, 0, z], [z * 0.25, 0, lean])),
+      ...hearts.map(([x, z, radius, tall, lean], n) => put(part(heart(radius * (0.6 + 0.4 * small), tall * small), tones ? tones[2 - n % 2]! : plums[0]), [x, 0.05, z], [0.08, 0, lean])),
+    ],
+    // Light inside of it, which stays bright at night.
+    ...(tones && { glow: hearts.map(([x, z, radius, tall, lean]) => put(bare(part(new THREE.LatheGeometry([[0, 0], [radius * 0.4, tall * 0.2], [radius * 0.46, tall * 0.55], [0, tall * 0.86]].map(([a, b]) => new THREE.Vector2(a! * small, b! * small)), 6), golds[3])), [x + 0.02, 0.05, z + radius * (0.6 + 0.4 * small) * 0.72], [0.08, 0, lean])) }),
+  };
+}
+
 // ---- the imp village (rules/features/camp-grounds/watch.ts). Everything is made of what imps find: crooked posts, rope, patched cloth and paint. Fronts look toward +z. ----
 /** A face as imps paint it on everything that is theirs. */
 const impFace = (x: number, y: number, z: number, size: number): Shape[] => ([[-0.3, 0.12, 0.13, 0.18], [0.3, 0.12, 0.13, 0.18], [0, -0.28, 0.3, 0.07]] as const).map(([a, b, wide, tall]) => bare(part(new THREE.CircleGeometry(1, 14).scale(wide * size, tall * size, 1), plums[0], x + a * size, y + b * size, z)));
@@ -95,6 +134,9 @@ const stormPillar = (): Shape[] => [
 ];
 const bolt = (y: number): Shape[] => ([[-0.02, 0.36, 0.5], [0.05, 0, -0.62], [-0.05, -0.34, 0.5]] as const).map(([x, up, lean]) => put(part(block(0.1, 0.46, 0.06, 0.02), golds[2]), [x, y + up, 0.3], [0, 0, lean]));
 const stormDoor = (): Shape[] => [part(block(1.06, 2.5, 0.5, 0.06), stones[1], 0, 1.25), part(block(0.84, 2.1, 0.56, 0.05), stones[2], 0, 1.27), part(block(1.1, 0.16, 0.6, 0.04), golds[0], 0, 2.5), ...bolt(1.4)];
+/** What each slab of a gate has on top for the group that keeps it shut: a round stone that shines like the pillars' as long as they live, and is a dull one with a crack once they have fallen. */
+const slabLight = (worn: number): Shape[] => (worn ? [part(new THREE.CylinderGeometry(0.2, 0.3, 0.2, 8), golds[1], 0, 2.66), part(worn === 1 ? ball(0.33) : boulder(0.24, 5), worn === 1 ? golds[1] : stones[0], 0, worn === 1 ? 3 : 2.9)] : []);
+const slabGlow = (): Shape[] => [bare(part(ball(0.335), golds[2], 0, 3)), bare(part(ball(0.2), golds[3], 0.05, 3.05, 0.17))];
 const stormDoorOpen = (): Shape[] => [part(block(1.06, 0.1, 0.5, 0.03), stones[1], 0, 0.03), part(block(1.1, 0.06, 0.6, 0.02), golds[0], 0, 0.08)];
 /** A floor on four legs with a ladder and a roof of big leaves. */
 const lookout = (): Shape[] => [
@@ -642,8 +684,10 @@ export const ISLE_SHAPES = {
   stairlogs: () => ({ solid: [...logStairs(), ...besideStairs(leaves[2])] }), stairstones: () => ({ solid: [...stoneStairs(), ...besideStairs(leaves[2])] }), stairroots: () => ({ solid: [...rootStairs(), ...besideStairs(violets[1])] }), staircombs: () => ({ solid: [...combStairs(), ...besideStairs(leaves[2])] }), warrug: () => ({ solid: warRug() }), drum: () => ({ solid: drum() }), rack: () => ({ solid: rack() }), roundbed: () => ({ solid: roundBed() }), bentbed: () => ({ solid: bentBed() }),
   wall: () => ({ solid: wall() }), wallface: () => ({ solid: wall(true) }), gatearch: () => ({ solid: gateArch() }), lookout: () => ({ solid: lookout() }), cookpot: () => ({ solid: cookpot() }), logseat: () => ({ solid: logSeat() }), bedroll: () => ({ solid: bedroll() }), bunting: () => ({ solid: bunting() }),
   chieftent: () => ({ solid: chiefTent() }), throne: () => ({ solid: throne() }), crates: () => ({ solid: crates() }), loot: () => ({ solid: loot() }),
-  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: () => ({ solid: stormDoor() }), stormdooropen: () => ({ solid: stormDoorOpen() }),
+  stakesdown: () => ({ solid: lying() }), stormpillar: () => ({ solid: stormPillar() }), stormdoor: (worn = 0) => ({ solid: [...stormDoor(), ...slabLight(worn)], ...(worn === 1 && { glow: slabGlow() }) }), stormdooropen: () => ({ solid: stormDoorOpen() }),
   horn: () => ({ solid: smallHorn() }),
   horndown: () => ({ solid: [pole(V(0, 0, 0), V(0.05, 0.36, 0), 0.075, woods[1]), ...horn([V(-0.62, 0.42, 0.3), V(-0.4, 0.12, 0.36), V(0, 0.1, 0.4), V(0.4, 0.2, 0.42), V(0.6, 0.36, 0.5)], 0.055, 0.29), ...splinters(woods[2], 4)] }),
   lampred: worn => lamp(corals[2], worn), lampgold: worn => lamp(golds[1], worn), lampteal: worn => lamp(teals[2], worn), lampout: () => lamp(null),
+  hoardred: worn => foodHeap('red', worn), hoardgold: worn => foodHeap('gold', worn), hoardgreen: worn => foodHeap('green', worn), hoardout: () => foodHeap(null),
+  stonered: worn => glowStone(corals, worn), stonegold: worn => glowStone(golds, worn), stoneteal: worn => glowStone(teals, worn), stoneout: () => glowStone(null),
 } satisfies { readonly [L in LandmarkLook]?: Drawn };

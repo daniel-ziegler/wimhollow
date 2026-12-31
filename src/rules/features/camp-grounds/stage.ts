@@ -54,7 +54,7 @@ export interface Camp {
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
 export const noteOf = (id: GameIsle) => `camp:${id}`;
 /** News that holds until the next of its kind. Whoever comes later hears the last one. */
-const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps']);
+const LASTS: ReadonlySet<IsleNews['t']> = new Set<IsleNews['t']>(['state', 'asleep', 'links', 'lamps', 'way']);
 /** News reaches whoever is this near, in tiles. */
 const HEARD = 60;
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. They were tuned with it, so it is the same for all of them and doesn't grow while people play. */
@@ -80,21 +80,27 @@ export class Squad {
   get left() { return this.foes.filter(f => f.hp > 0).length; }
   get fights() { return this.foes.some(f => f.hp > 0 && f.target !== null); }
 }
-export interface Gate { readonly open: boolean; fall(): void }
+export interface Gate { readonly posts: readonly Thing[]; readonly open: boolean; fall(): void }
 /** What browsers hear about a camp. */
 export type IsleNews =
   | { t: 'mark'; mark: Mark; ms: number; /** Nobody is hit there, though it lies in the mark. */ safe?: readonly Spot[] }
   | { t: 'burst'; x: number; z: number; radius: number }
   | { t: 'bump'; id: number }
   | { t: 'sound'; what: 'horn' | 'gate' | 'storm' | 'break' | 'shatter' | 'coin' | 'out' | /** Nobody is left there. */ 'cleared' }
-  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: LampLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
+  | { t: 'links'; links: readonly (readonly [x: number, z: number, look: StoneLook, to: number, /** Where that one lives, for whoever is too far away to see it. */ home: readonly [x: number, z: number]])[] }
   | { t: 'heals'; id: number }
-  /** The lamps that still burn: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
-  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
+  /** The stones that still glow: how much is left of each, from 1 to 0, and whether those who fight near it hold it together. */
+  | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: StoneLook, left: number, held: boolean])[] }
   | { t: 'asleep'; ids: readonly number[] }
+  /** The gate at the end of a camp: where it is, whether it is open, and where the last few are who keep it shut. */
+  | { t: 'way'; gate: Spot; open: boolean; last: readonly Spot[] }
   | { t: 'begin' }
   | { t: 'state'; isle: GameIsle; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
+/** The glowing stones of the camp in lamps.ts, which those two messages are about. */
+export type StoneLook = 'stonered' | 'stonegold' | 'stoneteal';
+/** A heap of food in the camp before the Pandragon. */
+export type HoardLook = 'hoardred' | 'hoardgold' | 'hoardgreen';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
@@ -110,6 +116,8 @@ export class Stage {
   private asleep = '';
   /** What it says in the panel right now. */
   says = '';
+  /** Where it goes on from here once all are beaten, said after everything that is said then. */
+  leads = '';
   done = false;
   /** What else the chest gives, on top of what the camp always gives. */
   extra: Items = {};
@@ -139,7 +147,7 @@ export class Stage {
     // Whatever a fight left behind when the world stopped in the middle of it.
     for (const old of this.stood.values()) adventure.remove(old);
     this.first = this.squads.length;
-    if (this.done) this.says = 'This camp is beaten. They are back tomorrow night.';
+    if (this.done) this.says = `This camp is beaten. They are back tomorrow night.${this.leads && ` ${this.leads}`}`;
   }
   /** How many squads it began with. Others only come as something happens. */
   private first = 0;
@@ -217,7 +225,7 @@ export class Stage {
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
     const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1, shut === 'stormdoor' ? FRONT + Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 2) : undefined), own = this;
     let open = false;
-    return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
+    return { posts, get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); if (own.stands) own.news({ t: 'sound', what: shut === 'stormdoor' ? 'storm' : 'gate' }); } };
   }
 
   squad(who: readonly Who[], { near = 7, sleeps = false }: { near?: number; sleeps?: boolean } = {}): Squad {
@@ -349,6 +357,7 @@ export class Stage {
     const people = this.here.length, share = 1 + FRIENDS.more * Math.min(FRIENDS.most, Math.max(0, people - 1));
     const all: Partial<Record<ItemId, number>> = Object.fromEntries(Object.entries(this.camp.gives).map(([item, many]) => [item, Math.ceil(many * share)]));
     if (people > 1) this.says = `Cleared by ${NUMBERS[people] ?? 'many'} of you, so everyone gets more. It is full again tomorrow night.`;
+    if (this.leads) this.says += ` ${this.leads}`;
     for (const [item, many] of Object.entries(this.extra) as [ItemId, number][]) all[item] = (all[item] ?? 0) + many;
     this.give(all, this.camp.rare ?? people >= FRIENDS.rare);
     for (const p of this.here) gainXp(this.adventure, p, this.camp.xp ?? CLEARED[this.camp.level], 'fight');
@@ -360,7 +369,7 @@ export class Stage {
   private tell() {
     // Once, and only after a moment: some camps send more of them as the first ones fall.
     if (this.done || (this.canEnd?.() ?? true)) { if (this.fought && !this.done && this.adventure.now - this.since > 800) { this.fought = false; this.canEnd = null; this.news({ t: 'sound', what: 'cleared' }); } } else { this.fought = true; this.since = this.adventure.now; }
-    if (this.ends && !this.done && !this.foesHere.length) this.says = 'All beaten. Open the chest.';
+    if (this.ends && !this.done && !this.foesHere.length) this.says = `All beaten. Open the chest.${this.leads && ` ${this.leads}`}`;
     const left = this.foesHere.length, what = `${this.says}|${left}|${this.done}`;
     if (what === this.told) return;
     if (this.says !== this.told.split('|')[0]) for (const p of this.here) this.hear(p);

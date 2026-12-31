@@ -7,7 +7,7 @@ import type { PatchworkNews } from '../../../rules/features/patchwork';
 import { buildFrom, type SlotBuild } from '../../../rules/features/build';
 import { isFor, regeared, type Layouts } from '../../../rules/refit';
 import { energyIn, ITEMS, listItems, wearOf, type ItemId } from '../../../rules/items';
-import { cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
+import { elementOf, cellsOf, coveredBy, drawOf, FIELD, fits, inField, isDry, isPatch, keyOf, mostOf, MOST_POCKETS, NEW_BOARD, pack, pieceOf, pocketsFit, pocketsIn, sameBoard, settle, squaresOf, TAG_IDS, unpack, WAYS, withAllPockets, within, work, wornIn, wornOn, lightOf, zoneOf, type Area, type Board, type Cell, type Element as Kind, type Placed, type Shown, type Spot, type Working } from '../../../rules/patchwork';
 import { percent } from '../stats';
 import { attachedOn, chainOn, changes, rowsOf, shinesOn, shoneOn, stoppedBy, sumOf, whyNot, numbersTable, type Attached, drawsOn } from '../board-text';
 import { clothUrl, pictureUrl } from '../pictures';
@@ -56,6 +56,8 @@ const Q = 64;
 /** How far a turn may push a piece aside when there is no room for it, in squares. */
 const NUDGE = 2.3;
 /** Whether a piece looks the same whichever way it lies: one square or four, without an arrow. */
+/** A gray arrow whose way is taken by one that works and comes from there. It would lie on top of that one, and nothing could go against it anyway. */
+const isMet = (a: Shown, all: readonly Shown[]) => a.state === 'off' && !a.back && all.some(b => b.state === 'on' && !b.back && b.way === (a.way + 2) % 4 && b.x === a.x + WAYS[a.way]![0] && b.y === a.y + WAYS[a.way]![1]);
 const isEven = (item: ItemId) => { const { cells, arrows } = pieceOf(item)!; return !arrows.length && zoneOf(item)?.shape !== 'line' && (cells.length === 1 || cells.length === 4 && cells.every(([x, y]) => x < 2 && y < 2)); };
 /** How far a press moves before it is a drag, in pixels. With the mouse, what is pressed is lifted at once and follows from the first pixel on. This is only how far a click may slip and still be a click. */
 const DRAG = 7, SLIPS = 4;
@@ -140,10 +142,12 @@ function sunny(cells: readonly Cell[], much: number): string {
 /** Over a patch that something else stops. */
 /** Spirit energy on its way: light in its color that runs along the edge of all that is connected to the pendant, and over from one to the next. A chain without energy has the same line, but pale. */
 function currents(pieces: readonly Placed[], does: Working): string {
-  const { flows, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), pale = paleRails(pieces, flows, Q);
+  const { flows, currents, cores } = does, kind = cores.pendant && energyIn(cores.pendant.item), pale = paleRails(pieces, flows, Q);
   // All dark edges first, then all of the light: so the line has no seams where it goes over from one to the next.
   const rails = flows.filter(f => !isWire(pieces[f.from]!.item) && !isWire(pieces[f.to]!.item)), fed = flows.map(f => f.to);
-  const light = kind && flows.length ? `<g class="flows ${kind}">${LAYERS.map(c => fed.map(id => isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c)).join('') + rails.map(f => `<g transform="${over(f)}">${bridge(c)}</g>`).join('')).join('')}</g>` : '';
+  // Behind an element patch the light has the color of its element, up to the gear that gets it.
+  const colored = (e: Kind | undefined, d: string) => (e ? `<g style="--flow:${ELEMENT_COLORS[e]};--lit:#fffbe8">${d}</g>` : d), into = (id: number) => pieceOf(pieces[id]!.item)!.runs?.element ?? currents.find(c => c.to === id)?.element, rows = [...rails.map(f => ({ ...f, e: currents.find(c => c.to === f.to)?.element })), ...currents.filter(c => c.gear).map(f => ({ ...f, e: f.element }))];
+  const light = kind && flows.length ? `<g class="flows ${kind}">${LAYERS.map(c => fed.map(id => colored(into(id), isWire(pieces[id]!.item) ? wireLit(pieces, flows, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c))).join('') + rows.map(f => colored(f.e, `<g transform="${over(f)}">${bridge(c)}</g>`)).join('')).join('')}</g>` : '';
   return light || pale ? `<g class="runs-over">${pale && `<g class="pale">${pale}</g>`}${light}</g>` : '';
 }
 /** The order in which chains go off, above the light and the arrows. */
@@ -321,7 +325,7 @@ export const patchwork: StartScreen = app => {
     const { counts } = pieceOf(item)!;
     if (area && counts && !why) lines.push(...(does.healths.get(id) ? [row('gains', 'You', `+${does.healths.get(id)} health`)] : []), aside(`It counts ${area.feels.length} ${nameOfKind(counts.of)}${area.feels.length === 1 ? '' : 's'} ${whereIn(counts.zone)}.`));
     // An element is told whole, because what its stacks do is what people came to read.
-    const { turns } = pieceOf(item)!;
+    const turns = elementOf(item);
     if (turns && !why && lines.length) lines.push(effectLines(stateEffects(turns, RATE.bends()).slice(1)));
     if (!why && !starts) lines.push(...triggers(all, id, named));
     lines.push(...shinesOn(board, id, does));
@@ -748,7 +752,7 @@ export const patchwork: StartScreen = app => {
       does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
       // The arrows lie on top of the light, so that people still see which way a chain goes.
       currents(shown.pieces, does_),
-      does_.arrows.map(a => arrow(a)),
+      does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
       chainNumbers(shown.pieces, does_),

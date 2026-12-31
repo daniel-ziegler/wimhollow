@@ -234,7 +234,7 @@ export const STAGES: readonly Stage[] = [
   // At level 10 with what the way there gives, which is less than these ask for: the camps and rare finds bring the rest.
   { id: 'camp-barracks', name: 'Brightbeard’s Barracks', about: 'The way to Brightbeard, in the far west. For four at level 10', camp: 'barracks', at: atCampOf('barracks'), level: 10, xp: 0, late: 'open' },
   { id: 'knightshift', name: 'Brightbeard', about: 'He waits behind Brightbeard’s Barracks in the far west. For four at level 10', at: atLate('knightshift'), late: 'open' },
-  { id: 'camp-larder', name: 'Where the Lamps Went', about: 'The way to the Pandragon, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
+  { id: 'camp-larder', name: 'The Pandragon’s Pantry', about: 'The way to the Pandragon, in the far south. For four at level 10', camp: 'larder', at: atCampOf('larder'), late: 'open' },
   { id: 'snufferer', name: 'The Pandragon', about: 'Half dragon, half red panda, in the far south. For four at level 10', at: atLate('snufferer'), late: 'open' },
   { id: 'midnight', name: 'The Midnight Seamantis', about: 'Back in the first glade, once both are beaten. For four at level 10', at: atLate('midnight'), late: 'both' },
 ];

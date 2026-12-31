@@ -42,7 +42,7 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
         const link = linkOf(id), moment = momentOf(id), say = (effects: readonly Effect[]) => { for (const e of effects) said.push({ id, text: textOf(e), rare }); }, on = (to: readonly number[], more: number, late = false) => { for (const o of to) if (!met.has(o)) next.push({ id: o, boost: Math.min(CHAIN.most, more), rare: late }); };
         if (!link) {
           const daisy = daisies.find(d => d.from === id), front = daisy?.slot && slots[daisy.slot];
-          if (daisy) { const gives = front ? givesTo({ does: daisy.item, much: daisy.much + boost }, front) : null; if (gives) say([{ ...gives, gear: front!.item }]); else if (daisy.to !== null) said.push({ id, text: `${ITEMS[board.pieces[daisy.to]!.item].name}: ${textOf({ does: { k: 'sooner', ms: DAISY.sooner * (daisy.much + boost) }, rests: DAISY.every })}`, rare }); continue; }
+          if (daisy) { const gives = front ? givesTo({ does: daisy.item, much: daisy.much + boost }, front) : null; if (gives) say([{ ...gives, gear: front!.item }]); else if (daisy.to !== null) said.push({ id, text: `${ITEMS[board.pieces[daisy.to]!.item].name}: ${textOf({ does: { k: 'sooner', ms: DAISY.sooner * (daisy.much + boost) } })}`, rare }); continue; }
           const piece = moment && slots[moment.front];
           if (!piece) continue;
           const gives = givesTo({ does: moment.item, much: moment.much + boost }, piece);

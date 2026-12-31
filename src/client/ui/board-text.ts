@@ -99,8 +99,11 @@ const isPricks = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits'
 export const shinesOn = (board: Board, from: number, does: Working): string[] => {
   const to = new Map<string, number>();
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
+  const { runs } = pieceOf(board.pieces[from]!.item)!;
+  // What gear gets stands there already.
+  if (runs) return does.currents.filter(c => !c.gear && c.by.includes(from)).map(c => { const might = does.chains.find(l => l.from === c.to)?.might ?? 1; return row('gains', ITEMS[board.pieces[c.to]!.item].name, `${TAG_NAMES[runs.element]}${might === 1 ? '' : `, ${Math.round(might * 100)}% as strong`}`); });
   const daisy = does.daisies.find(d => d.from === from && d.to !== null);
-  if (daisy) return [row('gains', ITEMS[board.pieces[daisy.to!]!.item].name, inOne([{ does: { k: 'sooner', ms: DAISY.sooner * daisy.much }, rests: DAISY.every }]))];
+  if (daisy) return [row('gains', ITEMS[board.pieces[daisy.to!]!.item].name, inOne([{ does: { k: 'sooner', ms: DAISY.sooner * daisy.much } }]))];
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
@@ -157,13 +160,14 @@ export function stoppedBy(board: Board, id: number, does: Working = work(board))
   return from.length ? from : [to];
 }
 /** The patches that give an element to something. */
-const elementsAt = (board: Board, to: number, does: Working) => [...new Set([...Object.values(does.cores).flatMap(c => (c.placed === to ? c.added.filter(a => a.element).map(a => a.from) : [])), ...does.arrows.filter(a => a.to === to && a.state === 'on' && pieceOf(board.pieces[a.from]!.item)!.turns).map(a => a.from)])];
+const elementsAt = (board: Board, to: number, does: Working) => [...new Set([...Object.values(does.cores).flatMap(c => (c.placed === to ? c.added.filter(a => a.element).map(a => a.from) : [])), ...does.arrows.filter(a => a.to === to && a.state === 'on' && pieceOf(board.pieces[a.from]!.item)!.turns).map(a => a.from), ...does.currents.filter(c => c.to === to).flatMap(c => c.by)])];
 /** Whether one patch stops the other by touching it: a Hot Coal or a Bramble Thorn, or a Loner of the same kind. */
 const stops = (board: Board, by: number, id: number) => { const a = board.pieces[by]!, b = board.pieces[id]!, sewn = pieceOf(a.item)!.sewn, near = within(b, 1).some(c => cellsOf(a).some(o => o[0] === c[0] && o[1] === c[1])); return near && (a.item === b.item ? !!pieceOf(a.item)!.loner : !!sewn && ('push' in sewn || 'area' in sewn && !!sewn.smothers)); };
 function whyOf(board: Board, id: number, does: Working): Why | null {
   const placed = board.pieces[id], info = placed && pieceOf(placed.item), mine = does.arrows.filter(a => a.from === id), itemAt = (to: number) => board.pieces[to]!.item, dry = needs({ what: 'connected', place: 'touching' });
   if (!placed || !info) return null;
   if (isDry(does, id)) return dry;
+  if (info.runs) { const by = does.off.get(id); return by !== undefined ? { k: 'another', item: itemAt(by) } : does.currents.some(c => c.by.includes(id)) ? null : does.flows.some(f => f.to === id) ? needs({ what: 'draws', place: 'touching' }) : dry; }
   if (info.conducts) return !SPIRIT.on ? needs({ what: 'energy' }) : !does.flows.some(f => f.to === id) ? dry : does.flows.some(f => f.from === id) ? null : needs({ what: 'draws', place: 'touching' });
   const by = does.off.get(id);
   if (by !== undefined) { const item = itemAt(by), { sewn } = pieceOf(item)!, lacks = !stops(board, by, id) && info.needs; return { k: lacks ? lacks === 'light' ? 'dark' : 'calm' : item === placed.item ? 'another' : sewn && 'area' in sewn ? 'touches' : 'pointed', item }; }
