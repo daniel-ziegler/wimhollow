@@ -11,7 +11,10 @@ import { isItemId, isOnTrial, isRecipeId, isRecipeOnTrial, itemInfo, itemsOf, li
 import { ORES, type Ore } from '../mining';
 import type { Thing, ThingKind } from '../things';
 import type { Player } from '../world';
-import { FROM, isCraft, type Craft } from '../professions';
+import { FROM, isCraft, type Craft, type KnackId } from '../professions';
+import { beside } from '../station';
+import { chestsBeside, ghostPace } from './ghost-cook';
+import { putIn } from './storage';
 import { DISH_IDS, EMPTY_BOOK } from '../dishes';
 import { emptyBar, hasPlaced } from './bag';
 import { hastenTrees, wish as fromTrees } from './chopping';
@@ -20,7 +23,7 @@ import { giveBook, loseLadle, setSkill, skillOf, writeBook } from './cooking';
 import { farming } from './farming';
 import { BACK_AFTER_MS } from './gathering';
 import { wish as fromRocks } from './mining';
-import { setLearned, tellLearned } from './skills';
+import { keepPicked, setLearned, tellLearned } from './skills';
 import { hastenRequests } from './requests';
 import { levelOf, readyAt } from './levels';
 import { lay } from './patchwork';
@@ -38,7 +41,7 @@ const RARE_AT: readonly (readonly [right: number, up: number])[] = [[-14.5, 6], 
 /** How much faster than usual things grow, and come back. */
 export const SPEEDS = [1, 10, 100] as const;
 /** What the page can ask for. dishes: which the recipe book shows, almost: all but the Dewberry Compote. book: you have the recipe book, with its first dishes. foe: an enemy comes, for what a dish does in a fight. knows: only these recipes. find: this falls out of every rock and tree, and null is as usual. tool: this one, and none of the others of its kind. */
-export type YardAsk = { outfits: true } | { /** Whether gathering is on trial here (rules/gathers.ts). */ gathers: boolean } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { book: true } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
+export type YardAsk = { outfits: true } | { /** Whether gathering is on trial here (rules/gathers.ts). */ gathers: boolean } | { back: true } | { again: true } | { empty: true } | { speed: number } | { knows: readonly string[] } | { find: string | null } | { tool: string } | { give: Items } | { dishes: 'all' | 'almost' | 'none' } | { /** Your level in this profession, from 1. almost: one point short of the next one. */ craft: Craft; level: number; almost?: true } | { /** One of READY. */ ready: string } | { book: true } | { foe: true } | { /** A new shrine beside you, and you are at this level with the XP for the next (client/ui/level-up.ts). */ shrine: number };
 
 /** The boards of the stages where people have their first level-up, and a later one (stages.ts). */
 const SEWN: Record<'first' | 'later', Pick<Board, 'spaces' | 'pieces'>> = {
@@ -61,6 +64,38 @@ function putShrine(adventure: Adventure, player: Player, level: number) {
   adventure.add('shrine', x, z, { name: `yard${++shrines}` });
   const at = adventure.land.nearestFree(onYard(4.5, -8.4).x, onYard(4.5, -8.4).z);
   adventure.moveTo(player, at.x, at.z);
+}
+
+/** Trials that begin ready to play: your level and picks, a station with a chest beside it, and where you stand. What is in the bag is up to the entry (client/fresh-craft.ts). */
+interface Ready { craft: Craft; level: number; picks: readonly KnackId[]; at: 'station' | 'trees'; chest?: Items }
+export const READY = {
+  ghost: { craft: 'cooking', level: 10, picks: ['another_one', 'saved_spices', 'ghost_cook'], at: 'station', chest: { heartbeet: 45, starberry: 15, dewberry: 15, cloudberry: 12, glowcap: 12, acorn_squash: 12, bellsquash: 12, grumble_honey: 12, edelweiss: 12, spirit_salt: 40 } },
+  better: { craft: 'cooking', level: 10, picks: ['slow_cooking', 'strong_spices', 'two_tricks'], at: 'station' },
+  gathering: { craft: 'gathering', level: 4, picks: [], at: 'trees' },
+} satisfies Record<string, Ready>;
+export type ReadyId = keyof typeof READY;
+/** A ghost cooks this fast here, so that nobody has to wait five minutes to see it. */
+const GHOST_MS = 20_000;
+function getReady(adventure: Adventure, player: Player, id: ReadyId) {
+  const { craft, level, picks, at, chest }: Ready = READY[id], fire = [...adventure.thingsOf('cooking_fire')][0];
+  ghostPace.every = GHOST_MS;
+  askYard(adventure, player, { craft, level }); keepPicked(adventure, player, picks); adventure.news('knacks', { picked: [...picks] }, player);
+  if (at === 'station' && fire) {
+    askYard(adventure, player, { dishes: 'almost' });
+    if (chest) {
+      for (const old of chestsBeside(adventure, fire)) adventure.remove(old);
+      for (const [across, ahead] of [[3, 0.3], [-3, 0.3], [2.2, 1.6], [-2.2, 1.6], [1.4, 1.9], [-1.4, 1.9]] as const) {
+        const to = beside(fire, across, ahead), spot = adventure.spotFor('storage_chest', to.x, to.z);
+        if (!spot) continue;
+        const made = adventure.add('storage_chest', spot.x, spot.z);
+        if (!chestsBeside(adventure, fire).includes(made)) { adventure.remove(made); continue; }
+        for (const [item, many] of listItems(chest)) putIn(adventure, made, item, many);
+        break;
+      }
+    }
+  }
+  const goal = at === 'station' && fire ? beside(fire, 0.2, 1.5) : onYard(-6.5, 3.2), to = adventure.land.nearestFree(goal.x, goal.z);
+  adventure.moveTo(player, to.x, to.z);
 }
 
 interface State { speed: number; at: number; told: boolean }
@@ -175,6 +210,7 @@ export function askYard(adventure: Adventure, player: Player, ask: YardAsk) {
     const { craft, level, almost } = ask, learned = almost ? (FROM[craft][level] ?? FROM[craft][level - 1]! + 1) - 1 : FROM[craft][level - 1]!;
     if (craft === 'cooking') setSkill(adventure, player, { learned, made: skillOf(adventure, player).made }); else setLearned(adventure, player, craft, learned);
   }
+  if ('ready' in ask && Object.hasOwn(READY, ask.ready)) getReady(adventure, player, ask.ready as ReadyId);
   if ('book' in ask && giveBook(adventure, player)) adventure.news('cooking', { has: true }, player);
   if ('foe' in ask) [0, 1, 2, 3, 4, 5, 6, 7].some(i => spawnFoe(adventure, 'cub', player.x - Math.cos(i * 0.8) * 3, player.z + Math.sin(i * 0.8) * 3));
   if ('shrine' in ask) putShrine(adventure, player, Math.min(9, Math.max(1, Math.floor(Number(ask.shrine)) || 1)));

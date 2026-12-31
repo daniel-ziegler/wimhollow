@@ -114,8 +114,8 @@ function openSide(at: SideName, open: boolean) {
   if (small.matches) { if (open) p[at === 'left' ? 'right' : 'left'].panel.hidden = true; } else kept.write(OPEN[at], open);
   show();
 }
-/** On a phone the fight begins with nothing in front of it. */
-export function clearView() { if (small.matches && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
+/** On a phone the fight begins with nothing in front of it. always: on any screen, for a trial that needs none of it. */
+export function clearView(always = false) { if ((always || small.matches) && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
 
 function dragging(made: Made) {
   const { head, box, id } = made;

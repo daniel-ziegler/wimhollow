@@ -18,6 +18,7 @@ import { FROM_MANTIS } from '../../../rules/teaches';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
+import { cookbook } from '../cooking-page';
 import { toolRow } from '../tool-row';
 import { picture } from '../pictures';
 import { inOrder, stageOf } from '../recipe-order';
@@ -68,9 +69,13 @@ export function craftPage(app: App) {
   const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
+  /** What to do first, in sight until people close it. */
+  const first = document.createElement('div'); first.className = 'try-first'; first.hidden = true; first.setAttribute('role', 'status');
+  const shut = button('Got it', () => { first.hidden = true; }), what = document.createElement('p'); first.append(what, shut); document.getElementById('hud')!.append(first);
+  const sayFirst = (f: FreshCraft | null) => { first.hidden = !f?.ready; what.textContent = f?.line ?? ''; if (f?.ready) { asks({ ready: f.ready }); cookbook.rose = 0; clearView(true); } else if (f && REST === null) app.say(f.line); };
   onTryCraft(f => {
     about = f; chosen = isRecipeId(f.recipe) ? f.recipe : null;
-    asks({ gathers: f.gathers === true }); asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); if (REST === null) app.say(f.line); clearView(); mark(); opens(f);
+    asks({ gathers: f.gathers === true }); asks({ empty: true }); asks({ give: readBag(f.bag) }); if (f.book) asks({ book: true }); know(f.stage ?? 3); shrineFor(f); clearView(); mark(); if (!f.ready) opens(f); sayFirst(f);
   });
   marks.push(() => askAbout(about && { id: about.id, says: about.name })); onAnswered(mark);
 
@@ -159,7 +164,7 @@ export function craftPage(app: App) {
   section({ id: 'tools', name: 'Tools', side: 'right', element: inside(tools, outside) });
   section({ id: 'materials', name: 'Materials', side: 'right', element: materials });
   section({ id: 'equipment', name: 'Equipment', side: 'right', element: equipment });
-  if (about && TEST === about.id) opens(about);
+  if (about && !about.ready && TEST === about.id) opens(about);
   mark();
 
   return {
@@ -177,7 +182,7 @@ export function craftPage(app: App) {
         if (speed !== 1) asks({ speed });
         if (find) asks({ find });
         if (about?.id === 'finds') setTimeout(() => findTry.showAll(), 600);
-        if (froze) app.say(frozeSays); else if (about && REST === null) app.say(about.line);
+        if (froze) app.say(frozeSays); else sayFirst(about);
         mark();
       }, 300);
     },

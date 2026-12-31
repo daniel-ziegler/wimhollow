@@ -25,6 +25,8 @@ const NOTE = 'cooking:ghosts';
 const isGhost = (value: unknown): value is Ghost => { const one = value as Ghost | null; return !!one && typeof one.fire === 'number' && typeof one.name === 'string' && isDishId(one.dish) && Array.isArray(one.mix) && one.mix.every(isPart) && Array.isArray(one.spices) && one.spices.every(isSpice) && typeof one.salt === 'number'; };
 const ghostsOf = (adventure: Adventure): Ghost[] => { const note = adventure.recall(NOTE); return Array.isArray(note) ? (note as unknown[]).filter(isGhost) : []; };
 const keep = (adventure: Adventure, ghosts: readonly Ghost[]) => adventure.remember(NOTE, ghosts.length ? ghosts as unknown as Note : null);
+/** How long one dish takes a ghost, in milliseconds. Only the page for trying changes it (yard-try.ts). */
+export const ghostPace: { every: number } = { every: KNACK.cook.every };
 /** When each cooks next, in each world. */
 const nexts = new WeakMap<Adventure, Map<number, number>>();
 const nextsIn = (adventure: Adventure) => { let all = nexts.get(adventure); if (!all) nexts.set(adventure, all = new Map()); return all; };
@@ -34,7 +36,7 @@ export function keepsGhost(adventure: Adventure, cook: Named, fire: Thing, recip
   if (!hasKnack(adventure, cook, 'ghost_cook')) return;
   const all = ghostsOf(adventure), same = all.find(ghost => ghost.fire === fire.id && adventure.key(ghost) === adventure.key(cook));
   keep(adventure, [...all.filter(ghost => ghost.fire !== fire.id && adventure.key(ghost) !== adventure.key(cook)), { ...recipe, fire: fire.id, name: cook.name }]);
-  if (!same) nextsIn(adventure).set(fire.id, adventure.now + KNACK.cook.every);
+  if (!same) nextsIn(adventure).set(fire.id, adventure.now + ghostPace.every);
 }
 /** The chests that a ghost cooks from, the closest first. */
 export function chestsBeside({ things }: Pick<Adventure, 'things'>, fire: Thing): Thing[] {
@@ -51,10 +53,10 @@ function work(adventure: Adventure, ghost: Ghost, fire: Thing) {
   const chests = chestsBeside(adventure, fire), { dish, mix, spices, salt } = ghost, has = (item: ItemId) => chests.reduce((sum, chest) => sum + (contents(chest)[item] ?? 0), 0);
   const needs = itemsOf([...mix, ...spices, ...Array<Put>(salt).fill(SALT.item)]), missing = chests.length ? listItems(needs).find(([item, many]) => has(item) < many)?.[0] : 'storage_chest';
   show(adventure, fire, dish, ghost.name, missing ?? '');
-  const next = nextsIn(adventure), at = next.get(fire.id) ?? adventure.now + KNACK.cook.every;
+  const next = nextsIn(adventure), at = next.get(fire.id) ?? adventure.now + ghostPace.every;
   next.set(fire.id, at);
   if (missing || adventure.now < at) return;
-  next.set(fire.id, adventure.now + KNACK.cook.every);
+  next.set(fire.id, adventure.now + ghostPace.every);
   const { came, items, seasons, back } = makes(adventure, ghost, fire, ghost), home = chests[0]!;
   for (const [item, many] of listItems(needs)) { let left = many - (back[item] ?? 0); for (const chest of chests) if (left > 0) left -= takeOut(adventure, chest, item, left); }
   for (const [item, many] of listItems(items)) { putIn(adventure, home, item, many); if (isFood(item)) putSeasons(adventure, home, item, seasons.filter(([one]) => one === item).map(([, on]) => on)); }

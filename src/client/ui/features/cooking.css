@@ -175,6 +175,8 @@
 .skill small { font-size: .85rem; opacity: .85; }
 #cook .skill { justify-content: center; color: var(--paper); }
 #cook.cooks .cook-level { opacity: .55; }
+#cook .ghost { margin: 0; max-width: 34em; padding: 0 1rem; text-align: center; font: 700 max(20 * var(--p), .88rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); text-wrap: balance; }
+#cook .ghost[hidden] { display: none; }
 #hud #bag .dishes .top { grid-column: 1; }
 #bag .dishes .skill { margin: .1rem 0 .3rem; color: var(--paper); }
 /* Your levels in the bag, see ui/level-row.ts. */
