@@ -8,6 +8,7 @@ import { SPIRIT } from '../spirit';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { alongLine, cutShort, enemiesNear, isDown, special, STRUCK, SWUNG, WEAPONS, weaponOf, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -42,7 +43,7 @@ function inWay(who: Enemy, from: { x: number; z: number }, to: { x: number; z: n
   const { on, off } = alongLine(who.x - from.x, who.z - from.z, Math.atan2(to.x - from.x, to.z - from.z));
   return on > 0 && on < gap(from, to) && off < ('radius' in who ? who.radius : STORM.body);
 }
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 
 const blast: Ability = {
   wait: STORM.wait,

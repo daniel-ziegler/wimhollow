@@ -6,6 +6,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { enemiesNear, isDown, special, STRUCK, SWUNG, toss, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
@@ -24,7 +25,7 @@ export type TossNews =
 interface Flight { by: Player; who: Imp; to: { x: number; z: number }; dir: number; at: number; damage: number; splash: number; near: number; element: Element | null }
 const flights = new WeakMap<Adventure, Flight[]>();
 const flightsIn = (adventure: Adventure) => flights.get(adventure) ?? flights.set(adventure, []).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const tell = (adventure: Adventure, news: TossNews) => adventure.news('greatsword', news as unknown as Note);
 const LAST = WEAPONS.greatsword.moves.length - 1;

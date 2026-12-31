@@ -5,6 +5,7 @@ import type { Player } from '../world';
 import type { ItemId } from '../items';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { BROKEN, CASTS, enemiesNear, flurry, foesIn, grandOf, impsIn, isDown, moveIn, STRUCK, SWUNG, WEAPONS, weaponOf, wield, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import type { Pull } from './gather';
@@ -74,7 +75,7 @@ const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states
 const tell = (adventure: Adventure, news: BowNews) => adventure.news('bow', news as unknown as Note);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const alive = (adventure: Adventure, who: Enemy) => ('kind' in who ? who.hp > 0 && who.state !== 'dead' && impsIn(adventure).has(who.id) : foesIn(adventure).has(who));
-export const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | undefined) => (piece ? piece.stronger * (piece.twice ? 1.5 : 1) : 1) * glowOf(adventure, player);
+export const might = (adventure: Adventure, player: Player, piece: SlotBuild | null | undefined) => (piece ? piece.stronger * twiceOf(piece.twice) : 1) * glowOf(adventure, player);
 
 export function loose(adventure: Adventure, player: Player, dirs: readonly number[], what: { damage: number; again: number; reach: number; move: number; kind: Extract<BowNews, { t: 'shot' }>['kind']; element: Element | null; through?: number; push?: number; stagger?: number; heavy?: boolean; great?: Great; bursts?: Bursts; right?: true; /** It is one more of the same press, which counted as the end of a combo already. */ more?: boolean; /** All of them go the same way, this far apart. */ beside?: number }) {
   const state = stateOf(adventure), { land } = adventure, shot: Shot = { hits: new Map(), move: what.move, swung: !!what.more };

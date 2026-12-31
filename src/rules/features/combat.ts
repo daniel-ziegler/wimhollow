@@ -19,7 +19,7 @@ import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
-import { intoOf } from './way-numbers';
+import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
 import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
@@ -769,7 +769,7 @@ class Fight {
     const { adventure } = this;
     if (!adventure.gear) return 1;
     const { stronger = 1, twice = false, ethereal } = buildOf(adventure, player).slots.weapon ?? {};
-    return stronger * (twice ? 1.5 : 1) * glowOf(adventure, player) * (ethereal ? ETHEREAL.damage : 1);
+    return stronger * twiceOf(twice) * glowOf(adventure, player) * (ethereal ? ETHEREAL.damage : 1);
   }
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */

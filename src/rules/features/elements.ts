@@ -14,6 +14,7 @@ import { soak } from './stacks';
 import { SPIRIT } from '../spirit';
 import { far, round } from '../numbers';
 import { dealsAs } from './sources';
+import { TWICE } from './way-numbers';
 
 /** Distances in tiles, times in milliseconds. */
 export const LIGHTNING = {
@@ -50,8 +51,6 @@ export const CALLS = {
 } as const satisfies Record<string, { element: Element; damage: number; near: number; reach: number }>;
 export type Call = keyof typeof CALLS;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
-/** The second throw of a piece that does everything twice: how much later, and how strong. */
-export const TWICE = { after: 260, part: 0.3 } as const;
 
 /** An enemy or a place: its id, or 0 for a boss or for nobody, and where it was. */
 export type Mark = readonly [id: number, x: number, z: number];

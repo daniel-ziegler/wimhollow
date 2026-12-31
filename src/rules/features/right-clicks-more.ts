@@ -7,6 +7,7 @@ import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import type { Element, SlotBuild } from './build';
+import { twiceOf } from './way-numbers';
 import { enemiesNear, flurry, isDown, special, STRUCK, SWUNG, WARDS, WEAPONS, weaponOf, wield, type Blow, type Foe, type WeaponName } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -48,7 +49,7 @@ interface Arc { by: Player; piece: SlotBuild; x: number; z: number; dir: number;
 interface State { arcs: Arc[];  /** How far someone's browser says that they leap. */ leaps: Map<Player, number>; rains: Cloud[]; petals: Map<Player, { by: Player; piece: SlotBuild; until: number }> }
 const states = new WeakMap<Adventure, State>();
 const stateOf = (adventure: Adventure): State => states.get(adventure) ?? states.set(adventure, { arcs: [], leaps: new Map(), rains: [], petals: new Map() }).get(adventure)!;
-const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player);
+const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player);
 const wideOf = (who: Enemy) => ('radius' in who ? who.radius : 0.3);
 const tenth = (n: number) => Math.round(n * 10) / 10;
 const lastOf = (weapon: WeaponName) => WEAPONS[weapon].moves.length - 1;
