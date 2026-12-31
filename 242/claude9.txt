@@ -1,0 +1,117 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+WASD moves, E take/read/craft. Chop: E about every 900 ms, 8 hits, gives branches. Hold E 1000 x3 mines rocks. I inventory, M map, P book. Planter: 4 branches (have 3), 2 stones (have 6), craft at bench by house icon. Wooden Sword: gem fruit, old dirt path.
+
+WHAT YOU DID SO FAR (you have played for about 6 minutes 26 seconds)
+Turn 16. You thought: Whoa, a whole mossy cave with a little round-windowed door grew out of the ground, I love that! The map says I've explored 0.2%, which is kind of ridiculous, but never mind, I'm going in. "Go in" doesn't show a key, so I guess I just walk through the door.
+   You did: press M; wait 600; walk 610 350; wait 800; hold W 1200; wait 2500; press E; wait 2500
+   Words that came up and went away again meanwhile: "EOpen"
+Turn 17. You thought: Whoa, I opened the crystal thing and now it's spinning ice-blue ribbons everywhere, this is so pretty! I'll watch what it does, then check those scrolls on the little desk, because the wall drawings look like a story about Wim and I don't quite get it yet.
+   You did: wait 4000; wait 2500; press E; wait 2500; walk 960 400; wait 800; press E; wait 2500
+   Words that came up and went away again meanwhile: ", done" "Workbench" "You got a" "Workbench!" "Place it on the ground" "New recipe!" "Stone Axe" "Branch" "Stone" "There’s something odd at the end of the dirt path."
+Turn 18. You thought: Ooh, a workbench and a stone axe recipe, now we're talking! I need 3 branches and 3 stones and only have 2 of each, so I'll leave the cave, put the bench down outside and grab more, though Wim's bubble sitting right on top of my goals is a bit annoying.
+   You did: walk 640 560; wait 500; hold S 2000; wait 2500; press 4; wait 1000; click 640 520; wait 2000
+   Words that came up and went away again meanwhile: "Place your workbench!" "ERead" "EPlace" "Click where to place it" "Workbench" "Tool" "Place it, then craft your recipes there"
+Turn 19. You thought: Ha, "Someone left it unfinished. Rude." I plonked my bench right behind an old stone, so I can barely see it. I'm one branch and one stone short of the axe, so I'll grab that twig bottom left and some pebbles by the path, then read what's carved here.
+   You did: walk 310 740; press E; wait 1000; walk 275 575; press E; wait 1000; walk 365 460; press E; walk 575 505; press E
+   Words that came up and went away again meanwhile: "For the Stone Axe, I think we need these:" "Stone: pick them up beside water" "Branch" "You have it all!" "Go on, make the Stone Axe at a workbench."
+Turn 20. You thought: Four stones and three branches, that's everything for the axe! I'm right next to the carved stone so I'll quickly read it, then squeeze round to my bench, which I annoyingly hid behind it, and Wim wants to watch, aw.
+   You did: press E; wait 3000; press Escape; wait 600; walk 815 350; wait 800; press E; wait 2000
+Turn 21. You thought: Finally, the bench opened and I've got everything, so I'm making that Stone Axe right now! Then I want to whack the big tree on the right, though "press when the light is on the gold" sounds like a timing thing I'll probably mess up the first time.
+   You did: click 917 633; wait 3000; press Escape; wait 1000; press I; wait 1000; press I; wait 600; walk 1130 480; wait 1500
+   Words that came up and went away again meanwhile: "You have 1" "Forest, workbench" "Water’s edge in the forest, rocks" ", done" "Inventory 2/23" "Sort" "Type" "Rarity" "Amount" "Outfit" "EChop"
+Turn 22. You thought: Wim's "Chippy chop." made me laugh, and he's floating right at the tree I just walked past, where "Chop" popped up for a second. I'll go back and start chopping, then stop to look at that light-and-gold thing, because I don't know how fast it moves yet.
+   You did: walk 505 395; wait 800; press E; wait 700
+   Words that came up and went away again meanwhile: "EChop"
+Turn 23. You thought: Okay, there's a little star sliding along a curved line on the trunk, but I honestly can't see any gold on it, which is a bit annoying. It looks close to the middle, so I'll just swing now and get a feel for the rhythm.
+   You did: press E; wait 900; press E; wait 900; press E; wait 1000; press E; wait 700
+   Words that came up and went away again meanwhile: "2 in a row" "Big one!" "3 in a row"
+Turn 24. You thought: Four in a row, I'm actually good at this! Now I can see the gold bit in the middle of the line, so I'll keep the same rhythm, though I wish I knew how many more chops this fat tree needs.
+   You did: wait 250; press E; wait 900; press E; wait 900; press E; wait 1000; press E; wait 2000
+   Words that came up and went away again meanwhile: "5 in a row"
+Turn 25. You thought: Timber! The whole tree went down and I got wood, branches and a level up, that felt great. The stump says "Hold: Clear", so I'll tidy it away, then I want to know what those blue sparkles by the carved stone are, since I never really looked at them.
+   You did: hold E 3000; wait 1000; walk 235 425; wait 1000; press E; wait 3000; press Escape; wait 600; press P; wait 1500
+   Words that came up and went away again meanwhile: "Read" "Back"
+Turn 26. You thought: Ooh, a stone pickaxe, so I bet I can smash those grey rocks soon! That carving about Alodine and the moon fest was a bit sad, and I still don't get the blue sparkles, but I'll grab the two twigs by the path and then check what the pickaxe needs.
+   You did: click 640 520; wait 1200; walk 770 712; press E; wait 1000; walk 470 705; press E; wait 1000; press P; wait 1500
+   Words that came up and went away again meanwhile: "Read"
+Turn 27. You thought: Five branches but only one stone, so the pickaxe has to wait, a bit annoying! I'll pin it with that little flag, grab the pebbles I can see near me and on the right by the path, then check the map for water.
+   You did: click 1060 633; wait 800; press Escape; wait 800; walk 666 445; press E; wait 1000; walk 1200 450; press E; press M
+   Words that came up and went away again meanwhile: "Gather for this" "Gathering" "Stop gathering for it"
+Turn 28. You thought: Three stones, just one short, argh! I think I saw pebbles on the path just up-left of me, so I'll shut this map, grab those and head back up to my bench by the house icon.
+   You did: press M; wait 600; walk 550 265; press E; wait 1000; walk 500 70; wait 500; hold W 1000; wait 800
+   Words that came up and went away again meanwhile: "Sticks and stones! More, more, more."
+Turn 29. You thought: Argh, still 3 of 4, and now I can see pebbles sitting right there on the path to the right, and more down by the purple flowers! I'll grab both so I'm not short again, then go round to my bench and finally make that pickaxe.
+   You did: walk 1105 365; wait 500; press E; wait 1000; walk 655 655; wait 500; press E; wait 1000; walk 505 395; wait 1000
+Turn 30. You thought: Yes, 4 of 4 stones, pickaxe time! I'm stuck somewhere behind this ruined wall and can only see the outline of my hood, which is annoying, so I'll squeeze over to the bench by Wim and check I've got the pickaxe picked before I spend my stones.
+   You did: walk 560 415; wait 1000; press E; wait 2000
+Turn 31. You thought: Wim says "Tinker, tinker" right at my bench, but I'm still wedged behind this silly ruined wall and E did nothing. I'll squeeze out to the front, step up to the bench from there, and check it's really the pickaxe before I spend my stones.
+   You did: walk 625 490; wait 1000; walk 590 450; wait 800; press E; wait 2000
+   Words that came up and went away again meanwhile: "Read"
+Turn 32. You thought: Finally, the bench is open, the pickaxe is picked and both ticks are green, so I'm crafting it right now! Then I want to smash that big grey rock down on the right, though that "let go when the ring reaches the gold" bit sounds like I have to hold the button.
+   You did: click 917 633; wait 3000; press Escape; wait 1000; walk 1130 690; wait 1500; press E; wait 1000
+   Words that came up and went away again meanwhile: "You have 1" "From 1 Light wood" "Water’s edge in the forest, rocks" ", done"
+Turn 33. You thought: Wim's "Bonk, bonk, bonk" cracks me up, and the big grey rock is right in front of me. My tap on E did nothing much, so I'll hold it down and watch how fast that ring moves, though I can't see any gold yet.
+   You did: hold E 1000; wait 1200; hold E 1000; wait 1200; click 701 415 for 1000; wait 1500
+   Words that came up and went away again meanwhile: "2 in a row" "Rock" "Very hard. Who knows what’s inside?"
+Turn 34. You thought: Yes, the rock burst open and there's a sparkly blue lump with a gem in it, so pretty! I'll grab whatever dropped, peek in my bag to see what it is, then smash that other grey rock below, since I've got the ring timing down now.
+   You did: wait 1500; press E; wait 1000; press I; wait 2000; press I; wait 600; walk 610 610; wait 1000; hold E 1000
+   Words that came up and went away again meanwhile: "Another one! Up the forest path." "Rare" "Chunk of star iron" "Stone" "Inventory 5/23" "Sort" "Type" "Rarity" "Amount" "Outfit" "EMine"
+Turn 35. You thought: My pickaxe is out and this grey rock is right at my feet, so bonk time, I hope there's another sparkly blue lump inside! Then I'll follow Wim up the forest path, because he says there's another puzzle and I liked the first one.
+   You did: hold E 1000; wait 1200; hold E 1000; wait 1200; hold E 1000; wait 2000; press E; wait 800; walk 725 60; wait 1500
+   Words that came up and went away again meanwhile: "EMine"
+Turn 36. You thought: Yes, a second chunk of star iron, my bag is getting fancy, though I still don't know what it's for! That little blue wisp is leaving a sparkly trail up the path, so I'm following it to the next puzzle.
+   You did: walk 705 215; wait 800; walk 735 60; wait 1000; hold W 1500; wait 1000; press M; wait 1500; press M; wait 500
+   Words that came up and went away again meanwhile: "Explored 0.5%"
+Turn 37. You thought: The wisp is waiting on that little bush by the path, and the map shows the blue swirl just up to the right, so the puzzle must be close. I'm following it, though I keep getting stuck beside big trees, which is a bit annoying.
+   You did: walk 790 290; wait 600; walk 960 130; wait 1000; hold W+D 1500; wait 1000; press E; wait 2500
+   Words that came up and went away again meanwhile: "EWake"
+Turn 38. You thought: Ooh, a bigger board with three mice and two seeds, and Wim's bubble is sitting right on one of them, rude! I think I have to loop round the left mouse to fence off the bottom seed, then sneak under the top one to the flag.
+   You did: drag 615 520 to 630 430; drag 630 430 to 521 394; drag 521 394 to 397 457; drag 397 457 to 421 287; wait 1000; drag 421 287 to 553 328; drag 553 328 to 667 297; drag 667 297 to 852 275; drag 852 275 to 640 195; wait 3000
+Turn 39. You thought: Ooh, so close! The fence already keeps all three mice away from both seeds, and my last drag just missed the post, which is a bit annoying. I'll grab it properly and pull it round the top edge to the flag.
+   You did: drag 919 255 to 658 170; wait 4000; wait 3000; press E; wait 2000; press M; wait 1500
+   Words that came up and went away again meanwhile: "Solve the puzzle up the forest path"
+Turn 40. You thought: Yes, two sunflowers and a second mossy cave popping out of the ground, I love when that happens! I'll shut the map and go straight in, hoping there's another crystal thing to open, though 0.5% explored still makes me laugh.
+   You did: press M; wait 1000; walk 650 560; wait 800; hold W 1500; wait 2500; press E; wait 4000; press E; wait 2500
+   Words that came up and went away again meanwhile: "I’m only the company."
+Turn 41. You thought: Okay, I'm stuck on the left side of the cave like a dummy, and Wim is just reading my own goal back to me, cheeky! I'll step round to the front of the stairs and walk straight in through the door, I really want to see if there's another crystal in there.
+   You did: walk 690 470; wait 600; walk 785 455; wait 800; hold W 1800; wait 2500; press E; wait 3000
+   Words that came up and went away again meanwhile: "EOpen" "I’m only the company."
+Turn 42. You thought: Yes, I'm finally inside and the crystal is bursting open with those swirly ice ribbons, so pretty! I'll wait to see what I get this time, then check those scrolls on the little desk, because last time I never really looked at them.
+   You did: wait 4000; wait 2500; press E; wait 2500; walk 960 400; wait 1000; press E; wait 3000
+   Words that came up and went away again meanwhile: ", done" "New recipe!" "Planter" "Branch" "Stone" "For the Wooden Sword, I think we need these:" "Gem fruit: some lies at the end of the old dirt path. More grows from gem seeds in a planter"
+Turn 43. You thought: A planter, cute, so I can grow that gem fruit for a Wooden Sword! I'm wedged behind the crystal bowl again, which is annoying, but I'll squeeze over to those scrolls, then head out because I'm two branches short.
+   You did: walk 850 370; wait 600; walk 915 375; wait 800; press E; wait 3000; press Escape; walk 640 600; hold S 2500; wait 2000
+   Words that came up and went away again meanwhile: "Pick, pick, pick."
+Turn 44. You thought: Aw, I'm out of the cave but buried under all these leaves, I can barely see my own hood! There's a twig over on the right, so I'll grab that, then chop the tree next to it, because I'm still two branches short for the planter.
+   You did: walk 1150 625; press E; wait 1000; walk 1030 695; wait 800; press E; wait 900; press E; wait 900; press E
+   Words that came up and went away again meanwhile: "EHold: Clear" "EChop" "Branch"
+Turn 45. You thought: Two in a row and "Big one!" again, I've still got the rhythm! I'll keep swinging until this tree comes down, because I need just one more branch for the planter, though that glowing wisp right next to the trunk is a bit distracting.
+   You did: wait 250; press E; wait 900; press E; wait 900; press E; wait 1000; press E; wait 2500; press E; wait 1000
+   Words that came up and went away again meanwhile: "3 in a row" "4 in a row" "5 in a row"
+
+It is your turn now.

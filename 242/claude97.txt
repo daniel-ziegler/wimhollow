@@ -1,0 +1,105 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press KEY                   a short press of any key (put the key in place of KEY), also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. It does nothing while a window is open on the screen. You can walk with keys too
+press KEY x4                  four times
+hold KEY 1500               hold a key for so many milliseconds, at most 6000
+hold KEY+KEY 800             two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold KEY 1000 & click 700 300 x3     both at the same time
+
+You take over the game of a friend, who had to leave. The friend has played for a few hours. You saw nothing of what came before.
+
+YOUR NOTES
+WASD, Space dash, click hit, rclick fireball, E interact. I/M/B/P menus, M closes map. Escape = pause. Canoe slot 5: red everywhere, even island's east shore; goal says river, then ride to sea. Camp chest looted, hut door does nothing. Next: rowing boat, workbench, Cooking Fire, sausages.
+
+WHAT YOU DID SO FAR (you have played for about 5 minutes 54 seconds)
+Turn 11. You thought: Hm, clicking "Go in" did nothing and I just wandered up past these pretty glass flowers, which is a bit annoying. But there's the cave with the glowing blue steps on my left, so I'll walk right up to the doors and try E properly this time.
+   You did: walk 82 350; wait 800; press E; wait 3000; hold W 1200; wait 600; press E; wait 1500
+Turn 12. You thought: The doors are wide open and it says "Go in", but E did nothing and I slid off to the right side of the mound again, which is getting annoying. I'll walk round to the front, stand right on those glowing steps and push up into the doorway.
+   You did: walk 560 510; wait 500; walk 462 470; wait 700; press E; wait 2500; hold W 700; wait 500; press E; wait 2500
+Turn 14. You thought: Finally inside! You have to walk right up the steps from the front.
+   You did: wait 300
+Turn 15. You thought: Wow, it's gorgeous in here, those glowing wall paintings of a water drop spirit and little people must be telling a story! There's a floating crystal on a gear pedestal and it says "Open", so obviously I'm pressing E.
+   You did: press E; wait 3500; press E; wait 2000; press E; wait 2000
+   Words that came up and went away again meanwhile: "You got a" "Canoe!" "Put it on the river"
+Turn 16. You thought: A canoe, and now I can even build more of them, that's brilliant! I want to try it on the river right away, so I'll close this scroll, peek at that desk on the right in case there's something to read, and then head out the south exit.
+   You did: press E; wait 1500; press Escape; wait 800; walk 900 400; wait 500; press E; wait 1500; hold S 2500; wait 2000
+Turn 17. You thought: Oops, my Escape opened the pause menu, so all my walking did nothing, a bit annoying. I'll close it, have a quick look at that desk on the right, and then head out south to try my canoe!
+   You did: click 773 135; wait 700; walk 900 440; wait 500; press E; wait 1500; walk 640 560; hold S 2500; wait 2000
+   Words that came up and went away again meanwhile: "Place your canoe!"
+Turn 18. You thought: Back outside with my canoe, and the cave was lovely, but nobody tells me where this river is, which is a bit annoying. I'll peek at the big map for water, then follow the stone path up to the right and check the map again.
+   You did: press M; wait 1500; press M; wait 500; walk 850 90; wait 400; hold W+D 3000; wait 500; press M; wait 1200
+Turn 19. You thought: Only 0.3% explored, this map is ridiculous! There's a thin blue line curving just east of my arrow that has to be the river, so I'll head right, though that big vine might annoy me again.
+   You did: press M; wait 600; hold D 4000; wait 400; hold S+D 2500; wait 400; hold D 3000; wait 500; press M; wait 1200
+Turn 20. You thought: Explored 0.5%, wow, we're flying! The blue line is just southeast of my arrow, so I'll go round this broken stone thing and past that pond, though it's annoying that the river never shows up on screen.
+   You did: press M; wait 600; walk 900 600; wait 300; walk 1150 640; hold D 2500; wait 300; hold S+D 4000; wait 500; hold D 2000; wait 500; press M; wait 1200
+Turn 21. You thought: Ooh, the purple forest finally turns green down there, and my minimap shows the blue river line just past it! I'll head southeast and get my canoe out, though it's a bit annoying how long this river has been hiding from me.
+   You did: walk 830 610; wait 300; walk 1130 620; wait 300; hold S+D 3500; wait 400; hold D 1500; wait 400; press 5; wait 1200
+Turn 22. You thought: Finally, the river, and what a gorgeous stone bridge! The circle is red because I'm standing on the bridge, so I'll click the open water up to the right and hop in, though I'm not sure how close I have to be.
+   You did: move 760 200; wait 500; click 760 200; wait 1200; press E; wait 1500; hold D 2000; wait 500
+   Words that came up and went away again meanwhile: "A canoe goes on the river."
+Turn 23. You thought: "A canoe goes on the river", yes, I know, I clicked right on the water! Maybe I was too far away, so I'll go down to the bank by the bridge and try again from close up, even if those two purple tuft creatures are shooting sparkly things at me.
+   You did: walk 545 215; wait 500; move 470 170; wait 500; click 470 170; wait 1200; press E; wait 1500; hold W+A 1500; wait 500
+   Words that came up and went away again meanwhile: "A canoe goes on the river."
+Turn 24. You thought: Ow, that purple tuft thing is chewing on me while I fiddle with my canoe, and the circle is still red even over open water, so annoying! I'll put the canoe away, whack the creature, then try again with the canoe further out in the river.
+   You did: press 5; wait 300; click 655 380 x8; press Shift; wait 300; rclick 655 390; click 655 390 x6; press 5; move 560 250; click 560 250
+   Words that came up and went away again meanwhile: "Pilfered sausage" "Pale silk" "+5 XP" "+10 XP"
+Turn 25. You thought: Ha, got them both, and they dropped a sausage, which I'm definitely cooking later! Now I'm splashing about in the river with nobody chewing on me, so I'll try the canoe right here in the open water, and if it still sulks I'll try further up where it looks wider.
+   You did: press 5; wait 700; move 540 340; wait 600; click 540 340; wait 1500; press E; wait 1500; hold W+D 2000; wait 800
+   Words that came up and went away again meanwhile: "Click where to place it" "A canoe goes on the river."
+Turn 26. You thought: The canoe is still red in what looks like perfectly open water, and "A canoe goes on the river" is starting to sound like it's mocking me. Maybe it has to be right in the middle and away from the bridge, so I'll try a few spots and then wade upstream past those pretty water lilies.
+   You did: move 640 285; wait 500; click 640 285; wait 1000; walk 790 180; wait 600; click 710 335; wait 1000; click 570 430; wait 1200
+Turn 27. You thought: Oh, the red circle stays close to me and only follows my mouse a little, so I've been trying to park my canoe on the grass, silly me! I'll aim at the water from the bank here, and if it still sulks I'll wade into the middle and try there, but this is getting really annoying.
+   You did: move 730 480; wait 600; click 730 480; wait 1200; press E; wait 1000; walk 610 540; wait 600; click 750 320; wait 1500
+Turn 28. You thought: I aimed at the bank again, silly me, and that red circle is really testing my patience now. The river looks widest just below me, so I'll wade right into the middle, away from the lilies, and try the canoe on every side of me.
+   You did: walk 650 485; wait 800; move 570 430; wait 500; click 570 430; wait 1200; click 710 335; wait 1200; click 690 430; wait 1500
+Turn 29. You thought: The canoe looks like it's floating in open water and it's still red, which is driving me nuts! Maybe those water lilies are in the way, so I'll wade down to the clear middle with my keys, and if it still sulks I'll follow the river up to a wider bit.
+   You did: hold S 900; wait 500; move 570 420; wait 500; click 570 420; wait 1200; click 710 340; wait 1200; hold W+D 3500; click 720 340
+Turn 30. You thought: Nope, that's it, the canoe is red everywhere in this river and I'm sick of being told where a canoe goes. It goes back in my bag, and I'll head up to that little red house on my minimap, where I hope there's a workbench for my Cooking Fire and that sausage.
+   You did: press 5; wait 400; walk 620 215; walk 670 60; wait 300; hold W 3000; wait 300; hold W+A 2000; wait 500; press E
+Turn 31. You thought: I'm stuck in the thick of the forest and can barely see myself behind this dead tree, which is a bit annoying. The little red house is up and to the left on my minimap, so I'll slip out past those pretty pink flowers and follow the grassy edge north.
+   You did: walk 530 330; wait 300; walk 340 300; walk 230 90; wait 300; hold W 3500; wait 300; hold W+A 2000; hold W 2500; wait 800
+   Words that came up and went away again meanwhile: "EChop"
+Turn 32. You thought: Ouch, this little mushroom-looking thing snuck up on me in the tall grass and already took a bite out of my health! I'll whack it with my sword and finish it with a fireball, then carry on up to that red house, which is finally getting close.
+   You did: click 677 430 x8; press Shift; wait 300; rclick 677 430; wait 300; click 677 430 x6; wait 600; walk 480 385; hold W+A 2500; hold W 2500
+   Words that came up and went away again meanwhile: "Soft fur" "+5 XP"
+Turn 33. You thought: Got that little biter and even some soft fur out of it, but now I'm wedged behind yet another dead tree and can hardly see myself, which is getting old. The red house is up and a bit left on my minimap, so I'll squeeze out past the pink flowers to the right and go north along that grey stony path.
+   You did: walk 780 370; wait 300; walk 1050 520; wait 300; hold W+D 1500; hold W 4000; wait 300; hold W+A 3000; wait 500; press M
+   Words that came up and went away again meanwhile: "Branch" "Good dry wood, for a workbench and for walls."
+Turn 34. You thought: Ooh, a fishing spot with a jetty, a rowing boat on the shore and some odd telescope thing, and "not only for fish" sounds deliciously creepy! The red house can wait: I'll poke at that telescope, then try my sulky canoe from the jetty, because if boats go anywhere, it's here.
+   You did: press M; wait 500; walk 590 215; press E; wait 1500; walk 850 110; wait 500; press E; wait 1000; press 5
+   Words that came up and went away again meanwhile: "EBlow" "Nobody is in this world who could come."
+Turn 35. You thought: Ha, so that telescope was a horn, and it's a bit sad that nobody can come. My canoe is red again because I'm aiming at the flowers, so I'll try the water at the top of this bank, then from the jetty, and if it still sulks I'm off to the red house.
+   You did: walk 655 258; wait 500; move 640 250; wait 500; click 640 250; wait 1200; walk 835 170; wait 500; click 780 400; wait 1500
+Turn 36. You thought: Ouch, two purple tuft things jumped me on the jetty and one is right in my face, while my canoe is still sulking red, so annoying! Canoe away, sword out, and once they're gone I'm crossing this jetty north to that red house.
+   You did: press 5; wait 200; click 665 345 x8; press Shift; wait 300; rclick 675 240; wait 300; click 670 290 x8; wait 800; hold W 2500
+   Words that came up and went away again meanwhile: "Thistle tuft" "Pilfered sausage" "+5 XP" "Caught in a net! Every swing frees you sooner."
+Turn 37. You thought: Ugh, that sneaky imp threw a net over me and I'm down to 69 health, how rude! I'll swing my way out, roast the pair of them in the corner, then finally run north to that red house.
+   You did: click 735 290 x6; rclick 745 285; wait 300; walk 745 320; click 735 280 x8; rclick 775 295; click 770 300 x8; wait 600; walk 675 200; hold W 2500
+   Words that came up and went away again meanwhile: "Thistle tuft" "+8 XP" "All beaten. Open the chest." "Blue silk" "+51 XP" "EOpen"
+Turn 38. You thought: Ha, got them all, and now I've run right past the chest and ended up squashed behind this little red house, silly me! I'm at 45 health, which makes me nervous, so I'll grab my treasure first and then try the door of this hut.
+   You did: walk 545 440; wait 300; walk 610 525; wait 400; press E; wait 3000; walk 693 470; wait 400; press E; wait 2000
+   Words that came up and went away again meanwhile: "EOpen" "Camp cleared. It is full again tomorrow night." "+150 XP" "Gem seed" "You got" "Blue silk" "Pale silk"
+Turn 39. You thought: Blue silk and a gem seed, lovely, and my health is creeping back up, but this hut door does nothing, which is a bit of a letdown. There's wide open water all around this island, so I'll give my sulky canoe one more go from the east shore, then click that underlined canoe in my goals, which I bet explains something.
+   You did: walk 880 555; wait 600; press 5; move 770 440; wait 600; click 770 440; wait 1500; press E; click 1168 140; wait 1500
+   Words that came up and went away again meanwhile: "Click where to place it" "A canoe goes on the river."
+Turn 40. You thought: "Place it on the river", yes, thank you, that's exactly what I've been trying to do! The water right here must not count as river, so one last try from the dock on the open side, then I'm putting this sulky canoe away and peeking at that rowing boat.
+   You did: move 790 560; wait 600; click 790 560; wait 1000; walk 480 560; wait 500; move 600 480; wait 500; click 600 480; wait 1200; press 5; press M; wait 1500
+
+It is your turn now.
