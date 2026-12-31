@@ -1,0 +1,110 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one or two short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: four to ten actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 15 to 40 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 45 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Stone Axe picked in tool box (319 736). Chop: E near trunk, again every 1000 ms on gold; hold E clears stump. Bench: E once, Craft (918 632), Escape. Have 3 wood, 3 branches, 2 bark, 1 reed. Next: stones, Stone Pickaxe. M = map, I = bag.
+
+WHAT YOU DID SO FAR (you have played for about 4 minutes 3 seconds)
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 1500
+Turn 8. You thought: Oh, I thought I was already in the world, but I'm still on the "Choose your look" screen, so my clicks can't have done anything. That's a bit annoying, but the little hooded guy is cute, and I want the cat-ear hood with a purple cloak and a yellow scarf. Then I'll hit Continue again and see if it works this time.
+   You did: click 967 286; wait 400; click 967 403; wait 400; click 967 594; wait 1000; click 1104 694; wait 5000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakViolet" "ScarfSunflower"
+Turn 9. You thought: Finally in, and my purple cat-ear guy with the yellow scarf looks great! The little blue spirit thinks I look like a friend, so I'll hear it out, then go meet that fluffy purple hedgehog thing on the path. No idea yet if it's friendly.
+   You did: wait 2500; walk 760 375; wait 2500; walk 900 430; wait 1500; walk 990 465; wait 2000
+Turn 10. You thought: There's a "Take" sign on that stick and my pockets are completely empty, so I'm grabbing it, plus the little stones nearby. Then I finally want to see that fluffy purple hedgehog up close, though I still can't tell if it's friendly or if it bites.
+   You did: press e; wait 700; walk 495 378; press e; wait 700; walk 640 535; press e; wait 700; walk 700 545; wait 1500
+   Words that came up and went away again meanwhile: "Branch" "Stone" "Reed" "EPet"
+Turn 11. You thought: Aw, the "Pet" sign popped up, so the hedgehog is friendly and I'm totally petting it! Then I'll grab that stick and follow the spirit down the path to this puzzle, though the big trees make it hard to see where I'm going.
+   You did: press e; wait 2000; walk 592 425; press e; wait 600; walk 800 330; walk 960 400; walk 985 560; walk 960 690; wait 1500
+   Words that came up and went away again meanwhile: "EPet" "Stone"
+Turn 12. You thought: Ooh, a glowing purple stone with a swirl on it, and my little spirit is dancing right on top, so this must be the puzzle! I'll walk up and try E on it, though I have no idea yet what it wants from me.
+   You did: walk 720 590; wait 800; press e; wait 2500; press e; wait 2000
+   Words that came up and went away again meanwhile: "A game, how fun."
+Turn 13. You thought: The spirit just hovers over the swirl stone wondering how it's solved, and pressing E did nothing I could see, which is a bit annoying. That carved tablet by the broken wall looks like it has writing on it, so I'll go read it for a clue.
+   You did: walk 725 465; wait 500; press e; wait 1500; walk 740 675; wait 800; press e; wait 3000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 14. You thought: Whoa, pressing E woke the stone up! A whole round board with a flag rose out of the grass and it said "Reach the goal, protect the seeds", and then I dumbly walked off and it all vanished. The tablet can wait, I'm going back to wake it again and staying put this time.
+   You did: walk 590 215; wait 600; press e; wait 5000; wait 3000
+   Words that came up and went away again meanwhile: "EWake"
+Turn 15. You thought: Ooh, the board stayed up this time, and that little stone mouse is totally eyeing the big orange seed! I think I slide the post along the dark grooves to the flag, so I'll go up the right side to stay near the seed, though I'm not sure if the mouse moves when I do.
+   You did: drag 649 550 to 648 460; wait 2000; drag 648 460 to 743 380; wait 2000; drag 743 380 to 660 298; wait 2000; drag 660 298 to 678 190; wait 3000
+Turn 16. You thought: Yes, the fence reached the flag and the seed popped open into a big sunflower, I love that! The goal still isn't ticked off though, so I'll wait a moment to see what those blue sparks do, then go over to my spirit on the right.
+   You did: wait 4000; wait 3000; walk 620 640; wait 800; walk 960 400; wait 1500; press e; wait 3000
+   Words that came up and went away again meanwhile: "EOpen"
+Turn 17. You thought: Whoa, I opened the crystal thing and now it's bursting with light and swirling wind, this cave is gorgeous! The wall pictures show a drop spirit and people around a gear, so I'll watch what comes out, then check that blue spirit by the scroll on the right.
+   You did: wait 4000; wait 3000; press e; wait 2500; walk 960 480; wait 1000; press e; wait 2500
+   Words that came up and went away again meanwhile: ", done" "Workbench" "You got a" "Workbench!" "Place it on the ground" "Place your workbench!" "New recipe!" "Stone Axe" "Branch" "Stone"
+Turn 18. You thought: I got my own workbench and a stone axe recipe, nice! I'll press 4 and try to put it on the empty floor to my right, though I'm not sure the game lets me build inside this cave.
+   You did: press 4; wait 800; move 890 430; wait 700; click 890 430; wait 2000; walk 830 470; wait 600; press e; wait 2500
+   Words that came up and went away again meanwhile: "Click where to place it" "Workbench" "Tool" "Place it, then craft your recipes there" "Your workbench can’t go here: too close to a puzzle"
+Turn 19. You thought: Ugh, the big red bench says it's too close to a puzzle, so this whole cave is probably off limits. It's a shame, because it's so cozy in here, but I'll head out the south exit and try to put it down on the grass outside.
+   You did: walk 640 520; wait 500; walk 640 650; wait 800; hold Down 2500; wait 1000; move 800 480; wait 700; click 800 480; wait 2000
+   Words that came up and went away again meanwhile: "EPlace"
+Turn 20. You thought: Argh, now it's too close to the ruin, this bench is so picky! I can't even see my little guy behind that wall, so I'll walk to the open grass on the right and try there, then come back to read that tablet.
+   You did: walk 1000 580; wait 1000; move 760 450; wait 700; click 760 450; wait 2000; press e; wait 2500
+   Words that came up and went away again meanwhile: "Read" "Can’t go here: something already stands here" "EPlace" ", done"
+Turn 21. You thought: Yes, the bench is finally down, and now I can see the axe needs 2 more branches and 1 more stone. I'll try that grey rock by the path, though I'm not sure I can pick it up by hand, then grab the stick on the left and finally read that tablet.
+   You did: press Escape; wait 600; walk 850 505; press e; wait 800; walk 115 625; press e; wait 800; walk 260 255; press e
+   Words that came up and went away again meanwhile: "Tools" "Read" "ERead"
+Turn 22. You thought: Aw, a note about a Moon Fest they lit by hand with "no spirits", and Alodine was so pleased. Who's Alodine, and why no spirits? That grey rock gave me nothing, which is annoying, so I'll follow the dirt path on the left to look for sticks and water, then check the map.
+   You did: click 66 38; wait 1200; hold Left+Down 1300; press e; hold Down 2500; press e; wait 800; press m; wait 1500
+   Words that came up and went away again meanwhile: "ERead" "New recipes!" "Stone Pickaxe" "Branch" "Read"
+Turn 23. You thought: Ooh, the map is cute, but only 0.4% explored, wow, this place must be huge! I saw a stick below me and another one with some pebbles up on the path, so I'll grab those for my axe, then head back towards the little red house, which I guess is my bench.
+   You did: press m; wait 700; walk 606 580; press e; wait 700; walk 735 300; press e; wait 700; walk 714 232; press e
+Turn 24. You thought: Yes, 3 branches and 3 stones, that's everything for my axe! I can see my workbench up the path on the right, so I'm running straight there to craft it, though I'm not sure which button in the bench menu actually makes it.
+   You did: walk 900 325; walk 1190 250; wait 600; press e; wait 1500; press e; wait 2000
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "Stone Pickaxe" "New!" "Tools" "Stone Axe" "Things to place" "Workbench" "Tool" "You have 0"
+Turn 25. You thought: Oops, I pressed E twice and shut the bench menu before making anything, silly me. I saw a big Craft button at the bottom right, so I'll open it again, make my axe, and then try it on that big tree on the right, though I don't know yet if I swing with E or the mouse.
+   You did: press e; wait 1200; click 918 632; wait 3000; press Escape; wait 800; walk 1040 440; wait 700; click 1085 395; wait 2000
+   Words that came up and went away again meanwhile: "Crafting" "Professions" "Sort by" "Kind" "Ready" "Name" "Tools" "Stone Axe" "Stone Pickaxe" "Things to place" "Workbench" "Other things" "Branch" "Tool"
+Turn 26. You thought: My axe is made, but I ended up in the pink flowers behind a bush and my click did nothing I could see. I'll go right up to that big trunk on the right and swing at it, though I'm still not sure if it's E or the mouse.
+   You did: walk 715 395; wait 700; press e; wait 1500; click 757 350; wait 1500; press e; wait 1500
+Turn 27. You thought: My little guy hasn't budged from these pink flowers, and the mouse icon at the bottom shows a hand, so I bet I never actually took out my axe. I'll click the axe in the tool box, get out of the bushes with the keys and whack that big trunk, though it's annoying that nothing tells me how to swing.
+   You did: click 319 736; wait 800; hold Up 300; hold Right 500; wait 500; click 700 370; wait 1500; click 700 370 x3; wait 1500
+   Words that came up and went away again meanwhile: "Stone Axe" "Tool" "Cuts green trees" "Perfect blow: press when the light is on the gold" "Makes: 1 thing you can’t craft yet"
+Turn 28. You thought: Finally, a "Chop" sign popped up on the trunk, so it's E and not the mouse, and all that clicking was for nothing! I can barely see my guy behind the tree, but I'll press E and try to catch the light on the gold, though I don't know how fast it moves.
+   You did: press e; wait 900; press e; wait 1000; press e; wait 1000; press e; wait 1000; press e; wait 2000
+   Words that came up and went away again meanwhile: "Press when the light is on the gold." "Big one!" "2 in a row" "3 in a row"
+Turn 29. You thought: Ooh, "Perfect!" and four in a row, plus two curls of bark, chopping is really satisfying! The tree is bare but still standing, so I'll keep the same rhythm until it falls, even if I can hardly see my guy behind the trunk.
+   You did: press e; wait 1000; press e; wait 1000; press e; wait 1000; press e; wait 1000; press e; wait 3000
+   Words that came up and went away again meanwhile: "Good" "EHold: Clear" "Branch"
+Turn 30. You thought: Timber, the whole tree is gone, even the stump, and I hit Gathering level 2, so satisfying! Both goals are ticked and nobody tells me what's next, so I'll grab that pebble up the path, poke at the glowing blue thing in the flowers, then see what my bench needs for the pickaxe.
+   You did: press i; walk 530 145; press e; wait 700; walk 345 270; press e; wait 1500; walk 285 400; press e; wait 1500
+
+It is your turn now.
