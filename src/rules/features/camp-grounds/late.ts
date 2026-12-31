@@ -4,18 +4,39 @@ import { lateOpen } from '../late';
 import { stun, standUp } from '../combat';
 import { FRONT, type Camp, type LampLook, type Squad, type Stage, type Who } from './stage';
 
-/** The door at the start, and the gate before the boss. `squads` are all who have to fall for that. */
-function doors(s: Stage, inner: number, squads: readonly Squad[], opens: string) {
+/** A group that has to fall before the gate does: which of its five slabs has their light, and where they are, for the words at the gate. */
+type Keeper = readonly [slab: number, squad: Squad, where: string];
+/** The lights on the gate, as `worn` of its slabs. */
+const LIGHT = { lit: 1, out: 2 } as const;
+/** How near people come to the gate before they read what it waits for, how far they go before they read it again, and from how few on the map shows where the last ones are. Places of the last ones go out this often, in milliseconds. */
+const GATE = { near: 5, away: 10, few: 4, every: 600 } as const;
+/** The door at the start, and the gate before the boss, which has a light for each group that has to fall for it. leads: what waits behind it. */
+function doors(s: Stage, inner: number, keepers: readonly Keeper[], leads: string) {
   for (const u of [-41.4, inner]) for (const r of [-3.5, 3.5]) s.put('stormpillar', r, u, FRONT);
-  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen');
+  const door = s.gate([-2.2, -42], [2.2, -42], 'stormdoor', 'stormdooropen'), gate = s.gate([-2.2, inner], [2.2, inner], 'stormdoor', 'stormdooropen'), at = s.at(0, inner);
+  const squads = keepers.map(([, squad]) => squad), said = new Set<number>();
+  let up = squads.filter(q => q.left).length, next = 0, told = '';
+  s.leads = `The gate at the top is open: ${leads}`;
   if (lateOpen(s.adventure)) door.fall();
-  if (s.done || (squads[0]?.foes.length === 0 && squads.every(q => !q.left))) gate.fall();
+  if (s.done || (squads[0]?.foes.length === 0 && !up)) gate.fall();
   if (!door.open) s.says = 'The door hums like the great storm on the mountain. As long as that storm goes on, nobody gets in.';
   s.each(() => {
     if (!door.open && lateOpen(s.adventure)) { door.fall(); s.says = 'The storm is over, and the door is open.'; }
-    if (!gate.open && squads.every(q => !q.left)) { gate.fall(); s.says = opens; }
+    if (!gate.open) for (const [slab, squad] of keepers) { const post = gate.posts[slab]!, worn = squad.left ? LIGHT.lit : LIGHT.out; if (post.state.worn !== worn) s.adventure.change(post, { worn }); }
+    const left = keepers.filter(([, squad]) => squad.left), many = left.reduce((n, [, squad]) => n + squad.left, 0), were = up;
+    up = left.length;
+    if (!gate.open && !up) { gate.fall(); s.says = s.leads; } else if (up < were) s.says = up > 2 ? `A light on the gate has gone out. ${up} still burn.` : `A light on the gate has gone out. Only those ${list(left.map(([, , where]) => where))} are left.`;
+    const last = many <= GATE.few ? squads.flatMap(q => q.foes).filter(f => f.hp > 0).map(({ x, z }) => ({ x: Math.round(x), z: Math.round(z) })) : [], way = JSON.stringify([gate.open, last]);
+    if (way !== told && (s.now >= next || gate.open)) { told = way; next = s.now + GATE.every; s.news({ t: 'way', gate: at, open: gate.open, last }); }
+    if (!gate.open) for (const p of s.here) {
+      const off = far(p, at);
+      if (off > GATE.away) said.delete(p.id);
+      if (off > GATE.near || said.has(p.id)) continue;
+      said.add(p.id); s.adventure.say(p, `The gate opens when all its lights are out. Still there: ${list(left.map(([, squad, where]) => `${squad.left} ${where}`))}.`);
+    }
   });
 }
+const list = (all: readonly string[]) => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 
 /** How long the drums call before the sleepers hear them, in milliseconds, and how many hits a drum takes. */
 const DRUM = { calls: 14_000, hits: 4 } as const;
@@ -43,9 +64,8 @@ export const barracks: Camp = {
     for (const [, , r, u] of places) s.put('bedroll', r, u, FRONT);
     const sleepers = s.squad(places, { sleeps: true }), captain = s.squad([['imp', s.adventure.players.size > 2 ? 'champion' : 'elite', 0, 8]], { near: 5 });
     s.lastChest(3.4, 7.4);
-    s.rest(-1.6, -2.6, [yard, ...posts.map(p => p.squad), sleepers, captain], 'The barracks are empty and the gate is open. Rest before you go through.');
-    s.says = 'The watch still stands here. If a drum calls for long, the barracks wake.';
-    doors(s, 13, [yard, ...posts.map(p => p.squad), sleepers, captain], 'The barracks are empty, and the gate is open. Somebody still walks his rounds behind it.');
+    s.rest(-1.6, -2.6, [yard, ...posts.map(p => p.squad), sleepers, captain], 'The barracks are empty. Rest before you go through the gate.');
+    s.says = 'The watch still stands here. If a drum calls for long, the barracks wake. The gate at the top has a light for each group and opens when all are out.';
     for (const post of posts) { let hits = 0; const off = s.target(post.drum, 0.9, () => { if (++hits < DRUM.hits) return; off(); post.up = false; s.change(post.drum, 'hutdown'); s.news({ t: 'sound', what: 'break' }); s.news({ t: 'burst', x: post.drum.x, z: post.drum.z, radius: 1.2 }); }); }
     s.each(() => {
       if (!sleepers.sleeps) return;
@@ -56,6 +76,8 @@ export const barracks: Camp = {
       }
       for (const one of sleepers.foes) if (one.rests && (one.hitBy.size || sleepers.foes.some(o => o !== one && !o.rests && o.hp > 0 && far(o, one) < 3.6))) s.wake(sleepers, [one]);
     });
+    // Last, so that its words about the lights come before those about the drums.
+    doors(s, 13, [[0, posts[0]!.squad, 'at the post on the left'], [1, yard, 'in the yard'], [2, captain, 'before the gate'], [3, sleepers, 'at the huts'], [4, posts[1]!.squad, 'at the post on the right']], 'somebody still walks his rounds behind it.');
   },
 };
 
@@ -87,8 +109,8 @@ export const larder: Camp = {
       return squad;
     });
     s.lastChest(3.6, 8.8);
-    s.rest(-2.6, 10.4, squads, 'Nobody is left here, and the gate is open. Rest before you go into the dark.');
-    s.says = 'Somebody has carried lamps here. Break one in a fight: its light heals you and blinds them, once.';
-    doors(s, 15, squads, 'Nobody is left here, and the gate is open. Behind it something breathes in the dark.');
+    s.rest(-2.6, 10.4, squads, 'Nobody is left here. Rest before you go into the dark.');
+    s.says = 'Somebody has carried lamps here. Break one in a fight: its light heals you and blinds them, once. The gate at the top has a light for each hollow and opens when all are out.';
+    doors(s, 15, [[0, squads[1]!, 'in the hollow on the left'], [2, squads[0]!, 'in the first hollow'], [4, squads[2]!, 'in the hollow on the right']], 'something breathes in the dark behind it.');
   },
 };

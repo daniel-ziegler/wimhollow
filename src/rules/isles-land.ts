@@ -81,7 +81,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
   },
   lamps: {
     begins: [0, -23],
-    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a lamp, and from there a neck of land to the hill.
+    // The leader's hill stands in the middle, behind a wall of rock that nobody gets up, so that everybody sees it right away and has to go around. At the left and at the right, over the water, a flight of stairs leads to a ledge with a glowing stone, and from there a neck of land to the hill.
     // The dark hollow lies behind the left ledge.
     ground: [[0, -24, 0, -19, 4.8], [0, -12.6, 0, -11.4, 6.8], [-6, -11.6, -14.4, -10.8, 4], [6, -11.6, 14.4, -10.8, 4], [0, 0.4, 0, 4.4, 8], [-14.8, -2.6, -14.8, 0.6, 5.2], [14.8, -2.6, 14.8, 0.6, 5.2], [-9.6, 4, -7, 4, 2.3], [9.6, 4, 7, 4, 2.3], [-14.4, 5, -14, 7, 2.8], [-14, 11.2, -13.4, 11.6, 5.4], [-8.6, 10.6, -6, 9.4, 2]],
     ponds: [[-8.7, -5.4, -8.6, -1.2, 1.3], [8.7, -5.4, 8.6, -1.2, 1.3]],

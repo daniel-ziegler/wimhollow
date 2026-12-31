@@ -52,7 +52,7 @@ ram.useFierce(!!process.env.FIERCE);
 mantis.LARGE.on = toads.CROWD.on = !!process.env.FIERCE; mantis.LARGE.chases = !process.env.PLAIN; mantis.LARGE.darts = !process.env.PLAIN && !process.env.UNDASHED; mantis.LARGE.first = !!process.env.FIERCE && GEAR_FIRST;
 // LAST=1 with FIERCE=1 is the Seamantis as the last boss of all, and LAST=2 begins with her second stage.
 finals.LAST.on = !!process.env.LAST; finals.LAST.from = Number(process.env.LAST ?? 1);
-for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
+for (const part of (process.env.BOSS ?? '').split(',').filter(Boolean)) { const [path, value] = part.split('='), keys = path!.split('.'), last = keys.pop()!; let at = { last: finals.LAST, shadows: finals.SHADOWS, twin: finals.TWIN, cuts: finals.GREAT, dolls: finals.DOLLS, feast: finals.FEAST, tides: finals.TIDES, clock: finals.CLOCK, fierce: ram.FIERCE, sewn: ram.SEWN, flick: ram.FLICK, chase: alike.CHASE, swings: alike.SWINGS, guard: alike.GUARD, crowd: toads.CROWD, great: toads.GREAT, lob: toads.LOB, hunt: toads.HUNT, big: ram.STORM, fierce: ram.FIERCE, squall: ram.SQUALL, hem: mantis.HEM, burst: mantis.BURST, weave: mantis.WEAVE } as any; for (const k of keys) at = at[k]; at[last] = Number(value); }
 /** GEAR=first lets them go with a weapon and boots alone, and GEAR=best with whole boards of level 10, which the bosses after the Tollstorm are made for and get by themselves. */
 const GEAR = (['first', 'later', 'best'] as const).find(g => g === process.env.GEAR) ?? null;
 const gearFor = (fight: string): GearStep => GEAR ?? (fight === 'knightshift' || fight === 'snufferer' || (fight === 'seamantis' && process.env.LAST) ? 'best' : 'later');
@@ -149,13 +149,14 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
     // An enemy that lost them went home, so whoever leads goes there.
     if (fight in BIGS && alive.length) { const gap = (f: { x: number; z: number }) => Math.hypot(f.x - leader.x, f.z - leader.z), foe = alive.reduce((a, b) => (gap(b) < gap(a) ? b : a)); lead.leads = gap(foe) > 6 ? { x: foe.x, z: foe.z, near: 3 } : null; }
     party.step(); world.step(STEP_MS); adventure.step();
-    if (say && big && 'stage' in big && ['kneels', 'rises', 'lies', 'opens', 'beaten'].includes(big.act) && big.act !== told) console.log(`   ${(t / 1000).toFixed(0)} s: ${big.act}, stage ${String(big.stage)}, health ${Math.round(big.health)} of ${big.full}`);
+    if (say && big && 'stage' in big && ['kneels', 'rises', 'lies', 'opens', 'turns', 'feast', 'beaten'].includes(big.act) && big.act !== told) console.log(`   ${(t / 1000).toFixed(0)} s: ${big.act}, stage ${String(big.stage)}, health ${Math.round(big.health)} of ${big.full}`);
+    if (say && told === 'feast' && big && big.act !== 'feast') console.log(`   ${(t / 1000).toFixed(0)} s: ate, health ${Math.round(big.health)}`);
     if (big) told = big.act;
     if (swung) { swung = false; if (all.some((o, i) => healthOf(adventure, players[i]!).health < o.had)) swings.hit++; }
     for (const [i, one] of all.entries()) {
       const p = players[i]!, { health, most: full } = healthOf(adventure, p), down = isDown(adventure, p);
       if (health < one.had) one.taken += one.had - health;
-      if (down && !one.down) { one.downs++; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${one.name} falls`); }
+      if (down && !one.down) { one.downs++; if (say) console.log(`   ${(t / 1000).toFixed(0)} s: ${one.name} falls${big ? ` in ${big.act}` : ''}`); }
       one.had = health; one.down = down; void full;
       if (Math.hypot(p.x - one.was.x, p.z - one.was.z) < 0.01) one.still++;
       one.was = { x: p.x, z: p.z };
