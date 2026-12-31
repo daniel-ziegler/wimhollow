@@ -30,6 +30,7 @@ const arms = () => join([0, 1, 2].map(k => ribbon(Array.from({ length: 11 }, (_,
 const mote = () => bare(soft(new THREE.OctahedronGeometry(0.064, 0), MOTE));
 
 let shapes: Record<'frame' | 'pool' | 'arms' | 'mote', THREE.BufferGeometry> | null = null;
+export function keepPortals(made: NonNullable<typeof shapes>) { shapes ??= made; }
 /** Makes them in small parts, for a puzzle that somebody walks up to. */
 export function* portalsSlowly(): Generator<void, NonNullable<typeof shapes>> {
   if (shapes) return shapes;

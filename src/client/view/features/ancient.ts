@@ -183,6 +183,8 @@ export function staff() {
 }
 /** The stone in front of the puzzle. While the puzzle sleeps it shows a sign to touch (`sign`), and then what to do (`glow`). */
 const tablets = new Map<string, ReturnType<typeof carve>>();
+/** Those that a worker made (old-garden.ts), so that they aren't made again. */
+export function keep(says: readonly string[], words: ReturnType<typeof carve>, bits: readonly Shape[]) { tablets.set(says.join(), words); crumbs ??= [...bits]; }
 export const tablet = (says: readonly string[]) => { const key = says.join(), made = tablets.get(key) ?? carve(says); tablets.set(key, made); return made; };
 function carve(SAYS: readonly string[]) {
   const lean = -0.5, size = 0.125, on = (x: number, y: number, z = 0.092) => V(x, 0.47 + y, 0).add(V(0, 0, z)).applyAxisAngle(V(1, 0, 0), 0).sub(V(0, 0.47, 0)).applyAxisAngle(V(1, 0, 0), lean).add(V(0, 0.47, 0)), wide = Math.max(...SAYS.map(l => longOf(l, size))) + 0.26;
