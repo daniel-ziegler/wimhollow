@@ -43,8 +43,24 @@ function around(land: Game['land'], x: number, z: number, reach = 0.3) {
   }
   return { stops, low };
 }
+/** The ponds of a map, which it runs over: water with land all around it. The sea and rivers go on to the edge of the map, or a river's course runs through them. Larger waters around a place, like a moat, don't count either. */
+const LARGEST = 300, ponds = new WeakMap<object, Uint8Array>();
+function pondsOf(map: Game['land']['map']) {
+  let all = ponds.get(map); if (all) return all;
+  const { size, tiles, wild } = map, seen = new Uint8Array(size * size), rivers = [...(wild?.river ? [wild.river] : []), ...(wild?.also ?? [])]; all = new Uint8Array(size * size); ponds.set(map, all);
+  for (let i = 0; i < seen.length; i++) if (tiles[i] === 'water' && !seen[i]) {
+    const pond = [i]; let shut = true; seen[i] = 1;
+    for (let n = 0; n < pond.length; n++) { const x = pond[n]! % size, z = (pond[n]! - x) / size; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const tx = x + dx, tz = z + dz, k = tz * size + tx; if (tx < 0 || tz < 0 || tx >= size || tz >= size) shut = false; else if (tiles[k] === 'water' && !seen[k]) { seen[k] = 1; pond.push(k); } } }
+    if (!shut || pond.length > LARGEST || pond.some(k => rivers.some(r => r.course.some(p => hypot(p[0] - k % size - 0.5, p[1] - Math.floor(k / size) - 0.5) < r.aside)))) continue;
+    for (const k of pond) all[k] = 1;
+  }
+  return all;
+}
+const pondAt = (map: Game['land']['map'], x: number, z: number) => x >= 0 && z >= 0 && x < map.size && z < map.size && pondsOf(map)[Math.floor(z) * map.size + Math.floor(x)] === 1;
+/** On dry ground or on a pond. */
+const holds = (land: Game['land'], x: number, z: number) => [[0.2, 0.2], [0.2, -0.2], [-0.2, 0.2], [-0.2, -0.2]].every(([dx, dz]) => { const px = x + dx!, pz = z + dz!, tile = land.map.tiles[Math.floor(pz) * land.map.size + Math.floor(px)]; return tile !== undefined && (tile !== 'water' || pondAt(land.map, px, pz)); });
 /** Whether it can be here, on top of low stones too. */
-const passable = (land: Game['land'], x: number, z: number) => land.isFree(x, z) || (land.dry(x, z) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
+const passable = (land: Game['land'], x: number, z: number) => land.isFree(x, z) || (holds(land, x, z) && !land.steep(x, z) && !land.beyond(x, z) && !around(land, x, z).stops);
 /** Whether there is nothing here that it would have to leap over. */
 const plain = (land: Game['land'], x: number, z: number) => { if (land.isFree(x, z)) return true; if (!passable(land, x, z)) return false; return around(land, x, z).low.every(s => s.high <= STEP); };
 /** How high it has to lift itself to go over what lies here. */
@@ -63,7 +79,7 @@ class Steed {
   /** Where whoever rides it is, how high, and how they are turned. */
   readonly rider = { x: 0, y: 0, z: 0, facing: 0 };
   /** Where someone was when it began, and where they come down. */
-  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; leaving = false;
+  from = { x: 0, y: 0, z: 0, facing: 0 }; launch = { x: 0, z: 0 }; /** How long the drop takes: longer when it goes to the shore of a pond. */ drops: number = RIDE.drops; leaving = false;
   /** How much of it is there: it comes out of mist and goes back into it. */ here = 0;
   /** How big it is as it pops up: a little too big for a moment. */ readonly pop = new Spring(1, 15, 0.62);
   /** Counts how often it came. */ calls = 0;
@@ -161,7 +177,7 @@ class Steed {
     if (this.leaving && this.mode === 'on' && !this.jump) this.drop(game);
     if (this.mode === 'free') return;
     if (this.mode === 'up' && this.t >= RIDE.rises) { this.mode = 'on'; this.t = 0; }
-    if (this.mode === 'down' && this.t >= RIDE.drops + (this.wanted ? 0 : RIDE.lands)) { this.mode = 'free'; this.t = 0; this.tell(true); }
+    if (this.mode === 'down' && this.t >= this.drops + (this.wanted ? 0 : RIDE.lands)) { this.mode = 'free'; this.t = 0; this.tell(true); }
     if (this.mode !== 'down') this.tell();
   }
   /** It dissolves under them, and they drop onto the ground a little further along their way. */
@@ -169,8 +185,9 @@ class Steed {
     const { land } = game, { x, y, z } = this.rider, s = sin(this.facing), c = cos(this.facing); let at: { x: number; z: number } | null = null;
     for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (land.isFree(p.x, p.z)) at = p; }
     // Among stones, the nearest place where a person can stand.
-    find: if (!at) for (let far = 0.3; far < 4; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (land.isFree(p.x, p.z)) { at = p; break find; } }
-    this.launch = at ?? { x, z }; this.from = { x, y, z, facing: this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.walks = { x: 0, z: 0 }; this.tell(true);
+    find: if (!at) for (let far = 0.3; far < 10; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (land.isFree(p.x, p.z)) { at = p; break find; } }
+    // From the middle of a pond it is a longer leap, and they look where they land.
+    this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = RIDE.drops + away * 0.09; this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.walks = { x: 0, z: 0 }; this.tell(true);
   }
   /** The rules of the page have to know where you are, too. */
   private tell(now = false) { const t = performance.now(); if (!now && t - this.told < 400) return; this.told = t; (globalThis as unknown as { goTo?(x: number, z: number): void }).goTo?.(...(this.mode === 'free' || this.mode === 'down' ? [this.launch.x, this.launch.z] as const : [this.x, this.z] as const)); }

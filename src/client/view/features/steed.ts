@@ -7,7 +7,10 @@ import { BODY, BONES } from '../../steed/body';
 import { clamp, ease, mix, RIDE, Spring, steed } from '../../steed/ride';
 import { Tail } from '../../steed/tail';
 import { INK_VALUES } from '../ink';
+import { fightOf } from '../../fight';
 import { SKY } from '../sky';
+import { Bits } from './bits';
+import type { ForestView } from '../forest/forest';
 import type { FeatureView, Scene } from './scene';
 import { PAINT } from './wim';
 
@@ -17,6 +20,8 @@ const id = (name: string) => BONES.findIndex(b => b[0] === name), N = BONES.leng
 /** The seat, on the back of the body as it stands. SIT: how much of the rider's robe lies below it. */
 const SEAT = new V3(0, 1.235, -0.14), SIT = 0.235, UNIT = 0.03;
 
+/** Drops of a pond. */
+const WET = [0xe2f6e8, 0xb9e4dc, 0x9ad8cc];
 const NOISE = /* glsl */`float h3(vec3 p){p=fract(p*vec3(.1031,.103,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float ns(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+1.),f.x),f.y),f.z);}`;
 const SKIN = /* glsl */`uniform mat4 uBones[${N}]; in vec4 aBone, aMuch; mat4 skin(){return uBones[int(aBone.x+.5)]*aMuch.x+uBones[int(aBone.y+.5)]*aMuch.y+uBones[int(aBone.z+.5)]*aMuch.z+uBones[int(aBone.w+.5)]*aMuch.w;}`;
@@ -88,6 +93,12 @@ function live(game: Game): Scene {
   const flops = [0, 1].map(() => ({ ear: new Spring(0, 11, 0.75), lobe: new Spring(0, 9, 0.65), yaw: new Spring(0, 8, 0.8) })); let headWas = 1.9, headFast = 0;
   let air = 0, nose = 0, bank = 0, fast = 0, holds = 0;
 
+  /** Its hooves on a pond: a ring and a few drops where each comes down, and a small plip or plop. */
+  let land: ForestView | null = null, leapt = false, wet = 0; const rounds = [0, 0, 0, 0], falls: string[] = [], bits = new Bits(); bits.mesh.visible = false; group.add(bits.mesh);
+  function hoof(name: string, big: number) {
+    const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (!land?.splash(at.x, at.z)) return;
+    bits.throw('drop', Math.round(2 + 4 * big), at.x, at.z, steed.facing, 1.5, 0.8 + 1.3 * big, WET, 0.05, 0.06); wet = 1.5; if (game.me) fightOf(game).note({ t: 'splash', who: game.me.id, big: big * 0.8 });
+  }
   /** The stride. Every leg goes its own round: back while it carries, and up and forward again. */
   function run(t: number, dt: number) {
     const { stride: p, gallop: g, speed } = steed, u = steed.jump?.u ?? 1; air += ((steed.jump && u < 0.86 ? 1 : 0) - air) * (1 - exp(-dt * 11)); nose += ((steed.jump ? 0.3 * cos(PI * u) : 0) - nose) * (1 - exp(-dt * 13)); const m = steed.moves * (1 - air), w = m * (1 - g), r = m * g, still = (1 - steed.moves) * (1 - air);
@@ -104,7 +115,7 @@ function live(game: Game): Scene {
     for (const [i, a] of [0.55, 0.8, 1].entries()) J[`tail${i + 1}`]!.rotation.set(r * (0.1 * (1 - i) + 0.13 * a * wave(0.12 + i * 0.13)) + 0.05 * a * sin(t * 1.4 - i * 0.8), (0.1 + 0.05 * m) * a * sin(t * 1.9 - i * 0.9) - swing * 0.06, 0);
     for (let i = 0; i < 2; i++) {
       for (const front of [true, false]) {
-        const off = front ? mix([0.25, 0.75][i]!, [0.4, 0.55][i]!, g) : mix([0.5, 0.0][i]!, [0.12, 0.0][i]!, g), q = (((p - off) % 1) + 1) % 1, c = cos(TAU * q), lifts = q > 0.46 ? Math.pow(sin(PI * (q - 0.46) / 0.54), 1.4) : 0;
+        const off = front ? mix([0.25, 0.75][i]!, [0.4, 0.55][i]!, g) : mix([0.5, 0.0][i]!, [0.12, 0.0][i]!, g), q = (((p - off) % 1) + 1) % 1, leg = i * 2 + (front ? 0 : 1), down = q < rounds[leg]! - 0.5 && !steed.jump,  c = cos(TAU * q), lifts = q > 0.46 ? Math.pow(sin(PI * (q - 0.46) / 0.54), 1.4) : 0; rounds[leg] = q; if (down && steed.moves > 0.3) falls.push(`${front ? 'toe' : 'heel'}${i}`);
         if (front) {
           J[`arm${i}`]!.rotation.set(-(w * 0.4 * c + r * (0.78 * c + 0.12)) - lifts * (w * 0.12 + r * 0.22), 0, 0); J[`knee${i}`]!.rotation.set(lifts * (w * 0.75 + r * 1.55), 0, 0); J[`toe${i}`]!.rotation.set(lifts * (w * 0.4 + r * 0.75) + max(0, -c) * r * 0.25, 0, 0);
         } else {
@@ -120,6 +131,8 @@ function live(game: Game): Scene {
     const headAt = steed.up + J.body!.position.y + J.neck!.rotation.x * -0.5, headGoes = (headAt - headWas) / max(dt, 0.004), jolt = clamp((headGoes - headFast) / max(dt, 0.004), -30, 30); headWas = headAt; headFast = headGoes;
     flops.forEach((f, i) => { const s = i ? 1 : -1; f.ear.go(clamp(-headGoes * 0.07 - jolt * 0.002, -0.05, 0.18) + fast * 0.12 + still * 0.03 * sin(t * 1.3 + i), dt); f.lobe.go(clamp(-headGoes * 0.11 - jolt * 0.003, -0.07, 0.24) + fast * 0.18, dt); f.yaw.go(fast * 0.4 + clamp(steed.turns, -3, 3) * 0.04 * s, dt); J[`ear${i}`]!.rotation.set(0, s * f.yaw.x, s * f.ear.x); J[`lobe${i}`]!.rotation.set(f.yaw.x * 0.5, 0, s * f.lobe.x); });
     root.updateMatrixWorld(true); joints.forEach((o, i) => uBones.value[i]!.multiplyMatrices(o.matrixWorld, unrest[i]!));
+    // Down from a leap it lands on all four.
+    if (leapt && !steed.jump) for (const name of ['toe0', 'toe1', 'heel0', 'heel1']) hoof(name, 1); else if (steed.here > 0.5) for (const name of falls) hoof(name, 0.2 + 0.5 * g); falls.length = 0; leapt = !!steed.jump;
     const s = placed('body', SEAT.x, SEAT.y, SEAT.z), h = placed('hips', SEAT.x, SEAT.y, SEAT.z); s.lerp(h, 0.35); steed.seat.x = s.x; steed.seat.y = s.y; steed.seat.z = s.z;
   }
 
@@ -142,9 +155,9 @@ function live(game: Game): Scene {
       if (t <= dt * 1.5) { bounce.x = bounce.v = nods.x = nods.v = sways.x = sways.v = 0; seatFast = 0; }
     } else if (mode === 'down') {
       // For a moment they keep going as they rode, a little up, and then down onto their feet.
-      const u = clamp(t / RIDE.drops), k = 1.34 * u - 0.34 * u * u; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); y = mix(from.y, ground, u * u * (1.5 - 0.5 * u)) + 0.2 * sin(PI * clamp(u * 1.15)) * (1 - u * 0.4); facing = from.facing;
+      const u = clamp(t / steed.drops), k = 1.34 * u - 0.34 * u * u; x = mix(from.x, launch.x, k); z = mix(from.z, launch.z, k); y = mix(from.y, ground, u * u * (1.5 - 0.5 * u)) + (0.2 + (steed.drops - RIDE.drops) * 1.6) * sin(PI * clamp(u * 1.15)) * (1 - u * 0.4); facing = turned(steed.facing, from.facing, ease(u * 2.5));
       sits = 1 - ease(u * 1.5); lean = mix(lean, 0.06, ease(u * 1.4)); arms *= 1 - ease(u * 1.6); out = mix(out, 0, ease(u * 2 - 1)) + 0.5 * sin(PI * u);
-      if (u >= 1) { const b = sin(PI * Math.pow(clamp((t - RIDE.drops) / RIDE.lands), 0.7)); y = ground; drop = 3.4 * b; squash = 0.07 * b; lean = 0.06 + 0.1 * b; out = 0; }
+      if (u >= 1) { const b = sin(PI * Math.pow(clamp((t - steed.drops) / RIDE.lands), 0.7)); y = ground; drop = 3.4 * b; squash = 0.07 * b; lean = 0.06 + 0.1 * b; out = 0; }
     }
     const on = mode === 'on', side = on ? sways.x : bank * sits; steed.rider.x = x; steed.rider.y = y; steed.rider.z = z; steed.rider.facing = facing;
     if (on) steed.from.y = y;
@@ -199,16 +212,17 @@ function live(game: Game): Scene {
     at.needsUpdate = how.needsUpdate = turn.needsUpdate = born.needsUpdate = true;
   }
 
-  const solid = group.children.filter(o => o !== fog); let called = 0;
+  const solid = group.children.filter(o => o !== fog && o !== bits.mesh); let called = 0;
   const walkers = [{ x: 0, z: 0, r: 0.45 }, { x: 0, z: 0, r: 0.45 }];
   return {
-    group, grounded: true, early: true, walkers,
+    group, grounded: true, early: true, walkers, onLand(to) { land = to; },
     frame(now, elapsed) {
       const dt = min(0.05, max(0.001, elapsed / 1000)), t = now / 1000;
       if (!steed.placed) { if (__TRY__) Object.assign(globalThis, { steed, land: game.land }); /* for trying it from a script */ if (!game.me) return; steed.placed = true; }
       uT.value = t % 1000; steed.update(game, dt); const { here } = steed; uHere.value = here; for (const m of solid) m.visible = here > 0;
       if (steed.calls !== called) { called = steed.calls; tail.fresh = true; fast = steed.speed / RIDE.fast; bank = air = nose = 0; }
       if (here > 0) { run(t, dt); tail.frame(uBones.value[id('tail1')]!, t, dt, steed.ground, clamp(fast), min(1, steed.pop.x)); }
+      wet = max(0, wet - dt); bits.mesh.visible = wet > 0; if (wet) bits.frame(dt);
       ride(dt); if (here > 0) reins(); fog.visible = here > 0 || alive > 0; if (fog.visible) mist(t, dt); uLow.value = steed.ground;
       walkers.forEach((o, i) => { const k = i ? -0.45 : 0.45, off = here > 0.4 ? 0 : 1e4; o.x = steed.x + sin(steed.facing) * k + off; o.z = steed.z + cos(steed.facing) * k; });
     },
