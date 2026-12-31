@@ -287,6 +287,8 @@ interface Hero {
   bites: { steps: number; x: number; z: number; dir: number; by: ImpKind; rank: number; imp: number }[];
   /** Whether the last news about imps had none in it. */
   alone: boolean;
+  /** How much armor they were last told they have, and below 0 before that. */
+  armor: number;
   /** What everyone was last told this person fights with. */
   weapon: WeaponName;
   /** What their board makes of it. */
@@ -367,7 +369,7 @@ class Fight {
   hero(player: Player): Hero {
     const key = this.adventure.key(player);
     let hero = this.heroes.get(key);
-    if (!hero) this.heroes.set(key, hero = { health: this.most(player), most: this.most(player), worn: this.fromGear(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, attacks: 0, finale: 0, finales: 0, kept: null, spent: null, opens: false, simmers: 0, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
+    if (!hero) this.heroes.set(key, hero = { armor: -1, health: this.most(player), most: this.most(player), worn: this.fromGear(player), safeUntil: 0, downUntil: 0, healAt: 0, fought: -Infinity, mendAt: this.adventure.now + HERO.mend, move: -1, attacks: 0, finale: 0, finales: 0, kept: null, spent: null, opens: false, simmers: 0, giant: 0, free: 0, again: 0, dashes: player.dashes, ahead: false, leaps: 0, late: 0, waits: null, bites: [], alone: false, weapon: 'fists', quick: 1, pace: 1, big: 1, flurry: [], began: { x: 0, z: 0 }, blow: null, look: null });
     return hero;
   }
   /** The most health someone has of their own. It is saved. */
@@ -407,7 +409,7 @@ class Fight {
 
   joined(player: Player) {
     const hero = this.hero(player);
-    hero.alone = false; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
+    hero.armor = -1; hero.alone = false; hero.late = 0; hero.waits = null; hero.bites = []; hero.weapon = 'fists'; hero.quick = hero.big = 1; hero.finales = 0; hero.opens = false; hero.giant = 0; hero.simmers = 0; hero.blow = null; hero.flurry = [];
     for (const other of this.adventure.players.values()) if (other !== player && this.hero(other).weapon !== 'fists') this.arm(other, player);
     this.tell(player); tellCombat(this.adventure, player);
   }
@@ -448,6 +450,7 @@ class Fight {
     const { adventure } = this, { now } = adventure, hero = this.hero(player);
     this.rearm(player);
     this.measure(player);
+    if (adventure.gear) { const armor = round(armorOf(adventure, player)); if (armor !== hero.armor) { hero.armor = armor; adventure.news('combat', { armor }, player); } }
     if (hero.look && now < hero.free) { hero.look.x = player.x; hero.look.z = player.z; }
     if (hero.downUntil) {
       hero.blow = null; hero.flurry = [];
