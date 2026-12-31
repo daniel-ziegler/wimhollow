@@ -35,7 +35,6 @@ export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('pull-plants'),
   ...more('terraces', 'XZtrG', 'The Honey Terraces: does it run smoothly now?', 'stage=camp-terraces&party=damage.4.good.later&time=day', 'Fight your way up to the queen, with honey flying everywhere. Only watch for moments in which the picture stops.', 'This was the slowest place in the game. If it still stops somewhere, press F2 there and send the report with your answer.'),
   ...stop('after-end'),
-  ...stop('screen-lacks'),
   ...stop('screen-inventory'),
   ...stop('screen-patch'),
 ];
