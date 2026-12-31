@@ -15,6 +15,7 @@ import { picture } from '../pictures';
 import { PICTURES } from './building-pictures';
 import { housePicture, type What } from './tray-pictures';
 import type { App } from './screen';
+import { tipOf, trayTips } from './tray-tips';
 import './tray.css';
 // Cut out of the pictures of the furniture, so that the tabs all look alike.
 import beds from '../tray/beds.webp';
@@ -67,6 +68,18 @@ const MOVE = line('M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12
 const face = (id: PieceId) => `<img src="${pieceUrl(id)}" alt="" draggable="false">`;
 const tabFace = (url: string) => `<img src="${url}" alt="" draggable="false">`;
 const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('wall', 'stone')], ['windows', 'Windows', housePicture('window', 'cream')], ['doors', 'Doors', housePicture('door', '')], ['floors', 'Floors', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['garden', 'Garden', face('oak_barrel')], ['bed', 'Beds', tabFace(beds)], ['seat', 'Seats', tabFace(seats)], ['table', 'Tables', tabFace(tables)], ['store', 'Storage', tabFace(storage)], ['light', 'Lights', tabFace(lights)], ['decor', 'Decor', tabFace(decor)]];
+/** What the tips say. A | begins a new line. */
+const TAB_TIPS: Record<Tab, string> = {
+  all: 'Everything that you can build.', recent: 'What you used last.', walls: 'Walls in every style. Hold the mouse button and drag to build a row.', windows: 'Pieces of wall with a window in them.', doors: 'Doors to walk through. Two side by side open together.',
+  floors: 'Floors, and stairs to the next story.', roofs: 'Roofs, and the windows and chimneys that go on them. A roof hides while you are under it.', garden: 'Flower pots and plants for outside, and flower boxes that hang under windows.',
+  bed: 'Beds for your home.', seat: 'Chairs, stools, benches and sofas.', table: 'Tables. Small things can stand on them.', store: 'Shelves, cupboards and dressers.', light: 'Lamps and candles.', decor: 'Rugs, pictures and small things.',
+};
+const HOUSE_TIPS: Record<What, string> = {
+  wall: 'Click the ground to build it, or hold and drag for a row.', window: 'A piece of wall with a window. It can also take the place of a wall.', door: 'Goes on the ground, or in place of a wall. Two side by side open together.',
+  floor: 'Click the ground, or hold and drag to lay more. It ends at the walls by itself.', stairs: 'Go up them, and lay the floor of the next story from there.',
+  roof: 'Goes over your rooms and makes two slopes with a ridge.', hip: 'Goes over your rooms and slopes down on all four sides.', dormer: 'Click the slope of a roof that you built.', chimney: 'Click a roof that you built.',
+};
+const FORM_TIPS: Partial<Record<Form, string>> = { [STRAIGHT]: 'Rotate it for walls that go across at 45°.', [CURVE]: 'A quarter of a small circle, for round corners.', [LARGE_CURVE]: 'A quarter of a circle twice as wide.' };
 const kindOf = (id: Id): Kind => (isYard(id) ? 'walls' : isHouse(id) ? read(id).kind : KINDS[partOf(id)]);
 const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? (read(id).top ? 'any' : read(id).style || 'wood') : packOf(id));
 const STYLES: readonly [string, string][] = [['', 'Any style'], ['wood', 'Wood'], ...PLAIN_IDS.map(id => [id, PLAINS[id].name] as [string, string]), ['stonework', 'Rough stone'], ...PACK_IDS.map(id => [id, PACKS[id].name] as [string, string])];
@@ -80,16 +93,18 @@ export function startTray(app: App) {
   const { game } = app, box = document.createElement('section'), key = (name: string) => `<kbd>${name}</kbd>`;
   box.id = 'tray'; box.hidden = true; box.setAttribute('aria-label', 'Build');
   box.innerHTML = `<div class="forms" role="toolbar" aria-label="Shape"></div>
-<div class="tabs" role="tablist">${TABS.map(([id, name, pic]) => `<button type="button" role="tab" data-tab="${id}" title="${name}">${pic}<span>${name}</span></button>`).join('')}</div>
-<div class="find"><select aria-label="Style">${STYLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select><label>${LENS}<input type="text" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>
-<button type="button" class="round seek" aria-label="Search">${LENS}</button>
+<div class="tabs" role="tablist">${TABS.map(([id, name, pic]) => `<button type="button" role="tab" data-tab="${id}" ${tipOf(name, TAB_TIPS[id])}>${pic}<span>${name}</span></button>`).join('')}</div>
+<div class="find"><select aria-label="Style" ${tipOf('Style', 'Shows only pieces in one style.')}>${STYLES.map(([id, name]) => `<option value="${id}">${name}</option>`).join('')}</select><label ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}<input type="text" placeholder="Search" aria-label="Search" autocomplete="off" spellcheck="false"></label></div>
+<button type="button" class="round seek" aria-label="Search" ${tipOf('Search', 'Looks through all pieces by name, style or material.')}>${LENS}</button>
 <div class="cards"></div>
-<button type="button" class="more" aria-label="Show more at once" title="Show more at once">${UP}</button>
-<div class="deeds"><button type="button" data-do="turn">${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" title="Pick up furniture and move it"><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take">${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set"><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done">${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
+<button type="button" class="more" aria-label="Show more at once" ${tipOf('Show more', 'Makes the tray taller, or small again.')}>${UP}</button>
+<div class="deeds"><button type="button" data-do="turn" ${tipOf('Rotate', 'Turns the piece by 45° each time. The dark dot shows how it stands.')}>${key('R')}<i class="dial"></i><span>Rotate</span></button><button type="button" data-do="move" ${tipOf('Move', 'Click furniture that you set down to pick it up, then click its new place.')}><i>${MOVE}</i><span>Move</span></button><button type="button" data-do="take" ${tipOf('Take back', 'Click a piece to take it back. You get its materials, and furniture is kept for you.|The right mouse button does the same at any time.')}>${key('X')}<i>${PICTURES.take}</i><span>Take back</span></button><button type="button" data-do="set" class="set" ${tipOf('Set down', 'Puts the furniture where it is now.')}><i>${CHECK}</i><span>Set down</span></button><button type="button" data-do="done" ${tipOf('Done', 'Closes the tray. What you built stays.')}>${key('B')}<i>${CHECK}</i><span>Done</span></button></div>`;
   document.getElementById('hud')!.append(box);
   const q = <E extends HTMLElement>(what: string) => box.querySelector<E>(what)!, list = q('.cards'), cards = drawnIn(list), shapes = q('.forms'), search = q<HTMLInputElement>('input'), style = q<HTMLSelectElement>('select'), dial = q('.dial');
   let tab: Tab = 'walls', recent: Id[] = [], begun = false, dialed = '', shaped = '';
 
+  trayTips(box);
+  const tellOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'A low wall for a yard. Click the ground, or hold and drag for a row.' : 'A gate for stone walls. It can also take the place of one.') : isHouse(id) ? HOUSE_TIPS[read(id).what] : hangs(id) ? (partOf(id) === 'flowerbox' ? 'Hangs under a window.' : 'Hangs on a wall.') : 'Click it, then click where it should stand.');
   /** What the wand builds now. */
   let held: Exclude<Id, PieceId> | null = null;
   const hand = () => furnishing.hands!;
@@ -143,13 +158,14 @@ export function startTray(app: App) {
     const now = chosen(), { bag } = game, all = shown(), taking = wand.out && wand.tool === 'take';
     cards.draw(all.length ? all.map((id, i) => {
       const kept = !isPieceId(id) ? 0 : furnishing.has.kept[id] ?? 0;
-      const cost = kept ? `<em>${kept} put away</em>` : listItems(takes(id)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}: you have ${bag[item] ?? 0}">${picture(item, false, true)}${of}</span>`).join('');
-      return `<button type="button" data-id="${id}" class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style, cutOf(read(id).what, read(id).style)) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
+      const cost = kept ? `<em>${kept} put away</em>` : listItems(takes(id)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}">${picture(item, false, true)}${of}</span>`).join('');
+      const needs = kept ? 'You put it away, so it costs nothing.' : `Takes ${listItems(takes(id)).map(([item, of]) => `${itemInfo(item).name} ×${of} (you have ${bag[item] ?? 0})`).join(', ')}.`;
+      return `<button type="button" data-id="${id}" ${tipOf(titleOf(id), `${tellOf(id)}|${needs}`)} class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style, cutOf(read(id).what, read(id).style)) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
     }) : [`<p>${search.value ? 'Nothing found' : tab === 'recent' ? 'What you build shows up here' : 'Nothing in this style'}</p>`]);
     for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(!search.value && b.dataset.tab === tab));
-    const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
+    const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" ${tipOf(name, FORM_TIPS[form]!)} aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
     // Doors, windows and floors come in several designs. They stand before the shapes of a wall.
-    const own = now !== null && isHouse(now) ? read(now) : null, names = own && DESIGNS[own.what], rows = `${names && own ? (Object.keys(names) as Cut[]).map(cut => `<button type="button" data-cut="${cut}" aria-pressed="${cut === cutOf(own.what, own.style)}">${housePicture(own.what, own.style, cut)}<span>${names[cut]}</span></button>`).join('') : ''}${names && looks ? '<hr>' : ''}${looks}`;
+    const own = now !== null && isHouse(now) ? read(now) : null, names = own && DESIGNS[own.what], rows = `${names && own ? (Object.keys(names) as Cut[]).map(cut => `<button type="button" data-cut="${cut}" ${tipOf(names[cut]!, `Changes the design of the ${own.name.toLowerCase()}.`)} aria-pressed="${cut === cutOf(own.what, own.style)}">${housePicture(own.what, own.style, cut)}<span>${names[cut]}</span></button>`).join('') : ''}${names && looks ? '<hr>' : ''}${looks}`;
     shapes.hidden = !rows;
     if (rows !== shaped) shapes.innerHTML = shaped = rows;
     const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');
