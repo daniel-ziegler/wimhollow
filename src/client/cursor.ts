@@ -11,7 +11,7 @@ const halves = (whole: string, half: string, light: string, shade: string, more 
 const bar = (line: string, color: string, wide: number) => `<path d="${line}" stroke-width="${wide + 4}"/><path d="${line}" stroke="${color}" stroke-width="${wide}"/>`;
 const LOOKS = {
   arrow: {
-    colors: { plain: ['#fffaf0', '#ecd5b0'], press: ['#a9ecdb', '#5cc4b0'], lit: ['#ffffff', '#bdf0fb'] } as Colors,
+    colors: { plain: ['#fffaf0', '#a9dbea'], press: ['#a9ecdb', '#5cc4b0'], lit: ['#ffffff', '#bdf0fb'] } as Colors,
     draw: ([light, shade]: readonly string[]) => halves('M0 0C4.6 6.6 7.8 14.4 8.8 23Q8.9 24.8 7.3 24.2C4.8 22.6 2.4 21.4 0 20.8C-2.4 21.4 -4.8 22.6 -7.3 24.2Q-8.9 24.8 -8.8 23C-7.8 14.4 -4.6 6.6 0 0Z', 'M0 1.6V19.9C-2.6 20.4 -5 21.6 -7.8 23.4C-6.8 14.6 -4 7.4 0 1.6Z', light!, shade!),
   },
   sword: {
