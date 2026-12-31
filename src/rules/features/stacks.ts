@@ -2,6 +2,7 @@
 // Only with SPIRIT.on so far. Everywhere else an element does what elements.ts says.
 // Whoever hits an enemy adds to the same stacks, so friends build them up together. Only those of shadow belong to one person each (`darken`). Harm from here is never a hit of its own: it puts nothing on.
 import type { Adventure, Note } from '../adventure';
+import { laysFor, mightOf } from './blows';
 import { STEP_MS } from '../config';
 import { bent, ELEMENTALS, MIXES, mixed, rulesFor, type Bend, type Hold, type Rules } from '../elementals';
 import { far, round } from '../numbers';
@@ -199,7 +200,7 @@ export const stacks: Feature = {
   left(adventure, player) { swings.get(adventure)?.delete(player); for (const all of worldOf(adventure).on.values()) for (const s of all.values()) s.fed.delete(player); worldOf(adventure).marks.delete(player); },
   step(adventure) {
     const world = worldOf(adventure), { now } = adventure, mine = swings.get(adventure);
-    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { const weapon = buildOf(adventure, player).slots.weapon, last = hit.some(h => isLast(adventure, player, h.move)); soak(adventure, player, lastOnly(weapon, last), hit, last, weapon?.might); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); } }
+    if (mine?.size) { const all = [...mine]; mine.clear(); for (const [player, hit] of all) { const weapon = buildOf(adventure, player).slots.weapon, last = hit.some(h => isLast(adventure, player, h.move)), laid = laysFor(adventure, player), part = laid ? mightOf(laid, hit[0]!.move) : 1; soak(adventure, player, lastOnly(weapon, laid ? part > 0 : last), hit, last, laid && part ? part * (weapon?.might ?? 1) : weapon?.might); const one = hit.filter(h => !h.apart); if (one.length) clone(adventure, player, one); for (const h of hit) if (h.apart) clone(adventure, player, [h], adventure.random() * Math.PI * 2); } }
     for (const [player, own] of world.marks) fade(adventure, player, own);
     for (const [who, all] of world.on) {
       for (const [element, s] of all) if (now >= s.until) all.delete(element);

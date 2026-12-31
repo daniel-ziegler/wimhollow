@@ -80,6 +80,7 @@ import { tinted } from '../wind/burst';
 import { airOf, type Blade as WindBlade, type Wind } from '../wind/wind';
 import { drivenBy, Gashes, throwOff } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
+import { fromRight, KINDS, LAID, LAY, RELAID, type Slot } from '../../../rules/features/blows';
 import { TURNED } from '../../../rules/features/turned';
 import type { FeatureView, Near, Scene } from './scene';
 import { Cuts } from './cuts';
@@ -1051,9 +1052,29 @@ if (TEST !== null) for (const weapon of Object.keys(WEAPONS) as WeaponName[]) {
   const trail = { ...TRAIL };
   // The spin has sliders of its own.
   const spin = weapon === 'frostfang' ? base.slice(-1) : [], combo = base.slice(0, base.length - spin.length);
-  trails.set(weapon, trail); tuneSwings(weapon, combo, ownStops(weapon, base.length), trail, cuts => MOVED.set(weapon, [...cuts, ...spin]));
+  trails.set(weapon, trail); tuneSwings(weapon, combo, ownStops(weapon, base.length), trail, cuts => { if (weapon !== LAID || !LAY.chain) MOVED.set(weapon, [...cuts, ...spin]); });
   if (spin.length) tuneSpin();
 }
+/** The same cut, so many times as slow. */
+const paced = (cut: Cut, by: number): Cut => ({ ...cut, from: cut.from * by, for: cut.for * by, rest: cut.rest * by, ...(cut.stays && { stays: cut.stays * by }), ...(cut.lifts && { lifts: cut.lifts * by }), ...(cut.leaps && { leaps: { ...cut.leaps, from: cut.leaps.from * by, to: cut.leaps.to * by } }), ...(cut.tracks && { tracks: Object.fromEntries(Object.entries(cut.tracks).map(([part, spots]) => [part, spots.map(([ms, at]) => [ms * by, at] as const)])) }) });
+/** Only an experiment (rules/features/blows.ts): draws the combo that somebody put together, out of blows that swords have already. Each begins on the side where the one before ended. */
+function layCuts() {
+  const { chain } = LAY, silver = SNAPPED.get(LAID) ?? (MOVED.delete(LAID), waysOf(LAID)!), smash = waysOf('thorn_sword')![2]!, stops = ownStops(LAID, silver.length);
+  if (!chain) { MOVED.delete(LAID); stops.splice(0, stops.length, ...SILVER_STOPS); return; }
+  const last = chain.length - 1, crossed = OTHERS[LAID]!(silver);
+  const one = ({ blow }: Slot, i: number, right: boolean): Cut => {
+    const end = i === last, slash = silver[right ? 2 : 1]!;
+    if (blow === 'stab') return end ? silver[4]! : (right ? silver : crossed)[0]!;
+    // It lands at `contact` in KINDS: the smash does so at 400 ms.
+    if (blow === 'slam') return end ? { ...paced(smash, KINDS.slam.last.contact / 400), oomph: 1.7, glows: true } : { ...paced(smash, KINDS.slam.usual.contact / 400), oomph: 1.1, holds: 30 };
+    return end ? { ...slash, from: KINDS.slash.last.contact - 72, for: 92, rest: 680, holds: 110, oomph: 1.65, glows: true } : slash;
+  };
+  const right = chain.map((slot, i) => one(slot, i, fromRight(i))), left = chain.map((slot, i) => one(slot, i, !fromRight(i))), special = silver.slice(5), here = [...right, ...special];
+  MOVED.set(LAID, here); turnedCuts.set(here, { here, there: [...left, ...special] });
+  stops.splice(0, stops.length, ...chain.map(({ blow }, i) => (i === last ? 88 : blow === 'slash' ? 31 : 59)), 0, 91);
+}
+const SILVER_STOPS = TEST === null ? [] : [...ownStops(LAID, waysOf(LAID)!.length)];
+if (TEST !== null) RELAID.push(layCuts);
 /** What was moved about the trail of a hit, each as a part of the game's own value. An element that makes a trail of its own goes by this too (pack/edge.ts). */
 export function trailNow(weapon: WeaponName, move: number): TrailLook {
   const { wide, tail, fade, strong } = trails.get(weapon) ?? TRAIL, hard = (cuts?: readonly Cut[]) => cuts?.[plain(move)]?.oomph ?? 1;

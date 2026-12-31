@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const KINDS = { solo: 'solo', league: 'league', read: 'league-read', roster: 'roster-make', pick: 'roster-pick', allies: 'allies', grind: 'grind', gains: 'gains', xp: 'xp', farm: 'farm', professions: 'professions', strongholds: 'strongholds', isles: 'isles', places: 'places', lone: 'lone', 'late-camps': 'late-camps', guards: 'guards', crowds: 'crowds', builds: 'builds-run', elements: 'elements', combos: 'combos', groups: 'groups', mantis: 'mantis', wartlock: 'wartlock', camps: 'camps', tiers: 'tiers', elites: 'elites', stuns: 'stuns', patchwork: 'boards' };
+const KINDS = { blows: 'blows', solo: 'solo', league: 'league', read: 'league-read', roster: 'roster-make', pick: 'roster-pick', allies: 'allies', grind: 'grind', gains: 'gains', xp: 'xp', farm: 'farm', professions: 'professions', strongholds: 'strongholds', isles: 'isles', places: 'places', lone: 'lone', 'late-camps': 'late-camps', guards: 'guards', crowds: 'crowds', builds: 'builds-run', elements: 'elements', combos: 'combos', groups: 'groups', mantis: 'mantis', wartlock: 'wartlock', camps: 'camps', tiers: 'tiers', elites: 'elites', stuns: 'stuns', patchwork: 'boards' };
 const asked = Object.keys(KINDS).find(kind => process.argv.includes(`--${kind}`)), what = `${asked ? KINDS[asked] : 'run'}.ts`; process.argv = process.argv.filter(a => a !== `--${asked}`);
 const folder = mkdtempSync(join(tmpdir(), 'balance-')), file = join(folder, 'run.mjs');
 try {
