@@ -9,8 +9,24 @@
 | `client/ui/effects.ts` | What states, patches, chains, Shift and Tags do, read from the rules |
 | `client/ui/item-effects.ts` | The same for weapons, right clicks, boots, food, tools and where materials come from |
 | `client/ui/item-class.ts` | The line below the name: "Bug · 1 pocket" |
-| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding C explains those that say what this item does, and no others |
+| `client/ui/words.ts` | The defined words. Every tooltip underlines them, and pointing at one explains it. Holding Ctrl explains those that say what this item does, and no others |
+| `client/ui/brief.ts` | The short version, which every long tooltip opens with. `SHORT` in `effect.ts` has its few words for each kind of effect |
 | `client/ui/stats.ts`, `numbers.ts` | The table of numbers and the strip with the hits of a combo, with everything attached |
+
+## Short first, everything with C
+
+Tobias asked for this: a tooltip opens in a version that is "way, way, way shorter" and still says how the thing works. C opens the whole one and closes it again, and that is remembered. On a phone the line at the bottom does it. Where no tooltip shows, C opens Crafting.
+
+| Kind | What the short version has |
+| --- | --- |
+| Weapon | The hits of its combo as dots, damage, healing, health and Armor with their arrows, and the right click in a few words |
+| Boots, pendant | Their main numbers, and what Shift does |
+| Patch | What it costs, its first effect and its first drawback. Where that effect only says how it is set off, what comes of it stands there too. An element says what a stack does |
+| Patch on the board | Why it doesn't work, or its first two lines right there |
+| Food | Its first two effects and how long they last |
+| Tool, material, seed | What comes of it, or else the first places it comes from |
+
+Something new gets one by itself, from the same data. What is short already has only one version (`briefOf`). A new kind of effect needs a line in `SHORT` only if its usual sentence is too long for a right click.
 
 ## In which order a tooltip is read
 
