@@ -5,7 +5,7 @@ import { isHalted } from './pace';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
-import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, query, SOLO, STAGE, START, TRY, WORLD } from './address';
+import { REST, APART, AS_ALPHA, FRIENDS, FRONT, KEEPS, MAIN_MENU, OURS, WATCHES_DARK, query, SOLO, STAGE, START, TRY, WORLD } from './address';
 import { ADVENTURES, isLandName, WORLDS } from '../rules/lands';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { whyNotPlace, type Refusal } from '../rules/world';
@@ -183,7 +183,7 @@ const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
 hover = adventuring ? new Hover(game, view, adventuring, mouse, canvas) : null;
 const hud = new Hud(view.forest !== null, view.forest !== null && !adventuring, adventuring !== null);
 keepStates();
-if (OURS) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
+if (WATCHES_DARK) view.dark = new DarkWatch(view.renderer.getContext() as WebGL2RenderingContext);
 const quality = new Quality(view.renderer.getContext() as WebGL2RenderingContext, level => view.fit(level), text => hud.notice(text));
 menu.ways.quality = quality;
 menu.ways.pauses = (alone || solo) && !TOGETHER;

@@ -1,6 +1,6 @@
 // Notices when the world goes dark for a moment and comes back, on the computer where it happens. Whoever looks for the cause has no graphics chip, and people can't tell what a picture of a few milliseconds was.
-// Each picture is shrunk to a few points, which are read some pictures later, once the graphics chip has them, so nothing ever waits for it.
-// Only for the team (`OURS`). It stays in this page, and goes along with a note and the report of F2.
+// Each picture is shrunk to a few points, which are read some pictures later, once the graphics chip has them.
+// Reading them can still hold the game up: up to 0.8 seconds on a computer with a real graphics card. So it only runs for the team and with `?dark` in the address (`WATCHES_DARK`). It stays in this page, and goes along with a note and the report of F2.
 
 const WIDE = 16, HIGH = 9, POINTS = WIDE * HIGH;
 /** The sum of red, green and blue up to which a point is dark, and from which it was not. */

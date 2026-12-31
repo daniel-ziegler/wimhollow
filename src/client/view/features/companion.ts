@@ -8,6 +8,7 @@ import type { Lamp } from '../sky';
 import { RIGHT } from '../ruin/picture';
 import { WimBody } from '../wim-body';
 import { Lights } from './goals';
+import { tablet } from './ruin';
 import { carved } from './small-ruins';
 import type { FeatureView, Scene } from './scene';
 
@@ -23,6 +24,9 @@ const TRAIL = { every: 0.32, waits: 0.5, lasts: 1.9, size: 0.17, most: 40 } as c
 const SPARKS = { many: 7, lasts: 1.7, wide: 0.42, low: -0.25, high: 0.6, size: 0.13 } as const;
 interface Bit { x: number; y: number; z: number; age: number; own: number }
 
+/** Someone looks at a stone from close up. Then it isn't there, or it would float over the words. */
+const isReading = () => carved.read !== null || tablet.read;
+
 function live(game: Game): Scene {
   const group = new THREE.Group(), body = new WimBody(), lights = new Lights(), sparks = new Lights(true), lamps: Lamp[] = [], at = new THREE.Vector3(), bits: Bit[] = [], last = new THREE.Vector3();
   group.add(body.group, lights.mesh, sparks.mesh); sparks.mesh.renderOrder = 10;
@@ -31,7 +35,7 @@ function live(game: Game): Scene {
     group, early: true, lamps,
     frame(now, elapsedMs) {
       const mine = companionOf(game), calls = CALLING.at, shows = calls !== null || mine.clear > 0.02, seconds = Math.min(elapsedMs, 100) / 1000;
-      body.group.visible = shows && carved.read === null; lamps.length = 0;
+      body.group.visible = shows && !isReading(); lamps.length = 0;
       if (shows) {
         if (calls) at.set(calls.x, CALLS.high + 0.06 * Math.sin(now / 480), calls.z); else at.set(mine.at.x + mine.drift.x + RIGHT.x * mine.drift.across, mine.at.y + mine.drift.up, mine.at.z + mine.drift.z + RIGHT.z * mine.drift.across);
         const moves = !calls && mine.call ? wiggle(mine.call, (performance.now() - mine.call.at) / 1000) : null;
@@ -59,7 +63,7 @@ function live(game: Game): Scene {
       }
       sparks.done(shows && !calls ? SPARKS.many : 0);
       // Nothing of it floats over a stone that someone reads.
-      lights.mesh.visible = sparks.mesh.visible = carved.read === null;
+      lights.mesh.visible = sparks.mesh.visible = !isReading();
     },
   };
 }
