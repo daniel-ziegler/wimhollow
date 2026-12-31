@@ -102,7 +102,7 @@ function* hollow(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, most = 
   if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild } = land.map, free = open(land, closedWithGear(a), hides), covered = vineCovers(land);
   if (!wild?.hollow) return [];
-  const spots = yield* scattered(land, salt, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && (!land.map.places || wild.path(s.x, s.z) < PATCH.path) && wild.shore(s.x, s.z) > 1);
+  const spots = yield* scattered(land, salt, s => { if (inHollow(land, s) !== 1) return false; const path = wild.path(s.x, s.z); return path > 1.2 && (!land.map.places || path < PATCH.path) && wild.shore(s.x, s.z) > 1; });
   return yield* pickFrom(land, kind, spots, salt + 2, s => land.isFree(s.x, s.z, ROOM) && alone(s) && free(s) && !covered(s), most);
 }
 /** On open grass in the forest, this far from a path. */
@@ -110,7 +110,8 @@ function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: n
   if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild, spawn } = land.map, free = open(land, closedWithGear(a), (tree, x, z) => hides({ ...tree, size: tree.size * 1.35 }, x, z));
   if (!wild) return [];
-  const fits = (s: Spot) => { const path = wild.path(s.x, s.z); return path > (land.map.places ? Math.min(from, 1.8) : from) && path < (land.map.places ? PATCH.path : to) && (land.map.places ? isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) < NEAR) && inHollow(land, s) === 0 && wild.shore(s.x, s.z) > 1.2; };
+  // What is quick to say comes first.
+  const fits = (s: Spot) => { if (inHollow(land, s) !== 0 || (land.map.places ? !isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) >= NEAR)) return false; const path = wild.path(s.x, s.z); return path > (land.map.places ? Math.min(from, 1.8) : from) && path < (land.map.places ? PATCH.path : to) && wild.shore(s.x, s.z) > 1.2; };
   const spots = yield* scattered(land, salt, fits);
   return yield* pickFrom(land, kind, spots, salt + 2, s => land.isFree(s.x, s.z, ROOM) && alone(s) && free(s), most);
 }

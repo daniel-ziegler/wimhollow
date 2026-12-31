@@ -83,14 +83,40 @@ export function spread(spots: readonly Spot[], most: number, apart: number, salt
 }
 /** Free ground in plain sight. */
 export const open = (land: Land, closed: readonly Garden[], hides: Hides) => ({ x, z }: Spot) =>
-  land.isFree(x, z, 0.35) && !land.inMarket(x, z) && far({ x, z }, land.map.spawn) > 3 && !closed.some(g => far(g, { x, z }) < g.radius + 0.5) && !land.map.scenery.some(s => Math.abs(s.x - x) < 12 && Math.abs(s.z - z) < 12 && Math.hypot(s.x - x, s.z - z) < 12 && hides(s, x, z));
+  land.isFree(x, z, 0.35) && !land.inMarket(x, z) && far({ x, z }, land.map.spawn) > 3 && !closed.some(g => far(g, { x, z }) < g.radius + 0.5) && !someAround(land.map.scenery, x, z, s => Math.hypot(s.x - x, s.z - z) < REACH && hides(s, x, z));
+/** How far away something can stand and still hide a spot. */
+const REACH = 12;
+/** The scenery of each land by squares of this reach, made once: a land has thousands of trees, and this is asked thousands of times while people play. */
+const squares = new WeakMap<readonly Scenery[], { many: number; at: Map<number, Scenery[]> }>(), square = (x: number, z: number) => Math.floor(z / REACH) * 4096 + Math.floor(x / REACH);
+function someAround(scenery: readonly Scenery[], x: number, z: number, is: (s: Scenery) => boolean): boolean {
+  let all = squares.get(scenery);
+  if (all?.many !== scenery.length) {
+    squares.set(scenery, all = { many: scenery.length, at: new Map() });
+    for (const s of scenery) { const key = square(s.x, s.z), list = all.at.get(key); if (list) list.push(s); else all.at.set(key, [s]); }
+  }
+  const middle = square(x, z);
+  for (let b = -4096; b <= 4096; b += 4096) for (let a = -1; a <= 1; a++) if (all.at.get(middle + a + b)?.some(is)) return true;
+  return false;
+}
 export const inHollow = (land: Land, { x, z }: Spot) => land.map.wild?.hollow?.(x, z) ?? 0;
 
+/** Whether a tile has water within a few tiles. How far a spot is from the shore takes long to work out, and most of the land is far from any. */
+export function besideWater({ map: { tiles, size } }: Land): (x: number, z: number) => boolean {
+  const near = new Uint8Array(size * size), reach = 4;
+  tiles.forEach((tile, at) => {
+    if (tile !== 'water') return;
+    const x = at % size, z = Math.floor(at / size), from = Math.max(0, x - reach), to = Math.min(size, x + reach + 1);
+    for (let row = Math.max(0, z - reach); row <= Math.min(size - 1, z + reach); row++) near.fill(1, row * size + from, row * size + to);
+  });
+  return (x, z) => near[z * size + x] === 1;
+}
 /** Reeds, on the last dry ground along the water of the forest. */
 export function reedSpots(land: Land, closed: readonly Garden[], hides: Hides): Spot[] {
   const { wild, spawn, size } = land.map, spots: Spot[] = [];
   if (!wild) return spots;
+  const wet = besideWater(land);
   for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+    if (!wet(x, z)) continue;
     const spot = { x: x + 0.2 + chance(x, z, 83) * 0.6, z: z + 0.2 + chance(x, z, 84) * 0.6 }, shore = wild.shore(spot.x, spot.z);
     if (shore > 0.35 && shore < 1.1 && far(spot, spawn) < NEAR && wild.path(spot.x, spot.z) > 1.2 && inHollow(land, spot) === 0) spots.push(spot);
   }
