@@ -2,6 +2,7 @@
 // ONLY=toad,quiet looks at some fights, WHO=good,nohealer at some groups, RUNS says how often, SAY=1 tells what happens on the way, and SEED begins elsewhere. WITHOUT=full_moon+life_patch takes patches off everybody.
 // elite-imp, elite-totter and so on are the Elite of that kind with two Veteran imps, as scary as in kinds/dread.ts and with the health that enemies have where people wear that gear (PART=late: late in the game). AS=before fights them as the game has them, and SET=signs.totter.wind=600 tries another number.
 // strong-down, strong-larch and so on are the strongholds, see BIGS below. What they are worth to a group is in gains.ts.
+import { KITS, wearKit } from '../../src/client/allies/kits';
 import './tries';
 import { Party } from '../../src/client/allies/party';
 import type { Ally } from '../../src/client/allies/brain';
@@ -32,6 +33,7 @@ import { mean, random } from './camp-fight';
 import { PLANS } from './isle-plans';
 import { HUNTS, PEAKS, STRONGHOLD, strongholdAt } from '../../src/rules/features/hunts';
 import { boardOf, lay } from '../../src/rules/features/patchwork';
+import type { ItemId } from '../../src/rules/items';
 import { pieceOf } from '../../src/rules/patchwork';
 import { rankOf } from '../../src/rules/features/kinds/ranks';
 
@@ -92,6 +94,10 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: gearFor(fight) }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
   if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
+  // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
+  if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
+  // SWAP=bloom_staff:moonwood_lantern gives everybody who has the one the other instead.
+  if (process.env.SWAP) { const [from, to] = process.env.SWAP.split(':') as [ItemId, ItemId]; players.forEach(p => { const all = boardOf(adventure, p); if (!all.pieces.some(q => q.item === from)) return; adventure.give(p, { [to]: 1 }); lay(adventure, p, { ...all, pieces: all.pieces.map(q => (q.item === from ? { ...q, item: to } : q)) }); if (!boardOf(adventure, p).pieces.some(q => q.item === to)) throw new Error(`${to} does not fit there`); }); }
   // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.
   if (process.env.GEAR === 'some') players.forEach((p, i) => { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free), few = new Set(sewn.slice(0, 3)); void i; lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);

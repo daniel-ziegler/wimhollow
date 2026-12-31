@@ -14,7 +14,7 @@ import { fades } from '../others';
 /** The stone in a weapon, in tiles from the hand: how far up it is and how far it reaches from there. Only what a weapon strikes with its magic counts, and not a jewel on a blade. A new staff or wand needs its line here. */
 export interface Core { readonly y: number; readonly wide: number; readonly tall: number }
 const CORES: { readonly [W in WeaponName]?: Core } = {
-  bloom_staff: { y: 1.04, wide: 0.115, tall: 0.13 }, cloud_staff: { y: 0.735, wide: 0.12, tall: 0.18 }, storm_staff: { y: 0.58, wide: 0.115, tall: 0.2 },
+  bloom_staff: { y: 1.04, wide: 0.115, tall: 0.13 }, cloud_staff: { y: 0.735, wide: 0.12, tall: 0.18 }, moonwood_lantern: { y: 0.72, wide: 0.17, tall: 0.15 }, storm_staff: { y: 0.58, wide: 0.115, tall: 0.2 },
 };
 export const coreOf = (weapon: string): Core | undefined => (CORES as { readonly [name: string]: Core | undefined })[weapon];
 

@@ -4,13 +4,16 @@
 import { Adventure, NEW_ADVENTURE } from '../../src/rules/adventure';
 import { WALK_SPEED } from '../../src/rules/config';
 import { nextNight, ROUND_MS } from '../../src/rules/daytime';
+import { climbAt } from '../../src/rules/climb';
 import { densOf, HERO } from '../../src/rules/features/combat';
 import type { Den } from '../../src/rules/features/dens';
 import type { ImpKind } from '../../src/rules/features/kinds';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
-import { powerOf } from '../../src/rules/features/kinds/ranks';
+import { STRONGHOLD } from '../../src/rules/features/hunts';
+import { levelOfChampion, powerOf, tierOf } from '../../src/rules/features/kinds/ranks';
+import { silkOf } from '../../src/rules/features/silk';
 import { XP } from '../../src/rules/features/levels';
-import { dangerOf } from '../../src/rules/features/tier-spread';
+import { dangerOf, stormAt, stormXp } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
 import { LANDS, WORLDS } from '../../src/rules/lands';
 import { puzzleXp } from '../../src/rules/puzzle-xp';
@@ -30,6 +33,8 @@ const land = LANDS[WORLDS.divided](), restFor = (part: number) => (part <= 0 ? 0
 for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, bosses, days } of STAGES.filter(s => !process.env.STAGE || s.gear === process.env.STAGE)) {
   const adventure = new Adventure(new World(land as never), NEW_ADVENTURE, { now: () => 1e12, random: random(seed * 7001 + 3), ...quiet() } as never, true, true);
   adventure.remember('guide:step', 99); for (const note of bosses) adventure.remember(note, 1); adventure.remember('tiers:days', [days, 0]);
+  // STORM=1 looks at the high mountain as it is after the Tollstorm (`stormAt` in tier-spread.ts).
+  if (process.env.STORM) adventure.remember('late:open', true);
   if (seed === 1 && gear === 'starter') {
     const puzzles = [...adventure.things.values()].filter(t => 'solved' in t.state);
     console.log(`once: ${puzzles.length} puzzles ${puzzles.reduce((n, t) => n + puzzleXp(t, XP.solved), 0)} XP`);
@@ -37,7 +42,7 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, boss
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   const homes = dens.all.filter(den => (levelThere(adventure.land, den.x, den.z) ?? 1) <= areas).map(den => {
     const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
-    return { den, foes, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth), 0) };
+    return { den, foes, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * stormXp(adventure, den)), 0) };
   });
   for (const people of [1, 4]) {
     const known = new Map<string, { seconds: number; hurt: number }>(), fought = (foes: readonly Foe[]) => {
@@ -45,11 +50,15 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, boss
       if (!had) { const all = [1, 2].map(n => fight(foes, people, GEAR[gear]!.pieces, n)); known.set(key, had = { seconds: mean(all.map(r => r.seconds)), hurt: mean(all.map(r => r.hurt)) }); }
       return had;
     };
-    const hunt = (start: Den) => {
+    // Silk counted in Pale silk, without what strongholds give.
+    const silkFrom = (h: (typeof homes)[number]) => h.foes.reduce((n, f) => n + silkOf(tierOf(f.rank), levelOfChampion(f.rank)), 0) * (dens.strong(h.den) ? STRONGHOLD.silk : 1);
+    let silk = 0;
+    const hunt = (start: Den, among = homes) => {
+      silk = 0;
       const due = new Map<Den, number>(); let t = 0, health = 1, xp = 0, at: { x: number; z: number } = start;
       while (t < DAY * 2) {
         let best: (typeof homes)[number] | null = null, most = 0, when = 0;
-        for (const home of homes) {
+        for (const home of among) {
           const way = Math.hypot(home.den.x - at.x, home.den.z - at.z);
           if (way > 160) continue;
           const f = fought(home.foes);
@@ -60,12 +69,17 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, boss
         if (!best) break;
         const f = fought(best.foes), counts = t > DAY / 2;
         health = Math.max(0, Math.min(1, health + Math.max(0, when - t - HERO.rest / 1000) * HERO.heals / (HERO.heal / 1000)) - f.hurt); t = when + f.seconds + PAUSE; at = best.den;
-        if (counts) xp += best.xp;
+        if (counts) { xp += best.xp; silk += silkFrom(best); }
         due.set(best.den, dens.isCamp(best.den) ? nextNight(t * 1000) / 1000 : t + dens.backOf(best.den) / 1000);
       }
+      silk *= t > DAY / 2 ? 60 / (t - DAY / 2) : 0;
       return t > DAY / 2 ? xp / (t - DAY / 2) * 60 : 0;
     };
     const rates = homes.filter((_, i) => i % Math.ceil(homes.length / 8) === 0).map(h => hunt(h.den)).sort((a, b) => a - b), can = homes.filter(h => fought(h.foes).hurt <= 0.85).length;
+    const areas = Map.groupBy(homes.filter(h => h.den.onMountain && !dens.strong(h.den)), h => climbAt(land as never, h.den.x, h.den.z));
+    for (const [area, all] of areas) console.log(`  ${area} ${people}p: ${all.filter(h => fought(h.foes).hurt <= 0.85).length} of ${all.length} homes can be won, mean ${mean(all.map(h => h.xp)).toFixed(0)} XP in ${mean(all.map(h => fought(h.foes).seconds)).toFixed(0)} s for ${(mean(all.map(h => fought(h.foes).hurt)) * 100).toFixed(0)}% of their health; hunting there ${hunt(all[0]!.den, all).toFixed(0)} XP a minute`);
+    const high = homes.filter(h => stormAt(adventure, h.den)), low = homes.filter(h => !stormAt(adventure, h.den));
+    if (high.length) for (const [name, all] of [['the high mountain', high], ['everywhere else', low]] as const) { const silks: number[] = [], from = all.filter((_, i) => i % Math.ceil(all.length / 8) === 0).map(h => { const rate = hunt(h.den, all); silks.push(silk); return rate; }).sort((a, b) => a - b); console.log(`  ${people}p ${name}: ${from[0]!.toFixed(0)} to ${from.at(-1)!.toFixed(0)} XP a minute, middle ${from[from.length >> 1]!.toFixed(0)}, on average ${mean(from).toFixed(0)}, with ${mean(silks).toFixed(1)} silk`); }
     console.log(`${seed} ${gear.padEnd(8)} ${people}p ${homes.length} homes (${can} can be won), mean ${mean(homes.map(h => h.xp)).toFixed(0)} XP a home; hunting nonstop ${rates[0]!.toFixed(0)} to ${rates.at(-1)!.toFixed(0)} XP a minute, middle ${rates[rates.length >> 1]!.toFixed(0)}`);
   }
 }

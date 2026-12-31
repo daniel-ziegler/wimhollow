@@ -9,7 +9,7 @@ export const HELPING = { bare: 1, beam: 2, aims: 1, clear: 3, sweep: 12 };
 /** The Finisher of a shield: friends within `tiles` take this part less damage for a while, long enough that whoever goes on fighting keeps it up. */
 export const GUARDED = { much: 0.25, lasts: 5000, tiles: 5 };
 /** Which clicks heal, and so need a Life Patch without `HELPING.bare`. */
-const HEALS: { readonly [I in ItemId]?: readonly ('left' | 'right')[] } = { bloom_staff: ['left'], cloud_staff: ['left', 'right'], harvest_sickle: ['left'] };
+const HEALS: { readonly [I in ItemId]?: readonly ('left' | 'right')[] } = { bloom_staff: ['left'], cloud_staff: ['left', 'right'], moonwood_lantern: ['left'], harvest_sickle: ['left'] };
 /** Whom a click of this weapon is for. life: whether it has a Life Patch, and for the right click of the Silver Staff whether Life is its first element. */
 export function targetOf(item: ItemId, click: 'left' | 'right', life = false): Target {
   const clicks = CLICKS[item], at = (click === 'left' ? clicks?.left : clicks?.right?.at) ?? 'enemies';
