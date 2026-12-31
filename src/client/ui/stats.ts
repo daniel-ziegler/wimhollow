@@ -12,7 +12,7 @@ import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
 import { givesOf, lessBy } from '../../rules/features/shield';
 import { ENERGIES, holdsOf } from '../../rules/spirit';
-import { trial } from '../skills';
+import { buildsNow } from '../builds';
 import { energyIn, isPast, isQuiver, isRecipeOnTrial, isShield, itemInfo, ITEMS, listItems, RECIPE_IDS, RECIPES, type ItemId } from '../../rules/items';
 import { roomIn } from '../../rules/patchwork';
 import { isRose } from '../rose';
@@ -142,7 +142,7 @@ export function thanOf(item: ItemId): string {
 }
 /** What people make from it: the recipes they know by name, and how many more there are. */
 export function usesOf(item: ItemId): string {
-  const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id)), more = uses.length - known.length;
+  const uses = RECIPE_IDS.filter(id => !isPast(id) && (buildsNow.stall || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), game = who(), known = uses.filter(id => game?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
   // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);

@@ -1,6 +1,6 @@
 // Tooltips are written from data (client/ui/effects.ts). Here the data is held against a fight, and nothing in it may be a text of its own.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { trial } from '../src/client/skills';
+import { buildsNow } from '../src/client/builds';
 // First, because it and elementals.ts need each other.
 import { isPatch, pieceOf, TAG_IDS, type Element } from '../src/rules/patchwork';
 import { linesOf, plainOf, type Does, type Effect } from '../src/client/ui/effect';
@@ -118,7 +118,7 @@ it('every patch says what it does', () => {
 
 describe('every item', () => {
   // Also those of a trial.
-  beforeAll(() => { trial.on = true; }); afterAll(() => { trial.on = false; });
+  beforeAll(() => { buildsNow.stall = true; }); afterAll(() => { buildsNow.stall = false; });
   it('has data for its tooltip', () => {
     // Woven Boots only dash, which their numbers say.
     expect(ALL.filter(item => item !== 'leather_boots' && !itemEffects(item).length && !shiftOf(item))).toEqual([]);
