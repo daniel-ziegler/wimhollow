@@ -1,6 +1,7 @@
 // What was changed about single sounds of a fight in the sound lab (?test=sound, client/ui/sounds/): how loud, how high, how long and so on, and which version of it plays.
 // Whatever isn't in TUNES sounds as its code makes it. combat-sounds.ts asks here for every sound, by its key: "swing.moonsliver.0", "hit.moonsliver.0", "element.fire", "body.imp", or what happens, such as "dash" or "wind.imp".
 import type { Happening } from '../fight';
+import { newestOf, newSounds } from './new-sounds';
 import type { Sounding, Source } from './sounds';
 
 /** What a sound is made of: a recording, or for those made in code a tone or noise. */
@@ -23,7 +24,10 @@ export const NEW: ReadonlySet<string> = new Set(['claw', 'smash', 'rush', 'gathe
 /** What the sound lab is trying right now. Empty everywhere else. */
 export const trying = new Map<string, Tune>();
 export const shippedOf = (key: string): Tune => ({ ...PLAIN, ...(Object.hasOwn(TUNES, key) ? TUNES[key] : null) });
-export const tuneOf = (key: string): Tune => trying.get(key) ?? (Object.hasOwn(TUNES, key) ? shippedOf(key) : PLAIN);
+export const tuneOf = (key: string): Tune => trying.get(key) ?? (Object.hasOwn(TUNES, key) ? shippedOf(key) : newSounds.on ? newestTune(key) : PLAIN);
+/** Kept, because it is asked for with every sound. */
+const newest = new Map<string, Tune>();
+function newestTune(key: string): Tune { let tune = newest.get(key); if (!tune) newest.set(key, tune = { ...PLAIN, take: newestOf(key) }); return tune; }
 
 /** The key of whatever isn't put together from parts. */
 export function keyOf(h: Happening): string {
