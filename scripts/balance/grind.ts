@@ -18,7 +18,7 @@ import { silkFor } from '../../src/rules/features/silk';
 import { trickle } from '../../src/rules/features/teaching';
 import { dangerOf, stormXp } from '../../src/rules/features/tier-spread';
 import { levelThere } from '../../src/rules/hard-places';
-import { THREAD } from '../../src/rules/golden-thread';
+import { THREAD, threadOf, TOP_THREAD } from '../../src/rules/golden-thread';
 import { RECIPES, recipesOf, type ItemId } from '../../src/rules/items';
 import { isPatch } from '../../src/rules/patchwork';
 import { LANDS, WORLDS } from '../../src/rules/lands';
@@ -63,8 +63,7 @@ function sew() {
     if (other && one.silk >= costs(other)) { one.silk -= costs(other); one.has.add(item).add(other); }
   }
   // Then Golden Threads, which each fight counts as many of as the one with the fewest has.
-  const thread = costs('golden_thread');
-  if (kit === 'best' && THREAD.on) for (const one of people) while (one.threads < THREAD.most && !aims(one).some(i => !one.has.has(i)) && one.silk >= thread) { one.silk -= thread; one.threads++; }
+  if (kit === 'best' && THREAD.on) for (const one of people) if (!aims(one).some(i => !one.has.has(i))) for (let next = costs(threadOf(one.threads + 1)); one.threads < TOP_THREAD && one.silk >= next; next = costs(threadOf(one.threads + 1))) { one.silk -= next; one.threads++; }
   const done = people.filter(one => aims(one).filter(i => !one.has.has(i)).length <= 1).length;
   if (kit !== 'best' && level >= 10 && done >= 3) { kit = kit === 7 ? 10 : 'best'; say(`the group's boards are ${kit === 'best' ? 'the best there are' : 'good ones of level 10'}`); sew(); }
 }

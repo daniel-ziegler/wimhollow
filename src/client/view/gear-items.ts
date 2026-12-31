@@ -30,8 +30,10 @@ import { nightglassDaggers } from './gear/daggers';
 import { moonwoodHarp } from './gear/harp';
 import { silverKnives } from './gear/offhands';
 import type { Grip, Shape } from './items';
+import { THREAD_ITEMS, type HigherThread } from '../../rules/golden-thread';
 import { greatsword } from './thorn-sword';
 
+const higherThreads = Object.fromEntries(Object.keys(THREAD_ITEMS).map(id => [id, goldenThread])) as Record<HigherThread, () => Shape>;
 export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   greatsword: () => ({ solid: greatsword() }),
   moonsliver, nightglass_daggers: nightglassDaggers, nightglass_halberd: nightglassHalberd, frostfang, bellringer, ramhorn_bow: () => birchBow(), emberwood_crossbow: emberwoodCrossbow, emberwood_greatbow: () => emberwoodGreatbow(), cloud_staff: cloudStaff, moonwood_lantern: moonwoodHarp, storm_staff: stormStaff, edelweiss_spear: edelweissSpear,
@@ -63,7 +65,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   ...GARDEN_ITEMS,
   recipe_book: cookingBook, moon_piece: moonPiece, homeward_button: homewardButton, spirit_whistle: spiritWhistle, deeper_backpack: deeperBackpack, flax_backpack: flaxBackpack, amber_backpack: amberBackpack, golden_backpack: goldenBackpack,
   whet_amber: amberWhetstone, whet_silver: silverWhetstone,
-  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, golden_thread: goldenThread, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
+  pick_stone: stonePick, pick_amber: amberPick, pick_silver: silverPick, pick_rose: rosePick, pick_night: nightPick, dawnsilver, rose_quartz: roseQuartz, rose_binding: roseBinding, golden_thread: goldenThread, ...higherThreads, nightglass, ...GEM_CHIPS, ...WOOD_ITEMS,
   ...CROP_ITEMS, ...DISH_SHAPES, fine_star_salad: fineSalad, ...SHINING_SHAPES, ...DELICIOUS_SHAPES, ...EXQUISITE_SHAPES,
    pale_silk: silk.paleSilk, blue_silk: silk.blueSilk, violet_silk: silk.violetSilk, golden_silk: silk.goldenSilk,
    golden_mane: trophies.goldenMane, whirl_eye: trophies.whirlEye, mountain_heart: trophies.mountainHeart,   

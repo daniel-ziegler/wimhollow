@@ -90,7 +90,7 @@ import { halberd } from './halberd';
 import { harp } from './harp';
 import { nightglassShield } from './nightglass-shield';
 import { rose } from './rose';
-import { thread } from './golden-thread';
+import { thread } from './thread-sewing';
 import { spear } from './spear';
 import { storm } from './storm-staff';
 import { tiers } from './tiers';

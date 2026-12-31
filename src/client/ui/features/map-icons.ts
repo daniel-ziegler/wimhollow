@@ -1,6 +1,7 @@
 // The icons of places on the map. Each is drawn around 0, 0 and fits into 24 by 24 points, in the colors of the official art style.
 // `shape` is the whole outline: it gets a cream rim and an ink line, so that the icon shows on grass, on the violet Hollow and on land nobody has seen.
 // `parts` lie on it, one after another: filled with a color, and with a thin ink line if `line` says how thick.
+const PANDA_EARS = 'M-9.4 -1Q-12.4 -9.4 -8.4 -9.4Q-4 -9 -2.6 -5ZM9.4 -1Q12.4 -9.4 8.4 -9.4Q4 -9 2.6 -5Z', PANDA_HEAD = 'M0 -6Q9.4 -6 9.4 1.4Q8.6 8.6 0 8.8Q-8.6 8.6 -9.4 1.4Q-9.4 -6 0 -6Z';
 const INK = '#1d1830', RIM = '#fff3c0';
 
 interface Part { path: Path2D; fill?: string; line?: number }
@@ -51,9 +52,9 @@ const ICONS = {
     [FEELERS, '#e27fa6', 0.8], [CUSHION, '#f0634a', 1.2], [FACE, '#fbeadb', 1.2], [dot(0, -7, 1.2), '#ffdf86'],
     ['M-8.6 -2Q-3 -3.2 -2 3Q-7.6 4.2 -8.6 -2Z', INK], ['M8.6 -2Q3 -3.2 2 3Q7.6 4.2 8.6 -2Z', INK], [dot(-6.3, -0.7, 0.75), '#fff8e4'], [dot(5, -0.7, 0.75), '#fff8e4'], ['M-1.3 7.6Q0 8.6 1.3 7.6', null, 1]),
   bellwether: icon(`${WOOL}${MUZZLE}`, [WOOL, '#9b78b4', 1.2], [HORNS, null, 4.6], [MUZZLE, '#f1dfc4', 1.2], [dot(-1.9, 1.6, 1), INK], [dot(1.9, 1.6, 1), INK], ['M-1.2 5.6Q0 6.4 1.2 5.6', null, 1]),
-  // A flat hat over two lights, and a moth over a lamp.
+  // A flat hat over two lights, and the face of a red panda.
   knightshift: icon('M-10 -1.5H10V0.8H-10ZM-5.4 -1.5L-4.4 -8.4H4.4L5.4 -1.5ZM-5 0.8H5L3.4 8.6H-3.4Z', ['M-5 0.8H5L3.4 8.6H-3.4Z', '#26364f', 1.2], ['M-5.4 -1.5L-4.4 -8.4H4.4L5.4 -1.5Z', '#3d5678', 1.2], ['M-10 -1.5H10V0.8H-10Z', '#3d5678', 1.2], [dot(-2, 3.4, 1.1), '#ffd257'], [dot(2, 3.4, 1.1), '#ffd257']),
-  snufferer: icon('M0 -4Q-9 -10 -10.4 -2Q-10 5 -1.6 3.6L0 8.8L1.6 3.6Q10 5 10.4 -2Q9 -10 0 -4Z', ['M0 -4Q-9 -10 -10.4 -2Q-10 5 -1.6 3.6L0 8.8L1.6 3.6Q10 5 10.4 -2Q9 -10 0 -4Z', '#54406b', 1.2], [dot(-6, -1.6, 1.7), '#ffc766'], [dot(6, -1.6, 1.7), '#ffc766'], [dot(0, 1.4, 1.9), '#ffdf86']),
+  snufferer: icon(`${PANDA_EARS}${PANDA_HEAD}`, [PANDA_EARS, '#b94c2d', 1.2], [PANDA_HEAD, '#d96a3c', 1.2], ['M-7.6 3Q-6 -0.6 -2.4 2.4Q0 0.6 2.4 2.4Q6 -0.6 7.6 3Q5 8.4 0 8.4Q-5 8.4 -7.6 3Z', '#fff1dc'], [dot(-3.8, 0.8, 1.5), INK], [dot(3.8, 0.8, 1.5), INK], [dot(0, 4, 0.9), INK]),
   garden: icon(`${PICKETS}${RAILS}`, [RAILS, '#b0714a', 1], [PICKETS, '#dba468', 1]),
   cairns: icon(`${LOW}${MID}${TOP}`, [LOW, '#a59aa0', 1.2], [MID, '#c9bda6', 1.2], [TOP, '#e6d9ba', 1.2]),
   mushroom: icon(`${CAP}${STEM}`, [STEM, '#fff3c0', 1.2], [CAP, '#d9618f', 1.2], [dot(-4.5, -2.4, 1.6), '#fff3c0'], [dot(1, -5, 1.7), '#fff3c0'], [dot(5, -1, 1.4), '#fff3c0']),
