@@ -621,6 +621,8 @@ export const patchwork: StartScreen = app => {
     const toneOf = (other: number) => { if (id !== null && !found.length && blamed.some(([a, b]) => (a === id && b === other) || (b === id && a === other))) return 'pays'; const all = found.length || id === null ? [] : tones.filter(a => (a.from === id && a.to === other) || (a.to === id && a.from === other)).map(a => a.tone); return all.includes('gains') || !all.length ? '' : all[0]!; };
     svg.classList.toggle('links', one);
     svg.querySelectorAll<HTMLElement>('.area').forEach(a => a.classList.toggle('on', Number(a.dataset.area) === id));
+    // As classes and not as :has() in the styles, with which the browser looks at the whole page again after every change.
+    svg.classList.toggle('one-area', svg.querySelector('.area.on') !== null); svg.classList.toggle('tells-one', svg.querySelector('.asked') !== null);
     svg.querySelectorAll<HTMLElement>('.piece').forEach(p => { const n = Number(p.dataset.piece), tone = one && on.has(n) ? toneOf(n) : ''; p.classList.toggle('linked', one && on.has(n)); p.classList.toggle('pays', tone === 'pays'); p.classList.toggle('sets', tone === 'sets'); });
     // The arrows of the patch that is pointed at move, so that it shows what each of them reaches, and so do those that reach it. What they give stands in the tooltip and below the board: words on the board covered it.
     svg.querySelectorAll<HTMLElement>('.arrow').forEach(a => a.classList.toggle('goes', !found.length && id !== null && (Number(a.dataset.arrow) === id || a.dataset.to === String(id))));
@@ -633,19 +635,23 @@ export const patchwork: StartScreen = app => {
   /** How tall each card on the right was when the drag began. */
   let tallest: number[] = [];
   /** Whether next steps are only numbers, because all of the panel wouldn't fit without scrolling. */
-  let brief = false, fitted = '';
+  let brief = false, fitted = '', opened = false;
   /** Looks whether everything fits. Not while something is held, so that nothing jumps then, and otherwise only after the picture with the change is there: the browser has to place the whole panel for it, and nobody should wait for that. */
   let fitting_ = 0, newestCards: ((short: boolean) => string) | null = null;
   function makeFit(cards: (short: boolean) => string) {
     newestCards = cards;
     if (held || fitting_) return;
-    if (!fitted) { fitNow(); return; }
+    if (!fitted || opened) { fitNow(); return; }
     fitting_ = requestAnimationFrame(() => setTimeout(() => { fitting_ = 0; if (open && !held && fitNow()) light(); }));
   }
   /** Returns whether it drew the panel again. */
   function fitNow(): boolean {
     const cards = newestCards!, all = cards(false), key = `${widths.key()} ${all}`; let wrote = false;
-    if (key === fitted || !sum.clientHeight) return false;
+    if (!sum.clientHeight) return false;
+    const anew = opened; opened = false;
+    // Opened again with nothing changed: everything is still as it fitted then. Trying it out again took up to 0.2 seconds.
+    if (key === fitted) return false;
+    if (anew) widths.begin();
     fitted = key;
     widths.settle(short => { brief = short; const html = short ? cards(true) : all; if (html !== drawnSum) { sum.innerHTML = drawnSum = html; wrote = true; } }, board.pieces.length, all.length, brief);
     return wrote;
@@ -1217,7 +1223,7 @@ export const patchwork: StartScreen = app => {
 
   page = {
     element, small,
-    show(value) { open = value; fitted = ''; if (open) { widths.begin(); how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
+    show(value) { open = value; if (open) { opened = true; how.opens(); if (newPocket.waits) { latest = came && hasPocket(came) ? came : board.spaces.at(-1) ?? null; newPocket.mark(false); } } else { latest = null; stop(); search = find.value = ''; role = null; take(null); praise = ''; how.hide(); PINS.changed(); } const sews = open && begins; if (sews) { begins = false; sewnAt = performance.now() + SEWS_MS + 700; } draw(); if (sews) sewOn(field); },
     begin() { begins = true; },
     clears() { const had = !!search; search = find.value = ''; if (had) draw(); return had; },
     control(code, shift) {
