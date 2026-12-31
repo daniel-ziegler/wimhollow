@@ -7,10 +7,11 @@ import { fromMountain, GATE, mountainOf } from '../src/rules/mountain';
 import { reached, started } from './all-lands';
 
 it('no closed place opens when people cut every tree that they can', () => {
-  const { world: { land }, adventure } = started('wide'), things = [...adventure.things.values()], shut = () => { const canReach = reached(land); return things.filter(t => !canReach(t, 1)).map(t => `${t.kind} ${t.x} ${t.z}`); };
+  const { world: { land }, adventure } = started('wide'), things = [...adventure.things.values()].filter(t => !t.state.loose), shut = () => { const canReach = reached(land); return things.filter(t => !canReach(t, 1)).map(t => `${t.kind} ${t.x} ${t.z}`); };
   const before = shut(), trees = [...treesOf(land).values()].filter(t => !isHeld(land, t));
   expect(before.length).toBeGreaterThan(0); expect(trees.length).toBeGreaterThan(5000);
   for (const tree of trees) land.felled.add(tree.id);
+  // Loose boulders lie anywhere, some of them between trees, and don't count.
   // Something may be easier to get at from the side of a tree, but nothing behind brambles.
   const after = new Set(shut()), opened = before.filter(t => !after.has(t));
   expect(opened).toEqual([]);
