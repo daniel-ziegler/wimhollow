@@ -6,16 +6,20 @@ import { isPatch } from '../patchwork';
 import { FROM_LEVEL, PATCH_STEPS, patchesOf, stepOfPatch, type StepId } from '../patch-order';
 import { PENDANTS } from '../teaches';
 import type { Player } from '../world';
+import type { ImpKind } from './kinds';
 import { levelOf } from './levels';
 import { boardOf } from './patchwork';
+import type { NextPatch } from './teaching';
 
 /** fights: so many enemies beaten with a patch of the step before. orAny: or so many with any patch at all, so that nobody is stuck behind a step they don't like. shifts: how often they used Shift before chains come. */
 export const STEPPING = { fights: 5, orAny: 40, shifts: 5 };
 /** The levels that give a board enough pockets: 3 for elements, 4 for a price, 6 for neighbours, 7 for collections, 8 for the rule benders. Single patches can wait for a later one (FROM_LEVEL in patch-order.ts). */
 const LEVEL = { elements: 2, price: 3, neighbours: 5, collections: 6, benders: 7 } as const;
 
-/** What the client hears: whether Tags are shown yet. */
-export interface StepsNews { tags: boolean }
+/** On trial (`LEADS` in patch-leads.ts): someone's next patch, and the kinds of enemies that would teach them their trick now. */
+export interface LeadsNews { next: NextPatch | null; tricks: ImpKind[] }
+/** What the client hears: whether Tags are shown yet, or the leads. */
+export type StepsNews = { tags: boolean } | LeadsNews;
 interface Mine { open: StepId[]; /** How many enemies were beaten with a patch of each open step, and with any patch since it opened. */ own: Partial<Record<StepId, number>>; any: Partial<Record<StepId, number>>; shifts: number; /** The pendants with energy that they have ever had. */ pendants: string[]; /** They knew patches in any order before there were steps, so they have seen Tags. */ older: boolean }
 /** Saved by each person's key. Never rename it. */
 const note = (key: string) => `patchSteps:${key}`;

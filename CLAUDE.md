@@ -207,6 +207,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Equipment: weapon, boots, pendant | `gear.ts` | | `gear.ts`, shown by `bag.ts` |
 | The patchwork board, only in the world `gear` | `patchwork.ts`, `../patchwork.ts` | | `patchwork.ts`, `ui/board-text.ts` |
 | In which order patches come, one idea at a time, only in worlds with gear (`/?test=patches` has all steps, to change, play and approve) | `../patch-order.ts`, `../patch-plan.ts`, `patch-steps.ts`, `patch-lessons.ts`, `patch-tour.ts` | | `patch-lessons.ts`, `client/tags-shown.ts`, `ui/patch-plan.ts`, `ui/patch-tour.ts` |
+| Which patch leads to the next one, and enemies that teach their own trick, on trial (`/?test=rest&item=patch-leads`) | `../patch-leads.ts`, `../patch-tricks.ts`, `teaching.ts`, `leads-try.ts` | | `lead-card.ts`, `client/leads.ts` |
 | Patches between two pieces of gear: what sets off what, only in the world `gear` | `between.ts`, `between-try.ts` to try them, `feel-try.ts` for `?test=feel` | `between.ts`, the light from one piece to the other and on the blade | `between.ts`, `between-try.ts` |
 | Spirit energy, what Shift does with it, and the patches that change it, only in worlds with gear | `../spirit.ts`, `spirit.ts`, `release.ts`, `energy.ts` | `client/spirit.ts` | `spirit.ts` |
 | The White Spirit Pendant, whose Shift gives three more dashes that cut whoever is in their way, only in worlds with gear (`/?test=white-pendant`) | `flit.ts`, `release.ts`, numbers in `RELEASES` in `../spirit.ts` | `flit.ts` | `dash.ts`, `client/dash.ts` |

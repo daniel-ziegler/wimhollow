@@ -5,8 +5,11 @@ import { WEAPONS, isWeapon } from './features/combat';
 import type { ItemId } from './items';
 import { ACTS, isPatch, KIND_IDS, KINDS, PIECES, TAG_IDS, TAGS, type Change, type Kind, type Tag } from './patchwork';
 
+/** The worlds where a patch leads to the next one and enemies teach their own tricks (patch-tricks.ts). On trial, so only pages of the lab are in here. every: a patch for so many enemies there, so that people see several. */
+export const LEADS = new WeakMap<object, { readonly every?: number }>();
+
 /** What a patch is about, in words that others can want. */
-type Trait = Tag | Kind | 'damage' | 'speed' | 'range' | 'healing' | 'health' | 'guard' | 'grudge' | 'crits' | 'finisher' | 'dash' | 'energy' | 'wait' | 'starts' | 'answers' | 'acts' | 'efficacy' | 'hits' | 'kills' | 'hurt' | 'room';
+export type Trait = Tag | Kind | 'damage' | 'speed' | 'range' | 'healing' | 'health' | 'guard' | 'grudge' | 'crits' | 'finisher' | 'dash' | 'energy' | 'wait' | 'starts' | 'answers' | 'acts' | 'efficacy' | 'hits' | 'kills' | 'hurt' | 'room';
 export interface Lead { readonly id: ItemId; /** What it follows from: a patch on the board, the weapon, or null if nothing led here. */ readonly from: ItemId | null; /** What links the two. */ readonly by: Trait | null; readonly much: number }
 
 /** What a change to gear is about. */
@@ -34,11 +37,11 @@ export function factsOf(item: ItemId): Facts {
   const about = (change: Change) => { for (const [key, value] of Object.entries(change) as [keyof Change, unknown][]) if (value && !(typeof value === 'number' && value < 0)) for (const t of ABOUT[key] ?? []) is.add(t); };
   if (piece?.change) { about(piece.change({ empty: 1, charms: 1, seen: 1, tags: Object.fromEntries(TAG_IDS.map(t => [t, 1])) as Record<Tag, number> })); for (const tag of TAG_IDS) if (countsTag(piece.change, tag)) wants.add(tag); }
   if (piece?.health) is.add('health');
-  if (piece?.grows) { is.add('health'); if (piece.grows.tag) wants.add(piece.grows.tag); }
+  if (piece?.grows) is.add('health');
+  if (piece?.raises || piece?.mixes) for (const tag of TAG_IDS) wants.add(tag);
   if (piece?.counts) wants.add(piece.counts.of);
   if (piece?.bends) { if (piece.bends.on) wants.add(piece.bends.on); else for (const tag of TAG_IDS) wants.add(tag); }
   if (piece?.clings || piece?.guards) is.add('guard');
-  if (piece?.cools) is.add('wait');
   if (piece?.rooms) is.add('room');
   if (piece?.conducts) { is.add('energy'); wants.add('answers'); }
   if (piece?.passes || piece?.copies) { is.add('efficacy'); wants.add('damage'); }
@@ -54,6 +57,15 @@ export function factsOf(item: ItemId): Facts {
   const made = { is, wants, waits };
   facts.set(item, made);
   return made;
+}
+
+/** Whether it does something with what people have by now: what sets it off, a second patch of the element that it counts, or an element for whatever strengthens those. */
+export function isOfUse(item: ItemId, known: ReadonlySet<ItemId>): boolean {
+  const { counts, raises, mixes } = PIECES[item] ?? {}, all = [...known];
+  if (factsOf(item).waits && !all.some(id => factsOf(id).is.has('starts'))) return false;
+  if (counts && isTag(counts.of as Trait) && all.filter(id => id !== item && TAGS[id]?.includes(counts.of as Tag)).length < 2) return false;
+  const elements = all.filter(id => PIECES[id]?.turns && !PIECES[id]?.greater).length;
+  return !(raises && elements < 1) && !(mixes && elements < 3);
 }
 
 /** What a weapon calls for, from its own numbers. */
@@ -92,10 +104,10 @@ export function linkOf(from: ItemId, to: ItemId): { much: number; by: Trait | nu
 }
 /**
  * What comes next for someone. left: the patches that may come for them now, in the order of their steps. on: those on their board. nth: how many they have learned.
- * Whatever needs setting off waits until they know something that does it. Returns undefined only if none are left.
+ * Whatever would do nothing yet for want of others waits (`isOfUse`). Returns undefined only if none are left.
  */
 export function nextLead(left: readonly ItemId[], on: readonly ItemId[], weapon: ItemId | null, known: ReadonlySet<ItemId>, nth: number): Lead | undefined {
-  const starts = [...known].some(id => factsOf(id).is.has('starts')), ready = left.filter(id => starts || !factsOf(id).waits), from = ready.length ? ready : left, leans = weapon ? leansOf(weapon) : [];
+  const ready = left.filter(id => isOfUse(id, known)), from = ready.length ? ready : left, leans = weapon ? leansOf(weapon) : [];
   const all = from.map((id, i): Lead => {
     const lead = { id, from: null as ItemId | null, by: null as Trait | null, much: 0 }; let best = 0;
     const add = (much: number, item: ItemId, by: Trait | null) => { lead.much += much; if (much > best) { best = much; lead.from = item; lead.by = by; } };
