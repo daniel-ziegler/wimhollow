@@ -9,8 +9,8 @@ export const WOOL: Hunt = {
   ...FLEECE,
   sheep: { ...FLEECE.sheep, most: 4000 }, runs: 4.6, bareRuns: 5.4, waits: 1100, more: 900, bareWaits: 700,
   leap: { ...FLEECE.leap, crouch: 700, lock: 220, speed: 13, damage: 24, leaps: 1, bareLeaps: 2, again: 520, pants: 900, barePants: 900 },
-  bite: { ...FLEECE.bite, from: 2.8, warns: [520, 420, 900], lock: [190, 170, 260], shows: 2, reach: 1.45, damage: 11, hard: 28, again: 1800 },
-  last: 1.35, stuck: 1700, guards: true,
+  bite: { ...FLEECE.bite, from: 2.8, warns: [620, 540, 900], runs: 4.4, lock: [190, 170, 260], shows: 2, reach: 1.45, damage: 11, hard: 28, again: 1800 },
+  last: 1.35, stuck: 1700, guards: true, calm: { circles: 3.1, bare: 3.7, turns: 2400, more: 2200 },
 };
 export const WOOLS = { hp: 125 };
 export const WOOLGATHER = Object.defineProperties(hunter(WOOL), {

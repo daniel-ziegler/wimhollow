@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Lane } from '../src/client/view/features/combat';
+import { snapOf, snaps } from '../src/client/view/features/snaps';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
 import { healthOf, spawnFoe } from '../src/rules/features/combat';
@@ -85,3 +86,11 @@ it('show every row of stones that an Elite Grumpeak sends at others', () => {
   expect(off.rows).toBeGreaterThan(1);
   expect(off.beside).toBeLessThan(0.3); expect(off.past).toBeLessThan(0.1); expect(off.late).toBeLessThan(1);
 }, 60_000);
+
+it('never lets a small hit of a strong enemy tip its body over, whoever it is for', () => {
+  // An ease that went on past its end once threw whole enemies onto their side, up to all the way around.
+  for (let way = -3; way <= 3; way += 0.5) for (const shot of [false, true]) {
+    snaps.set(1, { at: 0, dir: way, shot });
+    for (let now = 0; now < 1000; now += 10) { const snap = snapOf(1, now, 0); if (snap) expect(Math.max(Math.abs(snap.lean), Math.abs(snap.far), Math.abs(snap.turn))).toBeLessThan(0.6); }
+  }
+});
