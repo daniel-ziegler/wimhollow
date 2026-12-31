@@ -32,7 +32,7 @@ export const BLOOM = {
   elite: { wide: 1.45, mends: 0.09, most: 1.5,
     /** From one cloud to the next. A cloud opens after a second and stays for seven, so this leaves about a fifth of the time without one. She shoots nothing then either: that is the moment to go for her. */
     again: 8800, /** Instead of STURDY: she keeps away from people and mends the others, so her fight is the longest already. */ sturdy: 2.4 },
-  petal: { speed: 10, big: 1.8, blow: 0, harm: 1.3, locks: 150 },
+  petal: { speed: 10, big: 1.35, blow: 0, harm: 1.3, locks: 150 },
 };
 /** Whether a Bellstilt has neither a cloud nor another one ready, and catches her breath. */
 export const breathes = ({ memory }: { readonly memory: Record<string, number> }, now: number): boolean => now >= (memory.quiet ?? Infinity) && now < (memory.next ?? 0);
