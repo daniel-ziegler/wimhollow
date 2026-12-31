@@ -93,7 +93,7 @@ function live(game: Game): Scene {
   const flops = [0, 1].map(() => ({ ear: new Spring(0, 11, 0.75), lobe: new Spring(0, 9, 0.65), yaw: new Spring(0, 8, 0.8) })); let headWas = 1.9, headFast = 0;
   let air = 0, nose = 0, bank = 0, fast = 0, holds = 0;
 
-  /** Its hooves on a pond: a ring and a few drops where each comes down, and a soft note. */
+  /** Its hooves on a pond: a ring and a few drops where each comes down, and a drip. */
   let land: ForestView | null = null, leapt = false, wet = 0; const rounds = [0, 0, 0, 0], falls: string[] = [], bits = new Bits(); bits.mesh.visible = false; group.add(bits.mesh);
   function hoof(name: string, big: number) {
     const [x, y, z] = BONES[id(name)]![2], at = placed(name, x, y, z); if (!land?.splash(at.x, at.z)) return;
