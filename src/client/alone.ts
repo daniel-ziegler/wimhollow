@@ -14,7 +14,6 @@ import { layProps } from '../rules/features/props-try';
 import { comerOf, crowdOf, feelOf, HEARD, MOST_FRIENDS, prepareFeel, sewnBoard, sewnFeel, sewnNow, wearFeel } from '../rules/features/feel-try';
 import { Endless } from '../rules/features/endless';
 import { askFood, type FoodAsk } from '../rules/features/food-try';
-import { notePulling } from '../rules/pulling';
 import { startTrails } from '../rules/features/glow-trail';
 import { forgetBuilds, startBuilds } from '../rules/features/builds';
 import { giveGoals } from '../rules/features/goals';
@@ -197,7 +196,6 @@ export class Alone {
     if (this.adventure && TRY.includes('show=market')) { openTrail(this.adventure); this.adventure.give(this.you, { thorn_sword: 1, leather_boots: 1 }); const inside = TRY.includes('show=market-in'), { x, z } = inside ? fromMarket(8, 48) : fromMarket(DOOR.r, DOOR.u + 3); this.adventure.moveTo(this.you, x, z); giveMoonPiece(this.adventure, this.you); if (inside) for (const door of this.adventure.thingsOf('moon_door')) this.adventure.change(door, { open: true }); }
     if (this.adventure && TRY.includes('show=maps')) tryMaps(this.adventure, this.you);
     if (this.adventure && TRY.includes('show=chopping')) openTrail(this.adventure);
-    if (this.adventure && query.has('pulls')) notePulling(this.adventure, true);
     this.adventure?.joined(this.you);
     if (this.adventure && query.has('glowtrail')) startTrails(this.adventure);
     if (this.adventure && (query.has('builds') || query.has('stall') || query.has('choice'))) startBuilds(this.adventure, this.you, { stall: query.has('stall'), choice: query.has('choice') });

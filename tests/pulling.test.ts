@@ -45,9 +45,12 @@ it('leaves the plant where it was for whoever stops, walks off or leaves', () =>
 });
 
 it('takes twigs at once, and everything where nothing is pulled', () => {
-  const { adventure, at, join } = start(), ann = join('Ann');
+  const { adventure, at, join } = start(false), ann = join('Ann');
   adventure.receive(ann, { t: 'use', id: adventure.add('pickup', at.x, at.z, { item: 'branch' }).id });
   expect(adventure.bag(ann).branch).toBe(1);
+  const cap = adventure.add('pickup', at.x, at.z, { item: 'glowcap' });
+  adventure.receive(ann, { t: 'use', id: cap.id });
+  expect(adventure.bag(ann).glowcap).toBeUndefined();
   setPulling(adventure, false);
   adventure.receive(ann, { t: 'use', id: adventure.add('pickup', at.x, at.z, { item: 'glowcap' }).id });
   expect(adventure.bag(ann).glowcap).toBe(1);
