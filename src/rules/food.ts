@@ -85,6 +85,9 @@ export function buffsOf(plants: readonly ItemId[], baked = false): Buffs {
   return all;
 }
 
+/** Food that heals gives so many times as much while no enemy is after whoever ate it. Tobias chose this, so that it is the way to get health back between fights and no endless potion in one. Everything in this file is what it gives in a fight. */
+export const CALM_HEALS = 4;
+
 const MINUTE = 60_000;
 /** How long the buff of a raw plant works, in milliseconds. A better dish lasts longer, see LASTS in station.ts. */
 const RAW_LASTS = 4 * MINUTE;
