@@ -1,4 +1,5 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
+import { switchOff } from '../over-windows';
 import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
 import { chestsBy, stockOf } from '../../../rules/features/storage';
 import { VERSION_NAMES, versionOf } from '../../../rules/dishes';
@@ -59,7 +60,7 @@ export const slicing: StartScreen = app => {
     const board = table?.group.position ?? thing;
     app.look({ x: board.x + (DOWN * (down + aside) - 0.2) * far, z: board.z + (DOWN * (down - aside) - 0.2) * far, wide: (ghost ? 2.9 : 2.5) * far, deep: (flat ? (ghost ? 2.7 : 2) : ghost ? 4.5 : 3.3) * far, alone: true });
   }
-  function inert() { const top = at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top && !(top === panel && other === area); top?.focus({ preventScroll: true }); }
+  function inert() { const top = at !== null ? panel : null; switchOff(hud, top !== null, other => other === top || (top === panel && other === area)); top?.focus({ preventScroll: true }); }
   function leave() {
     if (at === null) return;
     app.ask('slicing', { stop: true });

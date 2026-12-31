@@ -44,7 +44,7 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) for (const { gear, areas, boss
     const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
     return { den, foes, xp: foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth * stormXp(adventure, den)), 0) };
   });
-  for (const people of [1, 4]) {
+  for (const people of (process.env.PEOPLE ?? '1,4').split(',').map(Number)) {
     const known = new Map<string, { seconds: number; hurt: number }>(), fought = (foes: readonly Foe[]) => {
       const key = foes.map(f => f.kind + f.rank + ':' + f.lasts.toFixed(1)).sort().join(' '); let had = known.get(key);
       if (!had) { const all = [1, 2].map(n => fight(foes, people, GEAR[gear]!.pieces, n)); known.set(key, had = { seconds: mean(all.map(r => r.seconds)), hurt: mean(all.map(r => r.hurt)) }); }

@@ -1,5 +1,6 @@
 // Trading with Ondalo: a click or tap on it, or E next to it. It says hello in a bubble, and then its wares open. They close when you walk away.
 // The rules are in rules/features/trader.ts, and the button that takes you home is in homeward.ts.
+import { OURS, query } from '../../address';
 import { MOVES } from '../../../rules/features/homeward';
 import { SLOTS } from '../../../rules/slots';
 import { trial } from '../../skills';
@@ -81,6 +82,7 @@ export const trader: StartScreen = app => {
   /** What it says this time, one after the other. */
   let lines: readonly string[] = [];
   /** When it began to say this one of `lines`, and when its wares were last open. */
+  let asksShop = OURS && query.get('open') === 'shop';
   let since: number | null = null, open = false, met = -Infinity, line = 0, drawn = '';
   /** Which of its pages is open, and what it says to what you just brought. */
   let page: 'trade' | 'asks' | 'who' = 'trade', thanks = '', brought = 0, shows = 0;
@@ -239,6 +241,8 @@ export const trader: StartScreen = app => {
         return;
       }
       if (open && page === 'asks' && wishesNow().length !== shows) { shows = wishesNow().length; draw(); }
+      // ?open=shop begins with its wares (client/fresh-screens.ts).
+      if (asksShop && at && !document.getElementById('loading')) { asksShop = false; if (away() <= REACH) show(); }
       if (since === null && !open) return;
       if (!at || away() > LEAVES || fight.isDown) { leave(); return; }
       if (since !== null && !open && now - since > speaksFor(lines[line]!)) goOn();

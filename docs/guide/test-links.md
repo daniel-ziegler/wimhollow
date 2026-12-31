@@ -6,6 +6,10 @@ Read this before you hand anything to a person to try. A test link opens the gam
 
 **There are two lists, and together they ask about everything.** `/?test=feel` has combat and the Patchwork (`client/fresh.ts`), and `/?test=rest` everything else, whoever made it (`client/fresh-rest.ts`): crafting, cooking, farming, puzzles, story, map and screens. Each line there opens a page that is there already, a line of `fresh-craft.ts` or a stage, and says whose it is, its task on the board and whether the prototype has it. In all lists, `covers` names other lines that the same answer settles, so that nobody is asked twice. Add a line when you want an answer to something that isn't combat.
 
+**Windows and menus have a list of their own,** `/?test=screens` (`client/fresh-screens.ts`): one line for each window, opened in the state that it is about. It works like `/?test=rest`, but the bar stays while a window is open, which then begins below it. `npm run lab:opens -- --parts screens` tries them all.
+
+**What one night brought has a list too,** `/?test=tonight` (`client/fresh-tonight.ts`), for the morning after: about 20 stops from all the other lists, the best first. `stop('its-id', 'What to look at.')` takes a line of another list with its name and round, so an answer counts in both. `more(…)` is for anything else that has an address. Add a stop when something new is worth a minute of somebody’s morning, and `npm run lab:opens -- --parts tonight` tries them all.
+
 **One address, always logged in, and it shows the lab.** `/?test=…` at the prototype's address shows the newest build of the **lab**, the branch named in `src/rules/lab.ts`, with things that aren't in the normal game yet. Only the page comes from there (`src/server/lab.ts`). Comments, answers and the login stay the prototype's, and since a test page runs in the browser alone, no shared world meets the lab. A push to that branch is there about a minute later, without a merge. If the lab doesn't answer, the prototype's own page opens (the header `X-Lab` says why). So:
 
 - What you merge into `prototype` shows on the test pages once the lab branch has it too.
@@ -52,6 +56,8 @@ What can be asked for, also together. Names are the ids in the code, `*5` is how
 | `hearts=5` | That many more hearts |
 | `friends=2` | Helpers that fight beside you |
 | `hurt` | Those helpers only stand there and lose health again and again, to heal them |
+| `open=crafting` | Begins with that window open: any name of `KEY` in `client/keys.ts`, `use` for whatever stands beside you (E), or `shop` beside Ondalo. It works behind a stage too. `pick=pail` also chooses that recipe (`client/ui/opens-window.ts`) |
+| `lacks=pale`, `compare` | How recipes look that you know but can't craft yet: `wash`, `pale` or `sign`. `compare` adds a small box that switches between them (`client/ui/lacking.ts`) |
 | `say=PRESS throws it.` | One line on the screen at the start. PRESS becomes "Right click", or the round button on a phone |
 | `time=night` | The time of day. It is day otherwise |
 | `world=wide&at=125,127` | The real land at that spot, in place of the meadow. It takes longer to load |

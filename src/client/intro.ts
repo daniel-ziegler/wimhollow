@@ -9,5 +9,5 @@ const shows = query.get('show');
 export const WAKES = query.has('wake') || shows === 'waking';
 /** A branch's test copy is only ever there to try something. */
 const COPY = prototypeOf(location.hostname) !== null;
-/** False: nobody is called or asked for a look. They have the one they picked before in this browser, or a plain one. */
-export const BEGINS = WAKES || shows === 'colors' || STAGE === FIRST_STAGE || (KEEPS && !SKIPS) || !(query.has('alone') || COPY || SKIPS);
+/** False: nobody is called or asked for a look. They have the one they picked before in this browser, or a plain one. Whoever opens a window at the first stage (`open=`) wants to see that. */
+export const BEGINS = WAKES || shows === 'colors' || (STAGE === FIRST_STAGE && !query.has('open')) || (KEEPS && !SKIPS) || !(query.has('alone') || COPY || SKIPS);

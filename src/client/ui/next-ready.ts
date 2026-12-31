@@ -3,7 +3,7 @@
 /** The world here should run smoothly first. */
 const AFTER_MS = 4000;
 const strong = (navigator.hardwareConcurrency ?? 1) >= 4 && ((navigator as { deviceMemory?: number }).deviceMemory ?? 0) >= 4 && matchMedia('(pointer: fine)').matches;
-const list = new URLSearchParams(location.search).get('test') === 'rest', can = list && strong && 'supports' in HTMLScriptElement && HTMLScriptElement.supports('speculationrules');
+const list = ['rest', 'screens', 'tonight'].includes(new URLSearchParams(location.search).get('test') ?? ''), can = list && strong && 'supports' in HTMLScriptElement && HTMLScriptElement.supports('speculationrules');
 // Browsers keep a page that you left for a while, in case you go back to it. Each has a whole world, so after ten lines of the list that was several gigabytes. A page that they keep goes as soon as another asks for the lock that it holds.
 if (list && 'locks' in navigator) void navigator.locks.request('list-page', () => new Promise(() => {})).catch(() => {});
 

@@ -6,6 +6,7 @@ import { CLIMB_SHRINES } from '../climb';
 import { fromMountain } from '../mountain';
 import { hides, keepOut } from './gathering';
 import { hedgeOf, toGrove } from './grove';
+import { levelThere } from '../hard-places';
 import { mistAt } from './mist';
 import { GARDENS } from './puzzle-board';
 import { far } from '../numbers';
@@ -39,6 +40,8 @@ const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7
 const TALL = 3;
 /** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
 const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
+/** The hardest ground for the second one, by the levels of the areas, and how far from the Wartlock it is at most, because people are at level 2 around then. */
+const SECOND = { level: 2.5, boss: 160 } as const;
 const TRIES = 4000, REST = 8, TILES = 300;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
@@ -80,13 +83,16 @@ export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonl
   let looked = 0;
   // Meanwhile something else may have come to lie there.
   const taken = (at: Spot) => { for (const t of adventure.things.values()) if (t.kind !== 'bramble' && far(t, at) < (t.kind === 'pickup' ? 1.5 : 5)) return true; return false; };
-  function* throwDarts(dart: () => Spot, apart: number, most: number): Generator<void, void> {
-    for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart)) { if (++looked % REST === 0) yield; if (fits(at) && !taken(at)) found.push(at); } }
+  function* throwDarts(dart: () => Spot, apart: number, most: number, where = (_: Spot) => true): Generator<void, void> {
+    for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart) && where(at)) { if (++looked % REST === 0) yield; if (fits(at) && !taken(at)) found.push(at); } }
   }
   yield;
   // On the wide land the first one waits outside the first trail, and they stand twice as far apart.
   const near = out ? { x: out.at[0], z: out.at[1], from: 6, to: 22 } : biome.near;
   if (near) yield* throwDarts(() => { const way = adventure.random() * Math.PI * 2, r = near.from + adventure.random() * (near.to - near.from); return { x: near.x + Math.sin(way) * r, z: near.z + Math.cos(way) * r }; }, 0, 1);
-  for (let apart = map.places ? APART * 2.6 : APART; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) yield* throwDarts(() => ({ x: adventure.random() * size, z: adventure.random() * size }), apart, SHRINES_EACH);
+  const wide = map.places ? APART * 2.6 : APART, anywhere = () => ({ x: adventure.random() * size, z: adventure.random() * size });
+  // The second one is on easy ground too where areas have levels. By chance alone one world in four had none but far among enemies of level 4 and up, and that is too much for whoever has just reached level 2.
+  if (near && map.wild?.start) yield* throwDarts(anywhere, wide, 2, at => { const level = levelThere(land, at.x, at.z) ?? 1; return level > 1 && level <= SECOND.level && (!boss || far(at, boss) < SECOND.boss); });
+  for (let apart = wide; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) yield* throwDarts(anywhere, apart, SHRINES_EACH);
   return found.map(tidy);
 }

@@ -5,7 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import type { ItemId } from '../items';
 import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
-import { ABILITIES, type Ability } from './abilities';
+import { ABILITIES, laterRight, type Ability } from './abilities';
 import { buildOf, type Element, type SlotBuild } from './build';
 import { BROKEN, CASTS, enemiesNear, foesIn, grandOf, healthOf, impsIn, isDown, moveIn, SAVES, special, STRUCK, SWUNG, weaponOf, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
@@ -16,8 +16,8 @@ import { wrap, type Imp } from './imps';
 import { around, blownFrom } from './right-clicks-more';
 import { dealsAs } from './sources';
 
-/** lasts: milliseconds. reach: how far away the friend can be, in tiles, and near: how close to them the mouse has to be. saves: what part of their health they have after the blow that would have brought them down. */
-export const WARD = { lasts: 3000, reach: 9, near: 2, saves: 0.4 };
+/** lasts: milliseconds. reach: how far away the friend can be, in tiles, and near: how close to them the mouse has to be. saves: what part of their health they have after the blow that would have brought them down. rests: how much longer it takes until the next one after it has saved somebody, in milliseconds. In simulated fights with the Midnight Seamantis, how often it saves was what made the lantern far better than the staff, and how much health the saved person has made no difference. */
+export const WARD = { lasts: 3000, reach: 9, near: 2, saves: 0.3, rests: 45_000 };
 export type LanternNews =
   /** The light sets off for somebody, from where it was last, or from the lantern if hop is 0. who: a person. foe: the number of an enemy, 0 for a boss. Neither: nobody is there, and it goes out at x, z. */
   | { t: 'hops'; id: number; by: number; hop: number; nth: number; who: number | null; foe: number | null; x: number; z: number; ms: number; element: Element | null }
@@ -118,6 +118,7 @@ SAVES.unshift((adventure, player) => {
   wards.delete(player);
   const { by, piece } = mine, far = WEAPONS.moonwood_lantern.special.reach * piece.bigger;
   tell(adventure, { t: 'saved', who: player.id, by: by.id, x: round(player.x), z: round(player.z), far: round(far), element: piece.element });
+  if (holds(adventure, by)) laterRight(adventure, by, WARD.rests);
   // Whoever gave it may have left since.
   around(adventure, adventure.players.has(by.id) ? by : player, piece, player, far, false, false, who => blownFrom(player, who, far));
   return Math.min(1, WARD.saves * might(piece));
