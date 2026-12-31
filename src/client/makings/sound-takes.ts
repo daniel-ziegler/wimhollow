@@ -69,8 +69,8 @@ const OWN: { readonly [W in WeaponName]?: { swing: readonly Take[]; hit: readonl
     hit: [hits('crackle', 'Silver knock that crackles', 0.55, 0.4, ['nick', 0.5, 1], ['plate', 0.35, 1.2], ['crackle', 0.16, 0.9, { fades: 0.14, below: 6000 }], ['glimmer', 0.22, 1, { fades: 0.14 }], ['glimmer', 0.16, 1.26, { at: 0.05, fades: 0.12 }]), hits('chime', 'Silver knock that chimes', 0.55, 0.4, ['plate', 0.5, 1.2], ['nick', 0.35, 1], ['glimmer', 0.3, 1.1, { fades: 0.2 }])] },
   cloud_staff: { swing: [{ id: 'less', name: 'As before, without metal', parts: mix({ ring: 0 }) }, swings('soft', 'Only soft air', 0, ['swish', 0.3, 1])],
     hit: [{ id: 'less', name: 'As before, without the clang', parts: mix({ ring: 0 }) }, hits('soft', 'Soft push of light', 0.8, 0.4, ['poof', 0.7, 0.95], ['glimmer', 0.16, 0.9, { fades: 0.5 }])] },
-  bloom_staff: { swing: [swings('petal', 'Petals and light', 0.2, ['swish', 0.24, 1.05], ['glimmer', 0.08, 0.95, { at: -0.05, fades: 0.45 }]), swings('soft', 'Only soft air', 0, ['swish', 0.28, 0.95])],
-    hit: [hits('bloom', 'Only petals, the light does the rest', 0.12, 0.3, ['poof', 0.28, 0.9, { below: 2500 }], ['rustle', 0.14, 1.1, { fades: 0.25 }]), hits('tap', 'Soft wooden tap with light', 0.6, 0.5, ['knock', 0.45, 0.95], ['glimmer', 0.2, 0.9, { fades: 0.5 }])] },
+  bloom_staff: { swing: [swings('petal', 'Petals and light', 0.2, ['swish', 0.24, 1.05], ['glimmer', 0.08, 0.95, { at: -0.05, fades: 0.45 }]), swings('soft', 'Only soft air', 0, ['swish', 0.28, 0.95]), swings('wood', 'Light wood through leaves', 0, ['swish', 0.32, 0.9], ['leaf', 0.25, 1.1, { at: -0.06 }], ['creak', 0.08, 1.3, { at: -0.12, fades: 0.15 }])],
+    hit: [hits('bud', 'A bud pops open', 0.25, 0.4, ['leaf', 0.7, 1], ['plop', 0.4, 1], ['chime', 0.12, 1, { fades: 0.5, at: 0.04 }]), hits('branch', 'A leafy branch knocks', 0.5, 0.45, ['knock', 0.7, 0.9], ['leaf', 0.7, 0.9], ['rustle', 0.3, 1, { fades: 0.3 }]), hits('bloom', 'Only petals, the light does the rest', 0.12, 0.3, ['poof', 0.28, 0.9, { below: 2500 }], ['rustle', 0.14, 1.1, { fades: 0.25 }]), hits('tap', 'Soft wooden tap with light', 0.6, 0.5, ['knock', 0.45, 0.95], ['glimmer', 0.2, 0.9, { fades: 0.5 }])] },
   thorn_sword: { swing: [swings('light', 'Light wooden swish', 0, ['swish', 0.36, 1.05]), swings('switch', 'Thin like a twig', 0, ['swish', 0.36, 1.25, { at: -0.08 }])],
     hit: [hits('whack', 'Wood whacks and bites', 0.5, 0.5, ['knock', 0.8, 1], ['clack', 0.35, 1.05], ['slice', 0.2, 1.15], ['twig', 0.5, 1.15]), hits('thwack', 'Fuller wooden thwack', 0.4, 0.45, ['plank', 0.6, 1.2], ['knock', 0.6, 1.05])] },
   greatsword: { swing: [swings('heave', 'Heavy, with less wind', 0.45, ['swish', 0.3, 0.78, { at: -0.14 }]), swings('short', 'Short and late', 0, ['swish', 0.44, 0.8, { at: -0.13 }])],
@@ -96,6 +96,7 @@ const ELEMENTS: readonly Take[] = [
 const one = (source: Strike, loud: number, rate: number, { at = 0, ...more }: NonNullable<Of[3]> = {}): Sounding => ({ layer: 'hit', source, at, loud, rate, ...more });
 /** What each element does at the moment of the blow, and how much of its steady recording stays under that. */
 const BITES: Readonly<Record<string, readonly [name: string, stays: number, ...Sounding[]]>> = {
+  'lightning.again': ['One hard spark that buzzes out', 0.2, one('crackle', 0.7, 1.35, { fades: 0.08 }), one('nick', 0.25, 1.7, { fades: 0.05 }), one('buzz', 0.35, 1.7, { fades: 0.22, at: 0.03 })],
   fire: ['Catches fire', 0.7, one('flame', 0.6, 0.95, { fades: 0.5 }), one('whoof', 0.15, 1.2, { fades: 0.35 }), one('twig', 0.2, 1.5, { at: 0.14 })],
   lightning: ['A snap, then a short buzz', 0.35, one('snip', 0.5, 1.9, { fades: 0.06 }), one('crackle', 0.35, 1.8, { fades: 0.1, at: 0.01 }), one('buzz', 0.2, 2.2, { fades: 0.18, at: 0.05 })],
   frost: ['Ice breaks', 0.7, one('crash', 0.35, 1.7, { fades: 0.25 }), one('chink', 0.15, 1.6, { fades: 0.15, at: 0.03 })],
@@ -163,18 +164,19 @@ const MADE: Readonly<Record<string, readonly Take[]>> = {
     { id: 'sharp', name: 'Sharp sting', made: ({ t, p, tone, hiss }) => { hiss(t, 0.06, 4800, 1500, 0.8, 0.001); tone(t, 0.14, 620 * p, 190, 0.5, 'triangle'); tone(t, 0.2, 130, 48, 0.6); } },
   ],
 };
-/** All there are besides the usual one. */
 /** What creatures say, from recordings. */
 const SPOKEN: Readonly<Record<string, readonly Take[]>> = Object.fromEntries(Object.entries(VOICES).map(([key, all]) => [key, all.map(([id, name, ...parts]) => ({ id, name, made: ({ play }: Tools) => play(parts.map(([source, loud, rate, fades, at = 0]) => one(source, loud, rate, { at, ...(fades && { fades }) }))) }))]));
 /** Only at the blow, which is where an element's part begins at once. In the swing it stays as it is. */
 function bitesOf(element: string): Take[] {
   const bite = BITES[element]; if (!bite) return [];
   const [name, stays, ...adds] = bite;
-  return [{ id: 'bite', name, parts: parts => parts.some(p => p.layer === 'element' && p.at === 0) ? [...parts.map(p => ({ ...p, loud: p.loud * stays })), ...adds.map(p => ({ ...p, layer: 'element' as const }))] : [...parts] }];
+  const more = BITES[`${element}.again`] ? bitesOf(`${element}.again`) : [];
+  return [{ id: element.endsWith('.again') ? 'spark' : 'bite', name, parts: parts => parts.some(p => p.layer === 'element' && p.at === 0) ? [...parts.map(p => ({ ...p, loud: p.loud * stays })), ...adds.map(p => ({ ...p, layer: 'element' as const }))] : [...parts] }, ...more];
 }
-export function takesOf(key: string): readonly Take[] {
-  if (Object.hasOwn(MADE, key)) return MADE[key]!;
-  if (Object.hasOwn(SPOKEN, key)) return SPOKEN[key]!;
+/** All there are besides the usual one. Those from recordings come first. One key can have some of every kind. */
+export const takesOf = (key: string): readonly Take[] => [...(Object.hasOwn(SPOKEN, key) ? SPOKEN[key]! : []), ...(Object.hasOwn(MADE, key) ? MADE[key]! : []), ...alikeOf(key)];
+/** What a key gets because of its weapon or element. */
+function alikeOf(key: string): readonly Take[] {
   const [what, weapon = '', move = ''] = key.split('.'), own = OWN[weapon as WeaponName], blows = weapon === 'moonsliver' ? SILVER : own?.hit;
   // A boss is big: the same blow with far more under it. And whoever else is hit only gets a little of it.
   if (what === 'thud' && blows) return blows.map(({ id, name, of = [] }) => ({ id, name, made: ({ t, p, tone, play }: Tools) => { const heavy = move === 'heavy'; tone(t, heavy ? 0.32 : 0.2, heavy ? 105 * p : 130 * p, 38, heavy ? 0.7 : 0.45); play([one('whump', heavy ? 0.8 : 0.45, heavy ? 0.82 : 1, { fades: heavy ? 0.4 : 0.25 }), one('deep', heavy ? 0.5 : 0.3, 0.9), ...of.map(([source, loud, rate, more]) => one(source, loud * (heavy ? 1 : 0.85), rate * (heavy ? 0.9 : 1.02), more))]); } }));

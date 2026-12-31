@@ -8,7 +8,6 @@ import { shareOf } from '../others';
 /** power, front, draw, flow, guard and covers are explained at `inkBody`. at: where the pendant hangs, in the world, which people.ts works out in each picture. */
 export interface BodyLight { kind: Energy; power: number; front: number; draw: number; flow: number; guard: number; covers: number; readonly at: THREE.Vector3; seen: boolean }
 const all = new Map<number, BodyLight>();
-export const bodyLight = (who: number): BodyLight | undefined => all.get(who);
 export const lightUp = (who: number): BodyLight => { let own = all.get(who); if (!own) all.set(who, own = { kind: 'yellow', power: 0, front: 0, draw: 0, flow: 0, guard: 0, covers: 0, at: new THREE.Vector3(), seen: false }); return own; };
 
 /** From the edge in. */

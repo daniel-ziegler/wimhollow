@@ -65,6 +65,36 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
   expect(stagesOf(later.adventure).get('harbour')!.foesHere.length).toBe(many); expect(later.adventure.things.get(chest.id)!.state.open).toBe(false);
 }, 120_000);
 
+it('opens a chest at the side of a camp only for whoever opened it, also once the camp is done', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), [side, other] = adventure.thingsOf('camp_chest').filter(c => c.state.camp === 'town').map(c => c.id) as [number, number], state = (id: number) => adventure.things.get(id)!.state.open, stage = () => stagesOf(adventure).get('town')!;
+  const open = (id: number) => { const { x, z } = adventure.things.get(id)!; adventure.moveTo(ann, x + 1, z + 1); adventure.receive(ann, { t: 'use', id } as never); }, back = () => { adventure.moveTo(ann, FAR.x, FAR.z); w.run(200); go(adventure, ann, 'town', GROUNDS.town.begins); w.run(200); };
+  go(adventure, ann, 'town', GROUNDS.town.begins); w.run(200); stage().foesHere.forEach(beat); w.run(200);
+  open(side); expect(state(side)).toBe(true); back(); expect([state(side), state(other)]).toEqual([true, false]);
+  stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
+  const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
+  open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
+}, 120_000);
+
+it('is full for a new night, also when somebody was in the middle of it as the night began', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), stage = () => stagesOf(adventure).get('harbour')!;
+  go(adventure, ann, 'harbour', GROUNDS.harbour.begins); w.run(300);
+  const many = stage().foesHere.length, [first] = stage().foesHere;
+  for (const imp of stage().foesHere) if (imp !== first) beat(imp);
+  w.run(300); w.skip(nextNight(w.now) + 1000); w.run(100); beat(first!); w.run(300);
+  stage().finish(); adventure.moveTo(ann, FAR.x, FAR.z); w.run(300); go(adventure, ann, 'harbour', GROUNDS.harbour.begins); w.run(300);
+  // Only the last group counts for the new night.
+  expect(stage().done).toBe(false); expect(stage().foesHere.length).toBeGreaterThan(many / 2);
+}, 120_000);
+
+it('tells whoever comes to a camp later how it stands', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), heard: { t: string; done?: boolean }[] = [], news = adventure.news.bind(adventure);
+  adventure.news = ((feature: string, data: { t: string }, player?: Player) => { if (feature === 'isles' && player === bo) heard.push(data); news(feature as never, data as never, player); }) as never;
+  go(adventure, ann, 'watch', GROUNDS.watch.begins); w.run(500); expect(heard).toEqual([]);
+  go(adventure, bo, 'watch', GROUNDS.watch.begins); w.run(200); expect(heard.map(n => n.t).sort()).toEqual(['asleep', 'state']);
+  adventure.moveTo(bo, FAR.x, FAR.z); w.run(200); stagesOf(adventure).get('watch')!.finish(); w.run(200); heard.length = 0;
+  go(adventure, bo, 'watch', GROUNDS.watch.begins); w.run(200); expect(heard.find(n => n.t === 'state')?.done).toBe(true);
+}, 120_000);
+
 it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, also for whoever leaves, and leaves nothing of it behind', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).beeswax ?? 0, before = has();
   const stage = () => stagesOf(adventure).get('quiet')!, near = () => adventure.moveTo(ann, chest.x + 1, chest.z + 1), open = () => { near(); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
@@ -124,7 +154,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
   };
   openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
-  for (const [id, kind, many] of [['barracks', 'knightshift', 1], ['larder', 'snufferer', 2]] as const) {
+  for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 1]] as const) {
     const site = CAMP_SITES.find(s => s.id === id)!, into = () => { const from = onSite(site, [0, 11]), to = onSite(site, [0, 26]); return wayTo(adventure.land, adventure.land.nearestFree(from.x, from.z), to, 2) !== null; };
     for (const p of here) go(adventure, p, id, GROUNDS[id].begins); w.run(300);
     expect(into(), `${id}: gate`).toBe(false);
@@ -134,7 +164,7 @@ it('leads from the storm doors to all three late bosses, and gives everyone who 
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
-  expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([false, false]);
+  expect(here.map(p => (['nightglass_halberd', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, false], [true, false]]);
   for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
   beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);

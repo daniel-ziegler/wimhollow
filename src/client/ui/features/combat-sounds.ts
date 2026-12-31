@@ -16,6 +16,7 @@ import { SOUND_LAB } from '../../address';
 import { kindOf, type ImpKind } from '../../../rules/features/kinds';
 import { slow } from '../../pace';
 import { hitOf, strengthOf, swingOf, type Asked, type Sounding } from '../../makings/sounds';
+import { newSounds } from '../../makings/new-sounds';
 import { keyOf, NEW, tuned, tuneOf, type Piece, type Tune } from '../../makings/tunes';
 import { takesOf, type Tools } from '../../makings/sound-takes';
 import type { Element } from '../../pack/look';
@@ -66,6 +67,8 @@ export class FightSounds {
   }
   /** When each person last hit something, on the clock of the audio: the further enemies of one blow sound softer. */
   private readonly struck = new Map<number, number>();
+  /** When the last blows fell, whoever dealt them. */
+  private blows: number[] = [];
   private woven: Woven | null = null;
   private weaver: Promise<Woven> | null = null;
   /** The sounds that are put together from parts (woven.ts). Their recordings come when somebody first wants them. */
@@ -105,10 +108,12 @@ export class FightSounds {
     const made: readonly Element[] = alone ? alone.element ? [alone.element] : [] : (elementsOf(game).made.get(who) ?? []).slice(0, 3), of: Asked = { weapon: h.weapon, element: made[0] ?? null, foe: h.t === 'swing' ? null : h.kind, long: move.time / (same?.quick ?? 1), strong: strengthOf(move.stagger) }, pace = Math.max(0.05, slow.paused ? 1 : slow.speed);
     const again = alone ? !!alone.next : h.t !== 'swing' && t - (this.struck.get(who) ?? -1) < 0.06, at = h.t === 'swing' ? t + (same ? inSeconds(whenOf(same, move.contact) - performance.now()) : move.contact / 1000) : t;
     if (h.t !== 'swing' && !alone) this.struck.set(who, t);
+    // With the new sounds, blows that fall together make room for each other, so that a crowd doesn't turn into one dull rumble. Your own stay as they are.
+    if (newSounds.on && !alone && h.t !== 'swing') { this.blows = this.blows.filter(b => t - b < 0.12); if (who !== game.you) near /= Math.sqrt(1 + 0.6 * this.blows.length); this.blows.push(t); }
     const parts = (asked: Asked) => (h.t === 'swing' ? swingOf(asked) : hitOf(asked, again)), share = 1 / Math.sqrt(Math.max(1, made.length));
     // Each further element adds only its own layer.
     // The recorded blow of a sword stands for everything but what the element adds.
-    const recorded = !SOUND_LAB && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
+    const recorded = !SOUND_LAB && !newSounds.on && h.t !== 'swing' && kinOf(h.weapon) === 'thorn_sword' && soundFiles.play('sword-hit', near * (0.8 + 0.25 * of.strong));
     const all = parts(of), rest = recorded ? [] : all.filter(p => p.layer !== 'element');
     this.weaveAs(h.t === 'swing' ? `swing.${h.weapon}.${nth}` : again ? `hit.${h.weapon}.next` : `hit.${h.weapon}.${nth}`, rest.filter(p => !p.foe), at, near, pace);
     if (h.t !== 'swing') this.weaveAs(`body.${h.kind}`, rest.filter(p => p.foe), at, near, pace);
@@ -164,7 +169,7 @@ export class FightSounds {
     const key = keyOf(h), tune = this.tunes(key), p = 1 + (Math.random() * 0.12 - 0.06) * Math.min(1, tune.vary);
     // More than the usual difference is for all of it, also for what always sounds the same by itself.
     const more = Math.max(0, tune.vary - 1), other = 1 + (Math.random() * 2 - 1) * Math.min(0.45, 0.05 * more), louder = 1 + (Math.random() * 2 - 1) * Math.min(0.6, 0.12 * more);
-    if (!SOUND_LAB && NEW.has(key)) return;
+    if (!SOUND_LAB && !newSounds.on && NEW.has(key)) return;
     this.heard?.(key, ['tone', 'noise']);
     if (this.only && !this.only.has(key)) return;
     const loud = close * tune.loud * louder, out = this.through(tune), { tone: tones = 1, noise: noises = 1 } = tune.parts;
@@ -263,6 +268,12 @@ export class FightSounds {
           const [after, long, low] = ([[0.215, 0.2, 480], [0.16, 0.2, 540], [0.29, 0.3, 300], [0.39, 0.17, 280], [0.04, 0.24, 200]] as const)[h.move]!;
           hiss(t + after, long, low * p, 2100 * p, 0.7, long * 0.5); tone(t + after, long, 95 * p, (h.move < 2 ? 280 : 180) * p, 0.3, 'triangle');
           if (h.move === 3) { tone(t + 0.48, 0.42, 115, 26, 1.4); hiss(t + 0.48, 0.24, 1000, 140, 0.8, 0.004); }
+        }
+        // A long pole: low air that lasts, a heave, and glass that rings as the axe bites. The hook clicks in, and then the whole turn hums louder and louder.
+        else if (h.weapon === 'nightglass_halberd') {
+          if (h.move < 2) { const at = h.move ? 0.2 : 0.23; hiss(t + at, 0.3, 260 * p, 1700 * p, 0.75, 0.17); tone(t + at, 0.3, 80 * p, 210 * p, 0.32, 'triangle'); }
+          else if (h.move === 2) { tone(t + 0.12, 0.34, 90, 230, 0.14, 'triangle'); hiss(t + 0.4, 0.15, 260 * p, 2200 * p, 0.85, 0.11); tone(t + 0.53, 0.46, 112, 25, 1.5); hiss(t + 0.53, 0.26, 1100, 130, 0.85, 0.004); tone(t + 0.535, 0.5, 1480 * p, 1420 * p, 0.09, 'triangle'); }
+          else { hiss(t + 0.16, 0.11, 900 * p, 3600 * p, 0.5, 0.06); tone(t + 0.27, 0.12, 1250 * p, 700 * p, 0.2, 'triangle'); hiss(t + 0.3, 0.6, 170 * p, 2300 * p, 0.85, 0.5); tone(t + 0.3, 0.6, 60 * p, 250 * p, 0.45, 'triangle'); }
         }
         else if (h.weapon === 'moonsliver') { const [after, long, high] = ([[0.07, 0.12, 4400], [0.03, 0.11, 3000], [0.03, 0.11, 3500], [0.03, 0.11, 3200], [0.3, 0.2, 4600], [0.05, 0.2, 3600]] as const)[h.move]!; hiss(t + after, long, 800 * p, high * p, [0.65, 0.42, 0.42, 0.45, 0.85, 0.75][h.move]!, long * 0.4); }
         else if (kinOf(h.weapon) === 'acorn_maul') { hiss(t + 0.24, 0.2, 300 * p, 1200 * p, 0.55, 0.12); tone(t + 0.42, 0.3, 105, 32, 1); hiss(t + 0.42, 0.18, 700, 160, 0.5, 0.004); }

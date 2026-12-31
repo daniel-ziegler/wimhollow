@@ -174,6 +174,7 @@ let hover: Hover | null = null;
 const adventuring = ADVENTURES[world] ? new Adventuring(game, view, {
   send: message => { if (online) connection?.send(message); },
   say: text => hud.notice(text),
+  unsay: text => hud.unsay(text),
   dropTool: () => hud.choose(null),
   pointer: () => (mouse.at ? view.ground(mouse.at.x, mouse.at.y) : null),
   pointedAt: () => hover?.person ?? null,
