@@ -12,7 +12,7 @@ import { balm } from './healing';
 import { wrap } from './imps';
 import { refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
-import { RELEASES, SPIRIT } from '../spirit';
+import { RELEASES, SPIRIT, type Energy } from '../spirit';
 import { stopEating } from './fed';
 import { canSpend, hasRightClick, spend } from './spirit';
 
@@ -64,6 +64,9 @@ export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms
   adventure.news('abilities', { slot, ready: left, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
 }
 
+/** Why Shift can't go off yet. */
+export const notYet = (energy: Energy, left: number): string => { const s = Math.max(1, Math.ceil(left / 1000)); return `${RELEASES[energy].name} is ready again in ${s} second${s === 1 ? '' : 's'}.`; };
+
 export const abilities: Feature = {
   gear: true,
   /** The waits go on while someone loads the page again, so their browser has to hear of them. */
@@ -98,7 +101,7 @@ export const abilities: Feature = {
       if (now < ready - EARLY || !canSpend(adventure, player, RELEASES[energy].costs)) {
         const until = number(asked.until) ? Math.min(asked.until, now + REMEMBERS) : now + REMEMBERS;
         if (now < until) { remembered.set(player, { until, ask: { press, dir } }); return; }
-        if (now >= ready - EARLY) spend(adventure, player, RELEASES[energy].costs);
+        if (now >= ready - EARLY) spend(adventure, player, RELEASES[energy].costs); else adventure.say(player, notYet(energy, ready - now));
         refuse(adventure, player, energy); return;
       }
     }

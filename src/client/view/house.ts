@@ -112,14 +112,40 @@ function pattern(style: Style, side = 1): Slab[] {
 }
 /** A flat piece with this outline, whose top is `top` high. */
 const flat = (line: readonly P[], color: number, top = 0.05) => part(new THREE.ExtrudeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, z))), { depth: 0.05, bevelEnabled: false }).rotateX(QUARTER), color, 0, top, 0);
+/** Without an ink line where a board is cut in two at the edge of a tile, which lies this far from the middle, because its other half goes on there. */
+function seamless(shape: THREE.BufferGeometry, edge: number): THREE.BufferGeometry {
+  const at = shape.getAttribute('position'), out = shape.getAttribute('aOut'), way = new THREE.Vector3(), cut = (v: number) => Math.abs(Math.abs(v) - edge) < 1e-4;
+  shape.computeBoundingBox(); const middle = shape.boundingBox!.getCenter(new THREE.Vector3());
+  for (let i = 0; i < at.count; i++) {
+    way.fromBufferAttribute(out, i); const x = at.getX(i), z = at.getZ(i), long = way.length(), sideways = cut(x), along = cut(z);
+    if (!sideways && !along) continue;
+    // There the line goes under the board. Along the other edges it stays.
+    way.set(sideways ? 0 : way.x, 0, along ? 0 : way.z); if (way.lengthSq() > 1e-6) way.setLength(long);
+    // Which way is in follows from the board's own middle.
+    out.setXYZ(i, way.x + (sideways ? Math.sign(middle.x - x) * 0.4 : 0), -0.5, way.z + (along ? Math.sign(middle.z - z) * 0.4 : 0));
+  }
+  return shape;
+}
 const joined = (parts: THREE.BufferGeometry[]) => (parts.length ? join(parts) : new THREE.BufferGeometry());
 const straightFloor = (style: Style) => pattern(style).map(({ x0, x1, z0, z1, color }) => part(new THREE.BoxGeometry(x1 - x0, 0.05, z1 - z0), color, (x0 + x1) / 2 - 0.5, 0.025, (z0 + z1) / 2 - 0.5));
 export const floorShape = (style: Style) => join(straightFloor(style));
-/** One that ends at a slanting or curved wall. */
+/** One that ends at a slanting or curved wall. Its pattern is the one of the floor beside it, so beside a turned one it is turned too. */
 export function cutFloor(style: Style, word: string): THREE.BufferGeometry {
-  const piece = partNamed(word);
+  const piece = partNamed(word), half = Math.SQRT1_2;
+  if (piece.lay) {
+    const all = outlineOf(piece)?.map(([a, b]): P => [a - 0.5, b - 0.5]);
+    return joined(all ? [-0.5, 0.5].filter((_, n) => piece.halves![n]).flatMap(cx => {
+      const cz = piece.lay === 1 ? cx : -cx;
+      return pattern(style, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
+        // The inverse of how slantedFloor() turns its boards.
+        const u = (cx - cz) * half + half, v = (cx + cz) * half + half, line = within(within(within(within(all, half, -half, x0 + u - 2 * half), -half, half, 2 * half - x1 - u), half, half, z0 + v - 2 * half), -half, -half, 2 * half - z1 - v);
+        return line.length > 2 && areaOf(line) > 1e-4 ? [seamless(flat(line, color, 0.057), 0.5)] : [];
+      });
+    }) : []);
+  }
   return joined(pattern(style).flatMap(({ x0, x1, z0, z1, color }) => { const line = outlineOf(piece, x0, x1, z0, z1); return line ? [flat(line.map(([a, b]): P => [a - 0.5, b - 0.5]), color)] : []; }));
 }
+const areaOf = (line: readonly P[]) => Math.abs(line.reduce((sum, [x, z], i) => { const [a, b] = line.at(i - 1)!; return sum + a * z - x * b; }, 0)) / 2;
 /** What is left of an outline where dx * x + dz * z is above `from`. */
 function within(line: readonly P[], dx: number, dz: number, from = 0): P[] {
   return line.flatMap((b, i): P[] => {
@@ -134,7 +160,7 @@ function within(line: readonly P[], dx: number, dz: number, from = 0): P[] {
 const slantedFloor = (style: Style, corners: string) => pattern(style, Math.SQRT2).flatMap(({ x0, x1, z0, z1, color }) => {
   const half = Math.SQRT1_2, line = ([[x0, z0], [x1, z0], [x1, z1], [x0, z1]] as const).map(([a, b]): P => { const u = a - half, v = b - half; return [(u + v) * half, (v - u) * half]; });
   const parts = corners === '1111' ? [line] : ([[1, 1], [-1, 1], [1, -1], [-1, -1]] as const).flatMap(([sx, sz], n) => (corners[n] === '1' ? [within(within(line, sx, 0), 0, sz)] : [])).filter(p => p.length > 2);
-  return parts.map(p => flat(p, color, 0.057));
+  return parts.map(p => (corners === '1111' ? flat(p, color, 0.057) : seamless(flat(p, color, 0.057), 0)));
 });
 export const turnedFloor = (style: Style, corners = '1111') => joined(slantedFloor(style, corners));
 /** A raised floor. Its boards lie at 0, and the stones under them reach down to the ground. */
