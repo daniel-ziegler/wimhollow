@@ -2,7 +2,7 @@
 // Everyone has their own packs. A piece is made of stones, branches and plants right as it is set down. Put away, it is kept for that person, who sets it down again for nothing.
 import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
-import { costOf, hangs, into, isHeld, isLittle, isPack, isPieceId, outOf, packOf, PACKS, PACK_IDS, refusalOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../furniture';
+import { canHave, costOf, hangs, into, isHeld, isLittle, isPack, isPieceId, outOf, PACKS, PACK_IDS, refusalOf, standsOf, type Closed, type Pack, type PieceId, type Stands } from '../furniture';
 import { holds } from '../items';
 import type { Land } from '../land';
 import type { Spot } from '../spots';
@@ -74,7 +74,7 @@ function buy(adventure: Adventure, player: Player, pack: Pack) {
 }
 function put(adventure: Adventure, player: Player, at: Stands) {
   const { packs, kept } = furnishedBy(adventure, player), { piece } = at, { story = 0 } = player, has = (kept[piece] ?? 0) > 0;
-  if (!has && (!packs.includes(packOf(piece)) || !holds(adventure.bag(player), costOf(piece)))) return;
+  if (!has && (!canHave(packs, piece) || !holds(adventure.bag(player), costOf(piece)))) return;
   if (adventure.thingsOf('furniture').length >= MOST_PIECES || !fits(adventure, at, story)) return;
   if (has) keep(adventure, player, piece, -1); else if (!adventure.take(player, costOf(piece))) return;
   if (!story) adventure.clearGround(at.x, at.z);

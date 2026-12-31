@@ -5,7 +5,7 @@ import { bare, join, put } from './shapes';
 import { board, calm, petal, rings, soft, times, TONES, toward, tube, turned, veined, type Three, type Tones } from './soft';
 
 /** The boulders by the water have these. */
-const STONES: readonly Tones[] = [[0x6a6283, 0xa59aa0, 0xc9bda6], [0x7d748f, 0xc9bda6, 0xe6d9ba], [0x5a547a, 0x8d8398, 0xb5a9a4]];
+const STONES: readonly Tones[] = [[0x7f7368, 0xb0a290, 0xd6c9b0], [0x8f8272, 0xc9bda6, 0xe6d9ba], [0x6f655e, 0x9a8f82, 0xc0b4a0]];
 const MOSS = new THREE.Color(0x74b257);
 /** From 0 to 1, always the same for the same numbers. */
 const roll = (a: number, b: number) => { const k = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return k - Math.floor(k); };

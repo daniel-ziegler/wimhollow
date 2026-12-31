@@ -13,7 +13,7 @@ export function levelRow(game: Game): string {
   return `<div class="your-levels" role="group" aria-label="Your levels">${sign('level', level, 'Level', top || ready ? 1 : have / needs)}${game.gear ? CRAFT_IDS.map(craft).join('') : ''}</div>`;
 }
 
-const HOW: Readonly<Record<Craft, string>> = { gathering: 'Trees, rocks, wild plants and hiding places teach you, and the first of each kind the most', cooking: 'Every dish teaches you, and a new one the most' };
+const HOW: Readonly<Record<Craft, string>> = { gathering: 'Trees, rocks, wild plants and hiding places teach you, and the first of each kind the most', farming: 'Every plant you harvest at home teaches you, and the first of each kind the most. Gem plants don’t', cooking: 'Every dish teaches you, and a new one the most' };
 for (const craft of CRAFT_IDS) MORE_TIPS.set(`${craft}-level`, () => {
   const level = levelAt(craft, known[craft]), next = FROM[craft][level], big = bigsOf(craft).find(b => b > level + 1), small = smallsText(craft, level);
   const lines = [...(waiting(craft).length ? ['Click to pick a knack'] : []), ...(small ? [small] : []), ...KNACK_IDS.filter(id => KNACKS[id].craft === craft && hasKnack(id)).map(id => KNACKS[id].text), ...(next ? [`Level ${level + 1}: ${bringsAt(craft, level + 1)}`] : []), ...(big ? [`Level ${big}: ${bringsAt(craft, big)}`] : []), ...(next ? [HOW[craft]] : [])];

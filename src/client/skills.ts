@@ -1,5 +1,5 @@
 // What you have learned about each profession and which knacks you picked, as the server last said. The lists are in rules/professions.ts.
-import { armsFrom, CRAFT_IDS, KNACK, KNACKS, landed, levelAt, NO_FLOW, openPicks, stacksFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
+import { armsFrom, CRAFT_IDS, KNACK, KNACKS, landed, levelAt, NO_FLOW, openPicks, stacksFrom, waterFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
 
 export const learned = Object.fromEntries(CRAFT_IDS.map(craft => [craft, 0])) as Record<Craft, number>;
 /** In the order that you picked them. */
@@ -17,6 +17,8 @@ export const wider = () => wideFrom(learned.gathering);
 /** How many times as hard you hit trees and rocks. */
 export const arms = () => armsFrom(hasKnack);
 /** How many times as many gathered things fit in one of your stacks. */
+/** How many more waterings fit in your pail. */
+export const moreWater = () => waterFrom(learned.farming);
 export const stacksGrow = () => stacksFrom(learned.gathering, hasKnack);
 /** Counts a blow of yours and says what it counts as. under: a few words below "Perfect!", or nothing. */
 export function countBlow(blow: Parameters<typeof landed>[1]): { blow: typeof blow; saved: boolean; under: string } {

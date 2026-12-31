@@ -6,7 +6,7 @@ import { cookbook, PICK_IT } from './cooking-page';
 import { moments } from './moments';
 import { picture } from './pictures';
 
-const TOOL = { gathering: 'golden_acorn' } as const;
+const TOOL = { gathering: 'golden_acorn', farming: 'heartbeet' } as const;
 export function hearSkill(now: SkillNews) {
   const { craft } = now, before = levelAt(craft, learned[craft]);
   learned[craft] = now.learned;
