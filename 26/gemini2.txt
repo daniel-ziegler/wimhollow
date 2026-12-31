@@ -1,0 +1,54 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: both x and y go from 0 to 1000, x from the left edge to the right edge, y from the top edge to the bottom edge.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+Little blue spirit woke me up by waterfall. Controls: WASD/arrows to walk, click to punch, I for Inventory, P for book/journal, M for map. Minimap shows a blue circle icon to the southeast.
+
+WHAT YOU DID SO FAR (you have played for about 0 minutes 47 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 500
+Turn 8. You thought: I'm on the character look menu! The cat-ear hood and dark green cloak look cute, so let's pick a fun look and hit Continue to get into the game.
+   You did: click 755 355; wait 500; click 855 440; wait 500; click 788 598; wait 500; click 863 870; wait 6000
+   Words that came up and went away again meanwhile: "HoodTwo points" "CloakFern" "RimCopper" "Look like friend to me!"
+Turn 9. You thought: Finally out in the world, and the art is super cozy! It says I can walk with WASD and click to punch, and there are little logs, rocks, and a sparkly fence thing nearby - plus a glowing circle on the minimap to the southeast, so let's try punching some sticks and rocks to see if we gather stuff.
+   You did: walk 588 508; click 588 508 x3; walk 642 522; click 642 522 x3; walk 687 408; click 687 408 x3; wait 1000
+   Words that came up and went away again meanwhile: "ETake"
+
+It is your turn now.
