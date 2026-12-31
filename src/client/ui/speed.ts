@@ -1,6 +1,7 @@
 // The frame rate panel. F2 shows and hides it, and so does ?stats in the address, for phones. Its button copies a report for someone who isn't there.
 import { phaseAt } from '../../rules/daytime';
 import { lastDrops } from '../drops';
+import { lastFreezes } from '../freezes';
 import { lastDark } from '../view/dark';
 import { AS_ALPHA } from '../address';
 import type { Game } from '../game';
@@ -103,6 +104,6 @@ export class SpeedPanel {
       `Each frame: game code ${ms(pace.code)}, graphics chip ${ms(pace.chip)}`, `Held back by: ${holdsBack(pace)}`,
       `Drawn: ${big(render.calls)} draws, ${big(render.triangles)} triangles`,
       `Place: ${x.toFixed(1)}, ${z.toFixed(1)}${hollow ? ' in the Mushroom Hollow' : ''}, ${phaseAt(moment()).phase}, ${this.game.people.size} here, ${this.game.corrections} corrections`,
-      ...device(this.view), ...lastLoss(), ...lastDrops(), ...(dark.length ? ['Dark moments, and changes of the picture’s size:', ...dark] : [])].join('\n');
+      ...device(this.view), ...lastLoss(), ...lastDrops(), ...lastFreezes(), ...(dark.length ? ['Dark moments, and changes of the picture’s size:', ...dark] : [])].join('\n');
   }
 }
