@@ -1,6 +1,6 @@
 // What people can carry, and what they can craft from it. What only worlds with gear have is in gear-items.ts.
 import { GEAR_ITEMS, GEAR_RECIPES } from './gear-items';
-import { THREAD } from './golden-thread';
+import { isHigherThread, THREAD } from './golden-thread';
 import { isOlder } from './older-gear';
 import { SPIRIT, type Energy } from './spirit';
 
@@ -93,8 +93,8 @@ export type ItemId = keyof typeof ITEMS;
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const isItemId = (value: unknown): value is ItemId => typeof value === 'string' && Object.hasOwn(ITEMS, value);
 export const itemInfo = (id: ItemId): ItemInfo => ITEMS[id];
-/** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). */
-export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
+/** The items of a world. The newer kind of gear leaves out some older ones (older-gear.ts). Of the Golden Threads only the first is here, because the others look the same. */
+export const itemsOf = (gear: boolean, gathers = false) => ITEM_IDS.filter(id => !isHigherThread(id) && (gathers || !isOnTrial(id)) && (gear ? !SPIRIT.on || !isOlder(id) : !Object.hasOwn(GEAR_ITEMS, id)));
 /** What there is only where gathering is on trial (gathers.ts). */
 const ON_TRIAL: ReadonlySet<ItemId> = new Set<ItemId>(['brook_flax', 'flax_backpack', 'amber_backpack', 'golden_backpack']);
 export const isOnTrial = (id: ItemId) => ON_TRIAL.has(id);
@@ -212,7 +212,7 @@ export const givesFor = (id: RecipeId): number => (RECIPES[id] as Recipe).gives 
 export const isRecipeId = (value: unknown): value is RecipeId => typeof value === 'string' && Object.hasOwn(RECIPES, value);
 /** A recipe that makes or takes something of the trial. Nobody can learn it anywhere else. */
 export const isRecipeOnTrial = (id: RecipeId) => isOnTrial(RECIPES[id].makes) || listItems(RECIPES[id].needs).some(([item]) => isOnTrial(item));
-/** The recipes that a world can teach. */
-export const recipesOf = (gear: boolean, gathers = false) => RECIPE_IDS.filter(id => (gathers || !isRecipeOnTrial(id)) && (THREAD.on || id !== 'golden_thread') && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
+/** The recipes that a world can teach. The higher Golden Threads come by themselves, one level after the other (adventure.ts). */
+export const recipesOf = (gear: boolean, gathers = false) => RECIPE_IDS.filter(id => !isHigherThread(id) && (gathers || !isRecipeOnTrial(id)) && (THREAD.on || id !== 'golden_thread') && (gear ? !isPast(id) : !Object.hasOwn(GEAR_RECIPES, id)));
 /** Whether a recipe belongs to the kind of gear from before. A save may still hold it, but nobody can use it. */
 export const isPast = (id: RecipeId): boolean => SPIRIT.on && isOlder(id);

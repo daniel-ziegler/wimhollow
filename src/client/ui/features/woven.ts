@@ -2,6 +2,7 @@
 // Short sounds are played as they are. Of a steady one, a piece is cut out that is as long as it has to be, so that no length needs stretching. All are brought to the same loudness first.
 import { newSounds } from '../../makings/new-sounds';
 import { TUNES } from '../../makings/tunes';
+import { VOICES, type Part } from '../../makings/voices';
 import { TEXTURES, isFlowing, RATES, type Flowing, type Layer, type Source, type Sounding, type Struck, type Texture, STRIKES } from '../../makings/sounds';
 
 import { slow } from '../../pace';
@@ -159,7 +160,17 @@ export async function codedSources(rate: number): Promise<Sources> {
 const CLIPS = Object.entries(import.meta.glob('./fight-clips/*.mp3', { eager: true, import: 'default', query: '?url' })).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url as string] as const);
 /** What today's sounds are made of. The rest is only for versions in the sound lab, so nobody else loads it until one of them is in TUNES. */
 const TODAYS: ReadonlySet<string> = new Set(['bell', 'blade', 'chop', 'cloth', 'deep', 'leaf', 'poof', 'punch', 'slice', 'swish', 'thump', 'tick']);
-const wanted = () => (Object.keys(TUNES).length || newSounds.offered || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => TODAYS.has(name.split('-')[0]!)));
+/** The recordings in the versions that TUNES has, or null if one of those isn't made of recordings alone, which nobody can tell from here. */
+function shipped(): ReadonlySet<string> | null {
+  const all = new Set<string>(TODAYS);
+  for (const [key, { take }] of Object.entries(TUNES)) {
+    if (!take) continue;
+    const voice = VOICES[key]?.find(([id]) => id === take); if (!voice) return null;
+    for (const [source] of voice.slice(2) as Part[]) all.add(source === 'ring' ? 'bell' : source);
+  }
+  return all;
+}
+const wanted = () => (!shipped() || newSounds.offered || document.body.classList.contains('sound-lab') ? CLIPS : CLIPS.filter(([name]) => shipped()!.has(name.split('-')[0]!)));
 export const recordings = (audio: BaseAudioContext) => Promise.all(wanted().map(async ([name, url]) => { const answer = await fetch(url); if (!answer.ok) throw new Error(String(answer.status)); return [name, await audio.decodeAudioData(await answer.arrayBuffer())] as const; }));
 /** How long that takes on the clock of the audio, which slow motion doesn't slow. */
 export const inSeconds = (ms: number) => Math.max(0, ms) / 1000 / Math.max(0.05, slow.paused ? 1 : slow.speed);

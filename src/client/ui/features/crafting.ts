@@ -3,6 +3,7 @@ import { switchOff } from '../over-windows';
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
+import { spelled } from '../spelled';
 import { givesFor, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, replacedBy, toolSlotOf, wearOf, type ItemId, type Recipe, type RecipeId } from '../../../rules/items';
 import { toCraft } from '../../goals';
 import { AIM, inOrder, onShelves } from '../recipe-order';
@@ -114,7 +115,7 @@ export const crafting: StartScreen = app => {
     put(get('ul'), needs.map(([item, wanted]) => {
       const mine = game.bag[item] ?? 0, enough = mine >= wanted, own = recipeOf(item, game.recipes);
       if (own) return madeRow(own, wanted, game.bag, TICK, true);
-      return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${mine}/${wanted}</b><i>${enough ? TICK : ''}</i></li>`;
+      return `<li class="${enough ? 'enough' : ''}" ${game.gear ? `data-tip="${item}"` : ''}>${picture(item)}<span>${ITEMS[item].name}</span><b>${spelled(mine)}/${spelled(wanted)}</b><i>${enough ? TICK : ''}</i></li>`;
     }).join('') + toolRow(shown, game.bag, TICK));
     // A second patch of a kind, or a second tool, has no use, so it says so where people choose how many.
     const again = game.gear && !!toolSlotOf(makes) && have(shown) > 0, spare = game.gear && (onlyOne(makes) || toolSlotOf(makes) || itemInfo(makes).own) ? have(shown) ? 'You have one already' : count > 1 ? 'You can only use one' : null : null;

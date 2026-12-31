@@ -244,7 +244,7 @@ export class FightSounds {
       g.gain.setValueCurveAtTime(Float32Array.from({ length: 40 }, (_, i) => { const x = i / 39 * lasts; return volume * Math.sin(Math.PI / 2 * (x < rise ? x / rise : Math.max(0, (lasts - x) / (lasts - rise)))) ** 2; }), when, length); o.connect(g).connect(out); o.start(when); o.stop(when + length + 0.01);
     };
     /** The lantern's light goes up a scale from one to the next, and so do the cracks in the shield, whatever they are made of. */
-    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
+    const climbs = h.t === 'hop' ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, h.n)]! / 12) : h.t === 'scene' && h.n ? 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][Math.min(10, h.n - 1)]! / 12) : h.t === 'cracks' ? 2 ** ([0, 2, 4, 7, 9][Math.min(4, h.n - 1)]! / 12) : 1, much = h.t === 'lets-out' ? 0.4 + 0.12 * h.n : 1;
     const made = tune.take ? takesOf(key).find(one => one.id === tune.take)?.made : undefined; const tools: Tools = { t, p, tone, hiss, hum, play: parts => this.woven?.play(tuned(parts, { ...tune, loud: 1 }), t + tune.late / 1000, loud * much, 1, { out, pitch: tune.pitch * other * climbs, long: tune.long, vary: tune.vary }) }; if (made) { made(tools); return; }
     /** Whether lightning is in what they strike with. */
     const shocks = (who: number) => elementsOf(game).edges.get(who) === 'lightning';

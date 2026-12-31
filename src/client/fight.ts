@@ -193,7 +193,7 @@ export type Happening =
   /** Something that one of the later bosses does, by the name of its sound. */
   | { t: 'boss'; sound: string; x: number; z: number }
   /** What had no sound of its own until the end of 2026, by the name of its sound (makings/scene-sounds.ts). */
-  | { t: 'scene'; sound: SceneSound; x: number; z: number; by?: number }
+  | { t: 'scene'; sound: SceneSound; x: number; z: number; by?: number; /** Which one of several, each higher than the one before. */ n?: number }
   /** What the Wartlock does in its fight. */
   | { t: 'wartlock'; sound: WartlockSound; x: number; z: number }
   | { t: 'tuft'; who: number; x: number; z: number; item: ItemId }
