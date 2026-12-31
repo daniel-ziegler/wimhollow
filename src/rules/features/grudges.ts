@@ -6,8 +6,6 @@ import type { Player } from '../world';
 export const GRUDGE = {
   /** For each damage, and for each health that someone really got back. */
   damage: 1, heal: 1,
-  /** Instead of `damage`, for a swing by someone who wears a shield. */
-  shielded: 1.5,
   /** On top of the damage, for a taunt. */
   taunt: 20,
   /** An enemy turns to someone else once its grudge against them is this much bigger, so that it doesn't turn with every blow. */
