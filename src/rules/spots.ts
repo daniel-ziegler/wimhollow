@@ -21,7 +21,8 @@ export function edgeAt(x: number, z: number): Spot & { turn: number } {
 export const placeOf = (kind: ThingKind, x: number, z: number, form: Form = STRAIGHT, turn = 0): Place => {
   const { grid } = thingInfo(kind);
   if (grid === 'edge' && form) return { ...(isLarge(form) ? { x: Math.round(x), z: Math.round(z) } : { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }), turn: turn % TURNS[form], form };
-  if (grid === 'floor' && form) return { x: Math.round(x), z: Math.round(z), turn: kind === 'stairs' ? turn % 4 : 0, form: DIAGONAL };
+  if ((grid === 'floor' || grid === 'roof') && form) return { x: Math.round(x), z: Math.round(z), turn: kind === 'stairs' ? turn % 4 : kind === 'roof' ? turn % 2 : 0, form: DIAGONAL };
+  if (kind === 'roof') return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, turn: turn % 2 };
   if (kind === 'stairs') return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, turn: turn % 4 };
   return grid === 'edge' ? edgeAt(x, z) : grid ? { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 } : { x, z };
 };
@@ -54,8 +55,8 @@ export function sideIn(land: Land, tx: number, tz: number): 0 | 1 | null {
   return floor ? ((floor.x - tx + floor.z - tz) % 2 ? 1 : 0) : null;
 }
 /** Why a turned floor can't lie around this corner, or null. */
-function turnedWhy(land: Land, { x, z }: Spot): WhyNot | null {
-  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => pieceAt(land, 'floor', { x: x + dx!, z: z + dz! }))) return () => 'It would lie over another turned floor';
+function turnedWhy(land: Land, { x, z }: Spot, grid: 'floor' | 'roof'): WhyNot | null {
+  if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => pieceAt(land, grid, { x: x + dx!, z: z + dz! }))) return () => `It would lie over another turned ${grid}`;
   for (const dx of [-0.5, 0.5]) for (const dz of [-0.5, 0.5]) {
     const at = { x: x + dx, z: z + dz }, tile = tileAt(land.map, at.x, at.z);
     if (tile === undefined || tile === 'water') return () => WET;
@@ -102,7 +103,7 @@ export function spotOrWhy(land: Land, people: Iterable<Spot>, kind: ThingKind, x
   if (tile === undefined || tile === 'water') return () => WET;
   const there = grid && pieceAt(land, grid, place);
   if (there && there !== instead) return () => (there.kind === kind ? NO_SECOND : `${thingInfo(there.kind).name} is in the way`);
-  if (grid === 'floor' && place.form) return turnedWhy(land, place) ?? place;
+  if ((grid === 'floor' || grid === 'roof') && place.form) return turnedWhy(land, place, grid) ?? place;
   if (grid === 'floor' && turnedOver(land, Math.floor(x), Math.floor(z)).length === 2) return () => NO_SECOND;
   // A floor may go under people and walls, but not under trees.
   if (grid === 'floor' || grid === 'roof') return land.standing(Math.floor(x), Math.floor(z)).length ? () => TREE_IN_THE_WAY : land.steep(place.x, place.z) ? () => STEEP : place;

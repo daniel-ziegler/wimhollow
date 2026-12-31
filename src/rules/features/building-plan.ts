@@ -21,7 +21,7 @@ export const isPiece = (value: unknown): value is Piece => (PIECES as readonly u
 /** Those that can also slant or bend. */
 export const isWall = (piece: unknown): piece is 'wall' | 'stone_wall' => piece === 'wall' || piece === 'stone_wall';
 /** How a piece can stand: walls in every form, floors and doors straight or turned by 45 degrees, and the rest straight. */
-export const formFor = (piece: unknown, form: Form): Form => (isWall(piece) || ((piece === 'floor' || piece === 'door' || piece === 'stairs') && form === DIAGONAL) ? form : STRAIGHT);
+export const formFor = (piece: unknown, form: Form): Form => (isWall(piece) || ((piece === 'floor' || piece === 'door' || piece === 'stairs' || piece === 'roof') && form === DIAGONAL) ? form : STRAIGHT);
 /** Taking a piece back returns this. */
 export const costOf = (piece: Piece, form: Form = STRAIGHT, finish: Finish = PLAIN): Items => (isStone(piece) ? { stone_wall: FORM_COSTS[form] } : priceOf(piece, finish, FORM_COSTS[form]));
 /** What a piece still takes where another one gives back what it is made of, and what is left over. */
@@ -63,7 +63,7 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: nu
 function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan | null {
   const grid = piece === 'storage_chest' ? undefined : thingInfo(piece).grid, there = grid && !isStone(piece) && pieceAt(land, grid, place);
   if (!there || formOf(there.state) !== (place.form ?? STRAIGHT) || (grid === 'edge' && place.form && Number(there.state.turn) !== place.turn)) return null;
-  const like = there.kind === piece, own = !isSame(finishFor(piece, finish), finishOf(there.state)) || (piece === 'stairs' && Number(there.state.turn) !== place.turn);
+  const like = there.kind === piece, own = !isSame(finishFor(piece, finish), finishOf(there.state)) || (piece === 'stairs' && Number(there.state.turn) !== place.turn) || (piece === 'roof' && finish.gable === true && (Number(there.state.turn) || 0) % 2 !== place.turn);
   return (like && own) || (piece === 'door' && there.kind === 'wall') || (piece === 'stairs' && there.kind === 'floor') ? { ...place, instead: there } : null;
 }
 /** The same, with the reason when there is no room. */

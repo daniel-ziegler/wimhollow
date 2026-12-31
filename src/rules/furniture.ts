@@ -114,9 +114,9 @@ function sidesOf(wall: Thing, piece: PieceId): Stands[] {
   const [a, b] = endsOf(wall), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, long = Math.hypot(b.x - a.x, b.z - a.z), out = WALL_THICK - 0.03 + roomOf(piece).back!;
   return [0, 1, 2, 3, 4, 5, 6, 7].flatMap(way => { const to = outOf({ x: 0, z: 0, way }, { x: 0, z: 1 }); return Math.abs(to.x * (b.x - a.x) + to.z * (b.z - a.z)) < 0.01 * long ? [{ piece, x: x + to.x * out, z: z + to.z * out, way, on: 0 }] : []; });
 }
-function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number; at: Stands }> {
+function* hooks(land: Land, piece: PieceId, near: Spot): Generator<{ far: number; at: Stands; wall: Thing }> {
   const seen = new Set<Thing>();
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at }; } }
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (const wall of land.thingsOn(Math.floor(near.x) + dx, Math.floor(near.z) + dz)) if (!seen.has(wall)) { seen.add(wall); const both = sidesOf(wall, piece); if (both.length) { const far = Math.hypot((both[0]!.x + both[1]!.x) / 2 - near.x, (both[0]!.z + both[1]!.z) / 2 - near.z); for (const at of both) yield { far, at, wall }; } }
 }
 const apart = (a: number, b: number) => { const by = Math.abs(a - b) % 8; return Math.min(by, 8 - by); };
 /** Where a piece hangs near a spot: on the closest wall, and on the side that it faces the most when it is turned this way. */
@@ -125,8 +125,9 @@ export function hungOn(land: Land, piece: PieceId, near: Spot, way = 0): Stands 
   for (const { far, at } of hooks(land, piece, near)) if (far < least - 1e-6 || (best && far < least + 1e-6 && apart(at.way, way) < apart(best.way, way))) { least = far; best = at; }
   return best;
 }
-/** Whether the wall that it hangs on is still there. */
-export function isHeld(land: Land, at: Stands): boolean { for (const { at: there } of hooks(land, at.piece, at)) if (there.way === at.way && Math.hypot(there.x - at.x, there.z - at.z) < 0.02) return true; return false; }
+/** The wall that it hangs on, if that is still there. */
+export function holderOf(land: Land, at: Stands): Thing | undefined { for (const { wall, at: there } of hooks(land, at.piece, at)) if (there.way === at.way && Math.hypot(there.x - at.x, there.z - at.z) < 0.02) return wall; return undefined; }
+export const isHeld = (land: Land, at: Stands) => holderOf(land, at) !== undefined;
 
 /** Why a piece can't stand somewhere, in words for players, and the number of what is in its way. */
 export interface Refusal { why: string; by?: number }
