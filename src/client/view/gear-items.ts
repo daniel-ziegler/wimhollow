@@ -36,6 +36,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   yellow_pendant: yellowPendant, blue_pendant: bluePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
+  whirlwind_patch: () => more.spellPatch('whirlwind'), claw_patch: () => more.spellPatch('claw'), sunbeam_patch: () => more.spellPatch('sunbeam'),
   wind_patch: () => more.elementPatch('wind'), shadow_patch: () => more.elementPatch('shadow'), radiance_patch: () => more.elementPatch('radiance'), friendship_braid: () => more.elementPatch('braid'), acorn_cup: () => more.elementPatch('cup'), honey_drop: () => more.elementPatch('honey'), night_owl: () => more.elementPatch('owl'), tinderbox: () => more.elementPatch('tinder'),
   buckle: charms.buckle, forked_twig: charms.forkedTwig, raindrop: charms.raindrop,
   bramble_thorn: charms.brambleThorn, quick_feather: charms.quickFeather, puffcap: charms.puffcap, twin_cherry: charms.twinCherry, grumpy_stone: charms.grumpyStone, magpie_nest: charms.magpieNest,

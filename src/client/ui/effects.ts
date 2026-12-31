@@ -5,7 +5,7 @@ import { RUN, STEP_MS } from '../../rules/config';
 import { SIMMER } from '../../rules/features/simmer';
 import { MOMENT } from '../../rules/features/between';
 import { SHELTER } from '../../rules/features/combat';
-import { LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
+import { CALLS, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { FINALE } from '../../rules/features/finale';
 import { TOUGH } from '../../rules/features/tough';
 import { BALM } from '../../rules/features/healing';
@@ -162,6 +162,8 @@ export function chainEffects({ does, spell }: NonNullable<PieceInfo['chain']>, p
       case 'fireball': return [casts('fireball_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, within: THROW.blast, state: 'fire' } }];
       case 'bolt': return [casts('bolt_patch', THROW.damage, power), { does: { k: 'splash', much: THROW.near * power, more: LIGHTNING.jumps, within: LIGHTNING.reach } }];
       case 'heals': return [{ does: { k: 'spell', item: 'healing_patch', does: { k: 'heal', much: LIFE.heals * power } }, to: 'needy' }, { does: { k: 'heal', much: LIFE.health }, to: 'same', over: LIFE.health * LIFE.every }];
+      case 'whirlwind': case 'sunbeam': { const { damage, near, reach, element } = CALLS[spell]; return [casts(`${spell}_patch`, damage, power), { does: { k: 'splash', much: near * power, within: reach, state: element } }]; }
+      case 'claw': return [casts('claw_patch', CALLS.claw.damage, power), { does: { k: 'stack', state: 'shadow', many: ELEMENTALS.shadow.hold.marks?.each ?? 1 } }];
       case 'knives': return [casts('knife_patch', KNIVES.damage, power, FAN.many)];
     }
   }

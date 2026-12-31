@@ -98,6 +98,7 @@ export const GEAR_ITEMS = {
   // One small patch for each element. Its arrow turns what it points at into that.
   fire_patch: { name: 'Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lightning Patch', group: 'weapons' }, life_patch: { name: 'Life Patch', group: 'weapons' },
   fireball_patch: { name: 'Fireball', group: 'weapons' }, bolt_patch: { name: 'Lightning Bolt', group: 'weapons' }, healing_patch: { name: 'Healing Light', group: 'weapons' }, knife_patch: { name: 'Throwing Knives', group: 'weapons' },
+  whirlwind_patch: { name: 'Whirlwind', group: 'weapons' }, claw_patch: { name: 'Shadow Claw', group: 'weapons' }, sunbeam_patch: { name: 'Sunbeam', group: 'weapons' },
   wind_patch: { name: 'Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   friendship_braid: { name: 'Friendship Braid', group: 'weapons' },
@@ -418,6 +419,9 @@ export const GEAR_RECIPES = {
   healing_patch: { makes: 'healing_patch', needs: { blue_silk: 3, living_thread: 1, glow_gem: 1, reed: 2 } },
   fireball_patch: { makes: 'fireball_patch', needs: { blue_silk: 3, ember: 1, amber: 2, glowcap: 3 } },
   bolt_patch: { makes: 'bolt_patch', needs: { blue_silk: 3, storm_pearl: 1, whirl_feather: 2, horn_chip: 1 } },
+  whirlwind_patch: { makes: 'whirlwind_patch', needs: { blue_silk: 3, whirl_feather: 3, birch_wood: 2, whirl_eye: 1 } },
+  claw_patch: { makes: 'claw_patch', needs: { blue_silk: 3, moon_moss: 2, soft_fur: 2, nightglass: 2 } },
+  sunbeam_patch: { makes: 'sunbeam_patch', needs: { blue_silk: 3, amber: 2, glow_gem: 2, rose_quartz: 2 } },
   knife_patch: { makes: 'knife_patch', needs: { violet_silk: 3, dawnsilver: 4, iron_nugget: 1, silver_acorn: 1, golden_mane: 1 } },
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { pale_silk: 3, glow_gem: 1, stone: 1 } },
