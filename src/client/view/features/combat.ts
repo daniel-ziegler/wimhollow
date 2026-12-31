@@ -58,6 +58,7 @@ import { reactsOf } from '../../../rules/features/reacts';
 import { slower } from './reacts';
 import { frameOver, HealthBar, wideFor } from './health-bar';
 import { barHeight } from './bar-height';
+import { orderOf } from './bar-room';
 import { badgeOf, besideBar } from './rank-badges';
 import { coatFor } from './coats';
 import { overHorns, overStars, starsOf } from './rank-stars';
@@ -133,15 +134,16 @@ class Marks {
     if (this.badge) { this.badge.renderOrder = 6; this.group.add(this.badge); }
     this.stars = stars && new THREE.Mesh(stars, BANG);
     if (this.stars) { this.stars.renderOrder = 6; this.group.add(this.stars); }
-    this.bang.renderOrder = 6;
+    this.bang.renderOrder = 6.95;
     this.group.add(this.bang);
   }
   show(imp: SeenImp, now: number) {
     const alive = imp.hp > 0 && imp.state !== 'dead' && imp.state !== 'sprout', plays = imp.state === 'lurk' && (imp.kind === 'fleecer' || imp.kind === 'thistlurk'), startled = now - (imp.startledAt ?? -1e9) < STARTLED, ready = startled || (imp.state === 'lurk' && !plays), angry = imp.mad && (imp.state === 'peek' || imp.state === 'rush'), coming = !angry && (imp.state === 'wind' || imp.state === 'bounce' || imp.state === 'peek' || imp.state === 'rush' || (imp.state === 'swell' && (imp.kind !== 'drizzlepot' || imp.form === AT_PERSON)) || COMING.has(imp.state));
     const tall = barHeight(imp), hp = fullHealth(kindOf(imp), imp, !!imp.gear);
     this.health.show(imp.hp, hp, imp.hitAt, now);
-    this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
+    this.bar.visible = imp.barred = !FIGURES[imp.kind].frail?.(imp) && (imp.fought || imp.hp < hp || now - imp.hitAt < SHOWS || (imp.state !== 'idle' && !ready && !plays && !(imp.state === 'peek' && !imp.mad)));
     if (this.badge) { this.badge.visible = this.bar.visible; this.badge.position.x = besideBar(wideFor(hp, this.health.rank), imp.rank); }
+    this.bar.renderOrder = imp.front === undefined ? 5 : orderOf(imp.front).bar; if (this.badge) this.badge.renderOrder = imp.front === undefined ? 6 : orderOf(imp.front).badge;
     this.group.visible = alive;
     this.group.position.set(imp.x, tall, imp.z); this.group.quaternion.copy(FACING);
     // Every blow makes it jump. The bar of a Champion grows with the body, and its sign too.
