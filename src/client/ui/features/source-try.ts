@@ -34,7 +34,7 @@ export function sourceTry(app: App, { marks, mark, pressed }: Pick<ReturnType<ty
   };
   return inside(
     row('Where damage comes from', ...(Object.keys(WAYS) as Way[]).map(w => pressed(button(WAYS[w], () => { SOURCES.way = w; mark(); changed(); }), () => SOURCES.way === w))).part, says,
-    row('How the number of a hit begins', ...(Object.keys(BIRTHS) as Birth[]).map(b => pressed(button(BIRTHS[b], () => { SOURCES.birth = b; SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.birth === b))).part,
+    row('How the number of a hit moves', ...(Object.keys(BIRTHS) as Birth[]).map(b => pressed(button(BIRTHS[b], () => { SOURCES.birth = b; SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.birth === b))).part,
     row('When you hit many enemies', ...(Object.keys(BUSY) as Busy[]).map(b => pressed(button(BUSY[b], () => { SOURCES.busy = b; if (b !== 'all') SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.busy === b))).part,
     row('Set one off', ...BUTTONS.map(([what, name]) => button(name, () => { off(what); })), button('All at once', () => { for (const [what] of BUTTONS) off(what); })).part,
     row('Numbers of your friends', ...(Object.keys(FRIENDS) as Friends[]).map(f => pressed(button(FRIENDS[f], () => { SOURCES.friends = f; mark(); changed(); }), () => SOURCES.friends === f))).part,

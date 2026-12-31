@@ -70,6 +70,8 @@ export function moveLand(db: Database, to: LandName, wild: Kept<WildSave>, save:
       const before = make(from);
       // First of all, so that everything below finds it where it belongs.
       const went = goAlong(before, map, save, adventure);
+      // The places where glowcaps grow in groups are other ones on other land, so they are laid anew (features/sprouts.ts).
+      adventure?.note('sprouts:glowcaps', false);
       const objects = save.objects(), were = new Map(before.scenery.map(s => [s.id, s]));
       // Numbers that still mean the same tree, bush or rock.
       const shared = new Set(map.scenery.filter(({ id, x, z }) => { const was = were.get(id); return was?.x === x && was.z === z; }).map(s => s.id)), hollowMoved = moveHollow(before, map, shared, wild, adventure);

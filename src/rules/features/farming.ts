@@ -12,6 +12,7 @@ import { isItemId, itemInfo, listItems, type ItemId, type Items } from '../items
 import type { Land } from '../land';
 import { CLOVER, LUCKY } from '../mining';
 import { canHang, DOWN_ROW, FITS, fittedOn, fitting, halfOf, hangsOn, HEIRLOOM, isSide, isTrinket, itemOf, type PlanterChange, ROW_IDS, ROWS, type RowId, type Side, TRINKETS } from '../planters';
+import { HARVEST, hasPlenty } from '../plenty';
 import { spotFor, type Spot } from '../spots';
 import { thingInfo, type Thing } from '../things';
 import { arrivalOn } from '../waterfall';
@@ -28,7 +29,7 @@ import { gainHarvestXp } from './levels';
 import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 
 /** What goes onto a planter that stands there, or beside a plant in it. */
-export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || FITS.includes(item);
+export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || item === 'starlit_fruit' || FITS.includes(item);
 /** Gem seeds too, in worlds that have planters. */
 export const needsPlanter = (item: ItemId, gear: boolean) => goesOver(item) || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 
@@ -102,6 +103,7 @@ export function whyNotHere(land: Land, x: number, z: number, item: ItemId): stri
   if (!here) return null;
   if (FITS.includes(item)) { const fit = fitting(here, item); return fit && 'why' in fit ? fit.why : null; }
   if (item === 'heirloom_seed') return !crop ? 'plant something here first' : here.state.golden ? 'this plant is golden already' : null;
+  if (item === 'starlit_fruit') return !crop ? 'plant something here first' : isRipe(here) ? 'this plant is ripe already' : null;
   if (item === 'shade_cover') return isCovered(here) ? 'it has a cover already' : crop && !lovesShade(crop) ? 'what grows here needs the sun' : null;
   const from = cropFrom(item);
   return from && !crop ? whyNotGrows(here, from) : null;
@@ -110,6 +112,10 @@ export function whyNotHere(land: Land, x: number, z: number, item: ItemId): stri
 export const fitSpot = (land: Land, x: number, z: number, item: ItemId): Thing | null => planterAt(land, x, z, t => { const fit = fitting(t, item); return fit !== null && 'change' in fit; });
 /** The planter at this spot with a plant that an heirloom seed can turn golden. */
 export const goldenSpot = (land: Land, x: number, z: number): Thing | null => planterAt(land, x, z, t => cropOf(t) !== null && !t.state.golden);
+/** The planter at this spot with a plant that a Starlit Fruit can make ripe. */
+export const growingSpot = (land: Land, x: number, z: number): Thing | null => planterAt(land, x, z, t => cropOf(t) !== null && !isRipe(t));
+/** To everyone: a Starlit Fruit has just made this plant ripe. */
+export interface StarredNews { starred: number }
 
 // ---- planting and picking ----
 const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
@@ -146,7 +152,8 @@ function harvestOf(adventure: Adventure, player: Player | null, who: Named, plan
   const count = few + more + Math.floor(adventure.random() * (many - few + 1)), seeds = Number((again || !stays) && adventure.random() < back) + Number(adventure.random() < extra);
   // A huge plant doesn't also get the luck of the Giant Melon.
   const giant = planter.state.giant ? KNACK.farm.huge : hangsOn(planter, 'giant_melon') && adventure.random() < TRINKETS.giant_melon.chance ? TRINKETS.giant_melon.more : 1, twice = hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.more : 1;
-  const got: Items = { [fruit]: wholeOf(adventure, who, fruit, count * giant * twice * share), ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
+  const fewer = cropOf(planter) !== 'gem' && hasPlenty(adventure.land.map);
+  const got: Items = { [fruit]: wholeOf(adventure, who, fruit, count * giant * twice * share * (fewer ? HARVEST.first : 1), fewer && player ? HARVEST.least : 1), ...(seeds && { [seed]: seeds }), ...(planter.state.lit && { starlit_fruit: 1 }) }, guest = hangsOn(planter, 'butterfly') ? besides(adventure, planter) : null;
   if (guest) got[guest.fruit] = guest.gives[0];
   if (adventure.random() < heirloomChance(adventure, player, planter, sickle)) got.heirloom_seed = 1;
   return { got, stays };
@@ -376,6 +383,15 @@ export const farming: Feature = {
       if (!adventure.take(player, { heirloom_seed: 1 })) return;
       adventure.change(planter, { golden: 1 });
       hasPlaced(adventure, player, 'heirloom_seed');
+    },
+    starlit_fruit(adventure, player, { x, z }) {
+      const planter = growingSpot(adventure.land, x, z), why = whyNotHere(adventure.land, x, z, 'starlit_fruit');
+      if (!planter) { adventure.say(player, why ? `The fruit can’t go here: ${why}.` : 'Put it on a growing plant, and that plant is ripe at once.'); return; }
+      if (!adventure.take(player, { starlit_fruit: 1 })) return;
+      // Its light goes into the plant, which so never has a Starlit Fruit of its own this time. Otherwise a golden plant of the best farmer would bring back more than it takes, forever.
+      adventure.change(planter, { stage: RIPE, lit: 0 });
+      hasPlaced(adventure, player, 'starlit_fruit');
+      adventure.news('farming', { starred: planter.id } satisfies StarredNews);
     },
     garden_plot(adventure, player, { x, z }) {
       const spot = plotSpot(adventure.land, adventure.players.values(), x, z);

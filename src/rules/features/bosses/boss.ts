@@ -214,7 +214,7 @@ export abstract class Boss {
   /** Whether it runs after people between its attacks, see CHASE. */
   protected get chases(): boolean { return this.harder && CHASE.on; }
   /** For how many more steps it runs after someone now. */
-  private chasing = 0;
+  protected chasing = 0;
   /** Whether a button of the lab waits for its next attack. */
   protected get hurried(): boolean { return false; }
   /** The attack is over, and it goes after someone or pauses. */
@@ -263,10 +263,12 @@ export abstract class Boss {
   /** It is about to wake. */
   protected wakes() {}
   private opens(p: Player) { return this.canWake(p) && this.key !== null && (this.adventure.bag(p)[this.key] ?? 0) > 0; }
+  /** The silk that everyone gets each time. */
+  protected readonly silk: Items = BOSS_SILK;
   /** What someone gets, and what they are told: a part of their own, or gem fruit once they have one or made it into something. Add to `items` for more. */
   protected gifts(p: Player): { items: Items; says: string } {
     if (!this.gift) return { items: { glow_gem: BOSS.gems }, says: `You got ${BOSS.gems} × ${ITEMS.glow_gem.name}.` };
-    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...BOSS_SILK }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
+    const { item, makes, whose, pendant } = this.gift, bag = this.adventure.bag(p), lacks = pendant && !bag[pendant] ? pendant : null, more = { ...(lacks && { [lacks]: 1 }), ...this.silk }, rare = TROPHIES[this.kind as keyof typeof TROPHIES], trophy = this.adventure.random() < RARE_ODDS.boss, hangs = lacks ? `It wore a ${ITEMS[lacks].name}, which is yours now. ` : '';
     return (bag[item] ?? 0) > 0 || (bag[makes] ?? 0) > 0 ? { items: { ...more, glow_gem: BOSS.gems, ...(trophy && { [rare]: 1 }) }, says: `${hangs}You got ${BOSS.gems} × ${ITEMS.glow_gem.name}${trophy ? ` and a ${ITEMS[rare].name}` : ''}.` } : { items: { ...more, [item]: 1 }, says: hangs + aboutPart(this.adventure, p, whose, item, makes) };
   }
   private partOf(p: Player) { let part = this.parts.get(p); if (!part) this.parts.set(p, part = this.gifts(p)); return part; }
