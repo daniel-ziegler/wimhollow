@@ -316,7 +316,6 @@ export const map: StartScreen = app => {
     // Fewer icons are easier to read, so one that would lie on another isn't drawn.
     for (const place of places) {
       const p = inside(spot(place), place.boss ? 14 : 11);
-      // Finds show only around you, on the big map too.
       if (p.out && place.small) continue;
       // The small map shows only what is in its range, bosses too, and where you should go now. The big one shows them all until you zoom in.
       if (p.out && (!big || bigZoom > 1) && !place.wanted) continue;

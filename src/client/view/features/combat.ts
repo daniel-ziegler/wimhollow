@@ -1,5 +1,6 @@
 // Draws the fight: imps, fists, the sword, hits, and the strip of ground an imp is about to jump across.
 import { snapOf } from './snaps';
+import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BOW_READY, bowReady, drawing, each, looseAt, slungOf, straining } from './bow-pose';
@@ -77,7 +78,6 @@ import { Cuts } from './cuts';
 import { Stir } from './stir';
 import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
-import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
 
@@ -240,6 +240,7 @@ class Foe {
     const flat = 1 - Math.max(-0.3, Math.min(0.3, tilt.flat)), wide = 1 / Math.sqrt(flat);
     // Around the ground under it. The figure stands in the world by itself.
     tip(matrix.makeScale(wide * broad, flat * high, wide * broad).setPosition(imp.x + (snap ? Math.sin(snap.dir) * snap.far : 0), up + bounce, imp.z + (snap ? Math.cos(snap.dir) * snap.far : 0)), Math.atan2(tilt.x, tilt.z), far);
+    if (snap) tip(matrix, snap.dir, snap.lean);
     if (this.leant) tip(matrix, imp.facing, this.leant);
     if (snap) tip(matrix, snap.dir, snap.lean);
     // Thinner along the blow, and wider and taller across it.

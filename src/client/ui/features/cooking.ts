@@ -1,12 +1,12 @@
 // Cooking at a fire: a small panel under a close view of the pot, and the recipe book, which fills up as people find mixes that work.
-import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
+import { pieHint, secretText, BOOK, CARD_MS, cookbook, cookSign, foundText, howToCook, LADLE_PICTURE, knowsDish, mixOf, oddsText, outcomeText, roseText, sortBar, sortClick, sortedDishes, whereDish, whereToFind, xpText } from '../cooking-page';
 import { linesOfFood } from '../item-effects';
 import { TRY } from '../../address';
 import { LADLE, mostAt, SALT } from '../../../rules/cooks';
 import { cookOf, KNACK } from '../../../rules/professions';
-import { ghostPace } from '../../../rules/features/ghost-cook';
+import { clockOf, ghostTime } from '../../ghost-time';
 import { hands } from '../../hands';
-import { before, hasKnack, learned } from '../../skills';
+import { hasKnack, learned } from '../../skills';
 import { wimText } from '../../wim-lines';
 import { COOK_MS, COOKING, DISH_IDS, DISHES, dishOf, EMPTY_BOOK, FILLINGS, FLIP, INGREDIENTS, isDishId, isIngredient, isPart, isPlain, isPlatter, isRareIngredient, missingFrom, mixKey, pairOf, plainPart, PLATTERS, POT, VERSION_NAMES, VERSIONS, versionOf, type Book, type DishId, type Part, type Plain } from '../../../rules/dishes';
 import { BASICS, WITH_STEP } from '../../../rules/recipe-book';
@@ -54,7 +54,7 @@ export const cooking: StartScreen = app => {
   if (!game.gear) return {};
   const hud = document.getElementById('hud')!, panel = document.createElement('div'), open = document.createElement('div'), won = document.createElement('div'), grow = document.createElement('div'), signs = document.createElement('div'), pan = document.createElement('button');
   panel.id = 'cook'; panel.hidden = true; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Cooking station');
-  panel.innerHTML = `<p class="hint" role="status"></p><div class="makes-here"></div><div class="row"><div class="slots"></div><div class="does"><button type="button" class="go"></button><div class="times" role="group" aria-label="How many at once" hidden></div></div></div><div class="salt" role="group" aria-label="Spirit salt" hidden></div><div class="shelf"></div><p class="ghost" hidden></p><div class="cook-level"></div>
+  panel.innerHTML = `<p class="hint" role="status"></p><div class="makes-here"></div><div class="row"><div class="slots"></div><div class="does"><button type="button" class="go"></button><div class="times" role="group" aria-label="How many at once" hidden></div></div></div><div class="outcome"></div><div class="salt" role="group" aria-label="Spirit salt" hidden></div><div class="shelf"></div><p class="ghost" hidden></p><div class="cook-level"></div>
     <button type="button" class="book">${BOOK}<span>Recipe book</span><b></b></button><button type="button" class="grow">Upgrade</button><button type="button" class="shut" aria-label="Leave the fire">${CROSS}</button>`;
   open.id = 'cookbook'; open.hidden = true; open.tabIndex = -1; open.setAttribute('role', 'dialog'); open.setAttribute('aria-label', 'Recipe book');
   open.innerHTML = `<div class="cover"><div class="left"><h2>Recipe book</h2><p class="found"></p><div class="sorts"></div><div class="dishes"></div></div><div class="right"></div><button type="button" class="shut" aria-label="Close the book">${CROSS}</button></div>`;
@@ -86,7 +86,7 @@ export const cooking: StartScreen = app => {
   const bringer = (id: DishId) => STATION[SINCE[DISHES[id].how] - 1]!.name;
   const locked = (id: DishId) => !can(step(), DISHES[id].how);
   /** How many spices fit on, and whether the three are chosen and spices are next. */
-  const room = () => spicesAt(step(), hasKnack('fourth_spice')), seasons = () => mix.length === POT && room() > 0 && !dudNow();
+  const room = () => spicesAt(step()), seasons = () => mix.length === POT && room() > 0 && !dudNow();
   const dudNow = () => mix.length === POT && book.tried.includes(mixKey(mix.map(plainPart)));
   /** The plants that you have, and others in pale after them until a row is full. What you just used up keeps its place. */
   const plants = () => { const have = INGREDIENTS.filter(id => game.bag[id]); return [...have, ...INGREDIENTS.filter(id => !game.bag[id] && !isRareIngredient(id)).slice(0, Math.max(0, ROW - have.length))]; };
@@ -118,7 +118,7 @@ export const cooking: StartScreen = app => {
     if (dish && !waits) place = how;
     // Whole dishes only go into the oven.
     const odd = mix.length === POT && !dud && !mix.every(isIngredient) && how !== 'oven', next = STATION[step()], ready = next !== undefined && notYet() === null;
-    panel.classList.toggle('cooks', cooks); panel.classList.toggle('spiced', room() > 0); panel.classList.toggle('four', room() > 3);
+    panel.classList.toggle('cooks', cooks); panel.classList.toggle('spiced', room() > 0);
     const slot = (one: Part | SpiceId | undefined | null, what: string, more = '') => `<button type="button" class="slot ${one ? 'full' : ''} ${more}" data-slot="${what}" ${one ? `aria-label="Take out ${name(one)}"` : `disabled aria-label="${more ? 'No spice, which is fine' : 'Empty'}"`}>${one ? picture(one, false, true) : ''}${more ? `<em>${isSpice(one) ? SPICES[one].name : 'Spice'}</em>` : ''}</button>`;
     put(slots, Array.from({ length: POT }, (_, i) => slot(mix[i], String(i))).join('<i>+</i>') + (room() ? `<i>+</i><span class="pinches">${Array.from({ length: room() }, (_, i) => slot(spices[i], `spice-${i}`, 'pinch')).join('')}</span>` : ''));
     signs.hidden = cooks || step() < 2;
@@ -133,8 +133,8 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const batch = get('.times'), largest = mostAt(step(), learned.cooking), why = !dish ? '' : !known(dish) ? 'Something new is made one at a time' : how === 'board' ? 'Salads are made one at a time' : many < top ? '' : top < largest ? 'You need more ingredients for another one' : 'The most in one go. A better station makes more';
     batch.hidden = largest < 2; batch.title = why; go.classList.toggle('batch', many > 1);
     put(batch, `<button type="button" data-more="-1" aria-label="One less" ${many > 1 && !cooks ? '' : 'disabled'}>−</button><b>${many}<small>/${largest}</small></b><button type="button" data-more="1" aria-label="One more" ${many < top && !cooks ? '' : 'disabled'}>+</button>`);
-    const says = ghostText(), line = get('.ghost'); line.hidden = !says; if (line.textContent !== says) line.textContent = says;
-    put(get('.cook-level'), cookSign(step(), spices, dish, salt));
+    drawGhost();
+    put(get('.cook-level'), cookSign(false));
     // Salads take no spices and no salt.
     const box = get('.salt'), most10 = Math.min(SALT.most, salts());
     box.hidden = mix.length < POT || how === 'board' || dud || odd || waits || !salts();
@@ -143,19 +143,29 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
     const upgrade = get<HTMLButtonElement>('.grow');
     upgrade.hidden = !next; upgrade.classList.toggle('ready', ready);
     go.classList.toggle('ready', !go.disabled);
-    const strong = hasKnack('strong_spices') ? KNACK.cook.strong * 100 : 0, spice = pointed && spicy ? seasonText(seasonOf([pointed], 0, strong)!) : spices.length ? seasonText(seasonOf(spices, 0, strong)!) : '';
+    const strong = hasKnack('strong_spices') ? KNACK.cook.strong * 100 : 0, spice = pointed && spicy ? seasonText(seasonOf([pointed], 0, strong)!) : '';
+    // Salads take no spices, and before there is anything in the pot there is nothing to tell.
+    put(get('.outcome'), mix.length || spices.length ? outcomeText(step(), spices, dish, salt, strong, room() > 0) : '');
     hint.textContent = cooks ? how === 'pan' ? said ? words : `Sizzle, sizzle…${missed ? '' : ' Flip it when the ring closes!'}` : { pot: 'Bubble, bubble…', oven: 'Something smells good…', board: '' }[how] : said ? words : dud ? `You tried this one already. ${clue(pairOf(mix.map(plainPart), book.made)) || 'Swap something.'}`
       : odd ? 'A whole dish only goes into something you bake.' : waits ? `${known(dish!) ? `${ITEMS[dish!].name} is` : 'These want to be'} made ${MADE[how]}. Your station needs the ${bringer(dish!)} for that.`
       : how === 'board' ? known(dish!) ? `Chop these to make ${ITEMS[dish!].name}.` : 'These want to be chopped!'
-      : spice ? spice : dish && known(dish) ? `${ITEMS[dish].name} is ready to ${DO[how].toLowerCase()}${room() ? '. Spices are extra, not needed' : ''}.` : mix.length === POT ? `A new mix! What could it be?${room() ? ' It works without a spice.' : ''}` : mix.length ? `Add ${POT - mix.length} more.` : `${PARTS[place].says} Pick three things.`;
+      : spice ? spice : dish && known(dish) ? `${ITEMS[dish].name} is ready to ${DO[how].toLowerCase()}.` : mix.length === POT ? `A new mix! What could it be?${room() ? ' It works without a spice.' : ''}` : mix.length ? `Add ${POT - mix.length} more.` : `${PARTS[place].says} Pick three things.`;
   }
 
   /** What the ghost of a cook does here, or could. */
   function ghostText(): string {
-    const { ghost = '', ghostOf = '', ghostWaits = '' } = fireNow()?.state ?? {}, mine = ghostOf === game.me?.name, whose = mine ? 'Your ghost' : `${ghostOf}’s ghost`, every = ghostPace.every / (mine && hasKnack('busy_ghost') ? KNACK.cook.busy.faster : 1), often = every < 60_000 ? `${Math.round(every / 1000)} seconds` : `${Math.round(every / 6000) / 10} minutes`;
+    const { ghost = '', ghostOf = '', ghostWaits = '' } = fireNow()?.state ?? {}, mine = ghostOf === game.me?.name, whose = mine ? 'Your ghost' : `${ghostOf}’s ghost`, more = Number(fireNow()?.state.ghostLeft ?? 0) - 1, time = ghostTime(fireNow());
     if (!isDishId(ghost)) return hasKnack('ghost_cook') ? 'Cook something, and your ghost goes on making it out of a chest beside the station.' : '';
     if (ghostWaits === 'storage_chest') return `${whose} wants to make ${ITEMS[ghost].name}, but needs a storage chest right beside the station.`;
-    return ghostWaits ? `${whose} waits for more ${ITEMS[ghostWaits as ItemId].name} in the chest to make ${ITEMS[ghost].name}.` : `${whose} makes ${ITEMS[ghost].name} here every ${often}.`;
+    return ghostWaits ? `${whose} waits for more ${ITEMS[ghostWaits as ItemId].name} in the chest to make ${ITEMS[ghost].name}.` : `${whose} has the next ${ITEMS[ghost].name} ready ${time && time.left > 0 ? `in ${clockOf(time.left)}` : 'any moment'}. ${more > 0 ? `After that, the chest has enough for ${more} more.` : 'The chest has enough for only this one.'}`;
+  }
+  /** That line, with a ring that fills until the next dish is done. */
+  function drawGhost() {
+    const says = ghostText(), line = get('.ghost'), time = ghostTime(fireNow());
+    line.hidden = !says;
+    if (line.dataset.dish !== (time?.dish ?? '')) { line.dataset.dish = time?.dish ?? ''; line.innerHTML = `${time ? `<span class="ghost-ring" aria-hidden="true"><i>${picture(time.dish, false, true)}</i></span>` : ''}<span class="says"></span>`; }
+    const text = line.querySelector('.says') ?? line; if (text.textContent !== says) text.textContent = says;
+    if (time) line.style.setProperty('--full', time.part.toFixed(3));
   }
 
   // ---- growing ----
@@ -329,7 +339,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
         if (now.read === 'first') for (const id of BASICS) moments.page(id);
         if (now.read) cookbook.show();
       }
-      else if ('learned' in now) { learned.cooking = now.learned; before.cooking = now.since ?? before.cooking; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
+      else if ('learned' in now) { learned.cooking = now.learned; if (now.level) cookbook.rose = now.level; draw(); cookbook.heard(); }
       else if ('seasoned' in now) hearSeasoned(game, now.seasoned);
       else if ('done' in now) { if (now.done.fire === at) done(now.done); else if (now.done.item) app.say(`${now.done.many > 1 ? `${now.done.many} × ` : ''}${ITEMS[now.done.item].name} added to your bag. ${roseText()}`.trim()); }
       else if ('grown' in now) {
@@ -348,6 +358,7 @@ const here = DISH_IDS.filter(id => DISHES[id].how === place), mine = here.filter
       const fire = game.land.things.get(at), { x, z } = game.position;
       if (!fire || farFrom(fire, { x, z }) > USE_REACH + USE_SLACK || !game.land.reaches(game.position, fire)) { show(null); return; }
       if (busy && now > busy) { busy = 0; draw(); }
+      if (ghostTime(fire)) drawGhost();
       if (!won.hidden && now > wonFor) won.hidden = true;
       if (said && now > said) { said = 0; draw(); }
       const flip = open.hidden && grow.hidden ? frying() : undefined, off = flip ? offBeat(flip, now) : -Infinity;

@@ -767,7 +767,6 @@ export class Fight {
 
   /** Someone begins a run. It is only walking, faster, so a swing goes on. */
   ran(who: number) { this.news_.push({ t: 'run', who }); }
-
   /** The moment on the server's clock that is on the screen now. */
   get sees(): number { return Math.round(this.serverNow - BEHIND - this.behind.extra - this.lag); }
 

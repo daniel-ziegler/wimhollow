@@ -25,6 +25,7 @@ html[data-look] #hud#hud#hud#hud #cook#cook {
   .makes-here .rest { border: 2px solid var(--iron); background: rgb(255 255 255 / .22); color: var(--l-window-text); }
   .go:disabled { background: #cbc5c8 !important; border-color: #8b8592 !important; color: #6b6573 !important; }
   .times button:disabled { background: #cbc5c8; border-color: #8b8592; color: #6b6573; }
+  .outcome { color: var(--l-window-text); }
   .cook-level { border-color: var(--iron-dark); background: var(--iron); color: #f6f1e6; .skill { color: #f6f1e6; } }
 }
 @media (max-width: 560px) { html[data-look] #hud#hud#hud#hud #cook#cook .cook-level { background: none; color: var(--l-window-text); .skill { color: var(--l-window-text); } } }

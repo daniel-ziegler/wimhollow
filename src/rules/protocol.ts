@@ -32,14 +32,17 @@ export type ClientMessage =
   /** They are going to the main menu. The answer is `safe`, once all of theirs is saved. */
   | { t: 'leave' };
 
-export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number }
+export interface PlayerInfo { id: number; name: string; look: number; x: number; z: number; facing: number; story?: number }
+
+/** story: how many floors up they are, if they are. */
+export type Moved = [id: number, x: number, z: number, facing: number, story?: number];
 
 export type ServerMessage =
   | { t: 'welcome'; you: number; tick: number; players: PlayerInfo[]; objects: PlacedObject[]; wild?: Changes & { land: LandName }; adventure?: { things: Thing[]; bag: Items; recipes: RecipeId[] } }
   | { t: 'joined'; player: PlayerInfo }
   | { t: 'left'; id: number }
   /** moved: who moved since the last message. ack: the last of your own steps the server has taken. */
-  | { t: 'tick'; tick: number; moved: [id: number, x: number, z: number, facing: number][]; ack?: number }
+  | { t: 'tick'; tick: number; moved: Moved[]; ack?: number }
   | { t: 'placed'; object: PlacedObject }
   | { t: 'removed'; id: number }
   | { t: 'felled'; id: number }

@@ -15,6 +15,7 @@ import type { Game, Person } from '../game';
 import { LEVELS, type Level } from '../quality';
 import { bigRootHigh } from './areas/heaps';
 import { footingAt } from './forest/soil';
+import { youAre } from './decks';
 import { hasGround, heightAt, yours } from './mountain/ground';
 import { renewComing, sendComing } from './decoded';
 import { ForestView } from './forest/forest';
@@ -129,7 +130,7 @@ export class View {
   showLand(land: Land) {
     standOn(land);
     this.people.wading = (x, z) => land.wading(x, z);
-    this.people.footing = (x, z) => footingAt(land.map, x, z);
+    this.people.footing = (x, z, story) => footingAt(land.map, x, z, story);
     const top = landingOn(land.map), high = perchHigh(land.map, top.x, top.z);
     INK_VALUES.uPerch.value.set(top.x, top.z, high > 0 ? 1 : 0);
     this.people.perch = (x, z) => (isPerched(land.map, x, z) ? high : null);
@@ -295,7 +296,7 @@ export class View {
   }
 
   /** The light of this time of day, and at night the lights around you. */
-  private light(people: readonly { x: number; z: number }[], elapsedMs: number) {
+  private light(people: readonly { x: number; z: number; story?: number }[], elapsedMs: number) {
     const { forest, focus: { x, z } } = this, hollow = this.map?.wild?.hollow?.(x, z) ?? 0;
     this.inHollow = this.inHollow === null ? hollow : hollow + (this.inHollow - hollow) * Math.exp(-elapsedMs / 1500);
     const deeps = shareOf(this.map?.wild, 'glow', x, z);
@@ -305,7 +306,7 @@ export class View {
     if (!forest) return;
     const reach = Math.hypot(this.tall * this.width / this.height, this.tall * 1.6) / 2, far = (l: Lamp) => Math.hypot(l.x - x, l.z - z) - l.wide * FADE;
     const lamps = [...forest.lamps(), ...this.objects.lamps, ...this.things.lamps, ...this.lamps].filter(l => far(l) < reach).map(l => forest.inWind(l)).sort((a, b) => far(a) - far(b));
-    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
+    lightLamps([...people.map(p => ({ x: p.x, y: 0.5 + heightAt(p.x, p.z, p.story ?? 0), z: p.z, wide: 2.6, color: LAMPLIGHT.person })).filter(l => far(l) < reach), ...lamps]);
     showMoons(forest.moonsNear(x, z));
   }
 
@@ -332,7 +333,7 @@ export class View {
       const share = far ? 1 : 1 - Math.exp(-elapsedMs / slow);
       this.focus.x += (to.x - this.focus.x) * share;
       this.focus.z += (to.z - this.focus.z) * share;
-      const high = me.shown, under = heightAt(high.x, high.z);
+      const high = me.shown, under = (youAre(high), heightAt(high.x, high.z, high.story ?? 0));
       this.lift += (under - this.lift) * (far ? 1 : 1 - Math.exp(-elapsedMs / 70)); yours.lift = this.lift;
       this.focus.y += ((this.look ? heightAt(to.x, to.z) : this.lift) - this.focus.y) * share;
     }

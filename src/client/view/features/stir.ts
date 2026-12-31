@@ -360,6 +360,7 @@ export class Stir {
   lagged(who: number, lag: number) { const own = this.lags.get(who); if (own) { own.step = lag - own.lag; own.lag = lag; } else if (lag) this.lags.set(who, { lag, step: lag }); }
 
   frame(now: number) {
+    this.foes(now);
     for (const [who, run] of this.dashes) {
       const at = this.game.people.get(who)?.shown;
       if (!at || now > run.at + LASTS + 50) { this.dashes.delete(who); continue; }

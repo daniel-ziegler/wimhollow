@@ -2,7 +2,6 @@
 //
 // For other features: contents(), putIn() and takeOut(). They save and tell everyone. If you take a chest down, call
 // takeOut() first, or what is inside is lost.
-import { endOuting } from './found';
 import type { Adventure, Note } from '../adventure';
 import { USE_REACH, USE_SLACK } from '../config';
 import { isItemId, ITEM_IDS, isSeed, itemInfo, ITEMS, listItems, outOf, toolSlotOf, versionsOf, type ItemId, type Items } from '../items';
@@ -154,7 +153,6 @@ function store(adventure: Adventure, player: Player, chest: Thing, items: Items,
     if (some < 1 || !canStore(item)) continue;
     partWith(adventure, player, item, some, from, () => { if (!adventure.take(player, out)) return false; for (const [id, n] of listItems(out)) { putIn(adventure, chest, id, n); if (isFood(id)) putSeasons(adventure, chest, id, lessSeasoned(adventure, player, id)); } return true; });
   }
-  if (stored(chest) > before) endOuting(adventure, player);
   if (stored(chest) > before) warn(adventure, player, before);
 }
 

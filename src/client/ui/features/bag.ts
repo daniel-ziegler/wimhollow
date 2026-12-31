@@ -302,7 +302,7 @@ export const bag: StartScreen = app => {
   const manyOf = new Map<ItemId, number>();
   let gifts: ItemId[] = [], cards: Unlocked[] = [], onCard: Unlocked[] = [], cardSince = 0, bigAt = 0;
   const next = () => { bigAt = performance.now() + SAID_NEXT_MS; draw(); };
-  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : null) ?? homeOf(), item => { landed = item; if (item === 'homeward_button') HOME.shines(); next(); if (item === made && hand === FRESH) peek(); });
+  const gift = new Gift(leaves, item => slotOf(item) ?? (item === 'homeward_button' ? document.getElementById('homeward') : item === 'spirit_whistle' ? document.getElementById('steed') : null) ?? homeOf(), item => { landed = item; if (item === 'homeward_button') HOME.shines(); if (item === 'spirit_whistle') document.getElementById('steed')?.classList.add('landed'); next(); if (item === made && hand === FRESH) peek(); });
   const card = new RecipeCard(leaves, () => (small() ? hud.querySelector<HTMLElement>('[data-menu=recipes]') : null) ?? satchel, () => { satchel.classList.add('landed'); next(); });
   hud.append(gift.element, card.element, leaves.front);
   /** Whether an item's slot still looks empty, because the item is on its way there. In a fight it is there at once. */
@@ -1235,7 +1235,7 @@ export const bag: StartScreen = app => {
     else if (data.puton !== undefined) { app.ask('outfits', { wear: seen }); seenFor = 0; }
     else if (data.page) { carry.let(); if (data.page === 'outfits') { seen = clad(); seenFor = 0; } if (data.page === 'professions') trade = firstCraft(); page = data.page === 'recipes' || data.page === 'cooking' || data.page === 'outfits' || data.page === 'board' || data.page === 'professions' ? data.page : 'items'; shown = dish = find = null; trail = []; }
     else if (isCraft(data.profession)) { trade = data.profession; find = null; draw(); main.querySelector('.craft')?.scrollTo(0, 0); return; }
-    else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack }); return; }
+    else if (isKnack(data.knack)) { app.ask('knacks', { pick: data.knack, ...('free' in data && { free: true }) }); return; }
     else if (isItemId(data.find)) find = data.find === find ? null : data.find;
     else if (data.unfind !== undefined) find = null;
     else if (isDishId(data.todish)) { page = 'cooking'; dish = data.todish; find = null; }

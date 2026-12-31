@@ -175,17 +175,14 @@
 .skill small { font-size: .85rem; opacity: .85; }
 #cook .skill { justify-content: center; color: var(--paper); }
 #cook.cooks .cook-level { opacity: .55; }
-#cook .ghost { margin: 0; max-width: 34em; padding: 0 1rem; text-align: center; font: 700 max(20 * var(--p), .88rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); text-wrap: balance; }
-#cook .ghost[hidden] { display: none; }
 #hud #bag .dishes .top { grid-column: 1; }
 #bag .dishes .skill { margin: .1rem 0 .3rem; color: var(--paper); }
 /* Your levels in the bag, see ui/level-row.ts. */
 #hud #bag .your-levels { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; }
 #hud #bag .your-levels .skill { flex-wrap: nowrap; min-height: 0; padding: .1rem 0; border: 0; background: none; box-shadow: none; color: var(--paper); cursor: help; }
-#hud #bag .your-levels .skill i { width: 4.2rem; }
-@media (max-width: 600px) { #hud #bag .your-levels { gap: .3rem .6rem; } #hud #bag .your-levels .skill { gap: .3rem; font-size: .82rem; } #hud #bag .your-levels .skill i { width: 1.2rem; } }
-#hud #bag .your-levels [data-craft] { cursor: pointer; }
-#hud #bag .your-levels .picks b { background: #ffdf86; box-shadow: 0 0 0 .2rem rgb(255 223 134 / .45); }
+@media (max-width: 600px) { #hud #bag .your-levels { gap: .3rem .7rem; } #hud #bag .your-levels .skill { gap: .35rem; } #hud #bag .your-levels .skill i { width: 1.8rem; } }
+#hud #bag .your-levels :is([data-page], [data-craft]) { cursor: pointer; }
+#hud #bag .your-levels .picks b { background: #ffdf86; box-shadow: 0 0 0 3px #fff8e4; }
 :is(#cooked, #chopped) .kept { font-weight: 900; }
 :is(#cooked, #chopped) .xp { font-weight: 800; }
 :is(#cooked, #chopped) .rose { padding: .3rem .8rem; border: 2px solid var(--ink); border-radius: .8rem; background: #a5a4f2; text-align: center; font-size: .95rem; }
@@ -321,18 +318,29 @@
 #hud #cook .salt button:disabled { background: #cdbfa8; color: #75697a; opacity: .7; }
 #cook.cooks .salt { opacity: .55; pointer-events: none; }
 @media (max-height: 520px) { #cook .salt { gap: .25rem; font-size: .9rem; } #cook .salt img { width: 1.5rem; height: 1.5rem; } #hud #cook .salt button { width: 1.6rem; height: 1.6rem; } }
+/* ---- what the ghost of a cook does here ---- */
+#cook .ghost { margin: 0; max-width: 34em; padding: 0 1rem; text-align: center; font: 700 max(20 * var(--p), .88rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; color: var(--paper); text-wrap: balance; }
+#cook .ghost[hidden] { display: none; }
 /* ---- an exquisite dish: as a delicious one, but violet ---- */
 :is(#cooked, #chopped).exquisite { border-color: #6a3fb0; background: linear-gradient(#eadcff, var(--paper) 60%); box-shadow: 0 .5rem 0 rgb(29 24 48 / .4), 0 0 0 7px #b98cff, 0 0 4.5rem 1.2rem rgb(185 140 255 / .95); }
 :is(#cooked, #chopped).exquisite .new { background: #d9c0ff; }
 :is(#cooked, #chopped).exquisite .hero::before { background: repeating-conic-gradient(rgb(160 105 240 / .5) 0 12deg, transparent 12deg 30deg); }
 .dish-shine.finest { background: radial-gradient(circle at 78% 22%, #fff 0 7%, rgb(185 140 255 / 1) 12%, transparent 30%), radial-gradient(circle at 20% 72%, #fff 0 5%, rgb(185 140 255 / 1) 9%, transparent 22%); box-shadow: inset 0 0 .5rem .15rem #a873f5, 0 0 .5rem .1rem rgb(185 140 255 / .8); }
-/* ---- room for a fourth spice ---- */
-@media (min-width: 561px) { #cook.spiced.four:is(.spiced, :has(.shelf.many)) { width: calc(1190 * var(--p)); --p: min(.86px, (100vw - 1.6rem) / 1210); } }
-@media (max-width: 560px) {
-  #hud #cook.four .slots .slot { width: calc(70 * var(--p)); height: calc(70 * var(--p)); }
-  #cook.four .slots .slot > img { left: calc(7 * var(--p)); top: calc(8 * var(--p)); width: calc(52 * var(--p)) !important; height: calc(52 * var(--p)) !important; }
-  #cook.four .slots .pinches { gap: calc(16 * var(--p)); }
-  #cook.four .slots .pinch em { font-size: .6rem; padding: .05rem .25rem; }
-}
-/* Below the bar of the lab, which would hide how the dish came out. */
-body:has(#newer .bar) :is(#cooked, #chopped) { top: calc(max(.5rem, env(safe-area-inset-top)) + var(--newer, 2.6rem) + 1.9rem); }
+
+/* ---- what the dish in the pot could become: what the spices do under them, and your chances under the button ---- */
+#cook .outcome { box-sizing: border-box; display: flex; align-items: flex-start; justify-content: center; gap: .3rem 1.6rem; width: 100%; padding: 0 1rem; color: var(--paper); font: 700 max(calc(20 * var(--p)), .84rem)/1.25 Nunito, ui-rounded, system-ui, sans-serif; }
+#cook .outcome:empty { display: none; }
+#hud #cook .adds { display: grid; gap: .15rem; margin: 0; padding: 0; list-style: none; }
+#hud #cook .adds:empty { display: none; }
+#hud #cook .adds li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: .4rem; align-items: start; min-height: 0; font: inherit; text-align: left; }
+#cook .adds img { width: 1.4rem; height: 1.4rem; object-fit: contain; }
+#cook .adds b { color: #ffdf86; font-weight: 800; }
+#cook .chances { flex: none; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .3rem .4rem; margin: 0; }
+#cook .chances small { font: inherit; opacity: .85; }
+#cook .chances span { padding: .08rem .55rem; border: 2px solid var(--ink); border-radius: 1rem; background: var(--paper); color: var(--ink); white-space: nowrap; }
+#cook .chances .tasty { background: #ffdf86; } #cook .chances .delicious { background: #f8b46a; } #cook .chances .exquisite { background: #c9a4f5; }
+#hud #cook .adds .none { display: block; opacity: .85; }
+/* As high with one spice as with three, so that the button stays where it is. */
+#cook .outcome:has(li) { min-height: 6.6rem; justify-content: space-around; }
+#cook .outcome:has(li) .chances { flex-direction: column; }
+@media (max-height: 520px) { #cook .outcome:has(li) { flex-direction: column-reverse; align-items: center; justify-content: flex-end; min-height: 4.8rem; font-size: .75rem; line-height: 1.2; } #hud #cook .adds { gap: 0; } #cook .adds img { width: .95rem; height: .95rem; } #cook .outcome:has(li) .chances { flex-direction: row; } #cook .chances small { display: none; } }

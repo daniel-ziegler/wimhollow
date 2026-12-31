@@ -41,7 +41,7 @@
 @keyframes tray-no { 25% { translate: -.3rem 0; } 75% { translate: .3rem 0; } }
 #tray .cards p { grid-column: 1 / -1; width: max-content; margin: 2.2rem .6rem; font: 600 1rem/1.2 Fredoka, sans-serif; }
 
-#tray .more { position: absolute; left: 50%; top: -1rem; translate: -50% 0; width: 3.4rem; height: 1.5rem; display: grid; place-items: center; border: 2.5px solid var(--edge); border-radius: .9rem; background: #f1dcb4; }
+#tray .more { position: absolute; left: 78%; top: -1rem; translate: -50% 0; width: 3.4rem; height: 1.5rem; display: grid; place-items: center; border: 2.5px solid var(--edge); border-radius: .9rem; background: #f1dcb4; }
 #tray .more svg { width: 1.1rem; height: 1.1rem; }
 #tray.tall .more svg { rotate: 180deg; }
 
@@ -61,10 +61,12 @@
 #tray .forms button { width: 5rem; height: 3.7rem; display: grid; justify-items: center; align-content: center; border: 2px solid #d9bf90; border-radius: .8rem; background: #fdf6e6; font-size: .76rem; white-space: nowrap; }
 #tray .forms [aria-pressed=true] { border: 3px solid #8a4f2a; background: #fffdf5; }
 #tray .forms svg { width: 2.3rem; height: 2.3rem; }
+#tray .forms hr { flex: none; width: 2px; margin: .2rem .15rem; border: 0; border-radius: 2px; background: #b98f63; }
+#tray .forms { max-width: calc(100% - 2.4rem); box-sizing: border-box; overflow-x: auto; scrollbar-width: none; } #tray .forms button { flex: none; }
 
 body.tray :is(#furniture, #hotbar, #worn, #satchel, #homeward, #furnish, #tools, #hint, #punch, #dash, #fireball, #abilities, #spirit) { visibility: hidden; }
 
-@media (max-width: 1240px) { #tray .tabs { gap: .25rem; } #tray .tabs button { width: 3.3rem; } }
+@media (max-width: 1340px) { #tray .tabs { gap: .25rem; } #tray .tabs button { width: 3.15rem; } }
 @media (max-width: 760px), (max-height: 480px) {
   #tray { bottom: max(.4rem, env(safe-area-inset-bottom)); width: calc(100vw - .8rem); grid-template: "find find" auto "tabs seek" auto "cards cards" auto / 1fr auto; gap: .4rem; padding: .6rem; }
   #tray .find { display: none; } #tray.seeking .find { display: flex; } #tray .find label { flex: 1; }

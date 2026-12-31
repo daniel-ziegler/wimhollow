@@ -108,7 +108,7 @@ export interface Soil extends Wet { day: number; night: number }
 export const isWet = ({ state }: Thing, now: number) => Number(state.wet) > now;
 /** For what grows in a planter, or for a crop that would. */
 export function soilOf(planter: Thing, crop = cropOf(planter)): Soil {
-  const open = crop !== null && lovesShade(crop) && !isCovered(planter), usual = (1 + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
+  const open = crop !== null && lovesShade(crop) && !isCovered(planter), usual = (1 + (Number(planter.state.quick) || 0) + (crop && loves(planter, crop) ? AT_HOME : 0) + (hangsOn(planter, 'sun_catcher') ? TRINKETS.sun_catcher.faster : 0)) / (hangsOn(planter, 'tortoise') ? TRINKETS.tortoise.slower : 1);
   return { wet: Number(planter.state.wet), days: Number(planter.state.days), day: open ? 0 : usual, night: usual * (open ? OPEN_NIGHT : 1) * (hangsOn(planter, 'moonlight') ? TRINKETS.moonlight.night : 1) };
 }
 export const isNightly = (soil: Soil) => soil.day === 0;

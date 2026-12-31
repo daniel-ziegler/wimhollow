@@ -37,7 +37,11 @@
 #weapon-maps header img { flex: none; width: 5rem; height: 5rem; object-fit: contain; }
 #weapon-maps h3 { margin: 0; font: 600 1.35rem/1.1 Fredoka, sans-serif; }
 #weapon-maps header p { margin: .2rem 0 0; font-size: .85rem; color: #7a5130; }
-#weapon-maps img.deer { display: block; width: 100%; height: clamp(6rem, 24vh, 10.5rem); margin-bottom: .5rem; object-position: 50% 45%; border: 3px solid var(--ink); border-radius: 1.1rem; object-fit: cover; box-sizing: border-box; }
+/* The whole mount beside its name, and the price in pairs, so that all of it shows without scrolling. */
+#weapon-maps .mount { display: flex; align-items: center; gap: 1rem; }
+#weapon-maps .mount img { flex: none; width: min(46%, 13rem); max-height: 100%; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 1.1rem; object-fit: cover; box-sizing: border-box; }
+#weapon-maps .mount p { margin: .4rem 0 0; }
+#weapon-maps .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.2rem; }
 #weapon-maps .list .deer { background: #dfeaf6; }
 #weapon-maps .list .deer[aria-pressed=true] { background: #f1f7ff; }
 #weapon-maps .list .deer img { border-radius: .7rem; object-fit: cover; }
@@ -73,4 +77,8 @@
   #weapon-maps.picked .list { display: none; }
   #weapon-maps .back { display: grid; position: absolute; right: .6rem; top: .6rem; }
   #weapon-maps header { padding-right: 3rem; }
+  #weapon-maps .mount { flex-direction: column; justify-content: center; text-align: center; }
+  #weapon-maps .mount img { width: auto; height: min(13rem, 19dvh); }
+  #weapon-maps .pairs li { display: grid; grid-template-columns: auto 1fr; gap: 0 .5rem; line-height: 1.15; }
+  #weapon-maps .pairs img { grid-row: span 2; }
 }

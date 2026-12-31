@@ -93,7 +93,7 @@ export const regions: Feature = {
   gear: true,
   open(adventure) {
     for (const region of areasOf(adventure)) {
-      const note = `regions:${region.id}`;
+      const isMoved = region.id === 'spin' && adventure.land.map.divided, note = `regions:${region.id}${isMoved ? ':south' : ''}`;
       if (adventure.recall(note)) continue;
       const village = VILLAGES[region.id];
       if (village) build(adventure, region, village); else furnish(adventure, region);

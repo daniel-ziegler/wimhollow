@@ -24,7 +24,7 @@ const WRONG = ['Hmm. No. That tastes of wet socks.', 'Pfff! Now it tastes of old
 const SNIFFS_MS = 1500;
 const THANKS = ['Mmm! There it is. You listen well.', 'Take my little fire, and my book. I know it all by heart.'], AGAIN = ['Stir, stir. Are you cooking yet?', 'Never trust a cook without a spot on the apron.', 'Glowcaps. Everybody tries the glowcaps first.'];
 /** What it asks of whoever knows how to cook now, by itself once they are close. Becca's idea: the two are old friends. */
-const FAVOR = ['Oh, one more thing! I have an old friend. He sleeps all day.', 'He’s on a big stump in the woods, west of the mushrooms. Take him this soup, while it’s warm.', 'And mind his temper.'];
+const FAVOR = ['Oh, one more thing! I have an old friend, Burlwick. He sleeps all day.', 'Follow the yellow leaves and you’ll find him. Take him this soup, while it’s warm.', 'And mind his temper.'];
 /** In tiles: how close you can talk to it, how far you can go until it stops, and from where Wim sees the pot. */
 const REACH = 3.4, LEAVES = 5.5, SEES = 9;
 /** With an angry enemy this close, a click fights. */
@@ -54,7 +54,7 @@ export const cook: StartScreen = app => {
   const owesSoup = () => cookStageOf(game) === 'done' && spiritStageOf(game) === null && spiritIn(game) !== null;
   function handOver() {
     app.ask('stumpSpirit', { favor: true });
-    moments.tell({ title: 'A bowl of soup for a friend', rows: [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'Bring it to the old spirit on the stump' }] });
+    moments.tell({ title: 'A bowl of soup for a friend', rows: [{ picture: picture('heartbeet_soup'), name: 'Warm soup', text: 'Follow the yellow leaves to Burlwick' }] });
   }
   function close() { favors = false; open = false; panel.hidden = true; lines = []; sent = false; app.pin(bubble, null); }
   function show() { open = true; sent = false; says = ''; panel.hidden = false; draw(); }
