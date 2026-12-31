@@ -10,7 +10,7 @@ const MOST = 20, PARTS = 11, ROWS = PARTS + 1;
 const WIDE = 0.054, RIM = 2.1;
 /** Its shade, and the fresh lip below it that catches the light. */
 const LOOKS = { wood: [0x5a3d3a, 0xf3d9a8], stone: [0x5f6483, 0xf4efe2] } as const, CHAR = [0x1f1722, 0x54353a] as const;
-export interface CutLook { what: keyof typeof LOOKS; /** How charred it gets, from 0 to 1. */ char: number; /** The light in it at first, or null. */ glow: THREE.Color | null; /** 1 for the cut of a sword. */ wide: number; /** 1 for a blade. Less only scuffs. */ clear: number }
+export interface CutLook { what: keyof typeof LOOKS; /** How charred it gets, from 0 to 1. */ char: number; /** The light in it at first, or null. */ glow: THREE.Color | null; /** 1 for the cut of a sword. */ wide: number; /** 1 for a blade. Less only scuffs. */ clear: number; /** How strongly it is drawn: less for the cuts of others. */ much: number }
 
 export class Cuts {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
@@ -21,14 +21,14 @@ export class Cuts {
   constructor() {
     const shape = new THREE.BufferGeometry(), index: number[] = [], list = (each: number) => new THREE.BufferAttribute(new Float32Array(MOST * ROWS * 2 * each), each).setUsage(THREE.DynamicDrawUsage);
     for (let n = 0; n < MOST; n++) for (let i = 0; i < PARTS; i++) { const a = (n * ROWS + i) * 2; index.push(a, a + 1, a + 3, a, a + 3, a + 2); }
-    this.lists = { position: list(3), aAlong: list(4), aTime: list(3), aDeep: list(3), aLip: list(3), aGlow: list(4) };
+    this.lists = { position: list(3), aAlong: list(4), aTime: list(4), aDeep: list(3), aLip: list(3), aGlow: list(4) };
     for (const [name, each] of Object.entries(this.lists)) shape.setAttribute(name, each);
     shape.setIndex(index);
-    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aAlong, aGlow; in vec3 aTime, aDeep, aLip; uniform float uTime; out vec4 vAlong, vGlow; out vec3 vTime, vDeep, vLip, vAt;
-void main() { vAlong = aAlong; vGlow = aGlow; vDeep = aDeep; vLip = aLip; vAt = position; float age = uTime - aTime.x; vTime = vec3(age, aTime.yz);
+    this.mesh = new THREE.Mesh(shape, custom(/* glsl */`in vec4 aAlong, aGlow; in vec4 aTime; in vec3 aDeep, aLip; uniform float uTime; out vec4 vAlong, vGlow, vTime; out vec3 vDeep, vLip, vAt;
+void main() { vAlong = aAlong; vGlow = aGlow; vDeep = aDeep; vLip = aLip; vAt = position; float age = uTime - aTime.x; vTime = vec4(age, aTime.yzw);
   gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.); gl_Position.z += projectionMatrix[2][2]*.14; if (age < 0. || age > aTime.z || aTime.z <= 0.) gl_Position = vec4(2.); }`,
     // vAlong: how far along, across (above 1 is the rim), how charred, how clear. vTime: age, how long the blade takes, how long it stays.
-    /* glsl */`in vec4 vAlong, vGlow; in vec3 vTime, vDeep, vLip, vAt;
+    /* glsl */`in vec4 vAlong, vGlow, vTime; in vec3 vDeep, vLip, vAt;
 void main() { float age = vTime.x, t = vAlong.x, came = clamp(age/max(vTime.y, .01), 0., 1.), heals = smoothstep(.45, 1., age/vTime.z);
   // It opens along with the blade, and closes from both ends.
   float a = t/max(came, .02); if (a > 1.) discard;
@@ -40,7 +40,7 @@ void main() { float age = vTime.x, t = vAlong.x, came = clamp(age/max(vTime.y, .
   // The heat runs out of it from the rim inward.
   float hot = vGlow.a*(1. - smoothstep(.12, .95, age/vTime.z*2.2 + d*.25 + rough)); lit = mix(lit, vGlow.rgb*1.15, clamp(hot*(1.25 - d*.55), 0., 1.));
   float alpha = max(in_*vAlong.w, max(sooty, hot*.55*(1. - smoothstep(.8, ${RIM.toFixed(1)}, d)))); if (alpha < .01) discard;
-  o = vec4(screen(inMist(lit, mistOn(vAt))), alpha*(1. - smoothstep(.85, 1., age/vTime.z))); }`, { uTime: this.time }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
+  o = vec4(screen(inMist(lit, mistOn(vAt))), alpha*vTime.w*(1. - smoothstep(.85, 1., age/vTime.z))); }`, { uTime: this.time }, { transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = -1; // under everyone
   }
 
@@ -57,7 +57,7 @@ void main() { float age = vTime.x, t = vAlong.x, came = clamp(age/max(vTime.y, .
       for (const s of [1, -1]) {
         const n = from + i * 2 + (s < 0 ? 1 : 0), far = s * WIDE * RIM * look.wide;
         position.setXYZ(n, spot.x + side.x * far + out.x * 0.015, spot.y + side.y * far + out.y * 0.015, spot.z + side.z * far + out.z * 0.015);
-        aAlong.setXYZW(n, i / PARTS, s * RIM, look.char, look.clear); aTime.setXYZ(n, born, takes / 1000, stays / 1000);
+        aAlong.setXYZW(n, i / PARTS, s * RIM, look.char, look.clear); aTime.setXYZW(n, born, takes / 1000, stays / 1000, look.much);
         aDeep.setXYZ(n, deep.r, deep.g, deep.b); aLip.setXYZ(n, lip.r, lip.g, lip.b); aGlow.setXYZW(n, look.glow?.r ?? 0, look.glow?.g ?? 0, look.glow?.b ?? 0, look.glow ? 1 : 0);
       }
     }

@@ -516,7 +516,7 @@ export function feelPage(app: App) {
   section({ id: 'harder', name: 'Harder enemies', side: 'left', after: 'todo', element: inside(howHard, harder.element) }); marks.push(() => hideSection('harder', !about?.harder));
   section({ id: 'tells', name: 'Swings and speed', side: 'left', after: 'todo', element: inside(howFast, howTold) }); marks.push(() => hideSection('tells', !about?.tells));
   section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', about?.id !== 'damage-sources' && !sourceText()));
-  section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', about?.id !== 'busy-fight' && !othersText() && !legibleText()));
+  section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', about?.id !== 'busy-fight' && about?.id !== 'your-group' && !othersText() && !legibleText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro'));
   section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: group.element });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });

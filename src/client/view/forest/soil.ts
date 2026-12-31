@@ -6,6 +6,7 @@ import { marketOf } from '../../market-place';
 import { heightAt, isUpThere } from '../mountain/ground';
 import * as THREE from 'three';
 import type { Scenery, WorldMap } from '../../../rules/map';
+import { builtAt } from '../decks';
 import { deckAt } from '../../../rules/decks';
 import { perchHigh } from '../../../rules/waterfall';
 import { stanceOf, TRUNK_LOOKS, wideAt } from './trunks';
@@ -99,6 +100,7 @@ const FOOT = 0.14; // how far around their middle someone feels the ground, whic
 export function footingAt(map: WorldMap, x: number, z: number) {
   const disc = discAt(x, z);
   if (disc > 0) return disc;
+  if (builtAt(x, z) > 0) return heightAt(x, z);
   if (map.mountain && (map.mountain === 'climb' ? isUpThere(x, z) : onMountain(x, z).v < GATE.v + 2) || map.market && marketOf(map.market).has(x, z)) return heightAt(x, z);
   const perch = perchHigh(map, x, z);
   if (perch > 0) return perch;

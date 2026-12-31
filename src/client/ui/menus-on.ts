@@ -1,5 +1,6 @@
 // How the menus are organized.
 // The inventory is only the rows above the hotbar (I), and there is no window for it. All other menus are the tabs of one window, behind one button at the right of the hotbar (P), which begins with the Patchwork. Each tab has a key of its own too.
+import { crateLook } from './crate-look';
 import { gearTop } from './gear-top-on';
 
 // The goals ask for this too, and their tests have no browser.
@@ -21,5 +22,8 @@ export function chooseCarried(load: string | undefined, rows: string | undefined
   if (rows !== undefined) return { rows: carries.rows = next(ROWS, carries.rows, Number(rows) as 0 | 1 | 2 | 3) };
   return null;
 }
+/** The three looks of an open chest, until one is picked. */
+const CHESTS = [['wood', '1'], ['lid', '2'], ['band', '3']] as const;
+export function chooseCrate(look: string | undefined) { if (look === undefined) return false; crateLook.is = next(CHESTS, crateLook.is, look as 'wood' | 'lid' | 'band'); return true; }
 const choices = <T extends string | number>(name: string, all: readonly (readonly [T, string])[], now: T, data: string, is = '') => `<b>${name}</b><span class="${is}">${all.map(([id, text]) => `<button type="button" data-${data}="${id}" aria-pressed="${id === now}">${text}</button>`).join('')}</span>`;
-export const menuButtons = () => `<div class="menus">${choices('What you carry', LOADS, carries.load, 'load')}${choices('Slots', ROWS, carries.rows, 'rows', 'in-row')}</div>`;
+export const menuButtons = () => `<div class="menus">${choices('What you carry', LOADS, carries.load, 'load')}${choices('Slots', ROWS, carries.rows, 'rows', 'in-row')}${choices('Chest', CHESTS, crateLook.is, 'crate', 'in-row')}</div>`;
