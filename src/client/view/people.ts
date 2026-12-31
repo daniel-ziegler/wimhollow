@@ -317,9 +317,11 @@ function overShoulder(thing: THREE.Object3D, worn: { at: THREE.Vector3; turn: TH
 }
 /** An item as big as the figure is before it is shrunk, held at the middle. */
 const fitted = (shape: THREE.BufferGeometry) => shape.translate(0, -GRIP, 0).scale(1 / SIZE, 1 / SIZE, 1 / SIZE);
-const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
+const fittedItem = (item: ItemId) => { const { solid } = item === 'willow_bow' ? willowBow(false) : item === 'ramhorn_bow' ? birchBow(false) : ITEM_SHAPES[item](); return solid ? kinOf(item) === 'acorn_shield' ? fitted(solid.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead[item === 'silver_shield' || item === 'nightglass_shield' ? item : 'acorn_shield'])) : fitted(kinOf(item) === 'greatsword' ? solid.translate(0, -longGrip(item), 0) : solid) : null; };
 /** A shield in the hand that strikes: bigger than on an arm, with the fist around the handle behind its middle. `out` is what brings that middle, 0.27 up the shape, to the hand. */
-const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075 } } as const;
+const STRAPPED = { size: 1.2, out: GRIP - 0.27 * 1.2, ahead: { acorn_shield: 0.16, silver_shield: 0.075, nightglass_shield: 0.075 } } as const;
+/** Something that lies on the Nightglass Shield, in its own measures, as it is on the one in the hand or on the back. */
+export const onShield = (shape: THREE.BufferGeometry) => fitted(shape.scale(STRAPPED.size, STRAPPED.size, STRAPPED.size).translate(0, STRAPPED.out, STRAPPED.ahead.nightglass_shield));
 /** The Wooden Bow's string, in tiles from the hand: how far up and down it is tied, how far behind the hand it rests, and how far it is drawn. */
 export const STRING = { up: 0.58, back: 0.17, pull: 0.32, wide: 0.011 };
 /** The quiver hangs over the bow, with its mouth at the other shoulder, where the hand that draws takes its arrows. */
@@ -343,7 +345,7 @@ const LIES: Partial<Record<ItemId, Lies>> = {
   // Bows are flat against the back, their upper end over the shoulder of the hand that takes them, and the string toward the neck.
   willow_bow: slanted([-1.5, 18.2, -9.2], 0.12, 0, 0.68, Math.PI), ramhorn_bow: slanted([-6.8, 22, -8], 0.12, 0, 0.95, Math.PI),
   // Shields have their face outward, and lean on the back so that their upper edge stays off the hood.
-  acorn_shield: slanted([0, 17.6, -6.4], -0.02, Math.PI, 0), silver_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0),
+  acorn_shield: slanted([0, 17.6, -6.4], -0.02, Math.PI, 0), silver_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0), nightglass_shield: slanted([0, 17.6, -9.1], -0.07, Math.PI, 0),
 };
 /** The Mushroom Sage and the Moonmoth have no scarf, so a weapon lies this much closer on them. */
 const BARE = 1.2, closer = new Map<Lies, Lies>();

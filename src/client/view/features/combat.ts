@@ -532,6 +532,8 @@ const WHIRLED: readonly [Cut, Cut, Cut] = [{ ...TWIRL, body: [TWIRL.body[0], TWI
 const BASHES: Cut = { thrust: true, body: [[-1.45, -0.26, 2.4, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.05], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 222, for: 60, stays: 90, rest: 560, holds: 60, oomph: 1.7 };
 // The bash as it was, at the end of the combo.
 const BASHED: Cut = { ...BASHES, body: [[-1.45, -0.26, 3.6, -1.3, 0, 0, 1, 0.35], BASHES.body[1], BASHES.body[2]], blade: [facing(-0.75, [-2, -0.35], 1.05, -0.1), BASHES.blade[1], BASHES.blade[2]], from: 282, for: 60, rest: 740, oomph: 1.6 };
+/** The Nightglass Shield comes down flat on its face, with the whole body behind it. */
+const DROPPED: Omit<Cut, 'from' | 'for' | 'rest'> = { thrust: true, body: [[-0.35, -0.3, 0.4, -0.6, 0, 0, 0.9, 0.4, -0.45], [0.3, 0.4, 6.4, 1.3, 0, 0, 0.3, -0.9, 0.85], [0.1, 0.2, 4, 0.7, 0, 0, 0.5, -0.4, 0.35]], blade: [facing(0, [-0.3, 1.1], 1.1, -0.5), facing(0, [0.05, -0.55], 1.5, 1.35), facing(-0.2, [-0.4, -0.5], 1.15, 0.5)], holds: 170, oomph: 2.3 };
 /** A shield is drawn as far back as it goes and let go straight ahead, as a disc is thrown. The empty arm swings on. */
 const HURL: Cut = { body: [[-1.7, -0.1, 3.8, -1.4, 0, 0, 1, 0.3], [0.65, 0.34, 3.4, 1.7, 0, 0, 0.2, -1], [1.15, 0.36, 3.2, 1.7, 0, 0, 0.2, -1]], blade: [{ yaw: -2.85, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.1 }, { yaw: 0.05, elev: 0.04, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: 0.95, elev: 0.2, wrist: 0, roll: Math.PI, far: 1.3 }], from: 238, for: 114, rest: 640, holds: 40, oomph: 1.35 };
 /** How each weapon is held between two swings: ready for the next, and once nothing is near. */
@@ -608,6 +610,14 @@ const OWN: { readonly [W in WeaponName]?: readonly Cut[] } = {
   // The same two slashes, a pause, the two once more, and then the whole body whirls around three times with the shield held out. The right click is the throw.
   silver_shield: [
     PAIR[0], { ...PAIR[1], rest: 610 }, ...PAIR, ...WHIRLED, HURL,
+  ],
+  // Two heavy shoves with its whole face, from one side and from the other. Then they lift it over their head with both feet off the ground, and bring its face down flat on the ground in front of them.
+  nightglass_shield: [
+    { ...BASHES, from: 218, for: 62, rest: 560 },
+    { ...BASHES, body: [[1.25, -0.2, 2.6, 1.2, 0, 0, 0.5, 0.2], [-0.75, 0.5, 4.4, -1.5, 0, 0, 0.9, 0.5], [-0.3, 0.02, 2.8, -0.2, 0, 0, 0.7, 0.1]], blade: [facing(0.7, [1.15, -0.05], 1, -0.1), facing(0, [-0.05, -0.05], 1.62, 0.12), facing(-0.2, [-0.6, -0.4], 0.95, 0.05)], from: 208, for: 62, rest: 580 },
+    { ...DROPPED, leaps: { high: 6, from: 215, to: 398 }, from: 285, for: 115, stays: 170, rest: 820 },
+    // The right click: a high jump, with the shield under them as they come down.
+    { ...DROPPED, leaps: { high: 34, from: 120, to: 476 }, from: 345, for: 133, stays: 230, rest: 860, oomph: 2.7 },
   ],
   storm_staff: [
     { flows: true, body: [[1, -0.06, 1.6, 0.9, 0, 0, 0, 0], [-0.6, 0.26, 4.2, -1.4, 0, 0, 0, 0], [-1.05, 0.2, 3.6, -1.5, 0, 0, 0, 0]], blade: [two(1.9, 0.9, [0.95, 0.5], 1.9), two(-1.2, -0.08, [-0.6, -0.12], 1.9), two(-2.2, 0, [-0.9, 0], 1.8)], from: 135, for: 90, rest: 420, holds: 130, oomph: 1.2 },
