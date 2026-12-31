@@ -102,6 +102,7 @@ export const GEAR_ITEMS = {
   // These hold spirit energy and are no element, see spirit.ts.
   yellow_pendant: { name: 'Yellow Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'yellow' },
   blue_pendant: { name: 'Blue Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'blue' },
+  white_pendant: { name: 'White Spirit Pendant', group: 'weapons', wear: 'pendant', energy: 'white' },
   // What goes on the patchwork board.
   // One small patch for each element, which gives it to whatever touches it.
   fire_patch: { name: 'Lesser Fire Patch', group: 'weapons' }, lightning_patch: { name: 'Lesser Lightning Patch', group: 'weapons' }, life_patch: { name: 'Lesser Life Patch', group: 'weapons' },
@@ -114,7 +115,7 @@ export const GEAR_ITEMS = {
   wind_patch: { name: 'Lesser Wind Patch', group: 'weapons' }, shadow_patch: { name: 'Lesser Shadow Patch', group: 'weapons' }, radiance_patch: { name: 'Lesser Radiance Patch', group: 'weapons' },
   // These change what elements do on enemies.
   // These make room for more patches.
-  clothespin: { name: 'Clothespin', group: 'weapons' }, clothesline: { name: 'Clothesline', group: 'weapons' },
+  clothespin: { name: 'Clothespin', group: 'weapons' },
   honey_drop: { name: 'Honey Drop', group: 'weapons' }, tinderbox: { name: 'Tinderbox', group: 'weapons' }, night_owl: { name: 'Night Owl', group: 'weapons' },
   buckle: { name: 'Buckle', group: 'weapons' },
   forked_twig: { name: 'Forked Twig', group: 'weapons' },
@@ -153,8 +154,7 @@ export const GEAR_ITEMS = {
   hand_mirror: { name: 'Hand Mirror', group: 'weapons' },
   simmering_pot: { name: 'Simmering Pot', group: 'weapons' }, daisy_chain: { name: 'Daisy Chain', group: 'weapons' },
   prize_pumpkin: { name: 'Prize Pumpkin', group: 'weapons' },
-  dragonfly: { name: 'Dragonfly', group: 'weapons' },
-  pocket_watch: { name: 'Pocket Watch', group: 'weapons' }, hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
+  hourglass: { name: 'Hourglass', group: 'weapons' }, cuckoo_clock: { name: 'Cuckoo Clock', group: 'weapons' },
   cloth_heart: { name: 'Cloth Heart', group: 'weapons' },
   quilted_heart: { name: 'Quilted Heart', group: 'weapons' },
   gem_heart: { name: 'Gem Heart', group: 'weapons' },
@@ -429,6 +429,7 @@ export const GEAR_RECIPES = {
   // Pendants with spirit energy. Blue takes more, because it is for bigger moments.
   yellow_pendant: { makes: 'yellow_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, cloud_wool: 2 } },
   blue_pendant: { makes: 'blue_pendant', needs: { glow_gem: 4, reed: 2, amber: 2, blue_amber: 1 } },
+  white_pendant: { makes: 'white_pendant', needs: { glow_gem: 4, reed: 2, moonstone: 2, mountain_heart: 1 } },
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
@@ -460,7 +461,6 @@ export const GEAR_RECIPES = {
   // Connectors, cheap because they only pass energy on.
   glass_bead: { makes: 'glass_bead', needs: { pale_silk: 3, glow_gem: 1, stone: 1 } },
   clothespin: { makes: 'clothespin', needs: { pale_silk: 3, birch_wood: 2, amber: 1 } },
-  clothesline: { makes: 'clothesline', needs: { violet_silk: 3, birch_wood: 4, reed: 4, red_resin: 1, silver_acorn: 1 } },
   bead_string: { makes: 'bead_string', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   bead_corner: { makes: 'bead_corner', needs: { pale_silk: 3, glow_gem: 1, stone: 2, reed: 2 } },
   // What changes elements, and what counts them.
@@ -486,11 +486,9 @@ export const GEAR_RECIPES = {
   mosquito: { makes: 'mosquito', needs: { pale_silk: 3, dewberry: 4, reed: 2 } },
   stag_beetle: { makes: 'stag_beetle', needs: { blue_silk: 3, birch_wood: 3, bark_curl: 2, golden_acorn: 1 } },
   lucky_penny: { makes: 'lucky_penny', needs: { blue_silk: 3, amber: 3, stone: 2, star_iron: 1 } },
-  dragonfly: { makes: 'dragonfly', needs: { blue_silk: 3, reed: 4, whirl_feather: 2, owl_feather: 1 } },
   hourglass: { makes: 'hourglass', needs: { violet_silk: 1, amber: 2, wobble_stone: 1, blue_amber: 1 } },
   daisy_chain: { makes: 'daisy_chain', needs: { violet_silk: 2, bell_petal: 2, reed: 3, owl_feather: 1 } },
   cuckoo_clock: { makes: 'cuckoo_clock', needs: { violet_silk: 1, birch_wood: 3, whirl_feather: 2, owl_feather: 1 } },
-  pocket_watch: { makes: 'pocket_watch', needs: { violet_silk: 2, amber: 4, wobble_stone: 3, star_iron: 1 } },
   spinning_top: { makes: 'spinning_top', needs: { violet_silk: 3, birch_wood: 4, whirl_feather: 3, star_iron: 2 } },
   grasshopper: { makes: 'grasshopper', needs: { violet_silk: 1, reed: 4, thistle_tuft: 3, owl_feather: 1 } },
   simmering_pot: { makes: 'simmering_pot', needs: { violet_silk: 2, amber: 3, stone: 4, thistle_tuft: 3 } },

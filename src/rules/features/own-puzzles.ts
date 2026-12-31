@@ -70,6 +70,12 @@ export function shareOut(adventure: Adventure): string[] {
 export const hasSolved = (adventure: Adventure, player: Player, board: string) => adventure.thingsOf('garden').some(t => t.state.board === board && gardenFor(adventure, player, t).solved === true);
 /** Whether they have what this garden gives. Where it opens a cave, that is once they have opened what stands inside. */
 export const hasOpened = (adventure: Adventure, player: Player, board: string) => adventure.thingsOf('garden').some(t => { const state = t.state.board === board && gardenFor(adventure, player, t); return state && state.solved === true && (!risesOn(adventure.land.map) || isGiven(state)); });
+/** Whether everyone in this world is through with a puzzle and its cave has gone, so that people can build there. Whoever has solved none so far and isn't here doesn't count, or one visitor would keep the ground closed for good. */
+export function allDone(adventure: Adventure, thing: Thing): boolean {
+  const puzzles = [...adventure.thingsOf('garden'), ...adventure.thingsOf('cairns')], ownOf = (key: string, { state }: Thing) => adventure.recall(noteOf(key, state.board ?? state.place)) as ThingState | undefined;
+  const here = [...adventure.players.values()].map(p => adventure.key(p)), keys = new Set([...here, ...adventure.known.filter(key => puzzles.some(t => ownOf(key, t)?.solved === true))]);
+  return keys.size > 0 && [...keys].every(key => { const own = ownOf(key, thing); return own?.solved === true && (own.cave === undefined || own.cave === CAVE.left); });
+}
 /** Whose fences someone draws at: '' for the group's. */
 export const whose = (adventure: Adventure, player: Player) => (isAlone(adventure, player) ? adventure.key(player) : '');
 /** Those who see the same fences as this person, and the same stones where those are everyone's own. */

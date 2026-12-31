@@ -36,7 +36,8 @@ const plate = (rank: Rank) => `<i class="glow"></i><i class="plate"><i class="sh
 
 const label = (rank: Rank, says: string) => `<small class="rank">${gem(rank)}<span>${says}</span></small>`;
 /** What a find's line holds. picture: as HTML. */
-export const findLine = (rank: Rank, picture: string, name: string) => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RARITY_WORDS[rank])}<span class="name">${name}</span></span><b></b>`;
+/** now: what it is for, while that is new to someone. */
+export const findLine = (rank: Rank, picture: string, name: string, now = '') => `${plate(rank)}<i class="art">${picture}</i><span class="words">${label(rank, RARITY_WORDS[rank])}<span class="name">${name}</span>${now ? `<small class="now">${now}</small>` : ''}</span><b></b>`;
 /** The same over a friend's tree or rock, without a picture, because the find itself is there. */
 export const foundLabel = (rank: Rank, says: string) => `${plate(rank)}${label(rank, says)}`;
 

@@ -15,7 +15,13 @@ export const BOSS_MAPS: Readonly<Record<LateKind, { readonly place: string; read
 export const placeName = (id: MapId): string => { const { biome, boss } = WEAPON_MAPS[id]; return biome ? BIOMES[biome] : boss ? BOSS_MAPS[boss].place : ''; };
 interface Told { readonly been: ReadonlySet<BiomeId>; readonly own: ReadonlySet<MapId>; readonly made: ReadonlySet<MapId> }
 const all = new WeakMap<Game, Told>(), NOTHING: Told = { been: new Set(), own: new Set(), made: new Set() };
-export const hearWeaponMaps = (game: Game, news: WeaponMapNews) => { all.set(game, { been: new Set(news.been), own: new Set(news.own), made: new Set(news.made) }); };
+/** The maps that were bought since the big map was last open. */
+const bought = new WeakMap<Game, Set<MapId>>();
+export const hearWeaponMaps = (game: Game, news: WeaponMapNews) => {
+  const before = all.get(game);
+  if (before) bought.set(game, new Set([...bought.get(game) ?? [], ...news.own.filter(id => !before.own.has(id))]));
+  all.set(game, { been: new Set(news.been), own: new Set(news.own), made: new Set(news.made) });
+};
 export const weaponMapsOf = (game: Game): Told => all.get(game) ?? NOTHING;
 
 /** How far someone is with a weapon: they haven't been to its area, could buy its map, have the map, know the recipe, or have made it. */
@@ -35,6 +41,12 @@ export function markedOn(game: Game): Marked[] {
   const all = MAP_IDS.filter(id => own.has(id)).flatMap(id => { const { boss } = WEAPON_MAPS[id], along = alongWith(id), to = boss ? lateHome(game.land.map, boss) : puzzleOf(things, id); return to && along[0] === id ? [{ id, all: along, step: stepOf(game, id), x: to.x, z: to.z }] : []; });
   const nearest = all.filter(m => m.step === 'own').sort((a, b) => away(a) - away(b))[0];
   return all.map(m => ({ ...m, next: m === nearest }));
+}
+/** Where the maps lead that were bought since this was last asked. The big map points to each of them once. */
+export function newlyMarked(game: Game): Marked[] {
+  const ids = bought.get(game);
+  bought.delete(game);
+  return ids?.size ? markedOn(game).filter(m => m.step === 'own' && m.all.some(id => ids.has(id))) : [];
 }
 /** Whoever sells them, or what stands in for them. */
 export function mapmakerIn(game: Game): { x: number; z: number } | null { for (const { x, z } of game.land.ofKind('mapmaker')) return { x, z }; return null; }

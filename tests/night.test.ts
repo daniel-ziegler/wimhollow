@@ -38,7 +38,7 @@ function world(at: number, fresh = false, seed = 3) {
   return { adventure, ada, run, says, yard, move: (at: { x: number; z: number }, dx = 0) => { ada.x = at.x + dx; ada.z = at.z; } };
 }
 /** With room beside it for a yard and for whoever stands around that. Who lives where changes with the enemies there are. */
-const homeOf = (w: ReturnType<typeof world>) => { const { land } = w.adventure, open = (x: number, z: number) => { for (let i = 0; i < 24; i++) if (!land.isFree(x + Math.sin(i) * i * 0.4, z + Math.cos(i) * i * 0.4)) return false; return true; };
+const homeOf = (w: ReturnType<typeof world>) => { const { land } = w.adventure, open = (x: number, z: number) => { for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) if (!land.isFree(Math.floor(x) + 0.5 + i, Math.floor(z) + 0.5 + k)) return false; for (let i = 0; i < 24; i++) if (!land.isFree(x + Math.sin(i) * i * 0.4, z + Math.cos(i) * i * 0.4)) return false; return true; };
   return densOf(w.adventure).finish().all.filter(d => d.kind === 'imp' && !d.region && !d.onMountain && !isKept(land, d) && open(d.x + 8, d.z)).at(-1)!; };
 
 // Apart from the next one, because each world plans its dens anew, which took both together over the time limit on GitHub.

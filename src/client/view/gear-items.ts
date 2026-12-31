@@ -12,7 +12,7 @@ import * as silk from './gear/silk';
 import * as trophies from './gear/trophies';
 import { amberPick, dawnsilver, nightglass, nightPick, roseBinding, goldenThread, rosePick, roseQuartz, silverPick, stonePick } from './gear/picks';
 import { amberWhetstone, silverWhetstone } from './gear/whetstones';
-import { acornMaul, acornShield, bloomStaff, bluePendant, cloverBoots, emberClogs, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
+import { acornMaul, acornShield, bloomStaff, bluePendant, whitePendant, cloverBoots, emberClogs, harvestSickle, lifePendant, lightningPendant, woodenQuiver, willowBow, yellowPendant } from './gear/worn';
 import { canoe } from './canoe';
 import { moonPiece } from './market/moon-piece';
 import { amberBackpack, cookingBook, deeperBackpack, flaxBackpack, goldenBackpack, homewardButton, spiritWhistle } from './luggage';
@@ -40,7 +40,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   bloom_staff: bloomStaff, harvest_sickle: harvestSickle, acorn_maul: acornMaul,
   acorn_shield: acornShield, silver_shield: silverShield, nightglass_shield: nightglassShield, silver_knives: silverKnives, willow_bow: () => willowBow(), wooden_quiver: woodenQuiver,
   clover_boots: cloverBoots, ember_clogs: emberClogs, lightning_pendant: lightningPendant, life_pendant: lifePendant,
-  yellow_pendant: yellowPendant, blue_pendant: bluePendant,
+  yellow_pendant: yellowPendant, blue_pendant: bluePendant, white_pendant: whitePendant,
   fire_patch: () => more.elementPatch('fire'), lightning_patch: () => more.elementPatch('lightning'), life_patch: () => more.elementPatch('life'),
   greater_fire: () => more.greater('fire'), greater_lightning: () => more.greater('lightning'), greater_life: () => more.greater('life'), greater_wind: () => more.greater('wind'), greater_shadow: () => more.greater('shadow'), greater_radiance: () => more.greater('radiance'), spirit_bolt: () => more.spellPatch('spirit'),
   fireball_patch: () => more.spellPatch('fireball'), bolt_patch: () => more.spellPatch('bolt'), healing_patch: () => more.spellPatch('heals'), knife_patch: () => more.spellPatch('knives'),
@@ -54,7 +54,7 @@ export const GEAR_SHAPES: Record<GearItemId, () => Shape> = {
   turtle: () => more.elementPatch('turtle'), burdock: () => more.elementPatch('burdock'), red_kerchief: () => more.elementPatch('kerchief'), daisy_chain: () => more.elementPatch('daisy'),
   glass_bead: () => more.elementPatch('bead'), bead_string: () => more.beads([[-0.2, 0.2], [0, 0.2], [0.2, 0.2]]), bead_corner: () => more.beads([[-0.1, 0.32], [0.1, 0.32], [0.1, 0.12]]), frog: () => more.elementPatch('frog'), pinwheel: () => more.elementPatch('pinwheel'), fairy_ring: () => more.elementPatch('ring'), garden_gnome: () => more.elementPatch('gnome'), bird_bath: () => more.elementPatch('bath'),
   woodpecker: more.woodpecker, crow_feather: more.crowFeather, hedgehog: more.hedgehog, slingshot: more.slingshot, firecracker: more.firecracker, domino: more.domino, snowball: more.snowball, jam_jar: more.jamJar, echo_shell: more.echoShell,
-  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, dragonfly: more.dragonfly, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, simmering_pot: more.simmeringPot, pocket_watch: more.pocketWatch, hourglass: more.hourglass, clothespin: more.clothespin, clothesline: more.clothesline, cuckoo_clock: more.cuckooClock,
+  mosquito: more.mosquito, stag_beetle: more.stagBeetle, lucky_penny: more.luckyPenny, spinning_top: more.spinningTop, grasshopper: more.grasshopper, hand_mirror: more.handMirror, prize_pumpkin: more.prizePumpkin, simmering_pot: more.simmeringPot, hourglass: more.hourglass, clothespin: more.clothespin, cuckoo_clock: more.cuckooClock,
   wind_chime: () => more.elementPatch('chime'), black_cat: () => more.elementPatch('cat'), star_lantern: () => more.elementPatch('lantern'),
   candle: more.candle, storm_kite: more.stormKite, seedling: more.seedling,
   cloth_heart: charms.clothHeart, quilted_heart: charms.quiltedHeart, gem_heart: charms.gemHeart,

@@ -51,7 +51,7 @@ export const CALLS = {
 export type Call = keyof typeof CALLS;
 /** Whether this is the last move of their weapon's combo, which sets off the big thing. */
 /** The second throw of a piece that does everything twice: how much later, and how strong. */
-export const TWICE = { after: 260, part: 0.5 } as const;
+export const TWICE = { after: 260, part: 0.3 } as const;
 
 /** An enemy or a place: its id, or 0 for a boss or for nobody, and where it was. */
 export type Mark = readonly [id: number, x: number, z: number];
