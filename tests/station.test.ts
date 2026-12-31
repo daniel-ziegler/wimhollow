@@ -140,7 +140,7 @@ it('lets a cook’s ghost make the last dish again out of the chest, never witho
   const chest = [2.2, 2.6, 3, -2.2, -2.6, -3].flatMap(a => [0.3, 1, 1.6].map(b => adventure.spotFor('storage_chest', beside(fire(), a, b).x, beside(fire(), a, b).z))).flatMap(spot => (spot ? [adventure.add('storage_chest', spot.x, spot.z)] : [])).find(c => chestsBeside(adventure, fire()).includes(c))!;
   for (const other of [...adventure.thingsOf('storage_chest')]) if (other !== chest) adventure.remove(other);
   putIn(adventure, chest, 'heartbeet', 7); putIn(adventure, chest, 'grumble_honey', 1); putIn(adventure, chest, 'spirit_salt', 9);
-  const waits = (ms: number) => { for (let t = 0; t < ms; t += 1000) { time.now += 1000; adventure.step(1); } };
+  const waits = (ms: number) => { for (let t = 0; t < ms; t += 1000) { time.now += 1000; adventure.step(); } };
   s.send('cooking', { fire: fire().id, mix: ['heartbeet', 'heartbeet', 'heartbeet'], season: ['grumble_honey'], salt: 2 }); s.done();
   waits(3000); expect(fire().state).toMatchObject({ ghost: 'heartbeet_soup', ghostWaits: '' });
   waits(ghostPace.every * 3);
