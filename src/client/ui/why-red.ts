@@ -21,6 +21,7 @@ const MEANS: Readonly<Record<string, readonly [why: string, help: string]>> = {
   'It’s too steep here': ['The ground is too steep here', 'Build where it’s flat'],
   'Someone is standing here': ['Someone is standing here', 'Wait until they step aside'],
   'You’re standing in the way': ['You’re standing in the way', 'Step aside and try again'],
+  'This goes on a wall': ['A window goes on a wall', 'Build a wall first, then point at it'],
   'This goes on a roof': ['This goes on a roof', 'Point at a roof that you built'],
   'A window needs a slope, not the ridge or a corner': ['A roof window needs a slope', 'Point below the top of the roof, away from its corners'],
   'There’s no floor under it': ['A roof up here needs floor under it', 'Lay the floor first'],

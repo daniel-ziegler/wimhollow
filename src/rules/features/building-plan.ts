@@ -5,7 +5,7 @@ import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
 import { isOn } from '../flights';
-import { finishFor, finishOf, isSame, PLAIN, priceOf, type Finish } from '../house';
+import { finishFor, finishOf, frameOf, isSame, PLAIN, priceOf, type Finish } from '../house';
 import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
@@ -67,8 +67,17 @@ export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: nu
   const plan = planOrWhy(land, people, piece, x, z, form, turn, finish);
   return typeof plan === 'function' ? null : plan;
 }
-/** What a window or a chimney goes on: the tile of roof at a spot, with how that stands and looks. Without one it has no place. A tile in another style keeps what is on it. */
-export function onRoofs(land: Land, piece: Stands, x: number, z: number, form: Form, turn: number, finish: Finish): { x: number; z: number; form: Form; turn: number; finish: Finish } | WhyNot {
+/** A window goes in a wall that is there, which keeps its own style. A wall in another style keeps its window. */
+function onWalls(land: Land, x: number, z: number, form: Form, turn: number, finish: Finish): Placed | WhyNot {
+  const there = pieceAt(land, 'edge', placeFor('wall', x, z, form, turn)), own = there?.kind === 'wall' ? finishOf(there.state) : null;
+  if (!finish.pane) return { x, z, form, turn, finish: own?.pane && plainOf(formOf(there!.state)) === plainOf(form) ? { ...finish, pane: true, cut: own.cut, frame: frameOf(own) } : finish };
+  if (!own) return () => 'This goes on a wall';
+  return { x: there!.x, z: there!.z, form: formOf(there!.state), turn: Number(there!.state.turn) || 0, finish: { ...own, pane: true, cut: finish.cut, frame: finish.style } };
+}
+interface Placed { x: number; z: number; form: Form; turn: number; finish: Finish }
+/** How a piece goes on what is there. A window goes on a wall (onWalls). For the rest: what a window or a chimney goes on: the tile of roof at a spot, with how that stands and looks. Without one it has no place. A tile in another style keeps what is on it. */
+export function onOthers(land: Land, piece: Stands, x: number, z: number, form: Form, turn: number, finish: Finish): Placed | WhyNot {
+  if (piece === 'wall') return onWalls(land, x, z, form, turn, finish);
   if (piece !== 'roof') return { x, z, form, turn, finish };
   if (!finish.cut) { const there = pieceAt(land, 'roof', placeFor(piece, x, z, form, turn)); return { x, z, form, turn, finish: there ? { ...finish, cut: finishOf(there.state).cut } : finish }; }
   const roofs = new Roofs([...land.ofKind('roof')].filter(t => (Number(t.state.story) || 0) === land.level)), there = roofs.over(x, z, land.level);
