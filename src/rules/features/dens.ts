@@ -141,9 +141,9 @@ export class Dens {
   /** What is left to plan. A world that starts does it over a hundred steps or so, because at once it would stand still for seconds online. */
   private planning: Generator<void> | null;
   get planned() { return this.planning === null; }
-  private goOn() { if (this.planning?.next().done) { this.planning = null; this.stillBeaten(); } }
+  private goOn(atOnce = false) { if (this.planning && (atOnce ? this.planning.next() : this.adventure.goOn(this.planning)).done) { this.planning = null; this.stillBeaten(); } }
   /** For whoever needs all homes now. */
-  finish(): this { while (this.planning) this.goOn(); return this; }
+  finish(): this { while (this.planning) this.goOn(true); return this; }
 
   constructor(private readonly adventure: Adventure, private readonly imps: Imps) {
     const { land } = adventure;

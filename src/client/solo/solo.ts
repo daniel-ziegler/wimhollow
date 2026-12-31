@@ -98,7 +98,7 @@ export class Solo {
     const map = moveLand(db, goesOn(wild.land, landName), wild, save, adventure, landOf) ?? landOf(wild.land);
     // Working out where everything lies takes seconds, so a new world begins with what the build made. Without it, or if it is of no use, the rules do it.
     if (isNew && begins) try { beginWith(begins, HOME, db, wild, adventure); } catch (error) { console.warn('What was made ahead was no use, so it is made here', error); }
-    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
+    const extra = { ...ADVENTURES[HOME]!, save: adventure, random: Math.random, solo: true, moment: clock, watch: () => performance.now(), failed: (what: string, error: unknown) => console.error(`Error in ${what}`, error), startOver: () => void this.startOver(), bringBack: () => { void this.bringBack(); return null; } };
     this.room = new Room(map, save, () => Date.now(), wild, extra);
     this.enter();
     this.last = performance.now();

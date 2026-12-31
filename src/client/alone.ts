@@ -156,7 +156,7 @@ export class Alone {
     let arrived = false;
     const kept = keptLook(), begun: SavedAdventure = made ? { ...NEW_ADVENTURE, things: made.things, nextThing: Math.max(0, ...made.things.map(t => t.id)) + 1, recipes: made.recipes.filter(isRecipeId), notes: made.notes } : NEW_ADVENTURE;
     this.adventure = extra ? new Adventure(this.world, { ...begun, notes: [...begun.notes, ...(!TRY && !BEGINS && !kept.length ? asNote(PLAIN) : kept)] }, {
-      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
+      now: () => (NIGHT ? clock() : Date.now() - this.behind), moment, watch: () => performance.now(), random: Math.random, ...(__TRY__ && { think: thinkHere() }), keep: { thing: skip, thingGone: skip, bag: skip, recipe: skip, note: (key, value) => { if (isLook(key)) keepLook([[key, value]]); } },
       // Copied, as a connection would, so that the page can't share memory with the rules.
       failed: (what, error) => console.error(`Error in ${what}`, error),
       cleared: chunks => { if (arrived) tell({ t: 'cleared', chunks: structuredClone(chunks) }); },
