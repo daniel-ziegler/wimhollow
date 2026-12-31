@@ -15,7 +15,8 @@ import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
 import { isAway, isThrown, THROWS, type Thrown } from '../../rules/features/shield';
-import { PLUNGE, plungeTo } from '../../rules/features/nightglass-shield';
+import { GHOST } from '../../rules/features/nightglass-shield';
+import { isThere, sentBy, whereIs } from '../../rules/features/sent';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
@@ -79,7 +80,7 @@ const LEADS = 8, NEAR = 13;
 /** Their right click is held down until it is full: who hears of it, and for how long, in milliseconds. */
 const HELD: { readonly [weapon: string]: readonly ['storm' | 'spear' | 'rightClicks', number] } = { storm_staff: ['storm', 2200], edelweiss_spear: ['spear', 850], bellringer: ['rightClicks', 800] };
 /** How far away they stand with these. */
-const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, moonwood_lantern: 5.2, ramhorn_bow: 6, willow_bow: 6, emberwood_crossbow: 6 };
+const STANDS: { readonly [weapon: string]: number } = { bloom_staff: 5.2, cloud_staff: 4.8, moonwood_lantern: 5.2, ramhorn_bow: 6, willow_bow: 6, emberwood_crossbow: 6, emberwood_greatbow: 7 };
 
 /** How much it is worth to be nearer to where they want to be. Far away it counts less than getting out of the way, but never nothing, or they would stand still in front of a long straight way. */
 const wants = (gap: number) => (Math.min(12, gap) + Math.max(0, gap - 12) * 0.4) * 0.9;
@@ -285,17 +286,20 @@ export class Ally {
     return target && far(target, me) < Math.max(5, (STANDS[weapon] ?? 0) + 4) ? wayFrom(me, target) : null;
   }
 
-  /** The tank throws their shield, or jumps with the one of nightglass: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them much angrier at the tank. */
+  /** The tank throws their shield, or the ghost of the one of nightglass: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them much angrier at the tank. */
   private gathers({ adventure, now, foes, random, up }: Scene, target: Foe | null) {
     const me = this.player, item = wornBy(adventure, me).weapon;
-    const jumps = item === 'nightglass_shield';
-    if (!(jumps || isThrown(item)) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;
-    const reach = jumps ? PLUNGE.far : THROWS[item as Thrown].far, near = foes.filter(f => f.awake && far(f, me) < reach - 0.3 && adventure.land.canShoot(me, f, 0.05)), loose = near.filter(f => f.target !== null && f.target !== me.id && up.some(p => p.id === f.target)).sort((a, b) => b.might - a.might);
+    const ghost = item === 'nightglass_shield', out = ghost && sentBy(adventure, me);
+    // Once it is there, they dash to it through whoever it marked on the way.
+    if (out) { if (isThere(out, now) && !isAway(adventure, me)) { const { x, z } = whereIs(out, now); FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, { x, z }), x, z, again: true }); } return; }
+    if (!(ghost || isThrown(item)) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;
+    const reach = ghost ? GHOST.far : THROWS[item as Thrown].far, near = foes.filter(f => f.awake && far(f, me) < reach - 0.3 && adventure.land.canShoot(me, f, 0.05)), loose = near.filter(f => f.target !== null && f.target !== me.id && up.some(p => p.id === f.target)).sort((a, b) => b.might - a.might);
     const might = (all: readonly Foe[]) => all.reduce((sum, f) => sum + f.might, 0), at = might(loose) >= 1 ? loose[0]! : target && might(near) >= 2 && canSpend(adventure, me, rightCosts(item) * 1.6) ? target : null;
     if (!at || far(at, me) > reach) return;
     this.throws = now + 700 + random() * 900;
-    if (jumps) FEATURES.nightglassShield.ask!(adventure, me, { far: plungeTo(far(at, me)) });
-    FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, at), x: at.x, z: at.z });
+    // The ghost goes a little past them, so that the dash to it does too.
+    const dir = wayFrom(me, at), past = ghost ? 1.5 : 0;
+    FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, x: at.x + Math.sin(dir) * past, z: at.z + Math.cos(dir) * past });
   }
   /** Until then they don't think of throwing it again. */
   private throws = 0;

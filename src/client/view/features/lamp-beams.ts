@@ -5,6 +5,7 @@ import { heightAt } from '../mountain/ground';
 import { COLORS } from '../palette';
 import { Batch } from '../ink';
 import { bare, join, part } from '../shapes';
+import { WorldFires } from '../world-fires';
 
 const { golds, corals, teals } = COLORS;
 export type BeamLook = 'lampred' | 'lampgold' | 'lampteal';
@@ -91,9 +92,8 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
   #include <colorspace_fragment>
 }` }));
   shell.visible = false; shell.renderOrder = 5;
-  const flame = (color: number) => { const shape = new THREE.ConeGeometry(0.23, 0.95, 9).translate(0, 0.47, 0); return new Batch(join([bare(part(shape, color))]), true); };
-  const flames = [flame(corals[2]), flame(golds[2])], rings = new Batch(join([bare(part(new THREE.TorusGeometry(1, 0.055, 8, 40).rotateX(Math.PI / 2), teals[2]))]), true);
-  group.add(shell, rings.group, ...flames.map(f => f.group), ...Object.values(beams));
+  const flames = new WorldFires(), rings = new Batch(join([bare(part(new THREE.TorusGeometry(1, 0.055, 8, 40).rotateX(Math.PI / 2), teals[2]))]), true);
+  group.add(shell, rings.group, flames.mesh, ...Object.values(beams));
   const one = new THREE.Matrix4();
   let healed = -1e9, seen = 0;
   return {
@@ -114,7 +114,7 @@ void main() { float edge = 1. - abs(vN.z), rim = smoothstep(.55, .8, edge), band
       }
       shell.visible = has.has('lampgold') && !!leader;
       if (leader) { shell.position.set(leader.x, y + 0.75, leader.z); (shell.material as THREE.ShaderMaterial).uniforms.uAge!.value = age; }
-      flames.forEach((batch, k) => batch.place(!leader || !has.has('lampred') ? [] : Array.from({ length: 9 }, (_, i) => { const way = i / 9 * Math.PI * 2 + k * 0.3, tall = (k ? 0.65 : 1.15) * (0.8 + 0.3 * Math.sin(now / 90 + i * 2.3)), out = 0.98 - k * 0.08; return one.clone().makeScale(1 - k * 0.3, tall, 1 - k * 0.3).setPosition(leader.x + Math.sin(way) * out, y, leader.z + Math.cos(way) * out); })));
+      flames.place(!leader || !has.has('lampred') ? [] : Array.from({ length: 12 }, (_, i) => { const way = i / 12 * Math.PI * 2 + 0.3; return { x: leader.x + Math.sin(way), y: y + 0.05, z: leader.z + Math.cos(way), size: 0.42, tall: 1.3 + 0.35 * (i * 5 % 3), color: 'red' as const }; }), now);
       rings.place(!leader || !has.has('lampteal') ? [] : [0, 0.33, 0.66].map(from => { const t = (now / 1500 + from) % 1, size = (heal < 1.4 ? 1.35 : 0.95) * Math.min(1, t * 5, (1 - t) * 5); return one.clone().makeScale(size, 1, size).setPosition(leader.x, y + 0.1 + 1.7 * t, leader.z); }));
     },
   };

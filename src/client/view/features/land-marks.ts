@@ -53,7 +53,7 @@ void main() {
     return;
   }
   if (e < uFrom) discard;
-  gl_FragColor = plain(e - uR, step(e, uR*uFill), p, uShow*(uFrom > 0. ? .4 : 1.));
+  gl_FragColor = plain(uDeep > 2. ? max(e - uR, uFrom - e) : e - uR, step(e, uR*uFill), p, uShow*(uFrom > 0. ? min(1., .4*uDeep) : 1.));
   #include <colorspace_fragment>
   return;
 #endif
