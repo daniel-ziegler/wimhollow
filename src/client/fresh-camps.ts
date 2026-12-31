@@ -10,8 +10,10 @@ const camp = (id: IsleId, people: 2 | 3 | 4, name: string, line: string, now?: s
   id: `camp-${id}`, round: now ? 5 : 4, by: 'Tobias', where: 'lab', task: 'GDXMG', tests: 'done', name: `Camp: ${name}`, line, opens: `test=camps&isle=${id}&party=damage.${people}.good.later`, ...(SETTLED.includes(id) && { old: true as const }),
   about: `${now ? `New in this round: ${now}` : 'The camp is set for the new enemies, and everyone wears gear for its level.'} It is meant for ${['two', 'three', 'four'][people - 2]} people. The others are played by the computer. In the panel you can change your role, the size of the group and how strong the enemies are. Useful to hear: is it as hard as the panel says, is it fun, and is anything unclear?`,
 });
-/** The one line of fresh.ts that stands before the camps while it waits for an answer, because somebody asked for it first. */
-export const FIRST: { readonly id: string; readonly round: number } | null = { id: 'damage-sources', round: 5 };
+/** Lines of fresh.ts that stand before the camps while they wait for an answer, in this order, with the round each has there: what is new today. */
+export const AHEAD: readonly { readonly id: string; readonly round?: number }[] = [
+  { id: 'knightshift', round: 4 }, { id: 'busy-fight', round: 7 }, { id: 'halberd', round: 2 }, { id: 'daggers', round: 3 }, { id: 'wooden-bow' }, { id: 'birch-three' }, { id: 'acorn-bash', round: 2 }, { id: 'mantis-last', round: 3 }, { id: 'ember-clogs', round: 2 }, { id: 'damage-sources', round: 8 },
+];
 export const FRESH_CAMPS: readonly (FreshRest & { opens: string })[] = [
   // It has no copy in the lab, so it opens where it stands in the world.
   { id: 'camp-frozen', round: 1, by: 'Tobias', where: 'lab', task: 'C51de', tests: 'done', opens: 'stage=camp-frozen&party=damage.4.good.best&time=day', name: 'New camp: The Frozen Five, on the mountain', line: 'Beat the imps at the fire, then break the ice of whoever you want to fight first. The burst blinds every enemy nearby. Try two or three at once: the chest then gives more.',
