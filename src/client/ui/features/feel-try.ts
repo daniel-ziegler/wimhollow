@@ -174,7 +174,7 @@ export function feelPage(app: App) {
   };
   readLooks(query.get('look')); readHit(query.get('hit')); readWind(query.get('wind'), WIND); readMix(query.get('mix') ?? about?.mix ?? null);
   const { froze, back, says: frozeSays } = afterFreeze(['tune', 'foe', 'rank', 'spread', 'thread', 'large', 'crowd', 'elites', 'harder', 'tells', 'fierce', 'versions', 'new', 'slow', 'stacks']);
-  // Which stage of the Knightshift or the Snufferer the fight begins with.
+  // Which stage of Brightbeard or the Snufferer the fight begins with.
   SHIFT.from = NIGHTFALL.from = Number(query.get('stage')) || 1;
   largeFor(about); groupFor(about); dreadFor(about); harderFor(about); tellsFor(about); fierceFor(about);
   if (!froze) { readLarge(query.get('large')); readCrowd(query.get('crowd')); readDread(query.get('elites')); readHarder(query.get('harder')); readTells(query.get('tells')); readFierce(query.get('fierce')); readMoved(query.get('tune')); readReacts(query.get('foe')); readStacks(query.get('stacks')); readRankMoves(query.get('rank')); readSpread(query.get('spread')); readThread(query.get('thread')); }
@@ -548,7 +548,7 @@ export function feelPage(app: App) {
   section({ id: 'large-starts', name: 'The Seamantis', side: 'left', after: 'todo', element: inside(lastFrom, lastStarts, howLarge(), largeStarts) }); marks.push(() => { hideSection('large-starts', !about?.large); lastFrom.hidden = lastStarts.hidden = about?.large !== 'last'; });
   section({ id: 'fierce-starts', name: 'The Tollstorm', side: 'left', after: 'todo', element: inside(howFierce(), fierceStarts) }); marks.push(() => hideSection('fierce-starts', !about?.fierce));
   const shifts = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { SHIFT.from = stage; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.from === stage && crowd.boss === 'knightshift'))).part, arms = row('His weapon', ...([null, 'sword', 'spear', 'bow', 'hammer', 'shield'] as const).map(weapon => pressed(button(weapon ? `Only the ${weapon}` : 'All, at random', () => { SHIFT.weapon = weapon; meet({ ...crowdOf('knightshift')! }); remember(); }), () => SHIFT.weapon === weapon && crowd.boss === 'knightshift'))).part;
-  section({ id: 'shift-starts', name: 'The Knightshift', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
+  section({ id: 'shift-starts', name: 'Brightbeard', side: 'left', after: 'todo', element: inside(shifts, arms) }); marks.push(() => hideSection('shift-starts', about?.id !== 'knightshift'));
   const nights = row('Where the fight begins', ...[1, 2, 3].map(stage => pressed(button(stage === 1 ? 'From the start' : `From stage ${stage}`, () => { NIGHTFALL.from = stage; meet({ ...crowdOf('snufferer')! }); remember(); }), () => NIGHTFALL.from === stage && crowd.boss === 'snufferer'))).part;
   section({ id: 'night-starts', name: 'The Snufferer', side: 'left', after: 'todo', element: inside(nights) }); marks.push(() => hideSection('night-starts', about?.id !== 'snufferer'));
   section({ id: 'dread', name: 'Scarier Elites', side: 'left', after: 'todo', element: inside(scarier) }); marks.push(() => hideSection('dread', !about?.dread || about.id === 'stronghold'));
