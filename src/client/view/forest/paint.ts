@@ -1,5 +1,6 @@
 // How the forest is painted. Everything takes its sunlight from one map of the ground, so shade falls the same on all of it.
 import * as THREE from 'three';
+import { BANK_GLSL } from '../coast/bank';
 import { CHUNK } from '../../../rules/forest';
 import { CUT } from './trunks';
 import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stamps';
@@ -47,8 +48,9 @@ const TURF = /* glsl */`uniform vec3 uGrass[8]; uniform sampler2D uPlace, uTints
 /** 1 in the Mushroom Hollow and 0 outside it, with an uneven edge. */
 float hollowness(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r; }
 float hollow(vec2 p) { return step(.5, texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).r + (ns(p*.9) - .5)*.22 + (ns(p*3.7) - .5)*.1); }
+${BANK_GLSL}
 vec3 turf(vec2 p, float stroke) { float t = ns(p*.17 + 9.)*.6 + ns(p*.47)*.3 + ns(p*1.3)*.1 + stroke*.03;
-  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; return uGrass[hollow(p) > .5 ? k + 4 : k]*texture(uTints, (p - uMapBox.xy)*uMapBox.zw).rgb*1.9922; }
+  int k = t > .66 ? 1 : t > .4 ? 0 : t > .31 ? 2 : 3; float dusk = hollow(p); return banked(p, uGrass[dusk > .5 ? k + 4 : k]*texture(uTints, (p - uMapBox.xy)*uMapBox.zw).rgb*1.9922, dusk); }
 /** Tiles to where the land ends in the sea, below 0 past it. Far inside, and on land that is no island, it stays at 6. */
 float coast(vec2 p) { return texture(uPlace, (p - uMapBox.xy)*uMapBox.zw).a*16. - 10.; }
 /** Above 0 on the sand of a beach, in tiles from the grass. */
@@ -96,11 +98,11 @@ const UNMARKED = { ...marks(TREE), stencilRef: 0 };
 const HEART = 0.6;
 
 /** place says where the Mushroom Hollow is, and where the path of stones runs, each from 0 to 1, and how far the dirt paths are. It covers the same ground as the map. */
-export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
+export function makePaint(map: THREE.Texture, place: THREE.Texture, tread: Tread, mapBox: THREE.Vector4, tints: THREE.Texture, bank: { map: THREE.Texture; box: THREE.Vector4 }, axes: { right: THREE.Vector3; up: THREE.Vector3; away: THREE.Vector3 }, /** The only drawings of plants that this land needs. */ only?: ReadonlySet<Stamp>) {
   const kinds = PLANTS.map(k => STYLE.plants[k]), w = STYLE.water, h = STYLE.hollow;
   const u = {
     ...SKY,
-    uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
+    uMap: { value: map }, uPlace: { value: place }, uTints: { value: tints }, uBank: { value: bank.map }, uBankBox: { value: bank.box }, uMapBox: { value: mapBox }, uShade: { value: triple(STYLE.shade) },
     uRight: { value: axes.right }, uUp: { value: axes.up }, uAway: { value: axes.away }, uTime: { value: 0 },
     /** Where you stand, and how wide the treetops are open around you now. */
     uMe: { value: new THREE.Vector3() }, uOpen: { value: 0 }, uWim: { value: new THREE.Vector4() }, uLeafSize: { value: 1 },
@@ -286,6 +288,8 @@ ${HIGH_GLSL}${SLOPE}
 #endif
         // Nothing grows out of the stones of a path.
         if (stony(at.xz) > .02 && slab(at.xz).a > .6) size = vec2(0.);
+        // Nor on the bare earth of a bank.
+        if (bareBank(at.xz) > 0.) size = vec2(0.);
         // Nor in a puddle.
         if (puddle(at.xz) > -.14) size = vec2(0.);
         // More room on the side of the camera, where a plant would hide them.
