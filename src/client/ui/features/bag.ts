@@ -1210,9 +1210,9 @@ export const bag: StartScreen = app => {
     const { x, y, w, h } = room(), wide = Math.max(430, Math.min(860, w * 0.56)), tall = Math.min(h, 780), left = Math.min(780, w - wide - 10), start = x + (w - wide - left - 10) / 2, top = y + (h - tall) / 2;
     itemsPane.place({ x: start, y: top, w: left, h: tall }, true); boardPane.place({ x: start + left + 10, y: top, w: wide, h: tall }, true);
   }
-  // Pull the tab Patchwork out of the window, and it becomes one.
+  // Pull the tab Patchwork out of the large bag's window, and it becomes one. With the small inventory every tab moves the window.
   let pulled: { id: number; x: number; y: number } | null = null;
-  main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && roomForTwo() && !apart && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  main.addEventListener('pointerdown', e => { if (e.button === 0 && windowed() && roomForTwo() && !apart && !small() && (e.target as Element).closest('[data-page="board"]')) pulled = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   addEventListener('pointermove', e => {
     if (pulled?.id !== e.pointerId || Math.hypot(e.clientX - pulled.x, e.clientY - pulled.y) < 18) return;
     pulled = null; swallow = true; page = 'items';
