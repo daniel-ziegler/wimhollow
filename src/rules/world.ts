@@ -47,10 +47,14 @@ export interface Player extends Body {
   lunge: { left: number; steps: number; later: number };
   /** The longest step they may take, 1 for a whole one. Their browser slows down by itself, so this only holds back one that doesn't. */
   stride: number;
+  /** What is left of a push: which way, and how many tiles in each of the next steps. */
+  shoved: { dir: number; parts: number[] } | null;
 }
 
 const MAX_CREDIT = 10; // half a second of catching up after a network hiccup
 const MAX_QUEUE = 20;
+/** A push takes so many steps, and `more` for each tile. */
+const SHOVE = { steps: 3, more: 2 };
 /** A dash may come this much of a charge early, because messages arrive unevenly. It is taken off the next one. */
 const EARLY = 0.1;
 
@@ -92,7 +96,7 @@ export class World {
 
   join(name: string, look: number, at: { x: number; z: number; facing: number } = { ...freeLanding(this.land.map, this.players.values()), facing: 0 }): Player {
     const spot = isPerched(this.land.map, at.x, at.z) ? { x: at.x, z: at.z } : this.land.nearestFree(at.x, at.z);
-    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, extra: 0, flits: false, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1 };
+    const player: Player = { id: this.nextPlayer++, name, look, ...spot, facing: at.facing, story: 0, queue: [], received: 0, ack: 0, credit: MAX_CREDIT, boots: null, quick: 1, charge: Infinity, extra: 0, flits: false, dash: 0, dashWay: { dx: 0, dz: 0 }, run: { left: 0, since: 0, count: 0 }, dodge: 0, dashes: 0, face: null, pull: PULL.most, pulled: [0, 0], lunge: { left: 0, steps: 0, later: 0 }, stride: 1, shoved: null };
     this.players.set(player.id, player);
     return player;
   }
@@ -104,16 +108,22 @@ export class World {
     Object.assign(player, this.land.nearestFree(x, z), { story: 0 });
     // Forget steps meant for the old place.
     player.queue.length = 0;
-    player.dash = 0;
+    player.dash = 0; player.shoved = null;
     player.ack = player.received;
     this.jumped.add(player);
+  }
+
+  /** Pushes someone this many tiles, over the next steps: fast at first, then slower. In one step it would look like a jump, to them and to friends. They can still walk and dash meanwhile, and walls and water stop them. */
+  push(player: Player, dir: number, tiles: number) {
+    const steps = Math.round(SHOVE.steps + SHOVE.more * tiles), all = steps * (steps + 1) / 2;
+    player.shoved = tiles > 0 ? { dir, parts: Array.from({ length: steps }, (_, i) => tiles * (steps - i) / all) } : null;
   }
 
   /** Puts someone exactly there, also over water. */
   carry(player: Player, x: number, z: number, facing: number) {
     Object.assign(player, { x, z, facing, story: 0 });
     player.queue.length = 0;
-    player.dash = 0;
+    player.dash = 0; player.shoved = null;
     player.ack = player.received;
     this.jumped.add(player);
   }
@@ -201,7 +211,10 @@ export class World {
         took++;
       }
       if (took) player.ack = player.received - player.queue.length;
-      if (took || this.jumped.has(player)) moved.push(player);
+      const { shoved } = player, part = shoved?.parts.shift();
+      if (shoved && part) { this.land.walk(player, { dx: 0, dz: 0, pull: [Math.sin(shoved.dir) * part, Math.cos(shoved.dir) * part] }, true); this.land.keepOut(player); }
+      if (shoved && !shoved.parts.length) player.shoved = null;
+      if (took || part || this.jumped.has(player)) moved.push(player);
     }
     this.jumped.clear();
     return moved;

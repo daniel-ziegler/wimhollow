@@ -2,7 +2,6 @@
 import type { Adventure } from '../adventure';
 import { guardedBy } from './aid';
 import { CALM, FALLS, REVIVE, wakesAt } from './revive';
-import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { DAGGERS } from './dagger-rounds';
@@ -294,7 +293,6 @@ const MERCY = 3;
 export const MOST_LATE = 3;
 /** Whoever got out of a blow that way is safe for this long, because the same one may still touch them. */
 const LET_OFF = 200;
-const STRIDE = WALK_SPEED * STEP_MS / 1000;
 const SEE = 30, SHARE_EVERY = 2;
 
 /** How hard enemies bite on the longer first trail, where people fight for the first time. */
@@ -572,11 +570,7 @@ class Fight {
     if (adventure.gear) for (const less of HURTS) damage = less(adventure, player, damage);
     hero.health = Math.max(0, hero.health - damage); hero.safeUntil = now + HERO.safe; hero.healAt = now + HERO.rest;
     if (!hero.health && !this.saved(player, hero)) hero.downUntil = now + HERO.down;
-    else if (!fedOf(player).steady) {
-      const body = { x: player.x, z: player.z, facing: 0 }, parts = Math.ceil(push / STRIDE);
-      for (let i = 0; i < parts; i++) adventure.land.walk(body, { dx: Math.sin(dir) * push / parts / STRIDE, dz: Math.cos(dir) * push / parts / STRIDE });
-      adventure.moveTo(player, body.x, body.z);
-    }
+    else if (!fedOf(player).steady) adventure.push(player, dir, push);
     adventure.news('combat', { bit: player.id, health: hero.health, dir: round(dir), did: round(damage) });
     if (adventure.gear) for (const heard of HURT) heard(adventure, player, foe);
   }

@@ -414,7 +414,6 @@ function sweep(adventure: Adventure, b: Boss, people: Player[], damage: number, 
 }
 
 /** How far someone walks in a step. */
-const STRIDE = (WALK_SPEED * STEP_MS) / 1000;
 /** Whether someone has more than their fists. */
 const isArmed = (adventure: Adventure, player: Player) => weaponOf(wornBy(adventure, player)) !== 'fists';
 /** Whether it wakes for someone. With gear it takes what the cairns gave them, whatever they wear. */
@@ -470,11 +469,7 @@ function act(adventure: Adventure, fight: Fight, b: Boss) {
   }
   if (b.act === 'rise') {
     if (target) face(b, wayTo(b, target), 0.1);
-    if (b.age === steps(TOAD.rise.bursts)) for (const p of people) if (far(p, b) < 2.8 && !fedOf(p).steady) {
-      const way = wayTo(b, p), body = { x: p.x, z: p.z, facing: 0 };
-      for (let i = 0; i < 8; i++) adventure.land.walk(body, { dx: Math.sin(way) * TOAD.rise.push / 8 / STRIDE, dz: Math.cos(way) * TOAD.rise.push / 8 / STRIDE });
-      adventure.moveTo(p, body.x, body.z);
-    }
+    if (b.age === steps(TOAD.rise.bursts)) for (const p of people) if (far(p, b) < 2.8 && !fedOf(p).steady) adventure.push(p, wayTo(b, p), TOAD.rise.push);
     if (now >= TOAD.rise.lasts) { begin(b, 'wait'); b.rest = steps(0.7); }
     return;
   }
