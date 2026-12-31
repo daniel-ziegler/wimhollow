@@ -337,7 +337,9 @@ export class Adventure {
       }
       case 'ask': {
         const feature: Feature = FEATURES[message.feature];
-        if (this.features.includes(feature)) this.guarded(feature, 'ask', () => feature.ask?.(this, player, message.ask));
+        if (!this.features.includes(feature)) break;
+        this.guarded(feature, 'ask', () => feature.ask?.(this, player, message.ask));
+        for (const other of this.features) if (other.asked) this.guarded(other, 'asked', () => other.asked!(this, player, message.feature, message.ask));
         break;
       }
     }
