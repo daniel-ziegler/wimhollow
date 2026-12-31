@@ -9,6 +9,7 @@ import { hasOwnReached, isIntro, isOnOwn, waitsFor } from '../guide-steps';
 import { canSew } from '../patchwork';
 import { Boss, BOSS, HEAVY, LIGHT, steps } from './boss';
 import { GUARD } from './alike';
+import { MANTIS_SILK } from '../silk';
 import { ahead, cross, EDGE, inLane, isIn, turnTo, wayTo, type Spot } from './marks';
 import { far, round } from '../../numbers';
 
@@ -126,6 +127,7 @@ export class Seamantis extends Boss {
     }
   }
   protected readonly gift = { item: 'living_thread', makes: 'healing_patch', whose: 'Her' } as const;
+  protected override readonly silk = MANTIS_SILK;
   protected override readonly farewell = MANTIS.farewell;
   /** Each person's first time brings the Needle that begins their patchwork. */
   protected override gifts(p: Player) { const all = super.gifts(p); if (canSew(this.adventure, p)) return all;
