@@ -12,24 +12,28 @@ const HALF = Math.PI / 2;
 const TURNED = { ready: 0.85, reach: 0.75, full: 1.4, on: 1.18 } as const, FULL_SIDE = 1.35;
 const stands = (twist: number, arched = 0): Stance => [twist, 0, 0.9, 0.9, 0, 0, 0.6, -0.1, arched];
 /** How much higher the arm with the bow points than the arrow, in radians. The hand on the string goes up with it. The Birch Bow is longer, and its lower end would be in the ground. */
-const RAISED = { willow_bow: 0.34, ramhorn_bow: 0.39 } as const;
+const RAISED = { willow_bow: 0.44, ramhorn_bow: 0.5 } as const;
+/** Aimed at the sky, the string would go through the face and the coat, so they hold the bow a little further from both. */
+const SKYWARD = { beside: 4.6, raised: 0.39 } as const;
 /** The arm that holds the bow, on a body that is turned by `twist`: the grip stays on the line past the chest to the target, or it would swing to the side as the body turns. */
 export function holding(weapon: WeaponName, twist: number, elev: number, far: number): Blade {
-  const at = (turn: number) => [-6.2 * Math.cos(turn) + 2 * Math.sin(turn), 6.2 * Math.sin(turn) + 2 * Math.cos(turn)] as const, long = 9.1 * far;
-  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long + feelOf(weapon).draw.beside - x, dz = sz + Math.cos(0.72) * long - z;
+  const at = (turn: number) => [-6.2 * Math.cos(turn) + 2 * Math.sin(turn), 6.2 * Math.sin(turn) + 2 * Math.cos(turn)] as const, long = 9.1 * far, up = clamp((elev - 0.2) / 0.4);
+  const [sx, sz] = at(FULL_SIDE), [x, z] = at(twist), dx = sx + Math.sin(0.72) * long + mix(feelOf(weapon).draw.beside, SKYWARD.beside, up) - x, dz = sz + Math.cos(0.72) * long - z;
   const yaw = Math.atan2(dx, dz);
-  return { yaw, elev, hands: { yaw, elev: elev + RAISED[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'] }, wrist: HALF, roll: -HALF, far: Math.hypot(dx, dz) / 9.1, straight: 1, fingers: 1 };
+  return { yaw, elev, hands: { yaw, elev: elev + mix(RAISED[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'], SKYWARD.raised, up) }, wrist: HALF, roll: -HALF, far: Math.hypot(dx, dz) / 9.1, straight: 1, fingers: 1 };
 }
 /** Between two shots the bow stays pointed at the target, a little lower, and the hand is on the string. When they stop shooting it goes on the back: there is no other way of holding it. */
 export const BOW_READY = stands(TURNED.ready);
 /** The Birch Bow is longer and held higher, or its lower end would be in the ground. */
 export const bowReady = (weapon: WeaponName): Blade => ({ ...holding(weapon, TURNED.ready, weapon === 'ramhorn_bow' ? 0.18 : -0.04, 1.02), elbow: [0, 0.35] });
 /** Each move drawn all the way: how high the arm with the bow is, and how far out it pushes. */
-const DRAWN = [[0.03, 1.34], [0, 1.34], [0.05, 1.42], [0.04, 1.42]] as const;
+const DRAWN = [[0.03, 1.34], [0, 1.34], [0.05, 1.42], [0.03, 1.36], [0.01, 1.36], [0.04, 1.38]] as const;
 /** The Birch Bow's right click goes up into the sky. */
 const UP = [0.71, 1.4] as const;
-export const drawnAt = (weapon: WeaponName, move: number) => (weapon === 'ramhorn_bow' && move === 3 ? UP : DRAWN[move]!);
-/** What a shot feels like. beside: how much further from the chest the arrow is than the arm alone would have it, or the string would go through the coat. Each bow has numbers of its own, and ?test=feel has a slider for each. */
+export const drawnAt = (weapon: WeaponName, move: number) => (weapon === 'ramhorn_bow' && move === 3 ? UP : DRAWN[move] ?? DRAWN[0]);
+/** Whether they draw for long: the last shot of a combo, and the Birch Bow's rain. */
+const isLong = (weapon: WeaponName, move: number) => move === 2 || (weapon === 'ramhorn_bow' && move > 2);
+/** What a shot feels like. beside: how much further from the chest the arrow is than the arm alone would have it. Close to 0 the hand on the string comes to the cheek, and below it the string goes through the coat. Each bow has numbers of its own, and ?test=feel has a slider for each. */
 const feels = (item: 'willow_bow' | 'ramhorn_bow', { over, beside, ...own }: { pop: number; settle: number; over: number; beside: number }) => ({
   draw: tuned(item, 'Drawing', { beside, over, turn: 1, lead: 0.16, high: 1.12, pull: 1.6, creep: 0.3, tremble: 0.005, stretch: 1, head: 1 }, { beside: ['Bow arm (left: closer to the chest)', -2, 10], over: ['Bow turned (left: counterclockwise from the front)', -0.6, 0.6], stretch: ['Chest opens', 0, 2], head: ['Head moves along', 0, 2], turn: ['How much the body turns', 0, 1.6], lead: ['Elbow goes ahead of the hand', 0, 0.4], high: ['How high the elbow is', 0, 1.6], pull: ['How far the string goes back', 0.4, 2.2], creep: ['Goes on straining when held', 0, 0.6], tremble: ['Trembles when held', 0, 0.05] }),
   release: tuned(item, 'Letting go', { ...own, tilt: 0.28, bob: 0.03, hand: 0.2, snap: 0.6, long: 1.4 }, {
@@ -39,14 +43,14 @@ const feels = (item: 'willow_bow' | 'ramhorn_bow', { over, beside, ...own }: { p
 const slung = (item: 'willow_bow' | 'ramhorn_bow') => tuned(item, 'On the back', { out: 70, stays: 1750, away: 460 }, { out: ['Time to bring it to the front, ms', 30, 90], stays: ['How long it stays ready after a shot, ms', 200, 5000], away: ['Time to put it on the back, ms', 100, 1200] });
 const SLUNG = { willow_bow: slung('willow_bow'), ramhorn_bow: slung('ramhorn_bow') };
 export const slungOf = (weapon: WeaponName) => (weapon === 'ramhorn_bow' ? SLUNG.ramhorn_bow : weapon === 'willow_bow' ? SLUNG.willow_bow : null);
-const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: 0, beside: 3 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: 0, beside: 3.5 }) };
+const FEELS = { willow_bow: feels('willow_bow', { pop: 0.2, settle: 75, over: -0.08, beside: 0.6 }), ramhorn_bow: feels('ramhorn_bow', { pop: 0.22, settle: 85, over: -0.11, beside: 0.7 }) };
 const feelOf = (weapon: WeaponName) => FEELS[weapon === 'ramhorn_bow' ? 'ramhorn_bow' : 'willow_bow'];
 /** How far a bow is turned around the line of the arrow, in radians. At 0 it stands upright. */
 export const leansOf = (weapon: WeaponName) => feelOf(weapon).draw.over;
 /** A kick that is there within two pictures and goes back to rest without swinging past it, or the whole archer seems to wobble. ms: since it began. */
 const spring = (ms: number, settle: number) => 1.5 * (1 - Math.exp(-ms / 18)) * Math.exp(-ms / settle);
-/** Everything about a draw sets off softly and arrives softly (`smooth`). `out` begins at full speed, which is a jump from one picture to the next. */
-const smooth = (t: number) => t * t * (3 - 2 * t), out = (t: number) => 1 - (1 - t) ** 3, mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Everything about a draw sets off softly and arrives softly. */
+const smooth = (t: number) => t * t * (3 - 2 * t), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** From one stance to another. Not all of them say how far the body bends, and then it is straight. */
 export const each = (a: Stance, b: Stance, t: number) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => mix(a[i] ?? 0, b[i] ?? 0, t)) as Stance;
 const blend = (a: Blade, b: Blade, t: number): Blade => ({ hands: { yaw: mix(a.hands?.yaw ?? a.yaw, b.hands?.yaw ?? b.yaw, t), elev: mix(a.hands?.elev ?? a.elev, b.hands?.elev ?? b.elev, t) }, yaw: mix(a.yaw, b.yaw, t), elev: mix(a.elev, b.elev, t), wrist: mix(a.wrist, b.wrist, t), roll: mix(a.roll, b.roll, t), far: mix(a.far, b.far, t), loose: mix(a.loose ?? 0, b.loose ?? 0, t), straight: mix(a.straight ?? 0, b.straight ?? 0, t), pull: mix(a.pull ?? 0, b.pull ?? 0, t), elbow: [mix(a.elbow?.[0] ?? 0, b.elbow?.[0] ?? 0, t), mix(a.elbow?.[1] ?? 0.35, b.elbow?.[1] ?? 0.35, t), mix(a.elbow?.[2] ?? 0, b.elbow?.[2] ?? 0, t)], fingers: mix(a.fingers ?? 0, b.fingers ?? 0, t) });
@@ -68,8 +72,8 @@ function sprung(full: More, since: number, left: number, hard: number, { stretch
 /** How far the chest arches at full draw, in radians, and the elbow goes around behind the back, as the shoulder blades pull together. */
 const ARCH = 0.2, BEHIND = 0.5;
 export const looseAt = (weapon: WeaponName, move: number) => moveIn(weapon, move).contact;
-/** When the string is all the way back, as a part of the time until it is let go. From then on they hold it there at full stretch. long: the last shot of a combo, which reaches forward for it first. */
-const BACK = { quick: 0.62, reaches: 0.16, long: 0.5 } as const;
+/** When the string is all the way back, as a part of the time until it is let go. From then on they hold it there at full stretch: also a quick shot stays back for a moment that people see, about 75 ms. Tobias asked for that. long: the last shot of a combo, which reaches forward for it first. */
+const BACK = { quick: 0.42, reaches: 0.16, long: 0.5 } as const;
 /** How much they strain, from 0 to 1. Only the last shot of a combo takes that long, and all of it is there once the string is back. */
 const strained = (goes: number, ms: number) => (goes > 300 ? smooth(clamp((ms / goes - 0.3) / (BACK.long + 0.04 - 0.3))) : 0);
 /** Between two shots the hand has the string back this far already, so that a quick shot has time to draw it all the way. */
@@ -88,7 +92,7 @@ function flung(since: number, left: number, from: number, far: number): readonly
   return [mix(behind, STRING.back + STRING.pull * HALFWAY * smooth(clamp((since / left - RETURNS) / (1 - RETURNS))), k), -0.07 * gone * (1 - k) + 0.16 * Math.sin(Math.PI * k), -0.1 * gone * (1 - k)];
 }
 export function drawing(weapon: WeaponName, move: number, ms: number, from: Stance, fromBlade: Blade, fromMore: More | null = null): { stance: Stance; blade: Blade; more: More } {
-  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = pullOf(weapon, move, ms, fromBlade.pull ?? 0), [elev, far] = drawnAt(weapon, move), last = move >= 2, much = last ? 1 : 0.9;
+  const goes = looseAt(weapon, move), { time } = moveIn(weapon, move), { draw, release } = feelOf(weapon), pull = pullOf(weapon, move, ms, fromBlade.pull ?? 0), [elev, far] = drawnAt(weapon, move), last = isLong(weapon, move), much = last ? 1 : 0.9;
   const turned = (t: number) => mix(TURNED.on, t, draw.turn), full = turned(TURNED.full + (last ? 0.1 : 0));
   if (ms < goes) {
     // The elbow and the shoulders set off first and take the hand and the string along. Before a long draw they reach forward for it.
@@ -110,11 +114,4 @@ export function drawing(weapon: WeaponName, move: number, ms: number, from: Stan
   const size = { stretch: draw.stretch * much, head: draw.head * much }, more = sprung(grown(0, 1, strained(goes, goes), 0, size), since, time - goes, last ? 1.3 : 0.9, size);
   return { stance, more, blade: { ...blade, pull, fingers: 1, hand, elbow: [0, mix(draw.high, 0.35, back), BEHIND * draw.stretch * mix(last ? 1.5 : 1, 0, back)], kicks: tips, wrist: blade.wrist - tips, far: blade.far + release.pop * kick, glow: 0.8 * Math.exp(-since / 60) * (last ? 1 : 0.35) } };
 }
-/** The Wooden Bow while its heavy arrow is held back, from how they stood a moment ago. ms: since it began. much: how far it is charged. t: how much of the way they go in this picture. */
-export function straining(ms: number, much: number, from: Stance, fromBlade: Blade, t: number): { stance: Stance; blade: Blade; more: More } {
-  const { draw } = FEELS.willow_bow, [elev, far] = DRAWN[3], twist = mix(TURNED.on, TURNED.full + 0.1, draw.turn) + 0.06 * much * draw.turn, stance = stands(twist, -ARCH * draw.stretch * (1 + 0.4 * much));
-  // They lean back into it a little more the longer it is held.
-  stance[1] -= 0.08 * much; stance[2]! += 1.2 * much;
-  const pull = draw.pull * out(clamp(ms / 260)) + draw.creep * smooth(much);
-  return { more: grown(hump(ms / 220), out(clamp(ms / 260)), much, hump(ms / 300), draw), stance: each(from, stance, t), blade: { ...blend(fromBlade, holding('willow_bow', twist, elev, far), t), pull, fingers: 1, elbow: [0, mix(fromBlade.elbow?.[1] ?? 0.35, draw.high, t), mix(fromBlade.elbow?.[2] ?? 0, BEHIND * draw.stretch * (1 + 0.5 * much), t)], glow: 0.6 * much } };
-}
+

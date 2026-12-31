@@ -1,6 +1,7 @@
 // Enemy camps with land of their own (camps-land.ts): a stage runs each one while people are near.
 // To add a camp: its ground in isles-land.ts, a file here that says what stands and lives there, a line in CAMPS, and its place in CAMP_SITES, on land with a new name.
 import type { Adventure } from '../../adventure';
+import { staysShut } from '../chest';
 import { campAt, type CampSite } from '../../camps-land';
 import type { GameIsle } from '../../isles-land';
 import { far } from '../../numbers';
@@ -35,10 +36,10 @@ function openChest(adventure: Adventure, player: Player, thing: Thing) {
   const stage = stagesOf(adventure).get(thing.state.camp as GameIsle), chest = stage?.chests.get(thing.id);
   if (!stage || !chest || thing.state.open) return;
   const no = chest.shut?.(), guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, thing, Number(thing.state.near) || undefined));
-  if (no) { adventure.say(player, no); return; }
+  if (no) { adventure.say(player, no); staysShut(adventure, thing); return; }
   if (guards.length) {
     adventure.say(player, guards.length === 1 ? 'One enemy still guards this chest.' : `${guards.length} enemies still guard this chest.`);
-    adventure.news('regions', { shut: thing.id }); rouse(adventure, guards, player);
+    staysShut(adventure, thing); rouse(adventure, guards, player);
     return;
   }
   adventure.change(thing, { open: true });

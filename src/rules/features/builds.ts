@@ -16,6 +16,7 @@ import { closedWithGear, hidden } from './gathering';
 import type { Spot } from './gathering-spots';
 import { isFrom } from './kinds/ranks';
 import { BROKE } from './mining';
+import { staysShut } from './chest';
 import { CHEST, TRIED } from './regions';
 
 /** How near somebody has to be for a camp's guards to come, and how far shadow is looked for. */
@@ -87,7 +88,7 @@ function openCamp(adventure: Adventure, trial: Trial, player: Player, chest: Thi
   if (!camp || !what) return false;
   if (chest.state.open) return true;
   const left = [...impsIn(adventure).values()].filter(imp => camp.guards?.has(imp.id) && imp.state !== 'dead').length;
-  if (!camp.guards || left) { adventure.say(player, left === 1 ? 'One enemy still guards this chest.' : `${left || what.guards.length} enemies still guard this chest.`); return true; }
+  if (!camp.guards || left) { adventure.say(player, left === 1 ? 'One enemy still guards this chest.' : `${left || what.guards.length} enemies still guard this chest.`); staysShut(adventure, chest); return true; }
   adventure.change(chest, { open: true, until: adventure.now + CHEST.back });
   for (const one of adventure.players.values()) if (far(one, chest) < CHEST.shares) stitch(adventure, trial, one, STITCHES.chest, chest);
   for (const one of adventure.players.values()) if (far(one, chest) < CHEST.shares) { adventure.give(one, what.gives); for (const [item, many] of listItems(what.gives)) adventure.news('bag', { got: item, many }, one); }

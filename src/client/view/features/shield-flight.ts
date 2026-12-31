@@ -13,6 +13,7 @@ import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import { clamp } from '../../../rules/numbers';
 import type { FeatureView, Scene } from './scene';
+import { shoves } from './shoves';
 import { actor, share } from '../../others';
 
 /** turns: how often it spins in a second. tilt: how far it leans toward the camera, in radians, so that its face shows. wide: half of its trail, in tiles. */
@@ -54,7 +55,7 @@ const light = () => new THREE.ShaderMaterial({
 interface Way { places: { ms: number; x: number; z: number }[]; from: number }
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), batches = { silver_shield: new Batch(lying('silver_shield')), acorn_shield: new Batch(lying('acorn_shield')) }, air = airOf(game), ways = new Map<ShieldFlight, Way>(), domes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], shape = dome();
+  const group = new THREE.Group(), fight = fightOf(game), batches = { silver_shield: new Batch(lying('silver_shield')), acorn_shield: new Batch(lying('acorn_shield')) }, air = airOf(game), ways = new Map<ShieldFlight, Way>(), domes: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [], shape = dome(), shove = shoves(game);
   group.add(batches.silver_shield.group, batches.acorn_shield.group);
   const domeAt = (i: number) => { let one = domes[i]; if (!one) { one = domes[i] = new THREE.Mesh(shape, light()); one.renderOrder = 3; one.frustumCulled = false; group.add(one); } return one; };
   domeAt(0).visible = false;
@@ -62,7 +63,8 @@ function live(game: Game): Scene {
     group, early: true, first: () => [new THREE.Mesh(shape, domes[0]!.material)],
     welcome() { ways.clear(); },
     frame() {
-      const now = performance.now(), flying = new Set(fight.flights.values());
+      const now = performance.now(); shove(now);
+      const flying = new Set(fight.flights.values());
       for (const flight of ways.keys()) if (!flying.has(flight)) ways.delete(flight);
       const places: Record<Thrown, THREE.Matrix4[]> = { silver_shield: [], acorn_shield: [] };
       let shown = 0;

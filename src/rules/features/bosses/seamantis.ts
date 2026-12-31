@@ -388,7 +388,7 @@ export class Seamantis extends Boss {
     const { adventure } = this;
     if (!target || !this.people.includes(target)) return;
     const at = ahead(target, wayTo(this, target) + 0.9, 1.1), spot = where ?? (adventure.land.isFree(at.x, at.z) ? at : { x: target.x, z: target.z }), { radius } = MANTIS.shade;
-    const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, radius, hit: (player, damage) => {
+    const shade: Shade = { id: ++this.shadeId, ...spot, of: target, facing: wayTo(spot, target), health, age: 0, swing: -1, free: freeAt(adventure, target), foe: { get x() { return shade.x; }, get z() { return shade.z; }, get facing() { return shade.facing; }, radius, hit: (player, damage) => {
       shade.health = Math.max(0, shade.health - damage);
       const back = { ...ahead(shade, wayTo(player, shade), 0.35) };
       if (adventure.land.isFree(back.x, back.z)) { shade.x = back.x; shade.z = back.z; }
