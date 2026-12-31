@@ -17,6 +17,7 @@ import { harbour } from './harbour';
 import { beds, brothers, shields, well } from './ideas';
 import { barracks, larder } from './late';
 import { lamps } from './lamps';
+import { puffball } from './puffball';
 import { quiet } from './quiet';
 import { Stage, type Camp } from './stage';
 import { lair, pier, ring, supper } from './small';
@@ -24,7 +25,7 @@ import { terraces } from './terraces';
 import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, barracks, larder, frozen };
+export const CAMPS: { readonly [I in GameIsle]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds, puffball, barracks, larder, frozen };
 /** A camp is made ready when somebody comes this near to its middle, and taken down once everyone is this far away. Both are beyond what people see. */
 const COMES = 46, GOES = 60, /** The way into a large one begins that much further off. */ LARGER = 26;
 const largerBy = (id: GameIsle) => (CAMPS[id].size === 'large' ? LARGER : 0);
