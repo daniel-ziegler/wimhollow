@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { BOX_VERTEX, type FlameBox } from './flame-box';
 import { ADDS, ANY_HEAT, between, Flames, lightFrom, NOISE, SCREEN, some, type At, type NewPuff } from './flames';
+import { fewer, small } from '../others';
 
 const MOST = 2000, LIGHTS = 8, WARM = 1;
 /** How the flames behave. rate: puffs a second. tear: how ragged they are. bands: 0 is smooth, 1 is flat color. */
@@ -59,7 +60,7 @@ export class Fire extends Flames {
   hold(at: At, seconds: number, size: number) {
     if (size < 0.05) return;
     for (let n = some(LOOK.rate * 0.6 * seconds); n > 0; n--) this.flame(at.x, at.y, at.z, 0, 0.5, 0, size, 0.75);
-    this.cores.push({ ...at, size: size * 0.7, low: false });
+    this.cores.push({ ...at, size: size * 0.7 * small(), low: false });
     this.glow(at, 0.5 * size);
   }
   /** A soft glow on whatever something hot just hit, as if it were still warm. It fades within a second. at: where that is now. */
@@ -93,7 +94,7 @@ export class Fire extends Flames {
   }
 
   protected add(p: NewPuff) {
-    if (this.puffs.length < MOST - 40) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl, drag: 3.2, shrink: 0.4, spark: false, low: false, on: null, ...p });
+    if (this.puffs.length < MOST - 40 && fewer(1)) this.puffs.push({ age: 0, seed: Math.random(), rise: LOOK.rise, swirl: LOOK.swirl, drag: 3.2, shrink: 0.4, spark: false, low: false, on: null, ...p });
   }
   private spark(x: number, y: number, z: number, vx: number, vy: number, vz: number) {
     this.add({ x, y, z, vx, vy, vz, life: between(0.25, 0.7), size: between(0.022, 0.042), heat: 2.6, shrink: 0.5, drag: 1.6, rise: between(-3, 2), swirl: 14, spark: true });

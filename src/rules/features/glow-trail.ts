@@ -11,16 +11,16 @@ import { inHollow, type Spot } from './gathering-spots';
 import type { ImpKind } from './kinds';
 
 export const TRAIL = {
-  /** How many glow caps stand in each ring, one after the other. */
-  rings: [3, 6, 12],
+  /** How many glow caps stand in each ring, one after the other. Few, because Tobias wants rare plants to come slowly. */
+  rings: [1, 2, 3],
   /** So far away the first light waits, and so far each ring is from the one before, in steps. */
   first: [5, 7], next: [24, 34],
   /** The light flies this many steps at once, so fast in tiles a second, and waits there until somebody is this close. */
   hop: 6, speed: 6.5, close: 4.5,
   /** It goes out when nobody is this close for so long. */
   lost: 26, waits: 25_000,
-  /** The next light comes so long after the last one went out. */
-  again: 35_000,
+  /** The next light comes so long after the last one went out, and so long after somebody picked a ring, or people would only wait for the next one. */
+  again: 35_000, rests: 20 * 60_000,
   /** One ring is picked at one press, one cap after the other. */
   each: 90,
   guards: ['totter', 'whirl', 'totter'] as readonly ImpKind[], rank: 1,
@@ -81,7 +81,7 @@ function show(adventure: Adventure, t: Trail, light: TrailNews['light']) { t.new
 /** A light that stands still, with its button. */
 function rest(adventure: Adventure, t: Trail) { t.light = adventure.add('glow_light', t.at.x, t.at.z, { size: t.ring }); }
 function clear(adventure: Adventure, t: Trail) { if (t.light) adventure.remove(t.light); t.light = null; for (const cap of t.caps) if (adventure.things.has(cap.id)) adventure.remove(cap); t.caps = []; }
-function end(adventure: Adventure, t: Trail) { clear(adventure, t); t.state = 'none'; t.due = adventure.now + TRAIL.again; show(adventure, t, null); }
+function end(adventure: Adventure, t: Trail) { clear(adventure, t); t.due = adventure.now + (t.state === 'picked' ? TRAIL.rests : TRAIL.again); t.state = 'none'; show(adventure, t, null); }
 function grow(adventure: Adventure, t: Trail) {
   t.caps = around(t.at, TRAIL.rings[t.ring - 1]!).map(({ x, z }) => { adventure.clearGround(x, z); return adventure.add('loot', x, z, { item: 'glowcap', count: 1, placed: true }); });
 }
@@ -100,12 +100,12 @@ function arrive(adventure: Adventure, t: Trail) {
   show(adventure, t, { x: t.at.x, z: t.at.z, from: [t.at.x, t.at.z], at: adventure.now, ms: 0, size: t.ring });
   if (t.ring < TRAIL.rings.length) {
     t.state = 'ring'; grow(adventure, t); rest(adventure, t);
-    tellOnce(adventure, t, t.at, 'ring', `Pick this ring of ${TRAIL.rings[t.ring - 1]}, or leave it and follow the floating cap to one of ${TRAIL.rings[t.ring]}.`);
+    tellOnce(adventure, t, t.at, 'ring', `Pick ${TRAIL.rings[t.ring - 1] === 1 ? 'this glow cap' : `these ${TRAIL.rings[t.ring - 1]} glow caps`}, or leave ${TRAIL.rings[t.ring - 1] === 1 ? 'it' : 'them'} and follow the floating one to ${TRAIL.rings[t.ring]}.`);
     return;
   }
   t.state = 'guarded'; t.guards = new Set();
   TRAIL.guards.forEach((kind, i) => { const a = i / TRAIL.guards.length * Math.PI * 2 + 0.6, foe = spawnFoe(adventure, kind, t.at.x + Math.sin(a) * 2.6, t.at.z + Math.cos(a) * 2.6, null, TRAIL.rank); if (foe) t.guards.add(foe.id); });
-  tellOnce(adventure, t, t.at, 'guarded', 'The last ring is guarded. Beat them and it comes up.');
+  tellOnce(adventure, t, t.at, 'guarded', 'The last glow caps are guarded. Beat the guards and they come up.');
 }
 
 export const glowTrail: Feature = {

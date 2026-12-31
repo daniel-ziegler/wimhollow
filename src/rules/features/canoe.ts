@@ -95,6 +95,18 @@ function freeBerth(adventure: Adventure, riders: readonly Ride[], reeds = false)
   }
   return reeds ? null : freeBerth(adventure, riders, true);
 }
+/** Canoes that lie on the sand where something now stands go to a free place beside the others. If all are taken they stay, and people can still pick them up. */
+export function makeWay(adventure: Adventure, at: Spot) {
+  for (const old of [...adventure.thingsOf('canoe')]) {
+    const near = nearestOn(old, at), river = adventure.land.map.wild?.river;
+    if (old.state.afloat || !river?.ride || Math.hypot(near.x - at.x, near.z - at.z) > 0.5 + CLEAR) continue;
+    const berth = freeBerth(adventure, []);
+    if (berth === null) continue;
+    const { x, z, way } = laneAt(laneOf(river, berth)!, laneOf(river, berth)!.end);
+    adventure.remove(old);
+    adventure.add('canoe', round(x), round(z), { turn: round(way / QUARTER), afloat: false });
+  }
+}
 /** How many seconds lie between two canoes that come to the beach at least, so that they don't glide through each other there. */
 const APART_BY = 2.4;
 /** How fast someone goes who gets in now, so that nobody else arrives at the same time. The later one takes it slower from the start. */

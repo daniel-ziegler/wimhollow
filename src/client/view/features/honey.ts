@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { HONEY, type HoneyNews } from '../../../rules/features/honey';
 import type { Game } from '../../game';
+import { legible } from '../../legible';
 import { Batch, ON_GROUND } from '../ink';
 import { COLORS, INK } from '../palette';
 import { bare, join, part, put } from '../shapes';
@@ -47,7 +48,7 @@ function live(game: Game): Scene {
     news(news) {
       const m = news as HoneyNews;
       if (m.t === 'fling') {
-        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, HONEY.flies / 1000), size: m.size, mark: markAt(...m.to, HONEY.splash * m.size) });
+        flings.set(m.id, { throw: new Throw(game, m.by, { x: m.x, y: FROM, z: m.z }, m.to, m.flies / 1000), size: m.size, mark: markAt(...m.to, HONEY.splash * m.size) });
       } else if (m.t === 'brew') brews.set(m.id, { size: m.size, age: 0, takes: m.takes / 1000, mark: markAt(m.x, m.z, HONEY.deep.radius * m.size) });
       else if (m.t === 'puddle') {
         land(m.id); lift(m.id);
@@ -61,6 +62,7 @@ function live(game: Game): Scene {
       } else if (m.t === 'dry') { land(m.id); lift(m.id); }
     },
     frame(_now, elapsed) {
+      line.opacity = legible.honey ? 0.14 : 1; dark.opacity = legible.honey ? 0.12 : 1; gold.opacity = legible.honey ? 0.34 : 1; pale.opacity = legible.honey ? 0.5 : 1;
       const seconds = Math.min(elapsed, 100) / 1000, air: THREE.Matrix4[] = [];
       for (const [id, f] of flings) {
         const t = f.throw.step(seconds, group), { age, flies } = f.throw, lands = Math.min(1, age / flies);

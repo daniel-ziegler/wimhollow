@@ -6,11 +6,12 @@ import { GRANDS, type AreaId } from '../../../rules/areas-map';
 import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
+import { elementsOf } from '../../elements';
 import type { Game } from '../../game';
 import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
 import { Color, LinearSRGBColorSpace as LINEAR, Vector3 } from 'three';
-import { MORE, TAKEN } from '../forest/answers';
+import { MORE, PASSES, TAKEN } from '../forest/answers';
 import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
 import { PIECES, type Piece } from '../../makings/matter';
@@ -32,8 +33,8 @@ const madeOf = ({ kind, look }: Scenery): Matter | null => { if (kind !== 'grand
 /** The same for what people build and plant, and what else is a thing. What isn't here lets a swing pass. */
 const THINGS_OF: { readonly [K in ThingKind]?: Matter } = {
   wall: 'wood', door: 'wood', workbench: 'wood', chest: 'wood', storage_chest: 'wood', camp_chest: 'wood', hideaway: 'leaves', planter: 'wood', rain_chain: 'wood', cooking_fire: 'stone', stone_wall: 'stone', stone_gate: 'wood', lantern: 'wood', spirit_lamp: 'stone', canoe: 'wood', cairn_slab: 'stone', ruin_stone: 'stone', shrine: 'stone',
-  gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'mushroom', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
-  wild_elderberry: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_button_squash: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'mushroom',
+  gem_plant: 'leaves', wild_dewberry: 'leaves', wild_bellsquash: 'leaves', wild_moonmorel: 'leaves', wild_cloudberry: 'leaves', wild_starberry: 'leaves',
+  wild_elderberry: 'leaves', wild_lantern_gourd: 'leaves', wild_acorn_squash: 'leaves', wild_unicorn_carrot: 'leaves', wild_bilberry: 'leaves', wild_buckwheat: 'leaves', wild_button_squash: 'leaves', wild_heartbeet: 'leaves', wild_moon_truffle: 'leaves',
   bramble: 'leaves',
 };
 const MARKS_OF: { readonly [L in LandmarkLook]?: Matter } = { stakes: 'wood', banner: 'wood', pinwheel: 'wood', skep: 'wood', thistle: 'leaves', thistles: 'leaves', bellflower: 'leaves', fire: 'stone', watcher: 'stone', leaner: 'stone', stump: 'stone', honeypot: 'stone', caps: 'mushroom', smallcaps: 'mushroom' };
@@ -90,6 +91,11 @@ const behind = (d: Drag | null, ms: number) => {
 /** How far behind each person's blade is, and how much that changed since the last picture, for what is drawn on the blade (features/elements.ts). */
 export const dragging = new WeakMap<Game, Map<number, { lag: number; step: number }>>();
 
+/** The light of enemies that burn, in the plants around them: how far, in tiles, how strong, how often, in milliseconds, and for how many at once. It scorches nothing, or a whole field would turn brown. */
+const EMBERS = { far: 1.25, heat: 0.9, every: 50, most: 8 };
+/** The wind of an enemy that is defeated. */
+const PARTS = { far: 1.9, power: 0.8, most: 3 };
+
 /** What an element makes of the leaves that a blow takes off. */
 const turning = (begins: readonly [number, number], lifts: number, ...colors: number[]): Turning => ({ begins, lifts, colors: colors.map(c => new Color(c)) });
 const LEAVES: Record<Element, { piece?: Partial<Piece>; fast?: number; turns?: Turning }> = {
@@ -120,6 +126,9 @@ export class Stir {
 
   /** Enemies that are flung along, where they were a picture ago, and what they brushed past already. */
   private readonly flung = new Map<number, { at: number; was: At; struck: Set<string>; lost: number }>();
+  /** Enemies whose defeat the plants have felt, and when those that burn last lit them. */
+  private readonly beaten = new Set<number>();
+  private lit = 0;
   /** When the water in something last fell. */
   private readonly shed = new Map<string, number>();
 
@@ -324,6 +333,22 @@ export class Stir {
     if (this.flung.size > this.fight.imps.size) for (const id of this.flung.keys()) if (!this.fight.imps.has(id)) this.flung.delete(id);
   }
 
+  /** Enemies that burn light up the plants they run through, and one that is defeated parts them once. */
+  private foes(now: number) {
+    const { ails, made } = elementsOf(this.game), { imps } = this.fight, glows = PASSES.foes > 0 && ails.size > 0 && Math.abs(now - this.lit) >= EMBERS.every;
+    let burning = 0, falls = 0;
+    if (glows) this.lit = now;
+    for (const { id, x, z, state, hitBy } of imps.values()) {
+      if (state !== 'dead') {
+        if (glows && burning < EMBERS.most && (ails.get(id)?.burnt ?? 0) > now) { burning++; this.land?.kindle(['fire'], x, z, EMBERS.far, (_dx, _dz, away) => PASSES.foes * EMBERS.heat * (1 - away / EMBERS.far) ** 0.6, false); }
+      } else if (!this.beaten.has(id)) {
+        this.beaten.add(id);
+        if (PASSES.falls > 0 && falls++ < PARTS.most) this.ring(x, z, PARTS.far, PARTS.power * PASSES.falls, now, made.get(hitBy ?? -1) ?? []);
+      }
+    }
+    for (const id of this.beaten) if (!imps.has(id)) this.beaten.delete(id);
+  }
+
   /** Nobody's blade has moved yet in this picture. */
   still() { for (const own of this.lags.values()) own.step = 0; }
   /** Keeps how far a blade is behind for whatever is drawn on it. */
@@ -337,7 +362,7 @@ export class Stir {
       if (run.was) this.wake(run.was, at, run);
       run.was = { x: at.x, z: at.z };
     }
-    this.flings(now);
+    this.flings(now); this.foes(now);
     for (const who of this.done.keys()) if (!this.fight.swings.has(who)) this.done.delete(who);
     this.rings = this.rings.filter(r => r.was < r.far);
     for (const r of this.rings) {

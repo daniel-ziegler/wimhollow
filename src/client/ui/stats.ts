@@ -7,7 +7,6 @@ import type { Build, SlotBuild } from '../../rules/features/build';
 import { WEAPONS, isWeapon, type Weapon } from '../../rules/features/combat';
 import { LIFE, LIGHTNING, THROW } from '../../rules/features/elements';
 import { GLOW } from '../../rules/features/glow';
-import { GRUDGE } from '../../rules/features/grudges';
 import { BALM, livens, staffOf } from '../../rules/features/healing';
 import { HEART_KINDS } from '../../rules/features/health';
 import { KNIVES } from '../../rules/features/offhands';
@@ -69,7 +68,7 @@ function gear(piece: SlotBuild): Stat[] {
   const energy = energyIn(item);
   if (energy) { const { fights, calm } = ENERGIES[energy], most = holdsOf(energy, piece.holds), flow = (much: number) => `${mark(`${round(much * piece.quicker)}`, piece.quicker, 1)} per second`; return [{ name: 'Energy', value: `${most}`, much: most }, { name: 'In Combat', value: `+${flow(fights)}`, much: fights * piece.quicker }, { name: 'Out of Combat', value: `+${flow(calm)}`, much: calm * piece.quicker }]; }
   switch (item as ItemId) {
-    case 'acorn_shield': return [...worn(piece), { name: 'Grudge', value: `+${percent(GRUDGE.shielded - 1)} from your attacks` }];
+    case 'acorn_shield': return worn(piece);
     case 'silver_knives': return [...damage(' each'), ...jumps, { name: 'Knives', value: String(KNIVES.most) }, { name: 'Weapon', value: `+${percent(KNIVES.each * piece.efficacy)} damage for each knife in the enemy` }, { name: REACH, value: long(KNIVES.reach) }, cooldown('Between throws')];
     case 'leather_boots': case 'clover_boots': return [...damage(), ...jumps, ...healing(' each, if it hits'), ...balm('around you'), ...(n.deals ? [{ name: REACH, value: `${long(ringOf(item))} around you` }] : []), ...dash()];
     default: return [...damage(), ...healing(n.grows ? ` <small>(${n.grows} of it over ${seconds(n.grows * LIFE.every)})</small>` : ''), ...balm('around you'), { name: REACH, value: long(THROW.range) }, cooldown()];
@@ -131,6 +130,8 @@ export function statTable(item: ItemId): string {
 export function usesOf(item: ItemId): string {
   const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
+  // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
+  if (names.length > 6) return `Makes ${names.slice(0, 4).join(', ')} and ${uses.length - 4} more things.`;
   return `Makes ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you have no recipe for yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
 }

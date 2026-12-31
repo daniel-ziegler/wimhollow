@@ -3,7 +3,7 @@
 // Nothing goes on forever: one chain reaches each patch once, each that does something costs energy, and nothing here counts as using a piece or as a blow of a main hand.
 import type { Adventure, Note } from '../adventure';
 import { lacksQuiver, type ItemId, type WearSlot } from '../items';
-import { CHAIN, type Element, type Link } from '../patchwork';
+import { CHAIN, type Element, type Link, type Spell } from '../patchwork';
 import { round } from '../numbers';
 import type { Player } from '../world';
 import { setOffBy } from './between';
@@ -18,7 +18,7 @@ import { wornBy } from './gear';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { canCast, SPELLS } from './casts';
-import { spend } from './spirit';
+import { canSpend, spend } from './spirit';
 import { COSTS } from '../spirit';
 
 /** What the browser hears for each patch that a chain gets to. back: the gear that began it. front: the gear that it used or helped. full: a Jam Jar that isn't full yet has this many of CHAIN.jar in it. */
@@ -119,6 +119,24 @@ function begin(adventure: Adventure, player: Player, which: (link: Link) => bool
   for (const link of chains) if (which(link)) worldOf(adventure).sparks.push({ at: adventure.now, player, id: link.from, boost: 0, met: new Set(), links: chains, back, left });
 }
 
+/** Whose spells fly from the blade, and which feature draws them. */
+const FLIES: { readonly [S in Spell]?: 'fireball' | 'offhands' } = { fireball: 'fireball', knives: 'offhands' };
+/** Tells everyone at the blow what the patches will throw a moment later, so that it comes off the blade in time. It changes nothing: whatever a chain can't pay for by then doesn't come. */
+function announce(adventure: Adventure, player: Player) {
+  const { chains } = buildOf(adventure, player), met = new Set<number>(); let row = chains.filter(l => l.starts === 'hits'), costs = 0;
+  for (let step = 0; row.length; step++) {
+    const next: Link[] = [];
+    for (const link of row) {
+      if (met.has(link.from)) continue; met.add(link.from);
+      const { does, spell } = link; if (does === 'uses' || does === 'stores') continue; // A Jam Jar may not be full, and a piece of gear throws in its own way.
+      if (does === 'bursts' || does === 'echoes' || does === 'casts') { costs += COSTS[does]; if (!canSpend(adventure, player, costs)) return; }
+      const feature = does === 'casts' ? FLIES[spell!] : undefined; if (feature) adventure.news(feature, { t: 'soon', by: player.id, ms: step * CHAIN.step });
+      next.push(...chains.filter(l => link.next.includes(l.from)));
+    }
+    row = next;
+  }
+}
+
 USED.push((adventure, player, slot, left) => { begin(adventure, player, l => l.back === slot, slot, left); });
 KILLED.push((adventure, player) => { begin(adventure, player, l => l.starts === 'kills'); });
 HURT.push((adventure, player) => { begin(adventure, player, l => l.starts === 'hurt'); });
@@ -129,7 +147,7 @@ STRUCK.push((adventure, struck) => {
   // One swing is one hit, however many it meets.
   if (mine.hitAt === now) return;
   mine.hitAt = now;
-  if (++mine.hits % CHAIN.hits === 0) begin(adventure, struck.player, l => l.starts === 'hits', 'weapon');
+  if (++mine.hits % CHAIN.hits === 0) { announce(adventure, struck.player); begin(adventure, struck.player, l => l.starts === 'hits', 'weapon'); }
 });
 
 export const chains: Feature = {

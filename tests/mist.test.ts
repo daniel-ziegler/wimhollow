@@ -1,5 +1,6 @@
 // The mist along the edge of the world: thin at first, thicker farther out, and too deep in it you wake up outside, where you went in.
 import { describe, expect, it } from 'vitest';
+import { inWest, westBy } from '../src/rules/moved';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import type { Game } from '../src/client/game';
 import { mistOf } from '../src/client/mist';
@@ -87,15 +88,15 @@ describe('the mist', () => {
     take();
     expect(enter()).toBe(false);
     // On foot from where the way through the cliffs ends.
-    const from = fromMarket(ARRIVES.r, ARRIVES.u), seen = new Set(['0,0']), next = [[0, 0]];
+    const from = fromMarket(ARRIVES.r, ARRIVES.u, westBy(land)), light = inWest(land, LIGHT_AT), seen = new Set(['0,0']), next = [[0, 0]];
     let there = false;
     for (const [i, j] of next) for (const [a, b] of [[i! + 1, j!], [i! - 1, j!], [i!, j! + 1], [i!, j! - 1]] as const) {
       const x = from.x + a / 2, z = from.z + b / 2;
       if (seen.has(`${a},${b}`) || Math.hypot(a, b) > 130 || !w.world.land.isFree(x, z)) continue;
-      seen.add(`${a},${b}`); next.push([a, b]); there ||= Math.hypot(x - LIGHT_AT.x, z - LIGHT_AT.z) < 1;
+      seen.add(`${a},${b}`); next.push([a, b]); there ||= Math.hypot(x - light.x, z - light.z) < 1;
     }
     expect(there).toBe(true);
-    w.adventure.moveTo(ada, LIGHT_AT.x, LIGHT_AT.z);
+    w.adventure.moveTo(ada, light.x, light.z);
     take();
     expect(enter()).toBe(true);
     expect(isMistCleared(w.adventure)).toBe(true);

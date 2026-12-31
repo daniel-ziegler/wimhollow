@@ -18,6 +18,7 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
+import { actor, others, ownerOf } from './others';
 import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -103,7 +104,11 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
-  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
+  foretell(feature: FeatureName, news: unknown) {
+    others.you = this.game.you;
+    for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) { actor(ownerOf(feature, news)); part.news?.(news); }
+    actor(null);
+  }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
@@ -141,7 +146,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         this.foretell(message.feature, message.news);
-        if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
+        if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;
     }
@@ -170,7 +175,9 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
+    others.you = this.game.you;
+    for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
+    actor(null);
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;

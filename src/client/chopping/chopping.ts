@@ -3,6 +3,7 @@
 // ui/features/chopping.ts brings what you press, and view/features/chopping.ts draws all of this.
 import * as THREE from 'three';
 import { AXES, FINDS, WOOD_IDS, WOODS, bestAxe, cuts, DONE, givesOf, gradeOf, HELD, isBig, isGood, isHeld, newPace, PACE, reachOf, isCut, isRare, rareTreesOf, STUMP, treeBy, treesOf, windowsOf, woodOf, workOf, type AxeId, type Grade, type Rarity, type Tree as Grown } from '../../rules/chopping';
+import { RARITY_WORDS } from '../../rules/rare';
 import type { BlowNews, ChoppingNews, FadesNews, FellNews, FledNews, StumpNews } from '../../rules/features/chopping';
 import { wrap } from '../../rules/features/imps';
 import { itemInfo, type ItemId } from '../../rules/items';
@@ -25,8 +26,8 @@ import { shapeOfItem, soonShown } from '../view/items';
 import { hasGround, heightAt } from '../view/mountain/ground';
 import type { Panel } from './panel';
 import { WoodSounds } from './sounds';
-import { FLIGHT, GIFT, isIn, placeOf, spiritAt, Spirits, type Home, type Spirit } from './spirit';
 import { ABOVE, aimAt, BELOW, biting, falling, lowering, ready, rising, swinging, type Aim } from './swing';
+import { ENDS, follow, fresh, heldAs, isPlain, Rings, type Shown } from './leaving';
 import { leavesOf, lookOf, LOOKS, Marks, TREE_LOOKS, type TreeLook } from './trees';
 
 /** Every time in milliseconds. raise: from carrying the axe to ready. fall: how fast it comes down. bites: how long it stays in the wood. lift: until it is ready again. hangs: how long a tree still stands after the last blow. trusts: how long it waits for the server's word that it falls. */
@@ -36,11 +37,11 @@ const REACH = { quick: 0.78, big: 1.05 } as const;
 /** How steep the cuts from above and below are, in radians on the screen, how tall the notch gets next to its height over the ground, and how high an axe strikes at most. */
 const NOTCH = { slant: 0.5, tall: 0.75, reach: 0.95 };
 /** How each find shows itself, once it has fallen out of the tree. tall: with a pillar of light, while the world steps back. */
-const REVEAL: Record<Rarity, { says: string; light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
-  uncommon: { says: 'Uncommon', light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
-  rare: { says: 'Rare!', light: 0x8fc4ff, rises: 420, stays: 1600, size: 1.55, rays: 1.4, petals: 14, jolt: 0.1, tall: false },
-  superb: { says: 'Very rare!', light: 0xc79bff, rises: 560, stays: 2400, size: 1.75, rays: 1.9, petals: 24, jolt: 0.15, tall: true },
-  epic: { says: 'Extremely rare!', light: 0xffd45f, rises: 800, stays: 3800, size: 2.05, rays: 2.5, petals: 34, jolt: 0.2, tall: true },
+const REVEAL: Record<Rarity, { light: number; rises: number; stays: number; size: number; rays: number; petals: number; jolt: number; tall: boolean }> = {
+  uncommon: { light: 0xa6ecc4, rises: 300, stays: 900, size: 1.25, rays: 0.8, petals: 6, jolt: 0, tall: false },
+  rare: { light: 0x8fc4ff, rises: 420, stays: 1600, size: 1.55, rays: 1.4, petals: 14, jolt: 0.1, tall: false },
+  superb: { light: 0xc79bff, rises: 560, stays: 2400, size: 1.75, rays: 1.9, petals: 24, jolt: 0.15, tall: true },
+  epic: { light: 0xffd45f, rises: 800, stays: 3800, size: 2.05, rays: 2.5, petals: 34, jolt: 0.2, tall: true },
 };
 /** The swings at a stump, in milliseconds, while people hold on: up for the first one, down, in the wood, and up again for the next, or down to the side after the last. trusts: how long it waits for the server's word that the stump is gone. */
 const HEW = { raise: 240, fall: 170, bites: 60, lift: 300, lowers: 460, trusts: 1500 } as const;
@@ -66,8 +67,8 @@ interface Tree {
   readonly it: Grown; readonly look: TreeLook; readonly leaves: readonly number[]; readonly x: number; readonly z: number; y: number;
   /** How wide the trunk is where it is cut, how high that is, and how long the rest of it is. */ readonly r: number; readonly high: number; readonly long: number;
   state: 'stands' | 'falls' | 'lies' | 'gives' | 'flees' | 'gone' | 'stump'; since: number; grown: number;
-  /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number; /** The same as it is drawn: it closes slowly. */ shown: number; /** The same for how far it has faded. */ faded: number;
-  /** Only in a rare tree that people cut. */ spirit: Spirit | null; /** Since when it fades and for how long. */ fades: { from: number; lasts: number } | null;
+  /** How much of the work is done, from 0 to 1, as people see it and as the server last said. */ work: number; truth: number; /** The same as it is drawn: it closes slowly. */ shown: number;
+  /** What a rare tree shows, see leaving.ts. */ rare: Shown | null; /** Since when it fades and for how long. */ fades: { from: number; lasts: number } | null;
   /** The server's word that it falls, and since when your last blow waits for that. */ fell: FellNews | null; waits: number | null;
   /** Which way it falls, how far it has gone and how fast. */ dir: number; lean: number; speed: number; landed: number | null;
   cuts: Cut[]; /** The last good blow came from above (1) or from below (-1). */ came: number; /** Which way its notch faces, or null before the first blow. */ face: number | null;
@@ -110,7 +111,9 @@ export class Chopping implements Scene {
   /** The stump that you hold on to. struck: a blow at it has begun. let: people let go, but the first blow always comes. */
   private hewing: { it: Grown; /** When they pressed. */ since: number; struck: boolean; let: boolean } | null = null;
   /** Those that are gone, which the forest looks at too, and since when a tree lies that you saw fall. */ private readonly bare = new Set<number>(); private readonly fallen = new Map<number, number>();
-  private readonly spirits = new Spirits();
+  private readonly rings = new Rings(); /** When a rare tree that you cut got away, until Wim has said something about it (ui/features/companion.ts). */ private lost: number | null = null;
+  get lostFor() { return this.lost === null ? null : this.now - this.lost; }
+  forgets() { this.lost = null; }
   private readonly cutters = new Map<number, Cutter>(); private readonly bits = new Bits(); readonly sounds = new WoodSounds();
   private readonly items = new Map<ItemId, Batch[]>(); private drops: Drop[] = []; private loose: Loose[] = [];
   /** Flat bars that face the camera, for the track of the light. */
@@ -141,13 +144,14 @@ export class Chopping implements Scene {
   /** Your blows that the server hasn't answered yet, the oldest first, and how much each one should cut. */ private sent: { tree: Tree; long: number; adds: number }[] = [];
   private echo: { tree: Tree; at: number; target: THREE.Vector3; slant: number } | null = null;
   /** What is in reach, worked out once for each picture. */ private around: { at: number; all: Grown[] } = { at: -1, all: [] };
+  private raise = 0;
   private kick = { x: 0, z: 0, at: -1e9 }; private slow = { at: -1e9, takes: 0 }; private picked = { step: 0, at: -1e9 }; private now = 0;
 
   constructor(private readonly game: Game) {
     this.marks = Object.fromEntries(TREE_LOOKS.map(look => [look, new Marks(look)])) as Record<TreeLook, Marks>;
     this.low.add(this.bits.mesh);
     soonShown([...WOOD_IDS.flatMap(w => [...Object.keys(givesOf(w, true)) as ItemId[], ...Object.values(FINDS[w])]), 'clover']);
-    this.group.add(this.spirits.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.swinging, ...this.rays, ...this.pillar, ...this.stars);
+    this.group.add(this.rings.group, this.low, ...TREE_LOOKS.flatMap(w => this.marks[w].batches.map(b => b.group)), ...this.bars, ...this.cutsShown.flat(), ...this.flash, this.wave, ...this.swinging, ...this.rays, ...this.pillar, ...this.stars);
   }
   onLand(land: ForestView) { this.forest = land; land.bare = this.bare; land.unearthed(this.bare); land.grew = id => this.grow(id); }
 
@@ -159,7 +163,7 @@ export class Chopping implements Scene {
   }
   news(sent: unknown) {
     const news = sent as ChoppingNews;
-    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) this.begun.delete(id); if (!work) { Object.assign(tree, { cuts: [], came: 0, face: null, fades: null }); if (tree.spirit) tree.spirit.leaves = this.now; } } } return; }
+    if ('work' in news && Array.isArray(news.work)) { for (const [id, work] of news.work) { const tree = this.treeOf(id); if (tree) { tree.truth = tree.work = work; if (!work) this.begun.delete(id); if (!work) Object.assign(tree, { cuts: [], came: 0, face: null, fades: null }); } } return; }
     if ('fades' in news) this.fades(news); else if ('fled' in news) this.flees(news); else if ('blow' in news) this.hears(news); else if ('fell' in news) this.falls(news); else if ('stump' in news) this.hews(news);
     else if ('bare' in news) { const changed = new Set([...this.bare, ...news.bare]); this.bare.clear(); for (const id of news.bare) this.bare.add(id); this.forest?.unearthed(changed); }
   }
@@ -190,25 +194,19 @@ export class Chopping implements Scene {
     if (find && item && (own || seen)) this.shakes(tree, item, find, by);
   }
   /** A rare tree begins to fade. */
-  private fades({ fades: id, lasts, over }: FadesNews) { const t = this.treeOf(id); if (t) { t.fades = { from: this.now - over, lasts }; this.wakes(t, this.game.position); } }
+  private fades({ fades: id, lasts, over }: FadesNews) { const t = this.treeOf(id); if (t) t.fades = { from: this.now - over, lasts }; }
   /** How far it has faded, from 0 to 1. */
   private fadedOf(t: Tree) { return t.fades ? clamp((this.now - t.fades.from) / t.fades.lasts) : 0; }
   /** People were too slow: it turns into light and is gone. Nothing here may show where it is now: no trail, no direction, no sound from there. */
   private flees({ fled: id }: FledNews) {
-    const old = this.trees.get(id), me = this.game.position;
-    this.begun.delete(id); this.sent = this.sent.filter(s => s.tree !== old);
+    const old = this.trees.get(id);
+    if (this.begun.delete(id)) this.lost = this.now; this.sent = this.sent.filter(s => s.tree !== old);
     if (!old || !isRare(old.it.wood)) return;
     if (!this.shows(old)) { this.drop(old); return; }
-    const mine = this.mine.tree === old; this.wakes(old, me); old.spirit!.leaves = null;
-    Object.assign(old, { state: 'flees', since: this.now, cuts: [], work: 0 }); old.rustle = 0.12; this.hold(old);
-    this.sounds.near(mine ? 1 : this.loudness(old)); this.sounds.giggles(); this.sounds.flees(FLIGHT.laughs / 1000);
-    if (mine) { const { at } = placeOf({ ...this.homeOf(old)!, spirit: old.spirit! }, this.now); this.links?.panel.hit('Hee hee!', 'good', 'It is somewhere else now', this.links.onScreen({ x: at.x, y: at.y + 0.6, z: at.z })); }
-  }
-  private homeOf(t: Tree): Home | null { return isRare(t.it.wood) && (t.spirit || t.fades) ? { x: t.x, y: t.y, z: t.z, r: t.r, high: t.high, wood: t.it.wood, spirit: t.spirit, faded: t.state === 'gives' ? 0 : t.state === 'flees' ? 1 : this.fadedOf(t), gives: t.state === 'gives' ? t.since : null, flees: t.state === 'flees' ? t.since : null } : null; }
-  /** It comes out as the first blow lands, on the side where nobody stands. */
-  private wakes(t: Tree, at: { x: number; z: number }) {
-    if (!isRare(t.it.wood) || t.spirit && t.spirit.leaves === null) return;
-    t.spirit = spiritAt(this.now, (at.x - t.x) * DOWN.z - (at.z - t.z) * DOWN.x > 0 ? -1 : 1);
+    const mine = this.mine.tree === old;
+    Object.assign(old, { state: 'flees', since: this.now, cuts: [], work: 0 }); old.rare!.flees = this.now; old.rustle = 0.12; this.hold(old);
+    this.sounds.near(mine ? 1 : this.loudness(old)); this.sounds.flees(ENDS.rings / 1000);
+    if (mine) this.links?.panel.hit('It got away!', 'good', 'It is somewhere else now', this.links.onScreen({ x: old.x, y: old.y + 3, z: old.z }));
   }
   /** How far along a tree is, with the blows of yours that the server hasn't answered yet. */
   private expects(t: Tree) { return this.sent.reduce((sum, s) => (s.tree === t ? Math.min(1, sum + s.adds) : sum), t.truth); }
@@ -240,7 +238,7 @@ export class Chopping implements Scene {
   }
   private made(it: Grown): Tree {
     const { item, x, z } = it;
-    return { it, look: isRare(it.wood) ? it.wood : lookOf(item), leaves: isRare(it.wood) ? LOOKS[it.wood].leaves : leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, shown: 0, faded: 0, spirit: null, fades: null, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
+    return { it, look: isRare(it.wood) ? it.wood : lookOf(item), leaves: isRare(it.wood) ? LOOKS[it.wood].leaves : leavesOf(item), x, z, y: heightAt(x, z), ...gripOf(item), state: 'stands', since: -1e9, grown: -1e9, work: 0, truth: 0, shown: 0, rare: isRare(it.wood) ? fresh() : null, fades: null, fell: null, waits: null, dir: 0, lean: 0, speed: 0, landed: null, cuts: [], came: 0, face: null, sway: { x: 0, z: 0 }, pull: { x: 0, z: 0 }, rustle: 0, held: false };
   }
 
   // ---- stumps ----
@@ -442,7 +440,7 @@ export class Chopping implements Scene {
     if (t.state === 'stump') { this.chips(who, t, from, dir, side * came); t.came = came; return; }
     if (t.state !== 'stands') return;
     const strength = clamp((good ? PACE[big ? 'big' : 'quick'].hard * (perfect ? 1 : 0.6) : 0.4) / 3), y = from.y, target = from.clone(); target.y += t.y;
-    t.work = own ? blow.work : Math.max(t.work, blow.work); this.on(t); this.wakes(t, at);
+    t.work = own ? blow.work : Math.max(t.work, blow.work); this.on(t);
     t.pull.x += Math.sin(dir) * (0.35 + 0.7 * strength); t.pull.z += Math.cos(dir) * (0.35 + 0.7 * strength); t.rustle = 0.05 + 0.07 * strength;
     if (own) { this.jolt(dir, good ? 0.03 + 0.06 * strength : 0.015); if (perfect) this.slow = { at: now, takes: 70 + 60 * strength }; }
     this.sounds.near(own ? 1 : this.loudness(t));
@@ -450,7 +448,7 @@ export class Chopping implements Scene {
     if (good) { if (t.came && came !== t.came) { this.wedgeOut(t, y, 0.14 + 0.2 * t.work + 0.1 * strength); this.sounds.splits(0.4 + 0.5 * strength); } t.came = came; }
     this.cutInto(t, came, slant);
     this.sounds.chop(strength); if (good) this.sounds.slash(strength);
-    if (perfect) {
+    if (perfect) { if (t.rare) t.rare.knock = 1;
       const edge = EDGES[c.axe];
       this.sounds.perfect(Math.min(streak - 1, 7)); this.spark(target, 0.22 + 0.35 * strength); this.slashAt(target, slant, 0.75 + 0.5 * strength, edge);
       this.bits.throw('petal', 3, target.x, target.z, 0, Math.PI, 2.6, [edge, CREAM], y); if (c.axe === 'axe_amber') this.bits.throw('spore', 10, target.x, target.z, 0, Math.PI, 1.4, [0xff9a3c, 0xffd45f, 0xff6a3c], y, 0.25);
@@ -489,23 +487,20 @@ export class Chopping implements Scene {
     this.slashAt(face, 0, 1.7 * Math.max(1, t.r * 0.8), 0xffffff); this.spark(face, 0.9); this.sounds.slash(1); this.sounds.creaks();
     if (mine) { this.slow = { at: this.now, takes: 260 }; this.links?.panel.hit('Timber!', 'perfect', '', this.links.onScreen({ x: t.x, y: 2, z: t.z })); }
   }
-  /** A rare tree never falls. Its spirit leaps out and hands over the wood, and goes with its tree. */
+  /** A rare tree never falls. It turns to gold and bursts into its wood. */
   private gives(t: Tree) {
     const { helped, by } = t.fell!, got = helped.find(([who]) => who === this.game.you), whose = got ?? helped.find(([who]) => who === by), to = got ? this.game.you : by, face = this.anchor(t).add(new THREE.Vector3(0, t.high, 0));
-    const at = this.game.people.get(by)?.shown ?? this.game.position; this.wakes(t, at); t.spirit!.leaves = null;
-    Object.assign(t, { state: 'gives', since: this.now, cuts: [], work: 0 }); this.echo = null;
+    Object.assign(t, { state: 'gives', since: this.now, cuts: [], work: 0 }); t.rare!.gives = this.now; this.echo = null;
     this.on(t); this.spark(face, 0.9); this.leavesOff(t, 16); t.rustle = 0.12; this.sounds.near(got ? 1 : this.loudness(t)); this.sounds.gives();
     if (got) this.links?.panel.hit('A gift!', 'perfect', '', this.links.onScreen({ x: t.x, y: t.y + 3, z: t.z }));
     const all = (Object.entries(whose?.[2] ?? {}) as [ItemId, number][]).flatMap(([item, count]) => Array<ItemId>(count).fill(item));
     all.forEach((item, i) => {
       const a = FRONT + (i - (all.length - 1) / 2) * 0.55;
-      this.drops.push({ item, to, floor: t.y, size: 1.05, at: new THREE.Vector3(t.x + DOWN.x * (t.r + 1.1), t.y + t.high + 0.8, t.z + DOWN.z * (t.r + 1.1)), speed: new THREE.Vector3(Math.sin(a) * 1.3, 3.4, Math.cos(a) * 1.3), age: -(GIFT.gives + i * 90) / 1000, waits: 0.95, landed: false, turn: a });
+      this.drops.push({ item, to, floor: t.y, size: 1.05, at: new THREE.Vector3(t.x + DOWN.x * (t.r + 1.1), t.y + t.high + 0.8, t.z + DOWN.z * (t.r + 1.1)), speed: new THREE.Vector3(Math.sin(a) * 1.3, 3.4, Math.cos(a) * 1.3), age: -(ENDS.pops + 60 + i * 40) / 1000, waits: 0.95, landed: false, turn: a });
     });
   }
   /** How large it is as it goes, and as it comes. */
-  private sizeOf(t: Tree, up: number) {
-    if (t.state === 'flees') return Math.max(0.001, 1 - smooth(clamp((this.now - t.since - FLIGHT.laughs * 0.6) / 450)));
-    if (t.state === 'gives') return Math.max(0.001, 1 - smooth(clamp((this.now - t.since - GIFT.goes) / (GIFT.ends - GIFT.goes)))) + 0.04 * Math.sin(Math.PI * clamp((this.now - t.since) / 500));
+  private sizeOf(up: number) {
     if (up >= 1) return 1;
     return Math.max(0.02, out3(up) + 0.1 * Math.sin(up * Math.PI));
   }
@@ -565,7 +560,7 @@ export class Chopping implements Scene {
     this.keep(); this.shown = { item, rarity, to, floor, at: at.clone(), from: this.now, rained: 0 };
     this.low.position.y = floor; this.bits.throw('petal', look.petals, at.x, at.z, 0, Math.PI, 3 + look.rays, [look.light, CREAM], 0.5, 0.2); if (to === you) this.jolt(0, look.jolt);
     // A label with its name would cover the light, so your own find only shines, and gathering.ts names it at the lower left once it is in the bag.
-    if (to !== you) this.links?.panel.tell(itemInfo(item).name, look.says, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
+    if (to !== you) this.links?.panel.tell(itemInfo(item).name, `${RARITY_WORDS[rarity]}${rarity === 'uncommon' ? '' : '!'}`, rarity, this.links.onScreen({ x: at.x, y: 1.95 + look.size * 0.45, z: at.z }), look.rises + look.stays, `Found by ${people.get(to)?.name ?? 'a friend'}`);
     this.sounds.near(to === you ? 1 : 0.6); if (rarity === 'epic') this.sounds.epic(); else if (rarity === 'uncommon') this.sounds.nice(); else { this.sounds.star(); if (rarity === 'superb') this.sounds.nice(); }
   }
   /** What is still up there goes into the bag. */
@@ -601,9 +596,11 @@ export class Chopping implements Scene {
     }
     for (const [id, s] of this.stumps) if (![...this.cutters.values()].some(c => c.blow?.tree === s.t)) { if (s.over !== null) this.burst(id, s.t, s.over); else if (now - s.at > 4000) this.stumps.delete(id); }
     for (const t of this.trees.values()) this.tend(t, seconds * (t.state === 'stands' ? tempo : 1));
-    this.drawTrees(); this.spirits.draw([...this.trees.values()].flatMap(t => this.homeOf(t) ?? []), now); this.drawWedges(seconds * tempo); this.drawDrops(seconds * tempo); this.drawMarks(); this.bits.frame(seconds * tempo);
+    this.drawTrees(); this.rings.draw(this.trees.values(), now); this.drawWedges(seconds * tempo); this.drawDrops(seconds * tempo); this.drawMarks(); this.bits.frame(seconds * tempo);
     const kicked = now - this.kick.at, push = kicked < 400 ? 1.25 * clamp((kicked + 10) / 36) * Math.exp(-kicked / 62) * Math.cos(kicked / 40) : 0;
-    this.nudge.x = this.kick.x * push; this.nudge.z = this.kick.z * push;
+    // The picture moves up while you are at a rare tree, so that its whole crown is on it.
+    const lifts = [...this.trees.values()].some(t => t === this.mine.tree && isRare(t.it.wood) || t.state === 'gives' || t.state === 'flees'); this.raise += ((lifts ? 1 : 0) - this.raise) * (1 - Math.exp(-seconds * 3));
+    this.nudge.x = this.kick.x * push - DOWN.x * 4.2 * this.raise; this.nudge.z = this.kick.z * push - DOWN.z * 4.2 * this.raise;
   }
   private act() {
     const { now, mine, me } = this;
@@ -655,22 +652,27 @@ export class Chopping implements Scene {
     for (let left = seconds; left > 1e-6; left -= 0.008) for (const k of ['x', 'z'] as const) { const step = Math.min(left, 0.008); t.pull[k] -= (t.sway[k] * 230 + t.pull[k] * 7) * step; t.sway[k] += t.pull[k] * step; }
     t.rustle *= Math.exp(-seconds * 4);
     t.shown = t.shown < t.work ? t.work : Math.max(t.work, t.shown - Math.max(0.35, t.shown - t.work) * 2.2 * seconds);
-    if (t.spirit && isIn(t.spirit, this.now)) t.spirit = null;
-    if (t.state === 'gives' || t.state === 'flees') { if (this.now > t.since + (t.state === 'gives' ? GIFT : FLIGHT).ends) { this.drop(t); return; } this.hold(t); return; }
+    if (t.rare) follow(t.rare, this.fadedOf(t), t.work, seconds);
+    if (t.state === 'gives' || t.state === 'flees') { if (this.now > t.since + ENDS[t.state]) { this.drop(t); return; } this.hold(t); return; }
     if (t.state === 'falls' || t.state === 'lies') this.topple(t, seconds);
     if (t.state === 'gone') return;
     // The forest has it back as soon as nothing of it moves any more.
-    const still = t.state === 'stands' && t.work <= 0.5 && t.shown <= 0.5 && !t.fades && this.now - t.grown > 700 && t.rustle < 0.002 && Math.abs(t.sway.x) + Math.abs(t.sway.z) + (Math.abs(t.pull.x) + Math.abs(t.pull.z)) * 0.05 < 0.002;
+    const still = t.state === 'stands' && t.work <= 0.5 && t.shown <= 0.5 && !t.fades && (!t.rare || isPlain(t.rare)) && this.now - t.grown > 700 && t.rustle < 0.002 && Math.abs(t.sway.x) + Math.abs(t.sway.z) + (Math.abs(t.pull.x) + Math.abs(t.pull.z)) * 0.05 < 0.002;
     if (!still) this.hold(t); else if (t.held) { t.held = false; this.forest?.hold(t.it.item, null); }
-    if (still && !t.work && !t.shown && !t.spirit && !t.fell && t.waits === null && t !== this.mine.tree && ![...this.cutters.values()].some(c => c.tree === t || c.blow?.tree === t)) this.trees.delete(t.it.id);
+    if (still && !t.work && !t.shown && !t.fell && t.waits === null && t !== this.mine.tree && ![...this.cutters.values()].some(c => c.tree === t || c.blow?.tree === t)) this.trees.delete(t.it.id);
   }
   /** Tells the forest how it stands or lies right now. */
   private hold(t: Tree) {
     const up = clamp((this.now - t.grown) / 620), parted = t.state === 'falls' || t.state === 'lies';
     t.held = true;
+    if (t.rare && isRare(t.it.wood)) {
+      const { rare } = t; this.forest?.hold(t.it.item, { size: this.sizeOf(up), lean: this.bends(t), dir: t.face ?? 0, x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted: false, off: 0, ...heldAs(rare, t.it.wood, this.now) });
+      if (rare.gives !== null && this.now - rare.gives > ENDS.pops && !rare.popped) { rare.popped = true; this.bits.throw('leaf', 46, t.x, t.z, 0, Math.PI, 3.4, t.leaves, 3.4, 1.6); this.bits.throw('petal', 22, t.x, t.z, 0, Math.PI, 3.2, [GOLD, CREAM], 2.6, 1.4); this.bits.throw('chip', 14, t.x, t.z, 0, Math.PI, 2.6, [LOOKS[t.look].wood, GOLD], 0.8); }
+      return;
+    }
     this.forest?.hold(t.it.item, {
-      size: this.sizeOf(t, up), lean: parted ? t.lean : this.bends(t), dir: parted ? t.dir : t.it.item.kind === 'grand' ? this.side(t) : t.face ?? 0,
-      x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted, off: this.slid(t), fade: t.state === 'gives' ? (t.faded *= 0.93) : t.state === 'flees' ? t.faded : (t.faded = this.fadedOf(t) * 0.9),
+      size: this.sizeOf(up), lean: parted ? t.lean : this.bends(t), dir: parted ? t.dir : t.it.item.kind === 'grand' ? this.side(t) : t.face ?? 0,
+      x: t.sway.x * 0.6, z: t.sway.z * 0.6, rustle: t.rustle, parted, off: this.slid(t),
     });
   }
   private slid(t: Tree) { return t.state !== 'falls' && t.state !== 'lies' ? 0 : 0.5 * smooth(clamp((t.lean - 0.75) / 0.6)) + 0.11 * smooth(clamp((this.now - t.since) / FEEL.hangs)); }
@@ -687,7 +689,7 @@ export class Chopping implements Scene {
         own.end.push(M().makeTranslation(t.x + Math.sin(dir) * off, t.y + high - sink, t.z + Math.cos(dir) * off).multiply(M().makeRotationAxis(tip.set(Math.cos(dir), 0, -Math.sin(dir)), t.lean)).scale(tip.set(r * 0.97, 1, r * 0.97)));
         continue;
       }
-      if (!t.shown || t.state === 'flees') continue;
+      if (!t.shown || t.state === 'flees' || t.state === 'gives') continue;
       const a = t.face ?? 0, whole = M().makeTranslation(t.x + t.sway.x * 0.6 * high, t.y, t.z + t.sway.z * 0.6 * high).multiply(M().makeRotationAxis(tip.set(Math.cos(a), 0, -Math.sin(a)), painted ? 0 : this.bends(t)));
       // A slanted cut is pushed up on one side and down on the other, so it stays on the bark.
       const gash = (c: Cut) => { for (const [list, tall] of [[own.gash, c.tall], [own.slit, c.tall + 0.03]] as const) list.push(whole.clone().multiply(M().makeTranslation(0, c.y, 0)).multiply(M().makeRotationY(a)).multiply(M().set(r, 0, 0, 0, c.slant * r, tall, 0, 0, 0, 0, r, 0, 0, 0, 0, 1))); };
@@ -739,7 +741,7 @@ export class Chopping implements Scene {
     for (const item of places.keys()) this.batchesOf(item);
     for (const [item, all] of this.items) for (const batch of all) batch.place(places.get(item) ?? []);
   }
-  /** The find in the air, with its light. From very rare on there is a pillar of it, and for the rarest, golden leaves rain over everything. */
+  /** The find in the air, with its light. From epic (`superb`) on there is a pillar of it, and for the rarest, golden leaves rain over everything. */
   private drawShown(put: (item: ItemId, at: THREE.Matrix4) => void) {
     const { shown, now } = this; if (!shown) return;
     const { rarity, item, from, floor } = shown, { rises, stays, size: big, rays, light, tall } = REVEAL[rarity], age = now - from, up = out3(clamp(age / rises)), leaves = clamp((age - rises - stays) / 380);

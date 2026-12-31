@@ -7,7 +7,6 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
-import { SPICE } from '../spices';
 import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
 import { lureOf } from './lure';
@@ -16,6 +15,7 @@ import { QUICK, type Hit } from './kinds/kind';
 import { alongThrow, endOf, type Thrown } from './kinds/thrown';
 import { blowOf, fullHealth, isWinding, kindOf, paceOf, type ImpKind } from './kinds';
 import { HARDER, leadsBy } from './kinds/harder';
+import { tempoOf, weightOf } from './kinds/tells';
 import { REMADE } from './kinds/remade';
 import { easeOut, roam, roomAt, wayRound } from './kinds/roomy';
 import { reachOf } from './puzzle-board';
@@ -23,6 +23,7 @@ import { reactsOf } from './reacts';
 import { isFrom } from './kinds/ranks';
 import { ALL_GARDENS } from './puzzle-places';
 import { straight, wayAround } from './way';
+import { drift } from './elbow-room';
 import { holdTurn, looksAway, turnsSlowly } from './kinds/turning';
 import { far } from '../numbers';
 import { isHome } from '../homes';
@@ -100,8 +101,6 @@ export interface Imp {
   held?: number | undefined;
   /** The last throw by a hit, see kinds/thrown.ts. It goes that way until `isThrown` says no. */
   thrown?: Thrown;
-  /** Until when it moves slowly because it hit someone with a minty dish, see spices.ts. */
-  numb?: number;
   /** It does nothing of its own, for looking at blows (situation.ts). */
   rests?: boolean;
   /** How long it is stunned, and when it can be stunned again. */
@@ -414,7 +413,7 @@ export class Imps {
       if (!this.leash(imp)) this.think(imp);
       holdTurn(imp, was, STEP, this.target(imp), this.comesRound.delete(imp));
       // What throws it back does so as far as ever.
-      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : Math.min(imp.slowed ?? 1, this.adventure.now < (imp.numb ?? 0) ? SPICE.minty.keeps : 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
+      const pace = imp.state === 'hurt' || imp.state === 'dead' || imp.state === 'stunned' ? 1 : (imp.slowed ?? 1) * (imp.state === 'chase' && this.adventure.now < (imp.vigor?.until ?? 0) ? imp.vigor!.pace : 1);
       if (imp.thrown && isThrown(imp, this.adventure.now)) {
         // Straight to where it ends, also from a little further on, where it was by the time the server heard of the blow.
         const { at, ms, to, aloft } = imp.thrown, left = 1 - (this.adventure.now - at) / ms, share = 1 - (Math.max(0, left - STEP_MS / ms) / left) ** (aloft ? 1 : 2);
@@ -580,7 +579,7 @@ export class Imps {
   private think(imp: Imp) {
     const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) * paceOf(imp);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
-    const go = (speed: number, angle: number) => { const k = Math.min(1, STEP * 9); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
+    const chases = imp.state === 'chase' || isWinding(imp.state) ? tempoOf(imp.kind).chases : 1, go = (tiles: number, angle: number) => { const k = Math.min(1, STEP * 9), speed = tiles * chases; imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
@@ -598,7 +597,7 @@ export class Imps {
         adventure, t, who, goal, quick, size: power?.size ?? 1, reach: power?.reach ?? 1, haste: (power?.haste ?? 1) * ((isWinding(imp.state) ? imp.held : imp.heavy) ?? 1), full: fullHealth(own, imp, adventure.gear), go: (speed, angle) => go(speed * quick, angle), slow, turn, to: at => to(leads && at === who ? leads : at), // Its own blow can stun it, when it lands on a shield. Then it stays so.
         set: state => { if (imp.state !== 'stunned' && !this.waits(imp, state)) this.set(imp, state); }, far: at => far(imp, at),
         may: p => this.canFight(imp, p), strikes: p => this.strikes(p, now - SEEN_LATE), keeps: p => this.keeps(imp, p), sees: at => this.sees(imp, at), faces: p => Math.abs(wrap(Math.atan2(imp.x - p.x, imp.z - p.z) - this.facing(p))) < LOOKS, blow: damage => vigorOf(imp, now) * blowOf(own, damage, adventure.gear),
-        hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage, adventure.gear), to(p), push),
+        hurt: (p, damage, push) => this.hurt(p, imp, vigorOf(imp, now) * blowOf(own, damage * weightOf(imp), adventure.gear), to(p), push),
         kin: this.parts(imp), split: form => this.split(imp, form), leave: () => { this.all.delete(imp.id); },
         others: [...this.all.values()].filter(o => o !== imp), wide: other => kindOf(other).target,
         bowl: (other, damage, push, angle) => { const by = imp.target === null ? undefined : adventure.players.get(imp.target); if (by) this.bowl(by, other, angle, { damage, push }); },
@@ -755,5 +754,7 @@ export class Imps {
     // Large ones were pushed along in front of whoever dashed at them, so nobody got behind them.
     for (const p of this.adventure.players.values()) if (!p.dash || !turnsSlowly(imp)) clear(p, PLAYER_RADIUS + radius, 1);
     for (const other of this.all.values()) if (other !== imp && other.state !== 'dead') clear(other, radius + kindOf(other).radius, 0.5);
+    const goes = drift(imp, radius, this.all.values(), other => kindOf(other as Imp).radius, this.target(imp), STEP);
+    if (goes) this.move(imp, goes.x, goes.z);
   }
 }

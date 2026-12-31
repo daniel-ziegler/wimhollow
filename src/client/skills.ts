@@ -1,6 +1,6 @@
 // What you have learned about each profession and which knacks you picked, as the server last said. The lists are in rules/professions.ts.
 import type { Mark } from '../rules/features/hunt';
-import { beatOf, bigsOf, chainAfter, CRAFT_IDS, flies, KNACK, KNACKS, knacksAt, levelAt, NO_FLOW, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
+import { beatOf, bigsOf, chainAfter, CRAFT_IDS, flies, KNACK, KNACKS, knacksAt, levelAt, NO_FLOW, stacksFrom, wideFrom, type Big, type Craft, type Flow, type KnackId } from '../rules/professions';
 import { eaterOf, type Eater } from '../rules/food';
 
 export const learned: Record<Craft, number> = { gathering: 0, farming: 0, cooking: 0 };
@@ -24,6 +24,8 @@ export const wider = () => wideFrom(learned.gathering, hasKnack, flow);
 export const fliesNow = () => flies(hasKnack, flow);
 /** Counts a blow, and says how many times as hard it hits. */
 export function countBlow(blow: Parameters<typeof chainAfter>[1]): number { flow.chain = chainAfter(flow.chain, blow, hasKnack); return beatOf(flow.chain, blow, hasKnack); }
+/** How many times as many gathered things fit in one of your stacks, as growsFor says on the server. */
+export const stacksGrow = () => (trial.on ? stacksFrom(learned.gathering, hasKnack) : 1);
 /** What stands under a blow for whoever has a knack that needs a chain. */
 export function chainText(): string {
   const { chain } = flow;

@@ -41,6 +41,8 @@ Tobias has said this many times, and it holds for everything that leaves a hand,
 
 Check it picture by picture around the moment it leaves, 15 ms apart, and to all four sides. If you could cut the film there and swap in another shot, it isn't thrown yet. For a sweep, `Flight` with `opens` in `view/wind/wind.ts` does it: the trail of the blade itself lets go, piece after piece, and opens into a front (`view/features/wand-waves.ts`).
 
+What a patch throws answers a moment after the blow, when the blade is long past. So the server says at the blow what will come (`soon`, from `announce` in `rules/features/chains.ts`), and `view/off-blade.ts` lets it come off the blade right then and drift along the swing until it is thrown. A new spell of a patch that flies needs a line in `FLIES` there and `offBlade` in its drawing.
+
 ## The element itself, not a shape in its color
 
 The most common mistake, and people have said so many times: a crescent, a ball or a star is drawn once, painted orange for fire and green for Life, and pushed across the land. It looks like something a child drew in a paint program and pasted on.
@@ -72,3 +74,7 @@ The slash of the Silver Sword and the blasts of the Silver Wand are the examples
 3. Look at it by day, at night, and as small as on a phone.
 4. Compare it with the pictures of the art style: does it look as if the same person drew it?
 5. People who ask their device for less movement get the light without the movement of the body.
+
+## What others do
+
+What other people do shows at `others.strength` (0.3) of what you do, so that a fight of four stays readable. All of it is in `client/others.ts`: say whose doing something is with `actor(who)` in every loop over people, and `actor(null)` after it. `share()`, `small()` and `fewer()` say how much of it to draw, `fades(paint)` makes a new paint fainter, and `carry` and `hush` keep it for things that are drawn later. News are sorted by `ownerOf` before your `news` runs. Enemies, their warnings and help for you belong to nobody, and always show in full. The slider is under “Busy fights” in `/?test=busy-fight`, and beside the camps. `&others=1` in the address shows it as before. A small heart shows over a friend with less than about a third of their health (`hurtSign`). Flames on an enemy are yours for three seconds after your last hit, and otherwise belong to whoever hit it last. Three more ways to keep a fight clear are on trial there and off in the game: a ring at your own feet and see-through honey (`client/legible.ts`), and room between enemies (`rules/features/elbow-room.ts`). In the address: `&ring=on`, `&honey=calm`, `&apart=1`.

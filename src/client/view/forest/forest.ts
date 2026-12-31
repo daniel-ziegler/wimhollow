@@ -46,7 +46,7 @@ import { cornerOf, heights, onBank } from '../waterfall/bank';
 import { PIECES } from '../waterfall/picture';
 import { drawnShore } from '../waterfall/water';
 import { Waterfall } from '../waterfall/waterfall';
-import { fromMarket } from '../../../rules/market';
+import { fromMarket } from '../../market-place';
 import { Market } from '../market/market';
 import { cutGround, FOREST_ENDS, Mountain } from '../mountain/mountain';
 import { besideStream } from '../../../rules/waterfall';
@@ -546,6 +546,7 @@ export class ForestView implements LandView {
     for (const thing of this.land.things.values()) {
       // A whole tile, also under an open door. Items keep their spot while they are gone, so that plants don't come and go with them.
       if (thingInfo(thing.kind).grid === 'edge' && formOf(thing.state)) { for (const { x, z } of pathOf(thing, 4)) yield { x, z, r: 0.6 }; continue; }
+      if (thing.kind === 'floor' && formOf(thing.state)) { for (const [dx, dz] of [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]] as const) yield { x: thing.x + dx, z: thing.z + dz, r: dx || dz ? 0.55 : 0.7 }; continue; }
       // Grass grows right up to a hollow log, and it is longer than wide.
       if (thing.kind === 'hideaway' && thing.state.look === 'log') { yield* logCovers(thing); continue; }
       const radius = thingInfo(thing.kind).grid ? 0.6 : thing.kind === 'pickup' ? 0.35 : thing.kind === 'loot' ? 0.6 : solidRadius(thing);
@@ -816,12 +817,12 @@ export class ForestView implements LandView {
 
   private readonly lows = new WeakMap<THREE.BufferGeometry, Float32Array>();
   private highAt({ x, z, look }: Scenery) { return look !== undefined && look >= RARE_LOOKS && this.land.beyond(x, z) ? heightAt(x, z) : this.wild.raised?.(x, z) ?? 0; }
-  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0 }: Held) {
+  private lean(out: THREE.Matrix4, item: Scenery, { size, lean, dir, x, z, rustle, parted, off, fade = 0, wide = 1, tall = 1 }: Held) {
     const e = out.elements, high = parted ? CUT * item.size : 0, sink = lean > 0.75 ? Math.min(1, (lean - 0.75) / 0.6) * high * 0.6 : 0;
     // Around the place where the trunk parts, and down beside the stump at the end.
     e[4]! += x * item.size; e[6]! += z * item.size;
     const foot = PLACE.set(e[12]!, e[13]!, e[14]!).clone();
-    out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size, size, size)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
+    out.setPosition(0, -high, 0).premultiply(LEAN.makeScale(size * wide, size * tall, size * wide)).premultiply(LEAN.makeRotationAxis(SIZE.set(Math.cos(dir), 0, -Math.sin(dir)), lean));
     out.elements[12]! += foot.x + Math.sin(dir) * off; out.elements[13]! += foot.y + high - sink; out.elements[14]! += foot.z + Math.cos(dir) * off;
     e[3] = rustle; e[7] = parted ? CUT : 0; e[11] = fade;
     return out;

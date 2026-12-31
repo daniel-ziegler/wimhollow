@@ -2,7 +2,7 @@
 
 `client/music.ts` plays quiet songs without an end, from `public/music/`. They begin with the first press after the world shows, and rest while the page is hidden or the music is off.
 
-- **Every region has its own two songs** (`SONGS`), which share one instrument, one beat and a short call. All of them share the tune of `calm-theme`, and bells:
+- **Every region has songs of its own** (`SONGS`), two older ones and, except for the shore, a third: `meadow-wildflowers`, `hollow-waltz`, `mountain-far-drums`. A region's two older ones share one instrument, one beat and a short call. All of those share the tune of `calm-theme`, and bells. The third ones have a tune, a beat and a key of their own, because Becca wanted something new (30 December 2026), and no bassoon, clarinet or horns: heard low, they sounded like a trombone and Becca hated that. The mountain's went from an orchestra to far-off drums, which Becca likes, under one flute whose notes melt into each other (`slur`). They are `meadow3`, `hollow3` and `mountain3` in `scripts/region-songs.py`:
 
 | Region | Instrument and beat | Bells | Files |
 | --- | --- | --- | --- |
@@ -11,28 +11,15 @@
 | Mountain | Two low horns that hold steady notes far back, slow and wide. Never a horn with the tune | Icy | `mountain-…` |
 | Shore | Marimba, rocking in threes | Wood | `shore-…` |
 
-- **Where which plays** is `songAt`, and each song has places of its own (Becca, 28 December 2026: borders only between distinct areas):
-
-| Song | Where |
-| --- | --- |
-| `calm-theme` | The start, up to the river, and the ruined market |
-| `meadow-walk` | The near woods, the Boulder Brook, the Giant Flowers |
-| `meadow-trees` | The Giant Trees, the Birch Grove |
-| `hollow-tiptoe` | The Mushroom Hollow from its beginning to the end of its neck, and the Shelf Stumps |
-| `hollow-glowing` | All that opens up behind it: Mushroom Forest, Puffball Field, Glowing Deeps |
-| `mountain-sun` | The lower mountain: its foot, larches, old bridges, hot springs |
-| `mountain-heights` | The higher one: firs, frozen lake, Crystal Ravine, High Peaks |
-| `shore-low-tide` | The trader's beach |
-| `shore-waves` | The long beach below the birches |
-
-  It takes the song of most of what is around you, and the one that plays has a head start, so clearings, gaps and walks along a border change nothing. The numbers fit the land `divided-6`: a new land needs a look at them.
+- **A region's songs take turns everywhere in it** (`TURNS`; Becca, 30 December 2026, in place of a song for each area): each plays once, then blends softly into the next over about 7 seconds (`TURN`), and around again. The first after a start is any of them, and each later visit begins with the next one. Without a connection the song just begins again.
+- **Where which region is** is `regionAt`: `start` (up to the river, and the ruined market, with `calm-theme` alone, which loops without a gap), `meadow`, `hollow`, `mountain`, `shore` (the trader's beach and the long one below the birches). It takes the region of most of what is around you, and the one that plays has a head start, so clearings, gaps and walks along a border change nothing. The numbers for the beaches and the deepest Hollow fit the land `divided-6`: a new land needs a look at them.
 - **Bosses:** each has a song of about a minute, faster and a little louder than the land's: `boss-seamantis` (strings, a wild waltz), `boss-wartlock` (big and hand drums, hollow wood, always even), `boss-bellwether` (horns, a gallop, its bell). `client/boss-music.ts` says when: from its entrance until it is beaten, goes home or you are far away. It comes at once and from its beginning (`FIGHT`), and the land's song blends back in. A new boss needs its song in `SONGS` and calls of `bossIs` and `bossGone`.
 - **Wim's memory of the market** has a song of its own, `wims-memory`: one slow, sad tune on a xylophone and nothing else, 42 seconds, no loop. `ui/features/memory-sounds.ts` plays it with a soft wind before and after (`public/sounds/memory-in`, `memory-out`), and `music.rest` keeps the land's song away meanwhile. On a rainy day `holdRain` in `client/view/sky.ts` takes the rain away with the first wind, its sound too, and lets it come back over about 9 seconds afterwards. A new picture comes every four bars, 10.286 seconds. Becca found a piano under it too much, and louder whooshes too aggressive.
 - **No guitar in any song**, and nothing that sounds like one, such as slap bass or clavinet.
-- **From one song to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Whoever goes back within a minute and a half hears the song go on where it was.
+- **From one region to the next** (`BLEND`): once you are about a second in, the old song goes away over 3 seconds from its next bar on, growing duller, while the new one comes up from its quiet beginning. Whoever goes back within a minute and a half hears the song go on where it was.
 - **How loud:** `LOUD`. Becca wants it fairly quiet. Everyone sets it for themselves in the menu, and the other sounds with a slider of their own. Both are in `client/volume.ts`: anything new that plays a sound connects to `soundVolume.speakers(audio)`, not to `audio.destination`.
 - **Off and on:** the note below the small map, for everyone, and "Music" in the menu behind Escape. The speaker beside it, and "Sounds" in the menu, do the same for everything else that is heard: steps, fights, puzzles, rain, Wim's voice. A slider all the way down is the same as off, and turned on again it is as loud as before. Each browser remembers all of it, and neither changes the other. Only whoever had the sounds off before there was music begins without music.
-- **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. A song of another length needs its number of samples and bars in `SONGS`.
+- **The loop:** a file has the song's last second before it and its first second after it, and the game repeats exactly the song's length. So no browser leaves a gap. Songs that take turns only need it without a connection. A song of another length needs its number of samples and bars in `SONGS`.
 - **Changing a song:** every note is in `scripts/music.py` (`calm-theme`) and `scripts/region-songs.py` (the others), whose first lines say what they need. Then bring `game.wav` to about -17.5 LUFS, as loud as the others, with `-af volume=…dB`. A boss's song goes to -15.5, with `,alimiter=limit=0.8:attack=4:release=80:level=false:latency=true` behind the volume and 128k: `ffmpeg -i OUTDIR/game.wav -c:a libmp3lame -b:a 112k public/music/….mp3`.
 - **The instruments** are from MuseScore_General, which is free for any use, also commercial (MIT, parts CC0 or public domain).
 - Pages of `npm run try` have no music, because they are one file. Listen with `npm run dev`.

@@ -3,7 +3,7 @@ import type { Adventure } from '../adventure';
 import { USE_SLACK } from '../config';
 import { hasPlaced } from './bag';
 import { hasBuilt } from './guide';
-import { costOf, doorwayClear, inReach, isPiece, isStone, isWall, planFor } from './building-plan';
+import { costOf, doorwayClear, inReach, isPiece, isStone, planFor } from './building-plan';
 import type { Thing } from '../things';
 import { formOf, isForm, STRAIGHT } from '../wall-forms';
 import type { Player } from '../world';
@@ -37,7 +37,7 @@ export const building: Feature = {
   ask(adventure, player, { build, x, z, take, form, turn }) {
     const wand = Boolean(adventure.bag(player).builders_wand);
     if (isPiece(build) && (wand || isStone(build)) && Number.isFinite(x) && Number.isFinite(z)) {
-      const how = isWall(build) && isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
+      const how = isForm(form) ? form : STRAIGHT, way = Number.isInteger(turn) ? Math.abs(Number(turn)) % 4 : 0;
       const at = { x: Number(x), z: Number(z) };
       const plan = Math.hypot(at.x, at.z) < 1e5 ? planFor(adventure.land, adventure.players.values(), build, at.x, at.z, how, way) : null;
       if (!plan || !inReach(player, plan, USE_SLACK)) return;
