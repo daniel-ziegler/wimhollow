@@ -53,6 +53,7 @@ import { changesWell, isSeed, SEED_POCKETS, takesBoth, takesSpace } from '../../
 import { NO_SLOT } from '../../../rules/features/gear';
 import { type Energy } from '../../../rules/spirit';
 import { fightOf } from '../../fight';
+import { inCave } from '../../old-puzzles';
 import { goesOver, needsPlanter } from '../../../rules/features/farming';
 import { hasPlaceFor } from '../../placing';
 import { wand } from '../../building';
@@ -471,7 +472,7 @@ export const bag: StartScreen = app => {
   function toolOf(item: ItemId) { return game.gear ? toolSlotOf(item) : undefined; }
   /** The slot of something for the ground that you never put there yet, with a sign over it until you take it in hand. Not in a fight, not while there is nowhere to put it, and for seeds only until you planted any. */
   const callOf = (item: ItemId) => (isSeed(item) ? 'seed' : item);
-  const calling = () => { if (open || hand !== null || waits || !placed || inFight()) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
+  const calling = () => { if (open || hand !== null || waits || !placed || inFight() || inCave(game)) return -1; const i = [...bar, made].findIndex(item => item && !called.has(callOf(item)) && itemInfo(item).use && count(item) && !comes(item) && !placed!.includes(item) && !(isSeed(item) && placed!.some(isSeed)) && hasPlaceFor(game, item)); return i < 0 && inSlot(WAND) && count('branch') && !placed.includes('builders_wand') && !called.has('builders_wand') ? WAND : i; };
   /** The signs that this person has seen, all seeds as one, and how long the others have shown so far. */
   const called = new Set(kept.read<string[]>('called') ?? []), callSeen = new Map<string, number>();
   const inFight = () => fightOf(game).inCombat;

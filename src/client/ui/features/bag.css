@@ -205,6 +205,8 @@
 #hud .call kbd { position: static; translate: none; min-width: 1.7em; height: 1.7em; font-size: 1rem; }
 /* The one over the boots reaches to the left, away from the bar. */
 #hud .dash-call { --at: 72%; pointer-events: none; }
+/* Both stand right above the bar. */
+#hud:has(.dash-call) #hint { visibility: hidden; }
 #hud .energy-call { --at: 82%; }
 /* In a narrow window the bar begins at the edge, so the sign needs room to its left. */
 @media (max-width: 64rem) { #hud .energy-call { --at: 50%; } }
