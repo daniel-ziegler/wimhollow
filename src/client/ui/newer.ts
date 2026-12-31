@@ -92,7 +92,7 @@ export class Newer {
       this.show();
       // In a camp the first blow folds the text, which would lie over the fight. The next camp shows its own.
       // On the list for windows the text lies over the open window until somebody uses that.
-      if (PAGE === 'screens') window.addEventListener('pointerdown', e => { if (this.told && !(e.target instanceof Element && e.target.closest('#newer .bar'))) { this.told = false; this.show(); } }, true);
+      if (PAGE === 'screens') window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof Element && (this.about.contains(e.target) || !e.target.closest('#newer'))) { this.told = false; this.show(); } }, true);
       if (IN_COMBAT) window.addEventListener('pointerdown', e => { if (this.told && e.target instanceof HTMLCanvasElement) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === 'KeyE' && !e.repeat && REST !== null && this.told && this.now?.folds && !(e.target instanceof HTMLElement && e.target.matches('input, textarea, select, [contenteditable]'))) { this.told = false; this.show(); } });
       window.addEventListener('keydown', e => { if (e.code === HIDES && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLElement && e.target.matches('input:not([type="range"], [type="checkbox"]), textarea, select, [contenteditable]'))) this.hide(!document.body.classList.contains('only-play')); });
