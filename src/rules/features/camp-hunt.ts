@@ -19,6 +19,8 @@ export function suits(words: string, many: number): boolean {
   const said = (words.toLowerCase().match(/\b(one|two|three|four)\b/g) ?? []).map(word => NUMBERS.indexOf(word) + 1);
   return many === 1 ? said.includes(1) : (said[0] ?? 1) <= many;
 }
+/** So many levels below their own a camp may be. */
+const BELOW = 2;
 /** Which one each was sent to, so that it doesn't change while they walk. */
 const sent = new WeakMap<Player, GameIsle>();
 
@@ -27,7 +29,8 @@ export function campNews(adventure: Adventure, player: Player): CampNews | null 
   if (!sites?.length || level < 5 || !hasWon(adventure, player)) return null;
   const isOver = (id: GameIsle) => { const note = adventure.recall(noteOf(id)) as Beaten | undefined; return note?.done === true && adventure.moment < note.until; };
   const beaten = sites.filter(site => isOver(site.id)).map(site => site.id), many = adventure.players.size;
-  const open = sites.filter(({ id }) => !beaten.includes(id) && CAMPS[id].level <= level && suits(CAMPS[id].people, many));
+  // Not far below their level either: there they would only lose time on the way up.
+  const open = sites.filter(({ id }) => !beaten.includes(id) && CAMPS[id].level <= level && CAMPS[id].level >= level - BELOW && suits(CAMPS[id].people, many));
   const most = Math.max(...open.map(({ id }) => CAMPS[id].level)), last = sent.get(player);
   const next = open.find(site => site.id === last) ?? open.filter(({ id }) => CAMPS[id].level === most).sort((a, b) => far(entranceOf(a), player) - far(entranceOf(b), player))[0];
   if (next) sent.set(player, next.id); else sent.delete(player);
