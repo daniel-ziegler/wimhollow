@@ -21,7 +21,7 @@ export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('halberd', 'Hold left click on the group to rake them into a heap. Then PRESS at one of them and swing it into the others.'),
   ...stop('lantern', 'Hold left click on an enemy and watch the light hop on to your friends. PRESS at a friend who is almost down: nothing can knock them out for 3 seconds.'),
   ...stop('crossbow', 'Hold left click while you walk around the group, until the huge bolt goes off. PRESS to hop away as they come close. Is emptying it fun?'),
-  ...stop('nightglass-shield', 'PRESS at the group to jump into the middle of it, take a few hits and watch the shield crack. Then hold left click until the slam. Does the burst feel like it was worth the hits?'),
+  ...stop('nightglass-shield', 'PRESS to throw a ghost of the shield through the group, then PRESS again to dash to it. Then hold left click for the slashes. Is the dash quick and precise enough?'),
   ...stop('daggers', 'Hold left click on the big imp for the whole combo, then PRESS at an enemy. Do the cuts have enough force now?'),
   ...stop('camp-frozen'),
   ...stop('ember-clogs'),
@@ -35,7 +35,6 @@ export const FRESH_TONIGHT: readonly Stop[] = [
   ...stop('pull-plants'),
   ...more('terraces', 'XZtrG', 'The Honey Terraces: does it run smoothly now?', 'stage=camp-terraces&party=damage.4.good.later&time=day', 'Fight your way up to the queen, with honey flying everywhere. Only watch for moments in which the picture stops.', 'This was the slowest place in the game. If it still stops somewhere, press F2 there and send the report with your answer.'),
   ...stop('after-end'),
-  ...stop('screen-lacks'),
   ...stop('screen-inventory'),
   ...stop('screen-patch'),
 ];

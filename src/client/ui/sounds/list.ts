@@ -86,7 +86,9 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
   nightglass_shield: [
     ['cracks', 'A hit on you cracks it', 'A little higher with each crack, up to five. You hear the first here.', 0, g => ({ t: 'cracks', by: g.you, ...at(g), dir: 0, n: 1 }), 'imp'],
     ['lets-out', 'The finisher lets the light out', 'Stronger with each crack. Alone you hear it with all five.', 2, g => ({ t: 'lets-out', by: g.you, ...at(g), dir: 0, n: 5 }), 'imp'],
-    ['plunges', 'Right click: the leap', 'Before it lands.', 'right', g => ({ t: 'plunges', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['sends', 'Right click: its ghost flies out', '', 'right', g => ({ t: 'sends', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['comes', 'Right click again: you dash to it', '', 'right', g => ({ t: 'comes', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
     ['hop', 'Its light jumps on', 'Up a scale, one step higher with each jump. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), dir: 0, n: 0 })],
@@ -186,7 +188,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_crossbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'plunges', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_crossbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [
@@ -219,7 +221,7 @@ const USUAL: readonly Entry[] = [
   ...THEIRS.map(([key, name, says, happens, meet]) => you(key, 'Enemies', name, says, happens, meet ? { does: 'wait', meet, feel: sword } : null)),
   ...ofGiant('wartlock'), ...ofGiant('seamantis'), ...ofGiant('bellwether'),
   ...WEAPONS_SHOWN.flatMap(weapon => [...ofWeapon(weapon), ...(MORE[weapon] ?? []).map(([key, name, says, does, happens, meet]) => you(key, ITEMS[weapon as ItemId].name, name, says, happens, with_(weapon, does, meet)))]),
-  arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 2), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 'right'), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 'right'),
+  arrow('quick', 'A quick arrow', 'Both bows, with their first two hits.', 'willow_bow', 0), arrow('fan', 'Several arrows at once', '', 'willow_bow', 'right'), arrow('twin', 'Two arrows at once', '', 'ramhorn_bow', 1), arrow('ray', 'One long bright arrow', '', 'willow_bow', 2), arrow('pierce', 'An arrow goes through someone', 'A step higher with each enemy.', 'willow_bow', 0), arrow('stick', 'An arrow stays stuck', '', 'ramhorn_bow', 'right'),
   arrow('bolt', 'a quick bolt is shot', 'Five in a row.', 'emberwood_crossbow', 0), arrow('huge', 'the huge bolt is shot', '', 'emberwood_crossbow', 5), arrow('bursts', 'the huge bolt bursts', '', 'emberwood_crossbow', 5), arrow('winds', 'a click of the crank', 'Several while it is wound again.', 'emberwood_crossbow', 5), arrow('hops', 'right click: hop back and three bolts', '', 'emberwood_crossbow', 'right'),
 ];
 export const ENTRIES: readonly Entry[] = [

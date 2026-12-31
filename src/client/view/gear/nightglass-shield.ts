@@ -40,6 +40,12 @@ export function nightglassShield(): Shape {
     rod([[0, Y - 0.09, -0.02], [0, Y - 0.05, -0.07], [0, Y + 0.05, -0.07], [0, Y + 0.09, -0.02]], 0.018, WRAP, 8),
   ]) };
 }
+/** Its ghost, as thin as light: the pane, and its edge with the ridge around the middle. It faces +z around its own middle, or with `held` where the shield itself is, for onShield in people.ts. */
+export const ghostPane = (held = false) => new THREE.ShapeGeometry(new THREE.Shape(all(RIM).map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, held ? Y : 0, 0);
+export function ghostEdge(held = false): THREE.BufferGeometry {
+  const ring = (half: Flat, thick: number) => { const out = all(half), shape = new THREE.Shape(out.map(([x, y]) => new THREE.Vector2(x, y))), less = 1 - thick; shape.holes.push(new THREE.Path(out.map(([x, y]) => new THREE.Vector2(x * less, y * less)))); return new THREE.ShapeGeometry(shape).toNonIndexed().getAttribute('position').array as Float32Array; };
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([...ring(RIM, 0.13), ...ring(PANE, 0.14)], 3)).translate(0, held ? Y : 0, 0);
+}
 /** The way of each crack over the glass, from the middle out. They come in this order, each on another side. */
 const WAYS: readonly (readonly (readonly [number, number])[])[] = [
   [[0.01, 0.0], [0.06, 0.06], [0.05, 0.12], [0.14, 0.17], [0.2, 0.24]],
