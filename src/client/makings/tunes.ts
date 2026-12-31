@@ -48,7 +48,7 @@ export function keyOf(h: Happening): string {
     case 'pulse': return `pulse.${h.n}`;
     case 'turn': return h.n >= h.of ? 'turn.last' : 'turn';
     case 'lands': return h.n ? 'lands' : 'lands.nobody';
-    case 'beaten': return 'beaten';
+    case 'beaten': return `beaten.${h.kind}`;
     default: return 'kind' in h ? `${h.t}.${h.kind}${'big' in h && h.big ? '.big' : ''}` : h.t;
   }
 }
