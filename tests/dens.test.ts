@@ -11,6 +11,8 @@ import { gardenAt, gardensIn } from '../src/rules/features/imps';
 import { nextNight, phaseAt, ROUND_MS } from '../src/rules/daytime';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { LANDS, WORLDS, STAYED } from '../src/rules/lands';
+import { stormAt } from '../src/rules/features/tier-spread';
+import { fromMountain } from '../src/rules/mountain';
 import type { Player } from '../src/rules/world';
 import { World } from '../src/rules/world';
 import { RARE_DROPS } from '../src/rules/features/drops';
@@ -148,4 +150,34 @@ it('of each rare enemy only one is there, in another area each night, and it giv
   const before = RARE_KINDS.map(kind => w.dens.rareHome(kind)!);
   now = nextNight(now) + 1000;
   RARE_KINDS.forEach((kind, i) => { const home = w.dens.rareHome(kind)!; expect(home).not.toBe(before[i]); expect(there(kind, home), kind).toHaveLength(1); });
+}, 120_000);
+
+it('the high mountain grows harder only for those who have beaten the Tollstorm, because the way to it goes over there', () => {
+  const made = new World(LANDS[WORLDS.divided]()), keep = () => {}, adventure = new Adventure(made, NEW_ADVENTURE, { now: () => 1e12, random: () => 0.5, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+  const peak = fromMountain(-60.2, -255), foot = fromMountain(-19.7, -37.9), ada = made.join('Ada', 0, { ...peak, facing: 0 }); adventure.joined(ada);
+  expect(stormAt(adventure, peak)).toBe(0);
+  adventure.give(ada, { storm_pearl: 1 });
+  expect([stormAt(adventure, peak), stormAt(adventure, foot)]).toEqual([3, 0]);
+  const ben = made.join('Ben', 1, { ...peak, facing: 0 }); adventure.joined(ben);
+  expect(stormAt(adventure, peak)).toBe(0);
+});
+
+it('a rare enemy that somebody still has beside them at nightfall is not at its next home too', () => {
+  const keep = () => {};
+  let now = nextNight(1e12) + 1000, n = 5;
+  const made = new World(LANDS[WORLDS.divided]()), adventure = new Adventure(made, structuredClone(NEW_ADVENTURE), { now: () => now, random: () => (n = (n * 16807) % 2147483647) / 2147483647, cleared: keep, tell: keep, keep: { thing: keep, thingGone: keep, bag: keep, recipe: keep, note: keep } }, true, true);
+  adventure.remember('guide:step', 99);
+  const [ada, bo] = ['Ada', 'Bo'].map(name => { const player = made.join(name, 0); adventure.joined(player); return player; }) as [Player, Player], dens = densOf(adventure).finish();
+  const run = (ms: number) => { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; FEATURES.combat.step!(adventure); } }, alive = (kind: string) => new Set([...impsIn(adventure).values()].filter(i => i.kind === kind && i.state !== 'dead').map(i => i.troupe.band)).size;
+  const kind = RARE_KINDS[0]!, old = dens.rareHome(kind)!;
+  adventure.moveTo(bo, 5, 5); adventure.moveTo(ada, old.x + 20, old.z); run(1000);
+  expect(alive(kind), kind).toBe(1);
+  now = nextNight(now) + 1000;
+  const next = dens.rareHome(kind)!;
+  expect(next).not.toBe(old);
+  adventure.moveTo(bo, next.x + 20, next.z); run(1000);
+  expect(alive(kind), kind).toBe(1);
+  // Once nobody is near the old one any more, it is where it belongs.
+  adventure.moveTo(ada, 5, 5); run(1000);
+  expect([...impsIn(adventure).values()].some(i => i.kind === kind && far(i, next) < 12), kind).toBe(true);
 }, 120_000);

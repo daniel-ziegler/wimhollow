@@ -40,7 +40,7 @@ function live(game: Game): Scene {
   const mark = (who: number, now: number) => {
     const mesh = new THREE.Group();
     // A dark edge around a bright line.
-    for (const [color, grown, order] of [[0x5a1f3c, 1.35, 7], [0xfff0e2, 0.8, 8]] as const) for (const [i, shape] of shapes.entries()) { const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, side: THREE.DoubleSide })); m.scale.set(grown, 1 + (grown - 1) * 0.3, 1); m.position.x = (i - 1) * 0.12 * (1 - grown); m.renderOrder = order; mesh.add(m); }
+    for (const [color, grown, order] of [[0x5a1f3c, 1.35, 7], [0xfff0e2, 0.8, 8]] as const) for (const [i, shape] of shapes.entries()) { const m = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })); m.scale.set(grown, 1 + (grown - 1) * 0.3, 1); m.position.x = (i - 1) * 0.12 * (1 - grown); m.renderOrder = order; mesh.add(m); }
     group.add(mesh); marks.push({ who, at: now, mesh, turn: (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.3) });
   };
   const clear = (m: (typeof marks)[number]) => { group.remove(m.mesh); for (const c of m.mesh.children as THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]) c.material.dispose(); };

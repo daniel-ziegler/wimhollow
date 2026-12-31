@@ -37,7 +37,7 @@ export const COMES_IDS = Object.keys(COMES) as Comes[];
 export interface PlanStep { id: StepId; trigger: Trigger; comes: Comes; /** So many of its patches come at once when it opens. */ first: number; patches: ItemId[] }
 export interface Plan { steps: PlanStep[]; /** Patches that nobody gets. */ aside: ItemId[] }
 
-const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level4', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
+const OPENS: Record<StepId, Trigger> = { first: 'needle', tricks: 'used', elements: 'shrine', price: 'level3', energy: 'blue', chains: 'shift', neighbours: 'level6', collections: 'yellow', benders: 'used' };
 /** Every patch in the game. */
 export const PATCHES: readonly ItemId[] = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
 /** A patch that has no step yet is set aside, so that the page shows it all the same. */

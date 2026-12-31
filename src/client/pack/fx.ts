@@ -11,7 +11,7 @@ import { MoonBeam, type Shine } from './moon';
 import { ALL, few, hex, LIFE, LOOK, LOOSE, type Element, type Stuff } from './look';
 import type { Ripples } from './ripples';
 import { Skin } from './skins';
-import { Ribbon } from './vine';
+import { Ribbon, TAIL } from './vine';
 import { clamp } from '../../rules/numbers';
 import { carry, fewer, small } from '../others';
 
@@ -617,7 +617,7 @@ export class Effects {
     }
     const n = Math.max(3, Math.round(g.flow * long * l.grain * (0.6 + 0.4 * size) * many));
     for (let i = 0; i < n; i++) {
-      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright])) : null;
+      const s = this.skin('bit', e, kindOf(e) === 47 ? 11.5 : 21), first = (i + 0.7 * Math.random()) / n, beat = Math.random() * 6.283, own = g.big * l.size * Math.sqrt(size) * (0.75 + 0.5 * Math.random()), fast = (0.75 + 0.5 * Math.random()) * l.speed * 1.5 / Math.max(1, long), stray = g.far * (0.4 + 0.6 * Math.random()) * l.rough, line = g.tail ? aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)) : null;
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); if (line) this.group.add(line.mesh);
       this.add(life, (_, age) => {
         const { path, head, tail, big: swell } = at(age), time = age / 1000, off = stray * strays(), t = g.held ? 0.06 + first * 0.9 : (first + time * fast) % 1, since = g.held ? clamp((head - t) * 5) : 1, { right, up } = this;
@@ -686,7 +686,7 @@ export class Effects {
   wisps(e: Element, who: () => Spot, r: number, count: number, life: number, { big = 1, curl = 1, out = false }: { big?: number; curl?: number; out?: boolean } = {}) {
     const g = growth(e), l = LOOK[e], from = Math.random() * 6.283;
     for (let i = 0; i < count; i++) {
-      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright])), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
+      const s = this.skin('bit', e, 11.5), line = aside(() => new Ribbon([l.deep, l.middle, l.bright], 9, TAIL)), a0 = from + (i + 0.7 * Math.random()) / count * 6.283, far = r * (0.45 + 0.55 * Math.sqrt(Math.random())), late = Math.random() * life * 0.35, lasts = life * (0.65 + 0.3 * Math.random()), beat = Math.random() * 6.283, way = (Math.random() < 0.8 ? 1 : -1) * (1 + 0.8 * Math.random()) * curl, high = 0.5 + 0.7 * Math.random(), own = (g?.big ?? 0.12) * l.size * big * (0.8 + 0.6 * Math.random()), start = who();
       s.box(-1.4, 1.4, -1.2, 1.2); s.set({ uNear: 0.35 }); this.group.add(line.mesh);
       const place = (t: number) => {
         const k = clamp(t), near = out ? 1 - (1 - k) ** 2.2 : 1 - k * k * (3 - 2 * k), here = who(), held = out ? 0 : k * k, R = 0.22 + (far - 0.22) * near + 0.1 * Math.sin(k * 9 + beat) * Math.sin(k * Math.PI), a = a0 + way * (out ? 0.6 * k : 1.7 * k * k);
@@ -718,24 +718,6 @@ export class Effects {
       o.show(t => { const a = spin + t * turns * 6.283, R = r * l.size * (1 + loose * t + burst * 0.7); return new THREE.Vector3(x + Math.sin(a) * R, 0.07 + high * t * l.tall, z + Math.cos(a) * R); }, tail, head, t => (loose ? 0.05 : 0.066) * l.thick * l.size * (1 - 0.35 * t) * (1 - burst * 0.5), this.eye);
       this.field.glow({ x, y: 0.4, z }, 0.55 * (1 - q));
     }, end);
-  }
-  /** A beam that snakes along the ground, `run` milliseconds from end to end. */
-  snake(e: Element, x: number, z: number, dir: number, far: number, run: number, size: number) {
-    this.passes(e, q => ({ x: x + Math.sin(dir) * far * q, z: z + Math.cos(dir) * far * q }), run, 0.8 * size, 0.9);
-    const l = LOOK[e], turn = Math.random() < 0.5 ? -1 : 1, rest = 420;
-    if (growth(e)) {
-      const waves = Math.max(1, Math.round(far * 0.42 * l.grain)), amp = 0.25 * turn * size * l.rough;
-      this.grown(e, run + rest + 200, 1.35 * size, far, age => ({ head: clamp(age / run), tail: clamp((age - run * 0.7) / (run * 0.3 + rest + 200)), path: t => { const s = Math.sin(t * waves * 6.283) * amp * Math.min(1, t * 6), d = t * far; return new THREE.Vector3(x + Math.sin(dir) * d + Math.cos(dir) * s, 0.2 + 0.08 * Math.cos(t * waves * 6.283), z + Math.cos(dir) * d - Math.sin(dir) * s); } }));
-      return;
-    }
-    for (const twin of [true, false]) {
-      const { o, end } = this.ribbon(e), amp = (twin ? -0.16 : 0.27) * turn * size * l.rough, waves = Math.max(1, Math.round(far * 0.42 * l.grain));
-      this.add(run + rest, (_, age) => {
-        const head = clamp(age / run), tail = clamp((age - run * 0.55) / (run * 0.45 + rest));
-        o.show(t => { const s = Math.sin(t * waves * 6.283) * amp * Math.min(1, t * 6), d = t * far; return new THREE.Vector3(x + Math.sin(dir) * d + Math.cos(dir) * s, 0.12 + (twin ? 0.1 : 0.05) * (1 + Math.cos(t * waves * 6.283)), z + Math.cos(dir) * d - Math.sin(dir) * s); }, tail, head, () => (twin ? 0.055 : 0.11) * l.thick * l.size * size, this.eye);
-        if (!twin) this.field.glow({ x: x + Math.sin(dir) * far * head, y: 0.3, z: z + Math.cos(dir) * far * head }, 0.7 * (1 - tail));
-      }, end);
-    }
   }
   /** A flower of light that opens: toward you, or `flat` on the ground. */
   bloom(e: Element, at: () => End, r: number, life: number, flat = false) {
@@ -774,19 +756,6 @@ export class Effects {
     const s = aside(() => new Sign('spark', this.anger)), c = this.anger, t0 = aside(() => new Ribbon([c[1]!, c[2]!, c[3]!], 23)); this.group.add(s.mesh, t0.mesh);
     const path = (t: number) => { const p = a(), q = b(); return new THREE.Vector3(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t + 1.7 * t * (1 - t), p.z + (q.z - p.z) * t); };
     this.add(life, (q, age) => { const on = q * q * (3 - 2 * q), big = 0.16 * (0.5 + 0.5 * Math.min(1, q * 4)); s.show(path(on), this.right.multiplyScalar(big), this.up.multiplyScalar(big), { turn: age / 60 }); t0.show(path, Math.max(0, on - 0.4), on, t => 0.07 * clamp((t - on + 0.4) / 0.4), this.eye); }, () => { this.group.remove(s.mesh, t0.mesh); s.dispose(); t0.dispose(); });
-  }
-  /** The mark of a grudge: a spark over the head of who holds it, and a ring that runs down at the feet of whoever it is for. */
-  feud(head: () => End, feet: () => Spot, life: number) {
-    const spark = aside(() => new Sign('spark', this.anger)), ring = aside(() => new Sign('ring', this.anger)), c = this.anger, line = aside(() => new Ribbon([c[0]!, c[1]!, c[2]!], 4)), out = 260; this.group.add(spark.mesh, ring.mesh, line.mesh);
-    this.add(life + 220, (_, age) => {
-      const over = clamp((age - life) / 220), p = head(), f = feet(), pop = age < 260 ? 1 + 0.55 * Math.sin(Math.min(1, age / 260) * Math.PI) : 1, beat = 1 + 0.07 * Math.sin(age / 130), big = 0.27 * Math.min(1, age / 90) * pop * beat * (1 + 0.5 * over) * (1 - over);
-      spark.show({ x: p.x, y: p.y + 0.05 * Math.sin(age / 300), z: p.z }, this.right.multiplyScalar(Math.max(0.001, big)), this.up.multiplyScalar(Math.max(0.001, big)), { turn: 0.18 * Math.sin(age / 260) });
-      // It runs over the ground to you, and closes around your feet.
-      const go = clamp((age - 60) / out), gone = clamp((age - 60 - out * 0.8) / out), far = Math.hypot(f.x - p.x, f.z - p.z) || 1, reach = Math.max(0, 1 - 0.55 / far);
-      line.show(t => new THREE.Vector3(p.x + (f.x - p.x) * t * reach, 0.06, p.z + (f.z - p.z) * t * reach), gone, go, () => 0.075, this.eye);
-      const shut = clamp((age - 60 - out * 0.75) / 240), part = age < 60 + out + 240 ? shut : clamp(1 - (age - 300 - out) / (life - 300 - out)), size = 0.62 * (1 + 0.14 * Math.sin(Math.PI * clamp((age - out - 240) / 200)));
-      ring.mesh.visible = part > 0.004; const { right } = this, down = new THREE.Vector3(-right.z, 0, right.x); ring.show({ x: f.x, y: 0.055, z: f.z }, right.multiplyScalar(size), down.multiplyScalar(size), { part });
-    }, () => { this.group.remove(spark.mesh, ring.mesh, line.mesh); spark.dispose(); ring.dispose(); line.dispose(); });
   }
   /** Takes everything away and starts all over. */
   clear() { for (const l of this.live) l.end(); this.live = []; this.field.clear(); this.slivers.clear(); this.grass.clear(); }

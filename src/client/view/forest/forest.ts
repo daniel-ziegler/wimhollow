@@ -64,7 +64,9 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const APRON = 12; // the same past its first edges, where the land itself goes on there
 const SPARE = 1; // chunks kept ready just off the screen
 /** How long a picture may spend on chunks just off its edge, in milliseconds: as you walk, and behind the loading screen. */
-const GROW_MS = { walking: 3, hurried: 40 };
+const GROW_MS = { walking: 3, close: 8, hurried: 40 };
+/** The longer the closer the next one comes. Once it can be seen all of it has to be made at once, which stops the picture. */
+const growFor = (far: number) => GROW_MS.walking + (GROW_MS.close - GROW_MS.walking) * Math.min(1, Math.max(0, (SPARE * CHUNK - far) / (SPARE * CHUNK - EDGE)));
 /** This close to the picture, in tiles, a chunk that has begun to grow is finished at once: the backdrop is drawn a little wider than the picture. */
 const EDGE = 3.5;
 /** How long a picture may grow land where you are about to be moved, in milliseconds. */
@@ -83,6 +85,8 @@ const SOON = 0.12, FULL = -0.25;
 const READY = 1.7;
 /** Seconds until trees that nobody comes near any more go back to the shape that can't open, so that walking past many doesn't sort them all each time. */
 const RESTS = 1.5;
+/** How much wider the opening around you is in a fight. */
+const IN_FIGHT = 1.5;
 const copied = new THREE.Matrix4(), middleOf = new THREE.Vector3(), rooms = new WeakMap<THREE.BufferGeometry, THREE.Sphere>();
 /** What all the leaves of a treetop fit into, by where each of them is fixed. */
 function roomOf(shape: THREE.BufferGeometry): THREE.Sphere {
@@ -148,7 +152,7 @@ export class ForestView implements LandView {
   private readonly clearings = noHoles();
   private holes(): Holes {
     const { uMe, uWim } = this.paint.values, [mine, wims] = this.clearings, { open } = this.settings;
-    if (this.opened) mine.set(uMe.value.x, uMe.value.y, uMe.value.z, open * 1.2 + ROOM); else mine.set(0, 0, 0, 0);
+    if (this.opened) mine.set(uMe.value.x, uMe.value.y, uMe.value.z, open * (this.fighting ? IN_FIGHT : 1) * 1.2 + ROOM); else mine.set(0, 0, 0, 0);
     if (this.wim.opened) wims.set(uWim.value.x, uWim.value.y - MIDDLE, uWim.value.z, open * WIM.share * 1.2 + ROOM); else wims.set(0, 0, 0, 0);
     return this.clearings;
   }
@@ -242,6 +246,8 @@ export class ForestView implements LandView {
   /** How far the treetops are open around you, from 0 to 1, whether the trees there can open, and for how long none had to. */
   private readonly open = new Opening();
   private opened = false;
+  /** Whether you were in a fight in the last picture, and how much wider your opening is by now. */
+  private fighting = false; private wider = 1;
   private rested = Infinity;
   /** The same for Wim, and where it was when the trees were last put in order. */
   private readonly wim = { open: new Opening(), opened: false, rested: Infinity, x: 0, z: 0 };
@@ -710,7 +716,7 @@ export class ForestView implements LandView {
     this.ripples.frame(look.people, look.elapsed, v.uRipples.value);
 
     const { x, z } = look.focus;
-    this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
+    this.hollow?.frame(look); if (this.areas) this.areas.hurried = this.hurried; this.areas?.frame(look, this.settings.fade ? this.settings.open : 0, this.wider); this.heaps?.frame(look.focus.x, look.focus.z, look.wide, look.tall); this.waterfall?.frame(look);
     if (this.drafts.length) { for (const d of this.drafts) d.age += look.elapsed; while (this.drafts[0] && this.drafts[0].age > 1.1) this.drafts.shift(); }
     this.fireflies.frame(look, [...this.chunks.values()].flatMap(c => c.lamp ?? []));
     this.flapkins.frame(look, this.chunks.values());
@@ -720,7 +726,7 @@ export class ForestView implements LandView {
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : GROW_MS.walking);
+    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
     for (const { cx, cz, far, chunk } of missing) {
       const now = far <= 0 || (far <= EDGE && chunk !== undefined);
       if (!now && performance.now() >= grown) break;
@@ -737,9 +743,14 @@ export class ForestView implements LandView {
       this.falling.delete(id);
       this.around(fall.item);
     }
-    const gap = this.settings.fade && me ? this.gap(me) : Infinity;
+    // An opening keeps its size for a moment, so one enemy in each picture is enough for all of them.
+    const gap = this.settings.fade && me ? Math.min(this.gap(me), look.foe ? this.gap(look.foe) : Infinity) : Infinity;
     this.open.frame(openAt(gap, SOON, FULL), look.elapsed, gap);
-    v.uOpen.value = this.settings.open * this.open.now;
+    // Among birches, only the health bars of enemies two tiles away could be seen.
+    const fighting = look.fighting === true;
+    this.wider += ((fighting ? IN_FIGHT : 1) - this.wider) * (1 - Math.exp(-look.elapsed / 0.3));
+    if (this.fighting !== fighting) { this.fighting = fighting; if (this.opened) this.stale = true; }
+    v.uOpen.value = this.settings.open * this.wider * this.open.now;
     this.rested = this.open.now > 0 || gap < READY ? 0 : this.rested + look.elapsed;
     if (this.opened !== this.rested < RESTS) { this.opened = !this.opened; this.stale = true; }
     const { wim } = this, wims = this.settings.fade && look.wim ? this.gap(look.wim, look.wim.y, WIM.reach, WIM.reach) : Infinity;
@@ -959,7 +970,7 @@ export class ForestView implements LandView {
         const dx = s.x - at.x, dz = s.z - at.z, across = dx * this.right.x + dz * this.right.z, upward = dx * this.up.x + dz * this.up.z + (CROWN * s.size - middle) * this.up.y;
         return Math.hypot(across, upward) < this.settings.open * share * 1.2 + 4.5 * s.size + ROOM + 1;
       };
-      return (this.opened && me !== null && near(me, MIDDLE, 1)) || (this.wim.opened && look.wim !== null && near(look.wim, look.wim.y, WIM.share));
+      return (this.opened && me !== null && near(me, MIDDLE, this.fighting ? IN_FIGHT : 1)) || (this.wim.opened && look.wim !== null && near(look.wim, look.wim.y, WIM.share));
     };
     const add = (shape: Shape, item: Scenery, tilt = 0, stub = false) => {
       const version = this.version(item, shape), whole = !this.closed.has(this.shapes[shape][version]!) || all || tilt > 0 || stub || this.held.has(item.id) || (shape !== 'bush' && shape !== 'hollowbush' && opens(item));
@@ -1011,7 +1022,7 @@ export class ForestView implements LandView {
   pick(ground: { x: number; z: number }): Scenery | null {
     const across = (x: number, z: number) => x * this.right.x + z * this.right.z, upward = (x: number, z: number) => x * this.up.x + z * this.up.z;
     const px = across(ground.x, ground.z), py = upward(ground.x, ground.z), me = this.open.now > 0 ? this.last?.me : null;
-    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * this.open.now * 0.9 : false;
+    const open = me ? Math.hypot(px - across(me.x, me.z), py - upward(me.x, me.z) - 0.5 * this.up.y) < this.settings.open * this.wider * this.open.now * 0.9 : false;
     let best: Scenery | null = null;
     for (const chunk of this.chunks.values()) for (const s of chunk.scenery) {
       if ((!isTree(s) && s.kind !== 'bush') || !this.isStanding(chunk.cx, chunk.cz, s)) continue;

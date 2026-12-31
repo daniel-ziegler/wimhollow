@@ -36,7 +36,7 @@ const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: P
 SWUNG.push(mirror);
 
 // The two staffs that heal have no swing, only light that reaches somebody. The ghost shows once for each cast, and repeats what reaches enemies and friends.
-const LIGHTS: ReadonlySet<ItemId> = new Set<ItemId>(['bloom_staff', 'cloud_staff']);
+const LIGHTS: ReadonlySet<ItemId> = new Set<ItemId>(['bloom_staff', 'cloud_staff', 'moonwood_lantern']);
 const seen = new WeakMap<Player, number>();
 const mirrorOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.weapon; return piece?.mirrors && LIGHTS.has(piece.item) ? piece : null; };
 function shows(adventure: Adventure, player: Player, { item, elements }: SlotBuild, to: { x: number; z: number }) {

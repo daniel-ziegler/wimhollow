@@ -8,7 +8,7 @@ import { addFoe, hurtPlayer, isDown, removeFoe, resent, type Foe } from '../comb
 import { BOSS_IDS, grudgesOf, type Mind } from '../grudges';
 import { isChatting } from '../chatting';
 import { bossPage } from '../cooking';
-import { lateGifts, type LateKind } from '../late';
+import { lateGifts, wonLate, type LateKind } from '../late';
 import { gainXp } from '../levels';
 import { ONLY_NEAR, onlyOf } from '../one-attack';
 import { ITEMS, type Items, type ItemId, type RecipeId } from '../../items';
@@ -284,6 +284,7 @@ export abstract class Boss {
     const { adventure } = this, note = missedNote(this.late ?? this.kind, adventure.key(p)), { items, says } = this.partOf(p);
     this.parts.delete(p);
     if (adventure.recall(note)) adventure.remember(note, null);
+    if (this.late) wonLate(adventure, p, this.late);
     adventure.give(p, items);
     for (const item of Object.keys(items) as ItemId[]) if (item !== 'glow_gem') adventure.news('bag', { got: item }, p);
     const words = `You beat ${this.name.replace('The', 'the')}! ${says}`;

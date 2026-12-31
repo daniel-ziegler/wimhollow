@@ -15,7 +15,7 @@ import { bare, join, put } from '../shapes';
 import { closing, wayDone } from './closer-strip';
 import type { Strip } from './figures';
 import { CLOSERS, withoutWay } from '../../../rules/features/kinds/closers';
-import { TELLS, tempoOf } from '../../../rules/features/kinds/tells';
+import { tells, tempoOf } from '../../../rules/features/kinds/tells';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
 
 const { pinks, woods } = COLORS, CREAM = 0xfff0d4, SKIN = 0xf3dcc0, BLUSH = 0xec86aa;
@@ -95,7 +95,7 @@ function afterSlams(imp: SeenImp) {
 /** Both slams show where they will land. */
 export function slamStrip(imp: SeenImp): Strip | null {
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { sweeps, long, wide, wind, bounce, late, fall, down } = slamOf(imp.form, imp.gear, size * reach, afterSlams(imp)), { state, t } = imp;
-  if (TELLS.on && !sweeps) return null;
+  if (tells('totter') && !sweeps) return null;
   const around = sweeps ? { arc: Math.PI, look: 'plain' as const } : { look: 'slam' as const };
   if (state === 'pounce') return { long, wide, ...around, fill: 1, show: 1 - clamp((t - fall) / (down - fall)), aims: false };
   if (state !== 'wind' && state !== 'bounce' && state !== 'crouch') return null;
@@ -161,7 +161,7 @@ export class TotterFigure {
     let lean = 0.05 * sp, tall = 1 + Math.sin(time * 2.4) * 0.02 * (1 - sp), y = Math.abs(Math.sin(this.stride)) * 0.05 * sp * tempo.bounds, shake = 0, up = 0.9, mood: Mood = 'angry', reach = 0, tossed = 0;
     const sway = (k: number) => Math.sin(this.stride + k * 0.9) * 0.1 * sp + Math.sin(time * 2 + k) * 0.035;
     /** Nothing on the ground shows this slam, so the tower leans back further and stretches. */
-    const tells = TELLS.on && !sweeps, squeezes = state === 'crouch', since = now - this.landed;
+    const shows = tells('totter') && !sweeps, squeezes = state === 'crouch', since = now - this.landed;
     if (jumps) { this.jumped = state === 'spring'; } else if (this.jumped) { this.jumped = false; this.landed = now; }
     switch (jumps ? 'jump' : state) {
       // For whoever shoots at it: it squeezes itself together until it trembles, shoots up and forward, and comes down with all it has.
@@ -171,13 +171,13 @@ export class TotterFigure {
         else { const falls = clamp((q - 0.72) / 0.28); y = 4 * q * (1 - q) * 2.9; tall = 1 + 0.42 * Math.exp(-q * 3) + 0.12 * falls; lean = 0.2 * Math.sin(q * Math.PI); up = 1.5; mood = 'slam'; }
         break;
       }
-      case 'wind': { const q = clamp(t / wind), e = out3(clamp(q * 1.7)); lean = -e; tall = 1 - 0.09 * e; shake = Math.sin(now * 0.09) * 0.025 * q; up = 1.3; if (tells) { lean = -1.3 * e; tall = 1 + 0.1 * e; up = 1.5; } break; }
-      case 'bounce': { const q = clamp(t / (bounce * 0.62)), e = out3(q); lean = mix(1, -0.9, e); reach = 1 - e; y = Math.sin(q * Math.PI) * 0.34; tall = 1 + 0.12 * Math.sin(q * Math.PI); up = 1.3; if (tells) { lean = mix(1, -1.3, e); tall += 0.1 * e; up = 1.5; } break; }
+      case 'wind': { const q = clamp(t / wind), e = out3(clamp(q * 1.7)); lean = -e; tall = 1 - 0.09 * e; shake = Math.sin(now * 0.09) * 0.025 * q; up = 1.3; if (shows) { lean = -1.3 * e; tall = 1 + 0.1 * e; up = 1.5; } break; }
+      case 'bounce': { const q = clamp(t / (bounce * 0.62)), e = out3(q); lean = mix(1, -0.9, e); reach = 1 - e; y = Math.sin(q * Math.PI) * 0.34; tall = 1 + 0.12 * Math.sin(q * Math.PI); up = 1.3; if (shows) { lean = mix(1, -1.3, e); tall += 0.1 * e; up = 1.5; } break; }
       // The second slam comes late: the tower holds back and trembles, until the cap it threw up is down again.
       case 'crouch': { const e = out3(clamp(t / 260)); lean = mix(1, -1, e); reach = 1 - e; tall = 1 - 0.08 * e; shake = Math.sin(now * 0.09) * 0.025 * clamp(t / late); up = 1.3; tossed = Math.sin(clamp((t - 120) / (late - 120)) * Math.PI) * 1.5; break; }
       case 'pounce': {
         const q = clamp(t / fall), after = clamp((t - fall) / 160);
-        lean = q < 1 ? mix(tells ? -1.3 : -1, 1, q * q) : 1 - 0.1 * Math.sin(after * Math.PI); reach = q; mood = 'slam'; up = 1.4;
+        lean = q < 1 ? mix(shows ? -1.3 : -1, 1, q * q) : 1 - 0.1 * Math.sin(after * Math.PI); reach = q; mood = 'slam'; up = 1.4;
         tall = q < 1 ? mix(0.94, 1.22, q) : 1 + 0.22 * Math.exp(-after * 4) * Math.cos(after * 9);
         break;
       }

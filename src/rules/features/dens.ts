@@ -414,7 +414,8 @@ export class Dens {
       if (den === this.first || den.start ? waits : calm && quiet) continue;
       const here = living.get(den) ?? [], near = Math.min(Infinity, ...people.map(p => Math.min(far(p, den), ...here.map(imp => far(p, imp)))));
       if (here.length && near > DENS.sleeps) { for (const imp of here) this.imps.all.delete(imp.id); continue; }
-      if (den.rare && !here.length && !this.isIn(den as Den & { readonly rare: RareKind })) continue;
+      // Never while somebody still has it beside them at the home it had before nightfall.
+      if (den.rare && !here.length && (!this.isIn(den as Den & { readonly rare: RareKind }) || this.all.some(d => d.rare === den.rare && living.has(d)))) continue;
       if (den.crew || den.big) this.call(here);
       if (quiet && !here.length) continue;
       const extra = here.filter(imp => imp.night);

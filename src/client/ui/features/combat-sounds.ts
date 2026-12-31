@@ -226,6 +226,8 @@ export class FightSounds {
         if (h.weapon === 'fists') hiss(t, h.move === 2 ? 0.16 : 0.11, 500 * p, 1500 * p, 0.3, 0.04);
         // The waves of light have a sound of their own, see 'wave'. Before the large one it draws in the air.
         else if (h.weapon === 'cloud_staff') { if (!h.move) hiss(t + 0.08, 0.16, 700 * p, 2600 * p, 0.26, 0.05); else if (h.move === 2) hiss(t + 0.04, 0.22, 300, 1900, 0.22, 0.16); else { hiss(t + 0.06, 0.46, 300, 2200, 0.2, 0.38); hiss(t + 0.46, 0.2, 600, 2800, 0.34, 0.06); } }
+        // Only air: the light sings by itself, see 'hop'.
+        else if (h.weapon === 'moonwood_lantern') { if (h.move < 2) hiss(t + 0.12, 0.17, 700 * p, 2400 * p, 0.24, 0.06); else if (h.move === 2) { hiss(t + 0.1, 0.34, 300, 1900, 0.18, 0.28); hiss(t + 0.36, 0.2, 600, 2800, 0.32, 0.06); } else hiss(t + 0.03, 0.2, 400, 2200, 0.2, 0.1); }
         // It hums through the air. Its ray has a sound of its own.
         else if (h.weapon === 'storm_staff') {
           if (!h.move) hiss(t + 0.11, 0.14, 500 * p, 2300 * p, 0.55, 0.05);
@@ -358,6 +360,10 @@ export class FightSounds {
       case 'clink': tone(t, 0.07, 640 * p, 560, 0.35, 'triangle'); tone(t, 0.05, 1370 * p, 1250, 0.12); hiss(t, 0.03, 1500, 900, 0.25, 0.002); break;
       // A blow that something stops whole: a bright, wooden knock that rings on.
       case 'block': tone(t, 0.12, 300 * p, 150, 0.8); tone(t, 0.3, 1050 * p, 1030 * p, 0.2, 'triangle'); tone(t + 0.02, 0.36, 1575 * p, 1560 * p, 0.12); hiss(t, 0.05, 3000, 1400, 0.5, 0.002); break;
+      // The Moonwood Lantern's light: a small bell, and with each hop the next one of a scale, so that a long way is a tune.
+      case 'hop': { const f = [523, 587, 659, 784, 880, 1047, 1175, 1319][Math.min(7, h.n)]!; tone(t, 0.34, f, f * 1.003, 0.1, 'triangle'); tone(t, 0.16, f * 3, f * 3, 0.022, 'sine'); hiss(t, 0.1, 1800, 4200, 0.06, 0.02); break; }
+      case 'warded': hiss(t, 0.32, 500, 2600, 0.2, 0.1); [392, 587, 784].forEach((f, i) => tone(t + i * 0.05, 0.7, f, f * 1.003, 0.1, 'triangle')); break;
+      case 'saved': tone(t, 0.45, 120, 42, 0.95); hiss(t, 0.6, 3200, 300, 0.5, 0.012); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(t + 0.03 + i * 0.045, 1.1, f, f * 1.004, 0.13, 'triangle')); break;
       case 'healed': [659, 880].forEach((f, i) => tone(t + i * 0.08, 0.28, f, f, 0.12, 'triangle')); break;
       case 'beaten': tone(t, 0.3, 150, 40, 0.9); hiss(t + 0.1, 0.3, 3000, 700, 0.35); [660, 880, 1175].forEach((f, i) => tone(t + 0.16 + i * 0.07, 0.22, f, f, 0.13, 'triangle')); break;
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.

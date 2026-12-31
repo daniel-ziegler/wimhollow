@@ -63,16 +63,18 @@ class Card {
       root.classList.remove('on'); root.classList.add('still'); void root.offsetWidth; root.classList.add('on');
       requestAnimationFrame(() => root.classList.remove('still'));
     }
-    const share = Math.max(0, Math.min(1, told.health ?? 0)), words = JSON.stringify([told, face.length]);
+    // The health changes with every hit, and only its bar follows.
+    const share = Math.max(0, Math.min(1, told.health ?? 0)), well = `${share * 100}%`, words = JSON.stringify([{ ...told, health: told.health === null }, face.length, brief]);
+    if (part.bar.style.width !== well) part.bar.style.width = well;
     root.classList.toggle('brief', brief); root.classList.toggle('low', share < 0.35);
     if (words === this.said) return;
     this.said = words;
     part.face.innerHTML = face; part.name.textContent = told.name; dressCard(root, part.sign, part.level, target.side === 'foe' && !target.boss ? told.rank ?? 0 : null); part.what.textContent = told.what; part.text.textContent = told.text;
     // Lines of even length leave the box as wide as one long line, so it is drawn in to what they really take.
-    part.text.style.width = ''; const lines = document.createRange(); lines.selectNodeContents(part.text); const wide = lines.getBoundingClientRect().width;
-    if (wide) part.text.style.width = `${Math.ceil(wide) + 1}px`;
+    part.text.style.width = ''; if (!brief) { const lines = document.createRange(); lines.selectNodeContents(part.text); const wide = lines.getBoundingClientRect().width;
+    if (wide) part.text.style.width = `${Math.ceil(wide) + 1}px`; }
     part.has.innerHTML = told.has ? picture(told.has, false, true) : '';
-    part.well.hidden = told.health === null; part.bar.style.width = `${share * 100}%`;
+    part.well.hidden = told.health === null;
   }
 }
 
