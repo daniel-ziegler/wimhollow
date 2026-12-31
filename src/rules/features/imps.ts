@@ -7,6 +7,7 @@ import { PLAYER_RADIUS, STEP_MS, WALK_SPEED } from '../config';
 import type { Thing } from '../things';
 import type { Player } from '../world';
 import { CAIRNS_REACH } from './cairns';
+import { overBridge } from '../brook';
 import { isByCook } from '../cook';
 import { isAtWaystone } from '../waystones';
 import { fedOf } from './fed';
@@ -184,7 +185,7 @@ export const vigorOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vi
 const toughOf = (imp: Pick<Imp, 'vigor'>, now: number): number => (imp.vigor && now < imp.vigor.until ? imp.vigor.tough : 1);
 const KEEP_TRAIL = 700;
 /** About how long ago people see enemies, for a hit that doesn't say it. */
-const SEEN_LATE = 130;
+export const SEEN_LATE = 130;
 /** Whether a hit still carries it along. */
 export const isThrown = (imp: Imp, now: number) => !!imp.thrown && now < imp.thrown.at + imp.thrown.ms;
 /** How far to each side of straight ahead someone sees, in radians. */
@@ -596,7 +597,7 @@ export class Imps {
   private think(imp: Imp) {
     const { now } = this.adventure, own = kindOf(imp), { power } = own, t = (now - imp.since) * paceOf(imp);
     const slow = (rate: number) => { const k = Math.exp(-rate * STEP); imp.vx *= k; imp.vz *= k; };
-    const chases = imp.state === 'chase' || isWinding(imp.state) ? tempoOf(imp.kind).chases : 1, go = (tiles: number, angle: number) => { const k = Math.min(1, STEP * 9), speed = tiles * chases; imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
+    const chases = imp.state === 'chase' || isWinding(imp.state) ? tempoOf(imp.kind).chases : 1, go = (tiles: number, straight: number) => { const k = Math.min(1, STEP * 9), speed = tiles * chases, angle = this.overBridge(imp, straight); imp.vx += (Math.sin(angle) * speed - imp.vx) * k; imp.vz += (Math.cos(angle) * speed - imp.vz) * k; };
     const turn = (angle: number, rate: number) => { imp.facing += wrap(angle - imp.facing) * Math.min(1, STEP * rate); };
     const to = (at: { x: number; z: number }) => Math.atan2(at.x - imp.x, at.z - imp.z);
     const goal = imp.orders?.goal ?? null;
@@ -750,6 +751,13 @@ export class Imps {
     // Whoever is in there already may leave.
     if (!imp.orders && ((isHome(this.homes, body) && !isHome(this.homes, imp)) || (this.isNight && isKept(land, body) && !isKept(land, imp)))) return;
     imp.x = body.x; imp.z = body.z;
+  }
+  /** The way to walk for one that is after somebody on a bridge, or on one itself: by its end and not into its side. Any other way stays as it is. */
+  private overBridge(imp: Imp, angle: number): number {
+    const at = this.target(imp) ?? imp.orders?.goal, { decks } = this.adventure.land.map.wild ?? {};
+    if (!at || !decks || Math.cos(angle - Math.atan2(at.x - imp.x, at.z - imp.z)) < 0.5) return angle;
+    const via = overBridge(decks, imp, at);
+    return via ? Math.atan2(via.x - imp.x, via.z - imp.z) : angle;
   }
   /** How far it stays from the edge of a garden. */
   private room(imp: Imp) { return imp.orders && this.atGarden(imp.orders.goal) ? GARDEN_EDGE : GARDEN_PEACE; }

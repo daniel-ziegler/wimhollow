@@ -6,6 +6,7 @@ import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
 import { SKY } from '../../view/sky';
 import { fightOf } from '../../fight';
+import { allyBars } from '../../ally-bars';
 import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
@@ -32,6 +33,8 @@ const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 /** Whoever still presses after so many milliseconds is holding, and not just clicking. */
 const HOLD = 250;
 
+/** What heals with its left click. */
+const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'harvest_sickle']);
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
@@ -40,6 +43,12 @@ for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield
 export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
+  /** With something that heals in your hand every friend's health shows, and the one your healing goes to stands out. */
+  const aimBars = () => {
+    const { game } = app, { weapon, beam } = fight, onto = beam ? beam.to : app.pointedAt;
+    allyBars.heals = HEALERS.has(kinOf(weapon)) || HEALERS.has(weapon) || game.worn.pendant === 'life_pendant' || elementsOf(game).edges.get(game.you) === 'life';
+    allyBars.meant = allyBars.heals && onto !== null && onto !== game.you ? onto : null;
+  };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
   const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
   punch.type = 'button'; punch.textContent = 'Punch';
@@ -124,6 +133,7 @@ export const combat: StartScreen = app => {
       return true;
     },
     frame(now) {
+      aimBars();
       const late = later.frame(now); if (late !== null) app.ask('combat', { late });
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);

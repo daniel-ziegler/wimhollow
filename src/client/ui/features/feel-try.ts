@@ -3,6 +3,7 @@
 import { hands } from '../../hands';
 import { PRETEND } from '../../levels';
 import { query, REST } from '../../address';
+import { BASH, bashAgain } from '../../acorn-before';
 import { fightOf, PIVOT, SLOWDOWN, slowdown } from '../../fight';
 import { dashOf } from '../../dash';
 import { LOOK, type Element } from '../../pack/look';
@@ -65,7 +66,7 @@ import { menu } from '../menu';
 import { patchTry } from './patchwork-sum-try';
 import { chosen as byItself, waiting } from '../to-try';
 import { alliesTry, groupOf, groupText } from './allies-try';
-import { feelAs, FIRST_GROUP, type Group } from '../../allies/roles';
+import { BEST_DAMAGE, feelAs, FIRST_GROUP, FULL_GROUP, type Group } from '../../allies/roles';
 import { afterFreeze, button, inside, marking, none, pick, row } from './try-parts';
 import { knobsOf } from '../../tune';
 import { OWN } from '../../../rules/lab';
@@ -234,6 +235,8 @@ export function feelPage(app: App) {
   const crowdFor = (f: Fresh | null) => crowdOf(f?.fight ?? 'still')!, friendsFor = (f: Fresh | null) => (f?.ally ? 2 : 0), partyFor = (f: Fresh | null) => groupOf(f?.party);
   let crowd: Crowd = crowdOf(query.get('fight')) ?? crowdFor(about);
   let friends = query.has('ally') ? query.get('ally') === 'none' ? 0 : Math.min(MOST_FRIENDS, Math.max(0, Math.floor(Number(query.get('ally'))) || 2)) : friendsFor(about);
+  /** The bosses after the Tollstorm are only met with a full group in the best gear, because anything else says nothing about them. Tobias wants it so. */
+  const isLate = () => crowd.boss === 'knightshift' || crowd.boss === 'snufferer' || (crowd.boss === 'seamantis' && LAST.on);
   /** A tank, a healer and people who deal damage, in place of the friends. */
   const group = alliesTry(query.has('party') ? groupOf(query.get('party')) : partyFor(about), (party, dresses) => {
     friends = 0;
@@ -242,7 +245,14 @@ export function feelPage(app: App) {
     gather(party); if (!party) befriend(friendsFor(about));
     if (waves.on) mark(); else meet(crowd);
     // The first two bosses are met with the first weapons.
-  }, () => (crowd.boss === 'wartlock' || crowd.boss === 'seamantis' ? 'first' : 'later')), gather = (party: Group | null) => app.ask('testing', { party: party && groupText(party) });
+  }, () => (crowd.boss === 'wartlock' || crowd.boss === 'seamantis' ? 'first' : 'later'), () => isLate()), gather = (party: Group | null) => app.ask('testing', { party: party && groupText(party) });
+  /** Brings that group, unless it is there. */
+  const fill = () => {
+    if (!isLate()) return;
+    const party = { ...FULL_GROUP, mine: group.now?.mine ?? FULL_GROUP.mine }, was = about;
+    if (group.now && groupText(group.now) === groupText(party)) return;
+    friends = 0; group.show(party); wear(feelAs(party)); about = was; gather(party);
+  };
   const aggro = aggroTry(app, { mark, pressed }, { role: () => group.now?.mine ?? null, plays: mine => {
     const party = { ...FIRST_GROUP, gear: 'first' as const, ...group.now, mine }, was = about; friends = 0; group.show(party); wear(feelAs(party)); about = was; gather(party); mark(); remember();
   }, stands: on => {
@@ -254,10 +264,8 @@ export function feelPage(app: App) {
   /** Whom you fought before they only stood there. */
   let fought: Crowd | null = null;
   const befriend = (count: number) => { group.show(null); friends = count; app.ask('testing', { friends, runs: about?.ally === 'runs', fights: about?.ally === 'fights' }); };
-  /** A fight is over 4 seconds after the last enemy fell, and this leaves 10 more to right-click a friend. In milliseconds. */
-  const LULL = 14_000;
-  const sendCrowd = () => app.ask('testing', { meet: crowdText(crowd), ...(about?.id === 'your-group' && { rests: LULL }) });
-  const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; numbers.clear(); sendCrowd(); mark(); };
+  const sendCrowd = () => app.ask('testing', { meet: crowdText(crowd) });
+  const meet = (whom: Crowd) => { if (waves.on) waves.quit(); crowd = whom; fill(); numbers.clear(); sendCrowd(); mark(); };
   // The patchwork doesn't open by itself, because it would cover the bar at the top and stop whoever goes from one entry to the next.
   const tell = (f: Fresh) => app.say(plain(f.line) + (f.sews && !f.line.includes('Press P') ? ` ${hands.touch ? 'Open the bag' : 'Press P'} to see the patchwork.` : ''));
   /** The light, the weather and what stands beside you, as an entry wants them. */
@@ -428,6 +436,9 @@ export function feelPage(app: App) {
   const isPink = () => isRose(app.game.you, feel.weapon), pink = (on: boolean) => { app.ask('rose', { item: feel.weapon, on }); };
   const rosy = row('What it is made of', pressed(button('As it is', () => pink(false)), () => !isPink()), pressed(button('Rose quartz, one more patch', () => pink(true)), isPink)); gear.append(rosy.part);
   marks.push(() => { rosy.part.hidden = bare.has('weapon') || !canBeRose(feel.weapon); rosy.part.querySelectorAll('button')[1]!.textContent = `${canBeRose(feel.weapon) ? roseName(feel.weapon) : ''}, one more patch`; });
+  // It opens the page again, because the rules, the poses and the sliders all begin with one of the two.
+  const combo = row('Combo of the Acorn Shield', ...([false, true] as const).map(before => pressed(button(before ? 'As before: two slashes, then the bash' : 'New: the bash, then two slashes', () => { if (BASH.before !== before) bashAgain(before); }), () => BASH.before === before))); gear.append(combo.part);
+  marks.push(() => { combo.part.hidden = bare.has('weapon') || feel.weapon !== 'acorn_shield'; });
   // It is pink only once the server said so.
   let wasPink = ''; setInterval(() => { const now = `${feel.weapon} ${isPink()}`; if (now !== wasPink) { wasPink = now; mark(); } }, 200);
   const how = document.createElement('p'); marks.push(() => { const text = bare.has('weapon') ? null : HOW[feel.weapon]; how.textContent = text ? plain(text) : ''; how.hidden = !text; }); gear.append(how);
@@ -446,7 +457,7 @@ export function feelPage(app: App) {
   const pricks: Slider = { part: 'Bramble Thorn', key: 'pricks', name: 'Enemies hit you harder by, each Thorn', min: 0, max: 1, step: 0.01, was: THORN_PRICKS, get: () => THORN.pricks, set: value => { THORN.pricks = value; if (started) wear({ ...wish }); } };
   /** The link that opens all of this again. It also stands in the address, so that nothing is lost when the page changes to a newer version, and a note with N has it too. */
   const itself = REST ? `test=rest&item=${REST}` : 'test=feel';
-  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${SHIFT.from > 1 && crowd.boss === 'knightshift' ? `&stage=${SHIFT.from}` : NIGHTFALL.from > 1 && crowd.boss === 'snufferer' ? `&stage=${NIGHTFALL.from}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${canBeRose(feel.weapon) && isRose(app.game.you, feel.weapon) !== !!about?.rose ? `&rose=${about?.rose ? 'off' : 'on'}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${tellsText() ? `&tells=${tellsText()}` : ''}${othersText()}${legibleText()}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
+  const linkOf = () => { const moved = movedText(); return `/?${itself}&feel=${textOf(feel)}${about?.at ? `&at=${about.at}` : ''}${SHIFT.from > 1 && crowd.boss === 'knightshift' ? `&stage=${SHIFT.from}` : NIGHTFALL.from > 1 && crowd.boss === 'snufferer' ? `&stage=${NIGHTFALL.from}` : ''}${crowdText(crowd) === crowdText(crowdFor(about)) ? '' : `&fight=${crowdText(crowd)}`}${friends === friendsFor(about) ? '' : `&ally=${friends || 'none'}`}${(group.now ? groupText(group.now) : '') === (about?.party ?? '') ? '' : `&party=${group.now ? groupText(group.now) : 'none'}`}${about ? `&about=${about.id}` : ''}${canBeRose(feel.weapon) && isRose(app.game.you, feel.weapon) !== !!about?.rose ? `&rose=${about?.rose ? 'off' : 'on'}` : ''}${hitText() === 'splinters' ? '' : `&hit=${hitText()}`}${windText() === `${WIND},${WIND}` ? '' : `&wind=${windText()}`}${slowdown.now === SLOWDOWN ? '' : `&slow=${slowdown.now}`}${weaving.on ? '' : '&woven=off'}${chargeLook.now === 'bar' ? '' : `&charge=${chargeLook.now}`}${WHIP.on ? WHIP.much === 1 ? '' : `&whip=${WHIP.much}` : '&whip=off'}${GAITS.on ? '' : '&walk=today'}${PIVOT.on ? '' : '&pivot=today'}${BASH.before ? '&bash=before' : ''}${isMoved(pricks) ? `&pricks=${pricks.get()}` : ''}${lag.get() === lag.was ? '' : `&lag=${lag.get()}`}${rhythm.map(k => (isMoved(k) ? `&${k.key}=${k.get()}` : '')).join('')}${hangs.get() === hangs.was ? '' : `&hangs=${hangs.get()}`}${leap.get() === leap.was ? '' : `&leap=${leap.get()}`}${head.get() === head.was ? '' : `&head=${head.get()}`}${reactText() ? `&foe=${reactText()}` : ''}${rankMoves() ? `&rank=${rankMoves()}` : ''}${spreadMoves() ? `&spread=${spreadMoves()}` : ''}${threadMoves() ? `&thread=${threadMoves()}` : ''}${largeText() === (about?.large ? 'new,first' : 'before') ? '' : `&large=${largeText()}`}${dreadText() === (about?.dread ? 'new' : 'before') ? '' : `&elites=${dreadText()}`}${harderText() ? `&harder=${harderText()}` : ''}${crowdTextOf() === (about?.crowd ? 'new' : 'before') ? '' : `&crowd=${crowdTextOf()}`}${fierceText() === (about?.fierce ? 'new' : 'before') ? '' : `&fierce=${fierceText()}`}${remadeText() === 'on' ? '' : `&versions=${remadeText()}`}${FROM.part === (about?.from ?? 'early') ? '' : `&from=${FROM.part}`}${waysText() === USUAL ? '' : `&shows=${waysText()}`}${sourceText() ? `&source=${sourceText()}` : ''}${tellsText() ? `&tells=${tellsText()}` : ''}${othersText()}${legibleText()}${mixText() === (about?.mix ?? '') ? '' : `&mix=${encodeURIComponent(mixText() || '-,-')}`}${stackText() ? `&stacks=${encodeURIComponent(stackText())}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   let later = 0, told: (() => void) | null = null;
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, ...feel, enemies: crowdText(crowd), friends, group: group.now ? groupText(group.now) : 'none', sliders: movedText() || 'as in the game', hits: hitText(), wind: windText(), slowdown: slowdown.now, whip: WHIP.much, charge: chargeLook.now, reacts: reactText() || 'as in the game', elements: stackText() || 'as in the game', numbers: sourceText() || 'as in the game', others: others.strength, counts: SHOWN.on ? 'symbols' : 'none', tiers: rankMoves() || 'as in the game', newEnemies: remadeText(), seamantis: largeText(), wartlock: crowdTextOf(), elites: dreadText(), harder: HARDER.much, tells: `${TELLS.on ? 'swing' : 'marked'}.${PACE.now}`, tollstorm: fierceText(), shows: waysText(), mix: mixText() || 'as in the game' }));
   const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => history.replaceState(null, '', linkOf()), 300); };
@@ -540,7 +551,9 @@ export function feelPage(app: App) {
   section({ id: 'sources', name: 'Damage numbers', side: 'left', after: 'todo', element: sourceTry(app, { marks, mark, pressed }, () => remember(), () => befriend(2)) }); marks.push(() => hideSection('sources', about?.id !== 'damage-sources' && !sourceText()));
   section({ id: 'busy', name: 'Busy fights', side: 'left', after: 'todo', element: othersTry({ mark, pressed }, () => remember()) }); marks.push(() => hideSection('busy', about?.id !== 'busy-fight' && about?.id !== 'your-group' && !othersText() && !legibleText()));
   section({ id: 'aggro', name: 'Who has aggro', side: 'left', after: 'todo', element: aggro.element }); marks.push(() => hideSection('aggro', about?.id !== 'aggro'));
-  section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: group.element });
+  const builds = row('You wear', ...BEST_DAMAGE.map(([says, id]) => pressed(button(says, () => { const was = about; wear(sewnFeel(id)); about = was; mark(); }), () => feel.board === id))).part;
+  marks.push(() => { builds.hidden = !isLate() || group.now?.mine !== 'damage'; for (const id of ['gear', 'patches', 'elements']) hideSection(id, isLate()); });
+  section({ id: 'group', name: 'Your group', side: 'left', after: 'fierce-starts', element: inside(group.element, builds) });
   section({ id: 'sliders', name: 'Sliders', side: 'left', element: inside(...back, slows, knobs.element) });
   foot(sends.element); told = sends.again;
   // One element goes on whatever weapon you hold. The others are whole boards with gear of their own.
@@ -620,7 +633,7 @@ export function feelPage(app: App) {
 
   mark(); lay();
   return {
-    welcome() { if (!started) { started = true; setTimeout(() => { if (group.now && query.has('party') && !query.has('feel')) { const was = about; wear(feelAs(group.now)); about = was; mark(); } else app.ask('testing', { feel }); if (canBeRose(feel.weapon)) app.ask('rose', { item: feel.weapon, on: query.has('rose') ? query.get('rose') !== 'off' : !!about?.rose }); around(about, true); if (waves.asked || about?.waves && !query.has('fight')) waves.start(); else sendCrowd(); if (about?.food) foods.pack(); if (group.now) { friends = 0; gather(group.now); } else if (friends) befriend(friends); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
+    welcome() { if (!started) { started = true; setTimeout(() => { fill(); if (group.now && query.has('party') && !query.has('feel')) { const was = about; wear(feelAs(group.now)); about = was; mark(); } else app.ask('testing', { feel }); if (canBeRose(feel.weapon)) app.ask('rose', { item: feel.weapon, on: query.has('rose') ? query.get('rose') !== 'off' : !!about?.rose }); around(about, true); if (waves.asked || about?.waves && !query.has('fight')) waves.start(); else sendCrowd(); if (about?.food) foods.pack(); if (group.now) { friends = 0; gather(group.now); } else if (friends) befriend(friends); if (froze) app.say(frozeSays); else if (about) tell(about); }, 300); } },
     frame(now: number) {
       const inBag = !!document.querySelector('#bag:not([hidden])'); document.body.classList.toggle('in-bag', inBag);
       // The bag lets nothing behind it be used, and these sliders stand beside it.

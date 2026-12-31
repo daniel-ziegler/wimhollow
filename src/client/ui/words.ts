@@ -1,6 +1,5 @@
-// The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
+// The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control there shows what they mean.
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
-import { menus } from './menus-on';
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
@@ -79,7 +78,7 @@ let held = false;
 /** Whoever has done it once doesn't need to be told how in every tooltip. */
 const KNOWN = 'wimhollow-explained', known = () => { try { return localStorage.getItem(KNOWN) !== null; } catch { return false; } };
 const heard: (() => void)[] = [];
-/** Whether someone holds Control or C now. */
+/** Whether someone holds Control now. */
 export const explains = () => held;
 /** Called when that changes. */
 export const onExplain = (then: () => void) => { heard.push(then); };
@@ -87,7 +86,8 @@ export const onExplain = (then: () => void) => { heard.push(then); };
 const shows = () => [...document.querySelectorAll<HTMLElement>('dl.words')].some(e => e.offsetWidth > 0);
 /** Browsers close the tab with Ctrl+W, and W is for walking. No page can stop that key, but it can have the browser ask first. */
 const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !menus.small && !e.ctrlKey && !e.metaKey && !e.altKey);
+/** C opens the whole tooltip, see brief.ts. */
+const isKey = (e: KeyboardEvent) => e.key === 'Control';
 const down = new Set<string>();
 function hold(now: boolean) {
   if (now === held) return;
@@ -126,5 +126,5 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   if (open) learned();
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = hands.touch;
-  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + (menus.small ? 'Ctrl' : 'C') + '</kbd> for all of them' : ''}.`}</p>`;
+  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + 'Ctrl' + '</kbd> for all of them' : ''}.`}</p>`;
 }
