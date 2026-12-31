@@ -3,8 +3,9 @@ import type { Adventure } from '../adventure';
 import type { Player } from '../world';
 import { keepSafe } from './combat';
 import type { Feature } from './feature';
+import { isAtTop } from './levels';
 import { isMistCleared } from './mist';
-import { forgetOutfits, isChoosingOutfit, offerOutfit } from './outfits';
+import { forgetOutfits, giveAll, hasAll, isChoosingOutfit, offerOutfit } from './outfits';
 
 /** Nothing hurts someone while they choose, nor for this long after, in milliseconds. */
 const SAFE = 2000;
@@ -12,14 +13,14 @@ const SAFE = 2000;
 const PATH_AFTER = 7000;
 /** Goes to `ending` for the land and to `map` for the small map: whether the path to the mountain is there. */
 export type PathNews = { t: 'path'; open: boolean };
-/** They have an outfit to choose. `late` is when they won before, and left without choosing. */
-export type EndingNews = { t: 'won'; late: boolean };
+/** They have an outfit to choose. `late` is when they won before, and left without choosing. `all`: they are at the highest level, and every outfit is theirs. */
+export type EndingNews = { t: 'won'; late: boolean; all?: true };
 
-interface After { choosing: Set<Player>; /** When to tell them of the path. */ path: Map<Player, number> }
+interface After { choosing: Set<Player>; /** When to tell them of the path. */ path: Map<Player, number>; /** Whom to look at again for the highest level, and when. */ looks: number; top: WeakSet<Player> }
 const afters = new WeakMap<Adventure, After>();
 const afterOf = (adventure: Adventure) => {
   let after = afters.get(adventure);
-  if (!after) afters.set(adventure, after = { choosing: new Set(), path: new Map() });
+  if (!after) afters.set(adventure, after = { choosing: new Set(), path: new Map(), looks: 0, top: new WeakSet() });
   return after;
 };
 /** Set once they have won. Older saves have 'won' or 'seen' there. */
@@ -28,7 +29,7 @@ const note = (adventure: Adventure, player: Player) => `ending:${adventure.key(p
 function bring(adventure: Adventure, player: Player, late: boolean) {
   if (!isChoosingOutfit(adventure, player)) return;
   afterOf(adventure).choosing.add(player);
-  adventure.news('ending', { t: 'won', late } satisfies EndingNews, player);
+  adventure.news('ending', { t: 'won', late, ...(hasAll(adventure, player) && { all: true as const }) } satisfies EndingNews, player);
 }
 
 /** Someone beat the Wartlock. Outfits are there for everyone who has none, also if they won before there were any. */
@@ -68,7 +69,11 @@ export const ending: Feature = {
   },
   left(adventure, player) { const { choosing, path } = afterOf(adventure); choosing.delete(player); path.delete(player); },
   step(adventure) {
-    const { choosing, path } = afterOf(adventure);
+    const after = afterOf(adventure), { choosing, path, top } = after;
+    if (adventure.gear && adventure.now >= after.looks) {
+      after.looks = adventure.now + 1000;
+      for (const player of adventure.players.values()) if (!top.has(player) && isAtTop(adventure, player)) { top.add(player); if (giveAll(adventure, player)) bring(adventure, player, false); }
+    }
     for (const player of choosing) {
       keepSafe(adventure, player, SAFE);
       if (!isChoosingOutfit(adventure, player)) choosing.delete(player);

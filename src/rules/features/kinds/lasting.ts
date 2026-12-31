@@ -32,9 +32,9 @@ export type Part = keyof typeof PARTS;
 export const isPart = (value: unknown): value is Part => typeof value === 'string' && Object.hasOwn(PARTS, value);
 
 /** So many times its usual health an enemy of this kind and rank has where it is this dangerous, whether or not it is on. strong: in a stronghold. */
-export function lastsAt(kind: ImpKind, danger: number, rank = 0, strong = false): number {
+export function lastsAt(kind: ImpKind, danger: number, rank = 0, strong = false, /** It isn't one of the scary ones there. */ mild = false): number {
   // An Elite whose own numbers in dread.ts give it more health already has the final ones there, so it never gets `least` on top.
-  const least = strong || sturdyOf(kind, rank) > 1 ? 1 : LASTING.least[kind] ?? LASTING.least.others;
+  const least = strong || (!mild && sturdyOf(kind, rank) > 1) ? 1 : LASTING.least[kind] ?? LASTING.least.others;
   if (rank < (LASTING.spared[kind] ?? 0)) return least;
   const { by, share } = LASTING, next = by.findIndex(([from]) => danger < from), last = by.at(-1)!;
   const times = next === 0 ? by[0]![1] : next < 0 ? last[1] : mix(by[next - 1]![1], by[next]![1], clamp((danger - by[next - 1]![0]) / (by[next]![0] - by[next - 1]![0])));

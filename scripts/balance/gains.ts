@@ -10,6 +10,7 @@ import type { Den } from '../../src/rules/features/dens';
 import { STRONGHOLD } from '../../src/rules/features/hunts';
 import type { ImpKind } from '../../src/rules/features/kinds';
 import { useDread } from '../../src/rules/features/kinds/dread';
+import { isWildMild } from '../../src/rules/features/kinds/dread';
 import { lastsAt } from '../../src/rules/features/kinds/lasting';
 import { XP } from '../../src/rules/features/levels';
 import { powerOf, tierOf } from '../../src/rules/features/kinds/ranks';
@@ -49,7 +50,7 @@ for (let seed = 1; seed <= Number(SEEDS); seed++) {
   adventure.remember('guide:step', 99); adventure.remember('seamantis:back', 1); adventure.remember('bellwether:back', 1); adventure.remember('tiers:days', [16, 0]);
   const dens = densOf(adventure).finish(), inner = dens as unknown as { size(den: Den): number; fromStart(den: Den): number };
   const homes = dens.all.map(den => {
-    const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong) }; });
+    const strong = dens.strong(den), foes = dens.ranksOf(den, inner.size(den), true).map((rank, i): Foe => { const kind = strong?.[i]?.[0] ?? den.crew?.[i % den.crew.length] ?? den.kind; return { kind, rank, lasts: lastsAt(kind, dangerOf(adventure, den, inner.fromStart(den)), rank, !!strong, isWildMild(kind, rank)) }; });
     const silk = foes.reduce((n, f) => n + silkOf(tierOf(f.rank)), 0) * (strong ? STRONGHOLD.silk : 1) + (strong ? VIOLET * STRONGHOLD.prize.length : 0), rare = foes.reduce((n, f) => n + (ODDS[tierOf(f.rank)] ?? 0), 0) * (strong ? STRONGHOLD.rare : 1);
     const xp = foes.reduce((n, f) => n + Math.round((f.kind === 'bellstilt' ? XP.bellstilt : XP.enemy) * powerOf(f.kind, f.rank).worth), 0);
     return { den, strong: !!strong, foes, silk, rare, xp };

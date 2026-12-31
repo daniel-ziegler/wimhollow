@@ -1,13 +1,26 @@
 // What makes Elites scary, and everyone above them: more health, and one attack of each kind that is very hard to get away from, so that a group wants somebody who holds them and somebody who heals.
-// Every one of these still shows before it comes, and whoever runs away gets away. In the game are only those in LIKED: the combat lab turns the rest on (ui/features/dread-knobs.ts).
+// Every one of these still shows before it comes, and whoever runs away gets away. The switch for all of them is `DREAD.on`, and TAMED takes single kinds back out of the game.
+import { campAt } from '../../camps-land';
+import type { WorldMap } from '../../map';
 import type { ImpKind } from './index';
 import { FORGET, isFrom, tierOf, type TierId } from './ranks';
 
-export const DREAD = { on: false };
-/** The ones that Tobias liked are in the game, from the Elite on, whether or not the rest is on. */
+/** The switch: whether the Elites of every kind are scary in the game. The camps (camp-grounds/) are tuned with it on, and without it most of them are far too easy. The combat lab sets its own for each thing to try (ui/features/dread-knobs.ts). */
+export const DREAD = {
+  on: true,
+  /** What comes with them below an Elite: the quick hits of Veterans (NICKS) and the wider clouds of plain Bellstilts. In the game only those in a camp have it (`isLower`), so that Veterans where people begin stay as they were. */
+  below: false,
+};
+/** Whether one below an Elite has its part of this. */
+export const isLower = (map: WorldMap, { home }: { readonly home: { readonly x: number; readonly z: number } }): boolean => DREAD.on && (DREAD.below || inCampAt(map, home));
+/** Whether this spot belongs to a camp, with the ground around it from where help comes. */
+const inCampAt = (map: WorldMap, { x, z }: { readonly x: number; readonly z: number }) => campAt(map, x, z, 12) !== null;
+/** Kinds that are left as they were, whatever the switch says. Put one here to take only that kind back. */
+export const TAMED: ReadonlySet<ImpKind> = new Set<ImpKind>([]);
+/** The ones that Tobias tried and liked by themselves. They are in the game from the Elite on, whether or not the rest is on. */
 const LIKED: ReadonlySet<ImpKind> = new Set<ImpKind>(['bellstilt']);
 /** Whether this one is as scary as described here. */
-export const isDread = (kind: ImpKind, rank = 0): boolean => FEARED.has(kind) && (DREAD.on || (LIKED.has(kind) && isFrom('elite', rank)));
+export const isDread = (kind: ImpKind, rank = 0): boolean => FEARED.has(kind) && !TAMED.has(kind) && (DREAD.on || (LIKED.has(kind) && isFrom('elite', rank)));
 /** Whose numbers here are the final ones: Tobias tried them as they are, so what makes all enemies harder (harder.ts) isn't put on top of them. */
 export const isFinal = (kind: ImpKind, rank = 0): boolean => LIKED.has(kind) && isDread(kind, rank) && isFrom('elite', rank);
 /** So many times the health that its step on the ladder gives it (strength.ts makes big kinds gain less there, so an Elite of those had hardly three times a Grunt's). Those above gain less here, because they have more already. */
@@ -25,10 +38,24 @@ export const sturdyOf = (kind: ImpKind, rank: number): number => (isDread(kind, 
 export const fierceOf = (kind: ImpKind, rank: number): number => (isDread(kind, rank) ? FIERCE[tierOf(rank)] ?? 1 : 1);
 export const mostOf = (kind: ImpKind, rank: number): number | undefined => (isDread(kind, rank) && FIERCE[tierOf(rank)] ? HEAVY.most : undefined);
 /** Whether this one has the attack of an Elite. */
-export const isScary = ({ kind, rank = 0 }: { readonly kind: ImpKind; readonly rank?: number }) => isDread(kind, rank) && isFrom('elite', rank);
+export const isScary = ({ kind, rank = 0, mild }: { readonly kind: ImpKind; readonly rank?: number; readonly mild?: number | undefined }) => !mild && isDread(kind, rank) && isFrom('elite', rank);
+/** In the wild one person often meets an Elite alone, and nobody wins alone against a scary one (`npm run balance:lone`). So there they are as before: `mild` stands on that enemy, with the part of its harm that is left, and `health` is the part of its health. The same goes for strongholds, where even good groups of four won only about half of their fights with the scary ones. Only the camps (camp-grounds/) have those, and Supper under the Rock and the Lone Pier go easy on whoever comes alone (`ease`). */
+export const isWildMild = (kind: ImpKind, rank: number): boolean => !LIKED.has(kind) && isDread(kind, rank) && isFrom('elite', rank);
+/** Whether one that comes into the world here is such a mild one. The lab has only scary ones. */
+export const isMildAt = (map: WorldMap, kind: ImpKind, rank: number, at: { readonly x: number; readonly z: number }): boolean => !DREAD.below && isWildMild(kind, rank) && !inCampAt(map, at);
+export const mildOf = (kind: ImpKind, rank: number): { health: number; harm: number } => ({ health: 1 / sturdyOf(kind, rank), harm: 1 / fierceOf(kind, rank) });
+/** Makes one that nobody has touched yet mild, or as scary as it is meant to be. */
+export function ease(imp: { readonly kind: ImpKind; readonly rank: number; lasts?: number; mild?: number }, mild: boolean): boolean {
+  if (!!imp.mild === mild || !isWildMild(imp.kind, imp.rank)) return false;
+  const { health, harm } = mildOf(imp.kind, imp.rank);
+  imp.lasts = (imp.lasts ?? 1) * (mild ? health : 1 / health);
+  if (mild) imp.mild = harm; else delete imp.mild;
+  return true;
+}
 /** Call it after any change of what makes them last longer. */
 export const dreadAnew = () => { for (const forget of FORGET) forget(); };
-export function useDread(on: boolean) { if (DREAD.on !== on) { DREAD.on = on; dreadAnew(); } }
+/** For the lab and for measuring: with everything that comes with them, wherever they are. */
+export function useDread(on: boolean) { DREAD.below = on; if (DREAD.on !== on) { DREAD.on = on; dreadAnew(); } }
 
 /** The Bellstilt. wide: how far its clouds spread, next to now. mends: what part of its whole health everyone else gets back every second in a cloud that is open, and `most` in one fight. It never mends itself or another Bellstilt.
  * `plain` is every one below an Elite. The petals are only an Elite's: speed in tiles a second (people walk 4.4 and a petal flies 4.1 otherwise), big: how large, blow: what it takes when it hits, and harm: so many times the poison. It leads whoever runs, until `locks` before it shoots. */
