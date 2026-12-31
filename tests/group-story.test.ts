@@ -25,6 +25,7 @@ import { ARRIVES, DOOR, fromMarket, LIGHT_AT, mendedMarket } from '../src/rules/
 import { mountainOf } from '../src/rules/mountain';
 import type { ServerMessage } from '../src/rules/protocol';
 import type { Player } from '../src/rules/world';
+import { PULL } from '../src/rules/pulling';
 import { AdventureSave } from '../src/server/adventure-save';
 import { Room } from '../src/server/room';
 import { Save, type Database, type Row } from '../src/server/save';
@@ -49,7 +50,8 @@ function world() {
       me, heard, leave() { talks.delete(talk); line.closed(); },
       bag: () => adventure.bag(me),
       ask: (feature: string, ask: object) => send({ t: 'ask', feature, ask }),
-      use: (id: number) => send({ t: 'use', id }),
+      /** And waits as long as pulling a plant takes. */
+      use(id: number) { send({ t: 'use', id }); wait(PULL.takes + 500); },
       put: (item: string, x: number, z: number) => send({ t: 'useItem', item, x, z }),
       go: ({ x, z }: { x: number; z: number }, dx = 0, dz = 0) => adventure.moveTo(me, x + dx, z + dz),
       give(items: Items) { adventure.give(me, items); wait(600); },

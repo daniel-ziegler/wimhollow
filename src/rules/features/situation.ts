@@ -23,7 +23,7 @@ import { endToad, halveToad, toadOf, wakeToad } from './toad';
 import { setLinked } from './first-energy';
 
 /** The next ones come this long after the last one fell, in milliseconds. */
-export const AGAIN_MS = 2500;
+const AGAIN_MS = 2500;
 const MOST = 30;
 /** The health of someone who only stands there: more than any combo takes. */
 const STANDS = 600;
@@ -39,8 +39,6 @@ export class Situation {
   private readonly hurt = new WeakMap<Imp, { hp: number; at: number }>();
   private down = false;
   private clearAt: number | null = null;
-  /** The next ones come this long after the last one fell, for something to try between two fights. */
-  rests: number = AGAIN_MS;
   private readonly comers: Comer[] = [];
   private boss: GiantId | null = null;
   /** They do only this, and nobody falls. */
@@ -213,7 +211,7 @@ export class Situation {
     if (isDown(adventure, player)) { this.down = true; return; }
     const left = this.foes.some(foe => foe && impsIn(adventure).has(foe.id) && foe.state !== 'dead') || (this.boss === 'wartlock' ? toadOf(adventure) !== null : this.boss !== null && bossesOf(adventure).length > 0);
     if (left && !this.down) { this.clearAt = null; return; }
-    this.clearAt ??= adventure.now + this.rests;
+    this.clearAt ??= adventure.now + AGAIN_MS;
     if (this.down || adventure.now >= this.clearAt) this.fight();
   }
 }

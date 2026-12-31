@@ -1,3 +1,6 @@
 /* What a piece will do stronger the next time, or with a bit of healing. */
 #hud #worn .slot.set-off { box-shadow: 0 0 0 3px #4fc4b0, 0 0 14px 5px #4fc4b0aa; }
 .between-spark { position: fixed; left: -8px; top: -8px; z-index: 6; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(#fff 20%, #7fe8d4 50%, #4fc4b000 72%); box-shadow: 0 0 12px 5px #4fc4b0aa; pointer-events: none; }
+/* On the open patchwork, above its patches. */
+.between-spark.on-board { z-index: 60; }
+.between-sooner { position: fixed; left: 0; top: 0; z-index: 7; color: #fff3c0; font-size: 1rem; font-weight: 800; white-space: nowrap; text-shadow: 0 0 3px #1d1830, 0 1px 3px #1d1830, 0 0 8px #1d1830; pointer-events: none; }

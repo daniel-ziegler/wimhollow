@@ -29,6 +29,10 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   // Large soft wings, a low breath under a hood, and what happens to lamps.
   gusts: ({ t, p, tone, hiss }) => { hiss(t, 0.42, 220 * p, 900 * p, 0.75, 0.12); tone(t, 0.34, 120, 48, 0.6); },
   looms: ({ t, tone, hiss }) => { hiss(t + 0.35, 1.2, 160, 620, 0.5, 0.5); [87, 92].forEach(f => tone(t + 0.5, 1.5, f, f * 0.8, 0.3, 'triangle')); },
+  // One long breath in, and what was under the cloak comes shut. A heavy thing that takes off, and that falls.
+  inhales: ({ t, p, tone, hiss }) => { hiss(t, 0.55, 260 * p, 1900 * p, 0.8, 0.42); tone(t, 0.5, 70, 150, 0.45, 'triangle'); },
+  shuts: ({ t, tone, hiss }) => { hiss(t, 0.3, 1400, 160, 1, 0.004); tone(t, 0.55, 88, 26, 1.35); tone(t + 0.02, 0.3, 210, 60, 0.5, 'triangle'); },
+  soars: ({ t, tone, hiss }) => { hiss(t, 0.5, 160, 1300, 0.85, 0.06); hiss(t + 0.7, 0.55, 2200, 260, 0.6, 0.45); tone(t + 0.7, 0.55, 420, 90, 0.22, 'triangle'); },
   flutters: ({ t, p, tone, hiss }) => { for (let i = 0; i < 9; i++) hiss(t + i * 0.055, 0.045, 700 * p, 1700 * p, 0.34, 0.012); [740, 622, 698].forEach((f, i) => tone(t + i * 0.12, 0.12, f, f * 0.94, 0.08, 'triangle')); },
   dims: ({ t, tone, hiss }) => { hiss(t, 2.6, 1500, 120, 0.42, 0.3); [392, 311, 233, 175].forEach((f, i) => tone(t + i * 0.55, 0.8, f, f * 0.92, 0.17, 'triangle')); },
   lampout: ({ t, tone, hiss }) => { hiss(t, 0.3, 2600, 500, 0.4, 0.004); tone(t, 0.25, 520, 210, 0.14, 'triangle'); },
