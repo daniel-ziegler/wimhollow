@@ -12,6 +12,8 @@ import * as ram from '../../src/rules/features/bosses/bellwether';
 import * as alike from '../../src/rules/features/bosses/alike';
 import * as mantis from '../../src/rules/features/bosses/seamantis';
 import * as finals from '../../src/rules/features/bosses/last';
+import { EARLY } from '../../src/rules/features/late';
+import { lift } from '../../src/rules/features/levels';
 import * as toads from '../../src/rules/features/toad';
 import { STEP_MS } from '../../src/rules/config';
 import { bossesOf, callBoss } from '../../src/rules/features/bosses';
@@ -95,6 +97,8 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   places.forEach((place, i) => party!.add(players[i]!, place));
   if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
   // KIT=7 or KIT=10: good boards of that level as people come by them on the way (client/allies/kits.ts), instead of the best there are. The tank keeps its own, because the one from there can't hold a boss: it has no Acorn Rattle. At 7 it has only seven patches of them.
+  if (process.env.KIT) players.forEach(p => lift(adventure, p, Number(process.env.KIT)));
+  if (process.env.EARLY) EARLY.harder = Number(process.env.EARLY);
   if (process.env.KIT) players.forEach((p, i) => { const level = Number(process.env.KIT) as 7 | 10, { name } = places[i]!; if (name === 'Tank') { if (level === 7) { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free).sort((x, y) => Number(y.item === 'acorn_rattle') - Number(x.item === 'acorn_rattle') || Number(x.item === 'gem_heart') - Number(y.item === 'gem_heart')), few = new Set(sewn.slice(0, 7)); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); } if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); return; } for (const [item] of KITS[level][name] ?? KITS[level].Sword!) adventure.give(p, { [item]: 1 }); wearKit(adventure, p, name, level); if (say) console.log(boardOf(adventure, p).pieces.map(q => q.item).join(' ')); });
   // SWAP=bloom_staff:moonwood_lantern gives everybody who has the one the other instead.
   if (process.env.SWAP) { const [from, to] = process.env.SWAP.split(':') as [ItemId, ItemId]; players.forEach(p => { const all = boardOf(adventure, p); if (!all.pieces.some(q => q.item === from)) return; adventure.give(p, { [to]: 1 }); lay(adventure, p, { ...all, pieces: all.pieces.map(q => (q.item === from ? { ...q, item: to } : q)) }); if (!boardOf(adventure, p).pieces.some(q => q.item === to)) throw new Error(`${to} does not fit there`); }); }
