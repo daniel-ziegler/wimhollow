@@ -64,7 +64,9 @@ const MARGIN = 4; // chunks grown past the edge of the world, so you never see i
 const APRON = 12; // the same past its first edges, where the land itself goes on there
 const SPARE = 1; // chunks kept ready just off the screen
 /** How long a picture may spend on chunks just off its edge, in milliseconds: as you walk, and behind the loading screen. */
-const GROW_MS = { walking: 3, hurried: 40 };
+const GROW_MS = { walking: 3, close: 8, hurried: 40 };
+/** The longer the closer the next one comes. Once it can be seen all of it has to be made at once, which stops the picture. */
+const growFor = (far: number) => GROW_MS.walking + (GROW_MS.close - GROW_MS.walking) * Math.min(1, Math.max(0, (SPARE * CHUNK - far) / (SPARE * CHUNK - EDGE)));
 /** This close to the picture, in tiles, a chunk that has begun to grow is finished at once: the backdrop is drawn a little wider than the picture. */
 const EDGE = 3.5;
 /** How long a picture may grow land where you are about to be moved, in milliseconds. */
@@ -720,7 +722,7 @@ export class ForestView implements LandView {
     this.shore?.frame(look, this.hurried); this.drops?.frame(look, this.hurried); this.market?.frame(look, this.hurried);
     this.missing = missing.length + this.due.size + (this.mountain?.missing ?? 0) + (this.market?.missing ?? 0) + (this.shore?.missing ?? 0) + (this.drops?.missing ?? 0);
     // What you would see missing is grown at once. The rest waits its turn, so walking stays smooth.
-    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : Math.max(GROW_MS.walking, Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
+    const grown = performance.now() + (this.hurried ? GROW_MS.hurried : Math.max(growFor(missing[0]?.far ?? 0), Math.min(8, look.elapsed * 250))); // a slow computer has fewer pictures for it
     for (const { cx, cz, far, chunk } of missing) {
       const now = far <= 0 || (far <= EDGE && chunk !== undefined);
       if (!now && performance.now() >= grown) break;
