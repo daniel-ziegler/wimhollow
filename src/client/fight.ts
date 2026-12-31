@@ -54,7 +54,7 @@ const EARLY = 1100;
 /** How long a hit of yours holds the picture of your punch and of the imps. The last number is for a hit that beats one. */
 const STOP = { fists: [35, 35, 63, 88], thorn_sword: [38, 42, 80, 86, 91], greatsword: [52, 56, 84, 98], bloom_staff: [0, 0, 0, 0], willow_bow: [0, 0, 0, 0, 0, 0, 0], edelweiss_spear: [31, 31, 38, 66, 0, 28, 78, 92], harvest_sickle: [31, 13, 18, 28, 59, 0, 77], acorn_maul: [77, 77, 77, 91], acorn_shield: [66, 66, 96, 0, 105], /** Most where the two turns bite. */ nightglass_daggers: [40, 25, 25, 50, 220, 280, 30, 170, 0, 60, 90] } as const satisfies Record<Kin, readonly number[]>;
 /** The same for the weapons of the second tier, which have combos of their own. */
-const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 200, 560], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 112, 0, 62, 118] };
+const STOP_OWN: { [W in WeaponName]?: readonly number[] } = { moonsliver: [59, 31, 31, 35, 88, 0, 91], /** Much more than any other: it goes into them, sticks, and is ripped out again. */ nightglass_halberd: [180, 280, 280, 560, 460, 600, 150, 440], frostfang: [66, 66, 80, 112, 0, 115], bellringer: [91, 91, 115, 122, 128], storm_staff: [46, 65, 85, 112, 125, 28, 135], silver_shield: [20, 49, 20, 49, 26, 26, 70, 0, 88], nightglass_shield: [56, 56, 64, 112, 0, 62, 118] };
 /** Moves that go on through a hit instead of stopping: how much of that time they lose. The Silver Staff creeps on through its hits, so that each is felt and the movement still never ends. */
 const GOES_ON: { readonly [W in WeaponName]?: readonly number[] } = { storm_staff: [0.85, 0.85, 0.85, 0.85, 0.85] };
 /** For trying (view/features/swing-knobs.ts): this weapon's own list, which can be changed from now on. The last number is still for a hit that beats one. */
@@ -158,7 +158,7 @@ export type Happening =
   /** What the second tier does on top: a feather leaves, a hammer rings, a wave or a ring of light leaves a staff, the tip of a spear hits here, and lightning leaves a staff, leaps from it or gathers in it. See view/features/tiers.ts. */
   | { t: 'feather' | 'toll' | 'wave' | 'tip' | 'bolt' | 'blast' | 'shot' | 'lands' | 'charged' | 'pours' | 'cracks' | 'lets-out' | 'sends' | 'comes' | 'pops'; by: number; x: number; z: number; dir: number; n: number }
   /** The Moonwood Harp, see view/features/harp.ts: a note bounces on, somebody goes on to another song, or plays it for everyone. n: which one of the melody. */
-  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; n: number }
+  | { t: 'hop' | 'song' | 'chorus'; by: number; x: number; z: number; song: number; n: number; /** How often this note has bounced. */ hop?: number }
   /** Someone comes down with a Kettle Drum, see view/features/energy.ts. */
   | { t: 'drum'; by: number; x: number; z: number; reach: number }
   /** A turn of the Silver Greatsword's spin begins, and after the last one it comes to rest. n: which of them, from 0, and of: how many there are. */
@@ -525,6 +525,8 @@ export class Fight {
     const x = me.x + Math.sin(way) * far, z = me.z + Math.cos(way) * far;
     return { x: x + (to.x - x) * drops, z: z + (to.z - z) * drops };
   }
+  /** Whatever holds up your own blade holds up the one on its hook too, or that one would fly on ahead of it. */
+  private hangsOn(lost: number) { for (const { flung } of this.imps.values()) if (flung?.around?.by === this.game.you) { flung.at += lost; flung.around.caught += lost; } }
   /** One picture of your own turn with the hook: whoever it comes past is hit now, and not only once the server says so. */
   private hooks(swing: Swing, now: number) {
     const { contact } = WEAPONS.nightglass_halberd.special, { reach } = WEAPONS.nightglass_halberd.special, { x, z } = this.game.position, t = (now - swing.at) * swing.quick - contact;
@@ -563,12 +565,14 @@ export class Fight {
       const lost = held * (mine ? GOES_ON[mine.weapon]?.[mine.move] ?? 1 : 1);
       // The next swing may begin when it would have without the stop, so nobody attacks slower for hitting.
       if (mine) { mine.at += lost; mine.lent = (mine.lent ?? 0) + lost; }
+      this.hangsOn(lost);
       this.stopped = now;
       for (const imp of this.stop.imps) { imp.hitAt += held; if (imp.feltAt !== undefined) imp.feltAt += held; }
       if ((this.stop.left -= elapsedMs) <= 0) this.stop = null;
     } else if (this.slowed > 0) {
       const lost = elapsedMs * (1 - this.tempo), mine = this.swings.get(this.game.you);
       if (mine) { mine.at += lost; this.again += lost; }
+      this.hangsOn(lost);
       for (const imp of this.imps.values()) if (!imp.hp) imp.hitAt += lost;
       this.lag += lost;
       this.slowed = this.hunted(this.game.you, this.game.position.x, this.game.position.z) ? 0 : this.slowed - elapsedMs;

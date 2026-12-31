@@ -1,21 +1,44 @@
-// The mouse's own picture: a small arrow cut like a leaf, and a mitten over what can be pressed. It glows while you attack, so that nobody loses it in a fight.
+// The mouse's own picture: a small, clean arrow, which turns green over what can be pressed. It glows while you attack, so that nobody loses it in a fight.
 // The browser draws it like any other cursor, the glow too, so it is never behind the hand. The styles of the page say `cursor: pointer` as always, and vite.config.ts puts these pictures there.
+import { CURSOR } from './address';
 
 const INK = '#2a1b2c';
-/** Each is drawn on 32 by 32, and points at `at`. */
-const ARROW = { at: [3, 3], draw: (light: string, shade: string, vein: string) => `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12.6 16.6C14.4 20 16.6 23 20.4 25.6" stroke-width="6.4"/><path d="M12.6 16.6C14.4 20 16.6 23 20.4 25.6" stroke="${shade}" stroke-width="2.6"/><path d="M3 3C2.4 10.6 3.8 17.6 7.4 23.6C8.6 20.4 10.2 18 12.6 16.6C15.6 15.4 19.4 15.2 23.8 16C19.4 9.6 12 5 3 3Z" fill="${shade}"/><path d="M3 3C2.4 10.6 3.8 17.6 7.4 23.6C8.6 20.4 10.2 18 12.6 16.6Z" fill="${light}" stroke="none"/><path d="M5.6 6.4 11.4 14.8" stroke-width="1.3" stroke="${vein}"/></g>` };
-const mitten = (hand: string) => (light: string, shade: string) => `<g stroke="${INK}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="${hand}" fill="${light}"/><path d="M9.6 24.4H21.8V28.4A1.6 1.6 0 0 1 20.2 30H11.2A1.6 1.6 0 0 1 9.6 28.4Z" fill="#3aa292"/><path d="M20.4 16.8C20.9 18.6 20.6 20.4 19.6 22" fill="none" stroke="${shade}" stroke-width="2"/></g>`;
-const HAND = { at: [11, 3], draw: mitten('M8.6 5.4A2.9 2.9 0 0 1 14.4 5.4V11.6C19.2 11.4 23.6 12.6 23.8 16.4C24 19.6 23.2 22 21.8 24.4H9.6C7.8 21.8 4.8 19.4 4.2 16.6C3.8 14.4 6.4 13.6 8.6 15.8Z') };
-const OPEN = { at: [15, 15], draw: mitten('M9 9.4C9.4 5.6 12.4 3.6 15.8 3.6C20 3.6 23.6 6.6 23.8 12.4C24 17.6 23.4 21.2 21.8 24.4H9.6C7.8 21.8 4.8 18.4 3.8 15.6C3.2 13.4 6 12.2 8.8 14.8Z') };
-const FIST = { at: [15, 15], draw: mitten('M8.6 13.4C8.8 10.4 11.6 9.2 15.4 9.2C20 9.2 23.6 10.6 23.8 15.4C24 19.2 23.4 21.8 21.8 24.4H9.6C7.4 22.4 5.2 20.4 5 17.6C4.8 15.4 6.6 14 8.6 15Z') };
-type Shape = { at: number[]; draw(light: string, shade: string, vein: string): string };
+/** How it looks as usual, over what can be pressed, and while you attack. */
+type State = 'plain' | 'press' | 'lit';
+type Colors = Record<State, readonly string[]>;
+/** All are drawn upright with the tip at 0,0, about 28 long, and turned to the left afterwards. `whole` is the outline. */
+const halves = (whole: string, half: string, light: string, shade: string, more = '') => `<path d="${whole}" fill="${light}"/><path d="${half}" fill="${shade}" stroke="none"/>${more}<path d="${whole}" fill="none"/>`;
+const bar = (line: string, color: string, wide: number) => `<path d="${line}" stroke-width="${wide + 4}"/><path d="${line}" stroke="${color}" stroke-width="${wide}"/>`;
+const LOOKS = {
+  arrow: {
+    colors: { plain: ['#fffaf0', '#a9dbea'], press: ['#a9ecdb', '#5cc4b0'], lit: ['#ffffff', '#bdf0fb'] } as Colors,
+    draw: ([light, shade]: readonly string[]) => halves('M0 0C4.6 6.6 7.8 14.4 8.8 23Q8.9 24.8 7.3 24.2C4.8 22.6 2.4 21.4 0 20.8C-2.4 21.4 -4.8 22.6 -7.3 24.2Q-8.9 24.8 -8.8 23C-7.8 14.4 -4.6 6.6 0 0Z', 'M0 1.6V19.9C-2.6 20.4 -5 21.6 -7.8 23.4C-6.8 14.6 -4 7.4 0 1.6Z', light!, shade!),
+  },
+  sword: {
+    colors: { plain: ['#fbfdff', '#b9c8d8'], press: ['#d5fff2', '#6fd3bf'], lit: ['#ffffff', '#a5ecff'] } as Colors,
+    draw: ([light, shade]: readonly string[]) => `${bar('M0 20V28', '#a5673f', 2.8)}${halves('M0 0L4 6V17.5H-4V6Z', 'M0 1.6V17H-3.9V6Z', light!, shade!)}${bar('M-5.6 18.6H5.6', '#e2b765', 2)}`,
+  },
+  spirit: {
+    colors: { plain: ['#b9effb', '#62c3e8', '#f4feff'], press: ['#ffe9a8', '#ffbf5e', '#fffbe8'], lit: ['#d9fbff', '#7fe0fa', '#ffffff'] } as Colors,
+    draw: ([light, shade, heart]: readonly string[]) => halves('M0 0C5.4 5.4 8 10 7.8 15C7.8 18.6 8.8 21 11 23C7.8 23.8 5.4 23 3.8 21C3.4 24.2 2 26.8 -.6 28.8C-1 25.8 -2 23.4 -3.8 21C-5.4 23 -7.8 23.8 -11 23C-8.8 21 -7.8 18.6 -7.8 15C-8 10 -5.4 5.4 0 0Z', 'M0 1.4C-5 6 -7 10.4 -6.8 15C-6.8 18.4 -7.4 20.6 -9 22.3C-6.8 22.4 -5 21.4 -3.8 19.6C-2.2 21.4 -1 23.6 -.2 26C-.4 18 -3 14 0 1.4Z', light!, shade!, `<path d="M1.8 7.4C4.8 11 5 15 2 18C.4 15 .4 11 1.8 7.4Z" fill="${heart}" stroke="none"/>`),
+  },
+};
+/** The other two can be tried with ?cursor=sword and ?cursor=spirit. */
+const LOOK = CURSOR in LOOKS ? LOOKS[CURSOR as keyof typeof LOOKS] : LOOKS.arrow;
+/** Where the tip is in a picture of 32 by 32. */
+const TIP = 3.5;
+interface Shape { state: State; /** Held down, it is a little smaller. */ size: number }
+const ARROW: Shape = { state: 'plain', size: 1 }, PRESS: Shape = { state: 'press', size: 1 }, HELD: Shape = { state: 'press', size: 0.84 }, LIT: Shape = { state: 'lit', size: 1 };
 
 /** Room around it for the glow, in pixels. */
 const ROOM = 16;
-/** glow: from 0 to 1. The dark ring outside keeps the light visible on snow and sand. */
-const svg = ({ draw }: Shape, glow: number, scale: number) => {
-  const size = glow ? 32 + 2 * ROOM : 32;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size * scale}" height="${size * scale}" viewBox="0 0 ${size} ${size}">${glow ? `<defs><radialGradient id="g"><stop offset="0" stop-color="#d8fbff" stop-opacity=".75"/><stop offset=".45" stop-color="#7fe9ff" stop-opacity=".9"/><stop offset=".72" stop-color="#2fb4ee" stop-opacity=".5"/><stop offset="1" stop-color="#1c6fd0" stop-opacity="0"/></radialGradient></defs><circle cx="26" cy="27" r="24" fill="url(#g)" opacity="${glow}"/><g transform="translate(${ROOM} ${ROOM})">${draw('#ffffff', '#c9f6ff', '#4fb3d9')}</g>` : draw('#fff8e6', '#f1d49b', '#b98a4e')}</svg>`;
+/** One layer of the glow, which follows the outline: how far it reaches, how soft it is and its color. */
+const layer = (name: string, reach: number, soft: number, color: string) => `<feMorphology in="SourceAlpha" operator="dilate" radius="${reach}"/><feGaussianBlur stdDeviation="${soft}" result="${name}"/><feFlood flood-color="${color}"/><feComposite in2="${name}" operator="in" result="${name}"/>`;
+const GLOW = `<filter id="g" x="-60%" y="-60%" width="220%" height="220%">${layer('far', 2.2, 3.2, '#4fd8ff')}${layer('near', 1.4, 0.9, '#dcfbff')}<feMerge><feMergeNode in="far"/><feMergeNode in="far"/><feMergeNode in="near"/></feMerge></filter>`;
+/** glow: from 0 to 1. */
+const svg = ({ state, size: big }: Shape, glow: number, scale: number) => {
+  const room = glow ? ROOM : 0, size = 32 + 2 * room, drawn = `<g transform="translate(${TIP + room} ${TIP + room}) rotate(-45) scale(${big})" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">${LOOK.draw(LOOK.colors[state])}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size * scale}" height="${size * scale}" viewBox="0 0 ${size} ${size}">${glow ? `<defs>${GLOW}</defs><g filter="url(#g)" opacity="${glow}">${drawn}</g>` : ''}${drawn}</svg>`;
 };
 const picture = async (shape: Shape, glow: number, scale: number) => {
   const image = new Image(); image.src = `data:image/svg+xml,${encodeURIComponent(svg(shape, glow, scale))}`; await image.decode();
@@ -24,7 +47,7 @@ const picture = async (shape: Shape, glow: number, scale: number) => {
 };
 /** What a style says, with `otherwise` for browsers that can't. Null if this one can't show it. */
 const style = async (shape: Shape, glow: number, otherwise: string) => {
-  const [one, two] = await Promise.all([picture(shape, glow, 1), picture(shape, glow, 2)]), room = glow ? ROOM : 0, to = `${shape.at.map(n => n + room).join(' ')}, ${otherwise}`;
+  const [one, two] = await Promise.all([picture(shape, glow, 1), picture(shape, glow, 2)]), tip = Math.round(TIP - 0.5) + (glow ? ROOM : 0), to = `${tip} ${tip}, ${otherwise}`;
   return [`image-set(url("${one}") 1x, url("${two}") 2x) ${to}`, `-webkit-image-set(url("${one}") 1x, url("${two}") 2x) ${to}`, `url("${one}") ${to}`].find(value => CSS.supports('cursor', value)) ?? null;
 };
 
@@ -38,7 +61,7 @@ let shown = 0, last = -Infinity, at: { x: number; y: number } | null = null;
 /** Call once, as the page starts. */
 export async function drawCursors() {
   const { style: root } = document.documentElement, set = (name: string, value: string | null) => { if (value) root.setProperty(name, value); };
-  const [arrow, hand, open, fist, dim, lit] = await Promise.all([style(ARROW, 0, 'default'), style(HAND, 0, 'pointer'), style(OPEN, 0, 'grab'), style(FIST, 0, 'grabbing'), style(ARROW, 0.5, 'default'), style(ARROW, 1, 'default')]);
+  const [arrow, hand, open, fist, dim, lit] = await Promise.all([style(ARROW, 0, 'default'), style(PRESS, 0, 'pointer'), style(PRESS, 0, 'grab'), style(HELD, 0, 'grabbing'), style(LIT, 0.5, 'default'), style(LIT, 1, 'default')]);
   set('--cursor', arrow); set('--cursor-hand', hand); set('--cursor-grab', open); set('--cursor-grabbing', fist);
   glows.push(null, dim!, lit!);
   window.addEventListener('pointermove', e => { at = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; }, { passive: true });

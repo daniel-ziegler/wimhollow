@@ -1,10 +1,10 @@
-// The Moonwood Harp, the endgame weapon of supporters: a small harp of pale moonwood with caps of nightglass. It stands along y like the others, held at the foot of its pillar, with the box and the strings to one side.
+// The Moonwood Harp, the endgame weapon of supporters: a small harp of midnight blue moonwood with caps of nightglass. In a hand, light flows up through its wood, and its strings are light (`inkDream`): what is as pale as EDGE here shines. It stands along y like the others, held at the foot of its pillar, with the box and the strings to one side.
 import * as THREE from 'three';
 import type { Shape } from '../items';
 import { NIGHTGLASS } from '../../makings/nightglass';
 import { ball, join, O, piece, rod, wound } from './pieces';
 
-const { DEEP, GLASS, EDGE, WRAP } = NIGHTGLASS, WOOD = 0xded8e8, DARK = 0x948aae;
+const { DEEP, GLASS, EDGE, WRAP } = NIGHTGLASS, WOOD = 0x3b3a86, DARK = 0x2a2766;
 export function moonwoodHarp(): Shape {
   return {
     solid: join([

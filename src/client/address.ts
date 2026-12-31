@@ -45,6 +45,8 @@ const given = AS_ALPHA ? new URLSearchParams([...said].filter(([key]) => IN_ALPH
 export const CHECKS_SPEED = !__TRY__ && !AS_ALPHA && given.has('speedtest');
 /** Whether this page has what only the team uses: notes, the menus that jump around, the whole map. On the prototype, test copies and pages made for trying, but not on the live game or in the alpha. */
 export const OURS = !AS_ALPHA && !CHECKS_SPEED && takesNotes(__TRY__ ? '' : location.hostname);
+/** Which look of the mouse's arrow the team tries (cursor.ts): ?cursor=sword or ?cursor=spirit. */
+export const CURSOR = (OURS && given.get('cursor')) || 'arrow';
 /** Whether the team's page looks for moments in which the world goes dark (view/dark.ts): ?dark. */
 export const WATCHES_DARK = OURS && given.has('dark');
 /** The situation that this page opens in, or null in the ordinary game. '' is one that the address describes by itself. */
