@@ -3,10 +3,11 @@
 import type { Adventure } from '../adventure';
 import { ROUND_MS } from '../daytime';
 import { levelThere } from '../hard-places';
+import type { Land } from '../land';
 import { clamp, mix } from '../numbers';
 import { hasWon, isPathOpen } from './ending';
 import { isIntro } from './guide-steps';
-import { rankOf, TIER_IDS } from './kinds/ranks';
+import { isFrom, rankOf, TIER_IDS } from './kinds/ranks';
 import { levelOf, MOST_LEVEL } from './levels';
 
 /** How far out and how late are both from 0 to 1, and together they give the danger of a home, also from 0 to 1. */
@@ -82,6 +83,9 @@ export function dangerOf(adventure: Adventure, home: Home, way: number) {
   if (level !== null) return dangerAt(SPREAD.near + (SPREAD.far - SPREAD.near) * (level - 1) / 6, lateIn(adventure));
   return dangerAt(way + (home.onMountain ? HARDER.mountain : home.inHollow ? HARDER.hollow : 0), lateIn(adventure));
 }
+/** About which level people should have for an enemy: that of the area it is in, and more from an Elite on. */
+export const levelOfFoe = (land: Pick<Land, 'map'>, { x, z, rank }: { readonly x: number; readonly z: number; readonly rank: number }): number =>
+  Math.max(levelThere(land, x, z) ?? 1, isFrom('elite', rank) ? 2 + rank : 0);
 /** The same as `ranksAt` for a home of this world. */
 export function ranksFor(adventure: Adventure, home: Home, way: number, many: number, more = false): number[] {
   if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);

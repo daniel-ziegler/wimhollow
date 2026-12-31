@@ -54,3 +54,5 @@
 /* On the page to try it, beside the settings and not under them. */
 @media (min-width: 900px) { .trying-feel #hud #gathered { left: max(320px, 50% - 1055 * var(--bar)); } }
 @media (prefers-reduced-motion: reduce) { #hud #gathered p.find, #satchel .waits, .find .glow { animation: none !important; } .find .shine, .find .spark { display: none; } }
+/* What it is for, the first time. */
+#gathered .find .now { padding: 0; background: none; color: var(--deep); font: 700 .8em/1.15 Nunito, ui-rounded, system-ui, sans-serif; }

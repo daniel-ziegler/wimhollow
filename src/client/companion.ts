@@ -12,6 +12,7 @@ import { REVIVE } from '../rules/features/revive';
 import { beatsOf, breathsOf, reading } from './beats';
 import { fightOf } from './fight';
 import { AT_STONES, HARD, hardAt, hardGround, isHarder, pastStones, type HardId, type HardPlace } from '../rules/hard-places';
+import { levelOfFoe } from '../rules/features/tier-spread';
 import { mountainOf } from '../rules/mountain';
 import { mistOf } from './mist';
 import type { Game } from './game';
@@ -80,6 +81,8 @@ const PACE = {
   /** The same for the old stones, where a single step counts. */
   steps: 100,
   /** So far ahead of you it looks for places that are too hard for you, in tiles, and how fast you have to walk there, in tiles a second. */
+  /** Enemies this near, in tiles, and this many levels above you look scary to it, but it says so only after so long, in milliseconds. */
+  scary: { near: 11, above: 2, again: 4 * 60_000 },
   warns: [4, 7], strolls: 1,
   /** At the old stones it warns you every time you pass them, but not while you step back and forth over the edge: you have to be away from there for so long first. Where something else comes first, the warning waits for at most so long. In milliseconds. */
   outside: 20_000, late: 10_000,
@@ -340,6 +343,7 @@ export class Companion {
   warns(now: number, quiet: boolean, hidden: boolean): WimLineId | null {
     const { game, warned } = this, me = game.me?.shown;
     if (me && now - this.lookedAt >= PACE.steps) { this.lookedAt = now; this.warnsAtStones(now, me, hidden); }
+    if (me) this.fears(now, me, quiet);
     if (!warned || !me || quiet || this.words || !this.here || now - this.warnedAt < PACE.looks || Math.hypot(this.pace.x, this.pace.z) < PACE.strolls || this.isDanger(me)) return null;
     this.warnedAt = now;
     const { level } = standingOf(game), here = hardAt(game.land, me.x, me.z), speed = Math.hypot(this.pace.x, this.pace.z);
@@ -351,6 +355,23 @@ export class Companion {
       return line;
     }
     return null;
+  }
+
+  private fearedAt = -Infinity; private peeredAt = -Infinity; private fears_ = 0;
+  /** Says that enemies near you look scary, if they are much stronger than you and haven't seen you yet. */
+  private fears(now: number, me: Spot, quiet: boolean) {
+    if (now - this.peeredAt < PACE.looks) return;
+    this.peeredAt = now;
+    // What it says at the edge of a hard area is enough for a while.
+    if (this.words && (this.urgent || this.warnedAt === now)) this.fearedAt = Math.max(this.fearedAt, now - PACE.scary.again + 45_000);
+    if (quiet || this.words || !this.here || now - this.fearedAt < PACE.scary.again || this.isDanger(me)) return;
+    const { game } = this, { level } = standingOf(game), fight = fightOf(game);
+    for (const imp of fight.imps.values()) {
+      if (!fight.standing(imp) || apart(imp, me) > PACE.scary.near || levelOfFoe(game.land, imp) < level + PACE.scary.above) continue;
+      this.fearedAt = now;
+      this.murmur(wimText(this.fears_++ % 2 ? 'scary.tough' : 'scary.guys'));
+      return;
+    }
   }
 
   /** It has only just begun, so a click was meant for something else. */

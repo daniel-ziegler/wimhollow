@@ -189,19 +189,24 @@ function needsOne(adventure: Adventure, player: Player): boolean {
   const step = farmStep(adventure, player), bag = adventure.bag(player);
   return step === 'cook' ? (bag.dewberry ?? 0) < 3 : (step === 'pick' || step === 'plant') && !PLANTER_SEEDS.some(seed => bag[seed]);
 }
+/** One more of this plant on free ground, as close to a place as there is room. It stands for itself: no other sprouts once it is picked. */
+export function plantNear(adventure: Adventure, kind: WildKind, [midX, midZ]: readonly [number, number], from = 0): boolean {
+  const things = [...adventure.things.values()];
+  for (let i = 0; i < 200; i++) {
+    const r = from + Math.sqrt(i) * 0.6, x = Math.round((midX + Math.sin(i * 2.4) * r) * 100) / 100, z = Math.round((midZ + Math.cos(i * 2.4) * r) * 100) / 100;
+    if (!adventure.land.isFree(x, z, ROOM) || things.some(t => far(t, { x, z }) < PATCH.near)) continue;
+    adventure.clearGround(x, z);
+    extras.set(adventure, (extras.get(adventure) ?? new Set()).add(adventure.add(kind, x, z).id));
+    return true;
+  }
+  return false;
+}
 function spareOne(adventure: Adventure) {
   const { now } = adventure, spots = lastPicked(adventure);
   if (!spots.length || now - (spared.get(adventure) ?? -Infinity) < SPARE.rests || adventure.thingsOf(LAST).filter(t => !t.state.gone).length >= SPARE.many || ![...adventure.players.values()].some(p => needsOne(adventure, p))) return;
   spared.set(adventure, now);
-  const things = [...adventure.things.values()];
   // Somebody may have built there since, so a little further away will do.
-  for (let i = 0; i < 200; i++) for (const [midX, midZ] of spots) {
-    const r = Math.sqrt(i) * 0.6, x = Math.round((midX + Math.sin(i * 2.4) * r) * 100) / 100, z = Math.round((midZ + Math.cos(i * 2.4) * r) * 100) / 100;
-    if (!adventure.land.isFree(x, z, ROOM) || things.some(t => far(t, { x, z }) < PATCH.near)) continue;
-    adventure.clearGround(x, z);
-    extras.set(adventure, (extras.get(adventure) ?? new Set()).add(adventure.add(LAST, x, z).id));
-    return;
-  }
+  for (const spot of spots) if (plantNear(adventure, LAST, spot)) return;
 }
 
 export const wildCrops: Feature = {

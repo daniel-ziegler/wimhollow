@@ -34,7 +34,7 @@ const SHARES = { bed: 40, night: 12, desk: 10, light: 14, table: 24, seat: 14, s
 export type Part = keyof typeof SHARES;
 export const PARTS = Object.keys(SHARES) as Part[];
 /** The pieces of plain furniture, and what one takes in all. */
-const PLAIN_SHARES = { bed: 22, double: 34, night: 8, desk: 6, light: 9, table: 16, round: 14, seat: 8, stool: 5, bench: 10, sofa: 22, store: 20, dresser: 18, small: 4, rug: 10, deco: 6 } as const;
+const PLAIN_SHARES = { bed: 22, double: 34, night: 8, desk: 6, light: 9, table: 16, round: 14, seat: 8, stool: 5, bench: 10, sofa: 22, store: 20, dresser: 18, small: 4, rug: 10, deco: 6, flowerbox: 6, pot: 5, shrub: 7, trough: 10, barrel: 8 } as const;
 export type PlainPart = keyof typeof PLAIN_SHARES;
 export const PLAIN_PARTS = Object.keys(PLAIN_SHARES) as PlainPart[];
 export type PieceId = `${Pack}_${Part}` | `${Basic}_${PlainPart}`;
@@ -115,7 +115,9 @@ function meet(a: Box, b: Box, spare = HAIR): boolean {
 function farFromBox(box: Box, at: Spot) { const { x, z } = into(box, at); return Math.hypot(Math.max(0, Math.abs(x) - box.wide), Math.max(0, Math.abs(z) - box.deep)); }
 
 /** How high the middle of a hanging piece is, so that it stays on a wall 1.75 tall. */
-const hungAt = (id: PieceId) => 1.52 - roomOf(id).high;
+const hungAt = (id: PieceId) => (isSill(id) ? 0.7 : 1.52 - roomOf(id).high);
+/** What hangs under a window, where other things that hang need a wall without one. */
+export const isSill = (id: PieceId) => partOf(id) === 'flowerbox';
 /** How high over the ground a piece is. */
 export function heightOf(land: Pick<Land, 'things'>, { piece, on }: Pick<Stands, 'piece' | 'on'>): number {
   if (hangs(piece)) return hungAt(piece);
@@ -124,7 +126,7 @@ export function heightOf(land: Pick<Land, 'things'>, { piece, on }: Pick<Stands,
 }
 /** How a piece hangs on a straight or slanting wall: in its middle, on either side. */
 function sidesOf(wall: Thing, piece: PieceId): Stands[] {
-  if (wall.kind !== 'wall' || formOf(wall.state) > DIAGONAL || wall.state.pane === true) return [];
+  if (wall.kind !== 'wall' || formOf(wall.state) > DIAGONAL || (wall.state.pane === true) !== isSill(piece)) return [];
   const [a, b] = endsOf(wall), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, long = Math.hypot(b.x - a.x, b.z - a.z), out = WALL_THICK - 0.03 + roomOf(piece).back!;
   return [0, 1, 2, 3, 4, 5, 6, 7].flatMap(way => { const to = outOf({ x: 0, z: 0, way }, { x: 0, z: 1 }); return Math.abs(to.x * (b.x - a.x) + to.z * (b.z - a.z)) < 0.01 * long ? [{ piece, x: x + to.x * out, z: z + to.z * out, way, on: 0 }] : []; });
 }
@@ -144,13 +146,14 @@ export function holderOf(land: Land, at: Stands): Thing | undefined { for (const
 export const isHeld = (land: Land, at: Stands) => holderOf(land, at) !== undefined;
 
 /** Why a piece can't stand somewhere, in words for players, and the number of what is in its way. */
-export interface Refusal { why: string; by?: number }
+/** near: the closed ground that it is too close to. */
+export interface Refusal { why: string; by?: number; near?: Closed }
 /** What the world keeps free, see features/furnishing.ts, which knows where the puzzles are. */
 export interface Closed { x: number; z: number; radius: number; why: string }
 /** Null when it fits. but: the numbers of what doesn't count, because it is what is being moved. */
 export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly Closed[], at: Stands, but: ReadonlySet<number> = new Set()): Refusal | null {
   const { piece } = at, own = roomOf(piece), box = boxOf(at), rug = isRug(piece), base = heightOf(land, at), low = base + own.low, high = base + own.high, wide = Math.hypot(own.x, own.z);
-  if (hangs(piece)) { if (!isHeld(land, at)) return { why: 'This one hangs on a straight or slanting wall' }; }
+  if (hangs(piece)) { if (!isHeld(land, at)) return { why: isSill(piece) ? 'This one hangs under a window' : 'This one hangs on a straight or slanting wall' }; }
   else if (at.on) {
     const table = land.things.get(at.on), under = table && standsOf(table), top = under && roomOf(under.piece).top;
     if (!under || !top || !isLittle(piece)) return { why: 'That’s no table' };
@@ -165,7 +168,7 @@ export function refusalOf(land: Land, people: Iterable<Spot>, closed: readonly C
       if (land.beyond(x, z) ? !land.hasRoom(x, z, 0.05) : tile === undefined || tile === 'water') return { why: 'Too close to the water' };
       if (!land.beyond(x, z) && land.steep(x, z)) return { why: 'It’s too steep here' };
     }
-    for (const c of closed) if (farFromBox(box, c) < c.radius) return { why: c.why };
+    for (const c of closed) if (farFromBox(box, c) < c.radius) return { why: c.why, near: c };
     for (const { x, z } of tilesAround(box, wide)) for (const s of land.roundOn(x, z)) if (farFromBox(box, s) < s.radius - 0.02) return { why: 'A tree, bush or rock is in the way' };
   }
   if (!hangs(piece) && !at.on) for (const stairs of land.flights) if (storyOf(stairs) === land.level || storyOf(stairs) === land.level - 1) {

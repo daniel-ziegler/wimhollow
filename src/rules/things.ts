@@ -46,11 +46,11 @@ export const THINGS = {
   /** lock says what keeps it shut, such as 'garden'. With 'key' people can try it, and it opens for whoever has one. recipe is what it teaches, if anything. */
   chest: { name: 'Chest', radius: 0.45, state: { open: false, lock: '', recipe: '' }, use: s => (s.open || (s.lock && s.lock !== 'key') ? null : 'Open') },
   /** A fence puzzle, see features/puzzle.ts. board says which, and fence lists the corners it has reached. clues counts the hints given, see features/crow.ts. */
-  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0, /** It has sunk into the ground for good, see features/cave.ts. */ gone: false, /** Whether it has come out of the ground. */ up: true, /** Not even its sign is there yet. */ waits: false, /** How far its cave is, see CAVE in cave.ts, and who opened the crystal in it. */ cave: 0, by: 0 } },
+  garden: { name: 'Garden', radius: 0, state: { board: 'thicket', fence: '', solved: false, clues: 0, /** It has sunk into the ground for good, see features/cave.ts. */ gone: false, /** Everyone has solved it, so people can build here (`allDone` in features/own-puzzles.ts). */ free: false, /** Whether it has come out of the ground. */ up: true, /** Not even its sign is there yet. */ waits: false, /** How far its cave is, see CAVE in cave.ts, and who opened the crystal in it. */ cave: 0, by: 0 } },
   /** Part of the hedge along the path to the gardens in the forest. gate is the garden that opens it. shape only changes its looks. See features/grove.ts. */
   bramble: { name: 'Bramble', radius: s => (s.open ? 0 : 0.5), state: { gate: '', open: false, shape: 0, turn: 0 } },
   /** The cairn puzzle, see features/cairns.ts. moves lists the moves made in this step, and deal says which stones the last step had then. hint is the last move that the crow showed. place says which of them it is, see features/puzzle-places.ts. */
-  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, up: true, waits: false, cave: 0, by: 0 } },
+  cairns: { name: 'Cairns', radius: 0, state: { step: 0, moves: '', solved: false, deal: 0, hint: '', place: 'cairns1', /** As for gardens. */ gone: false, free: false, up: true, waits: false, cave: 0, by: 0 } },
   cairn_slab: { name: 'Slab', radius: 0.5, state: { small: false, place: 'cairns1' } },
   /** Any item lying in the world. While it is gone, until says when it comes back. See features/gathering.ts. */
   pickup: { name: 'Pick-up', radius: 0, state: { item: 'stone', gone: false, until: 0, /** An extra one that comes back only while this many play, and the id of the one it lies beside. */ group: 1, of: 0, /** Beside a pond, where it comes back sooner. */ pond: false }, use: s => (s.gone ? null : 'Take') },
@@ -67,7 +67,7 @@ export const THINGS = {
   wild_cloudberry: { name: 'Cloudberries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
-  ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
+  ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0, /** See features/boulders.ts. */ loose: false } },
   /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. */
   rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', fled: 0 } },
   /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */

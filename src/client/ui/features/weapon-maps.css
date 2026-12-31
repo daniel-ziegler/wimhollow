@@ -62,11 +62,22 @@
 #weapon-maps .shut { position: absolute; z-index: 1; right: -.5rem; top: -.5rem; }
 #weapon-maps :is(.shut, .back) svg { width: 1.2rem; height: 1.2rem; }
 #weapon-maps .back { display: none; }
+/* What the spirit knows. */
+#weapon-maps .tabs { display: flex; justify-content: center; gap: .5rem; margin: 0 0 .7rem; }
+#weapon-maps .tabs[hidden] { display: none; }
+#weapon-maps .tabs button { min-height: 2.75rem; padding: 0 1.1rem; border: 3px solid var(--ink); border-radius: 1.4rem; background: #2f7f83; color: #fbf3dc; font: 600 1.1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#weapon-maps .tabs button[aria-pressed=true] { background: #f5e9d2; color: var(--ink); }
+#weapon-maps .list .sold em.none-yet { color: #7a5130; }
+#weapon-maps .riddles li { align-items: baseline; margin-top: .5rem; padding: .55rem .8rem; border-radius: .9rem; background: #f3e4c3; }
+#weapon-maps .riddles q { font-size: 1.05rem; line-height: 1.4; font-style: italic; quotes: '“' '”'; }
+#weapon-maps .riddles b { flex: none; color: #7a5130; }
+#weapon-maps .riddles .far { background: none; box-shadow: inset 0 0 0 2px #dcc9a0; color: #7a5130; }
+#weapon-maps .also { margin: .7rem 0 0; color: #7a5130; font-style: italic; }
 @media (max-width: 899px), (max-height: 559px) {
   #weapon-maps { right: 50%; translate: 50% -50%; width: min(46rem, calc(100vw - 1.6rem)); padding: .7rem; }
   #weapon-maps .in { padding: .7rem .6rem; }
 }
-@media (max-height: 559px) { #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
+@media (max-height: 559px) { #weapon-maps .tabs { margin-bottom: .4rem; } #weapon-maps { top: 43%; height: calc(100dvh - 5rem); } #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .4rem; font-size: 1.2rem; } }
 /* A low screen has no room for a part that stays. */
 @media (max-height: 559px) { #weapon-maps .one { overflow: hidden auto; } #weapon-maps .one article { height: auto; } #weapon-maps .tells { flex: none; overflow: visible; } }
 @media (max-width: 639px) {

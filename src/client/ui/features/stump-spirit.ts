@@ -53,6 +53,9 @@ export const stumpSpirit: StartScreen = app => {
   const WAKES: Beat[] = [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'angry', says: 'Huh? How dare you wake me from my slumber?', loud: true }];
   /** The words of the scene up to the shop, from when it shows its mount. */
   const PRIZE: Beat[] = [{ mood: 'calls', ms: 2600, does: calls }, { mood: 'calls', says: 'This mount here will allow you to ride quickly throughout the lands.' }, { mood: 'calls', says: 'This will cost you a pretty penny, though.' }, { mood: 'awake', ms: 0, does: shop }];
+  /** From when it sees the soup, up to its shop. */
+  const GIFT: Beat[] = [{ mood: 'looks', says: 'Oh, what’s this? You brought a gift from a friend?' },
+    { mood: 'drinks', ms: DRINKS_MS, does: () => app.ask('stumpSpirit', { gives: true }) }, { mood: 'awake', says: 'Okay, fine. This was pretty good.' }, { mood: 'awake', says: 'I have the finest things to be found in this world, you know.' }, { mood: 'awake', says: 'Oh, would you like to have a look at my prize?' }, ...PRIZE];
   handOver.begin = () => {
     mapShop.close();
     beats = [{ mood: 'awake', says: 'All right, here you go. This whistle calls your mount, wherever you are.', does: () => moments.got('spirit_whistle', 'It calls your mount') }, { mood: 'awake', says: 'It has no name yet. What will you call it?' }, { mood: 'awake', ms: 0, does: () => naming.open() }];
@@ -65,8 +68,7 @@ export const stumpSpirit: StartScreen = app => {
     if (beats.length) { if (beats[0]!.says && performance.now() - since > 250) goOn(); return; }
     const stage = spiritStageOf(game);
     beats = stage === 'done' ? (greeted ? [{ mood: 'awake', ms: 0, does: shop }] : [{ mood: 'startles', ms: STARTLES_MS }, { mood: 'awake', says: ownsSteed(game) ? `Hmph. You again. Is ${steedName(game) ?? 'my mount'} well?` : 'Hmph. You again. Well, have a look.' }, { mood: 'awake', ms: 0, does: shop }])
-      : stage === 'sent' ? [...WAKES, { mood: 'angry', says: 'Grumble, grumble.' }, { mood: 'looks', says: 'Oh, what’s this? You brought a gift from a friend?' },
-        { mood: 'drinks', ms: DRINKS_MS, does: () => app.ask('stumpSpirit', { gives: true }) }, { mood: 'awake', says: 'Okay, fine. This was pretty good.' }, { mood: 'awake', says: 'I have the finest things to be found in this world, you know.' }, { mood: 'awake', says: 'Oh, would you like to have a look at my prize?' }, ...PRIZE]
+      : stage === 'sent' ? [...WAKES, { mood: 'angry', says: 'Grumble, grumble.' }, ...GIFT]
       : [{ mood: 'asleep', says: 'You can’t wake him yet. He mutters something about soup.', tells: true }];
     if (stage === 'done') greeted = true;
     begin();
@@ -88,8 +90,10 @@ export const stumpSpirit: StartScreen = app => {
     frame(now) {
       const at = spiritIn(game);
       if (!at) return;
+      if (STAGE === 'burlwick-soup' && !begun && spiritStageOf(game) === 'sent' && !document.getElementById('loading')) { begun = true; if (away() <= REACH) { beats = [...GIFT]; begin(); } }
       // The stage of the purchase begins with it.
       if (STAGE === 'spirit-mount' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (!ownsSteed(game) && away() <= REACH) { beats = [...PRIZE]; begin(); } }
+      if (STAGE === 'riddles' && !begun && spiritStageOf(game) === 'done' && !document.getElementById('loading')) { begun = greeted = true; if (away() <= REACH) { setMood(game, 'awake'); calls(); mapShop.open('riddles'); } }
       const { mood } = moodOf(game);
       if ((mood !== 'asleep' || beats.length) && (away() > LEAVES || fight.isDown || steed.rides)) { leave(); return; }
       if (mapShop.isOpen) sold = true;

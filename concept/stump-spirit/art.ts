@@ -1,7 +1,8 @@
 // @ts-nocheck
 // The grumpy old spirit on its hollow stump, in Becca's chosen design, cut into the parts that move by themselves.
 // Every part is a list of shapes and the point that it turns around. Everything is as seen from the middle of the stump, looking to +z.
-import { F, S2, V, PI, THREE, T, G, all, ell, cap, skin, tint, step, calm, st, rope, lids, jar, tr, brows, bags, locks, rune, books, shelf, onShelf, hollowStump, onEgg, ball, petal, turned, put, blend2, tube } from './kit';
+import { F, S2, V, PI, THREE, T, G, all, ell, cap, skin, tint, step, calm, st, rope, lids, jar, tr, brows, bags, locks, rune, books, shelf, onShelf, hollowStump, onEgg, ball, petal, turned, put, blend2, tube, bare } from './kit';
+import { petal as blade } from '../../src/client/view/soft';
 
 const h = 0.5, Y = h + 0.05, H = { at: [0, Y + 0.68, 0.06], size: [0.4, 0.37, 0.34] }, S = T.silver, ARM = [0x7b6f74, 0xb9ada4, 0xddd3c4];
 const groove = p => { const a = Math.atan2(p.x, p.z); return Math.sin(a * 17 + Math.sin(p.y * 9) * 0.9); };
@@ -22,15 +23,32 @@ const BOUGHS = [
   [[[0.85, 0.5, -1.25], [1.2, 1.4, -1.65], [1.65, 2.15, -1.75], [1.95, 2.85, -1.7]], 0.14], [[[1.25, 1.5, -1.65], [1.85, 1.75, -1.5], [2.45, 1.85, -1.2]], 0.085], [[[1.5, 1.95, -1.75], [1.05, 2.45, -1.9], [0.55, 2.7, -1.95]], 0.07],
   [[[-0.1, 0.6, -1.5], [-0.15, 1.7, -1.9], [-0.35, 2.35, -2.0], [-0.3, 2.95, -2.0]], 0.09],
 ];
+/** How many leaves each branch has: broad ones, which Becca picked out of six kinds. */
+const LEAVES = [7, 4, 4, 7, 5, 5, 6], RIB = [0xb8741f, 0xeeae30, 0xffdc74], STEM = [0x9a6420, 0xd99a34, 0xf2c263];
+const rnd = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+/** One half is a little darker, and a rib runs up to near the tip. */
+const broad = (tones, long) => st(blade({ long, wide: long * 0.62, thick: 0.03, bend: -0.55, cup: 0.16, belly: 0.4, tip: 1.7, rows: 12, sides: 8 }), tones, F, F, [1, 1, 1], c => {
+  if (c.p.x > 0) { c.main.multiplyScalar(0.955); c.pale.multiplyScalar(0.97); }
+  if (Math.abs(c.p.x) < 0.018 + long * 0.0075 && c.p.y < long * 0.86) tint(c, RIB, 0.8);
+});
+/** The turn of a leaf whose tip points along `to` and whose face looks to `face`. */
+function facing(to, face) {
+  const y = to.clone(), n = new V(...face), z = n.addScaledVector(y, -n.dot(y)).normalize(), e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new V().crossVectors(y, z), y, z));
+  return [e.x, e.y, e.z];
+}
 function boughs() {
   const out = [];
   BOUGHS.forEach(([points, thick], k) => {
     out.push(st(tube(points, t => thick * (1 - 0.72 * t), 16, 9), T.bark));
-    const line = new THREE.CatmullRomCurve3(points.map(p => new V(...p))), n = 15;
+    const line = new THREE.CatmullRomCurve3(points.map(p => new V(...p))), n = LEAVES[k];
     for (let i = 0; i < n; i++) {
-      const t = 0.42 + 0.58 * i / (n - 1), p = line.getPoint(t), a = i * 2.4 + k * 1.3, out2 = 0.1 + 0.13 * (0.5 + 0.5 * Math.sin(i * 5.3 + k)), long = 0.36 + 0.09 * Math.sin(i * 3.7 + k * 2);
-      const leaf = st(petal(8, 6), YELLOW[(i + k) % 3], F, F, [long * 0.3, long, long * 0.07], c => { if (Math.abs(c.p.x) < 0.012) tint(c, [0xb8741f, 0xf0b030, 0xffe07a], 0.6); });
-      out.push(put(leaf, [p.x + Math.cos(a) * out2, p.y + 0.05 + 0.06 * Math.sin(a * 1.7), p.z + Math.sin(a) * out2 * 0.8], [0.55 + 0.5 * Math.sin(a), 0, -Math.cos(a) * 1.35 + 0.3 * Math.sin(i * 1.9)]));
+      // They grow to both sides and look up at the camera, because leaves that lie flat show only their edges from there.
+      const t = 0.4 + 0.6 * i / (n - 1), p = line.getPoint(t), along = line.getTangent(t), q = k * 31 + i, last = i === n - 1, side = last ? 0 : (i + k) % 2 ? 0.9 : -0.9;
+      const to = new V(-along.y, along.x, 0).normalize().multiplyScalar(side).addScaledVector(along, last ? 1 : 0.55).add(new V((rnd(q) - 0.5) * 0.5, -0.25 + (rnd(q + 7) - 0.5) * 0.5, 0.35 + 0.3 * rnd(q + 3))).normalize();
+      if (Math.abs(p.x) < 1.45) { to.y = Math.max(to.y, 0.35); to.z = Math.min(to.z, 0.1); to.normalize(); } // so that none pokes through the wall
+      const long = 0.82 * (0.9 + 0.2 * rnd(q + 11)) * (0.86 + 0.14 * (1 - t)), b = p.clone().addScaledVector(to, 0.08);
+      out.push(st(tube([p.toArray(), [(p.x + b.x) / 2, (p.y + b.y) / 2 + 0.03, (p.z + b.z) / 2], b.toArray()], () => 0.018, 4, 5), STEM));
+      out.push(put(broad(YELLOW[(i + k * 2) % 3], long), [b.x, b.y, b.z + 0.03 * (i % 4)], facing(to, [(rnd(q + 5) - 0.5) * 0.7, 0.7 + 0.3 * rnd(q + 9), 0.7])));
     }
   });
   return out;
@@ -68,19 +86,25 @@ const HANGS = [
   [0.9, 1.29, 0.2, 0.14, tr.watch(), 0.85, 0.17, [PI / 2, 0, 0]], [0.6, 1.3, 0.09, 0.14, tr.shell(T.rose), 0.72, 0.17], [0.76, 1.42, 0.09, 0.36, tr.gem([0x3e7f86, 0x74cdbb, 0xcdf6dc], 0.05), 1, 0.12],
 ];
 const hang = ([x, y, z, long, parts, size, drop, turn = F]) => sits([rope([[x, Y + y, z], [x + 0.003, Y + y - long / 2, z], [x, Y + y - long, z]], 0.0085, T.leather), ...G(parts, [x, Y + y - long - drop, z], turn, size)]);
-/** The bowl of soup, at 0. */
-const bowl = () => [st(turned([[0, 0], [0.09, 0], [0.1, 0.02], [0.19, 0.09], [0.215, 0.17], [0.2, 0.175], [0.18, 0.13], [0, 0.125]], 26, 34), T.copper, F, F, [1, 1, 1], c => { if (c.p.y > 0.12 && Math.hypot(c.p.x, c.p.z) > 0.19) tint(c, T.old, 0.85); }), st(new THREE.CylinderGeometry(0.182, 0.182, 0.012, 30), [0x9a3f52, 0xe07c6d, 0xf8b89a], [0, 0.135, 0])];
+/** The bowl, at 0: hollow, so that the soup can sink in it. */
+const bowl = () => [st(turned([[0, 0], [0.09, 0], [0.1, 0.02], [0.19, 0.09], [0.215, 0.17], [0.2, 0.175], [0.18, 0.12], [0.11, 0.055], [0, 0.04]], 30, 34), T.copper, F, F, [1, 1, 1], c => { if (c.p.y > 0.12 && Math.hypot(c.p.x, c.p.z) > 0.19) tint(c, T.old, 0.85); })];
+const SOUP = [0x9a3f52, 0xe07c6d, 0xf8b89a];
+/** The soup in it, 1 wide and at 0, and what runs over the rim, from 0 at the rim: up from the soup and down into the mouth. */
+const soup = () => [st(new THREE.CylinderGeometry(1, 1, 0.012, 30), SOUP)];
+const pour = () => [st(tube([[0, -0.05, 0.12], [0, -0.012, 0.05], [0, 0.012, 0], [0, 0.0, -0.03], [0, -0.035, -0.05]], () => 0.022, 14, 10), SOUP, F, F, [2.3, 1, 1])];
+/** Its open mouth, at 0. It only shows while it drinks: otherwise its beard covers it. */
+const mouth = () => [st(ball(24, 16), [0x8f7a76, 0xc7ada0, 0xe6d2c0], [0, 0, 0], F, [0.115, 0.09, 0.05]), bare(st(ball(22, 14), [0x3f2430, 0x532e3a, 0x6b3b45], [0, 0.004, 0.02], F, [0.092, 0.068, 0.045]))];
 /** One of the letters that rise while it sleeps. */
 const z = () => [st(tube([[-0.5, 0.5, 0], [-0.5, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, 0], [-0.5, -0.5, 0], [-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, -0.5, 0]], () => 0.12, 60, 9), [0xb9c4dc, 0xeef2fa, 0xffffff])];
 
 export function parts() {
   const { stump, shelves } = still(), neck = point([0, Y + 0.48, 0.02]), out = {
-    stump: { shapes: stump, most: 9000 }, shelves: { shapes: shelves, most: 14000 }, boughs: { shapes: boughs(), at: [0, 0.4, -1.2], most: 9000 },
+    stump: { shapes: stump, most: 9000 }, shelves: { shapes: shelves, most: 14000 }, boughs: { shapes: boughs(), at: [0, 0.4, -1.2], most: 11000 },
     body: { shapes: body(), at: [0, Y, FORWARD], most: 4500 }, head: { shapes: head(), at: neck, most: 14000 },
     shut: { shapes: eyes(0.9), at: neck, most: 1400 }, half: { shapes: eyes(0.36), at: neck, most: 1400 }, wide: { shapes: eyes(0.03), at: neck, most: 1400 },
     brows: { shapes: sits(brows(H, 0.17, 0.185, 0.25, 0.056, 0.13, T.lichen)), at: neck, most: 1200 },
     rests: { shapes: arms([0.6, 0.32, 0.2], [0.43, 0.3, 0.5], true), at: point([0, Y + 0.45, 0.05]), most: 3600 }, lifts: { shapes: arms([0.62, 0.3, 0.32], [0.27, 0.45, 0.6], false), at: point([0, Y + 0.45, 0.05]), most: 3600 },
-    bowl: { shapes: bowl(), at: F, most: 1200 }, z: { shapes: z(), at: F, most: 500 },
+    bowl: { shapes: bowl(), at: F, most: 1400 }, soup: { shapes: soup(), at: F, most: 200 }, pour: { shapes: pour(), at: F, most: 300 }, mouth: { shapes: mouth(), at: F, most: 600 }, z: { shapes: z(), at: F, most: 500 },
   };
   HANGS.forEach((of, i) => { out[`hang${i}`] = { shapes: hang(of), at: point([of[0], Y + of[1], of[2]]), most: 1200 }; });
   return out;

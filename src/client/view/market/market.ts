@@ -58,7 +58,8 @@ export class Market {
   }
 
   private square(number: number): Square {
-    const { row, left, top } = this.painted, x = left + number % row * SIZE, y = top - Math.floor(number / row) * SIZE, shape = new THREE.BufferGeometry();
+    // The tenth row has the tips of the trees on the far cliff, and lies above the first.
+    const { row, left, top } = this.painted, down = Math.floor(number / row), x = left + number % row * SIZE, y = top - (down === 9 ? -1 : down) * SIZE, shape = new THREE.BufferGeometry();
     shape.setAttribute('position', new THREE.Float32BufferAttribute([[x, y], [x, y - SIZE], [x + SIZE, y - SIZE], [x + SIZE, y]].flatMap(([r, s]) => { const at = fromMarket(r!, -s! / SIN); return [at.x, 0, at.z]; }), 3));
     shape.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 1, 1, 0], 2));
     shape.setIndex([0, 1, 2, 0, 2, 3]);

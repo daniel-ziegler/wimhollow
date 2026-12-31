@@ -7,7 +7,7 @@ const deep = (to, from) => { for (const k in from) if (from[k] && typeof from[k]
 deep(STYLE, look.style ?? {}); globalThis.__mossy = look.mossy; globalThis.__painted = look.painted; globalThis.__foot = look.foot; globalThis.__run = look.run;
 if (name === 'giants') globalThis.__light = look.light; // the glowing one gets its dark from the game
 const K = await import('./kit'), { THREE, V, at, un, MID, Area, trunkShape, one, mat, RX, RZ, DX, DZ, SUN, TOCAM, Batch } = K;
-const { AREAS, little, DOME, FLAT, BELL, HAT } = await import('./areas'), { RUINS } = await import('./with-ruins');
+const { AREAS, little, DOME, FLAT, BELL, HAT } = await import('./areas'), { RUINS } = await import('./with-ruins'), { birchSprites } = await import('./birch');
 const { Land } = await import('../src/rules/land'), { View } = await import('../src/client/view/view'), { Builder, crown } = await import('../src/client/view/forest/shapes'), { hurry } = await import('../src/client/view/ahead'), { keepTime } = await import('../src/client/view/sky'), { middleOf } = await import('../src/rules/daytime'), { lightFrom, setLine } = await import('../src/client/view/ink'), { seeded } = K;
 const trio = [[0, 0, 1.35, 1], [.85, .4, .75, 2], [-.6, .7, .55, 3]], pair = [[0, 0, 1.15, 2], [-.75, .35, .6, 1]];
 const mini = (shape, places = trio) => A => { A.batches(shape, places); return {}; };
@@ -15,7 +15,7 @@ const from = (area, anchor, radius) => ({ make: AREAS[area], anchor, radius }), 
 const smallCaps = [[0xd4587a, 0xf8dccb], [0xa67cce, 0xe9d8fa], [0x54a5a6, 0xd9fbf0], [0xe5a274, 0xf8dccb]];
 const SPRITES = {
   giants: { trunk1: from('giants', [-8.2, -4.6], 3.9), trunk2: from('giants', [5.6, -5.4], 4), trunk3: from('giants', [-14.2, 6.4], 4), trunk4: from('giants', [12.8, 6.2], 4), trunk5: from('giants', [-1.8, -13.4], 3.6) },
-  birches: { birch1: from('birches', [-12.4, 2.2], .4), birch2: from('birches', [-9.4, -2.6], .4), birch3: from('birches', [-5.6, -.6], .4), birch4: from('birches', [-4.6, -5.8], .4) },
+  birches: birchSprites(),
   flowers: { daisy1: from('flowers', [-6.2, -.8], .3), daisy2: from('flowers', [-8.6, .6], .3), poppy1: from('flowers', [4.8, -3.8], .3), poppy2: from('flowers', [6.6, -2.4], .3), pink1: from('flowers', [-3.4, -4.6], .3), pink2: from('flowers', [-1.8, -2.8], .3), bells1: from('flowers', [-9.6, -5.6], .3), bells2: from('flowers', [.6, -4.6], .3), clock1: from('flowers', [7.6, -5.6], .3), clock2: from('flowers', [3.2, -1.2], .3) },
   brook: {},
   caps: { cap1: from('caps', [-7.4, -3.6], .3), cap2: from('caps', [8.8, -1.2], .3), flat1: from('caps', [3.4, -7.2], .3), flat2: from('caps', [-2.6, -6], .3), bell1: from('caps', [-11.4, -8], .3), bell2: from('caps', [-4.6, -1], .3), hat1: from('caps', [-6.4, -10.6], .3), hat2: from('caps', [.8, -3.6], .3),
@@ -58,9 +58,11 @@ function leavesOf(r, group, tops, cam) {
   paint.uniforms = own.uniforms; paint.stencilWrite = false; paint.blending = THREE.NoBlending;
   paint.vertexShader = v.slice(0, end(v)).replace('out vec2 vUv;', 'flat out vec3 vMiddle; out vec2 vUv;') + ` vec4 middle = projectionMatrix*viewMatrix*vec4(at, 1.); vMiddle = vec3((middle.xy*.5 + .5)*${RTW}., aAt.w < .5 ? 1. : 0.); }`;
   paint.fragmentShader = f.slice(0, end(f)).replace('in vec2 vUv;', 'flat in vec3 vMiddle; in vec2 vUv;') + ' if (o.a < .5) discard; o = vec4(vMiddle.xy - gl_FragCoord.xy, vMiddle.z, 1.); }';
-  for (const t of tops) { t.visible = true; t.material = paint; }
+  // The birches bring leaves of their own, which know their middles.
+  const plain = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, vertexShader: `in vec3 aMiddle; flat out vec3 vMiddle; void main() { vec4 middle = projectionMatrix*modelViewMatrix*vec4(aMiddle, 1.); vMiddle = vec3((middle.xy*.5 + .5)*${RTW}., 1.); gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }`, fragmentShader: 'precision highp float; flat in vec3 vMiddle; out vec4 o; void main() { o = vec4(vMiddle.xy - gl_FragCoord.xy, vMiddle.z, 1.); }' }), had = tops.map(t => t.material);
+  for (const t of tops) { t.visible = true; t.material = t.leaves ? plain : paint; }
   const [middles, rm] = read(THREE.FloatType, () => r.render(scene, cam)); rm.dispose();
-  for (const t of tops) t.material = own; for (const [o, seen] of was) o.visible = seen; for (const t of tops) t.visible = true;
+  tops.forEach((t, i) => { t.material = had[i]; }); for (const [o, seen] of was) o.visible = seen; for (const t of tops) t.visible = true;
   return { without, behind, middles };
 }
 async function shoot(key, spec) {
@@ -75,7 +77,7 @@ async function shoot(key, spec) {
     anchor = spec.anchor; const [ar, au] = anchor;
     const a = [-9.6, 11.6], b = [3.8, 9.4], line = (r, u) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((r - a[0]) * dx + (u - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(r - a[0] - dx * t, u - a[1] - dy * t); };
     A = new Only(spec.log ? (r, u, how, n) => (how === 'many' ? (r === 0 && u === 0) || line(r, u) < 1.7 : n === 0) : (r, u) => Math.hypot(r - ar, u - au) < spec.radius && !(r === 0 && u === 0 && spec.make !== undefined && ar !== 0));
-    spec.make(A); A.trunks = A.trunks.filter(t => !spec.log && Math.hypot(t.r - ar, t.u - au) < .3); A.leafy = A.leafy.filter(t => Math.hypot(t.r - ar, t.u - au) < .3); A.adds = A.adds.filter(g => g.batch);
+    spec.make(A); A.trunks = A.trunks.filter(t => !spec.log && Math.hypot(t.r - ar, t.u - au) < .3); A.leafy = A.leafy.filter(t => Math.hypot(t.r - ar, t.u - au) < .3); A.adds = A.adds.filter(g => g.batch || g.leaves); tops.push(...A.adds.filter(g => g.leaves));
   }
   for (const g of A.adds) group.add(g);
   const giant = name === 'giants' && spec.ruin === undefined;

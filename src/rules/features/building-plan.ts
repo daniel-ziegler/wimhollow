@@ -1,16 +1,17 @@
 // What the builder's wand may do, for the server to decide and for the browser to show before you press. Where a storage chest may stand goes by the same rules.
 import { CAVE_ROOM, risesOn } from '../cave';
-import { REACH } from '../config';
+import { BUILD_REACH } from '../config';
 import { itemInfo, listItems, type ItemId, type Items } from '../items';
 import type { Land } from '../land';
 import { CAIRNS_REACH } from './cairns';
 import { isOn } from '../flights';
-import { finishFor, finishOf, isSame, PLAIN, priceOf, type Finish } from '../house';
+import { finishFor, finishOf, frameOf, isSame, PLAIN, priceOf, type Finish } from '../house';
 import { hidden } from './gathering';
 import { reachOf } from './puzzle-board';
 import { ALL_GARDENS } from './puzzle-places';
 import { covers, flightAt, pieceAt, placeOf, spotOrWhy, touches, type Place, type Spot, type WhyNot } from '../spots';
 import { nearestOn, solidRadius, thingInfo, type Thing } from '../things';
+import { fallOf, Roofs } from '../roofs';
 import { DIAGONAL, FORM_COSTS, formOf, plainOf, STRAIGHT, type Form } from '../wall-forms';
 import { arrivalOn } from '../waterfall';
 
@@ -41,7 +42,14 @@ export const placeFor = (piece: Stands, x: number, z: number, form: Form = STRAI
 const GARDEN_ROOM = 1.2, START_ROOM = 1.5;
 /** Plants and things to pick up keep this much room beside a wall. */
 const PLANT_ROOM = 0.3;
-const NEAR_PUZZLE = 'Too close to a puzzle';
+export const NEAR_PUZZLE = 'Too close to a puzzle';
+/** How much ground around it a puzzle keeps free of buildings, or 0 for anything else. */
+export function puzzleRoom(land: Land, t: Thing): number {
+  // Also where one has sunk, because its cave is there, until everyone is through with it.
+  if (t.state.free) return 0;
+  const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
+  return garden ? Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0) : t.kind === 'cairns' ? CAIRNS_REACH : 0;
+}
 
 /** What a bag still lacks for a piece, in words, or null when it has enough. */
 export function lacksFor(bag: Readonly<Items>, cost: Items): string | null {
@@ -53,12 +61,30 @@ const MANY: { readonly [I in ItemId]?: string } = { branch: 'branches', stone_wa
 /** Where a piece would stand. A door may take the place of a wall, and a slanting or curved wall that of the same one turned another way, which costs nothing. */
 export interface Plan extends Place { instead?: Thing }
 
-export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= REACH + slack;
+export const inReach = (from: Spot, { x, z }: Spot, slack = 0) => Math.hypot(x - from.x, z - from.z) <= BUILD_REACH + slack;
 
 /** Null if there is no room. This doesn't look at who asks, or what they carry. form and turn say how it stands, see formFor(). */
 export function planFor(land: Land, people: Iterable<Spot>, piece: Stands, x: number, z: number, form: Form = STRAIGHT, turn = 0, finish: Finish = PLAIN): Plan | null {
   const plan = planOrWhy(land, people, piece, x, z, form, turn, finish);
   return typeof plan === 'function' ? null : plan;
+}
+/** A window goes in a wall that is there, which keeps its own style. A wall in another style keeps its window. */
+function onWalls(land: Land, x: number, z: number, form: Form, turn: number, finish: Finish): Placed | WhyNot {
+  const there = pieceAt(land, 'edge', placeFor('wall', x, z, form, turn)), own = there?.kind === 'wall' ? finishOf(there.state) : null;
+  if (!finish.pane) return { x, z, form, turn, finish: own?.pane && plainOf(formOf(there!.state)) === plainOf(form) ? { ...finish, pane: true, cut: own.cut, frame: frameOf(own) } : finish };
+  if (!own) return () => 'This goes on a wall';
+  return { x: there!.x, z: there!.z, form: formOf(there!.state), turn: Number(there!.state.turn) || 0, finish: { ...own, pane: true, cut: finish.cut, frame: finish.style } };
+}
+interface Placed { x: number; z: number; form: Form; turn: number; finish: Finish }
+/** How a piece goes on what is there. A window goes on a wall (onWalls). For the rest: what a window or a chimney goes on: the tile of roof at a spot, with how that stands and looks. Without one it has no place. A tile in another style keeps what is on it. */
+export function onOthers(land: Land, piece: Stands, x: number, z: number, form: Form, turn: number, finish: Finish): Placed | WhyNot {
+  if (piece === 'wall') return onWalls(land, x, z, form, turn, finish);
+  if (piece !== 'roof') return { x, z, form, turn, finish };
+  if (!finish.cut) { const there = pieceAt(land, 'roof', placeFor(piece, x, z, form, turn)); return { x, z, form, turn, finish: there ? { ...finish, cut: finishOf(there.state).cut } : finish }; }
+  const roofs = new Roofs([...land.ofKind('roof')].filter(t => (Number(t.state.story) || 0) === land.level)), there = roofs.over(x, z, land.level);
+  if (!there) return () => 'This goes on a roof';
+  if (finish.cut === 'dormer' && fallOf(roofs, there) === null) return () => 'A window needs a slope, not the ridge or a corner';
+  return { x: there.x, z: there.z, form: formOf(there.state), turn: Number(there.state.turn) || 0, finish: { ...finishOf(there.state), cut: finish.cut } };
 }
 /** The same piece in another style, or one that may take its place: a window or door in a wall, or a raised floor for a flat one. */
 function swapOf(land: Land, piece: Stands, place: Place, finish: Finish): Plan | null {
@@ -87,12 +113,10 @@ export function planOrWhy(land: Land, people: Iterable<Spot>, piece: Stands, x: 
   // Under a treetop nobody would find it again.
   if (piece === 'storage_chest' && hidden(land, spot.x, spot.z)) return () => 'A treetop would hide it';
   for (const t of land.things.values()) {
-    // Also where one has sunk, because its cave is there.
-    const garden = t.kind === 'garden' && ALL_GARDENS.find(g => g.id === t.state.board);
-    if (garden && near(t) < Math.max(reachOf(garden) + GARDEN_ROOM, risesOn(land.map) ? CAVE_ROOM : 0)) return () => NEAR_PUZZLE;
-    if (t.kind === 'cairns' && near(t) < CAIRNS_REACH) return () => NEAR_PUZZLE;
+    const room = puzzleRoom(land, t);
+    if (room && near(t) < room) return () => NEAR_PUZZLE;
     // A rock that was mined comes back.
-    if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
+    if (t.kind === 'ore_rock' && t.state.loose) { if (!t.state.gone && near(t) < 1) return () => 'A rock is in the way. You can mine it'; } else if (t.kind === 'ore_rock' && near(t) < 1.4) return () => 'Too close to a rock for mining';
     if (t.kind === 'rare_tree' && near(t) < 2.2) return () => 'Too close to a rare tree';
     if (t.kind !== 'pickup' && t.kind !== 'loot' && t.kind !== 'gem_plant') continue;
     if (piece === 'stairs' ? isOn(stands, t, 0.1) : piece === 'floor' || piece === 'roof' ? covers(stands, t) : Math.hypot(t.x - nearestOn(stands, t).x, t.z - nearestOn(stands, t).z) < PLANT_ROOM + (piece === 'storage_chest' ? solidRadius(stands) : 0)) return () => (t.state.gone ? 'Something grows back here' : `${t.kind === 'gem_plant' ? thingInfo(t.kind).name : itemInfo(t.state.item as ItemId).name} is in the way`);
