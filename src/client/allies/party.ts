@@ -24,10 +24,11 @@ export class Party {
 
   /** Takes somebody in who has just joined, and gives them what their place wears. */
   add(player: Player, place: Place, nth = this.allies.length) {
+    // Before they get their gear, or what has no room in their bag lies there each time somebody brings or sends them away.
+    LEAVES_NOTHING.add(player);
     // As far as whoever leads: the bosses after the Tollstorm hit everybody harder who comes too early.
     lift(this.adventure, player, levelOf(this.adventure, this.leader));
     prepareFeel(this.adventure, player); wearFeel(this.adventure, player, wearsIn(place, this.group.gear));
-    LEAVES_NOTHING.add(player);
     this.places.push(place.name); this.allies.push(new Ally(player, place.role, nth, PLAYS[this.group.skill]));
   }
   set skill(skill: Skill) { this.group.skill = skill; for (const a of this.allies) a.skill = PLAYS[skill]; }
