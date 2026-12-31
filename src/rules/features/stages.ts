@@ -45,7 +45,8 @@ import { hasMended } from './mending';
 import { clearMist, giveLight } from './mist';
 import { giveOutfits, outfits } from './outfits';
 import { changeGarden, changeStones } from './own-puzzles';
-import { markTaught } from './teaching';
+import { hasFought } from './patch-steps';
+import { markTaught, nearlyTaught } from './teaching';
 import { lay } from './patchwork';
 import { allFences, fenceText, holds } from './puzzle-board';
 import { gardensOf, placeOfGarden, puzzlesAt, stepsAt, type CairnPlace } from './puzzle-places';
@@ -244,9 +245,9 @@ export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
 /** Everything someone has at a stage, from it and all before it. */
 export function upTo(id: string) {
-  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, light: false, cooks: false, level: 1, xp: 0 };
+  const all = { step: 'puzzle' as GuideStep, bag: {} as Items, own: {} as Items, wears: {} as NonNullable<Stage['wears']>, sewn: null as Stage['sewn'] | null, learns: [] as RecipeId[], solves: [] as string[], stacks: [] as CairnPlace[], beaten: [] as Win[], market: null as MarketStage | null, mended: false, light: false, cooks: false, level: 1, xp: 0 };
   for (const stage of STAGES.slice(0, STAGES.findIndex(s => s.id === id) + 1)) {
-    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
+    all.step = stage.step ?? all.step; all.bag = stage.bag ?? all.bag; all.level = stage.level ?? all.level; all.xp = stage.xp ?? all.xp; all.sewn = stage.sewn ?? all.sewn; all.market = stage.market ?? all.market; all.mended ||= stage.mended ?? false; all.light ||= stage.light ?? false; all.cooks ||= stage.cooks ?? false;
     Object.assign(all.own, stage.gets); Object.assign(all.wears, stage.wears);
     for (const item of stage.gone ?? []) delete all.own[item];
     all.learns.push(...(stage.learns ?? [])); all.solves.push(...(stage.solves ?? [])); all.stacks.push(...(stage.stacks ?? []));
@@ -335,6 +336,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     if (all.level >= MOST_LEVEL) giveOutfits(adventure, player);
   }
   if (won('bellwether')) clearMist(adventure);
+  if (id === 'high-mountain') nearlyTaught(adventure, player, 3);
   if (stage.late) openLate(adventure, player, stage.late === 'both');
   if (stage.rides) giveSteed(adventure, player);
   if (stage.maps) hasBeen(adventure, player, stage.maps);
@@ -346,7 +348,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     adventure.remember(`market:${key}`, all.market);
     if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'memory')) hasRemembered(adventure, player);
     if (all.light) giveLight(adventure, player);
-    if (stage.mended || stage.late) hasMended(adventure, player);
+    if (all.mended || stage.late) hasMended(adventure, player);
     if (all.market === 'seen') for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   }
   for (const recipe of all.learns) adventure.learn(recipe);
@@ -366,6 +368,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     const wears = (Object.entries(all.wears) as [WearSlot, ItemId][]).flatMap(([slot, item]): Placed[] => (HOME[slot] ? [{ item, x: HOME[slot][0], y: HOME[slot][1], turn: 0 }] : []));
     lay(adventure, player, { spaces: [...NEW_BOARD.spaces, ...all.sewn.pockets], pieces: [...wears, ...all.sewn.patches.map(([item, x, y, turn]) => ({ item, x, y, turn }))] });
   }
+  hasFought(adventure, player);
   // Wim leads nobody around who has begun to explore, and has said so.
   if (all.level > 1) wim.ask!(adventure, player, { parted: true });
   fillBar(adventure, player, all.own);

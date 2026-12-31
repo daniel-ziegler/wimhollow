@@ -447,3 +447,12 @@ export class Skin {
   lay(at: Three, a: Three, b: Three) { const u = this.mesh.material.uniforms; u.uAt!.value.copy(at); u.uA!.value.copy(a); u.uB!.value.copy(b); }
   dispose() { this.mesh.material.dispose(); }
 }
+/** The paint of many small things at once (many.ts), each with a place and a seed of its own. It is the same as a `Skin` of the shape `bit`. */
+export function bitPaint(element: Stuff | null, colors?: readonly string[]): THREE.ShaderMaterial {
+  const one = new Skin('bit', element, 0, 0, colors ? { colors } : {}).mesh.material;
+  one.vertexShader = `in vec4 iAt, iA; in vec3 iB; uniform vec4 uBox; out vec2 vAt; flat out float uSeed;
+void main() { uSeed = iA.w; vAt = mix(uBox.xz, uBox.yw, uv); vec4 v = viewMatrix*vec4(iAt.xyz + iA.xyz*vAt.x + iB*vAt.y, 1.); v.z += iAt.w; gl_Position = projectionMatrix*v; }`;
+  one.fragmentShader = FRAGMENT.replace('uTime, uSeed, uR', 'uTime, uR').replace('out vec4 o;', 'flat in float uSeed; out vec4 o;');
+  one.uniforms.uBox!.value.set(-1.4, 1.4, -1.2, 1.2);
+  return one;
+}

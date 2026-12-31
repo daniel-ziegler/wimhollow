@@ -15,7 +15,7 @@ import { GIANT } from '../../rules/features/way-numbers';
 import type { ItemId } from '../../rules/items';
 import { partsOf } from './fused';
 import { leansOf } from './features/bow-pose';
-import { Sleeve } from './sleeve';
+import { CORNERS, Sleeve } from './sleeve';
 import { CALM_WALK, GAITS, gaits, RUNS } from './moves/gait';
 import { spotting, steadies } from './moves/head';
 import { nightglassDagger } from './gear/daggers';
@@ -400,14 +400,23 @@ function bend(string: readonly THREE.Mesh[], limbs: Limbs | null, pull: number, 
 /** How wide the robe is around the middle of the figure: `x` at its feet, less by `less` for each unit up, `deep` as far to the front and back as to the sides, and `behind` the middle. gap: how far a drawn bow stays off it. most: how far it goes for that. there, back: about how many seconds it takes to go there and to come back. Between two shots it hardly does, or bow, hand and elbow would shake with every draw. */
 const ROBE = { x: 12.1, less: 0.275, deep: 0.88, behind: 1.2, gap: 2.8, most: 9, there: 0.02, back: 0.6 } as const;
 const spot = new THREE.Vector3(), pushed = new THREE.Vector3();
+/** The corners of the lower half of a bow, three numbers each. */
+let lower = new Float64Array(0);
 /** How far a drawn bow has to go toward its target to stay out of the robe. */
 function offRobe(joint: THREE.Object3D, shape: THREE.BufferGeometry, way: THREE.Vector3): number {
-  const at = shape.getAttribute('position');
+  const at = shape.getAttribute('position'); let n = 0;
+  // Where they are is worked out once, since each of them is asked about up to ten times.
+  if (lower.length < at.count) lower = new Float64Array(at.count);
+  for (let i = 0; i < at.count; i += 5) {
+    if (at.getY(i) * joint.scale.y > -3) continue;
+    spot.fromBufferAttribute(at, i).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position);
+    lower[n++] = spot.x; lower[n++] = spot.y; lower[n++] = spot.z;
+  }
   const free = (much: number) => {
-    for (let i = 0; i < at.count; i += 5) {
-      if (at.getY(i) * joint.scale.y > -3) continue;
-      spot.fromBufferAttribute(at, i).multiply(joint.scale).applyQuaternion(joint.quaternion).add(joint.position).addScaledVector(way, much);
-      const wide = ROBE.x - ROBE.less * spot.y; if (Math.hypot(spot.x, (spot.z + ROBE.behind) / ROBE.deep) < wide + ROBE.gap) return false;
+    const wx = way.x * much, wy = way.y * much, wz = way.z * much;
+    for (let i = 0; i < n; i += 3) {
+      const wide = ROBE.x - ROBE.less * (lower[i + 1]! + wy) + ROBE.gap, x = lower[i]! + wx, z = (lower[i + 2]! + wz + ROBE.behind) / ROBE.deep;
+      if (wide > 0 && x * x + z * z < wide * wide) return false;
     }
     return true;
   };
@@ -669,8 +678,12 @@ export class PeopleView {
     figure.quiver = { item, joint };
   }
 
-  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. */
-  posed(person: Person): Piece[] {
+  /** Puts one person in their pose without drawing them, and gives each part that shows and where it is, for whoever draws them in another way (features/echoes.ts). Only for a view of its own with nobody else in it. bare: only where each part is. The corners of cloth and sleeves stay as they were. */
+  posed(person: Person, bare = false): Piece[] {
+    CORNERS.follow = !bare;
+    try { return this.piecesOf(person); } finally { CORNERS.follow = true; }
+  }
+  private piecesOf(person: Person): Piece[] {
     const { id } = person;
     this.update(new Map([[id, person]]), id, 0, ASIDE, 1, 1);
     for (const all of [nocks, blossoms, wielded, carriedOn, inHands]) all.delete(id);

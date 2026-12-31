@@ -1,6 +1,6 @@
 // "npm run hitches" plays the game in a browser and says which pictures took too long and which code held them up. docs/speeds.md says how to use it.
 // A cloud session has no graphics chip, so nothing is drawn while it plays: everything else runs at full speed, and what is measured is the game's own code, not the chip.
-// On a computer with a graphics card, --gpu draws everything too.
+// On a computer with a graphics card, --gpu draws everything too. A browser without a screen makes 60 pictures a second at most: --free lifts that, and --whole says what each picture costs.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { execSync } from 'node:child_process';
@@ -75,6 +75,8 @@ const storm = async (page, rounds, aside = 600) => {
 const LOOP = ['right', 'right+up', 'up', 'right+down', 'right', 'down', 'left+down', 'left', 'up', 'left+up', 'right+up', 'right'];
 /** What is played, each by its name: the address and what somebody does there. */
 export const PLAYS = {
+  // Next to nothing to do, for how fast the computer and the browser can be at all.
+  still: ['alone', page => page.waitForTimeout(15_000)],
   start: ['alone', page => walk(page, LOOP)],
   forest: ['stage=onward', page => walk(page, LOOP)],
   hollow: ['stage=hollow', page => walk(page, LOOP)],
@@ -123,14 +125,14 @@ function reader(profile, sync) {
       for (let n = profile.samples[i]; n !== undefined; n = parents.get(n)) { const name = named(nodes.get(n)); if (!met.has(name)) { met.add(name); all.set(name, (all.get(name) ?? 0) + ms); } }
     }
     const most = (map, n) => [...map].filter(([k]) => !/^\((root|idle)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, ms]) => [k, +ms.toFixed(1)]);
-    return { own: most(own, 6), all: most(all, count) };
+    return { own: most(own, count > 100 ? 90 : 6), all: most(all, count) };
   };
 }
 const share = (sorted, s) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * s))] ?? 0;
 
 /** Plays one of them. slow: how many times slower the processor is. profiled: false measures without looking inside, which is a little faster. */
-export async function play(name, url, { slow = 1, profiled = true, net = null, more = '', gpu = false, screen = [1280, 800, 1], shots = null } = {}) {
-  const [query, act] = PLAYS[name], browser = await playwright().chromium.launch({ args: ['--enable-precise-memory-info', ...(gpu ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--no-sandbox'] : [])] });
+export async function play(name, url, { slow = 1, profiled = true, net = null, more = '', gpu = false, screen = [1280, 800, 1], shots = null, free = false } = {}) {
+  const [query, act] = PLAYS[name], browser = await playwright().chromium.launch({ args: ['--enable-precise-memory-info', ...(free ? ['--disable-frame-rate-limit', '--disable-gpu-vsync'] : []), ...(gpu ? ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist', '--no-sandbox'] : [])] });
   try {
     const page = await (await browser.newContext({ viewport: { width: screen[0], height: screen[1] }, deviceScaleFactor: screen[2] })).newPage(), cdp = await page.context().newCDPSession(page), errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -154,21 +156,22 @@ export async function play(name, url, { slow = 1, profiled = true, net = null, m
     // What all the long pictures together went into.
     const causes = new Map();
     if (read) for (const g of gaps) if (g.ms > 34) for (const [k, ms] of read(g.at, g.at + g.ms, 60).all) causes.set(k, (causes.get(k) ?? 0) + ms);
-    return { name, slow, chip, loaded, causes: [...causes].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([k, ms]) => [k, Math.round(ms)]), seconds: +seconds.toFixed(1), rate: +(gaps.length / seconds).toFixed(1), code: +share(codes, 0.5).toFixed(1), code95: +share(codes, 0.95).toFixed(1), p99: +share(sorted, 0.99).toFixed(1), longest: +(sorted.at(-1) ?? 0).toFixed(1),
-      over25: over(25), over50: over(50), over100: over(100), input: +share(inputs, 0.98).toFixed(0), memory: [Math.round(before), Math.round(after)], errors, worst, whole: read?.(from + 60, seen.now) };
+    return { name, slow, chip, loaded, causes: [...causes].sort((a, b) => b[1] - a[1]).slice(0, 70).map(([k, ms]) => [k, Math.round(ms)]), seconds: +seconds.toFixed(1), rate: +(gaps.length / seconds).toFixed(1), code: +share(codes, 0.5).toFixed(1), code95: +share(codes, 0.95).toFixed(1), half: +share(sorted, 0.5).toFixed(1), p95: +share(sorted, 0.95).toFixed(1), p99: +share(sorted, 0.99).toFixed(1), longest: +(sorted.at(-1) ?? 0).toFixed(1),
+      over25: over(25), over50: over(50), over100: over(100), input: +share(inputs, 0.98).toFixed(0), memory: [Math.round(before), Math.round(after)], errors, worst, whole: read?.(from + 60, seen.now, 160), pictures: gaps.length };
   } finally { await browser.close(); }
 }
-export const line = r => `${r.name.padEnd(11)} x${r.slow}  ready ${(r.loaded / 1000).toFixed(1)}s  ${r.rate} fps  code ${r.code}/${r.code95} ms  p99 ${r.p99}  longest ${r.longest}  >25: ${r.over25}  >50: ${r.over50}  >100: ${r.over100}  input ${r.input}  memory ${r.memory.join('→')} MB${r.errors.length ? `  ERRORS ${r.errors.join(' | ')}` : ''}`;
+export const line = r => `${r.name.padEnd(11)} x${r.slow}  ready ${(r.loaded / 1000).toFixed(1)}s  ${r.rate} fps  code ${r.code}/${r.code95} ms  a picture ${r.half}/${r.p95}  p99 ${r.p99}  longest ${r.longest}  >25: ${r.over25}  >50: ${r.over50}  >100: ${r.over100}  input ${r.input}  memory ${r.memory.join('→')} MB${r.errors.length ? `  ERRORS ${r.errors.join(' | ')}` : ''}`;
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const given = process.argv.slice(2), take = name => { const at = given.indexOf(`--${name}`); return at < 0 ? undefined : given.splice(at, 2)[1]; };
-  const dir = take('dir') ?? `${root}dist`, slow = Number(take('slow') ?? 1), out = take('out') ?? '/tmp/hitches', more = take('more') ?? '', bare = given.includes('--bare'), gpu = given.includes('--gpu'), show = Number(take('show') ?? 4), screen = (take('screen') ?? '1280x800x1').split('x').map(Number);
+  const dir = take('dir') ?? `${root}dist`, slow = Number(take('slow') ?? 1), out = take('out') ?? '/tmp/hitches', more = take('more') ?? '', bare = given.includes('--bare'), gpu = given.includes('--gpu'), free = given.includes('--free'), show = Number(take('show') ?? 4), screen = (take('screen') ?? '1280x800x1').split('x').map(Number);
   const names = given.filter(g => !g.startsWith('--')), served = await serve(resolve(dir));
   mkdirSync(out, { recursive: true });
   for (const name of names.length ? names : Object.keys(PLAYS)) try {
-    const result = await play(name, served.url, { slow, more, profiled: !bare, gpu, screen, shots: given.includes('--shots') ? out : null });
+    const result = await play(name, served.url, { slow, more, profiled: !bare, gpu, screen, shots: given.includes('--shots') ? out : null, free });
     writeFileSync(`${out}/${name}-x${slow}.json`, JSON.stringify(result, null, 1)); console.log(line(result));
     if (!bare) for (const w of result.worst.slice(0, show)) console.log(`   ${w.ms} ms (code ${w.code}) after ${w.after}s: ${w.own.slice(0, 4).map(([k, ms]) => `${k} ${ms}`).join(', ')}\n      in ${w.all.filter(([, ms]) => ms > w.ms * 0.12).map(([k, ms]) => `${k} ${ms}`).join(' > ')}`);
+    if (given.includes('--whole') && !bare) for (const [what, list] of [['with all it calls', result.whole.all], ['by itself', result.whole.own]]) console.log(`   For each picture, in ms, ${what}: ${list.map(([k, ms]) => `${k} ${(ms / result.pictures).toFixed(2)}`).join(', ')}`);
     if (!bare) console.log(`   All pictures over 34 ms together: ${result.causes.map(([k, ms]) => `${k} ${ms}`).join(', ')}`);
   } catch (error) { console.log(`${name}: ${error.message}`); process.exitCode = 1; }
   served.close();

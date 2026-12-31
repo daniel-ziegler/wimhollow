@@ -255,7 +255,15 @@ export function away(r: number, u: number, a: At, b: At) {
   const dr = b[0] - a[0], du = b[1] - a[1], along = Math.max(0, Math.min(1, ((r - a[0]) * dr + (u - a[1]) * du) / (dr * dr + du * du || 1)));
   return Math.hypot(r - a[0] - dr * along, u - a[1] - du * along);
 }
-export const within = (strips: readonly Strip[], r: number, u: number) => Math.max(-99, ...strips.map(([ar, au, br, bu, wide]) => wide - away(r, u, [ar, au], [br, bu])));
+export function within(strips: readonly Strip[], r: number, u: number): number {
+  // As `away`, but without making anything on the way: every step of everybody asks for this.
+  let most = -99;
+  for (const s of strips) {
+    const dr = s[2] - s[0], du = s[3] - s[1], along = Math.max(0, Math.min(1, ((r - s[0]) * dr + (u - s[1]) * du) / (dr * dr + du * du || 1)));
+    most = Math.max(most, s[4] - Math.hypot(r - s[0] - dr * along, u - s[1] - du * along));
+  }
+  return most;
+}
 
 export function islesLand(): WorldMap {
   const land = meadow();

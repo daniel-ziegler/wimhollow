@@ -52,14 +52,23 @@ function pointsOf(keys: readonly Key[], part: PartOf): Point[] {
 /** Forget the curves, after a pose was changed. */
 export const reshape = (keys: readonly Key[]) => { ways.delete(keys); };
 export function curve(points: readonly Point[], first: number, ms: number): number {
-  const all = [{ at: 0, v: first, stops: true }, ...points], n = all.findIndex(p => p.at > ms);
-  if (n < 0) return all[all.length - 1]!.v;
-  if (!n) return first;
-  const a = all[n - 1]!, b = all[n]!, long = b.at - a.at, t = (ms - a.at) / long;
+  // Asked for each part of everybody who fights in every picture, so it makes no lists.
+  if (ms < 0) return first;
+  let n = 0; while (n < points.length && points[n]!.at <= ms) n++;
+  if (n === points.length) return n ? points[n - 1]!.v : first;
+  const b = points[n]!, a = points[n - 1], from = a ? a.at : 0, v = a ? a.v : first, long = b.at - from, t = (ms - from) / long;
   // As steep at a pose as between its neighbors, and level where it turns around, so that nothing swings past a pose unless one says so.
-  const slope = (i: number) => { const p = all[i]!, q = all[i - 1], r = all[i + 1]; if (p.stops || !q || !r) return 0; const s = (p.v - q.v) / (p.at - q.at), e = (r.v - p.v) / (r.at - p.at); if (s * e <= 0) return 0; const w = (r.at - p.at) / (r.at - q.at); return Math.sign(s) * Math.min(Math.abs(s * w + e * (1 - w)), 2.6 * Math.min(Math.abs(s), Math.abs(e))); };
   const u = t * t, w = u * t;
-  return (2 * w - 3 * u + 1) * a.v + (w - 2 * u + t) * slope(n - 1) * long + (3 * u - 2 * w) * b.v + (w - u) * slope(n) * long;
+  return (2 * w - 3 * u + 1) * v + (w - 2 * u + t) * slope(points, n - 1, first) * long + (3 * u - 2 * w) * b.v + (w - u) * slope(points, n, first) * long;
+}
+/** How steep a curve is at one of its poses. */
+function slope(points: readonly Point[], i: number, first: number): number {
+  const p = points[i], r = points[i + 1];
+  if (!p || p.stops || !r) return 0;
+  const q = points[i - 1], qAt = q ? q.at : 0, s = (p.v - (q ? q.v : first)) / (p.at - qAt), e = (r.v - p.v) / (r.at - p.at);
+  if (s * e <= 0) return 0;
+  const w = (r.at - p.at) / (r.at - qAt);
+  return Math.sign(s) * Math.min(Math.abs(s * w + e * (1 - w)), 2.6 * Math.min(Math.abs(s), Math.abs(e)));
 }
 /** blade: the way of the blade while a swing comes down from above, in place of the poses. */
 export function posedAt(move: number, ms: number, from: Body, blade: ((ms: number) => Pick<Body, 'yaw' | 'elev' | 'roll'> | null) | null = null): Body {
