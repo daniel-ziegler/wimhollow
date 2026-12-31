@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Element } from '../../../rules/features/build';
 import { CRACKS, type NightglassNews } from '../../../rules/features/nightglass-shield';
 import { clamp, smooth } from '../../../rules/numbers';
-import { fightOf } from '../../fight';
+import { moveIn } from '../../../rules/features/combat';
+import { fightOf, msOf, type Swing } from '../../fight';
 import type { Game } from '../../game';
 import { fourOf } from '../../makings/mix';
 import { hush, share } from '../../others';
@@ -12,7 +13,7 @@ import { tuned } from '../../tune';
 import { crack } from '../gear/nightglass-shield';
 import { carriedOn, onShield } from '../people';
 import { tintOf } from '../wind/looks';
-import { airOf } from '../wind/wind';
+import { airOf, type RibbonPoint } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
 
 const LOOKS = tuned('nightglass_shield', 'Light in the cracks', { strong: 0.62, wide: 2.6, flash: 260, beams: 1.5 }, { strong: ['Light around them', 0, 1], wide: ['Width of that light', 1, 5], flash: ['How long a new one flares, ms', 60, 800], beams: ['Height of the burst, tiles', 0.3, 3] });
@@ -20,11 +21,17 @@ const LOOKS = tuned('nightglass_shield', 'Light in the cracks', { strong: 0.62, 
 const INSIDE = [0x7466dc, 0xb9a4ff, 0xfffbf0] as const;
 const colorsOf = (e: Element | null): readonly [number, number, number] => { if (!e) return INSIDE; const [deep, middle, , core] = fourOf(e); return [deep, middle, core]; };
 
+/** The front of air that a shove pushes ahead: how far it gets, in tiles, and how long it is there. */
+const GUST = { far: 2, ms: 210 };
+
 interface Worn { group: THREE.Group; cores: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; glows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; many: number; came: number[]; outAt: number; had: number }
 interface Beam { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number; dir: number; x: number; z: number; far: number; ms: number }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), worn = new Map<number, Worn>();
+  /** Whose air has been pushed already. */
+  const pushed = new WeakSet<Swing>();
+  let gusts: { at: number; x: number; z: number; dir: number; by: number }[] = [];
   let beams: Beam[] = [], shapes: { cores: THREE.BufferGeometry[]; glows: THREE.BufferGeometry[]; beam: THREE.BufferGeometry } | null = null;
   const made = () => {
     if (shapes) return shapes;
@@ -76,6 +83,28 @@ function live(game: Game): Scene {
       }
     },
     frame(now) {
+      // Its broad face pushes the air ahead of it: a short gust out of each shove, and one all around as it comes down, also without any light in it.
+      for (const [who, swing] of fight.swings) {
+        if (swing.weapon !== 'nightglass_shield' || swing.move > 2 || pushed.has(swing) || msOf(swing, now) < moveIn(swing.weapon, swing.move).contact - 25) continue;
+        pushed.add(swing); const at = game.people.get(who)?.shown; if (!at || !fight.busy(who, now) || fight.down.has(who)) continue;
+        const x = at.x + Math.sin(swing.dir) * 0.3, z = at.z + Math.cos(swing.dir) * 0.3;
+        if (swing.move < 2) { gusts.push({ at: now, x, z, dir: swing.dir, by: who }); continue; }
+        hush(who !== game.you);
+        airOf(game).ring({ x, z, far: 1.9, from: 0.35, at: now, ends: now + 260, tint: tintOf('nightglass_shield', null), early: 2.2 });
+        hush(false);
+      }
+      gusts = gusts.filter(g => now - g.at < GUST.ms);
+      for (const g of gusts) {
+        const q = clamp((now - g.at) / GUST.ms), goes = 1 - (1 - q) ** 2.6, r = 0.55 + (GUST.far - 0.55) * goes, half = 0.6 + 0.25 * goes;
+        hush(g.by !== game.you);
+        // One broad front, and a thinner one that comes after it.
+        for (const [back, wide, strong] of [[0, 0.34, 1], [0.34, 0.14, 0.75]] as const) {
+          const points: RibbonPoint[] = [], parts = 18, far = Math.max(0.3, r - back * goes);
+          for (let i = 0; i <= parts; i++) { const s = i / parts, a = g.dir + (s * 2 - 1) * half * (1 - back * 0.5); points.push({ p: new THREE.Vector3(g.x + Math.sin(a) * far, 0.55, g.z + Math.cos(a) * far), gone: s * 2 * half * far, age: 0.15 + 0.75 * q, wide: wide * Math.sin(Math.PI * clamp(0.03 + 0.94 * s)) ** 0.8 * (1 - 0.55 * q) }); }
+          airOf(game).ribbon(points, strong * (1 - smooth(clamp((q - 0.55) / 0.45))), 0.3 + back, tintOf('nightglass_shield', null));
+        }
+        hush(false);
+      }
       for (const [who, w] of [...worn]) {
         const person = game.people.get(who); if (!person) { gone(who); continue; }
         const out = clamp((now - w.outAt) / 200), left = out < 1 ? w.had : 0;
