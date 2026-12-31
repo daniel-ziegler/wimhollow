@@ -24,7 +24,7 @@ export const XP = {
   /** For whatever grows back, and for the rare ones. */
   gather: 1, rare: 10, harvest: 3,
   enemy: 5, bellstilt: 10, boss: 100,
-  /** For everyone who had a hand in one of the easiest puzzles. Harder ones give more (puzzle-xp.ts), and everyone else who plays gets half. */
+  /** For everyone beside one of the easiest puzzles when it is solved. Harder ones give more (puzzle-xp.ts), and everyone else who plays gets half. */
   solved: 50,
   /** The first of each piece that someone makes. */
   first: 10,
@@ -47,11 +47,11 @@ export interface LevelNews { xp: number; /** The names of the shrines they have 
 export interface LevelUpNews { up: number; level: number; shrine: number }
 
 interface Mine { xp: number; used: string[]; /** The XP that is written down, and when that was. */ saved: number; savedAt: number }
-interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet, and who made a move in each. */ puzzles: Map<number, Set<string>>; lookedAt: number; later: boolean; /** The places of shrines are still being looked for. */ places: Generator<void, void> | null }
+interface All { people: Map<string, Mine>; harvested: Map<number, number>; /** Puzzles that aren't solved yet. */ puzzles: Set<number>; lookedAt: number; later: boolean; /** The places of shrines are still being looked for. */ places: Generator<void, void> | null }
 const worlds = new WeakMap<Adventure, All>();
 const allOf = (adventure: Adventure): All => {
   let all = worlds.get(adventure);
-  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Map(), lookedAt: 0, later: false, places: null });
+  if (!all) worlds.set(adventure, all = { people: new Map(), harvested: new Map(), puzzles: new Set(), lookedAt: 0, later: false, places: null });
   return all;
 };
 function mineOf(adventure: Adventure, key: string): Mine {
@@ -142,10 +142,6 @@ export function gainHarvestXp(adventure: Adventure, player: Player, plant: numbe
   harvested.set(plant, adventure.now);
   gainXp(adventure, player, XP.harvest, 'harvest');
 }
-/** Call this for each move someone makes in a puzzle. Once its thing says `solved`, the XP comes by itself: the most for whoever made a move, and half of it for the others. */
-export function madeMove(adventure: Adventure, player: Player, puzzle: Thing): void {
-  if (adventure.gear) allOf(adventure).puzzles.get(puzzle.id)?.add(adventure.key(player));
-}
 
 /** Solved by someone who went by themselves, who got their XP then. So nobody gets any for it now. */
 export function solvedBefore(adventure: Adventure, puzzle: Thing): void { allOf(adventure).puzzles.delete(puzzle.id); }
@@ -165,13 +161,10 @@ function watchPuzzles(adventure: Adventure) {
   const { puzzles } = allOf(adventure);
   for (const thing of adventure.things.values()) {
     const { solved } = thing.state;
-    if (solved === false && !puzzles.has(thing.id)) puzzles.set(thing.id, new Set());
-    if (solved !== true) continue;
-    const movers = puzzles.get(thing.id);
-    if (!movers) continue;
-    puzzles.delete(thing.id);
+    if (solved === false) puzzles.add(thing.id);
+    if (solved !== true || !puzzles.delete(thing.id)) continue;
     for (const player of adventure.players.values()) {
-      const helped = movers.size ? movers.has(adventure.key(player)) : Math.hypot(player.x - thing.x, player.z - thing.z) < AT_PUZZLE;
+      const helped = Math.hypot(player.x - thing.x, player.z - thing.z) < AT_PUZZLE;
       gainXp(adventure, player, puzzleXp(thing, XP.solved) * (helped ? 1 : WATCHED), 'puzzle');
     }
   }
