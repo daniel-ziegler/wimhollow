@@ -14,7 +14,7 @@ import { holds } from '../../../rules/items';
 import { edgeAt, flightAt, floorAt, isTurned, pieceAt, placeOf, sideIn, SOMEONE_HERE, whyStay } from '../../../rules/spots';
 import { nearestOn, thingInfo, type Thing } from '../../../rules/things';
 import { floorParts } from '../../../rules/floor-parts';
-import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
+import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, meets, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { TRAY, wand, type Aim, type WandTool } from '../../building';
 import { soundFiles } from '../../sound-files';
 import './building.css';
@@ -33,6 +33,7 @@ const FORMS: readonly { form: Form; name: string }[] = [{ form: STRAIGHT, name: 
 /** Those that can stand turned by 45 degrees and in no other form. */
 const isPlain = (tool: WandTool) => tool === 'floor' || tool === 'door';
 const SNAPS = 2.6; // how far a new turned floor looks for others and for diagonal walls to lie in line with
+const NEARBY = [0.15, 0.3, 0.45, 0.6]; // how far from the mouse open ground still counts as meant, for a floor
 const CORNER = 0.42; // how near the mouse must come to a corner for a wall to go there
 const SAYS_MS = 2600; // how long it says why a press did nothing
 const FORGET_MS = 900; // how long to wait for the server before asking for the same tile again
@@ -185,8 +186,15 @@ export const building: StartScreen = app => {
    * The corner that a turned floor at this point would lie around. Two of them have it inside, and they never fit beside each other.
    * It takes the one in line with the nearest turned floor or diagonal wall, or with `like`, and without any the nearer one.
    */
-  const cornerFor = (at: Spot, like?: Spot): Spot => {
+  const cornerFor = (at: Spot, like?: Spot, floor = false): Spot => {
     const odd = ({ x, z }: Spot) => Math.abs(Math.round(x + z)) % 2, near = placeOf('floor', at.x, at.z, DIAGONAL), dx = at.x - near.x, dz = at.z - near.z;
+    if (floor && !like) {
+      // A floor that is there, or else the one that lies over fewer others, so that it fills what is left between them.
+      const other = Math.abs(dx) > Math.abs(dz) ? { x: near.x + (Math.sign(dx) || 1), z: near.z } : { x: near.x, z: near.z + (Math.sign(dz) || 1) }, there = floorAt(here(), at);
+      if (there && isTurned(there)) return { x: there.x, z: there.z };
+      const over = (p: Spot) => [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => pieceAt(here(), 'floor', { x: p.x + x!, z: p.z + z! })).length, a = over(near), b = over(other);
+      if (a !== b) return a < b ? near : other;
+    }
     let line = like ? odd(like) : null, least = SNAPS;
     if (line === null) for (let tz = Math.floor(at.z) - 3; tz <= at.z + 3; tz++) for (let tx = Math.floor(at.x) - 3; tx <= at.x + 3; tx++) for (const t of here().thingsOn(tx, tz)) {
       const { grid } = thingInfo(t.kind), far = Math.hypot(t.x - at.x, t.z - at.z);
@@ -203,13 +211,28 @@ export const building: StartScreen = app => {
       const found = pieceUnder(seen), own = found && thingInfo(found.kind).grid === 'edge' ? found : undefined, stands = own && formOf(own.state);
       if (own && stands !== undefined && formFor(tool, stands) === stands) return { x: own.x, z: own.z, form: stands, turn: Number(own.state.turn) || 0 };
     }
-    if (isFlat(tool) && form) return { ...cornerFor(at, like), form, turn: tool === 'roof' ? wand.turn : 0 };
+    if (isFlat(tool) && form) return { ...cornerFor(at, like, tool === 'floor'), form, turn: tool === 'roof' ? wand.turn : 0 };
     if (TRAY && thingInfo(tool).grid === 'edge') return form ? { ...at, form, turn: wand.turn } : { ...(wand.turn % 2 ? { x: Math.round(at.x), z: Math.floor(at.z) + 0.5 } : { x: Math.floor(at.x) + 0.5, z: Math.round(at.z) }), form, turn: wand.turn % 2 };
     return { x: at.x, z: at.z, form, turn: (form === DIAGONAL ? sideIn(land, Math.floor(at.x), Math.floor(at.z)) : null) ?? wand.turn };
+  };
+  /** Whether a wall stands between a spot and the one this far from it. */
+  const crosses = (from: Spot, dx: number, dz: number, far: number) => {
+    for (let ox = -2; ox <= 2; ox++) for (let oz = -2; oz <= 2; oz++) for (const t of here().thingsOn(Math.floor(from.x) + ox, Math.floor(from.z) + oz)) if (thingInfo(t.kind).grid === 'edge') { const at = meets(t, from, dx, dz); if (at !== null && at <= far) return true; }
+    return false;
   };
   /** exact: a place in a row, and not one that the mouse is over. */
   const aimAt = (at: Spot, tool = wand.tool, like?: Spot, exact = false): Aim | null => {
     const aim = aimFor(at, tool, like, exact);
+    // Over a floor that is there already, a bit of open ground close by is meant. A narrow one would be hard to hit otherwise.
+    if (tool === 'floor' && !exact && !like && aim && 'build' in aim && aim.done) {
+      const from = under(at, tool);
+      for (const far of NEARBY) for (let i = 0; i < 12; i++) {
+        const dx = Math.cos(i * Math.PI / 6), dz = Math.sin(i * Math.PI / 6), to = { x: from.x + dx * far, z: from.z + dz * far };
+        if (floorAt(here(), to) || crosses(from, dx, dz, far)) continue;
+        const next = aimFor(to, tool, undefined, true);
+        if (next && 'build' in next && !next.done && !next.why) return next;
+      }
+    }
     // The first floor of a story begins at the stairs, so near them it goes there by itself.
     if (tool !== 'floor' || exact || !aim || !('build' in aim) || !aim.why || !story()) return aim;
     for (const t of app.game.land.flights) if (storyOf(t) === story() - 1) {
@@ -286,7 +309,7 @@ export const building: StartScreen = app => {
     }
   };
   const startAt = (at: Spot): Spot => {
-    if (isFlat(wand.tool) && formFor(wand.tool, wand.form)) return cornerFor(at);
+    if (isFlat(wand.tool) && formFor(wand.tool, wand.form)) return cornerFor(at, undefined, wand.tool === 'floor');
     if (TRAY && isWall(wand.tool) && !wand.form) { const { x, z } = meant(at, wand.tool); return { x, z }; }
     if (isFlat(wand.tool) || wand.form) return placeOf('floor', at.x, at.z);
     // The end of the first wall that is nearer to the hand.
