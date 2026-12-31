@@ -37,7 +37,6 @@
 #hud #hotbar .deeds .clad { margin-left: .35rem; padding-left: .25rem; }
 #hotbar .deeds .clad svg { width: 1.35rem; height: 1.35rem; }
 #hud #hotbar .unfolded .stays { opacity: .4; }
-#hotbar .unfolded .is-new::before { content: ""; position: absolute; z-index: 2; right: calc(6 * var(--p)); top: calc(6 * var(--p)); width: max(16 * var(--p), .45rem); height: max(16 * var(--p), .45rem); border: 1.5px solid var(--ink); border-radius: 50%; background: #e8734a; }
 /* Below an open chest. */
 #hud.below-chest #hotbar { z-index: 6; }
 #hud.below-chest #hotbar .call { display: none; }

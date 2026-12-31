@@ -783,3 +783,51 @@ describe('a bow and its quiver', () => {
     expect(calm).toEqual([]);
   });
 });
+
+describe('changing gear in a fight', () => {
+  afterEach(() => { SPIRIT.on = false; });
+  /** Ada in a fight that goes on until the test ends. */
+  const fighting = (...items: ItemId[]) => {
+    SPIRIT.on = true;
+    const m = meadow(), ada = m.join('Ada', X, Z, ...items), foe = m.imp(X, Z + 3), hold = () => { Object.assign(foe, { target: ada.id, state: 'hurt', x: X, z: Z + 3, hp: 1000 }); };
+    const run = (ms: number) => m.run(ms, hold), wear = (item: ItemId) => { m.ask(ada, 'gear', { wear: item }); run(STEP_MS); }, press = (slot: 'offhand' | 'pendant') => { m.ask(ada, 'abilities', { press: slot, dir: 0 }); run(STEP_MS); };
+    /** For how long this button still waits, by the last that the browser heard. */
+    const uses = () => m.news('abilities').length, energy = () => m.news('spirit').at(-1) as { kind: string; left: number; most: number };
+    wear(items[0]!); run(500); expect(inCombat(m.adventure, ada)).toBe(true);
+    return { m, ada, run, wear, press, uses, energy };
+  };
+  it('works at once, and the cooldown of the right click goes on with every weapon', () => {
+    const { m, ada, run, wear, press, uses } = fighting('moonsliver', 'greatsword', 'blue_pendant');
+    wear('greatsword'); expect(wornBy(m.adventure, ada).weapon).toBe('greatsword');
+    press('offhand'); expect(uses()).toBe(1);
+    run(1000); wear('moonsliver'); press('offhand'); expect(uses()).toBe(1);
+    run(1000); wear('greatsword'); press('offhand'); expect(uses()).toBe(1);
+    // Six seconds after the first, and not after the last change.
+    wear('moonsliver'); run(3000); press('offhand'); expect(uses()).toBe(1);
+    run(1000); press('offhand'); expect(uses()).toBe(2);
+  });
+  it('neither resets Shift nor gives energy, and loses none', () => {
+    const { m, ada, run, wear, press, uses, energy } = fighting('thorn_sword', 'blue_pendant', 'yellow_pendant');
+    wear('blue_pendant'); run(40_000); press('pendant'); expect(uses()).toBe(1);
+    const left = energy().left; expect(left).toBeLessThan(90);
+    wear('yellow_pendant'); expect(energy()).toMatchObject({ kind: 'yellow', left: 30 });
+    press('pendant'); expect(uses()).toBe(1);
+    m.ask(ada, 'gear', { off: 'pendant' }); run(200); wear('blue_pendant');
+    expect(energy().kind).toBe('blue'); expect(Math.abs(energy().left - left)).toBeLessThan(5);
+    run(12_000); press('pendant'); expect(uses()).toBe(1);
+    run(9000); press('pendant'); expect(uses()).toBe(2);
+  });
+  it('heals nobody who takes a shield off and puts it on again', () => {
+    const { m, ada, wear } = fighting('thorn_sword', 'silver_shield'), hero = () => healthOf(m.adventure, ada) as { health: number; most: number };
+    hero().health = 40; const { most } = hero();
+    for (let i = 0; i < 5; i++) { wear('silver_shield'); expect(hero().most).toBeGreaterThan(most); wear('thorn_sword'); }
+    expect(hero().health).toBeCloseTo(40, 0); expect(hero().most).toBe(most);
+  });
+  it('makes nobody swing sooner, and another weapon begins its combo from the start', () => {
+    const { m, ada, run, wear } = fighting('greatsword', 'thorn_sword'), swings = () => m.news('combat').filter(n => n.swing === ada.id);
+    m.punch(ada, 0); run(100); wear('thorn_sword'); m.punch(ada, 0); run(100);
+    expect(swings().length).toBe(1);
+    run(WEAPONS.greatsword.moves[0].time); m.punch(ada, 0);
+    expect(swings().at(-1)).toMatchObject({ weapon: 'thorn_sword', move: 0 });
+  });
+});
