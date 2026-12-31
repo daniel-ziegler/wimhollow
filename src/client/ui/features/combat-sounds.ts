@@ -1,7 +1,6 @@
 // Every sound of a fight is made in code. Nothing plays before the first press, because browsers don't allow it.
 import { elementsOf } from '../../elements';
 import { spinning } from '../../../rules/features/twirl';
-import { BASH } from '../../acorn-before';
 import { kinOf, moveIn } from '../../../rules/features/combat';
 import { DAGGERS } from '../../../rules/features/dagger-rounds';
 import { fightOf, whenOf, type Happening } from '../../fight';
@@ -299,8 +298,9 @@ export class FightSounds {
             if (h.move < 2) { hiss(t + 0.15, 0.17, 200 * p, 1000 * p, 0.85, 0.09); tone(t + 0.17, 0.2, 92, 44, 0.6); tone(t + 0.2, 0.14, 1320 * p, 1300 * p, 0.04, 'triangle'); }
             else { const at = t + (h.move > 2 ? 0.478 : 0.4); hiss(t + 0.08, 0.2, 260 * p, 1000 * p, 0.4, 0.08); hiss(at - 0.13, 0.15, 260 * p, 1900 * p, 0.8, 0.11); tone(at, 0.42, 96, 28, 1.25); hiss(at, 0.22, 1100, 140, 0.8, 0.004); [1245, 1661].forEach((f, i) => tone(at + i * 0.012, 0.3, f * p, f * 0.99 * p, 0.05, 'triangle')); }
           }
-          else if (h.weapon === 'silver_shield' ? h.move < 4 : !BASH.before ? h.move === 1 || h.move === 2 : h.move < 2) { hiss(t + 0.05, 0.16, 420 * p, (h.weapon === 'silver_shield' ? 2900 : 2000) * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
-          else if (h.weapon === 'acorn_shield' && h.move < 3) { const later = BASH.before ? 0.06 : 0; tone(t + 0.02, 0.16 + later, 130, 190, 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, 1100 * p, 0.9, 0.09); tone(t + 0.2 + later, 0.2, 95, 45, 0.6); }
+          else if (h.weapon === 'silver_shield' && h.move < 4) { hiss(t + 0.05, 0.16, 420 * p, 2900 * p, 0.6, 0.07); tone(t + 0.05, 0.16, 120 * p, 210 * p, 0.14, 'triangle'); }
+          // The last bash creaks back for longer, and has more air and weight.
+          else if (h.weapon === 'acorn_shield' && h.move < 3) { const last = h.move === 2, later = last ? 0.105 : 0; tone(t + 0.02, 0.16 + later, 130, last ? 215 : 190, last ? 0.16 : 0.12, 'triangle'); hiss(t + 0.18 + later, 0.17, 220 * p, (last ? 1350 : 1100) * p, last ? 1.05 : 0.8, 0.09); tone(t + 0.2 + later, last ? 0.3 : 0.2, 95, last ? 36 : 45, last ? 0.95 : 0.55); }
           else if (h.weapon === 'silver_shield' && h.move < 7) { const n = h.move - 4, after = n ? 0 : 0.12; hiss(t + after, 0.21, (380 + 90 * n) * p, (2300 + 500 * n) * p, 0.6 + 0.12 * n, 0.1); tone(t + after, 0.2, (120 + 25 * n) * p, (220 + 45 * n) * p, 0.2, 'triangle'); if (n === 2) tone(t + 0.1, 0.24, 110, 42, 0.6); }
           else { hiss(t + 0.05, 0.2, 500, 1500, 0.2, 0.15); hiss(t + 0.23, 0.18, 700 * p, 3600 * p, 0.85, 0.11); }
         }
