@@ -334,7 +334,7 @@ export function itemEffects(item: ItemId, piece: SlotBuild = plain(item)): Effec
   if (boss) return [use('wakes', { names: [bossName(boss)] }), use('marks'), use('kept')];
   switch (item) {
     case 'silver_knives': return [{ told: true, does: { k: 'knife', much: KNIVES.damage * power }, to: 'first' }, { does: { k: 'sticks', by: KNIVES.each } }, { does: { k: 'returns', ms: KNIVES.lies } }];
-    case 'leather_boots': return [DASHES];
+    case 'leather_boots': case 'ember_clogs': return [DASHES];
     case 'clover_boots': return [DASHES, { does: stat('rare', CLOVER - 1) }];
     case 'fire_pendant': return [{ told: true, when: 'shift', does: damage(CAST.damage * power), to: 'first' }, { when: 'shift', does: damage(CAST.near * power), to: 'others', within: CAST.blast }];
     case 'lightning_pendant': return [{ told: true, when: 'shift', does: damage(CAST.damage * power), to: 'nearest' }, { when: 'shift', does: damage(CAST.near * power), to: { more: LIGHTNING.jumps }, within: LIGHTNING.reach }];
