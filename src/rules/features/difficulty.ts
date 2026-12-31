@@ -12,7 +12,6 @@ export const DIFFICULTIES = {
   hard: { harm: 1.4, many: 1.4 },
 } as const;
 export type Difficulty = keyof typeof DIFFICULTIES;
-export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as Difficulty[];
 export const isDifficulty = (value: unknown): value is Difficulty => typeof value === 'string' && Object.hasOwn(DIFFICULTIES, value);
 
 const KEY = 'difficulty';

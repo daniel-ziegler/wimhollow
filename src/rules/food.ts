@@ -57,7 +57,6 @@ export const BUFFS = {
   softens: { raw: 1, twice: 1, strong: 1, baked: 1 },
 } as const satisfies Record<string, { raw: number; twice: number; strong: number; baked: number }>;
 export type BuffId = keyof typeof BUFFS;
-export const BUFF_IDS = Object.keys(BUFFS) as BuffId[];
 export const isBuffId = (value: unknown): value is BuffId => typeof value === 'string' && Object.hasOwn(BUFFS, value);
 /** How far the light of someone who glows reaches, in tiles, for each point of `glows`. */
 export const GLOWS = 3.5;
@@ -175,8 +174,6 @@ export const foodWith = (food: FoodId, season?: Season): Food => (lastsIn(season
 /** Edelweiss is a spice now and nobody eats it by itself, but what it did for those who had just eaten it goes on. */
 export const isFood = (item: unknown): item is FoodId => typeof item === 'string' && Object.hasOwn(FOODS, item);
 export const isEdible = (item: unknown): item is FoodId => isFood(item) && item !== 'edelweiss';
-/** All the health that it gives. */
-export const healsInAll = (id: FoodId): number => { const { heals: h } = FOODS[id]; return h ? h.much * h.times : 0; };
 
 /** Something that somebody ate whose buffs still work. does: what is left of its buffs, also those that a stronger one from another food covers for now. until: by the clock of whoever keeps it. season: the spices on it, whose trick works as long. */
 export interface Eaten { food: FoodId; until: number; lasts: number; does: Buffs; season?: Season }

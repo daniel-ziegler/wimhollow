@@ -190,8 +190,6 @@ const KEEP_TRAIL = 700;
 export const SEEN_LATE = 130;
 /** Whether a hit still carries it along. */
 export const isThrown = (imp: Imp, now: number) => !!imp.thrown && now < imp.thrown.at + imp.thrown.ms;
-/** How near someone has to come to an imp for that, in tiles. */
-const TOUCH = 3.2;
 /** How far to each side of straight ahead someone sees, in radians. */
 const LOOKS = 1.25;
 const TAU = Math.PI * 2, STEP = STEP_MS / 1000, STRIDE = WALK_SPEED * STEP;
@@ -230,7 +228,7 @@ export class Imps {
   unseen(imp: Imp, p: Player): boolean {
     // Whoever wakes up at a waystone, or rests there, is left alone until they hit something, also by whoever they fought before.
     if (!imp.orders && imp.target !== p.id && far(imp, p) < 20 && isAtWaystone(this.adventure.land, p)) return true;
-    return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > TOUCH;
+    return !!fedOf(p).hides && SMALL.has(imp.kind) && !isFrom('elite', imp.rank) && imp.target !== p.id && !imp.hitBy.has(this.adventure.key(p)) && far(imp, p) > BUMPS;
   }
   /** How far from its home it follows people, how soon it notices them, and how far away it loses them. All of it is more at night. */
   private ranges(imp: Imp): { roam: number; sight: number; lose: number } {
