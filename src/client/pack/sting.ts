@@ -13,6 +13,8 @@ import { clamp, smooth } from '../../rules/numbers';
 
 /** In milliseconds: the face of a small shock, whose other numbers are in ZAP, the flare when fire hits, and how long a stun takes to let go. */
 const FACE = 220, FLARE = 260, FRIZZ = 420;
+/** Whoever is beaten loses their color, all of them alike, so that nobody takes them for a target any more: from when to when, how much of it, and what is left in the shade, in the middle and in the light. */
+const DRAINS = { from: 30, to: 140, much: 0.86, colors: ['#5f5872', '#9a92ab', '#cfc8da'].map(linear) };
 const VERTEX = /* glsl */`${PARTS.place}
 out vec3 vAt; out vec3 vN; void main() { mat4 place = PLACE; vec4 w = place*vec4(position, 1.); vAt = w.xyz; vN = mat3(place)*normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
 const FRAGMENT = /* glsl */`precision highp float; in vec3 vAt; in vec3 vN; out vec4 o; ${NOISE} uniform int uZap; uniform float uLevel, uSeed, uSolid; uniform vec3 uColors[4]; uniform vec2 uFrom;
@@ -23,6 +25,7 @@ void main() {
     c = l < .02 ? uColors[3] : l < .042 ? uColors[2] : lit > .35 ? uColors[0] : uColors[0]*.4; float solid = l < .042 ? 1. : .3;
     c = mix(c, lit > -.1 ? uColors[3] : uColors[2], uLevel); o = vec4(screen(c), mix(solid, .97, uLevel)*uSolid); return;
   }
+  if (uZap == 2) { o = vec4(screen(lit > .45 ? uColors[2] : lit > -.1 ? uColors[1] : uColors[0]), uLevel); return; }
   // Soot from the feet up, with a glowing edge.
   float over = uLevel - vAt.y - (cell(q*2.).z*.22 + ns(q*3.5)*.12); if (over < 0.) discard;
   c = over < .05 ? uColors[2] : lit > .3 ? uColors[1] : uColors[0]; o = vec4(screen(c), uSolid);
@@ -61,7 +64,13 @@ export class Sting {
     this.figure.pose(seen, now, seconds);
     for (const c of this.coats) c.on = false;
     for (const c of this.faces) c.on = false;
-    if (dead) return;
+    if (dead) {
+      const drained = DRAINS.much * smooth(clamp((imp.t - DRAINS.from) / (DRAINS.to - DRAINS.from))), u = this.paint.uniforms;
+      if (drained <= 0) return;
+      u.uZap!.value = 2; u.uLevel!.value = drained; DRAINS.colors.forEach((c, i) => { (u.uColors!.value as THREE.Vector3[])[i] = c; });
+      for (const c of [...this.coats, ...this.faces]) c.on = true;
+      return;
+    }
 
     const { own } = this, n = Math.floor(now / 34) + imp.id * 13;
     if (faint > 0) { // Only a twitch, on top of whatever it is doing.

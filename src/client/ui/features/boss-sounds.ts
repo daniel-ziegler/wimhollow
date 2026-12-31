@@ -23,9 +23,6 @@ export const BOSS_SOUNDS: Readonly<Record<string, (tools: Tools) => void>> = {
   // A long blade comes out of its sheath, and what rings on it.
   draws: ({ t, tone, hiss }) => { hiss(t + 0.9, 0.42, 1800, 5600, 0.42, 0.2); tone(t + 1.28, 0.9, 1480, 1470, 0.13, 'triangle'); tone(t + 1.28, 0.7, 2230, 2215, 0.07, 'triangle'); },
   clang: ({ t, p, tone, hiss }) => { hiss(t, 0.06, 6200, 2400, 0.6, 0.002); [[1240, 0.3], [1870, 0.18], [2790, 0.1]].forEach(([f, v]) => tone(t, 0.42, f! * p, f! * p * 0.985, v!, 'triangle')); tone(t, 0.08, 300, 140, 0.4); },
-  // The clock of the old city, and the quiet before his watchmen come.
-  tick: ({ t, p, tone, hiss }) => { hiss(t, 0.03, 5200, 2600, 0.5, 0.001); tone(t, 0.07, 1900 * p, 1500 * p, 0.2, 'square'); tone(t, 0.16, 210, 120, 0.45, 'triangle'); },
-  hush: ({ t, tone, hiss }) => { hiss(t, 1.3, 300, 1500, 0.4, 0.7); [196, 233, 294].forEach((f, i) => tone(t + i * 0.16, 1.2, f, f * 0.99, 0.13, 'triangle')); },
   // Large soft wings, a low breath under a hood, and what happens to lamps.
   gusts: ({ t, p, tone, hiss }) => { hiss(t, 0.42, 220 * p, 900 * p, 0.75, 0.12); tone(t, 0.34, 120, 48, 0.6); },
   looms: ({ t, tone, hiss }) => { hiss(t + 0.35, 1.2, 160, 620, 0.5, 0.5); [87, 92].forEach(f => tone(t + 0.5, 1.5, f, f * 0.8, 0.3, 'triangle')); },

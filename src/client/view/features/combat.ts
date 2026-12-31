@@ -196,7 +196,11 @@ function* figureFor({ kind, rank }: SeenImp): Generator<void, Figure> {
   yield* fuseSlowly(figure.group);
   return figure;
 }
+/** When a large one that is beaten hits the ground, and when it comes apart, in milliseconds. */
+const TOPPLES = { lands: 390, bursts: 600 };
 class Foe {
+  /** How far its fall has come: 1 once it is down, 2 once it has burst. */
+  fell: 0 | 1 | 2 = 0;
   readonly group = new THREE.Group();
   private readonly sting: Sting | null; private readonly worn: Worn | null;
   /** Holds the figure, and leans with the blow that hit it. */
@@ -1223,6 +1227,7 @@ class CombatScene implements Scene {
       if (!foe && !this.foes.has(imp.id)) continue;
       if (!foe) { this.foes.set(imp.id, foe = new Foe(imp, this.game)); this.group.add(foe.group); }
       foe.frame(imp, now, seconds);
+      if (imp.state === 'dead' && near(imp.x, imp.z, 2)) this.falls(imp, foe, now);
     }
     this.stir.still(); this.people(now, seconds, near); actor(null);
     // Friends often fight far away, which nobody here sees.
@@ -1446,6 +1451,13 @@ class CombatScene implements Scene {
     if (who === this.game.you) this.kicks(dir, 0.14 * hard, now);
   }
 
+  /** A large one that is beaten comes down heavily, and bursts into what it was made of as it goes. The small ones have burst already with the last blow. */
+  private falls(imp: SeenImp, foe: Foe, now: number) {
+    const { tall, tallNow, fluff } = FIGURES[imp.kind], big = Math.min(2, (tallNow?.(imp) ?? tall) * (kindOf(imp).power?.size ?? 1) / 1.6);
+    if (big < 1) return;
+    if (foe.fell === 0 && imp.t >= TOPPLES.lands) { foe.fell = 1; this.bits.throw('dust', Math.round(9 * big), imp.x, imp.z, 0, Math.PI, 2.6 * big, DUST, 0.08, 0.3 * big); this.stir.ring(imp.x, imp.z, 1.5 * big, 0.6, now); }
+    if (foe.fell === 1 && imp.t >= TOPPLES.bursts) { foe.fell = 2; this.bits.throw('petal', Math.round(12 * big), imp.x, imp.z, 0, Math.PI, 2.4, [...fluff, CREAM], 0.4, 0.45 * big); }
+  }
   /** What a finale adds where it lands, with any weapon: a ring of wind, dust and petals. */
   private crowns(who: number, at: { x: number; z: number }, weapon: WeaponName, dir: number, move: number, now: number) {
     const own: Weapon = WEAPONS[weapon], { ahead = own.ahead, arc = own.arc } = moveIn(weapon, move), around = arc > 2.5 && !ahead, far = around || kinOf(weapon) === 'willow_bow' || kinOf(weapon) === 'bloom_staff' ? 0 : ahead ?? own.reach * 0.7, x = at.x + Math.sin(dir) * far, z = at.z + Math.cos(dir) * far;
