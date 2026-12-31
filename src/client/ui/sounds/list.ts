@@ -86,7 +86,9 @@ const MORE: { readonly [W in WeaponName]?: readonly (readonly [key: string, name
   nightglass_shield: [
     ['cracks', 'A hit on you cracks it', 'A little higher with each crack, up to five. You hear the first here.', 0, g => ({ t: 'cracks', by: g.you, ...at(g), dir: 0, n: 1 }), 'imp'],
     ['lets-out', 'The finisher lets the light out', 'Stronger with each crack. Alone you hear it with all five.', 2, g => ({ t: 'lets-out', by: g.you, ...at(g), dir: 0, n: 5 }), 'imp'],
-    ['plunges', 'Right click: the leap', 'Before it lands.', 'right', g => ({ t: 'plunges', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['sends', 'Right click: its ghost flies out', '', 'right', g => ({ t: 'sends', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['comes', 'Right click again: you dash to it', '', 'right', g => ({ t: 'comes', by: g.you, ...at(g), dir: 0, n: 0 })],
+    ['pops', 'You hit somebody it marked', '', 0, g => ({ t: 'pops', by: g.you, ...at(g), dir: 0, n: 0 }), 'imp'],
   ],
   moonwood_lantern: [
     ['hop', 'Its light jumps on', 'Up a scale, one step higher with each jump. You hear the first here.', 0, g => ({ t: 'hop', by: g.you, ...at(g), dir: 0, n: 0 })],
@@ -169,7 +171,7 @@ const SCENES: readonly (readonly [sound: SceneSound, name: string, says: string,
   ['cleared', 'A camp is beaten', 'As the last enemy falls. The chest has its own sound after that.', null],
   ['ice', 'The Frozen Five: a blow on the ice', 'Five of them open a block.', null],
   ['shatter', 'The Frozen Five: the ice bursts', 'One of the five comes out.', null],
-  ['tug', 'Pulling a plant: each tug', 'Four times for each plant.', null],
+  ['tug', 'Pulling a plant: the grab, and as it begins to give way', 'Twice for each plant.', null],
   ['out', 'Pulling a plant: it comes out', '', null],
   ['level', 'A new level', 'As your patchwork opens over the shrine.', null],
   ['sewn', 'The new pocket is sewn on', 'Half a second after that.', null],
@@ -181,7 +183,7 @@ const BIG: readonly Entry[] = [
   you('slash.thistlurk.big', TONIGHT, 'Elite Thistlurk: it whirls back', 'Straight back along the way that it came.', g => ({ t: 'slash', kind: 'thistlurk', imp: -1, ...at(g), big: true } as unknown as Happening), { does: 'wait', meet: 'thistlurk.elite', feel: sword, dread: true }),
 ];
 /** What else came with them, and stands in its place among the weapons and enemies. */
-const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_crossbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'plunges', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
+const isTonight = (key: string) => /\.(nightglass_\w+|moonwood_lantern|emberwood_greatbow|barkguard|huffball|prismhorn)(\.|$)/.test(key) || ['hop', 'warded', 'saved', 'cracks', 'lets-out', 'sends', 'comes', 'pops', 'bow.bolt', 'bow.huge', 'bow.bursts', 'bow.winds', 'bow.hops', 'crouch.imp', 'spring.imp', 'brace.oompaw', 'toot.oompaw'].includes(key);
 const SCARY: Readonly<Record<string, string>> = { 'crouch.imp': 'imp.elite', 'spring.imp': 'imp.elite', 'brace.oompaw': 'oompaw.elite', 'toot.oompaw': 'oompaw.elite' };
 const named = ({ group, name }: Entry): string => { const all = group === 'Enemies' ? name : `${group}: ${name.startsWith('An Elite') ? name : name[0]!.toLowerCase() + name.slice(1)}`; return all[0]!.toUpperCase() + all.slice(1); };
 const USUAL: readonly Entry[] = [

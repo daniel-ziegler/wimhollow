@@ -1,12 +1,12 @@
 // The playground for how fighting feels (?test=feel): a main hand, an off-hand, a pendant and patches between them, swapped while you fight. Only for a world that runs in one page.
 // People choose what sets off what, and the board that does it is found here, so nobody has to sew one first.
 import type { Adventure } from '../adventure';
-import { energyIn, recipesOf, takesBoth, type ItemId, type WearSlot } from '../items';
+import { energyIn, listItems, recipesOf, takesBoth, type ItemId, type Items, type WearSlot } from '../items';
 import { linksOf, keyOf, pocketsIn, cellsOf, FIELD, fits, isPatch, MOST_POCKETS, pieceOf, ELEMENT_IDS, PIECES, takesOf, WAYS, work, wornIn, type Board, type Cell, type Element, type Placed } from '../patchwork';
 import { FROM_PARTS, WITH_NEEDLE } from '../teaches';
 import type { Player } from '../world';
 import { readyAgain } from './abilities';
-import { bag } from './bag';
+import { bag, roomOf } from './bag';
 import { calmDown } from './between';
 import { boardWith, type Row } from './build';
 import { IMP_KIND_IDS, type ImpKind } from './kinds';
@@ -480,13 +480,17 @@ function search(feel: Feel): Board | null {
   return null;
 }
 
+const prepared = new WeakSet<Player>();
 /** Everything to choose from is in the bag before anybody looks. */
 export function prepareFeel(adventure: Adventure, player: Player) {
   for (const recipe of WITH_NEEDLE) adventure.learn(recipe);
   const has = [...new Set<ItemId | null>(['needle', ...BOOTS, ...choicesNow('weapon'), ...choicesNow('offhand'), ...choicesNow('pendant')])].filter(item => item !== null);
   // What these would teach by themselves, such as whetstones for a sickle, is known already, so that no scroll covers the fight.
   for (const recipe of has.flatMap(item => FROM_PARTS[item] ?? [])) adventure.learn(recipe);
-  adventure.give(player, Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]));
+  const all = Object.fromEntries([...has.map(item => [item, 1]), ...(Object.keys(PIECES) as ItemId[]).filter(item => isPatch(item) && !(SPIRIT.on && item === 'buckle')).map(item => [item, pieceOf(item)!.most ?? 6])]) as Items, bagNow = adventure.bag(player), again = prepared.has(player);
+  prepared.add(player);
+  // Whoever is dressed again, as with other friends beside them, only gets what they miss and have room for. All of it once more would lie on the ground.
+  adventure.give(player, Object.fromEntries(listItems(all).map(([item, many]) => [item, many - (bagNow[item] ?? 0)] as const).filter(([item, many]) => many > 0 && (!again || roomOf(adventure, player, item) >= many))));
   liftPockets(adventure, player, 11);
   // Looked at already, so that the bag opens at the patchwork.
   bag.ask!(adventure, player, { old: [...recipesOf(true)] });

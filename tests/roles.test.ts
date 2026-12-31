@@ -24,6 +24,7 @@ import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rule
 import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
+import { isMarked } from '../src/rules/features/nightglass-shield';
 import { setRose } from '../src/rules/features/rose';
 import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
 import { PATCH_STEPS } from '../src/rules/patch-order';
@@ -790,6 +791,7 @@ describe('cutting wood', () => {
 });
 
 describe('a bow and its quiver', () => {
+  afterEach(() => { SPIRIT.on = false; });
   const hurt = (m: ReturnType<typeof meadow>, who: Player, foe = m.imp(who.x, who.z + 3)) => { m.punch(who, 0); m.run(900, () => { foe.x = who.x; foe.z = who.z + 3; }); return 1000 - foe.hp; };
   it('only shoots with one, and a new one goes on in place of a shield', () => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'willow_bow', 'acorn_shield'), foe = m.imp(X, Z + 3);
@@ -812,6 +814,20 @@ describe('a bow and its quiver', () => {
       return foe.target !== ada.id && Math.hypot(foe.x - ada.x, foe.z - ada.z) > was - 1;
     });
     expect(calm).toEqual([]);
+  });
+  it('goes through everybody with the greatbow, wakes nobody far away, and pulls a loose group into one line', () => {
+    const from = Z - 9, m = meadow(), ada = m.join('Ada', X, from, 'emberwood_greatbow', 'wooden_quiver'), foes = [3, 6, 9, 16, 24].map(z => m.imp(X, from + z)), [, , , asleep, fights] = foes;
+    const hold = () => foes.forEach((foe, i) => { foe.x = X; foe.z = from + [3, 6, 9, 16, 24][i]!; foe.state = 'hurt'; }), lost = () => foes.map(f => 1000 - f.hp);
+    asleep!.target = null; fights!.target = ada.id;
+    m.punch(ada, 0); m.run(1500, () => { hold(); asleep!.target = null; });
+    const [a, b, c, d, e] = lost() as [number, number, number, number, number];
+    expect(d).toBe(0); expect(a).toBeGreaterThan(0); expect(b).toBeGreaterThan(a); expect(c).toBeGreaterThan(b); expect(e).toBeGreaterThan(c);
+    SPIRIT.on = true;
+    const n = meadow(), ben = n.join('Ben', X, Z, 'emberwood_greatbow', 'wooden_quiver', 'yellow_pendant'), loose = [[-2, 4], [1.8, 6], [-1.5, 8]].map(([x, z]) => n.imp(X + x!, Z + z!));
+    for (const wear of ['emberwood_greatbow', 'yellow_pendant']) n.ask(ben, 'gear', { wear });
+    n.run(300, () => loose.forEach(foe => { foe.state = 'hurt'; })); n.ask(ben, 'abilities', { press: 'offhand', dir: 0, x: X, z: Z + 6 }); n.run(800);
+    for (const foe of loose) expect(foe.hp).toBeLessThan(1000);
+    for (const foe of loose) expect(Math.abs(foe.x - X)).toBeLessThan(0.7);
   });
 });
 
@@ -871,5 +887,27 @@ describe('changing gear in a fight', () => {
     expect(swings().length).toBe(1);
     run(WEAPONS.greatsword.moves[0].time); m.punch(ada, 0);
     expect(swings().at(-1)).toMatchObject({ weapon: 'thorn_sword', move: 0 });
+  });
+});
+
+describe('the ghost of the Nightglass Shield', () => {
+  const thrown = (map = OPEN) => { const m = meadow(map), ada = m.join('Ada', X, Z, 'nightglass_shield'); m.run(200); const press = (x: number, z: number, again?: true) => { m.ask(ada, 'abilities', { press: 'offhand', dir: Math.atan2(x - ada.x, z - ada.z), x, z, ...(again && { again }) }); }; return { m, ada, press }; };
+  const dashed = (m: ReturnType<typeof meadow>) => m.news('nightglassShield').filter(n => n.t === 'dashes').length;
+  it('lets nobody dash without one, twice to the same one, or to a place where it is not', () => {
+    const { m, ada, press } = thrown();
+    press(X, Z + 6, true); expect(dashed(m)).toBe(0);
+    press(X, Z + 6); m.run(700);
+    press(X + 7, Z - 5, true); expect(dashed(m)).toBe(0);
+    press(X, Z + 6, true); press(X, Z + 6, true); m.run(300); expect(dashed(m)).toBe(1);
+    press(X, Z + 6, true); m.run(300); expect(dashed(m)).toBe(1);
+    expect(ada.z).toBeLessThan(Z + 7);
+  });
+  it('marks whoever it goes through, and the next hit uses the mark up', () => {
+    const { m, ada, press } = thrown(), foe = m.imp(X, Z + 3);
+    press(X, Z + 6); m.run(700); const after = foe.hp;
+    expect(after).toBeLessThan(1000);
+    expect(isMarked(m.adventure, ada, foe)).toBe(true);
+    ada.z = Z + 2; m.punch(ada, 0); m.run(500);
+    expect(foe.hp).toBeLessThan(after); expect(isMarked(m.adventure, ada, foe)).toBe(false);
   });
 });

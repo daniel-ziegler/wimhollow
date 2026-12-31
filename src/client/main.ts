@@ -3,6 +3,7 @@ import './no-lab';
 import { bossesFor } from '../rules/features/bosses/worlds';
 import { isHalted } from './pace';
 import { opensMenu } from './escapes';
+import { drawCursors } from './cursor';
 import './ui/unchanged';
 import './ui/sideways';
 import { keepStates } from './ui/states';
@@ -109,6 +110,8 @@ if (time === null && alone && !TRY && !BEGINS) startTime(middleOf('day'));
 if (TRY && Number(query.get('from'))) startTime(Number(query.get('from')) * 1000);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
+// Without its own pictures the browser shows its usual ones.
+void drawCursors().catch(() => {});
 /** N writes a note to Claude. It is here before anything else hears a key. What it may look at comes once the world is there. */
 let noted: Around | null = null;
 const notes = new Notes(() => noted);

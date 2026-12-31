@@ -48,7 +48,7 @@ export const ring: Camp = {
   name: 'The Fairy Ring', people: 'Two or three', size: 'small', group: 3, level: 7, kind: 'struggle',
   line: 'Old mushrooms stand in a ring, and three friends turn in it. Whoever steps inside is asked to dance, and there are three dances. Each brings more dancers than the one before.',
   xp: 450,
-  gives: { glowcap: 5, blue_silk: 1, golden_acorn: 1 },
+  gives: { glowcap: 3, blue_silk: 1, golden_acorn: 1 },
   build(s: OnStage) {
     s.put('dancering', 0, -0.6, FRONT); s.put('caplamp', -2.8, -7.8, FRONT); s.put('caplamp', 2.8, -7.8, FRONT); s.put('feasttable', -4.4, 7.2, FRONT); s.put('toadseat', -6, 5.8, FRONT); s.put('toadseat', -2.8, 6, FRONT); s.put('caplamp', 5, 6.2, FRONT); s.put('bellflower', 7.4, -1.4); s.put('bellflower', -7.4, -0.8);
     const [first] = DANCES;
@@ -72,7 +72,7 @@ export const lair: Camp = {
   idea: 'She calls her cubs when she is hurt. Keep some strength for them.',
   name: 'The Old Mother’s Rock', people: 'Two to four, and hard', size: 'small', group: 3, level: 7, kind: 'hard',
   line: 'One beast on one rock. She is old, she has seen people before, and in the dry grass below lie two who keep her company. Hurt her, and her grown cubs come out from behind the rock. A small camp, but no easy one.',
-  gives: { golden_acorn: 3, blue_silk: 2, moon_moss: 2 }, rare: true,
+  gives: { blue_silk: 2, golden_acorn: 1, moon_moss: 2 }, rare: true,
   build(s: OnStage) {
     for (const [r, u] of [[3.4, -6.4], [6, -5], [-6.6, -7.4], [5, -8.4], [1.8, -4.6], [-7, -3.6], [7.6, -7.4], [-3.4, 8.8]] as const) s.put('drygrass', r, u, r);
     for (const [r, u] of [[4.4, -4.4], [-6.2, -5.4], [7, -3.6]] as const) s.put('thistles', r, u);

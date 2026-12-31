@@ -10,7 +10,7 @@ import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-nee
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
 import { toolRow } from '../tool-row';
-import { lackingPicture } from '../lacking';
+import '../lacking.css';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
@@ -92,7 +92,7 @@ export const crafting: StartScreen = app => {
     const focused = pockets.contains(document.activeElement), aims = toCraft(game);
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0, mark = fresh.includes(id);
-      return `<button type="button" class="pocket ${enough ? 'ready' : 'lacks'} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${enough ? picture(makes) : lackingPicture(makes, listItems(RECIPES[id].needs).filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted).map(([item]) => item))}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
+      return `<button type="button" class="pocket ${enough ? 'ready' : 'lacks'} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     put(pockets, search.value.trim() ? matching(all, search.value, pocket) : game.gear ? onShelves(known.filter(id => !fresh.includes(id)), pocket, { name: 'New', recipes: known.filter(id => fresh.includes(id)) }) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
