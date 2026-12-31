@@ -263,6 +263,7 @@ export class FightSounds {
       case 'wind': if (h.kind === 'oompaw') { // A long breath in, a hum that climbs in the horn, and sparks that come faster and faster.
         hiss(t, 0.71, 300, 2100, 0.36, 0.6); tone(t, 0.76, 70, 210, 0.16, 'triangle'); tone(t + 0.35, 0.41, 140, 420, 0.07, 'sawtooth'); [0.24, 0.39, 0.5, 0.58, 0.64, 0.68, 0.72, 0.75].forEach(d => tone(t + d, 0.03, 2300 * p, 900, 0.07, 'square')); break; }
         tone(t, kindOf(h).wind / 1200, 170 * VOICE[h.kind], 520 * VOICE[h.kind], 0.12, 'sawtooth'); break;
+      case 'flop': tone(t, 0.16, 105, 44, 0.55); hiss(t, 0.13, 700, 180, 0.32, 0.004); break;
       case 'pounce': tone(t, 0.2, 700 * VOICE[h.kind], 260 * VOICE[h.kind], 0.18, 'square'); hiss(t, 0.2, 1600, 500, 0.3); break;
       case 'tired': tone(t, 0.12, 120, 50, 0.45); hiss(t, 0.1, 700, 250, 0.25); break;
       case 'bit': case 'fell': tone(t, 0.26, 150, 42, h.who === game.you ? 1 : 0.4); tone(t, 0.2, 320, 90, 0.6, 'triangle'); hiss(t, 0.12, 1800, 400, 0.7, 0.002); if (h.t === 'fell') [440, 370, 294].forEach((f, i) => tone(t + 0.1 + i * 0.13, 0.2, f, f * 0.96, 0.2, 'triangle')); break;
