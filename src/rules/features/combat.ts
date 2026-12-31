@@ -157,10 +157,10 @@ export const WEAPONS = {
   ], special: { time: 460, contact: 90, damage: 10, stagger: 6, push: 0, pull: 0, reach: 7, charges: true } },
   /** See greatbow.ts. Three slow arrows, each of them through everybody, all the way to the edge of what anyone sees, and the third with everything they have. An arrow hits harder with everyone it has gone through already. */
   emberwood_greatbow: { reach: 48, arc: 0, most: 1, hearts: 0, from: 0, moves: [
-    { time: 660, contact: 350, damage: 21, stagger: 10, push: 0, pull: 0, charges: true },
-    { time: 660, contact: 350, damage: 21, stagger: 10, push: 0, pull: 0, charges: true },
-    { time: 1050, contact: 600, damage: 42, stagger: 30, push: 4, pull: 0, charges: true },
-  ], special: { time: 800, contact: 360, damage: 15, stagger: 8, push: 0, pull: 0, charges: true } },
+    { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 660, contact: 350, damage: 25, stagger: 10, push: 0, pull: 0, charges: true },
+    { time: 1050, contact: 600, damage: 49, stagger: 30, push: 4, pull: 0, charges: true },
+  ], special: { time: 800, contact: 360, damage: 18, stagger: 8, push: 0, pull: 0, charges: true } },
   /** See cloud-staff.ts. A wave of light, and after a longer breath a much larger one. */
   cloud_staff: { reach: 6.5, arc: 0, most: 1, hearts: 0, from: 0, beams: 0.38, loose: true, moves: [
     { time: 450, contact: 165, damage: 4.5, stagger: 5, push: 0, pull: 0, charges: true },
