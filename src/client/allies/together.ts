@@ -2,7 +2,6 @@
 import type { Adventure } from '../../rules/adventure';
 import { isDown, impsIn } from '../../rules/features/combat';
 import { prepareFeel } from '../../rules/features/feel-try';
-import { befriend } from '../../rules/features/groups';
 import { CAMPS, enter, stageOf } from '../../rules/features/isles';
 import { setHarder } from '../../rules/features/kinds/ranks';
 import { isIsle, onIsle, GROUNDS, type IsleId } from '../../rules/isles-land';
@@ -110,7 +109,7 @@ export class Together {
     for (const [i, place] of wanted.entries()) if (!party.places.includes(place.name)) {
       const wantsAt = { x: leader.x + (i % 2 ? -1.5 : 1.5), z: leader.z + 0.5 }, at = adventure.land.canWalk(wantsAt.x, wantsAt.z) ? wantsAt : leader, player = world.join(`${place.name} (computer)`, (i + 1) * 3, { x: at.x, z: at.z, facing: 0 });
       this.tell({ t: 'joined', player: { id: player.id, name: player.name, look: player.look, x: player.x, z: player.z, facing: 0 } });
-      adventure.joined(player); befriend(adventure, leader, player); party.add(player, place, NTH.indexOf(place.name)); wearKit(adventure, player, place.name, this.level);
+      adventure.joined(player); party.add(player, place, NTH.indexOf(place.name)); wearKit(adventure, player, place.name, this.level);
     }
     if (anew) for (const [i, ally] of party.allies.entries()) wearKit(adventure, ally.player, party.places[i]!, this.level);
     party.people = new Map([...this.people].map(([p, { build }]) => [p, ROLE_OF[build]]));
