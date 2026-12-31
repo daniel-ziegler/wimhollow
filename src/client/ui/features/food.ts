@@ -1,10 +1,9 @@
 // Eating: hold E or the mouse with food in hand, or hold the button in the bag. In a fight a click strikes, and E still eats. A ring over your head fills meanwhile, and a card says what the food does and what makes room for it.
 // After that each food has a round sign below your health with all its buffs in it, and a ring around it that runs out.
-import { linesOfBuffs, linesOfFood, SERVED, spiced } from '../item-effects';
-import { unboosted } from '../../../rules/dishes';
+import { linesOfBuffs, linesOfFood } from '../item-effects';
 import type { FoodNews } from '../../../rules/features/food';
 import { versionOf } from '../../../rules/dishes';
-import { EATS, FOODS, isEdible, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
+import { EATS, FOODS, isEdible, isFood, type BuffId, type Buffs, type FoodId } from '../../../rules/food';
 import { isSeason, seasonText, SPICES, spicesIn, type Season } from '../../../rules/spices';
 import { ITEMS } from '../../../rules/items';
 import { dashOf } from '../../dash';
@@ -12,7 +11,7 @@ import { BITES, buffsOf, fedOf, forgetFed, hearFed, keepSure, LED, spiceOn, woul
 import { fightOf } from '../../fight';
 import { BUFF_NAMES, buffSign } from '../buff-signs';
 import { picture } from '../pictures';
-import { MORE_TIPS, NOW, Tip, titleOf } from '../tip';
+import { MORE_TIPS, NOW, Tip } from '../tip';
 import type { Offer, StartScreen } from './screen';
 import './food.css';
 
@@ -90,16 +89,10 @@ export const food: StartScreen = app => {
     const sign = now().find(s => s.food === item);
     if (!sign) return '';
     const lines = sign.does.flatMap(id => (id === 'heals' ? linesOfFood(item, sign.season).slice(0, 1) : linesOfBuffs({ [id]: sign.buffs[id] })).map(l => `<p${sign.rests.has(id) ? ' class="rests"' : ''}>${l}</p>`));
-    return `<div class="tip-text"><h2>${titleOf(item)}</h2><p class="kind"><span>${sign.does.length + spicesIn(sign.season).length > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${spiced(sign.season)}</div>`;
+    return `<div class="tip-text"><h2>${ITEMS[item].name}</h2><p class="kind"><span>${sign.does.length + spicesIn(sign.season).length > 1 ? '' : `${namesOf(sign)} · `}${leftText(sign.until - performance.now())} left</span></p>${lines.join('')}${sign.season ? `<p>${seasonText(sign.season)}</p>` : ''}</div>`;
   });
   // Dishes with and without a spice are one kind of item in the bag, so its card says what is on the next one.
-  SERVED.on = item => spiceOn(game, item);
-  // How long the same dish still works, whatever its version, and what else would stop if you ate this one.
-  NOW.push(item => {
-    if (!isEdible(item)) return null;
-    const same = now().find(s => unboosted(s.food) === unboosted(item)), can = wouldEat(game, item), gone = can ? wouldLose(game, item).filter(id => id !== same?.food) : [], left = same && `${same.food === item ? '' : `${ITEMS[same.food].name} `}still works for ${leftText(same.until - performance.now())}`;
-    return `${left ? `<p class="fx still ${can ? '' : 'pays'}"><i class="dot"></i><span>${can ? left[0]!.toUpperCase() + left.slice(1) : `Not now: ${left}`}</span></p>` : ''}${gone.length ? `<p class="fx still"><i class="dot"></i><span><b class="when">Takes the place of:</b> ${gone.map(id => ITEMS[id].name).join(', ')}</span></p>` : ''}${spiced(spiceOn(game, item))}`;
-  });
+  NOW.push(item => { const spice = isFood(item) && spiceOn(game, item); return spice ? `<p>${seasonText(spice)}</p>` : null; });
   /** Puts the signs there that belong there, and only touches those that changed. */
   function draw() {
     const all = now();

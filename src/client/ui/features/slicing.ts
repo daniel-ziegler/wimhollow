@@ -1,6 +1,5 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
 import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
-import { chestsBy, stockOf } from '../../../rules/features/storage';
 import { VERSION_NAMES, versionOf } from '../../../rules/dishes';
 import { stepOf } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
@@ -36,8 +35,8 @@ export const slicing: StartScreen = app => {
   const says = get('.says'), beats = get('.beats'), again = get<HTMLButtonElement>('.again');
 
   let at: number | null = null, table: Table | null = null, won: Extract<SlicingNews, { done: unknown }>['done'] | null = null, cardAt = 0, cardFor = 0, level = 0;
-  const berries = () => { const thing = at === null ? undefined : game.land.things.get(at); return (thing ? stockOf(game.bag, chestsBy(game.land, thing)) : game.bag).starberry ?? 0; };
-  /** Asks for three berries, out of the bag or a chest nearby. The round starts when they come. */
+  const berries = () => game.bag.starberry ?? 0;
+  /** Asks for three berries out of the bag. The round starts when they come. */
   const begin = () => { if (at !== null && berries() >= NEED) app.ask('slicing', { begin: at }); };
 
   function draw() {

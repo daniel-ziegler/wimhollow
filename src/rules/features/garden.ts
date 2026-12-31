@@ -25,8 +25,8 @@ export const shareOf = (adventure: Adventure, who: Named, alike: boolean) => har
 /** The parts of fruit that people haven't got yet. It isn't saved. */
 const owed = new WeakMap<Adventure, Map<string, number>>();
 /** Not by chance: what doesn't make a whole piece counts toward the next one. */
-export function wholeOf(adventure: Adventure, who: Named, item: ItemId, much: number): number {
-  const all = owed.get(adventure) ?? new Map<string, number>(), key = `${adventure.key(who as Player)}/${item}`, sum = (all.get(key) ?? 0.5) + much, whole = Math.max(1, Math.floor(sum + 1e-6));
+export function wholeOf(adventure: Adventure, who: Named, item: ItemId, much: number, least = 1): number {
+  const all = owed.get(adventure) ?? new Map<string, number>(), key = `${adventure.key(who as Player)}/${item}`, sum = (all.get(key) ?? 0.5) + much, whole = Math.max(least, Math.floor(sum + 1e-6));
   owed.set(adventure, all); all.set(key, Math.max(0, sum - whole));
   return whole;
 }

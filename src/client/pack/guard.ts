@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { ROOM } from '../view/room';
 import { linear, NOISE } from './field';
-import { fades } from '../others';
 
 /** How the shield is drawn. */
 export const SHIELDS = { scales: 30, leaves: 31, bubble: 32 } as const;
@@ -44,8 +43,8 @@ export class Shell {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(kind: number, colors: readonly string[], { grain = 1, thick = 1, core = 1, solid = 1 } = {}) {
     const u = (value: unknown) => ({ value });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry((kind === SHIELDS.leaves ? WIDEST : HALF.wide) * 2, HALF.high * 2, 28, 20), fades(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { KIND: kind }, vertexShader: SHELL_V, fragmentShader: SHELL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uAt: u(new THREE.Vector3()), uDir: u(0), uBig: u(1), uDent: u(0), uHit: u(new THREE.Vector2(0, -0.08)), uColors: u(colors.map(linear)), uOpen: u(0), uWave: u(-1), uGone: u(0), uTime: u(0), uGrain: u(grain), uThick: u(thick), uCore: u(core), uSolid: u(solid) } })));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry((kind === SHIELDS.leaves ? WIDEST : HALF.wide) * 2, HALF.high * 2, 28, 20), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { KIND: kind }, vertexShader: SHELL_V, fragmentShader: SHELL_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uAt: u(new THREE.Vector3()), uDir: u(0), uBig: u(1), uDent: u(0), uHit: u(new THREE.Vector2(0, -0.08)), uColors: u(colors.map(linear)), uOpen: u(0), uWave: u(-1), uGone: u(0), uTime: u(0), uGrain: u(grain), uThick: u(thick), uCore: u(core), uSolid: u(solid) } }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 18;
   }
   show({ x, z, dir, open, wave, gone, time }: ShellAt, size = 1) {
@@ -72,8 +71,8 @@ export class Sign {
   readonly mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
   constructor(what: 'spark' | 'ring', colors: readonly string[]) {
     const u = (value: unknown) => ({ value });
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fades(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { RING: what === 'ring' ? 1 : 0 }, vertexShader: SIGN_V, fragmentShader: SIGN_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { uAt: u(new THREE.Vector3()), uA: u(new THREE.Vector3()), uB: u(new THREE.Vector3()), uNear: u(what === 'ring' ? 0 : 0.7), uColors: u(colors.map(linear)), uTurn: u(0), uPart: u(1), uSolid: u(1) } })));
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: { RING: what === 'ring' ? 1 : 0 }, vertexShader: SIGN_V, fragmentShader: SIGN_F, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { uAt: u(new THREE.Vector3()), uA: u(new THREE.Vector3()), uB: u(new THREE.Vector3()), uNear: u(what === 'ring' ? 0 : 0.7), uColors: u(colors.map(linear)), uTurn: u(0), uPart: u(1), uSolid: u(1) } }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = what === 'ring' ? 3 : 24;
   }
   /** `a` and `b`: which way its x and its y go, as long as it is big. `part`: how much of the ring is left. */

@@ -3,7 +3,7 @@
 import { phaseAt } from '../../rules/daytime';
 import { MOST, NOTES_PATH, prototypeOf, type Followed, type Note, type OpenTest } from '../../rules/notes';
 import { round } from '../../rules/numbers';
-import { OURS, REST, TEST } from '../address';
+import { OURS, TEST } from '../address';
 import { enter, status } from '../connection';
 import { fightOf } from '../fight';
 import type { Game } from '../game';
@@ -36,7 +36,7 @@ const WRITES = 'input:not([type="range"], [type="checkbox"]), textarea, select, 
 const PROTOTYPE = prototypeOf(location.hostname);
 const NO_NOTES = 'This test copy can’t send notes. Enter copies yours, then paste it into the chat with Claude.';
 /** Whether B dictates here. In the ordinary game it builds. */
-const TALKS = canDictate && (TEST ?? REST) !== null;
+const TALKS = canDictate && TEST !== null;
 const builds = () => wand.out || furnishing.out;
 export interface Around { game: Game; view: View; world: string; alone: boolean; using(): string | null; pointer(): { x: number; z: number } | null; say(text: string): void; /** Whether the world shows and nothing else needs the keys. */ ready(): boolean }
 
@@ -128,7 +128,7 @@ export class Notes {
       // Building stays on until it is ended, so there Escape is for this box first, and keeps what is in it.
       if (e.code === 'Escape' && !box.hidden && !elsewhere && builds()) { e.preventDefault(); e.stopImmediatePropagation(); this.close(); return; }
       // B is on the button that ends building, so there it only stops a dictation.
-      const talks = this.byKey && e.code === TALK && (!builds() || this.dictation.state !== 'off');
+      const talks = TALKS && e.code === TALK && (!builds() || this.dictation.state !== 'off');
       if ((e.code !== KEY && !talks) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || elsewhere || !this.around()?.ready()) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (talks) { this.turn(); return; }
@@ -165,7 +165,7 @@ export class Notes {
       const fit = () => feedback.classList.toggle('low', innerHeight < 44 * parseFloat(getComputedStyle(document.documentElement).fontSize));
       addEventListener('resize', fit); fit();
     }
-    if ((TEST ?? REST) !== null) {
+    if (TEST !== null) {
       const { game } = this.around()!;
       this.newer = new Newer({
         at: () => game.position, name: () => this.playing(), answers: made => this.comments?.readyIn(made) ?? [], settled: entry => this.comments?.settled(entry),
@@ -173,9 +173,9 @@ export class Notes {
       });
     }
     watchLogin(() => this.outbox.again());
-    if ((TEST ?? REST) !== null) onSendSetup(words => this.settings(words));
+    if (TEST !== null) onSendSetup(words => this.settings(words));
     // Pages with a list of their own ask there.
-    if (!sidesOn() && REST === null) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
+    if (!sidesOn()) this.panel = new ToTestPanel(feedback, () => this.playing(), { work: test => { if (this.around()?.ready()) this.open(test); }, answer: (test, words) => this.quick({ test }, words, () => this.open(test)) });
     this.comments = new Comments(feedback, {
       say: words => this.around()?.say(words),
       good: note => this.quick({ follows: note.id, was: note.text }, 'Feels good', () => this.open(null, note)),
@@ -195,8 +195,6 @@ export class Notes {
     return false;
   }
 
-  /** Whether B dictates now. In the second list it builds instead, for whoever has the wand: only the button dictates then. */
-  private get byKey() { return TALKS && (REST === null || !this.around()?.game.bag.builders_wand); }
   private playing() { const around = this.around(); return around?.alone ? ownName() : around?.game.me?.name || ownName(); }
   /** A button's answer goes out by itself, and the panel hears whether it arrived. */
   private async quick(what: Record<string, unknown>, words: string, box: () => void): Promise<boolean> {
@@ -275,8 +273,8 @@ export class Notes {
 
   /** Opens this spot and setup again. Empty in the world that everyone plays in, which remembers where you are. */
   private link(): string {
-    if ((TEST ?? REST) === null) return '';
-    const { x, z } = this.around()!.game.position, link = new URL((REST === null && setupNow()?.link) || `${location.pathname}${location.search}`, location.origin);
+    if (TEST === null) return '';
+    const { x, z } = this.around()!.game.position, link = new URL(setupNow()?.link ?? `${location.pathname}${location.search}`, location.origin);
     link.searchParams.set('at', `${round(x)},${round(z)}`);
     return `${link.pathname}${link.search}`;
   }
@@ -313,12 +311,12 @@ export class Notes {
     void this.dictation.stop().then(() => { if (!this.box.hidden) this.dictation.start(); });
   }
   private dictating(state: Dictating, why?: string) {
-    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = this.byKey ? 'B' : 'Dictate';
+    const on = state === 'waiting' || state === 'listening', does = copiesInstead() ? 'copies' : 'sends', types = TALKS ? 'N or a click types' : 'a click here types', again = TALKS ? 'B' : 'Dictate';
     this.box.classList.toggle('listening', state === 'listening');
     this.talk.setAttribute('aria-pressed', String(on)); this.talk.textContent = on ? 'Stop' : 'Dictate';
     if (why) this.say(`${why} ${types[0]!.toUpperCase()}${types.slice(1)}.`);
     else if (state === 'waiting') this.say('If the browser asks, allow the microphone.');
-    else if (state === 'listening') this.say(`Listening while you play. ${this.byKey ? 'B' : 'Stop'} ends it, Enter ${does}.`);
+    else if (state === 'listening') this.say(`Listening while you play. ${TALKS ? 'B' : 'Stop'} ends it, Enter ${does}.`);
     else if (state === 'off') this.say(this.text.value.trim() ? `Enter ${does} it. ${again} goes on, ${types}.` : `Nothing heard. ${again} tries again, ${types}.`);
   }
   private async post() {

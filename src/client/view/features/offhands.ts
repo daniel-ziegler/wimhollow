@@ -9,8 +9,6 @@ import { Ribbon } from '../../pack/vine';
 import { knifeShape } from '../gear/offhands';
 import { Batch } from '../ink';
 import { freeFist } from '../people';
-import { spotOf } from '../../flight';
-import { leaves, waitsForBlow, type Flight } from '../off-blade';
 import { join } from '../shapes';
 import { bossCore, coresOf, Stuck } from './cores';
 import { tuned } from '../../tune';
@@ -21,8 +19,8 @@ const EYE = new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion().s
 const SILVER = ['#5d6a86', '#a9c2e4', '#fbfeff'], /** Those that a Buckle throws. */ FREE = ['#17697c', '#3dbcc4', '#f4fffc'];
 /** How long a free one takes to vanish, in milliseconds. */
 const VANISHES = 220;
-/** How much bigger a free one is. */
-const BIGGER = 1.25;
+/** How much bigger a free one is, and how far ahead it begins: at the tip of the blade, so that it leaves with the blow. */
+const BIGGER = 1.25, AHEAD = 0.9;
 /** back: how long a knife takes to come back, in milliseconds. arc: how high it rises on the way. */
 const KNIFE = tuned('silver_knives', 'Knives', { size: 1.2, back: 260, arc: 0.7, spin: 1, wobble: 1, trail: 0.05, tail: 0.45 }, { size: ['Size', 0.5, 3], back: ['Time to come back, ms', 80, 1000], arc: ['How high it comes back', 0, 2.5], spin: ['Spin on the way back', 0, 3], wobble: ['Wobble when it sticks', 0, 4], trail: ['Width of the trail', 0, 0.2], tail: ['Length of the trail', 0.05, 1] });
 /** Each from a slightly different side, and beside or above the last one. */
@@ -32,7 +30,7 @@ let left: number = KNIVES.most;
 export const knivesLeft = () => left;
 
 /** Coming back, they spin and rise in an arc. to: read it, and never change what it gives. */
-interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean; free?: boolean; /** Off a blade: straight on at one speed. */ flies?: Flight }
+interface Thrown { from: THREE.Vector3; to: () => THREE.Vector3; at: number; ms: number; back: boolean; free?: boolean }
 /** In an enemy, or on the ground. */
 interface Rests { who: number | null; x: number; z: number; dir: number; in: Stuck; at: number; free: boolean; /** When it began to vanish. */ goes?: number }
 /** How much of a knife shows outside the body: its handle and a little of the blade. KNIFE_END: from its middle to the ring at its end. */
@@ -42,18 +40,16 @@ interface Trail { ribbon: Ribbon; of: Thrown }
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), knives = new Batch(join(knifeShape([0, -0.28, 0])));
   group.add(knives.group);
-  /** Those that patches threw, until the drawn blow lands. */
-  let flung: { by: number; since: number; way: number; to: { x: number; z: number }; free: boolean }[] = [];
   let thrown: Thrown[] = [], trails: Trail[] = [];
   const rests = new Map<number, Rests>();
   const hand = (id: number) => { const p = game.people.get(id), at = p && freeFist(p.shown, p.pose); return at ? new THREE.Vector3(at.x, at.y, at.z) : null; };
   const drop = ({ ribbon }: Trail) => { group.remove(ribbon.mesh); ribbon.dispose(); };
-  const where = (f: Thrown, k: number) => { if (f.flies) { const { x, y, z } = spotOf(f.flies, f.flies.aims * k); return new THREE.Vector3(x, y, z); } return f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * KNIFE.arc : 0); };
+  const where = (f: Thrown, k: number) => f.from.clone().lerp(f.to(), k).addScaledVector(UP, f.back ? Math.sin(k * Math.PI) * KNIFE.arc : 0);
   const send = (f: Thrown) => { const ribbon = new Ribbon(f.free ? FREE : SILVER); ribbon.mesh.visible = false; group.add(ribbon.mesh); thrown.push(f); trails.push({ ribbon, of: f }); };
 
   return {
     group, early: true,
-    welcome() { trails.forEach(drop); trails = []; thrown = []; flung = []; rests.clear(); },
+    welcome() { trails.forEach(drop); trails = []; thrown = []; rests.clear(); },
     news(news) {
       const m = news as OffhandNews, now = performance.now();
       if (m.t === 'knives') { left = m.left; return; }
@@ -64,21 +60,15 @@ function live(game: Game): Scene {
       const from = hand(m.by);
       if (!from) return;
       if (m.t === 'knife') {
-        if (m.flung || m.free) { const { x, z } = game.people.get(m.by)!.shown; flung.push({ by: m.by, since: now, way: m.dir, to: { x: x + Math.sin(m.dir) * m.far, z: z + Math.cos(m.dir) * m.far }, free: !!m.free }); return; }
-        fireballsOf(game).cast(m.by, m.dir, now);
+        if (!m.free) fireballsOf(game).cast(m.by, m.dir, now);
         const to = new THREE.Vector3(from.x + Math.sin(m.dir) * m.far, 0.6, from.z + Math.cos(m.dir) * m.far);
-        send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false });
+        if (m.free) { const on = Math.min(AHEAD, m.far * 0.6); from.set(from.x + Math.sin(m.dir) * on, 0.6, from.z + Math.cos(m.dir) * on); }
+        send({ from, to: () => to, at: now, ms: Math.max(60, m.ms), back: false, free: !!m.free });
         // The arm is busy with the end of the combo.
-        fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
+        if (!m.free) fight.note({ t: 'swing', who: m.by, move: 0, weapon: 'fists' });
       } else for (let i = 0; i < m.ids.length; i++) { let last = from; send({ from: new THREE.Vector3(m.x, 0.7, m.z), to: () => (last = hand(m.by) ?? last), at: now + i * 80, ms: KNIFE.back, back: true }); }
     },
     frame(now) {
-      flung = flung.filter(o => {
-        if (waitsForBlow(game, o.by, o.since, now)) return true;
-        const flies = leaves(game, o.by, o.to, o.way, o.free ? KNIVES.freeFast : KNIVES.fast, now, 0.6); if (!flies) return false;
-        const { x, y, z } = flies.from, to = new THREE.Vector3(o.to.x, 0.6, o.to.z);
-        send({ from: new THREE.Vector3(x, y, z), to: () => to, at: now, ms: Math.max(1, flies.aims / flies.speed * 1000), back: false, free: o.free, flies }); return false;
-      });
       thrown = thrown.filter(f => now < f.at + f.ms);
       for (const [id, o] of rests) if (o.goes && now > o.goes + VANISHES) rests.delete(id);
       const still = [...rests.values()].flatMap(o => {

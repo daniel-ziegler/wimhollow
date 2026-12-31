@@ -1,6 +1,5 @@
 // The game's own words, and what each means. This is the only place that explains them: they are underlined in every tooltip, and holding Control or C there shows what they mean.
 // To add one, give it a line in WORDS. Every text that has it gets the line and the explanation by itself. What stacks do comes from the rules (stateEffects). How to write a definition is in docs/guide/texts.md.
-import { menus } from './menus-on';
 import { RELEASES } from '../../rules/spirit';
 import { ELEMENTALS } from '../../rules/elementals';
 import { FIRE, LIFE } from '../../rules/features/elements';
@@ -29,13 +28,13 @@ const pct = (part: number) => `<span class="num">${Math.round(part * 100)}%</spa
 const GRUDGES: Effect[] = [{ when: 'hit', does: { k: 'grudge', much: GRUDGE.damage, per: 'damage' } }, { when: 'heal', does: { k: 'grudge', much: GRUDGE.heal, per: 'health' } }];
 export const WORDS = {
   // What sets something off. Each of these words stands in WHENS in effect.ts too.
-  on_hit: { name: 'On Hit', find: 'on hit', means: rule('By attacks (left click) and by the Ability of your weapon (Right Click), for each enemy they hit.') },
+  on_hit: { name: 'On Hit', find: 'on hit', means: rule(`Every hit of a Combo, for each enemy it hits. Finishers and Right Clicks count too.`) },
   // What counts as one is in features/chains.ts, tags.ts and larder.ts, which all count the same way.
-  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('An attack or a Right Click that hits any enemy.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
+  weapon_hit: { name: 'Weapon Hit', find: 'weapon hits?', capital: true, means: rule('A hit of your weapon on any enemy. Right Clicks count too.', `Counts as ${num(1)}, however many enemies it hits at once.`, 'Ghosts, Burn and other gear don’t count.') },
   finisher: { name: 'Finisher', find: 'finishers?', means: rule('The last hit of a Combo.') },
-  // Tobias calls the left click an attack, whose blows are hits, and everything else an ability. This is what sets off a patch at its green arrow, and nothing else, so it names the Finisher too, which does that although it is an attack. Whatever is only a part of this, such as the cooldown of the right click, says so itself.
-  special: { name: 'Ability', find: 'abilit(?:y|ies)', capital: true, means: rule(`Weapon: ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift', `Patches also count a ${WHENS.finisher} as one.`) },
-  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Ability of the gear behind the patch, or by a patch that points at it.') },
+  // Everything that sets off a patch at its green arrow, and nothing else: whatever is only a part of this, such as the cooldown of the right click, says so itself.
+  special: { name: 'Special', find: 'specials?', capital: true, means: rule(`Weapon: ${WHENS.finisher} or ${WHENS.right}`, 'Boots: Dash', 'Pendant: Shift') },
+  trigger: { name: 'On Trigger', find: 'on trigger|triggers?', means: rule('By the Special of the gear behind the patch, or by a patch that points at it.') },
   combo: { name: 'Combo', find: 'combos?', means: rule('All hits of a weapon in a row, while you hold the button.') },
   fight: { name: 'In Combat', find: 'in combat', means: rule('While an enemy is after you or a friend close by.', `Lasts ${time(COMBAT.lasts)} longer.`) },
   // What is on an enemy.
@@ -87,7 +86,7 @@ export const onExplain = (then: () => void) => { heard.push(then); };
 const shows = () => [...document.querySelectorAll<HTMLElement>('dl.words')].some(e => e.offsetWidth > 0);
 /** Browsers close the tab with Ctrl+W, and W is for walking. No page can stop that key, but it can have the browser ask first. */
 const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !menus.small && !e.ctrlKey && !e.metaKey && !e.altKey);
+const isKey = (e: KeyboardEvent) => e.key === 'Control' || (e.code === 'KeyC' && !e.ctrlKey && !e.metaKey && !e.altKey);
 const down = new Set<string>();
 function hold(now: boolean) {
   if (now === held) return;
@@ -123,8 +122,7 @@ export function withWords(html: string, open: boolean | WordId = false, tapped: 
   const found = new Set<WordId>(), beside = new Set<WordId>(), text = html.split(KIND).map((part, i) => underlined(part, i % 2 ? beside : found, told)).join('');
   if (!found.size && !beside.size) return text;
   const wanted = held || open === true ? [...new Set([...found, ...(tapped ? [tapped] : [])])] : open ? [open] : [];
-  if (open) learned();
   if (wanted.length) return `${text}<dl class="words">${wanted.map(id => `<div>${wordText(id)}</div>`).join('')}</dl>`;
   const touch = hands.touch;
-  return known() ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>' + (menus.small ? 'Ctrl' : 'C') + '</kbd> for all of them' : ''}.`}</p>`;
+  return known() && !touch ? text : `${text}<p class="words">${touch ? 'Tap an <u>underlined</u> word to see what it means.' : `Point at an <u>underlined</u> word to see what it means${found.size ? ', or hold <kbd>C</kbd> for all of them' : ''}.`}</p>`;
 }

@@ -2,14 +2,13 @@
 // Where puzzles are everyone's own (`isEachOwn` in rules/cave.ts), all of it is only for whoever solved it (`teachOwn`), and their friends get theirs by solving it too.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
-import { BY_MATERIAL, isPiece } from '../builds';
 import { cavesOn, isEachOwn, isGiven } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
-import { isGem } from '../mining';
 import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
 import { stepOf } from '../station';
+import { isGem } from '../mining';
 import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -67,7 +66,7 @@ const keptOut = (adventure: Adventure): (RecipeId | undefined)[] => [...Object.v
 /** The recipes that are left for the group, or for this person. */
 const leftFor = (adventure: Adventure, player?: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => !isForPatch(id) && !(player ? adventure.hasLearned(player, id) : adventure.knows(id)) && !out.includes(id) && !(needsPendant(RECIPES[id].makes) && !flows(adventure))); };
 /** The patches that are left for one person, only those whose step is open for them. */
-const patchesLeft = (adventure: Adventure, player: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !(BY_MATERIAL.has(adventure) && isPiece(id)) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
+const patchesLeft = (adventure: Adventure, player: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
 const isForPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** Whether the group has had what a boss or a rock brings for this patch. Whoever knows what else that part teaches had one, even if it is used up by now. Everyone who sews has beaten the Seamantis. */
 function hadPart(adventure: Adventure, patch: ItemId): boolean {

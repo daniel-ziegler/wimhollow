@@ -2,7 +2,6 @@
 import { LOOSE } from '../../pack/look';
 import { SHOWS } from '../../pack/worn';
 import { ELEMENTALS, MIXES } from '../../../rules/elementals';
-import { CHAIN } from '../../../rules/patchwork';
 import { ELEMENT_IDS, type Element } from '../../../rules/patchwork';
 import { keptHere } from '../pane';
 import { inWords, isMoved, sliderGroups, type Slider } from './feel-knobs';
@@ -34,8 +33,6 @@ const OF = Object.fromEntries(ELEMENT_IDS.map(e => [e, [
   ...slidersIn('What they do', e, ELEMENTALS[e].hold),
   ...MIXES.filter(m => m.by === e || m.on === e).flatMap(m => [...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.more`, m.more), ...slidersIn(`${m.name}: ${ELEMENTALS[m.by].name} on ${ELEMENTALS[m.on].name}`, `${m.name}.plus`, m.plus)]),
 ]])) as Record<Element, Slider[]>;
-/** The Woodpecker stands with Shadow, because quick weapons are what both are tuned for. */
-OF.shadow.push(...([['hits', 'Every how many hits', 1, 12, 1], ['apart', 'Shortest time between two, ms', 0, 4000, 100]] as const).map(([key, name, min, max, step]): Slider => ({ part: 'Woodpecker', key: `woodpecker.${key}`, name, min, max, step, was: CHAIN[key], get: () => CHAIN[key], set: now => { CHAIN[key] = now; } })));
 /** A mix stands under both of its elements. */
 const every = () => [...new Map(ELEMENT_IDS.flatMap(e => OF[e]).map(k => [k.key, k])).values()];
 

@@ -27,7 +27,7 @@ export function countsStill(ms: number): number {
 const TOGETHER = 200;
 
 /** The number of each boss here. Other enemies have their own, which start at 1. */
-export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2, knightshift: -3, snufferer: -4 } as const;
+export const BOSS_IDS = { wartlock: 0, seamantis: -1, bellwether: -2 } as const;
 export const TOAD_ID = BOSS_IDS.wartlock;
 /** What a boss tells about itself, so that it can be taunted and angry at a healer. It is part of its `Foe`. */
 export interface Mind {
@@ -49,8 +49,6 @@ export type Aggro = readonly [foe: number, on: number, next: number, near: reado
 /** from: somebody is near to being next from this part of the grudge against whoever the enemy goes for, up to where it turns (`GRUDGE.margin`). In steps, so that it isn't sent with every blow. keeps: whoever was near counts as near down to here, so that it doesn't come and go with every blow. lately: whoever did nothing for so many milliseconds isn't about to take over. ends: so long before a taunt is over, the one it goes back to counts as near.
  * Most enemies turn because of one big blow, so an earlier start hardly warns earlier and only blinks more. Groups of four that the computer played: from 0.77 it blinked 45% of the time and warned 1.6 to 2 seconds before, from 0.9 it blinked 25% of the time and warned 1.2 seconds before. */
 export const AGGRO = { from: 0.9, keeps: 0.8, steps: 6, lately: 2500, ends: 2000 } as const;
-/** Only in the lab: what an enemy is made to do, whatever it holds against anyone (aggro-try.ts). */
-export interface Staged { on: number; next: number; /** Who is near to being next, and how near, from 0 to 1. */ near: number | null; close: number }
 const stepOf = (close: number) => Math.max(1, Math.min(AGGRO.steps, Math.ceil(close * AGGRO.steps)));
 interface Taunt { who: number; until: number }
 /** What an enemy holds against one person. did: the latest comes last. at: when it last grew. */
@@ -66,9 +64,6 @@ interface Grudge {
 }
 export class Grudges {
   private readonly held = new Map<number, Grudge>();
-  /** Only in the lab. Asked once a step for all enemies that are staged. */
-  stage: (() => ReadonlyMap<number, Staged>) | null = null;
-  private staged: ReadonlyMap<number, Staged> = new Map();
   constructor(private readonly adventure: Adventure) {}
 
   private of(foe: number): Grudge {
@@ -80,7 +75,7 @@ export class Grudges {
   tauntOn(foe: number): Taunt | undefined { return this.held.get(foe)?.taunts.findLast(t => t.until > this.adventure.now); }
   /** Whom an enemy goes for. */
   against(foe: number): Player | undefined {
-    const who = this.staged.get(foe)?.on ?? this.tauntOn(foe)?.who ?? this.held.get(foe)?.top;
+    const who = this.tauntOn(foe)?.who ?? this.held.get(foe)?.top;
     return who == null ? undefined : this.adventure.players.get(who);
   }
   has(foe: number, who: number): boolean { return this.held.get(foe)?.held.has(who) ?? false; }
@@ -133,7 +128,6 @@ export class Grudges {
   /** Call once a step: grudges fade, and enemies turn. */
   step() {
     const { now } = this.adventure;
-    this.staged = this.stage?.() ?? new Map();
     for (const [foe, g] of this.held) {
       for (const { did } of g.held.values()) while (did.length && now - did[0]!.at > FADED) did.shift();
       g.taunts = g.taunts.filter(t => t.until > now);
@@ -145,9 +139,7 @@ export class Grudges {
   aggro(): Aggro[] {
     const { now, players } = this.adventure, all: Aggro[] = [];
     if (players.size < 2) return all;
-    for (const [foe, { on, next, near, close }] of this.staged) all.push([foe, on, next, near === null ? [] : [[near, stepOf(close)]]]);
     for (const [foe, g] of this.held) {
-      if (this.staged.has(foe)) continue;
       const taunt = this.tauntOn(foe), on = taunt?.who ?? g.top;
       if (on === null) continue;
       if (taunt) {

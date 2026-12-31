@@ -92,9 +92,6 @@ export function gainsOf(board: Board): Gains {
   const from = (much: number): Part[] => (shield && much ? [{ from: cores[shield]?.placed ?? null, name: ITEMS[worn[shield]!].name, value: `+${much}` }] : []);
   add('health', NAMES.health, health, `+${health}`, null, [...from(gives.health), ...[...does.healths].map(([from, n]) => ({ from, name: nameOf(from), value: `+${n}` }))]);
   add('armor', NAMES.armor, gives.armor, `+${gives.armor}`, null, from(gives.armor));
-  add('pricks', NAMES.pricks, does.pricks, signed(does.pricks), null, [...Object.values(cores).flatMap(core => core.added.map(({ from, change }) => ({ from, pricks: change?.pricks }))), ...[...does.kindles].map(([from, { pricks }]) => ({ from, pricks }))].flatMap(({ from, pricks }) => (pricks ? [{ from, name: nameOf(from), value: signed(pricks) }] : [])), true);
-  const hotter = does.bends.reduce((n, { more }) => n + (more?.['burns.rate'] ?? 0), 0), tagged = stepOf(tags.fire.count) ? BONUS.fire.hotter * tags.fire.much : 0;
-  if (hotter) add('burn', NAMES.burn, (1 + hotter) * (1 + tagged) - 1, signed((1 + hotter) * (1 + tagged) - 1), null, [...[...does.kindles].map(([from, { by }]): Part => ({ from, name: nameOf(from), value: signed(by) })), ...Object.values(cores).flatMap((core): Part[] => { const by = core.elements.includes('fire') && pieceOf(core.item)?.imbues; return by ? [{ from: core.placed, name: ITEMS[core.item].name, value: signed(by) }] : []; }), ...bonus('fire', signed(tagged))], false, hotter);
   const armor = (n: number) => `+${Math.round(n * 10) / 10}`;
   add('clings', NAMES.clings, does.clings, armor(does.clings), null, on.flatMap(({ id, info, much }) => (info.clings ? [{ from: id, name: nameOf(id), value: armor(info.clings * much) }] : [])));
   const guards = Math.min(SHELTER.most, does.guards);

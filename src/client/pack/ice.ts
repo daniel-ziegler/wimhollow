@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { linear, NOISE } from './field';
 import { LOOK } from './look';
-import { fades } from '../others';
 
 const STEPS = /* glsl */`float lit = dot(normalize(vNormal2), normalize(vec3(-.45, .8, .4)));`;
 const FROST_V = /* glsl */`out vec3 vAt; out vec3 vNormal2; void main() { vec4 w = modelMatrix*vec4(position, 1.); vAt = w.xyz; vNormal2 = mat3(modelMatrix)*normal; gl_Position = projectionMatrix*viewMatrix*w; }`;
@@ -17,7 +16,7 @@ const colors = () => { const l = LOOK.frost; return [l.deep, l.middle, l.bright,
 
 /** Frost over one figure. 0 is none, and from about 1.3 on it covers everything. */
 export class Frost {
-  private readonly paint = fades(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FROST_V, fragmentShader: FROST_F, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, uniforms: { uLevel: { value: 0 }, uFrom: { value: new THREE.Vector2() }, uColors: { value: colors() } } }));
+  private readonly paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FROST_V, fragmentShader: FROST_F, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -3, uniforms: { uLevel: { value: 0 }, uFrom: { value: new THREE.Vector2() }, uColors: { value: colors() } } });
   private readonly coats: THREE.Mesh[] = [];
   level = 0;
   constructor(figure: THREE.Group) {
@@ -46,7 +45,7 @@ export class Block {
   readonly group = new THREE.Group(); private readonly paints: THREE.ShaderMaterial[];
   constructor(turn: number) {
     shape ??= block();
-    this.paints = shape.map((g, i) => { const paint = fades(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BLOCK_V, fragmentShader: BLOCK_F, transparent: true, depthWrite: false, uniforms: { uMelt: { value: 0 }, uOpen: { value: 1 }, uEdge: { value: i }, uColors: { value: colors() } } })), m = new THREE.Mesh(g, paint); m.renderOrder = 7 + i; this.group.add(m); return paint; });
+    this.paints = shape.map((g, i) => { const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: BLOCK_V, fragmentShader: BLOCK_F, transparent: true, depthWrite: false, uniforms: { uMelt: { value: 0 }, uOpen: { value: 1 }, uEdge: { value: i }, uColors: { value: colors() } } }), m = new THREE.Mesh(g, paint); m.renderOrder = 7 + i; this.group.add(m); return paint; });
     this.group.rotation.y = turn;
   }
   set(x: number, z: number, open: number, melt: number) { this.group.position.set(x, 0, z); for (const p of this.paints) { p.uniforms.uOpen!.value = Math.max(0.01, open); p.uniforms.uMelt!.value = melt; } }
@@ -76,7 +75,7 @@ export class Crystal {
   readonly mesh = new THREE.Group(); private readonly paints: THREE.ShaderMaterial[];
   /** `kind`: 0 to 2 for a group on the ground, 3 for one that flies. */
   constructor(kind: number) {
-    this.paints = crystals()[kind]!.map((g, i) => { const paint = fades(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: CRYSTAL_V, fragmentShader: CRYSTAL_F, transparent: true, side: THREE.DoubleSide, uniforms: { uMelt: { value: 0 }, uEdge: { value: i }, uSnow: { value: kind === 3 ? -1 : 0.13 }, uSolid: { value: 0.94 * LOOK.frost.opacity }, uColors: { value: colors() } } })), m = new THREE.Mesh(g, paint); m.renderOrder = 5; m.frustumCulled = false; this.mesh.add(m); return paint; });
+    this.paints = crystals()[kind]!.map((g, i) => { const paint = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: CRYSTAL_V, fragmentShader: CRYSTAL_F, transparent: true, side: THREE.DoubleSide, uniforms: { uMelt: { value: 0 }, uEdge: { value: i }, uSnow: { value: kind === 3 ? -1 : 0.13 }, uSolid: { value: 0.94 * LOOK.frost.opacity }, uColors: { value: colors() } } }), m = new THREE.Mesh(g, paint); m.renderOrder = 5; m.frustumCulled = false; this.mesh.add(m); return paint; });
   }
   /** `up`: which way it points. */
   set(at: THREE.Vector3Like, up: THREE.Vector3, turn: number, wide: number, tall: number, melt = 0) {

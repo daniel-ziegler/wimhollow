@@ -32,6 +32,8 @@ export function goAlong(before: WorldMap, map: WorldMap, save: Kept<Save>, adven
   for (const t of things) { const { x, z } = bases.get(t) ?? along(t); if (x || z) { went.set(t.id, { x: t.x, z: t.z }); adventure.thing({ ...t, x: t.x + x, z: t.z + z }); } }
   for (const [key, value] of notes) {
     if (key.startsWith('map:') && Array.isArray(value)) adventure.note(key, [...new Set(value.flatMap(n => { if (typeof n !== 'number') return []; const at = middleOfSquare(n), [x, z] = map.moved!.to(at.x, at.z); return [squareAt(x, z)]; }))]);
+    // What is still to sprout for plants that were picked, and where those were.
+    else if (key === 'sprouts:due' && Array.isArray(value)) adventure.note(key, (value as [string, number, number, number][]).map(([what, at, x, z]) => { const went = by({ x, z }); return [what, at, x + went.x, z + went.z]; }));
     else if (key.startsWith('home:') && isSpot(value)) { const { x, z } = by(value); if (x || z) adventure.note(key, { x: value.x + x, z: value.z + z }); }
   }
   return went;

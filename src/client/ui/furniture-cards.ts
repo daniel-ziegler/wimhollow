@@ -5,8 +5,7 @@ import { furnishing } from '../furnishing';
 import { hands } from '../hands';
 import { packUrl } from './furniture-pictures';
 
-export const packCard = (id: (typeof PACK_IDS)[number], pay: (needs: Items, button: string) => string): string => {
+export const furnitureCards = (pay: (needs: Items, button: string) => string): string => PACK_IDS.map(id => {
   const { name, about, price } = PACKS[id], has = furnishing.has.packs.includes(id);
   return `<article class="${has ? 'yours' : ''}"><div class="art"><img class="pack" src="${packUrl(id)}" alt=""></div><div><h3>${name} Furniture Pack</h3><p>${has ? `Yours. ${hands.touch ? 'Tap the chair above your bag' : 'Press G'} to furnish your home.` : `${about} 11 pieces, which you make from what you gather.`}</p></div>${has ? '' : pay(price, `data-pack="${id}"`)}</article>`;
-};
-export const furnitureCards = (pay: (needs: Items, button: string) => string): string => PACK_IDS.map(id => packCard(id, pay)).join('');
+}).join('');

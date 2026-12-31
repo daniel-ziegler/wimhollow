@@ -3,7 +3,7 @@
 import type { Adventure } from '../adventure';
 import { far, round } from '../numbers';
 import { cleanName } from '../protocol';
-import { crosses, passable, STEED_FAST, STEED_PRICE } from '../steed';
+import { crosses, onBridge, passable, STEED_FAST, STEED_PRICE } from '../steed';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import type { Feature } from './feature';
@@ -34,6 +34,9 @@ export function giveSteed(adventure: Adventure, player: Player, bought = false) 
 
 const isPlace = (land: Adventure['land'], x: unknown, z: unknown): x is number => typeof x === 'number' && typeof z === 'number' && Number.isFinite(x) && Number.isFinite(z) && x >= 0 && z >= 0 && x < land.map.size && z < land.map.size;
 
+/** On foot from here on. A bridge over water is no place to put something, so `moveTo` would take them to the bank. */
+const getOff = (adventure: Adventure, player: Player, x: number, z: number) => { rides.delete(player); if (onBridge(adventure.land, x, z) && adventure.land.canWalk(x, z)) adventure.carry(player, x, z, player.facing); else adventure.moveTo(player, x, z); };
+
 export const steed: Feature = {
   gear: true,
   joined(adventure, player) { rides.delete(player); if (ownsSteed(adventure, player)) giveWhistle(adventure, player); tellOwn(adventure, player); adventure.news('steed', { riders: ridersOf(adventure) } satisfies SteedNews, player); },
@@ -42,7 +45,7 @@ export const steed: Feature = {
     for (const player of adventure.players.values()) {
       const ride = rides.get(player);
       if (!ride) continue;
-      if (isDown(adventure, player) || adventure.now - ride.at > QUIET * 1000) { rides.delete(player); adventure.moveTo(player, player.x, player.z); continue; }
+      if (isDown(adventure, player) || adventure.now - ride.at > QUIET * 1000) { getOff(adventure, player, player.x, player.z); continue; }
       if (ride.left <= 0) continue;
       const share = 1 / ride.left--;
       adventure.carry(player, round(player.x + (ride.x - player.x) * share), round(player.z + (ride.z - player.z) * share), ride.way);
@@ -67,12 +70,11 @@ export const steed: Feature = {
     // It comes up beside whoever stands right at a wall or a tree, but not behind that.
     // No jumping ahead, no place where it couldn't stand, and through no wall.
     if (far(from, to) > most || !passable(land, to.x, to.z) || !(ride ? crosses(land, from, to) : land.reaches(from, to))) {
-      rides.delete(player);
-      if (!land.isFree(player.x, player.z)) adventure.moveTo(player, player.x, player.z);
+      if (land.isFree(player.x, player.z)) rides.delete(player); else getOff(adventure, player, player.x, player.z);
       adventure.news('steed', { back: true } satisfies SteedNews, player);
       return;
     }
-    if (off === true) { rides.delete(player); adventure.moveTo(player, to.x, to.z); return; }
+    if (off === true) { getOff(adventure, player, to.x, to.z); return; }
     rides.set(player, { ...to, way: typeof way === 'number' && Number.isFinite(way) ? round(way) : player.facing, at: adventure.now, left: GLIDES });
   },
 };

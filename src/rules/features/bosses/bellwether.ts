@@ -61,7 +61,7 @@ export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 export const FLICK = { every: 1.3, lands: 0.65, radius: 1.25, leads: 0.4, hurts: 9, many: 2 };
 /** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
 export const SEWN = { full: 5, most: 10, worst: 6, health: 0.65, hurts: 0.4 };
-export const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
+const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
 /** Everyone reads RAM, the drawings too, so the harder fight changes the numbers there. A fight that is on keeps its pace. */

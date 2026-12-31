@@ -73,8 +73,6 @@ export const GEAR_ITEMS = {
   bellringer: { name: 'Silver Hammer', group: 'weapons', wear: 'weapon' },
   ramhorn_bow: { name: 'Birch Bow', group: 'weapons', wear: 'weapon', bow: true },
   cloud_staff: { name: 'Silver Wand', group: 'weapons', wear: 'weapon' },
-  /** One of the endgame weapons, only in the lab so far (ON_TRIAL in items.ts). */
-  nightglass_daggers: { name: 'Nightglass Daggers', group: 'weapons', wear: 'weapon' },
   edelweiss_spear: { name: 'Silver Spear', group: 'weapons', wear: 'weapon', both: true },
   storm_staff: { name: 'Silver Staff', group: 'weapons', wear: 'weapon', both: true },
   bloom_staff: { name: 'Wooden Staff', group: 'weapons', wear: 'weapon' },
@@ -201,7 +199,6 @@ export const GEAR_ITEMS = {
   /** What Ondalo trades, see features/trader.ts. The backpack makes room in the bag for as long as someone has it (spacesIn in items.ts). */
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
-  flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
   /** The old spirit on its stump hands it over with the Spirit Mount, which it calls, see features/steed.ts. */
   spirit_whistle: { name: 'Spirit Whistle', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
@@ -223,7 +220,7 @@ export const GEAR_ITEMS = {
   edelweiss_seed: { name: 'Edelweiss seed', group: 'plants', use: 'Plant' },
   /** The two rare finds of the garden, see STARLIT and HEIRLOOM in planters.ts. */
   heirloom_seed: { name: 'Heirloom seed', group: 'plants', use: 'Plant' },
-  starlit_fruit: { name: 'Starlit fruit', group: 'plants' },
+  starlit_fruit: { name: 'Starlit fruit', group: 'plants', use: 'Use' },
   dewberry: { name: 'Dewberry', group: 'plants' },
   bellsquash: { name: 'Bellsquash', group: 'plants' },
   moonmorel: { name: 'Moonmorel', group: 'plants' },
@@ -246,8 +243,6 @@ export const GEAR_ITEMS = {
   heartbeet: { name: 'Heartbeet', group: 'plants' },
   // What people find, and what enemies drop.
   reed: { name: 'Reed', group: 'plants' },
-  /** Only for bags, as glowcaps are for traveling. It grows in one place, the Boulder Brook, so that people know where to go for it. */
-  brook_flax: { name: 'Brook Flax', group: 'plants' },
   moon_moss: { name: 'Moon moss', group: 'plants' },
   edelweiss: { name: 'Edelweiss', group: 'plants' },
   bell_petal: { name: 'Bell petal', group: 'plants' },
@@ -312,7 +307,6 @@ export const GEAR_RECIPES = {
   // For whoever has cut trees and is short of branches: in the playtest somebody had logs and couldn't make their first sword.
   branch: { makes: 'branch', needs: { birch_wood: 1 }, gives: 3, tool: 'axe' },
   planter: { makes: 'planter', needs: { branch: 4, stone: 2 } },
-  // All bags are woven from brook flax. Each uses up the one before it.
   pail: { makes: 'pail', needs: { branch: 3, stone: 1 } },
   pail_lily: { makes: 'pail_lily', needs: { pail: 1, birch_wood: 3, amber: 3, beeswax: 1 } },
   garden_plot: { makes: 'garden_plot', needs: { branch: 10, stone: 4 } },
@@ -403,6 +397,7 @@ export const GEAR_RECIPES = {
   silver_shield: { makes: 'silver_shield', needs: { acorn_shield: 1, oak_wood: 2, dawnsilver: 8, iron_nugget: 2, star_iron: 1, whirl_eye: 1 } },
   // Four of one silk make the next.
   spirit_salt: { makes: 'spirit_salt', needs: { pale_silk: 1, stone: 1 } },
+  heirloom_seed: { makes: 'heirloom_seed', needs: { starlit_fruit: 5 } },
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },

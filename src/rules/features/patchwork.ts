@@ -8,7 +8,6 @@ import { isFor, regeared, type Layouts } from '../refit';
 import type { Player } from '../world';
 import { COMBAT, inCombat } from './in-combat';
 import type { Feature } from './feature';
-import { rosesOf, rosy, type Roses } from './rose';
 import { wearAll, wornBy } from './gear';
 import { pocketsOf } from './levels';
 
@@ -34,17 +33,17 @@ function layoutsOf(adventure: Adventure, player: Player): Layouts {
   return Array.isArray(saved) ? saved.flatMap(b => unpack(b) ?? []) : [];
 }
 /** What a board can be, with all of someone's pockets on it. */
-const fit = (board: Board, bag: Readonly<Items>, worn: Worn, pockets: number, roses: Roses): Board => rosy(withAllPockets(settle(board, bag, worn, pockets), pockets), roses);
+const fit = (board: Board, bag: Readonly<Items>, worn: Worn, pockets: number): Board => withAllPockets(settle(board, bag, worn, pockets), pockets);
 /** Someone put on something else: their board for it. Whatever has no place on it any more is told to them. */
 function regear(adventure: Adventure, player: Player, before: Board, bag: Readonly<Items>, worn: Worn, pockets: number): Board {
-  const { board, layouts } = regeared(before, layoutsOf(adventure, player), worn), now = fit(board, bag, worn, pockets, rosesOf(adventure, player));
+  const { board, layouts } = regeared(before, layoutsOf(adventure, player), worn), now = fit(board, bag, worn, pockets);
   adventure.remember(layoutsNote(adventure, player), [...layouts.slice(0, -1), now].map(pack));
   const left = [...now.pieces.map(p => p.item)], gone = before.pieces.flatMap(({ item }) => { const at = left.indexOf(item); if (at >= 0) left.splice(at, 1); return at < 0 && isPatch(item) && bag[item] ? [ITEMS[item].name] : []; });
   if (gone.length) adventure.say(player, `${gone.length > 1 ? `${gone.slice(0, -1).join(', ')} and ${gone.at(-1)}` : gone[0]} found no place on your Patchwork with your new gear.`);
   return now;
 }
 /** Each person's board, and what it was made from. */
-const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; pockets: number; roses: Roses; board: Board }>();
+const known = new WeakMap<Player, { bag: Readonly<Items>; worn: Worn; pockets: number; board: Board }>();
 /** More pockets than the level gives, for trying things. Kept until the world restarts. */
 const lifted = new WeakMap<Adventure, Map<string, number>>();
 const fights = new WeakSet<Player>();
@@ -71,12 +70,12 @@ const tell = (adventure: Adventure, player: Player, { board, pockets }: { board:
 /** Someone's board as it is right now. It stays the same object until something on it changes. */
 export function boardOf(adventure: Adventure, player: Player): Board {
   if (!canSew(adventure, player)) return NEW_BOARD;
-  const bag = adventure.bag(player), worn = wornBy(adventure, player), pockets = room(adventure, player), roses = rosesOf(adventure, player), last = known.get(player);
-  if (last && last.bag === bag && last.worn === worn && last.pockets === pockets && last.roses === roses) return last.board;
+  const bag = adventure.bag(player), worn = wornBy(adventure, player), pockets = room(adventure, player), last = known.get(player);
+  if (last && last.bag === bag && last.worn === worn && last.pockets === pockets) return last.board;
   const kept = last?.board ?? unpack(adventure.recall(noteOf(adventure, player))) ?? NEW_BOARD;
-  const settled = isFor(kept, worn) || !kept.pieces.length ? fit(kept, bag, worn, pockets, roses) : regear(adventure, player, kept, bag, worn, pockets);
+  const settled = isFor(kept, worn) || !kept.pieces.length ? fit(kept, bag, worn, pockets) : regear(adventure, player, kept, bag, worn, pockets);
   if (sameBoard(kept, settled)) {
-    const now = { bag, worn, pockets, roses, board: kept };
+    const now = { bag, worn, pockets, board: kept };
     known.set(player, now);
     if (last && last.pockets !== pockets) tell(adventure, player, now);
     return kept;
@@ -84,7 +83,7 @@ export function boardOf(adventure: Adventure, player: Player): Board {
   return keep(adventure, player, settled, worn, pockets);
 }
 function keep(adventure: Adventure, player: Player, board: Board, worn: Worn, pockets: number): Board {
-  const now = { bag: adventure.bag(player), worn, pockets, roses: rosesOf(adventure, player), board };
+  const now = { bag: adventure.bag(player), worn, pockets, board };
   known.set(player, now);
   adventure.remember(noteOf(adventure, player), pack(board));
   tell(adventure, player, now);
@@ -95,12 +94,12 @@ export function lay(adventure: Adventure, player: Player, wanted: Board) {
   if (!canSew(adventure, player)) return;
   const bag = adventure.bag(player), before = boardOf(adventure, player), worn = wornBy(adventure, player), next = { ...wornOn(wanted) } as Record<string, unknown>;
   for (const slot of WEAR_SLOTS) if (!bag[next[slot] as keyof Items]) next[slot] = null;
-  const wears = next as unknown as Worn, pockets = room(adventure, player), roses = rosesOf(adventure, player), board = fit(wanted, bag, wears, pockets, roses);
+  const wears = next as unknown as Worn, pockets = room(adventure, player), board = fit(wanted, bag, wears, pockets);
   if (WEAR_SLOTS.some(slot => (worn[slot] ?? null) !== wears[slot])) {
     // Gear that took the place of what they wore, just as it would by itself: then the ways back are kept too.
     const { board: own, layouts } = regeared(before, layoutsOf(adventure, player), wears);
-    if (sameBoard(fit(own, bag, wears, pockets, roses), board)) adventure.remember(layoutsNote(adventure, player), [...layouts.slice(0, -1), board].map(pack));
-    known.set(player, { bag, worn, pockets, roses, board });
+    if (sameBoard(fit(own, bag, wears, pockets), board)) adventure.remember(layoutsNote(adventure, player), [...layouts.slice(0, -1), board].map(pack));
+    known.set(player, { bag, worn, pockets, board });
     wearAll(adventure, player, wears);
   }
   if (sameBoard(before, board)) tell(adventure, player, { board: before, pockets }); else keep(adventure, player, board, wornBy(adventure, player), pockets);

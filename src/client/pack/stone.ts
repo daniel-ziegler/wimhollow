@@ -9,7 +9,6 @@ import { ROOM } from '../view/room';
 import { linear, NOISE } from './field';
 import { aside } from './fx';
 import { ALL, LOOK, type Element } from './look';
-import { fades } from '../others';
 
 /** The stone in a weapon, in tiles from the hand: how far up it is and how far it reaches from there. Only what a weapon strikes with its magic counts, and not a jewel on a blade. A new staff or wand needs its line here. */
 export interface Core { readonly y: number; readonly wide: number; readonly tall: number }
@@ -93,10 +92,10 @@ const plain = (c: string) => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.
 const of = (value: unknown) => ({ value });
 const none = () => [0, 0, 0, 0].map(() => new THREE.Vector3());
 const insidePaint = () => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: INSIDE_VERTEX, fragmentShader: INSIDE, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, uniforms: { uTime: of(0), uTwo: of(0), uRoused: of(0), uKind: of(0), uKind2: of(0), uColors: of(none()), uColors2: of(none()) } });
-const aroundPaint = () => fades(new THREE.ShaderMaterial({
+const aroundPaint = () => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, vertexShader: AROUND_VERTEX, fragmentShader: AROUND, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   uniforms: { uAt: of(new THREE.Vector3()), uSize: of(1), uTime: of(0), uStep: of(0), uRoused: of(0), uLit: of(1), uStone: of(0.12), uLight: of(0), uFar: of(0.5), uDoes: of(1), uKind: of(0), uLean: of(new THREE.Vector2()), uColors: of(none()), uGlow: of(new THREE.Vector3()) },
-}), 'whole');
+});
 const SQUARE = new THREE.PlaneGeometry(1, 1);
 
 const cut = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();

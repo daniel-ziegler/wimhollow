@@ -1,7 +1,6 @@
 // Sparks off a blow on something big: thin slivers that shoot away from it, slow down and fall. They face the camera, which never turns.
 import * as THREE from 'three';
 import { COLORS } from '../palette';
-import { fewer, small } from '../../others';
 
 const { corals, golds, stones } = COLORS;
 /** One thin spark. `a` is where it flies on the screen, from straight up. One that isn't `fast` is a ray of the flash. */
@@ -22,7 +21,6 @@ export class BlowSparks {
   /** Most of them fly off to the side that the blow came from, `way`. rays: how many short ones stay where it hit, for the flash. */
   throw(x: number, y: number, z: number, way: number, count: number, size: number, colors: readonly THREE.Color[], rays = 5) {
     const { sparks } = this, to = new THREE.Vector3(Math.sin(way), 0, Math.cos(way)), side = Math.atan2(to.dot(right), to.dot(up) + 0.35);
-    count = fewer(count); rays = fewer(rays); size *= small();
     for (let i = 0; i < count && sparks.length < MOST / 2; i++) {
       const spread = i % 4 === 0 ? 3.14 : 1.15, a = side + (Math.random() * 2 - 1) * spread, fast = (4 + Math.random() * 11) * size, off = (0.12 + Math.random() * 0.4) * size;
       sparks.push({ at: new THREE.Vector3(x, y, z).addScaledVector(right, Math.sin(a) * off).addScaledVector(up, Math.cos(a) * off), a, fast, falls: 0, age: 0, life: 0.18 + Math.random() * 0.3, wide: (0.035 + Math.random() * 0.05) * size, colors });

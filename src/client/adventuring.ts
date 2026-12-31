@@ -1,15 +1,14 @@
 // The browser's side of the prototype's features: passes news to each feature's own files, and knows what E would use.
 // Features live in view/features/ (drawing) and ui/features/ (screens). This file only connects them.
 import { Group } from 'three';
-import { APART, WORLD } from './address';
+import { APART } from './address';
 import { USE_REACH } from '../rules/config';
 import type { Scenery } from '../rules/map';
 import type { Move } from '../rules/land';
 import { cropOf } from '../rules/crops';
 import type { FeatureName } from '../rules/features';
 import type { Packed } from '../rules/features/bag';
-import { isItemId, itemInfo, type ItemId } from '../rules/items';
-import { roomLeft } from './room-left';
+import { itemInfo, type ItemId } from '../rules/items';
 import type { ClientMessage, ServerMessage } from '../rules/protocol';
 import { farToUse, useWord, type Thing } from '../rules/things';
 import { wand } from './building';
@@ -19,7 +18,6 @@ import { fightOf } from './fight';
 import type { Game } from './game';
 import type { Target } from './hover/info';
 import { lap } from './laps';
-import { actor, others, ownerOf, settle } from './others';
 import { ghostAt, placing } from './placing';
 import { FEATURE_SCREENS } from './ui/features';
 import type { App, Offer, Screen } from './ui/features/screen';
@@ -41,9 +39,6 @@ const IN_A_FIGHT = 8, CALMS = 700;
 
 /** Characters and places that a test link's empty land can't have, so it doesn't spend time on them. */
 const ELSEWHERE: ReadonlySet<string> = new Set<FeatureName>(['folk', 'crow', 'regions', 'hollow']);
-
-/** Something on the ground that no longer fits. E is for whatever else is near first, or piles that fell from a full inventory would keep people from opening the chest behind them. */
-const noRoomFor = ({ kind, state: { item } }: Thing) => (kind === 'loot' || kind === 'pickup') && isItemId(item) && !roomLeft.has(item);
 
 interface Links { send(message: ClientMessage): void; pointer(): { x: number; z: number } | null; pointedAt(): number | null; pointing(): { target: Target; meant: boolean } | null; under(finger: boolean): Target | null; restMouse(): void; say(text: string): void; dropTool(): void }
 
@@ -76,7 +71,7 @@ export class Adventuring implements App {
     this.errand = new Errand(game, thing => this.links.send({ t: 'use', id: thing.id }), text => this.say(text));
     this.button.classList.add('now');
     for (const [name, { live }] of Object.entries(FEATURE_VIEWS)) {
-      if (APART && ELSEWHERE.has(name) && !(name === 'regions' && WORLD === 'isles')) continue;
+      if (APART && ELSEWHERE.has(name)) continue;
       const scene = live?.(game);
       if (!scene) continue;
       this.scenes.push([name as FeatureName, scene]);
@@ -108,11 +103,7 @@ export class Adventuring implements App {
   sceneOf(name: FeatureName): Scene | undefined { return this.scenes.find(([n]) => n === name)?.[1]; }
 
   // ---- what screens may do ----
-  foretell(feature: FeatureName, news: unknown) {
-    others.you = this.game.you;
-    for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) { actor(ownerOf(feature, news)); part.news?.(news); }
-    actor(null);
-  }
+  foretell(feature: FeatureName, news: unknown) { for (const [name, part] of [...this.scenes, ...this.screens]) if (name === feature) part.news?.(news); }
   ask(feature: FeatureName, ask: Record<string, unknown>) { this.links.send({ t: 'ask', feature, ask }); }
   say(text: string) { this.links.say(text); }
   useItem(item: ItemId, { x, z }: { x: number; z: number }) { this.links.send({ t: 'useItem', item, x, z }); }
@@ -122,7 +113,6 @@ export class Adventuring implements App {
   restMouse() { this.links.restMouse(); }
   ground(clientX: number, clientY: number, high?: number) { return this.view.ground(clientX, clientY, high); }
   look(at: Look | null) { this.view.look = at; }
-  room(at: { tall: number; up: number } | null) { this.view.room = at; }
   get looking() { return this.view.look; }
   get using() { return this.offer ?? this.target; }
   pin(element: HTMLElement, at: Pin | null) { if (at) this.view.pins.set(element, at); else { this.view.pins.delete(element); element.hidden = true; } }
@@ -151,7 +141,7 @@ export class Adventuring implements App {
       case 'bag': case 'learned': this.changed(); break;
       case 'news':
         this.foretell(message.feature, message.news);
-        if (message.feature === 'gear' || message.feature === 'outfits' || (message.feature === 'knacks' && /trial|learned|picked/.test(Object.keys(message.news ?? {}).join()))) this.changed();
+        if (message.feature === 'gear' || message.feature === 'outfits') this.changed();
         if (message.feature === 'bag' && typeof (message.news as Partial<Packed>).taken === 'boolean') this.taken = (message.news as unknown as Packed).taken;
         break;
     }
@@ -164,7 +154,7 @@ export class Adventuring implements App {
 
   frame(now: number, elapsed: number, online: boolean) {
     if (this.thingsChanged) this.changed();
-    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH, noRoomFor) ?? this.nearest(this.game.position, USE_REACH) : null;
+    this.target = online && !this.game.people.get(this.game.you)?.pose?.afloat ? this.nearest(this.game.position, USE_REACH) : null;
     this.offer?.sign?.classList.remove('now');
     this.offer = null;
     const { x, z } = this.game.position;
@@ -180,9 +170,7 @@ export class Adventuring implements App {
     this.mark(elapsed);
     const near: Near = (x, z, radius) => this.view.near(x, z, radius, this.game.me?.shown);
     lap('steps');
-    others.you = this.game.you; const fight = fightOf(this.game); settle(fight.inCombat || fight.isDown, elapsed);
-    for (const [name, scene] of this.scenes) { actor(null); scene.frame?.(now, elapsed, near); lap(name); }
-    actor(null);
+    for (const [name, scene] of this.scenes) { scene.frame?.(now, elapsed, near); lap(name); }
     for (const [name, screen] of this.screens) { screen.frame?.(now, elapsed); lap(`${name} screen`); }
     const walkers: Walker[] = [], lamps: Lamp[] = [];
     this.view.nudge.x = this.view.nudge.z = 0;

@@ -1,7 +1,7 @@
 // The preset speed test (?dev): the same places, times of day and creatures on every device, then the slowest place again with one thing left out at a time.
 // It runs in a practice world in this page only, so it never touches the shared one.
 import { middleOf, type Phase } from '../../rules/daytime';
-import { IMP_KIND_IDS, LAB_ONLY } from '../../rules/features/kinds';
+import { IMP_KIND_IDS } from '../../rules/features/kinds';
 import { RESET_WORD } from '../../rules/features/testing';
 import { CLEARING } from '../../rules/grove-land';
 import type { WorldMap } from '../../rules/map';
@@ -82,7 +82,7 @@ export class SpeedTest {
     if (step.crowd) {
       this.crowded = true;
       this.app.ask('testing', { grow: 10 });
-      for (const foe of [...IMP_KIND_IDS, ...IMP_KIND_IDS].filter(kind => !LAB_ONLY.has(kind))) this.app.ask('testing', { foe });
+      for (const foe of [...IMP_KIND_IDS, ...IMP_KIND_IDS]) this.app.ask('testing', { foe });
     }
     this.say(`Speed test, ${this.at + 1} of ${Math.max(this.steps.length, 6 + LEFT_OUT.length + 3)}: ${step.name}${step.without ? ` (${step.place.name})` : ''}. Leave this window in front. Escape stops it.`);
   }

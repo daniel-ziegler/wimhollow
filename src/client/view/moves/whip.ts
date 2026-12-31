@@ -14,17 +14,13 @@ export const WHIPPED: ReadonlySet<WeaponName> = new Set(['moonsliver', 'frostfan
 interface Strike { from: number; for: number; stays?: number; rest: number; tracks?: Tracks; /** It is drawn back slower and slower until its weight hangs still, and comes down from there. With `tracks` it always does. */ hangs?: boolean; /** Where a blade that comes down from above is on its way back, when, and which way and how fast it goes there (for each millisecond). */ via?: { at: number; points: Points; goes: { yaw: number; elev: number } } }
 /** Where parts of the body are at which moments, for a strike in which each of them has a time of its own: [ms, where] one after another. Between two of them it goes in one curve. */
 export type Tracks = Partial<Record<PartOf, readonly (readonly [ms: number, at: number])[]>>;
-/** A blade that ends behind them on one side goes on over the head to the other side, right into the next round. It is one curve as long as there is time, up to where that strike sets off, and nothing on it turns back or stops. from: when it sets off, in milliseconds. next, begins: that strike and when it can come. over: how much higher or further parts of the body go in the middle of the way. */
-export interface Carry { from: number; next: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; over: Partial<Body> }
 export interface Whipped {
   cut: Strike; /** The body and the blade of the cut at a moment of it. */ at: (ms: number) => Body;
   /** Where it goes if nothing follows. */ rests: Body;
   /** The strike that usually comes next, and when. */ next: { cut: Strike; at: (ms: number) => Body; sweeps: boolean; begins: number; /** It comes down from above, and the blade gets there in one curve. */ lofts?: boolean; /** It comes back the other way, so the blade has to turn around in between. */ turns: boolean } | null;
-  /** Where it goes on to after it ended, over the head, whether something follows or not. */ carries?: Carry;
   /** It goes from one side to the other, and not straight ahead or down from above. */ sweeps: boolean;
   /** The blade keeps to its own way until it lands, for one that comes over the head. */ own: boolean;
   /** One of those that the blade gets to in one curve, from wherever it was (loft.ts). */ lofts?: boolean;
-  /** They come out of a `carries`, which is drawing them back already, so this only goes on with it. */ carried?: boolean;
 }
 
 /** How much earlier than the blade each part sets off, in milliseconds for a quick sword. Slow weapons take more. */
@@ -89,7 +85,7 @@ const mostOf = (p: PartOf, way: number) => Math.max(Math.abs(way) * 1.5, p === '
 const arrives = (leg: Leg, ms: number, cap: number) => held(leg.sets, ms, cap) * Math.min(1, 160 / ms);
 
 /** The whole swing, from where someone was and as fast as each part went (for each millisecond). */
-export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries, carried }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
+export function whipped({ cut, at, rests, next, sweeps, own, lofts }: Whipped, was: Body, sped: Body | null): (ms: number) => Body {
   // Where the blade turns around to come back it is still going up, so that it goes through a loop and doesn't come back the way it went.
   const { much } = WHIP, began = near(was.free ? was : { ...was, freeFar: 1.03, free: 0 }, lively(at(cut.from), much)), calm = lively(rests, much);
   const parts = {} as Record<PartOf, (ms: number) => number>;
@@ -98,13 +94,13 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries, car
     // What comes down from above is stopped by the ground.
     if (lofts && own && (p === 'yaw' || p === 'elev')) leg.leaves *= 0.12;
     // From standing the blade first goes up and then back, or it would come out the way it went in.
-    const rises = sweeps && !carried && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
+    const rises = sweeps && p === 'elev' ? 1.3 * much * (1 - clamp(Math.abs(sped?.yaw ?? 0) / 0.002)) : 0;
     // With hardly any time to draw back, the body only goes part of the way, and the strike takes up the rest. All of it in one or two pictures looked like a jolt.
     const wants = leg.a - from, most1 = Math.abs(leg.b - leg.a) * leg.begins / SETTLED, short = BLADE.has(p) || leg.begins > 90 ? 0 : Math.sign(wants) * Math.max(0, Math.abs(wants) - most1);
     if (short) { const { at: whole, begins, ends } = leg, less = (ms: number) => { const t = clamp((ms - begins) / (ends - begins)); return short * (1 - t * t * (3 - 2 * t)); }; leg.at = ms => whole(ms) - less(ms); leg.a -= short; }
     const came = held(fast, leg.begins, most) + rises, sets = arrives(leg, leg.begins, most);
     // A long way back goes quickly at first, and slows down as it gathers.
-    const slows = carried ? 1 : 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * (next?.turns ? 0.1 : 0.6), rise = stays / 4.5;
+    const slows = 1 + 0.7 * clamp((leg.begins - 90) / 150), stays = (cut.stays ?? 0) * (next?.turns ? 0.1 : 0.6), rise = stays / 4.5;
     // It drifts on a little where it landed, and goes on from there.
     const drift = (ms: number) => leg.b + leg.leaves * Math.min(rise, 14) * (1 - Math.exp(-ms / Math.max(1, Math.min(rise, 14)))), goesOn = leg.ends + stays, lands = stays ? drift(stays) : leg.b, leaves = stays ? leg.leaves * Math.exp(-stays / Math.max(1, Math.min(rise, 14))) : leg.leaves;
     let after: (ms: number) => number;
@@ -116,13 +112,7 @@ export function whipped({ cut, at, rests, next, sweeps, own, lofts, carries, car
       after = ms => { const t = ms - goesOn; return t < stop ? on(t) : settles(on(stop), going, on(stop), 0.02, t - stop); };
     } else {
       const soon = Math.min(0.03, 5 / Math.max(60, cut.rest - goesOn)), to = calm[p];
-      const calms = (ms: number) => settles(lands, leaves, to, soon, ms - goesOn);
-      if (carries) {
-        const { from: sets, begins, over } = carries, then = legOf(p, carries.next, carries.at, carries.sweeps), long = begins + then.begins - sets, x = calms(sets), speed = x - calms(sets - 1), high = over[p] ?? 0;
-        // Around the back it goes on the way it came.
-        const to = p === 'yaw' ? then.a + Math.ceil((x - then.a) / turn) * turn : then.a, sped = held(speed, long, mostOf(p, to - x)), goes = arrives(then, long, mostOf(p, to - x));
-        after = ms => { if (ms < sets) return calms(ms); const t = clamp((ms - sets) / long); return curve(x, to, sped, goes, t) + high * 16 * t * t * (1 - t) ** 2; };
-      } else after = calms;
+      after = ms => settles(lands, leaves, to, soon, ms - goesOn);
     }
     parts[p] = own && !lofts && BLADE.has(p) ? ms => at(ms)[p] + (sped?.[p] ?? 0) * ms * Math.exp(-ms / 45) * (1 - clamp(ms / cut.from)) : ms => (ms < leg.begins ? curve(from, leg.a, came / slows, sets, 1 - (1 - ms / leg.begins) ** slows) : ms < leg.ends ? leg.at(ms) : ms < goesOn ? drift(ms - leg.ends) : after(ms));
   }

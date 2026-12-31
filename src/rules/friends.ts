@@ -2,8 +2,6 @@
 import { cleanName } from './protocol';
 
 export const FRIENDS_PATH = '/api/friends';
-/** Of the key in the link for whoever tries this version (#team=…): it opens worlds without the family code, which test copies don't have. Only the fingerprint is here, because the repository is public. */
-export const TEAM_PRINT = 'cc263ec9b31096c282780014bb9828a800882ab8e3573fe38e426804910c7554';
 /** How many can play in one world at the same time. Becca chose 4 for the alpha. Never above MAX_PLAYERS. */
 export const MOST_FRIENDS = 4;
 /** How many can have a character in one world, whether they play or not. */
