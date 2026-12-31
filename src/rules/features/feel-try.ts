@@ -141,6 +141,9 @@ const SEWN = {
   life2: { name: '2 Life', pieces: [['harvest_sickle', 5, 5, 0], ['yellow_pendant', 4, 4, 3], ['leather_boots', 0, 1, 0], ['life_patch', 6, 6, 2]] },
   life4: { name: '4 Life', pieces: [['harvest_sickle', 4, 1, 3], ['yellow_pendant', 1, 4, 3], ['leather_boots', 6, 3, 3], ['life_patch', 5, 3, 3], ['mosquito', 4, 3, 3], ['seedling', 3, 3, 0]] },
   life8: { name: '8 Life', pieces: [['harvest_sickle', 5, 0, 3], ['yellow_pendant', 3, 1, 0], ['leather_boots', 3, 3, 0], ['life_patch', 5, 2, 3], ['mosquito', 4, 1, 0], ['balm_leaf', 3, 2, 3], ['seedling', 2, 2, 0], ['cloth_heart', 4, 5, 3], ['sunflower', 5, 5, 0], ['bluebell', 4, 2, 1]] },
+  wind4: { name: '4 Wind', pieces: [['moonsliver', 1, 4, 1], ['leather_boots', 3, 1, 2], ['yellow_pendant', 0, 2, 0], ['wind_patch', 2, 3, 1], ['wind_chime', 3, 3, 1], ['swallow', 5, 1, 2], ['pinwheel', 1, 5, 3]] },
+  shadow4: { name: '4 Shadow', pieces: [['moonsliver', 4, 3, 0], ['leather_boots', 3, 4, 3], ['yellow_pendant', 2, 6, 0], ['shadow_patch', 3, 3, 0], ['black_cat', 5, 5, 2], ['night_owl', 0, 3, 3], ['full_moon', 4, 6, 3]] },
+  radiance4: { name: '4 Radiance', pieces: [['moonsliver', 4, 2, 1], ['leather_boots', 1, 2, 1], ['yellow_pendant', 1, 4, 0], ['radiance_patch', 6, 3, 3], ['star_lantern', 3, 2, 0], ['sunflower', 2, 1, 3], ['fairy_ring', 5, 3, 1]] },
   mixed: { name: '4 Fire and 4 Lightning', pieces: [['frostfang', 2, 3, 1], ['yellow_pendant', 2, 0, 1], ['clover_boots', 1, 1, 0], ['lightning_patch', 1, 3, 0], ['fire_patch', 1, 0, 1], ['rainbow_ribbon', 0, 2, 0], ['firefly', 2, 2, 3], ['candle', 3, 2, 1]] },
   // The six elements by themselves, Wind with each of the others, and patches that change what they do.
   only_fire: { name: 'Fire', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['fire_patch', 2, 2, 0]] },
@@ -208,7 +211,7 @@ export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as
 /** Those for areas. */
 export const AREA_BOARDS = ['area_all', 'area_frog', 'area_pinwheel', 'area_ring', 'area_gnome', 'area_birds'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the tags, by how many. */
-export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
+export const TAG_BOARDS = ['fire2', 'fire4', 'fire8', 'lightning2', 'lightning4', 'lightning8', 'life2', 'life4', 'life8', 'wind4', 'shadow4', 'radiance4', 'mixed'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the panel beside the patchwork, by how many patches. */
 export const PANEL_BOARDS = ['panel1', 'panel5', 'panel20'] as const satisfies readonly (keyof typeof SEWN)[];
 export type SewnId = keyof typeof SEWN;
