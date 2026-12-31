@@ -28,7 +28,7 @@ export const HOW: Record<string, string> = {
   edelweiss_spear: 'Hold left click: two stabs, one with a step forward, and a bigger one. PRESS and hold to charge, and let go to dash into an enemy: the first stab ends the dash, and two more follow at once. Let go early for a shorter dash with one or two. Whoever the tip reaches takes half as much damage again.',
   storm_staff: 'Hold left click: three slashes to and fro, and one big turn that hits twice. PRESS for a magic bolt, or keep holding for up to 3 seconds for a stronger one. Each element makes something else of it.',
   silver_shield: 'Hold left click for two very fast slashes, a pause, two more, and three fast spins that carry you forward. One click plays both slashes of a pair, and all three spins. Right click throws it, and it pulls everyone it hits back to you.',
-  acorn_shield: 'PRESS and hold to keep your shield up, and let go to lower it. Raised just before a blow, it stops all of it.',
+  acorn_shield: 'Hold left click for two slashes with the rim and a bash. PRESS throws it a short way, and it hits whoever is there, also on its way back.',
   none: 'Only the weapon, to compare.',
 };
 
