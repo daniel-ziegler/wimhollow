@@ -10,17 +10,17 @@ DO: one to five actions, separated by semicolons.
 NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
 
 ACTIONS (examples)
-press e                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
-press e x4                  four times
-hold d 1500                 hold a key for so many milliseconds, at most 6000
-hold d+s 800                two keys together
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
 click 640 400               left click. rclick 640 400 is a right click
 click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
 move 640 400                only moves the mouse there
 drag 300 200 to 500 400     drags with the left button
 type hello                  types text
 wait 2000                   does nothing for a while
-hold w 1000 & click 700 300 x3     both at the same time
+hold j 1000 & click 700 300 x3     both at the same time
 
 YOUR NOTES
 (none yet)
