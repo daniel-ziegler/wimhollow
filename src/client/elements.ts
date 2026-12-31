@@ -7,9 +7,12 @@ import type { WeaponName } from '../rules/features/combat';
 import type { Effects } from './pack/fx';
 import type { Wears } from './pack/worn';
 import type { Stance } from './view/features/combat';
+import { carry, keeps } from './others';
 
 /** What an enemy goes through because of an element, by this browser's clock. A stun is a state of its own. */
 export interface Ail { /** A small shock, which stops nothing. */ twitch: number; burn: number; burnt: number }
+
+const lifes = () => keeps<(effects: Effects) => void>(carry), draws = () => keeps<{ element: Element; ms: number; draw: (effects: Effects) => void }>(d => ({ ...d, draw: carry(d.draw) }));
 
 export class Elements {
   /** All that everyone's weapon is made of. Nobody without an element is in it. */
@@ -30,9 +33,9 @@ export class Elements {
   cuts: { who: number; weapon: WeaponName; move: number; from: Stance; fromBlade: Blade; /** Its own way of moving, if it has one. */ moves: ((ms: number) => { stance: Stance; blade: Blade; spin?: number; hop: number; more?: More | null }) | null }[] = [];
 
   /** What others want drawn with the effects of life, such as a healer's beam. It ends by itself. */
-  life: ((effects: Effects) => void)[] = [];
+  life = lifes();
   /** The same with the effects of any element, which go on being drawn for `ms`. */
-  drawn: { element: Element; ms: number; draw: (effects: Effects) => void }[] = [];
+  drawn = draws();
 
   /** Whether this person's blows neither push nor stop an enemy. The rules say the same in combat.ts. */
   calm(who: number) { const all = this.made.get(who); return !!all?.includes('fire') || !!all?.includes('lightning') || this.ethereal.has(who); }
@@ -43,7 +46,7 @@ export class Elements {
   turn(who: number, elements: readonly Element[]) { const [first] = elements; if (first) { this.made.set(who, elements); this.edges.set(who, first); } else { this.made.delete(who); this.edges.delete(who); } }
   /** One of all that their weapon is made of, in turns, for hits: what it breaks into shows one and the pieces that fly off the next, so that two of them are both there each time. */
   nth(who: number, n: number): Element | undefined { const all = this.made.get(who); return all?.[n % all.length]; }
-  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = []; this.drawn = []; }
+  clear() { this.edges.clear(); this.made.clear(); this.ethereal.clear(); this.ails.clear(); this.wears.clear(); this.cuts = []; this.life = lifes(); this.drawn = draws(); }
 }
 
 const all = new WeakMap<Game, Elements>();

@@ -1,6 +1,7 @@
 // Ondalo, the trader on the beach where the river ends. It gives useful things for what people find: the Homeward Button once to each person, and the Deeper Backpack three times.
 // The Deeper Backpack does its work by being in the bag (spacesIn in items.ts). What the Homeward Button does is in homeward.ts.
 import type { Adventure } from '../adventure';
+import { HAS_STALL, isStallPatch, STALL, type StallPatch } from '../builds';
 import type { ItemId, Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Spot } from '../spots';
@@ -58,6 +59,12 @@ function teach(adventure: Adventure, player: Player, recipe: Lesson & RecipeId) 
   if (adventure.take(player, LESSONS[recipe])) adventure.learnFor(player, recipe);
 }
 
+/** On trial (`HAS_STALL`): a patch, once. */
+function sew(adventure: Adventure, player: Player, patch: StallPatch) {
+  if (!HAS_STALL.has(adventure) || !besideTrader(adventure, player) || adventure.bag(player)[patch]) return;
+  if (adventure.take(player, STALL[patch])) adventure.give(player, { [patch]: 1 });
+}
+
 export const trader: Feature = {
   gear: true,
   open(adventure) {
@@ -68,9 +75,10 @@ export const trader: Feature = {
     adventure.clearGround(at.x, at.z);
     adventure.add('trader', at.x, at.z);
   },
-  ask(adventure, player, { trade: ware, has, learn }) {
+  ask(adventure, player, { trade: ware, has, learn, patch }) {
     if (isDown(adventure, player)) return;
     if (isWare(ware)) trade(adventure, player, ware, has);
     else if (isLesson(learn)) teach(adventure, player, learn);
+    else if (isStallPatch(patch)) sew(adventure, player, patch);
   },
 };

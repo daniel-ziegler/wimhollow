@@ -1,11 +1,11 @@
 // The Foot of the Mountain in the divided land: wide green ground with firs, old walls and drifts of poppies, where every way up begins.
-import { G, ns, seed, ss, clamp } from './engine.js';
+import { ns, seed, ss, clamp } from './engine.js';
 import { arch, column, fallen, lying, wall } from './kit.js';
 import { sun, moon, peaks, stele, person as folk, waves } from './carve.js';
+import { earth, PATH } from './earth.js';
 import { blob, bushKind, firKind, flowersOf, massif, poppiesOf } from './massif.js';
-export const WAY = `if (a.z > -.96 && a.z <= 0.) { float w = a.z + 1. + (ns(q*vec2(2.2, 3.4)) - .5)*.2; c = mix(c, ${G('#a39a72')}, edge(.16, w)*.8); c = mix(c, mix(${G('#bda884')}, ${G('#cdbb98')}, edge(.5, ns(q*vec2(1.2, 2.6) + 3.))), edge(.26, w)); }`;
 export function make() {
-  seed(101); const raw = blob(0, 0, 80, 38), g = massif('foot', { seed: 11, raw: (u, v) => Math.min(raw(u, v), 66 - u), flats: [[.7, 36, 3]], floor: WAY, tufts: 95,
+  seed(101); const raw = blob(0, 0, 80, 38), g = massif('foot', { seed: 11, raw: (u, v) => Math.min(raw(u, v), 66 - u), flats: [[.7, 36, 3]], more: earth(), floor: PATH, earthen: true, tufts: 95,
     raised: [{ raw: blob(18, -17, 34, 12), h: 3, seed: 3, steps: [{ u: 8, v: -6 }] }],
     ways: [[[0, 40], [1, 28], [-8, 16], [-30, 6], [-50, 4], [-64.3, 5], [-64.3, 1]], [[-8, 16], [14, 13], [40, 17], [68, 19]], [[3, 14], [8, 4], [8, -3]], [[8, -10], [20, -16], [38, -18]]],
     snow: (u, v) => Math.max(-1.2, (-20 - v) * .05 + (ns(u * .09, v * .12) - .5) * 3.4 - .9), keep: [[-30, -12, 7], [36, 26, 5]] });

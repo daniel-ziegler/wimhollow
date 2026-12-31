@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { linear, NOISE } from './field';
 import { LOOK, type Paint, type Stuff } from './look';
+import { fades } from '../others';
 
 /** `uNear`: how far toward the camera it is drawn, so that a body covers it or doesn't. */
 const VERTEX = /* glsl */`uniform vec3 uAt, uA, uB; uniform vec4 uBox; uniform float uNear; out vec2 vAt; out float vHigh;
@@ -48,10 +49,10 @@ void main() {
 const u = (value: unknown) => ({ value }), plain = (c: string) => new THREE.Vector3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255));
 type Sheet = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 function sheet(fragmentShader: string, order: number, near: number, own: Record<string, unknown>, defines: Record<string, number> = {}): Sheet {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), fades(new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, defines, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { uAt: u(new THREE.Vector3()), uA: u(new THREE.Vector3(1, 0, 0)), uB: u(new THREE.Vector3(0, 1, 0)), uBox: u(new THREE.Vector4()), uNear: u(near), uLight: u(new THREE.Vector3()), uColors: u([0, 0, 0, 0].map(() => new THREE.Vector3())), ...Object.fromEntries(['uTime', 'uWide', 'uRise', 'uTall', 'uRough', 'uGrain', 'uCore', 'uFlat', 'uSolid', 'uGlow'].map(k => [k, u(1)])), ...Object.fromEntries(Object.entries(own).map(([k, v]) => [k, u(v)])) },
-  }));
+  }), 'whole'));;
   mesh.frustumCulled = false; mesh.renderOrder = order; return mesh;
 }
 const paintOf = (e: Stuff | Paint) => (typeof e === 'string' ? LOOK[e] : e);

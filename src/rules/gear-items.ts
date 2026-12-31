@@ -256,7 +256,7 @@ export const GEAR_ITEMS = {
   golden_mane: { name: 'Golden mane', group: 'materials' },
   whirl_eye: { name: 'Eye of the whirl', group: 'materials' },
   mountain_heart: { name: 'Heart of the mountain', group: 'materials' },
-  // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the extremely rare ones for strong patches, and for weapons of a third tier, which don't exist yet.
+  // Mined out of rocks, see rules/mining.ts. The rare ones are for strong gear, the legendary ones for strong patches, and for weapons of a third tier, which don't exist yet.
   dawnsilver: { name: 'Silver', group: 'materials' },
   rose_quartz: { name: 'Rose quartz', group: 'materials' },
   nightglass: { name: 'Nightglass', group: 'materials' },
@@ -389,7 +389,7 @@ export const GEAR_RECIPES = {
   blue_silk: { makes: 'blue_silk', needs: { pale_silk: 4 } },
   violet_silk: { makes: 'violet_silk', needs: { blue_silk: 4 } },
   golden_silk: { makes: 'golden_silk', needs: { violet_silk: 4 } },
-  // Tobias's four tiers of patches: 3 Pale silk and nothing rare, 3 Blue and a rare find, 3 Violet with a rare and an extremely rare one, 3 Golden with two extremely rare ones. The first two patches take 1 Pale.
+  // Tobias's four tiers of patches: 3 Pale silk and nothing rare, 3 Blue and a rare find, 3 Violet with a rare and a legendary one, 3 Golden with two legendary ones. The first two patches take 1 Pale.
   // One patch for each element. Fire, Lightning, Life and Wind take nothing rare, because so much else is about them.
   wind_patch: { makes: 'wind_patch', needs: { pale_silk: 3, whirl_feather: 1, reed: 3 } },
   shadow_patch: { makes: 'shadow_patch', needs: { blue_silk: 3, moon_moss: 3, glowcap: 4, owl_feather: 1 } },

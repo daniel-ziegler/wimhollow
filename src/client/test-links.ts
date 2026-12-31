@@ -17,6 +17,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   cooking: 'world=gear&show=station&at=53.2,67.6&quiet',
   station: 'world=gear&show=station&at=53.2,67.6&quiet',
   crops: 'world=gear&show=crops',
+  // A tree and a rock beside you, for how a blade drags through them and marks them.
+  'land-cuts': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&party=none&at=27.2,45.6',
   // Trees, puddles and a pond on a rainy day, for what blows do to them.
   'wet-grove': 'world=grove&show=feel&feel=moonsliver,-,yellow_pendant,leather_boots,board.only_fire&fight=none&at=26.8,46.6&when=rain',
   rain: 'world=gear&show=rain&at=88.5,133&quiet',
@@ -42,6 +44,8 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   'brook-flowers': 'world=divided&show=look-brook&at=281.5,482.8&time=day&quiet',
   canoe: 'world=wide&show=canoe&quiet',
   trader: 'world=wide&show=trader&quiet',
+  // The board that stands in for whoever will sell weapon maps, beside the puzzle that the first one leads to, with enough for all maps and a workbench.
+  maps: 'world=divided&show=maps&quiet&time=day',
   // Two Spirit Lamps in the bag, at night, on open ground in the woods.
   'spirit-lamp': 'world=divided&at=226,184&time=night&quiet&bag=spirit_lamp*2,stone*12,amber*4,glow_gem*6&learn=spirit_lamp&put=workbench&say=Take the Spirit Lamp in hand and place it.',
   market: 'world=wide&show=market&quiet',

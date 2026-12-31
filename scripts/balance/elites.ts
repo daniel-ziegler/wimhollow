@@ -13,7 +13,6 @@ import { kindOf } from '../../src/rules/features/kinds';
 import * as dread from '../../src/rules/features/kinds/dread';
 import { lastsAt, PARTS } from '../../src/rules/features/kinds/lasting';
 import { provoke } from '../../src/rules/features/offhands-try';
-import { isRaised } from '../../src/rules/features/shield';
 import { refill } from '../../src/rules/features/spirit';
 import { LANDS } from '../../src/rules/lands';
 import { SPIRIT } from '../../src/rules/spirit';
@@ -60,7 +59,8 @@ function fight(roles: readonly Role[], seed: number): Result {
       const danger = left.find(f => COMES.has(f.state) && f.kind !== 'bellstilt' && bot.sees.get(f.id) && now - f.since > 200 && gapTo(f) < 3.6);
       const petal = clouds.petals.find(q => { const dx = p.x - q.x, dz = p.z - q.z, along = dx * Math.sin(q.dir) + dz * Math.cos(q.dir), aside = Math.abs(dx * Math.cos(q.dir) - dz * Math.sin(q.dir)); if (along < 0 || along > 5 || aside > 1.1) return false; if (!bot.petals.has(q.id)) bot.petals.set(q.id, will() < +skill); return bot.petals.get(q.id)!; });
       const cloud = clouds.all.filter(c => c.opens <= now + 500 && inCloud(adventure.land, c, p, Math.max(0, now - c.opens) + 500)).sort((a, b) => gapTo(a) - gapTo(b))[0], comes = danger ? Math.atan2(danger.x - p.x, danger.z - p.z) : petal ? petal.dir + Math.PI : null;
-      if (role === 'shield') { const wants = comes !== null && !cloud; if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir: comes ?? aim, up: wants }); if (wants) { world.look(p, comes); continue; } }
+      // The shield flies at whoever goes for somebody else, and taunts them.
+      if (role === 'shield') { const loose = left.find(f => f.target !== p.id && gapTo(f) < 6); if (loose) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir: Math.atan2(loose.x - p.x, loose.z - p.z) }); }
       let go: number | null = null, hurry = false;
       if (comes !== null) { go = comes + 1.75 * bot.side; hurry = true; }
       else if (cloud) { go = Math.atan2(p.x - cloud.x, p.z - cloud.z); hurry = gapTo(cloud) < 2.5; }

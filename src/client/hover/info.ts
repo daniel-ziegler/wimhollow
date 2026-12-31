@@ -45,7 +45,6 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
-  conkerer: 'He came, he saw, he rolled.',
   huffball: 'It only wants a hug. With all of its arms.',
   prismhorn: 'Look closely. No, the other one.',
   barkguard: 'Knock on wood. It won’t mind. Try the back door.',
@@ -65,12 +64,13 @@ const ITEMS_SAY: Partial<Record<ItemId, string>> = {
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
-  rare_tree: { tall: 3.4, wide: 0.8, text: 'There are only three of its kind. A spirit lives in it. Be quick, or it is off to somewhere else.', what: 'Rare tree' },
+  rare_tree: { tall: 3.4, wide: 0.8, text: 'There are only three of its kind. A spirit lives in it. Only perfect blows hold it back, and it never grows in the same place twice.', what: 'Rare tree' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit.', what: 'Plant' },
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  mapmaker: { tall: 1.7, wide: 0.75, text: 'Maps to the puzzles that teach weapons. Click to look.' },
   waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },

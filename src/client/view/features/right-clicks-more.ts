@@ -20,6 +20,7 @@ import { MagicPetals, type Circle } from '../magic-petals';
 import { GLOWS } from './bow';
 import { FACING } from './combat';
 import type { FeatureView, Scene } from './scene';
+import { fewer, hush, isQuiet, small } from '../../others';
 
 /** The sliders of one of them. set: hands them to the rules. */
 function sliders<K extends string>(item: ItemId, part: string, own: Record<K, number>, words: Record<K, readonly [string, number, number]>, set: (is: Record<K, number>) => void) {
@@ -60,7 +61,7 @@ function tail() {
 }
 
 interface Root { ribbon: Ribbon; at: number; from: THREE.Vector3; who: number | null; end: THREE.Vector3; bends: number }
-interface Drop { at: number; x: number; z: number; way: THREE.Vector3; look: Element | null; hit: boolean; rises: boolean }
+interface Drop { at: number; x: number; z: number; way: THREE.Vector3; look: Element | null; hit: boolean; rises: boolean; /** Somebody else's. */ quiet: boolean }
 
 function live(game: Game): Scene {
   const group = new THREE.Group(), fight = fightOf(game), roots: Root[] = [], worn = new Map<number, Circle>(), petals = new MagicPetals(PETAL);
@@ -93,17 +94,17 @@ function live(game: Game): Scene {
         air.ring({ x: m.x, z: m.z, far: m.wide * 0.6, from: 0.2, at: now, ends: now + 200, tint });
         fight.note({ t: 'drop', x: m.x, z: m.z, weight: 0.45 });
       } else if (m.t === 'rain') {
-        const { many } = RAINS, person = game.people.get(m.by), hits = Math.max(1, Math.round((m.ms - RAIN.falls) / RAIN.every)), all = Math.round(many) * hits;
+        const { many } = RAINS, person = game.people.get(m.by), hits = Math.max(1, Math.round((m.ms - RAIN.falls) / RAIN.every)), all = fewer(Math.round(many) * hits), quiet = isQuiet();
         // Up they go first, in a small fan.
-        if (person) for (let i = 0; i < 5; i++) { const { x, z } = person.shown, dir = Math.atan2(m.x - x, m.z - z) + (i - 2) * 0.09; drops.push({ at: now + i * 12, x: x + Math.sin(dir) * 0.5, z: z + Math.cos(dir) * 0.5, way: new THREE.Vector3(Math.sin(dir) * 0.6, 1, Math.cos(dir) * 0.6).normalize(), look: m.element, hit: true, rises: true }); }
+        if (person) for (let i = 0; i < 5; i++) { const { x, z } = person.shown, dir = Math.atan2(m.x - x, m.z - z) + (i - 2) * 0.09; drops.push({ at: now + i * 12, x: x + Math.sin(dir) * 0.5, z: z + Math.cos(dir) * 0.5, way: new THREE.Vector3(Math.sin(dir) * 0.6, 1, Math.cos(dir) * 0.6).normalize(), look: m.element, hit: true, rises: true, quiet }); }
         for (let i = 0; i < all; i++) {
           // Spread out evenly, and never in the same order.
           const a = i * 2.39996 + Math.random() * 0.5, r = m.wide * Math.sqrt((i * 0.618 + Math.random() * 0.2) % 1) * 0.96, when = now + RAIN.falls - FALLS + ((i + Math.random()) / all) * (m.ms - RAIN.falls);
-          drops.push({ at: when, x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, way: new THREE.Vector3((Math.random() - 0.5) * 0.12 + 0.1, -1, (Math.random() - 0.5) * 0.12 + 0.1).normalize(), look: m.element, hit: false, rises: false });
+          drops.push({ at: when, x: m.x + Math.sin(a) * r, z: m.z + Math.cos(a) * r, way: new THREE.Vector3((Math.random() - 0.5) * 0.12 + 0.1, -1, (Math.random() - 0.5) * 0.12 + 0.1).normalize(), look: m.element, hit: false, rises: false, quiet });
         }
       } else if (m.t === 'petals') {
         const had = worn.get(m.who);
-        if (m.ms) { worn.set(m.who, { at: now, until: now + m.ms, element: m.element }); const at = game.people.get(m.who)?.shown; if (at) fight.note({ t: 'healed', who: m.who }); }
+        if (m.ms) { worn.set(m.who, { at: now, until: now + m.ms, element: m.element, quiet: m.who !== game.you }); const at = game.people.get(m.who)?.shown; if (at) fight.note({ t: 'healed', who: m.who }); }
         else if (had) had.until = Math.min(had.until, now + GOES);
       } else if (m.t === 'blast') {
         if (m.by !== game.you || now - blew > 600) blast(m.x, m.z, m.far, m.element, now);
@@ -132,7 +133,7 @@ function live(game: Game): Scene {
       let shot = 0; const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), at = new THREE.Vector3();
       drops = drops.filter(d => now < d.at + (d.rises ? 260 : FALLS + STANDS + SHRINKS));
       for (const d of drops) {
-        const ms = now - d.at; if (ms < 0) continue;
+        const ms = now - d.at; if (ms < 0) continue; hush(d.quiet);
         if (d.rises) at.set(d.x, 1.1, d.z).addScaledVector(d.way, ms * 0.036); else at.set(d.x, -0.12, d.z).addScaledVector(d.way, -SKY * (1 - clamp(ms / FALLS)));
         if (!d.hit && ms >= FALLS) { d.hit = true; if (Math.random() < 0.35) airOf(game).ring({ x: d.x, z: d.z, far: 0.42, from: 0.1, at: now, ends: now + 130, tint: tintOf('ramhorn_bow', d.look) }); if (Math.random() < 0.5) fight.note({ t: 'bow', does: 'stick', by: 0, x: d.x, z: d.z, dir: 0, n: 1 }); }
         const shiver = ms > FALLS ? Math.sin(ms / 14) * 0.16 * Math.exp(-(ms - FALLS) / 90) : 0, left = d.rises ? 1 : 1 - clamp((ms - FALLS - STANDS) / SHRINKS), big = RAINS.size, way = d.way.clone().add(new THREE.Vector3(shiver, 0, shiver)).normalize();
@@ -141,8 +142,9 @@ function live(game: Game): Scene {
         arrows.setMatrixAt(shot, place.compose(back, turn.setFromUnitVectors(UP, way), size.set(big, big * Math.max(0.02, left), big))); arrows.setColorAt(shot, tint.set(d.look ? GLOWS[d.look] : 0xffffff));
         // It is drawn into the arrow as that comes to rest.
         const trails = TAIL * (d.rises ? 1 : 1 - clamp((ms - FALLS) / 120));
-        tails.setMatrixAt(shot, place.compose(back, turn.setFromUnitVectors(UP, way.clone().negate()), size.set(1, Math.max(0.001, trails), 1))); tails.setColorAt(shot++, tint.set(GLOWS[d.look ?? 'none']));
+        tails.setMatrixAt(shot, place.compose(back, turn.setFromUnitVectors(UP, way.clone().negate()), size.set(small(), Math.max(0.001, trails), 1))); tails.setColorAt(shot++, tint.set(GLOWS[d.look ?? 'none']));
       }
+      hush(false);
       for (const mesh of [arrows, tails]) { mesh.count = shot; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
       arrows.material.opacity = RAINS.clear;
       const mine = fight.swings.get(game.you), me = game.people.get(game.you);

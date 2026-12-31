@@ -3,6 +3,7 @@
 import type { ImpKind } from '../../../rules/features/kinds';
 import { reactsOf, type Reacts } from '../../../rules/features/reacts';
 import type { SeenImp } from '../../fight';
+import { shareOf } from '../../others';
 
 /** In tiles: up to a thistle imp's height, a body gives way as much as it can. */
 const LIGHT = 1.45;
@@ -24,9 +25,9 @@ export function reactsFor({ kind, soft = 1 }: SeenImp): Readonly<Reacts> {
   return soft === 1 ? reacts : { ...reacts, bend: reacts.bend * soft, squash: reacts.squash * soft, jerk: reacts.jerk * soft };
 }
 /** How white an enemy is, from about 1.5 down to below 0. */
-export function whiteAt({ kind, hitAt, litAt = hitAt }: SeenImp, now: number, from = 1.6): number {
+export function whiteAt({ kind, hitAt, litAt = hitAt, hitBy }: SeenImp, now: number, from = 1.6): number {
   const { white } = reactsOf(kind);
-  return white > 0 ? from - ((now - litAt) / 1000 * 11) / white : -1;
+  return white > 0 ? from * shareOf(hitBy) - ((now - litAt) / 1000 * 11) / white : -1;
 }
 /** How much taller an enemy is for a moment, below 0 while it is squashed. much: how far a hit presses it together in the game, from 0 to 1. sinceHit: in seconds, as `slower` gives it. */
 export const springOf = (imp: SeenImp, sinceHit: number, much: number): number =>

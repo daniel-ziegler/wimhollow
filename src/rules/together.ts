@@ -14,4 +14,4 @@ export const KNOCKS = 'camps';
 export const FIRST_ISLE: IsleId = 'supper';
 /** next: the build that they change to when the camp starts over. */
 export interface Someone { id: number; name: string; build: BuildId; next: BuildId | null }
-export interface TogetherNews { t: 'together'; isle: IsleId; ranks: number; fills: boolean; people: Someone[]; allies: string[]; /** How long the camp has been going, in milliseconds. */ since: number }
+export interface TogetherNews { t: 'together'; isle: IsleId; ranks: number; fills: boolean; people: Someone[]; allies: string[]; /** Which roles those have. */ roles: ('tank' | 'healer' | 'damage')[]; /** How long the camp has been going, in milliseconds. */ since: number }

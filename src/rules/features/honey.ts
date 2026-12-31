@@ -5,6 +5,7 @@ import type { Adventure, Note } from '../adventure';
 import type { Player } from '../world';
 import { hurtPlayer, isDown } from './combat';
 import type { Feature } from './feature';
+import { STUNNED } from './stopped';
 import { gardenAt, gardensIn } from './imps';
 import { far, round } from '../numbers';
 
@@ -35,7 +36,7 @@ export type HoneyNews =
 
 interface Spot { x: number; z: number }
 /** `goes`: whether a deep one still comes. Something in the air always lands. */
-interface Coming { id: number; damage: number; size: number; to: Spot; from: Spot; at: number; lasts?: number; goes?: () => boolean }
+interface Coming { id: number; damage: number; size: number; to: Spot; from: Spot; at: number; lasts?: number; goes?: () => boolean; /** The enemy that a deep one comes from. */ by?: number | undefined }
 interface Pots { next: number; flying: Coming[]; ends: Map<number, number> }
 // One server can run several worlds, so each has honey of its own.
 const pots = new WeakMap<Adventure, Pots>();
@@ -58,9 +59,9 @@ export function flingHoney(adventure: Adventure, from: Spot & { id?: number }, t
 }
 
 /** Marks a spot, and drops deep honey there a moment later if `goes` still says so. */
-export function brewHoney(adventure: Adventure, at: Spot, takes: number, goes: () => boolean, size = 1) {
+export function brewHoney(adventure: Adventure, at: Spot & { id?: number }, takes: number, goes: () => boolean, size = 1) {
   const mine = potsIn(adventure), id = mine.next++, spot = { x: round(at.x), z: round(at.z) };
-  mine.flying.push({ id, damage: 0, size, from: spot, to: spot, at: adventure.now + takes, goes });
+  mine.flying.push({ id, damage: 0, size, from: spot, to: spot, at: adventure.now + takes, goes, by: at.id });
   tell(adventure, { t: 'brew', id, ...spot, takes, size });
 }
 
@@ -68,6 +69,12 @@ function dry(adventure: Adventure, { ends }: Pots, id: number) {
   ends.delete(id); adventure.land.puddles.delete(id);
   tell(adventure, { t: 'dry', id });
 }
+
+STUNNED.push((adventure, { id }) => {
+  const mine = potsIn(adventure), off = mine.flying.filter(f => f.goes && f.by === id);
+  if (off.length) mine.flying = mine.flying.filter(f => !off.includes(f));
+  for (const f of off) tell(adventure, { t: 'dry', id: f.id });
+});
 
 export const honey: Feature = {
   joined(adventure, player) {

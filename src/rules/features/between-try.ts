@@ -8,13 +8,12 @@ import type { Player } from '../world';
 import { readyAgain } from './abilities';
 import { bag } from './bag';
 import { boardWith, type Row } from './build';
-import { calmDown, shieldNews } from './between';
+import { calmDown } from './between';
 import { backAt } from './bosses/boss';
 import { heal as giveHealth, healthOf, impsIn, isDown } from './combat';
 import { grudgesOf, TOAD_ID } from './grudges';
 import { another, CHOICES, clearingOf, FOES, leaveInPeace, meet, standing, type FoesName } from './offhands-try';
 import { boardOf, freely, lay, liftPockets } from './patchwork';
-import { cleanSooner } from './shield';
 
 const PATCHES = (Object.keys(PIECES) as ItemId[]).filter(isPatch);
 const LAID = {
@@ -82,7 +81,6 @@ export function fightBetween(adventure: Adventure, player: Player, { fight, tank
   crowds.delete(adventure);
   if (!fight) { leaveInPeace(adventure); return; }
   for (const slot of ['offhand', 'pendant'] as const) readyAgain(adventure, player, slot);
-  cleanSooner(adventure, player, Infinity); shieldNews(adventure, player);
   const most = CROWD[fight];
   if (most) crowds.set(adventure, { fight, most, come: FOES[fight].length, since: adventure.now });
   meet(adventure, player, fight, () => fightBetween(adventure, player, { fight, tank }));

@@ -8,14 +8,13 @@ import { ahead, inLane, isIn, turnTo, wayTo as wayFrom, type Spot } from '../../
 import { buildOf } from '../../rules/features/build';
 import { healthOf, impsIn, isDown, WEAPONS, weaponOf, type Weapon } from '../../rules/features/combat';
 import { wornBy } from '../../rules/features/gear';
-import { BOSS_IDS, grudgesOf, TAUNT, TOAD_ID } from '../../rules/features/grudges';
+import { BOSS_IDS, grudgesOf, TOAD_ID } from '../../rules/features/grudges';
 import { livens } from '../../rules/features/healing';
 import { fullHealth, isWinding, kindOf, threatOf } from '../../rules/features/kinds';
-import { ARMY } from '../../rules/features/kinds/conkerer';
 import { halfOf } from '../../rules/features/kinds/prismhorn';
 import { SHUT } from '../../rules/features/kinds/thistlurk';
 import { isNetted } from '../../rules/features/nets';
-import { cleanIn, GUARD, isAway, isRaised } from '../../rules/features/shield';
+import { isAway, isThrown, THROWS } from '../../rules/features/shield';
 import { canSpend } from '../../rules/features/spirit';
 import { SUPPORTERS } from '../../rules/features/tending';
 import { TENDRIL } from '../../rules/features/tendrils';
@@ -24,7 +23,6 @@ import { rightCosts, rightWait } from '../../rules/clicks';
 import { RELEASES } from '../../rules/spirit';
 import { far } from '../../rules/numbers';
 import type { Player, World } from '../../rules/world';
-import { isShield } from '../../rules/items';
 import type { Role, Skill } from './roles';
 import type { Threat, Threats } from './threats';
 import { stageOf } from '../../rules/features/isles';
@@ -37,11 +35,10 @@ export interface Play {
   /** How long before a blow lands they leave its place at the latest, on top of the time that takes. */ early: number;
   /** The part of the time that they strike when they could. */ busy: number;
   /** How long a healer needs to see who needs them. */ looks: number;
-  /** How long before a blow the shield goes up, from and to. */ guards: readonly [number, number];
 }
 export const PLAYS: Readonly<Record<Skill, Play>> = {
-  average: { notices: [300, 560], misses: 0.24, early: 170, busy: 0.72, looks: 750, guards: [250, 1050] },
-  good: { notices: [200, 340], misses: 0.07, early: 260, busy: 0.93, looks: 350, guards: [200, 700] },
+  average: { notices: [300, 560], misses: 0.24, early: 170, busy: 0.72, looks: 750 },
+  good: { notices: [200, 340], misses: 0.07, early: 260, busy: 0.93, looks: 350 },
 };
 
 /** Anything to fight. */
@@ -53,7 +50,7 @@ export function foesIn(adventure: Adventure, sleepers: boolean): Foe[] {
   for (const imp of impsIn(adventure).values()) {
     if (imp.state === 'dead' || imp.state === 'sprout' || (imp.rests && !sleepers)) continue;
     const kind = kindOf(imp), full = fullHealth(kind, imp, adventure.gear), left = imp.hp / full;
-    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.kind === 'conkerer' && imp.form === ARMY ? 1.5 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
+    const worth = (SUPPORTERS.has(imp.kind) ? 3 : 0) + (imp.kind === 'thistlurk' && imp.form === SHUT ? -3 : 0) + (imp.kind === 'prismhorn' && halfOf(imp.form) ? 3 : 0) + (imp.state === 'swell' || imp.state === 'tired' || imp.state === 'dizzy' ? 1.2 : 0) + (1 - left) * 1.5;
     all.push({ id: imp.id, x: imp.x, z: imp.z, radius: kind.target, body: kind.radius + 0.3, facing: imp.facing, target: imp.target, boss: false, left, might: threatOf(imp, adventure.gear), worth, awake: imp.target !== null || !!imp.rests || left < 1 });
   }
   const toad = toadOf(adventure);
@@ -96,8 +93,6 @@ export class Ally {
   private windsUntil = 0;
   /** In a camp of the lab whoever fell walks back from the way in, as people do, and isn't brought along. */
   returns = false;
-  private lowersAt = 0; private raises = 0; private raisedFor = '';
-  private blocked = 0;
   /** For a test: how many attacks they saw and how many they missed. */
   readonly saw = { yes: 0, no: 0 };
   /** For the tests: where whoever leads goes when there is nothing to fight. */
@@ -106,8 +101,6 @@ export class Ally {
 
   /** Changes how well they play. */
   set skill(play: Play) { this.play = play; }
-  /** Their shield just stopped a whole blow. */
-  parried(now: number) { this.blocked = now; }
 
   step(scene: Scene): void {
     const { adventure, world, now, leader, foes } = scene, me = this.player;
@@ -122,20 +115,19 @@ export class Ally {
     }
     const weapon = weaponOf(wornBy(adventure, me)), coming = this.noticed(scene), target = this.pickTarget(scene, fighting), leash = this.leashed(scene), goal = leash ?? this.goalFor(scene, target, weapon);
     // Out of a tentacle with a dash, once that carries them far enough or the Huffball can't follow.
-    if (leash && me.charge >= 1 && !isNetted(adventure, me) && this.mayTear(scene)) { this.dash = 1; this.dashWay = wayFrom(me, leash); this.lower(scene); return this.step(scene); }
-    const guards = this.role === 'tank' ? this.guard(scene, coming, target) : null;
-    const plain = this.choose(scene, goal, coming.filter(t => guards === null || t.foe === null), fighting, false);
+    if (leash && me.charge >= 1 && !isNetted(adventure, me) && this.mayTear(scene)) { this.dash = 1; this.dashWay = wayFrom(me, leash); return this.step(scene); }
+    const plain = this.choose(scene, goal, coming, fighting, false);
     let { way } = plain;
     // The only way out is a dash, and it isn't too early for it.
-    if (plain.hurts > 0 && guards === null && me.charge >= 1 && !isNetted(adventure, me)) {
+    if (plain.hurts > 0 && me.charge >= 1 && !isNetted(adventure, me)) {
       const leap = this.choose(scene, goal, coming, fighting, true);
-      if (leap.way !== null && leap.hurts < plain.hurts * 0.6) { this.dash = 1; this.dashWay = leap.way; this.lower(scene); return this.step(scene); }
+      if (leap.way !== null && leap.hurts < plain.hurts * 0.6) { this.dash = 1; this.dashWay = leap.way; return this.step(scene); }
     }
-    const look = guards ?? this.facing(target, weapon);
+    const look = this.facing(target, weapon);
     if (way !== null) way += now < this.asideUntil ? this.aside : 0;
     this.minds(scene, way !== null && !isNetted(adventure, me));
     if (way !== null) world.receive(me, ++this.seq, [{ dx: Math.sin(way), dz: Math.cos(way) }], look ?? way); else if (look !== null) world.look(me, look);
-    if (!isRaised(adventure, me)) this.act(scene, target, weapon, plain.hurts > 0);
+    this.act(scene, target, weapon, plain.hurts > 0);
   }
 
   /** Whoever a tentacle holds goes straight away from its Huffball, a tank only when that is about to rest. Where to, or null. */
@@ -290,33 +282,18 @@ export class Ally {
     return target && far(target, me) < Math.max(5, (STANDS[weapon] ?? 0) + 4) ? wayFrom(me, target) : null;
   }
 
-  private lower({ adventure }: Scene) { if (isRaised(adventure, this.player)) FEATURES.abilities.ask!(adventure, this.player, { press: 'offhand', dir: this.player.facing, up: false }); }
-  /** The tank's shield: up shortly before a blow, and also to taunt what goes for the others. Returns which way it looks while it stays, or null. */
-  private guard(scene: Scene, coming: readonly (Threat & { edge: number })[], target: Foe | null): number | null {
-    const { adventure, now, foes, random, up } = scene, me = this.player, { slots } = buildOf(adventure, me);
-    if (!slots.weapon || !isShield(slots.weapon.item) || isAway(adventure, me)) return null;
-    const at = (id: number): Spot => foes.find(f => f.id === id) ?? target ?? me, blows = coming.filter(t => t.foe !== null && t.until > now && isIn(t.mark, me, t.edge)).sort((a, b) => a.lands - b.lands), blow = blows[0], pays = canSpend(adventure, me, rightCosts(slots.weapon.item));
-    const press = (dir: number) => FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir, up: true });
-    // A Surge stops the next blow whole and sends it back, and a Rush is for hitting faster.
-    const pendant = slots.pendant?.item;
-    if (pendant === 'blue_pendant' ? blow && canSpend(adventure, me, RELEASES.blue.costs + rightCosts(slots.weapon.item) * 4) : pendant === 'yellow_pendant' && target && !blow && far(target, me) - target.radius < 1.6 && canSpend(adventure, me, RELEASES.yellow.costs + rightCosts(slots.weapon.item) * 4)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir: me.facing });
-    if (blow && pays) {
-      const dir = wayFrom(me, at(blow.foe!)), aside = blows.some(t => Math.abs(turnTo(dir, wayFrom(me, at(t.foe!)))) > GUARD.arc && t.lands - blow.lands < 300);
-      if (this.raisedFor !== blow.key) { const [from, to] = this.play.guards; this.raisedFor = blow.key; this.raises = from + random() * (to - from); }
-      // A whole blow is only stopped now and then. A heavy one that would only be halved is better left.
-      const whole = isRaised(adventure, me) || cleanIn(adventure, me) <= Math.max(0, blow.lands - now);
-      if (!aside && (whole || blow.harm < 24 || blow.swing)) {
-        if (blow.lands - now <= this.raises) { if (!isRaised(adventure, me)) press(dir); this.lowersAt = blow.until + 60; }
-        return dir;
-      }
-    }
-    if (isRaised(adventure, me)) { if (now < this.lowersAt) return me.face ?? me.facing; this.lower(scene); return null; }
-    const loose = foes.filter(f => f.awake && f.target !== null && f.target !== me.id && far(f, me) < TAUNT.reach - 0.3 && up.some(p => p.id === f.target));
-    // As a tap: whatever hears it comes.
-    if (pays && now > this.taunts && loose.reduce((a, f) => a + f.might, 0) >= 1.5) { this.taunts = now + TAUNT.wait + random() * 700; this.lowersAt = now + GUARD.tap; press(wayFrom(me, loose[0]!)); return wayFrom(me, loose[0]!); }
-    return null;
+  /** The tank throws their shield: at enemies that go for the others, or else at a group or a strong one as soon as there is energy for it. It brings them back and makes them go for the tank. */
+  private gathers({ adventure, now, foes, random, up }: Scene, target: Foe | null) {
+    const me = this.player, item = wornBy(adventure, me).weapon;
+    if (!isThrown(item) || now < this.throws || isAway(adventure, me) || !canSpend(adventure, me, rightCosts(item))) return;
+    const { far: reach } = THROWS[item], near = foes.filter(f => f.awake && far(f, me) < reach - 0.3 && adventure.land.canShoot(me, f, 0.05)), loose = near.filter(f => f.target !== null && f.target !== me.id && up.some(p => p.id === f.target)).sort((a, b) => b.might - a.might);
+    const might = (all: readonly Foe[]) => all.reduce((sum, f) => sum + f.might, 0), at = might(loose) >= 1 ? loose[0]! : target && might(near) >= 2 && canSpend(adventure, me, rightCosts(item) * 1.6) ? target : null;
+    if (!at || far(at, me) > reach) return;
+    this.throws = now + 700 + random() * 900;
+    FEATURES.abilities.ask!(adventure, me, { press: 'offhand', dir: wayFrom(me, at), x: at.x, z: at.z });
   }
-  private taunts = 0;
+  /** Until then they don't think of throwing it again. */
+  private throws = 0;
 
   /** What they do with their hands. */
   private act(scene: Scene, target: Foe | null, name: ReturnType<typeof weaponOf>, busy: boolean) {
@@ -328,12 +305,13 @@ export class Ally {
     if (now >= this.restsAt) { this.restsAt = now + 900; this.rests = random() > this.play.busy; }
     if (this.role === 'healer') { this.heal(scene, target, name); return; }
     if (this.held && (!target || busy)) this.letGo(scene, target, now - this.held > 500);
-    if (!target || (this.rests && !this.held && now - this.blocked > GUARD.answers)) return;
+    if (!target || (this.rests && !this.held)) return;
     const dir = wayFrom(me, target), gap = far(target, me) - target.radius;
     const charge = this.holds(scene, target, gap, weapon, busy);
     if (charge) return;
-    if (gap < weapon.reach + (weapon.reach > 4 ? -0.4 : 0.15)) punch(dir, { ...(now - this.blocked < GUARD.answers && { answers: true }) });
-    if (busy || this.role === 'tank') return;
+    if (gap < weapon.reach + (weapon.reach > 4 ? -0.4 : 0.15)) punch(dir);
+    if (this.role === 'tank') { if (!busy) this.gathers(scene, target); return; }
+    if (busy) return;
     // Rush or Surge first, and then their right click whenever there is energy for it.
     const { pendant } = buildOf(adventure, me).slots, item = wornBy(adventure, me).weapon;
     if (pendant && gap < weapon.reach + 1 && canSpend(adventure, me, 24)) FEATURES.abilities.ask!(adventure, me, { press: 'pendant', dir });

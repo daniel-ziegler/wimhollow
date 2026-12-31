@@ -195,8 +195,8 @@ describe('the costs in worlds with gear', () => {
     // Older gear isn't made anymore. What a boss's part teaches comes with it.
     expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
-  // Nobody has an extremely rare find that early, so whoever learned such a patch couldn't make it for hours.
-  it('take no extremely rare find in a patch of the steps before chains', () => {
+  // Nobody has an epic or legendary find that early, so whoever learned such a patch couldn't make it for hours.
+  it('take no epic or legendary find in a patch of the steps before chains', () => {
     const rarest = new Set<ItemId>([...Object.values(ROCKS).map(f => f.epic), ...Object.values(TREES).flatMap(f => [f.superb, f.epic])]), early = PATCH_STEPS.slice(0, PATCH_STEPS.findIndex(s => s.id === 'chains')).flatMap(s => patchesOf(s.id));
     expect(recipesOf(true).filter(id => early.includes(RECIPES[id].makes) && listItems(RECIPES[id].needs).some(([item]) => rarest.has(item)))).toEqual([]);
   });
