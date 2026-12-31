@@ -28,8 +28,10 @@ export const showsHere = (m: Merge) => PAGE !== 'rest' && PAGE !== 'screens' && 
 const alone = (m: Merge) => showsHere(m) && !m.brings.length && !m.betters && m.n >= SINCE;
 /** Only on the lab copy: what one night brought stands first there, by topic, after what matters most right now. The Patchwork page, patches, enemies and bosses, how you move and hit, and the rest as always. */
 const LAB: readonly string[] = ['rank-looks', 'fire-plants', 'fire-split', 'whirl-rally', 'turn-slowly', 'tougher', 'radiance-circles', 'wind-boots', 'net-corner', 'lurk-first', 'silver-arc', 'smash-recovers', 'sheathed-clear', 'wind-holds', 'shadow-top', 'rain-barrel', 'patch-tips', 'windows', 'ladder', 'shadow-clone', 'energy-lines', 'energy-ring', 'stone-bounce', 'pocket-along', 'neighbors', 'clover', 'patch-types', 'bow-arms', 'build-healers', 'boom-boom', 'plain-marks', 'boots-ring', 'smooth-patchwork', 'sword-knives', 'build-moon', 'staff-twirl', 'bolt-charge', 'staff-elements', 'patch-order', 'shield-taps', 'sword-taps', 'snappy-cuts', 'shield-throw', 'patch-battery', 'patch-panel', 'patch-snap', 'patch-swap', 'patch-marks', 'patch-gear', 'thorns', 'acorn-cup', 'weapon-targets', 'kettle-drum', 'calm-radiance', 'stoked', 'opener', 'dash-chain', 'giant', 'burn', 'clocks', 'new-cub', 'new-thistlurk', 'new-fleecer', 'new-moletain', 'new-oompaw', 'new-hive', 'new-imp', 'net-imp', 'new-totter', 'new-whirl', 'new-bellstilt', 'new-bellwether', 'gentle-first', 'groups', 'fair-camps', 'land-marks', 'slice', 'thread', 'bolt-wide', 'bolt-elements', 'spear-hold', 'sheathing', 'held-on', 'dash-combo', 'dash-flows', 'dash-turn', 'sword-hold', 'over-ground', 'no-jitter', 'bow', 'birch-bow', 'recipe-costs'];
+/** The lines for gathering and crafting. Many stand in the list of everything else too, and whatever is settled there isn't asked here again. */
+const CRAFTS = FRESH_CRAFT.map(f => (FRESH_REST.some(r => r.old && ((r.id === f.id && (r.round ?? 0) >= (f.round ?? 0)) || r.covers?.includes(f.id))) ? { ...f, old: true as const } : f));
 /** The list, all in one shape. */
-const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; quiet?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : PAGE === 'screens' ? FRESH_SCREENS : PAGE === 'tonight' ? FRESH_TONIGHT : CRAFT ? FRESH_CRAFT : [...AHEAD.flatMap(a => FRESH.filter(f => f.id === a.id)), ...FRESH_CAMPS, ...FRESH.filter(f => !AHEAD.some(a => a.id === f.id))];
+const LINES: readonly { id: string; name: string; line: string; about?: string; round?: number; old?: true; by?: string; tests?: 'running' | 'done'; said?: string; covers?: readonly string[]; where?: 'prototype' | 'lab'; folds?: true; quiet?: true; link?: { name: string; to: string } }[] = PAGE === 'rest' ? FRESH_REST : PAGE === 'screens' ? FRESH_SCREENS : PAGE === 'tonight' ? FRESH_TONIGHT : CRAFT ? CRAFTS : [...AHEAD.flatMap(a => FRESH.filter(f => f.id === a.id)), ...FRESH_CAMPS, ...FRESH.filter(f => !AHEAD.some(a => a.id === f.id))];
 /** What another line asks about too, or has asked, so that nobody is asked twice. */
 const covered = new Set(LINES.flatMap(f => f.covers ?? []));
 /** Down to this line of fresh.ts the lab shows its order, because what is new here was never merged. What LAB names comes after. */
@@ -77,11 +79,21 @@ export function saidOf(f: ToTry): string {
 /** Those that wait for an answer, in the order of the list. */
 export const waiting = (): ToTry[] => LIST.filter(f => stateOf(f) !== 'done');
 
+/** Those of another list that wait for an answer. */
+function unanswered<F extends { id: string; round?: number; old?: true; covers?: readonly string[] }>(all: readonly F[]): F[] {
+  const asked = new Set(all.flatMap(f => f.covers ?? []));
+  return all.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0)));
+}
 /** The other list, for whoever goes through both. Answers count in either. */
 const theirs = PAGE === 'rest' ? [...FRESH_CAMPS, ...FRESH] : PAGE === 'feel' || PAGE === 'screens' || PAGE === 'tonight' ? FRESH_REST : null;
 export const OTHER = theirs && { name: PAGE === 'rest' ? 'Combat and Patchwork' : 'Everything else', link: PAGE === 'rest' ? '/?test=feel' : '/?test=rest', page: PAGE === 'rest' ? 'feel' as const : 'rest' as const,
   has: (id: string, round: number) => theirs.some(f => f.id === id && (f.round ?? 0) >= round),
-  waiting: () => { const asked = new Set(theirs.flatMap(f => f.covers ?? [])); return theirs.filter(f => !f.old && !asked.has(f.id) && !answersOf(f.id).some(r => r >= (f.round ?? 0))); } };
+  waiting: () => unanswered(theirs) };
+
+/** Every list but this one, with what waits there. The one of tonight only repeats lines of the others. */
+export const ELSEWHERE = ([
+  ['feel', 'Combat and Patchwork', [...FRESH_CAMPS, ...FRESH]], ['rest', 'Everything else', FRESH_REST], ['craft', 'Gathering and crafting', CRAFTS], ['screens', 'Windows and menus', FRESH_SCREENS],
+] as const).filter(([page]) => page !== PAGE).map(([page, name, all]) => ({ name, link: `/?test=${page}`, waiting: () => unanswered(all) }));
 
 /** What came into a list since this browser last had it open, as marks. Without that, on the first time, it is what nobody tried above the lowest one that was tried. */
 function cameInto(page: string, all: readonly { id: string; round?: number }[], inOrder: boolean): string[] {
