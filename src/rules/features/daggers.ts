@@ -6,6 +6,7 @@ import { far as gap, round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { buildOf } from './build';
+import { twiceOf } from './way-numbers';
 import { enemiesNear, isBehind, moveIn, special, SWUNG, weaponOf, WEAPONS, wield, type Weapon } from './combat';
 import type { Feature } from './feature';
 import { wornBy } from './gear';
@@ -72,7 +73,7 @@ const figure: Ability = {
       const sent = sentTo(adventure.land, 'nightglass_daggers', FIGURE, player, to, adventure.now, dir, piece.bigger);
       send(adventure, player, sent); strength.set(sent, { surge: power, stronger: piece.stronger });
       tell(adventure, { t: 'sends', by: player.id, x: round(sent.from.x), z: round(sent.from.z), dir: round(sent.dir), far: round(sent.far) });
-      for (const heard of SWUNG) heard(adventure, { player, damage: round(TURNS.reduce((sum, m) => sum + moveIn('nightglass_daggers', m).damage, 0) * piece.stronger * (piece.twice ? 1.5 : 1) * glowOf(adventure, player)), dir: sent.dir, move: LAST, rang: true });
+      for (const heard of SWUNG) heard(adventure, { player, damage: round(TURNS.reduce((sum, m) => sum + moveIn('nightglass_daggers', m).damage, 0) * piece.stronger * twiceOf(piece.twice) * glowOf(adventure, player)), dir: sent.dir, move: LAST, rang: true });
     });
   },
   again(adventure, player, { at }, piece) {

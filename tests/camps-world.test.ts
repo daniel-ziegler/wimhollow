@@ -6,9 +6,9 @@ import { STEP_MS } from '../src/rules/config';
 import { nextNight } from '../src/rules/daytime';
 import { wayTo } from '../src/client/allies/way';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
-import { densOf, heal, impsIn } from '../src/rules/features/combat';
+import { densOf, heal, hurtPlayer, impsIn } from '../src/rules/features/combat';
 import { hasBeaten, type LateKind } from '../src/rules/features/late';
-import { wakesAt } from '../src/rules/features/revive';
+import { FALLS, wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
 import { CALLS } from '../src/rules/features/rally';
@@ -34,6 +34,30 @@ function begin(saved = NEW_ADVENTURE, at = 1e12) {
 const beat = (imp: { hp: number; state: string }) => { imp.hp = 0; imp.state = 'dead'; };
 const FAR = { x: map.spawn.x, z: map.spawn.z };
 const go = (a: Adventure, p: Player, id: string, [r, u]: readonly [number, number]) => { const { x, z } = onSite(CAMP_SITES.find(s => s.id === id)!, [r, u]), at = a.land.nearestFree(x, z); a.moveTo(p, at.x, at.z); };
+
+it('wakes whoever falls in a camp at its way in, where nobody is close, with a way back into it', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo');
+  openTrail(adventure, 'done');
+  for (const site of CAMP_SITES) {
+    go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(200);
+    const foes = stagesOf(adventure).get(site.id)!.foesHere, first = foes[0]!, spot = adventure.land.nearestFree(first.x, first.z);
+    for (const p of [ann, bo]) {
+      adventure.moveTo(p, spot.x, spot.z);
+      const at = wakesAt(adventure, p);
+      expect(far(at, onSite(site, GROUNDS[site.id].begins)), site.id).toBeLessThan(5);
+      expect(adventure.land.isFree(at.x, at.z), `${site.id}: free`).toBe(true);
+      expect(Math.min(...foes.map(f => far(f, at))), `${site.id}: nobody close`).toBeGreaterThan(7);
+      // Behind a gate they can't walk to everybody at once, but always to the horn.
+      expect(wayTo(adventure.land, at, onSite(site, site.horn), 3), `${site.id}: walks`).not.toBeNull();
+      adventure.moveTo(p, at.x, at.z);
+    }
+    for (const p of [ann, bo]) adventure.moveTo(p, FAR.x, FAR.z);
+    w.run(200);
+  }
+  // The whole way there: she falls, and a moment later she stands at the way in.
+  go(adventure, ann, 'harbour', [0, 0]); hurtPlayer(adventure, ann, 9999, 0); w.run(FALLS + 500);
+  expect(far(ann, onSite(CAMP_SITES.find(s => s.id === 'harbour')!, GROUNDS.harbour.begins))).toBeLessThan(5);
+}, 120_000);
 
 it('runs a camp for several people, keeps what is beaten until night, and never doubles what stands there', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo');

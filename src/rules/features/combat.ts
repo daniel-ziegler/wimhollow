@@ -19,7 +19,7 @@ import { fedOf, hasSpice, restOf } from './fed';
 import { SPICE } from '../spices';
 import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
-import { intoOf } from './way-numbers';
+import { intoOf, twiceOf } from './way-numbers';
 import { wornBy } from './gear';
 import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
@@ -104,7 +104,7 @@ export const WEAPONS = {
     { time: 355, contact: 148, damage: 5, stagger: 4, push: 1.2, pull: 0.12 },
     { time: 385, contact: 290, damage: 6, stagger: 6, push: 0.6, pull: 0.2, reach: 1.8, arc: Math.PI, charges: true },
     { time: 580, contact: 115, damage: 9, stagger: 11, push: 3, pull: 0.25, reach: 1.9, arc: Math.PI, charges: true },
-  ], special: { /** Of each of its many hits, see THROW in right-clicks.ts. */ time: 430, contact: 210, damage: 0.5, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
+  ], special: { /** Of each of its many hits, see THROW in right-clicks.ts. */ time: 430, contact: 210, damage: 3, stagger: 6, push: 1.2, pull: 0, reach: 1.4, line: 0.6, charges: true } },
   /** See bow.ts, which looses the arrows. The numbers here are for each arrow. The last shot is one heavy arrow through everybody, and the right click three volleys of three. The string is all the way back well before `contact`, and is held there (BACK in view/features/bow-pose.ts). */
   willow_bow: { reach: 8.8, arc: 0, most: 1, hearts: 0, from: 0, moves: [
     { time: 390, contact: 130, damage: 9, stagger: 4, push: 0, pull: 0, charges: true },
@@ -769,7 +769,7 @@ class Fight {
     const { adventure } = this;
     if (!adventure.gear) return 1;
     const { stronger = 1, twice = false, ethereal } = buildOf(adventure, player).slots.weapon ?? {};
-    return stronger * (twice ? 1.5 : 1) * glowOf(adventure, player) * (ethereal ? ETHEREAL.damage : 1);
+    return stronger * twiceOf(twice) * glowOf(adventure, player) * (ethereal ? ETHEREAL.damage : 1);
   }
 
   /** Hits whatever is in reach. seen: the moment that the player saw as they did it. */
