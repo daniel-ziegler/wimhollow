@@ -13,7 +13,7 @@ import { OLD_CROPS } from '../../rules/crops';
 import { FIXED, type SpiceId } from '../../rules/spices';
 import { LASTS, MADE, spicesAt, STATION } from '../../rules/station';
 import './dish-sorts.css';
-import { foodLines, hintOf } from './item-effects';
+import { foodLines, placesOf } from './item-effects';
 import { asksInShort, clueRow, wantedDish } from './asks';
 import { picture } from './pictures';
 
@@ -130,7 +130,7 @@ export function howToCook(): string {
 
 /** deed: a button under it, only on the page of cooking-top.ts. There what goes in always shows, below what scrolls. */
 export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tick: string, deed: string | null = null): string {
-  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${hintOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
+  const knows = knowsDish(id), wanted = wantedDish(id), rows = listItems(mixOf(id)).map(([item, wanted]) => { const have = bag[item] ?? 0, enough = have >= wanted; return `<li class="${enough ? 'enough' : ''}" data-tip="${item}">${picture(item)}<span>${ITEMS[item].name}${deed === null ? '' : `<small>${placesOf(item)}</small>`}</span><b>${have}/${wanted}</b><i>${enough ? tick : ''}</i></li>`; }).join('');
   // Whether it is a filling too.
   const more = deed === null || !knows ? '' : [pieHint(id)].filter(Boolean).map(text => `<p class="soft">${text}</p>`).join('');
   return `<article class="makes ${knows ? '' : 'unknown'}" data-of="${id}"><button type="button" class="back" data-at="back" data-back aria-label="Back to all dishes">${cross}</button>

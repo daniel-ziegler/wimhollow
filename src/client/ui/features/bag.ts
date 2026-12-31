@@ -1,7 +1,7 @@
 // The bar of nine items and the slot for what you just crafted, the bag's window with its recipes, the patchwork's own window or an open storage chest beside it, and the list of what you still gather for the recipes you chose.
 import { TEST } from '../../address';
 import { hasCook } from '../../../rules/cook';
-import { hintOf, shortOf } from '../item-effects';
+import { hintOf, placesOf, shortOf } from '../item-effects';
 import { toolRow } from '../tool-row';
 import { byHand, enoughFor, hasTool } from '../../../rules/features/crafting';
 import { FRESH, MOST_CHOSEN, NO_ROOM, WAND, type Packed } from '../../../rules/features/bag';
@@ -547,7 +547,7 @@ export const bag: StartScreen = app => {
     const here = where && benchAt !== null && !byHand(game.gear, id), all = here ? stock() : game.bag, much = here ? wanted * many : wanted, has = here ? all[item] ?? 0 : count(item), mine = game.bag[item] ?? 0;
     const enough = has >= much, own = where ? recipeOf(item, game.recipes) : null, chested = here && mine < much ? Math.min(much, has) - mine : 0;
     if (own) return madeRow(own, much, all, TICK, here && !enough, chested);
-    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${chested > 0 ? `<small class="chested">${chested} from chest</small>` : where && !enough ? `<small>${hintOf(item) || shortOf(item)}</small>` : ''}</span><b>${has}/${much}</b><i>${enough ? TICK : ''}</i>${hints ? hintFor(item) : ''}</li>`;
+    return `<li class="${enough ? 'enough' : ''}">${picture(item)}<span>${ITEMS[item].name}${chested > 0 ? `<small class="chested">${chested} from chest</small>` : where && !enough ? `<small>${placesOf(item) || shortOf(item)}</small>` : ''}</span><b>${has}/${much}</b><i>${enough ? TICK : ''}</i>${hints ? hintFor(item) : ''}</li>`;
   }).join('') + toolRow(id, game.bag, TICK);
   const empty = (have: number, all: number) => '<div class="pocket none"></div>'.repeat(Math.max(0, all - have));
 

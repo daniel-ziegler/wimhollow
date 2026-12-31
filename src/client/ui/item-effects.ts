@@ -43,7 +43,7 @@ import { PICK_IDS, BETTER as ROCK_FINDS, CLOVER, FINDS as OUT_OF_ROCKS, ORES, PI
 import { isPatch, pieceOf, waitWith, type Element } from '../../rules/patchwork';
 import { RELEASES, SPIRIT } from '../../rules/spirit';
 import { HOMEWARD } from '../../rules/features/homeward';
-import { effectLines, linesOf, plainLines, plainOf, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
+import { effectLines, linesOf, plainLines, plainOf, upper, type Does, type Effect, type Price, type Shape, type Stat } from './effect';
 import { patchEffects, releaseEffects, rightTriggers } from './effects';
 import { numbersOf, plain, powerOf } from './numbers';
 
@@ -355,3 +355,5 @@ export function shiftOf(item: ItemId, piece: SlotBuild = plain(item)): { name: s
 export const shortOf = (item: ItemId): string => { const [first] = linesOf(itemEffects(item)); return first ? plainOf(first.html) : ''; };
 /** One short line on where to find a material, with the first two places of the many that some have, or how else people get it. Empty for what is neither. */
 export const hintOf = (item: ItemId): string => { const from = sourcesOf(item).slice(0, 2); return from.length ? linesOf(from.map(source => ({ does: { k: 'source', ...source } }))).map(line => plainOf(line.html)).join('. ') : RECIPE_IDS.some(id => RECIPES[id].makes === item) ? 'Craft it at a workbench' : ''; };
+/** The same below something that is missing, where nobody needs to read that this is its source: "Silver rocks". */
+export const placesOf = (item: ItemId): string => upper(hintOf(item).replace(/^Source: /, ''));
