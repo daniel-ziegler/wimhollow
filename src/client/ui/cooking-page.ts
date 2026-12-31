@@ -143,7 +143,7 @@ export function dishDetails(id: DishId, bag: Readonly<Items>, cross: string, tic
     <header>${picture(id)}<div><h3>${knows || wanted ? ITEMS[id].name : '? ? ?'}</h3><p>${knows ? `Made ${MADE[DISHES[id].how]}${bag[id] ? `<br>You have ${bag[id]}` : ''}` : 'Not in your book yet'}</p></div></header>
     ${knows ? `<div class="tells"><div class="tip-text">${cookbook.book.made.includes(id) ? foodLines(id) : secretText(id)}${more}</div>${deed === null ? `<ul>${rows}</ul></div>` : `</div><div class="takes"><h4>What goes in</h4><ul>${rows}</ul></div>`}` : ''}
     ${wanted ? `<div class="ondalo"><p>Ondalo asks for it: “${wanted.says}”</p>${knows ? '' : clueRow(id)}</div>` : ''}
-    <p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
+    ${knows && deed ? '' : `<p class="where">${!knows ? whereToFind(id) : holds(bag, mixOf(id)) ? 'You have everything. Make it at a cooking station.' : 'Make it at a cooking station.'}</p>`}${knows && deed ? `<div class="deeds">${deed}</div>` : ''}</article>`;
 }
 /** shown: a dish, or 'how' for the page about how it all works, which also shows while nothing is chosen and there is room beside the list, unless Ondalo asks for something: then that does. */
 export function cookingPage(bag: Readonly<Items>, shown: DishId | 'how' | null, cross: string, tick: string): string {

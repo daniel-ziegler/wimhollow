@@ -1,0 +1,17 @@
+/* The round buttons beside the bar, and the small cards that come up for a moment, in the same leather and cream as the bar itself. Their places and sizes stay in their own files. */
+html[data-look] #hud {
+  :is(#homeward, #furnish, #steed) { box-sizing: border-box; border: max(4 * var(--bar), 2.5px) solid #d6a565; outline: max(3 * var(--bar), 2px) solid var(--l-window-line); background: #f3e0ba; box-shadow: 0 4px 9px rgb(20 12 20 / .4); }
+  :is(#homeward, #furnish, #steed):hover { background: #fffdf5; }
+  :is(#homeward, #steed).rests { background: #cdb48a; }
+  #furnish[aria-pressed=true] { background: #fffdf5; outline-color: var(--l-pick); }
+  #steed.rides { border-color: #7fc4ff; background: #d9efff; }
+  /* The ring fills while people are on their way home. */
+  #homeward.goes { border-color: transparent; background: radial-gradient(closest-side, #f3e0ba 82%, transparent 84%) border-box, conic-gradient(#2f6b3c calc(var(--gone) * 1turn), #d6a565 0) border-box; }
+  :is(#homeward, #furnish, #steed) kbd { border-color: var(--l-ink); border-radius: 2rem; background: var(--l-key); color: var(--l-ink); }
+  #rally { border-color: var(--l-window-line); background: var(--l-card); color: var(--l-ink); }
+  #rally button { border-color: var(--l-ink); background: var(--l-button); color: var(--l-ink); }
+  #rally button.go { background: var(--l-button-top); }
+  #next-patch { border-color: var(--l-window-line); background: var(--l-window); }
+  #next-patch [data-work] { border-color: var(--l-window-line); background: var(--l-card); }
+  #next-patch [data-work]:is(:hover, :focus-visible) { background: var(--l-over); }
+}

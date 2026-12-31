@@ -6,6 +6,7 @@ import { hasWeaponMaps, isMapId } from '../../rules/weapon-maps';
 import type { WorldMap } from '../../rules/map';
 import { AFTER, COMES_WITH, FROM_MANTIS, FROM_PARTS, INTRO_KEEPS, INTRO_TEACHES, manyOf, MOMENTS } from '../../rules/teaches';
 import type { Game } from '../game';
+import { isOnOwn } from '../goals';
 import { trial } from '../skills';
 import { canSew } from '../sewing';
 import { picture, pictureUrl } from './pictures';
@@ -13,6 +14,8 @@ import { picture, pictureUrl } from './pictures';
 const makesPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** What there is still to learn in a world with gear. Patches stay out until someone can sew, because until then nothing has told them what a patch is. */
 export function unlearned(game: Game): RecipeId[] {
+  // The first trail shows only what you have learned, because so much that is still to come would distract from it. Its end brings all of it (`finished` in features/bag.ts).
+  if (isOnOwn(game)) return [];
   const sews = canSew(game) || [...game.recipes].some(makesPatch);
   return recipesOf(true, trial.on).filter(id => !game.recipes.has(id) && (sews || !makesPatch(id)));
 }

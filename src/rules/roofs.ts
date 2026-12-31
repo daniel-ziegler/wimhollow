@@ -37,11 +37,12 @@ function next(roofs: Roofs, { x, z, state }: Tile, along: number, across: number
 const HALVES = [0, 0.5, 1] as const;
 /** How far each of those points is from the edge, in halves of a tile, then on which sides it ends: without a neighbor (1), or at another roof (2). Tiles with the same word look the same. */
 export function roofWord(roofs: Roofs, roof: Tile): string {
-  const away = Array<number>(9).fill(FAR), gable = isGable(roof);
+  const away = Array<number>(9).fill(FAR), gable = isGable(roof), sides: number[] = [];
   if (gable) for (const side of [-1, 1]) {
     for (let n = 1; n <= FAR; n++) {
       const there = next(roofs, roof, 0, n * side);
       if (there && alike(there, roof)) continue;
+      sides.push(n - 1);
       for (let i = 0; i < 9; i++) { const across = HALVES[Math.floor(i / 3)]!, far = n - 1 + (side < 0 ? across : 1 - across); away[i] = Math.min(away[i]!, far); }
       break;
     }
@@ -51,8 +52,17 @@ export function roofWord(roofs: Roofs, roof: Tile): string {
     for (let i = 0; i < 9; i++) { const px = HALVES[i % 3]!, pz = HALVES[Math.floor(i / 3)]!, far = Math.max(dx - px, px - dx - 1, dz - pz, pz - dz - 1, 0); if (far < away[i]!) away[i] = far; }
   }
   const ends = ([[-1, 0], [1, 0], [0, -1], [0, 1]] as const).map(([dx, dz]) => { const there = next(roofs, roof, dx, dz); return there ? (alike(there, roof) ? 0 : 2) : 1; });
-  return `${away.map(far => (far * 2).toString(36)).join('')}${ends.join('')}${gable ? 'g' : 'h'}${isTurned(roof) ? 't' : ''}`;
+  // On straw a roll lies on the ridge. Where that is right between two tiles, this one draws it.
+  const beyond = roof.state.style === 'thatch' && sides.length === 2 && sides[1] === sides[0]! + 1;
+  return `${away.map(far => (far * 2).toString(36)).join('')}${ends.join('')}${gable ? 'g' : 'h'}${beyond ? 'r' : ''}${isTurned(roof) ? 't' : ''}`;
 }
+/** Which way a tile falls, from how far its nine points are from the edge: in radians, 0 toward +z, or null on a ridge or a corner. */
+export function fallsTo(away: readonly number[]): number | null {
+  const x = away[3]! - away[5]!, z = away[1]! - away[7]!;
+  return Math.abs(Math.abs(x) - Math.abs(z)) < 1e-6 ? null : Math.atan2(x, z);
+}
+/** The same for a tile of a roof that stands. */
+export const fallOf = (roofs: Roofs, roof: Tile) => fallsTo([...roofWord(roofs, roof).slice(0, 9)].map(c => parseInt(c, 36)));
 /** Every tile that hangs together with one of these. */
 export function whole(roofs: Roofs, from: Iterable<Thing>, same: (a: Thing, b: Thing) => boolean = () => true): Set<Thing> {
   const found = new Set(from), todo = [...found], left = new Set(roofs.at.values());

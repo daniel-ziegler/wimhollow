@@ -5,7 +5,7 @@ import { costOf as wallCost, isStone, isWall, STONE_PIECES, type Piece } from '.
 import { canHave, costOf, hangs, isBasic, isPack, isPieceId, nameOf, PACKS, PACK_IDS, packOf, partOf, PIECE_IDS, type Part, type PieceId, type PlainPart } from '../../../rules/furniture';
 import { holds, itemInfo, listItems, type Items } from '../../../rules/items';
 import { CURVE, DIAGONAL, isAslant, LARGE_CURVE, plainOf, STRAIGHT, type Form } from '../../../rules/wall-forms';
-import { cutsOf, PLAIN, PLAIN_IDS, PLAINS, type Cut, type Finish, type Style } from '../../../rules/house';
+import { PLAIN, PLAIN_IDS, PLAINS, TOP_COSTS, type Cut, type Finish, type Style } from '../../../rules/house';
 import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { hands } from '../../hands';
@@ -27,34 +27,38 @@ import decor from '../tray/decor.webp';
 /** A piece of a house and its style, such as 'wall:stone'. */
 type House = `${What}:${Style}`;
 type Id = House | (typeof STONE_PIECES)[number] | PieceId;
-type Kind = 'walls' | 'windows' | 'doors' | 'floors' | 'roofs' | 'bed' | 'seat' | 'table' | 'store' | 'light' | 'decor';
+type Kind = 'walls' | 'windows' | 'doors' | 'floors' | 'roofs' | 'garden' | 'bed' | 'seat' | 'table' | 'store' | 'light' | 'decor';
 type Tab = Kind | 'all' | 'recent';
 /** What each card builds, with its tab, its name and what else people may type for it. */
-const HOUSE: Record<What, { tool: Piece; kind: Kind; name: string; words: string; pane?: true; gable?: true }> = {
+const HOUSE: Record<What, { tool: Piece; kind: Kind; name: string; words: string; pane?: true; gable?: true; /** What it puts on a roof, which has no style of its own. */ top?: true }> = {
   wall: { tool: 'wall', kind: 'walls', name: 'wall', words: '' }, window: { tool: 'wall', kind: 'windows', name: 'window', words: 'wall glass', pane: true }, door: { tool: 'door', kind: 'doors', name: 'door', words: 'wall' },
   floor: { tool: 'floor', kind: 'floors', name: 'floor', words: '' }, stairs: { tool: 'stairs', kind: 'floors', name: 'stairs', words: 'steps upstairs second floor story' },
   roof: { tool: 'roof', kind: 'roofs', name: 'roof', words: 'roofing tiles gable', gable: true },
   hip: { tool: 'roof', kind: 'roofs', name: 'hip roof', words: 'roofing tiles four slopes' },
+  dormer: { tool: 'roof', kind: 'roofs', name: 'Roof window', words: 'dormer attic glass', top: true }, chimney: { tool: 'roof', kind: 'roofs', name: 'Chimney', words: 'smoke stovepipe stack', top: true },
 };
 const WHATS = Object.keys(HOUSE) as What[];
 /** What a style is called in the name of a piece. */
-const STYLED: Record<Style, string> = { ...Object.fromEntries(PLAIN_IDS.map(id => [id, PLAINS[id].name])) as Record<keyof typeof PLAINS, string>, '': 'Wood', stone: 'Cottage', leaf: 'Greenwood', mush: 'Mushroom', shore: 'Driftwood', spirit: 'Spirit' };
+const STYLED: Record<Style, string> = { ...Object.fromEntries(PLAIN_IDS.map(id => [id, PLAINS[id].name])) as Record<keyof typeof PLAINS, string>, '': 'Wood', thatch: 'Thatched', stone: 'Cottage', leaf: 'Greenwood', mush: 'Mushroom', shore: 'Driftwood', spirit: 'Spirit' };
 const isYard = (id: Id): id is (typeof STONE_PIECES)[number] => isStone(id);
 const isHouse = (id: Id): id is House => id.includes(':');
 const read = (id: House) => { const [what, style] = id.split(':') as [What, Style]; return { what, style, ...HOUSE[what] }; };
 /** What the wand builds for a card. */
 const toolOf = (id: Exclude<Id, PieceId>): Piece => (isHouse(id) ? read(id).tool : id);
-const finishOf = (id: Id): Finish => { if (!isHouse(id)) return PLAIN; const { what, style, tool, pane = false, gable = false } = read(id); return { style, pane, up: false, gable, cut: cutsOf(tool, pane).length > 1 ? cuts[what] ?? '' : '' }; };
+const finishOf = (id: Id): Finish => { if (!isHouse(id)) return PLAIN; const { what, style, pane = false, gable = false } = read(id); return { style, pane, up: false, gable, cut: cutOf(what, style) }; };
 /** The design that doors, windows and floors have now, which goes for every style. */
 const cuts: Partial<Record<What, Cut>> = {};
+/** What a card builds in its design of now. */
+const cutOf = (what: What, style: Style): Cut => cuts[what] ?? (what === 'chimney' || what === 'dormer' ? what : style !== 'thatch' ? '' : what === 'door' ? 'arch' : what === 'window' ? 'cottage' : '');
 const DESIGNS: Partial<Record<What, Partial<Record<Cut, string>>>> = {
-  door: { '': 'Planks', panel: 'Panels', glass: 'Glass', dutch: 'Half glass', port: 'Round glass', slats: 'Slats' },
-  window: { '': 'Cross', wide: 'Wide', tall: 'Tall', twin: 'Twin', round: 'Round', shut: 'Shutters' },
+  door: { '': 'Planks', panel: 'Panels', glass: 'Glass', dutch: 'Half glass', port: 'Round glass', slats: 'Slats', arch: 'Stone arch', archpanel: 'Arch, panels', archglass: 'Arch, glass', archdutch: 'Arch, half glass' },
+  window: { '': 'Cross', wide: 'Wide', tall: 'Tall', twin: 'Twin', round: 'Round', shut: 'Shutters', cottage: 'Cottage', arched: 'Stone arch', lattice: 'Lattice' },
   floor: { '': 'Classic', wide: 'Wide boards', parquet: 'Parquet', checks: 'Checks', tiles: 'Tiles', bond: 'Bricks' },
+  chimney: { chimney: 'Stone', brick: 'Brick', pipe: 'Stovepipe' },
 };
-const KINDS: Record<Part | PlainPart, Kind> = { double: 'bed', round: 'table', stool: 'seat', bench: 'seat', sofa: 'seat', dresser: 'store', bed: 'bed', night: 'table', desk: 'light', light: 'light', table: 'table', seat: 'seat', store: 'store', small: 'decor', rug: 'decor', deco: 'decor', special: 'decor' };
+const KINDS: Record<Part | PlainPart, Kind> = { double: 'bed', round: 'table', stool: 'seat', bench: 'seat', sofa: 'seat', dresser: 'store', bed: 'bed', night: 'table', desk: 'light', light: 'light', table: 'table', seat: 'seat', store: 'store', small: 'decor', rug: 'decor', deco: 'decor', special: 'decor', flowerbox: 'garden', pot: 'garden', shrub: 'garden', trough: 'garden', barrel: 'garden' };
 /** What else people may type for a kind. */
-const WORDS: Record<Kind, string> = { walls: 'building house', windows: 'building house', doors: 'building house', floors: 'building house', roofs: 'building house', bed: 'bed sleep', seat: 'seat chair stool sit', table: 'table desk', store: 'storage shelf cupboard cabinet', light: 'light lamp', decor: 'decor decoration' };
+const WORDS: Record<Kind, string> = { walls: 'building house', windows: 'building house', doors: 'building house', floors: 'building house', roofs: 'building house', garden: 'garden flowers plant outside window box', bed: 'bed sleep', seat: 'seat chair stool sit', table: 'table desk', store: 'storage shelf cupboard cabinet', light: 'light lamp', decor: 'decor decoration' };
 const FORMS: readonly [Form, string][] = [[STRAIGHT, 'Straight'], [CURVE, 'Small curve'], [LARGE_CURVE, 'Large curve']];
 const RECENT = 12, KEYS = 9;
 const line = (d: string, wide = 2.6) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${wide}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -62,15 +66,15 @@ const CLOCK = line('M12 3a9 9 0 1 0 .01 0M12 7v5l3.500 2'), ALL = line('M4 4h6v6
 const MOVE = line('M12 3v18M3 12h18M9.500 5.500 12 3l2.500 2.500M9.500 18.500 12 21l2.500-2.500M5.500 9.500 3 12l2.500 2.500M18.500 9.500 21 12l-2.500 2.500', 2.2);
 const face = (id: PieceId) => `<img src="${pieceUrl(id)}" alt="" draggable="false">`;
 const tabFace = (url: string) => `<img src="${url}" alt="" draggable="false">`;
-const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('wall', 'stone')], ['windows', 'Windows', housePicture('window', 'cream')], ['doors', 'Doors', housePicture('door', '')], ['floors', 'Floors', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['bed', 'Beds', tabFace(beds)], ['seat', 'Seats', tabFace(seats)], ['table', 'Tables', tabFace(tables)], ['store', 'Storage', tabFace(storage)], ['light', 'Lights', tabFace(lights)], ['decor', 'Decor', tabFace(decor)]];
+const TABS: readonly [Tab, string, string][] = [['all', 'All', ALL], ['recent', 'Recent', CLOCK], ['walls', 'Walls', housePicture('wall', 'stone')], ['windows', 'Windows', housePicture('window', 'cream')], ['doors', 'Doors', housePicture('door', '')], ['floors', 'Floors', housePicture('stairs', '')], ['roofs', 'Roofs', housePicture('roof', 'stone')], ['garden', 'Garden', face('oak_barrel')], ['bed', 'Beds', tabFace(beds)], ['seat', 'Seats', tabFace(seats)], ['table', 'Tables', tabFace(tables)], ['store', 'Storage', tabFace(storage)], ['light', 'Lights', tabFace(lights)], ['decor', 'Decor', tabFace(decor)]];
 const kindOf = (id: Id): Kind => (isYard(id) ? 'walls' : isHouse(id) ? read(id).kind : KINDS[partOf(id)]);
-const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? read(id).style || 'wood' : packOf(id));
+const styleOf = (id: Id): string => (isYard(id) ? 'stonework' : isHouse(id) ? (read(id).top ? 'any' : read(id).style || 'wood') : packOf(id));
 const STYLES: readonly [string, string][] = [['', 'Any style'], ['wood', 'Wood'], ...PLAIN_IDS.map(id => [id, PLAINS[id].name] as [string, string]), ['stonework', 'Rough stone'], ...PACK_IDS.map(id => [id, PACKS[id].name] as [string, string])];
-const titleOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'Stone wall' : 'Gate') : isHouse(id) ? `${STYLED[read(id).style]} ${read(id).name}` : nameOf(id));
-const takes = (id: Id): Items => (isPieceId(id) ? costOf(id) : wallCost(toolOf(id), isWall(toolOf(id)) && wand.tool === toolOf(id) ? wand.form : STRAIGHT, finishOf(id)));
+const titleOf = (id: Id) => (isYard(id) ? (id === 'stone_wall' ? 'Stone wall' : 'Gate') : isHouse(id) ? (read(id).top ? read(id).name : `${STYLED[read(id).style]} ${read(id).name}`) : nameOf(id));
+const takes = (id: Id): Items => (isPieceId(id) ? costOf(id) : isHouse(id) && read(id).top ? TOP_COSTS[cutOf(read(id).what, read(id).style)]! : wallCost(toolOf(id), isWall(toolOf(id)) && wand.tool === toolOf(id) ? wand.form : STRAIGHT, finishOf(id)));
 const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ');
-const EVERY: readonly Id[] = [...WHATS.flatMap(what => (['', ...PLAIN_IDS, ...PACK_IDS] as const).map((style): House => `${what}:${style}`)), ...STONE_PIECES, ...PIECE_IDS.filter(id => isBasic(packOf(id))), ...PIECE_IDS.filter(id => !isBasic(packOf(id)))];
-const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf(id)]} ${isHouse(id) ? read(id).words : ''} ${partOf(id as PieceId) === 'rug' ? 'carpet' : ''} ${STYLES.find(([style]) => style === styleOf(id))![1]} ${listItems(takes(id)).map(([item]) => itemInfo(item).name).join(' ')}`)]));
+const EVERY: readonly Id[] = [...WHATS.flatMap(what => (HOUSE[what].top ? [''] as const : ['', ...PLAIN_IDS, ...PACK_IDS] as const).map((style): House => `${what}:${style}`)), ...STONE_PIECES, ...PIECE_IDS.filter(id => isBasic(packOf(id))), ...PIECE_IDS.filter(id => !isBasic(packOf(id)))];
+const SOUGHT = new Map(EVERY.map(id => [id, plain(`${titleOf(id)} ${WORDS[kindOf(id)]} ${isHouse(id) ? read(id).words : ''} ${partOf(id as PieceId) === 'rug' ? 'carpet' : ''} ${STYLES.find(([style]) => style === styleOf(id))?.[1] ?? ''} ${listItems(takes(id)).map(([item]) => itemInfo(item).name).join(' ')}`)]));
 
 export function startTray(app: App) {
   const { game } = app, box = document.createElement('section'), key = (name: string) => `<kbd>${name}</kbd>`;
@@ -96,7 +100,7 @@ export function startTray(app: App) {
   /** What the cards show. A search looks through everything, whichever tab is open. */
   function shown(): readonly Id[] {
     const words = plain(search.value).split(' ').filter(Boolean), from = words.length || tab === 'all' ? EVERY : tab === 'recent' ? recent : EVERY.filter(id => kindOf(id) === tab);
-    const found = from.filter(id => has(id) && (!style.value || styleOf(id) === style.value) && words.every(word => ` ${SOUGHT.get(id)!}`.includes(` ${word}`)));
+    const found = from.filter(id => has(id) && (!style.value || styleOf(id) === style.value || styleOf(id) === 'any') && words.every(word => ` ${SOUGHT.get(id)!}`.includes(` ${word}`)));
     // What is called so comes before what is only made of it.
     const named = (id: Id) => words.every(word => ` ${plain(titleOf(id))}`.includes(` ${word}`));
     return words.length ? [...found.filter(named), ...found.filter(id => !named(id))] : found;
@@ -126,6 +130,7 @@ export function startTray(app: App) {
     if (!id) return null;
     if (isPieceId(id)) return hangs(id) && furnishing.at ? furnishing.at.way : furnishing.held!.way;
     const tool = toolOf(id);
+    if (isHouse(id) && read(id).top) return null;
     if (tool === 'roof' && wand.finish.gable) return (wand.turn * 2 + (wand.form === DIAGONAL ? 7 : 0)) % 8;
     if (tool === 'floor' || tool === 'roof') return wand.form === DIAGONAL ? 1 : 0;
     if (isAslant(wand.form)) return (wand.turn * 2 + 7) % 8;
@@ -139,12 +144,12 @@ export function startTray(app: App) {
     cards.draw(all.length ? all.map((id, i) => {
       const kept = !isPieceId(id) ? 0 : furnishing.has.kept[id] ?? 0;
       const cost = kept ? `<em>${kept} put away</em>` : listItems(takes(id)).map(([item, of]) => `<span class="${(bag[item] ?? 0) < of ? 'short' : ''}" title="${itemInfo(item).name}: you have ${bag[item] ?? 0}">${picture(item, false, true)}${of}</span>`).join('');
-      return `<button type="button" data-id="${id}" class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style, cuts[read(id).what]) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
+      return `<button type="button" data-id="${id}" class="${enough(id) ? '' : 'poor'}" aria-pressed="${id === now}">${i < KEYS ? key(String(i + 1)) : ''}${isYard(id) ? PICTURES[id] : isHouse(id) ? housePicture(read(id).what, read(id).style, cutOf(read(id).what, read(id).style)) : face(id)}<b>${titleOf(id)}</b><small>${cost}</small></button>`;
     }) : [`<p>${search.value ? 'Nothing found' : tab === 'recent' ? 'What you build shows up here' : 'Nothing in this style'}</p>`]);
     for (const b of box.querySelectorAll<HTMLElement>('[data-tab]')) b.setAttribute('aria-selected', String(!search.value && b.dataset.tab === tab));
     const wall = now !== null && !isPieceId(now) && isWall(toolOf(now)), looks = wall ? FORMS.map(([form, name]) => `<button type="button" data-form="${form}" aria-pressed="${form === plainOf(wand.form) || (!form && wand.form === DIAGONAL)}">${wand.pictureOf((!form && wand.form === DIAGONAL) || form === plainOf(wand.form) ? wand.form : form)}<span>${name}</span></button>`).join('') : '';
     // Doors, windows and floors come in several designs. They stand before the shapes of a wall.
-    const own = now !== null && isHouse(now) ? read(now) : null, names = own && DESIGNS[own.what], rows = `${names && own ? cutsOf(own.tool, own.pane).map(cut => `<button type="button" data-cut="${cut}" aria-pressed="${cut === (cuts[own.what] ?? '')}">${housePicture(own.what, own.style, cut)}<span>${names[cut]}</span></button>`).join('') : ''}${names && looks ? '<hr>' : ''}${looks}`;
+    const own = now !== null && isHouse(now) ? read(now) : null, names = own && DESIGNS[own.what], rows = `${names && own ? (Object.keys(names) as Cut[]).map(cut => `<button type="button" data-cut="${cut}" aria-pressed="${cut === cutOf(own.what, own.style)}">${housePicture(own.what, own.style, cut)}<span>${names[cut]}</span></button>`).join('') : ''}${names && looks ? '<hr>' : ''}${looks}`;
     shapes.hidden = !rows;
     if (rows !== shaped) shapes.innerHTML = shaped = rows;
     const at = eighths(), dots = [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<circle cx="${(Math.cos(i * Math.PI / 4) * 36).toFixed(1)}" cy="${(Math.sin(i * Math.PI / 4) * 36).toFixed(1)}" r="${i === at ? 6.5 : 3.5}" fill="${i === at ? '#8a4f2a' : '#cfae78'}"/>`).join('');

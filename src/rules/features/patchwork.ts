@@ -51,11 +51,11 @@ const fights = new WeakSet<Player>();
 
 /** Where a page made for trying lets everything change at any time. */
 export const freely = new WeakSet<Adventure>();
-/** Nobody changes their gear while they fight, so that a swap in the middle of one is no trick. */
+/** Nobody changes their patchwork while they fight. What they wear they can change at any time (gear.ts), and the patchwork then follows by itself. */
 export function inFight(adventure: Adventure, player: Player): boolean {
   return !freely.has(adventure) && inCombat(adventure, player);
 }
-export const NOT_NOW = `You can change your gear ${COMBAT.lasts / 1000} seconds after a fight.`;
+export const NOT_NOW = `You can change your patchwork ${COMBAT.lasts / 1000} seconds after a fight.`;
 
 const room = (adventure: Adventure, player: Player) => Math.max(Math.min(MOST_POCKETS, pocketsOf(adventure, player)), lifted.get(adventure)?.get(adventure.key(player)) ?? 0);
 /** Whether someone has ever had a patch on their board. Saved, so that the arrow that shows how never comes back. */

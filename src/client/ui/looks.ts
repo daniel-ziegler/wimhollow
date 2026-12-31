@@ -2,6 +2,7 @@
 import { gearTop } from './gear-top-on';
 import './looks.css';
 import './looks-more.css';
+import './bar-buttons.css';
 import './scrolls.css';
 
 /** Marks the page with the look, or with none while the pages of before are on. */

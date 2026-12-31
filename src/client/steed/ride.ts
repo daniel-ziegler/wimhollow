@@ -1,6 +1,7 @@
 // The Spirit Mount to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
 import type { Game } from '../game';
-import { around, passable, STEED_FAST } from '../../rules/steed';
+import { CLIMB_BRIDGE, fromMountain } from '../../rules/mountain';
+import { around, onBridge, passable, STEED_FAST } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
 
 const { PI, sin, cos, min, max, abs, exp, hypot, atan2 } = Math;
@@ -18,6 +19,21 @@ export class Spring { v = 0; constructor(public x: number, readonly firm: number
 const STEP = 0.36;
 /** Whether there is nothing here that it would have to leap over. */
 const plain = (land: Game['land'], x: number, z: number) => { if (land.isFree(x, z)) return true; if (!passable(land, x, z)) return false; return around(land, x, z).low.every(s => s.high <= STEP); };
+/** Whether a person can stand here as they get off it: on the middle of a bridge too, which counts as water for whatever is put down. */
+const stands = (land: Game['land'], x: number, z: number) => land.isFree(x, z) || (onBridge(land, x, z) && passable(land, x, z));
+/** The long one over to the mountain, which is a part of its land and not of the rivers'. */
+const CLIMBS = (() => { const { foot, ends } = CLIMB_BRIDGE, a = fromMountain(foot.u, foot.v), b = fromMountain(ends.u, ends.v), far = hypot(b.x - a.x, b.z - a.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, cos: (b.x - a.x) / far, sin: (a.z - b.z) / far, long: far / 2 - 1, wide: 1.6 }; })();
+/** Where to head for whoever wants to go across a bridge that they are on or right in front of: along its middle, because it is narrow and people steer with eight directions. */
+function across(land: Game['land'], x: number, z: number, want: { x: number; z: number }) {
+  for (const d of [...(land.map.wild?.decks ?? []), ...(land.map.mountain === 'climb' ? [CLIMBS] : [])]) {
+    if (!d.long || hypot(x - d.x, z - d.z) > d.long + 4) continue;
+    const dx = x - d.x, dz = z - d.z, along = (want.x * d.cos - want.z * d.sin) / hypot(want.x, want.z), way = Math.sign(along), t = (dx * d.cos - dz * d.sin) * way, off = dx * d.sin + dz * d.cos, on = abs(t) < d.long + 1 && abs(off) < d.wide;
+    if (abs(along) < (on ? 0.3 : 0.7) || abs(off) > 2.4 || t < -d.long - 3 || t > d.long + 0.5) continue;
+    const to = (on ? t + 1.8 : max(t + 0.6, -d.long - 1)) * way; if (!on && t > -d.long) continue;
+    return { x: d.x + d.cos * to - x, z: d.z - d.sin * to - z };
+  }
+  return want;
+}
 /** How high it has to lift itself to go over what lies here. */
 const lifts = (land: Game['land'], x: number, z: number) => around(land, x, z, 0.55).low.reduce((most, s) => max(most, s.high * ease((s.radius + 0.55 - hypot(s.x - x, s.z - z)) / 0.5)), 0);
 
@@ -94,7 +110,7 @@ export class Steed {
     this.here = clamp(this.here + (this.mode === 'up' || this.mode === 'on' || this.mode === 'shown' ? dt / RIDE.rises * 1.15 : -dt / RIDE.fades)); this.pop.go(1, dt);
     if (this.mode === 'free') { const { x, z } = game.drawnAt, k = 1 - exp(-dt * 14); if (this.last) { this.walks.x += (clamp((x - this.last.x) / dt, -9, 9) - this.walks.x) * k; this.walks.z += (clamp((z - this.last.z) / dt, -9, 9) - this.walks.z) * k; } this.last = { x, z }; if (!this.here) return; } else this.last = null;
     let want = { x: 0, z: 0 }, much = 0;
-    if ((this.mode === 'on' || this.mode === 'up') && !this.leaving && performance.now() - this.way.at < 160) { const { dx, dz } = this.way; much = min(1, hypot(dx, dz)); if (much > 0.05) want = { x: dx, z: dz }; else much = 0; }
+    if ((this.mode === 'on' || this.mode === 'up') && !this.leaving && performance.now() - this.way.at < 160) { const { dx, dz } = this.way; much = min(1, hypot(dx, dz)); if (much > 0.05) want = across(land, this.x, this.z, { x: dx, z: dz }); else much = 0; }
     if (this.jump) { this.leap(dt); this.finish(game, dt); return; }
     // As it comes up it turns at once to wherever someone wants to go.
     if (much && this.mode === 'up') this.facing = wrap(this.facing + wrap(atan2(want.x, want.z) - this.facing) * (1 - exp(-dt * 14)));
@@ -135,8 +151,8 @@ export class Steed {
     } else this.speed *= exp(-dt * 5);
     this.finish(game, dt);
   }
-  /** Whether there is room on all sides to turn around in. */
-  private roomy(land: Game['land']) { for (let i = 0; i < 12; i++) if (!passable(land, this.x + sin(i * PI / 6) * 1.25, this.z + cos(i * PI / 6) * 1.25)) return false; return true; }
+  /** Whether there is room on all sides to turn around in. A bridge is just wide enough, and too long to go all the way back. */
+  private roomy(land: Game['land']) { if (onBridge(land, this.x, this.z)) return true; for (let i = 0; i < 12; i++) if (!passable(land, this.x + sin(i * PI / 6) * 1.25, this.z + cos(i * PI / 6) * 1.25)) return false; return true; }
   private back(land: Game['land'], off: number, much: number, dt: number) {
     // Its tail turns toward where it is to go.
     const swing = wrap(off + PI); this.turns += (clamp(swing * 3, -1.5, 1.5) - this.turns) * (1 - exp(-dt * 8)); this.facing = wrap(this.facing + this.turns * dt);
@@ -164,7 +180,10 @@ export class Steed {
   private finish(game: Game, dt: number) {
     // Over low stones it rises a little ahead of them, so that its feet never go through.
     const ahead = max(0, this.speed) * 0.07, s = sin(this.facing), c = cos(this.facing), high = (d: number) => lifts(game.land, this.x + s * d, this.z + c * d), over = this.jump && this.jump.u < 0.6 ? 0 : 1;
-    const front = high(0.5 + ahead) * over, hind = high(-0.4 + ahead) * over, to = max((front + hind) / 2, high(ahead) * over * 0.6) * mix(0.75, 1, this.moves); this.tilt.go(clamp((front - hind) * 0.7, -0.45, 0.45), dt);
+    const front = high(0.5 + ahead) * over, hind = high(-0.4 + ahead) * over, to = max((front + hind) / 2, high(ahead) * over * 0.6) * mix(0.75, 1, this.moves);
+    // A bridge goes up and down like a hill, and so does it.
+    const rises = onBridge(game.land, this.x, this.z) ? atan2(footingAt(game.land.map, this.x + s * 0.5, this.z + c * 0.5) - footingAt(game.land.map, this.x - s * 0.5, this.z - c * 0.5), 1) : 0;
+    this.tilt.go(clamp((front - hind) * 0.7, -0.45, 0.45) + rises, dt);
     this.lift.go(to, dt); this.up = max(this.high, this.lift.x, 0);
     this.ground += (footingAt(game.land.map, this.x, this.z) - this.ground) * (1 - exp(-dt * 14));
     this.gallop += (ease((this.speed - 2.4) / 3) - this.gallop) * (1 - exp(-dt * 6)); this.moves += (clamp(abs(this.speed) / 1.3) - this.moves) * (1 - exp(-dt * 8));
@@ -179,9 +198,9 @@ export class Steed {
   /** It dissolves under them, and they drop onto the ground a little further along their way. */
   private drop(game: Game) {
     const { land } = game, { x, y, z } = this.rider, s = sin(this.facing), c = cos(this.facing); let at: { x: number; z: number } | null = null;
-    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (land.isFree(p.x, p.z)) at = p; }
+    for (let far = this.speed * RIDE.drops * 0.75; far > -0.25 && !at; far -= 0.25) { const p = { x: x + s * max(far, 0), z: z + c * max(far, 0) }; if (stands(land, p.x, p.z)) at = p; }
     // Among stones, the nearest place where a person can stand.
-    find: if (!at) for (let far = 0.3; far < 10; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (land.isFree(p.x, p.z)) { at = p; break find; } }
+    find: if (!at) for (let far = 0.3; far < 10; far += 0.3) for (let i = 0; i < 16; i++) { const p = { x: x + sin(i * PI / 8) * far, z: z + cos(i * PI / 8) * far }; if (stands(land, p.x, p.z)) { at = p; break find; } }
     // From the middle of a pond it is a longer leap, and they look where they land.
     this.launch = at ?? { x, z }; const away = max(0, hypot(this.launch.x - x, this.launch.z - z) - 2); this.drops = RIDE.drops + away * 0.09; this.from = { x, y, z, facing: away ? atan2(this.launch.x - x, this.launch.z - z) : this.facing }; this.mode = 'down'; this.t = 0; this.leaving = false; this.walks = { x: 0, z: 0 };
   }

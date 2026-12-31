@@ -8,8 +8,10 @@ import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, mountainOf, onMountain } from '../../../rules/mountain';
 import { OURS, query } from '../../address';
 
+/** The branch `dev`, where Tobias plays as a player does, so its map hides what nobody has seen. `?whole` shows all of it. */
+const ON_DEV = !__TRY__ && location.hostname.startsWith('dev-wimhollow.') && !query.has('whole');
 /** `?explore` in the address hides it there too, to try the map as players have it. */
-export const WHOLE = OURS && !query.has('explore');
+export const WHOLE = OURS && !query.has('explore') && !ON_DEV;
 
 /** In tiles: how far the clouds above the start show before anyone has been there, and how far they keep from the mountain. */
 const HINT = { deep: 26, clear: 7 } as const;

@@ -144,6 +144,8 @@ export interface Imp {
  * One that was sent somewhere, as in a raid, has no leash.
  */
 export const LEASH = { more: 6, close: 3, minds: 3200, lingers: 16, heals: 200, part: 0.05, there: 2.5 } as const;
+/** Thistle imps this near one that somebody harms, in tiles, go for that person at once. */
+export const HELPS = 10;
 /** So long after a hit that an enemy felt without seeing whose it was, what that hit set off, such as a burn, doesn't give anybody away. */
 export const GRAZED = 1200;
 /** How much of the Hollow is around a spot, from 0 in the forest to 1: people have left it below `people`, and a kind that `staysInHollow` keeps to where there is more than `enemy`. */
@@ -319,6 +321,14 @@ export class Imps {
     imp.target = player.id; imp.returning = false; imp.provoked = this.adventure.now;
     if (imp.state === 'idle') this.set(imp, 'chase');
     return true;
+  }
+
+  /** Thistle imps stand by each other: the others near one that this person just harmed. Those who are after them already stay on them, like the one that was hit. Returns those who still have to be roused. */
+  friendsOf(imp: Imp, player: Player): Imp[] {
+    if (imp.kind !== 'imp') return [];
+    const near = [...this.all.values()].filter(o => o !== imp && o.kind === 'imp' && !o.orders && o.state !== 'dead' && far(o, imp) <= HELPS);
+    for (const o of near) if (o.target === player.id) o.provoked = this.adventure.now;
+    return near.filter(o => o.target === null);
   }
 
   /** Someone hit it. `angle` is the way it is pushed. */
