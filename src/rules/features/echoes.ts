@@ -9,6 +9,7 @@ import type { Element } from './build';
 import { bladeOf, sweepTime, touches } from './blade-way';
 import { enemiesNear, isWeapon, WEAPONS, type Weapon } from './combat';
 import type { Feature } from './feature';
+import { dealsAs } from './sources';
 
 /** In milliseconds. lead: from a ghost's first moment until it strikes. gap: the next one comes at least this much later, so that many go off like a ripple. most: but none waits longer than this. shows: how many ghosts one strike shows, only for trying how many look.
  * draws: its wind-up takes so many times as long as that of a person, for a quick swing. slows: so fast it goes on once its blow has been there for `keeps`. */
@@ -45,8 +46,8 @@ export function strike(adventure: Adventure, player: Player, { item, slot, move,
     // Whoever fell or was thrown far off meanwhile isn't there anymore.
     found.forEach((who, i) => later(times[i]!, () => { if (enemiesNear(adventure, who, 0.5).includes(who)) hit(who); }));
     later(Math.max(...times), then);
-  }, later = (at: number, act: () => void) => { if (at <= adventure.now) act(); else worldOf(adventure).due.push({ at, player, run: act }); };
-  due.push({ at: lands + early, player, run: () => run(through) });
+  }, as = (act: () => void) => () => { dealsAs('patch', act); }, later = (at: number, act: () => void) => { if (at <= adventure.now) act(); else worldOf(adventure).due.push({ at, player, run: as(act) }); };
+  due.push({ at: lands + early, player, run: as(() => run(through)) });
   for (let more = 1; more < ECHO.shows; more++) show();
 }
 

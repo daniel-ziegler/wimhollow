@@ -263,6 +263,8 @@ export class Mining implements Scene {
   /** Beside the rock you are mining, a press anywhere close to it goes on with that. */
   engaged(ground: { x: number; z: number }) { const rock = this.here(); return rock && this.now - Math.max(this.mine.touched, this.stroke) < 3500 && Math.hypot(ground.x - rock.x, ground.z - rock.z) < 3.4 ? rock : null; }
   /** Whether people swing, hold or are on their way, so that nothing else is asked of them. */
+  /** While people time their blows: no card should come then. */
+  get working() { return this.busy || this.now - this.mine.touched < 2500; }
   get busy() { return this.isDown || this.going !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {

@@ -4,16 +4,21 @@ import type { WorldMap } from '../../map';
 import type { Feature } from '../feature';
 import { Bellwether } from './bellwether';
 import { backAt, missedNote, type Boss, type BossKind } from './boss';
+import { Knightshift } from './knightshift';
 import { type Spot } from './marks';
+import { LAST, LastSeamantis } from './last';
 import { Seamantis } from './seamantis';
+import { Snufferer } from './snufferer';
 import type { Player } from '../../world';
 import { hasStorm } from '../tower';
 import { comesBack } from './alike';
 
 export { bodiesOf, BOSS, type BossKind, type BossNews } from './boss';
 
-const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot | undefined; readonly make: new (adventure: Adventure, home: Spot) => Boss }>> = {
-  seamantis: { home: map => map.mantis, make: Seamantis }, bellwether: { home: map => map.ram, make: Bellwether },
+const KINDS: Readonly<Record<BossKind, { readonly home: (map: WorldMap) => Spot | undefined; readonly make: (adventure: Adventure, home: Spot) => Boss }>> = {
+  seamantis: { home: map => map.mantis, make: (adventure, home) => new (LAST.on ? LastSeamantis : Seamantis)(adventure, home) }, bellwether: { home: map => map.ram, make: (adventure, home) => new Bellwether(adventure, home) },
+  // Only in the lab until the land has a place for them.
+  knightshift: { home: () => undefined, make: (adventure, home) => new Knightshift(adventure, home) }, snufferer: { home: () => undefined, make: (adventure, home) => new Snufferer(adventure, home) },
 };
 export const BOSS_KINDS = Object.keys(KINDS) as BossKind[];
 export const homeOf = (map: WorldMap, kind: BossKind) => KINDS[kind].home(map);
@@ -28,7 +33,7 @@ const needs = (adventure: Adventure, kind: BossKind) => (player: Player) => { co
 function settle(adventure: Adventure, kind: BossKind) {
   const home = homeOf(adventure.land.map, kind);
   if (!home || !comesBack(adventure, kind, home, Number(adventure.recall(backAt(kind)) ?? 0), needs(adventure, kind))) return;
-  const boss = new KINDS[kind].make(adventure, { x: home.x, z: home.z });
+  const boss = KINDS[kind].make(adventure, { x: home.x, z: home.z });
   all(adventure).set(kind, boss);
   boss.arrive();
 }
@@ -40,7 +45,7 @@ export function hurryBoss(adventure: Adventure, kind: BossKind) {
 
 /** For trying it: one that is awake at once, wherever that is. */
 export function callBoss(adventure: Adventure, kind: BossKind, at: Spot) {
-  const boss = new KINDS[kind].make(adventure, { x: at.x, z: at.z });
+  const boss = KINDS[kind].make(adventure, { x: at.x, z: at.z });
   sendBossesOff(adventure); all(adventure).set(kind, boss);
   boss.arrive(); boss.rouse();
 }
@@ -51,7 +56,7 @@ export const bosses: Feature = {
   joined(adventure, player) {
     for (const boss of bossesOf(adventure)) { boss.welcome(player); boss.share(player); }
     // It may be gone by now, so one that nobody sees hands it out.
-    for (const kind of BOSS_KINDS) { const home = homeOf(adventure.land.map, kind); if (home && adventure.recall(missedNote(kind, adventure.key(player)))) new KINDS[kind].make(adventure, home).welcome(player); }
+    for (const kind of BOSS_KINDS) { const home = homeOf(adventure.land.map, kind); if (home && adventure.recall(missedNote(kind, adventure.key(player)))) KINDS[kind].make(adventure, home).welcome(player); }
   },
   left(adventure, player) { for (const boss of bossesOf(adventure)) boss.settle(player); },
   step(adventure) {

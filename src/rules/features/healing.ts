@@ -13,8 +13,9 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { far as gap } from '../numbers';
+import { braked, far as gap } from '../numbers';
 import { gently } from './simmer';
+import { dealsAs } from './sources';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
@@ -38,8 +39,11 @@ export const WAVES_OF_LIGHT = [
   { heals: 3.2, damage: WEAPONS.cloud_staff.moves[0].damage, back: 1.3, reach: WEAPONS.cloud_staff.reach, wide: [0.75, 1.6] },
   { heals: 7.8, damage: WEAPONS.cloud_staff.moves[1].damage, back: 2.6, reach: WEAPONS.cloud_staff.moves[1].reach, wide: [1.3, 2.9] },
 ] as const;
-/** How fast they go, in tiles each second, and how far ahead of the staff they begin. */
-export const LIGHT_GOES = { speed: 15, from: 0.4 };
+/** They are air, so they shoot out fast and slow down. speed: how fast they leave, in tiles each second. brakes: how hard the air holds them, see `braked`. from: how far ahead of the staff they begin. */
+export const LIGHT_GOES = { speed: 30, brakes: 3.2, from: 0.4 };
+/** How long one takes for all of its way, in milliseconds, and how far it is after so many of them. The browser draws it by the same two. */
+export const lightTakes = (far: number): number => { const { speed, brakes } = LIGHT_GOES; return far / speed * 1000 * (brakes ? brakes / (1 - Math.exp(-brakes)) : 1); };
+export const lightAt = (far: number, ms: number): number => far * braked(Math.max(0, Math.min(1, ms / lightTakes(far))), LIGHT_GOES.brakes);
 /** What a staff does, pulse by pulse over its whole combo: `damage` to an enemy, and `heals` for a friend with a Life Pendant. Null for any other item. */
 export const staffOf = (item: string | undefined): { readonly pulses: readonly { heals: number; damage: number }[] } | null => (item === 'bloom_staff' ? STAFF : item === 'cloud_staff' ? { pulses: WAVES_OF_LIGHT } : null);
 /** Whether this move is the last one of the weapon's combo, its Finisher. */
@@ -81,8 +85,8 @@ export type HealingNews =
   | { turns: number; to: number | null; foe: number | null }
   /** It ends early. lost: whoever it was on is gone or too far away, so whoever goes on may begin anew at once. */
   | { ends: number; lost?: true }
-  /** Someone got health. from: what gave it. */
-  | { heal: number; to: number; much: number; from: HealFrom }
+  /** Someone was healed. much: all that was given, also when less was missing, as with damage. got: how much of it they needed, only when that is less. With 0 there is nothing but the number. from: what gave it. */
+  | { heal: number; to: number; much: number; got?: number; from: HealFrom }
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
@@ -104,16 +108,16 @@ const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
-/** Someone heals someone. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
+/** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
   return OF_WEAPONS.has(from) ? gently(adventure, healer, to, piece, much, part => healNow(adventure, healer, to, part, from, piece)) : healNow(adventure, healer, to, much, from, piece);
 }
 /** What a Simmering Pot at the main hand slows down. */
 const OF_WEAPONS: ReadonlySet<HealFrom> = new Set<HealFrom>(['staff', 'sickle', 'ethereal']);
 function healNow(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const got = giveHealth(adventure, to, tidy(much));
+  const given = tidy(much), got = giveHealth(adventure, to, given);
+  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
-  tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * (piece?.grudge ?? 1);
@@ -246,7 +250,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
-    wield(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' });
+    dealsAs('swing', () => { wield(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;

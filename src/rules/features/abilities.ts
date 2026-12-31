@@ -44,6 +44,8 @@ const FAR = 40;
 /** By person and item, so that changing pieces doesn't make one ready sooner. */
 const waits = new WeakMap<Adventure, Map<string, number>>();
 const waitsIn = (adventure: Adventure) => waits.get(adventure) ?? waits.set(adventure, new Map()).get(adventure)!;
+/** Why Shift can't go off yet. */
+export const notYet = (energy: Energy, left: number): string => { const s = Math.max(1, Math.ceil(left / 1000)); return `${RELEASES[energy].name} is ready again in ${s} second${s === 1 ? '' : 's'}.`; };
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 /** Makes what someone has in a slot ready at once. */
@@ -65,9 +67,6 @@ export function sooner(adventure: Adventure, player: Player, slot: PressSlot, ms
   all.set(key, adventure.now + left);
   adventure.news('abilities', { slot, ready: left, every: everyOf(piece, ability) } satisfies AbilityNews as Note, player);
 }
-
-/** Why Shift can't go off yet. */
-export const notYet = (energy: Energy, left: number): string => { const s = Math.max(1, Math.ceil(left / 1000)); return `${RELEASES[energy].name} is ready again in ${s} second${s === 1 ? '' : 's'}.`; };
 
 export const abilities: Feature = {
   gear: true,

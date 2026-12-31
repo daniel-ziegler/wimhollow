@@ -22,4 +22,7 @@ it('joins the lists of what is new entry by entry', () => {
   // One that is asked about again moves up as it did there, and a remark stays above its entry.
   const again = joinLists(list(e('a'), '  // About b.', e('b'), e('c')), list(e('mine'), e('a'), '  // About b.', e('b'), e('c')), list(e('c', 1), e('a'), '  // About b.', e('b')));
   expect([again.text, again.clean]).toEqual([list(e('c', 1), e('mine'), e('a'), '  // About b.', e('b')), true]);
+  // What was answered here isn't asked again because the other side changed its line, only for a new round.
+  const answered = (id: string) => e(id).replace(' },', ", old: true, said: 'Feels good' },"), kept = joinLists(list(e('b')), list(answered('a'), answered('b')), list(e('a', 0, 'theirs'), e('b', 1)));
+  expect([kept.text, kept.clean]).toEqual([list(answered('a'), e('b', 1)), true]);
 });

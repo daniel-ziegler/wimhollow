@@ -11,10 +11,11 @@ const pulls = (before: number, after: number, aside = 0): PullShape => ({ before
 export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } = {
   fists: [pulls(45, 90), pulls(45, 90), pulls(60, 130)],
   thorn_sword: [pulls(50, 110, 0.25), pulls(50, 110, -0.25), pulls(60, 130)],
-  greatsword: [pulls(80, 170, 0.3), pulls(80, 170, -0.3), pulls(140, 230, 0.15)],
+  greatsword: [pulls(80, 170, 0.3), pulls(80, 170, -0.3), pulls(110, 230, 0.15)],
   harvest_sickle: [pulls(50, 110, 0.25), pulls(55, 100, -0.25), pulls(55, 120, 0.25), pulls(75, 90, -0.15), pulls(90, 180, -0.15)],
   acorn_maul: [pulls(70, 120), pulls(70, 120)],
   moonsliver: [pulls(50, 130), pulls(55, 90, -0.25), pulls(55, 90, 0.25), pulls(55, 90, -0.25), pulls(60, 180)],
+  nightglass_daggers: [pulls(50, 80, 0.2), pulls(50, 80, -0.2), pulls(50, 80, 0.2), pulls(50, 80, -0.2), pulls(60, 60), pulls(60, 90), pulls(55, 200)],
   frostfang: [pulls(100, 170, -0.3), pulls(100, 170, 0.3), pulls(95, 210, -0.3), pulls(80, 150)],
   bellringer: [pulls(150, 260, 0.35), pulls(150, 260, -0.35), pulls(130, 170)],
   acorn_shield: [pulls(50, 110, 0.25), pulls(50, 110, -0.25), pulls(80, 150)],

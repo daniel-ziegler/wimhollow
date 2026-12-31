@@ -1,7 +1,5 @@
 // The health over a friend's head: a small round green bar, where enemies have an angular red one with marks and horns. It shows only while they are hurt, and always while you hold something that heals.
-
-/** below: with less than this part of their health somebody's bar turns orange and gets a heart. */
-export const hurtSign = { below: 0.35 };
+import { hurtSign } from './others';
 
 /** heals: you hold something that heals, so everyone's shows and is thicker. meant: whom your healing goes to right now. ui/features/groups.ts keeps both up to date. */
 export const allyBars = { heals: false, meant: null as number | null };

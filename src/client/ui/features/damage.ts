@@ -1,13 +1,15 @@
 // The numbers over an enemy that say how much health you took from it. Only your own hits show: what friends do is in the enemy's health bar. Health that you lose shows in your hearts, and healing in green, in view/features/healing.ts.
 // They are always whole and rounded up (`whole`), and never change what a hit really does.
 import './damage.css';
-import { LOOK, type Element } from '../../pack/look';
+import { LOOK } from '../../pack/look';
 import { whole } from '../../../rules/numbers';
 import { elementsOf } from '../../elements';
 import { fightOf, type Harm } from '../../fight';
 import type { Game } from '../../game';
 import { barHeight } from '../../view/features/bar-height';
 import type { Pin } from '../../view/view';
+import { CREAM, GOLD, OVER, TALL, TINTS } from './damage-colors';
+import { SOURCES, SourceNumbers } from './damage-sources';
 import type { App } from './screen';
 
 export interface NumberLook {
@@ -28,9 +30,6 @@ export const LOOKS = {
   elements: { size: 1.1, motion: 'float', colors: 'element', strong: 'last', letters: 'round' },
 } as const satisfies Record<string, NumberLook>;
 
-const CREAM = '#fff3c0', GOLD = '#ffc93d';
-/** The numbers of each element, on any ground. */
-export const TINTS: Partial<Record<Element, readonly [usual: string, strong: string]>> = { fire: ['#ffb27a', '#ff7a2e'], lightning: ['#b8f4ff', '#5fe3ff'], life: ['#d3f7b0', '#8fe06a'], wind: ['#dcfbee', '#a5efda'], shadow: ['#dc9cff', '#c565ff'], radiance: ['#fff0a6', '#ffdf5c'] };
 /** From here on a hit takes a lot. A strong number is so much bigger. */
 const MUCH = 15, BIGGER = 1.62;
 /** What comes on top of a blow, such as a burn, is smaller. */
@@ -43,8 +42,6 @@ const TOGETHER = 90, BURNS = 700;
 const STAYS = 900;
 /** So many at once. Then the oldest go. */
 const MOST = 18;
-/** How far over the head it begins, in tiles, clear of the health bar, and how tall the bosses are. */
-const OVER = 0.32, TALL = { wartlock: 3.9, bellwether: 3.6, seamantis: 3.9 } as const;
 /** Free places over a head to try in turn: numbers to the side, and lines up. */
 const PLACES = [[0, 0], [-1, 0], [1, 0], [0, 1], [-1, 1], [1, 1], [0, 2], [-1, 2], [1, 2]] as const;
 
@@ -64,15 +61,19 @@ export class DamageNumbers {
   private readonly fight; private readonly hud = document.getElementById('hud')!;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(private readonly app: App) { this.fight = fightOf(app.game); this.beats = beatsOf(app.game); }
-  clear() { for (const n of this.all.splice(0)) this.drop(n); this.burns.clear(); }
+  /** What shows where each number comes from. What is below is how it was before that, for comparing. */
+  private readonly sources: SourceNumbers;
+
+  constructor(private readonly app: App) { this.fight = fightOf(app.game); this.beats = beatsOf(app.game); this.sources = new SourceNumbers(app); }
+  clear() { this.sources.clear(); for (const n of this.all.splice(0)) this.drop(n); this.burns.clear(); }
   private drop(n: Live) { this.app.pin(n.pin, null); n.pin.remove(); }
 
   /** Call it once the fight has moved on, and before the picture is drawn. */
   frame(now: number) {
     for (const n of this.all) this.follow(n);
-    for (const h of this.fight.harmed) if (h.by === this.app.game.you) this.add(h, now);
-    if (this.fight.harmed.length) this.beats.clear();
+    const before = SOURCES.way === 'before';
+    this.sources.frame(now, before ? [] : this.fight.harmed);
+    if (before) for (const h of this.fight.harmed) if (h.by === this.app.game.you && !h.guess) this.add(h, now);
     while (this.all[0] && now >= this.all[0].began + STAYS) this.drop(this.all.shift()!);
     for (const [who, { at }] of this.burns) if (now - at > BURNS) this.burns.delete(who);
   }

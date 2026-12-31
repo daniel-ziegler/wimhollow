@@ -3,8 +3,6 @@
 import { floorParts, outlineOf } from '../../../rules/floor-parts';
 import { CURVE, formOf, pathOf } from '../../../rules/wall-forms';
 import { QUICK } from '../../address';
-import { hurtSign } from '../../ally-bars';
-import { isMate } from '../../groups';
 import { ahead, gently } from '../../view/ahead';
 import type { PathNews } from '../../../rules/features/ending';
 import { middleOfSquare, type MapNews, SQUARE } from '../../../rules/features/map';
@@ -12,7 +10,9 @@ import type { WorldMap } from '../../../rules/map';
 import type { Thing, ThingKind } from '../../../rules/things';
 import { exploredOf, hearExplored, isExplored } from '../../explored';
 import type { Person } from '../../game';
+import { isMate } from '../../groups';
 import { HOME } from '../../home';
+import { hurtSign } from '../../others';
 import { isShutOff, noHomes } from '../../../rules/features/homeward';
 import { mistOf } from '../../mist';
 import { companionOf } from '../../companion';
@@ -382,9 +382,8 @@ export const map: StartScreen = app => {
     }
     for (const person of game.people.values()) {
       if (person === me) continue;
-      const p = inside(spot(person.shown), 8);
       // Whoever isn't in your group is only a small dot.
-      const mate = isMate(game, person.id);
+      const p = inside(spot(person.shown), 8), mate = isMate(game, person.id);
       sign(p, (p.out ? 0.8 : 1) * (mate ? 1.1 : 0.62), 0, () => {
         pen.beginPath(); pen.arc(0, 0, 5, 0, 7);
         pen.lineWidth = 6.5; pen.stroke(); pen.strokeStyle = CREAM; pen.lineWidth = 3.4; pen.stroke();

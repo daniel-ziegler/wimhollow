@@ -72,7 +72,7 @@ it('sells the Spirit Mount once, only to whoever brought the soup, and lets nobo
   }, false, true, true);
   const you = world.join('You', 0), run = (ms: number) => { for (let t = 0; t < ms; t += 50) { now += 50; world.step(50); adventure.step(); } };
   const gems = () => adventure.bag(you).glow_gem ?? 0, buy = () => { steed.ask!(adventure, you, { buy: true }); }, rides = (x: number, z: number) => { steed.ask!(adventure, you, { x, z, way: 0 }); };
-  adventure.joined(you); beginStage(adventure, you, 'stump-spirit', run); adventure.moveTo(you, SPIRIT_AT.x + 7.4, SPIRIT_AT.z + 5.2); run(100);
+  adventure.joined(you); beginStage(adventure, you, 'stump-spirit', run); adventure.moveTo(you, SPIRIT_AT.x + 8.6, SPIRIT_AT.z - 0.3); run(100);
   const had = gems(), begins = { x: you.x, z: you.z };
   rides(you.x + 1, you.z); buy(); run(400); expect(you.x).toBeCloseTo(begins.x); expect(gems()).toBe(had);
   stumpSpirit.ask!(adventure, you, { gives: true }); buy(); expect(gems()).toBe(had);

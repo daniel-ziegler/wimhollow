@@ -15,9 +15,9 @@ export interface PatchStep {
 }
 export const PATCH_STEPS = [
   { id: 'first', name: 'Your first patch', first: ['ladybird', 'cloth_heart'], others: [] },
-  { id: 'tricks', name: 'Each has a trick of its own', first: ['mosquito', 'puffcap'], others: ['lucky_penny', 'dragonfly', 'stag_beetle', 'grasshopper', 'spinning_top', 'quilted_heart', 'acorn_rattle', 'bluebell'] },
+  { id: 'tricks', name: 'Each has a trick of its own', first: ['mosquito', 'puffcap'], others: ['lucky_penny', 'dragonfly', 'stag_beetle', 'grasshopper', 'spinning_top', 'quilted_heart', 'acorn_rattle', 'bluebell', 'turtle', 'burdock'] },
   { id: 'elements', name: 'Elements', first: ['fire_patch'], others: ['lightning_patch', 'life_patch', 'shadow_patch', 'radiance_patch'] },
-  { id: 'price', name: 'Strong, but with a price', first: ['grumpy_stone'], others: ['quick_feather', 'bramble_thorn'] },
+  { id: 'price', name: 'Strong, but with a price', first: ['grumpy_stone'], others: ['quick_feather', 'bramble_thorn', 'red_kerchief'] },
   { id: 'energy', name: 'Energy', first: ['full_moon'], others: ['swallow', 'rain_barrel', 'pocket_watch', 'hourglass', 'cuckoo_clock', 'clothespin'] },
   { id: 'chains', name: 'Chains', first: ['woodpecker', 'firecracker'], next: ['glass_bead'], others: ['fireball_patch', 'healing_patch', 'knife_patch', 'echo_shell', 'crow_feather', 'hedgehog', 'firefly', 'balm_leaf', 'queen_bee', 'bead_string', 'bead_corner', 'slingshot', 'domino', 'snowball', 'jam_jar', 'kettle_drum', 'blood_thistle'] },
   { id: 'neighbours', name: 'Neighbours', first: ['sunflower'], others: ['sun_button', 'shy_snail', 'hot_coal', 'pinwheel', 'fairy_ring', 'magpie_nest', 'hand_mirror', 'twin_cherry'] },

@@ -66,6 +66,23 @@
 #bench .go:hover:not(:disabled) { background: var(--button-lit); }
 #bench .go:active:not(:disabled) { transform: translateY(calc(5 * var(--c))); box-shadow: inset 0 calc(13 * var(--c)) 0 var(--button-top), 0 calc(2 * var(--c)) 0 var(--ink); }
 #bench .go:disabled { opacity: 1; border-color: #a39a9c; background: #ece4d3; color: #7c7185; box-shadow: none; }
+/* What the thing does is in words that people can read, also where that is long. Then the card scrolls, and the button stays below it. Nothing asks how many while there isn't enough for one. */
+@container pane (min-height: 521px) or (max-aspect-ratio: 6/5) {
+  #bench article.with-about { box-sizing: border-box; padding-bottom: 0; scrollbar-width: thin; scrollbar-color: #dcc9a0 transparent; }
+  #bench article.with-about > * { flex: none; }
+  #bench .with-about .go { position: sticky; z-index: 1; bottom: calc(16 * var(--c)); margin-bottom: calc(24 * var(--c)); outline: calc(16 * var(--c)) solid var(--l-card, var(--paper)); box-shadow: 0 calc(28 * var(--c)) 0 calc(8 * var(--c)) var(--l-card, var(--paper)); }
+  #bench .with-about .amount.none { display: flex; justify-content: flex-end; }
+  #bench .with-about .amount.none > :is(button, .rail), #bench .with-about .amount.none p span { display: none; }
+}
+/* A computer's window: what it takes stands in pairs. */
+@container pane (min-aspect-ratio: 6/5) and (min-height: 521px) {
+  #bench article.with-about { --all: calc(434 - 82 * var(--none, 0) + 46 * var(--pairs, 4) + var(--about, 0)); --c: max(.52px, min(max(var(--art), .6px), (100cqh - 14px) / var(--all))); }
+  #bench .with-about ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: calc(28 * var(--c)); }
+  #bench .with-about li.made-too { grid-column: 1 / -1; }
+  #bench .with-about li:not(.made-too) { font-size: min(26 * var(--c), 1rem); line-height: 1.05; }
+  #bench .with-about li:not(.made-too) b { font-size: min(31 * var(--c), 1.15rem); }
+  #bench .with-about li:not(.made-too) i:empty { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) { #bench .made > img { animation: made .3s ease-out; } @keyframes made { from { transform: scale(.4); } } }
 
 /* A tall window: the recipes above, the card below. */
@@ -73,7 +90,7 @@
   #bench .page { margin-top: 56px; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(24 * var(--p)) calc(34 * var(--p)) calc(30 * var(--p)); }
   #bench .recipes { padding-left: 0; align-self: stretch; }
   #bench article { --c: min(1px, 100cqw / 676, 62cqh / var(--all)); align-self: center; }
-  #bench article.with-about { --c: min(.62px, 64cqh / var(--all)); width: min(100%, 560px); }
+  #bench article.with-about { --c: .56px; width: min(100%, 560px); max-height: 66cqh; }
 }
 /* A low window, such as a phone on its side: what it takes on the left of the card, how many on the right. */
 @container pane (max-height: 520px) and (min-aspect-ratio: 6/5) {

@@ -12,6 +12,7 @@ import { SickleFlights } from '../sickle-flight';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
+import { actor } from '../../others';
 
 const SLAMS = tuned('bellringer', 'Jump slam', { far: SLAM.far, damage: WEAPONS.bellringer.special.damage, wide: SLAM.wide, ring: SLAM.ring, stuns: SLAM.stuns, full: SLAM.full, more: SLAM.more.damage, moreRing: SLAM.more.ring, further: SLAM.further }, {
   far: ['How far you jump, in tiles', 0, 8], damage: ['Damage', 5, 120], wide: ['How wide it hits, in tiles', 0.5, 5], ring: ['How far the ring goes, in tiles', 1, 10], stuns: ['Stun, ms', 0, 4000],
@@ -42,10 +43,11 @@ function live(game: Game): Scene {
         const person = game.people.get(who), weapon = person?.holds ?? null;
         if (!person || !isHeld(weapon) || heldFor(weapon, now - since) < 1) { full.delete(who); continue; }
         if (full.has(who)) continue;
-        full.add(who); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: 6 });
+        full.add(who); actor(who); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: 6 });
         const at = person.shown;
         air.ring({ x: at.x, z: at.z, far: 0.9, from: 0.2, at: now, ends: now + 180, tint: tintOf(weapon, elementsOf(game).edges.get(who)) });
       }
+      actor(null);
       for (const who of full) if (!fight.charging.has(who)) full.delete(who);
     },
   };

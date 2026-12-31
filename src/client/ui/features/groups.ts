@@ -4,11 +4,12 @@
 import { GROUP, type GroupsNews } from '../../../rules/features/groups';
 import { kinOf } from '../../../rules/features/combat';
 import { rightOf } from '../../../rules/clicks';
-import { allyBars, hurtSign } from '../../ally-bars';
+import { allyBars } from '../../ally-bars';
 import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Person } from '../../game';
 import { hearGroups, isMate, matesOf } from '../../groups';
+import { hurtSign } from '../../others';
 import { studio, type Clothes } from '../../view/studio';
 import { isReady } from '../../view/wear';
 import { side, type StartScreen } from './screen';
