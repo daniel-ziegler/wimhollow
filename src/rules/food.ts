@@ -4,7 +4,7 @@ import { DISHES, isDishId, plantsOf, unboosted, versionOf, type DishId, type FIN
 import { MENU, type DeliciousId, type ShiningId } from './gear-items';
 import { LASTS as DISH_LASTS } from './station';
 import type { ItemId } from './items';
-import { FIXED, isTrick, lastsIn, seasonOf, spicesIn, type Season } from './spices';
+import { FIXED, isTrick, lastsIn, seasonOf, spicesIn, strongIn, type Season } from './spices';
 import { phaseAt } from './daytime';
 
 /** The buffs and how much each does: raw, with two of the plant in a dish, with three, and with two or three of it out of the oven. What only counts in whole steps is as strong with two as with three. Never rename one, because running buffs are saved with it. */
@@ -152,7 +152,7 @@ const LIST = {
 /** What a version of a dish has more than the plain one: this part of its strength and of its time. Tobias chose these. */
 export const BETTER: Readonly<Record<Version, { stronger: number; longer: number }>> = { plain: { stronger: 0, longer: 0 }, tasty: { stronger: 0.25, longer: 0.5 }, delicious: { stronger: 0.5, longer: 1 } };
 /** How many times as strong and as long as the plain dish: what the version adds, and what honey and edelweiss do. */
-const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season); return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer : 0) + lastsIn(season) / 100 }; };
+const timesOf = (food: FoodId, season?: Season) => { const { stronger, longer } = BETTER[versionOf(food)], on = spicesIn(season), more = 1 + strongIn(season) / 100; return { strength: 1 + stronger + (on.includes('edelweiss') ? FIXED.stronger * more : 0), length: 1 + longer + (on.includes('grumble_honey') ? FIXED.longer * more : 0) + lastsIn(season) / 100 }; };
 /** What can be a little stronger. The others only count in whole steps, or there is nothing about them that could be more, so in a better dish they just last longer. */
 const GROWS: readonly BuffId[] = ['mends', 'shows', 'armor', 'crits', 'hearts', 'glows', 'luck', 'flow', 'saves', 'rages', 'strikes', 'quick'];
 const neat = (much: number) => Math.round(much * 1000) / 1000;
@@ -214,7 +214,7 @@ export const SHARES = 6;
 export const isShared = (food: FoodId): boolean => { const id = unboosted(food); return isDishId(id) && DISHES[id].shares === true; };
 /** What works for a friend close by after somebody else ate this: its buffs, without the surprise and without the trick of a spice. null if it would bring them nothing, or if three other foods work for them already, because nobody loses what they chose themselves. */
 export function afterShare(eaten: readonly Eaten[], food: FoodId, now: number, season?: Season): Eaten[] | null {
-  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id)), lastsIn(season)), all = eating(food, now, fixed), hidden = surpriseOf(food);
+  const fixed = seasonOf(spicesIn(season).filter(id => !isTrick(id)), lastsIn(season), strongIn(season)), all = eating(food, now, fixed), hidden = surpriseOf(food);
   const next = { ...all, does: Object.fromEntries(Object.entries(all.does).filter(([buff]) => !Object.hasOwn(hidden, buff))) as Buffs };
   const old = eaten.filter(e => e.until > now), same = old.find(e => e.food === food);
   if (covered(next, now + next.lasts * RENEWS, old) || (same && surprises(same))) return null;
