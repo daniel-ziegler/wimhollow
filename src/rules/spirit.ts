@@ -11,11 +11,11 @@ export const ENERGIES: Record<Energy, { name: string; most: number; fights: numb
   white: { name: 'White Spirit', most: 60, fights: 5, calm: 16 },
 };
 /** What Shift does with each kind. lasts: how long it goes on, or waits for you. wait: until it can be done again. Milliseconds.
- * costs: what it takes at once. yellow: every swing that hits gives back so much, once however many it hits and however often, and the main hand is so much faster. blue: the next right click is so many times as strong, however long it waits. white: so many dashes besides those of the boots, each of which cuts everyone on its way once. wide: how far beside that way it reaches, in tiles, up to the edge of an enemy.
- * stacks: for a pendant with an element from the board. So many more stacks for each level of it: in a Rush with every hit of the main hand, and with a Surge once on everyone whom that right click hits. The dashes of a Flit put on its level by themselves. */
+ * costs: what it takes at once. yellow: every swing that hits gives back so much, once however many it hits and however often, and the main hand is so much faster. blue: the next strike is so many times as strong, a left click or a right click, whichever comes first. white: so many dashes besides those of the boots, each of which cuts everyone on its way once. wide: how far beside that way it reaches, in tiles, up to the edge of an enemy.
+ * stacks: for a pendant with an element from the board. So many more stacks for each level of it: in a Rush with every hit of the main hand, and with a Surge once on everyone whom that strike hits. The dashes of a Flit put on its level by themselves. */
 export const RELEASES = {
   yellow: { name: 'Rush', lasts: 4000, wait: 20_000, costs: 15, gives: 4, quicker: 0.25, tops: 1.8, stacks: 1 },
-  blue: { name: 'Surge', wait: 20_000, costs: 40, stronger: 1.6, stacks: 2 },
+  blue: { name: 'Surge', lasts: 10_000, wait: 20_000, costs: 40, stronger: 2, stacks: 2 },
   white: { name: 'Flit', lasts: 6000, wait: 20_000, costs: 30, dashes: 3, damage: 18, stagger: 260, wide: 0.55 },
 };
 /** What a Rush does with this much Efficacy on the yellow pendant: how much faster the main hand is, and what each swing that hits gives. `tops` is as far as Efficacy goes for it, so that no patchwork brings back the Rush from before, which was twice as strong. */

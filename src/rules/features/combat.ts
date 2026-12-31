@@ -355,6 +355,8 @@ export interface Foe { /** Not an enemy but something in the way, such as a thre
 /** A blow of someone's weapon that landed. move: which one of its combo, from 0. */
 export interface Struck { player: Player; who: Imp | Foe; damage: number; dir: number; move: number; /** It came from the other side, see turned.ts. */ turned?: boolean; /** By the tip of a spear. */ tip?: boolean; /** So many milliseconds ago is what the player saw. */ behind?: number; /** It sent out a ring of its own already. */ rang?: true; /** Each of these counts by itself for someone's shadow, which comes from any side for it. */ apart?: true }
 /** Called for each of them, after it did its damage, in worlds with gear. Elements and anything else that comes on top of a blow add themselves here. */
+/** Called as a left click begins, before anything of it is worked out. leaves: after how many milliseconds it sends something out, or null for a blade. */
+export const LEFTS: ((adventure: Adventure, player: Player, leaves: number | null) => void)[] = [];
 export const STRUCK: ((adventure: Adventure, struck: Struck) => void)[] = [];
 /** Ends what somebody's weapon was about to send out, and returns whether there was anything. For every weapon in CASTS, see `interrupt`. */
 export const BROKEN: ((adventure: Adventure, player: Player) => boolean)[] = [];
@@ -679,6 +681,7 @@ class Fight {
     const cast = CASTS[name], { spent } = hero;
     hero.spent = null;
     if (spent && now <= spent.until && next === spent.move) return;
+    if (adventure.gear) for (const heard of LEFTS) heard(adventure, player, cast ? (move.contact - into) / quick : null);
     if (cast) cast(adventure, player, at, quick, dir, hero.move, into, { late: Math.max(0, Math.min(MOST_AWAY, now - SEEN_LATE - behind - seen)), behind: SEEN_LATE + behind });
     else {
       const fair = Math.hypot(...pull) <= move.pull * MOST_PULL + STRETCH + (move.seeks ?? 0), to = fair ? [player.pulled[0] + pull[0], player.pulled[1] + pull[1]] as const : player.pulled;

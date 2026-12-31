@@ -2,7 +2,6 @@
 import { expect, it } from 'vitest';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
 import { STEP_MS } from '../src/rules/config';
-import { MOMENT } from '../src/rules/features/between';
 import { boardOfWay, liesWell, prepareBetween } from '../src/rules/features/between-try';
 import { ABILITIES } from '../src/rules/features/abilities';
 import { buildOf, USED } from '../src/rules/features/build';

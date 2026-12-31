@@ -72,7 +72,7 @@ export function stateEffects(e: Element, bends: readonly Bend[] = []): Effect[] 
 export function releaseEffects(energy: Energy, efficacy = 1): Effect[] {
   const { yellow, blue, white } = RELEASES, rush = rushWith(efficacy);
   if (energy === 'white') return [{ does: stat('charge', white.dashes, true), lasts: white.lasts }, { when: 'dash_hit', does: { k: 'damage', much: white.damage * efficacy }, to: 'enemy' }];
-  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'right_next', does: stat('both', blue.stronger - 1) }];
+  return energy === 'yellow' ? [{ does: stat('attack', rush.quicker), lasts: yellow.lasts }, { when: 'hit', does: { k: 'gain', much: rush.gives }, once: true }] : [{ when: 'strike_next', does: stat('both', blue.stronger - 1), waits: blue.lasts }];
 }
 
 // ---- patches ----
@@ -252,8 +252,8 @@ export const usedBy = (item: ItemId): keyof typeof WHENS => (wearOf(item) === 'b
 /** Whether a main hand's right click triggers patches as its Finisher does. The bolts of the Silver Staff don't, because magic-bolt.ts counts them as a move of their own. */
 export const rightTriggers = (item: ItemId) => item !== 'storm_staff';
 /** When the element of a pendant gets onto enemies. */
-const PUTS = { yellow: 'shift_hit', blue: 'right_next', white: 'dash_hit' } as const satisfies Record<Energy, unknown>;
-/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. A pendant puts it on with what Shift does: on top of every hit in a Rush, once with the right click that takes a Surge, and with the dashes of a Flit. */
+const PUTS = { yellow: 'shift_hit', blue: 'strike_next', white: 'dash_hit' } as const satisfies Record<Energy, unknown>;
+/** What an element does to a piece. Boots hit nobody themselves: a ring runs out from where the dash ends. A pendant puts it on with what Shift does: on top of every hit in a Rush, once with the strike that takes a Surge, and with the dashes of a Flit. */
 export function elementOn({ item, stronger, embers, might = 1 }: Pick<SlotBuild, 'item' | 'stronger' | 'embers' | 'might'>, element: Element): Effect[] {
   const energy = energyIn(item), puts: Does = { k: 'stack', state: element, many: round((ELEMENTALS[element].hold.marks?.each ?? 1) * might * (energy === 'yellow' || energy === 'blue' ? RELEASES[energy].stacks : 1)) };
   if (wearOf(item) === 'boots') return [{ when: 'dash_end', does: { k: 'damage', much: RING.damage * stronger }, to: 'all', within: ringOf(item) }, { when: 'dash_end', does: puts, to: 'hit' }];
