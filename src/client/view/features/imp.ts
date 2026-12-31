@@ -11,7 +11,7 @@ import { kindOf } from '../../../rules/features/kinds';
 import { wayDone } from './closer-strip';
 import type { Strip } from './figures';
 import { CLOSERS } from '../../../rules/features/kinds/closers';
-import { ROCK } from '../../../rules/features/nets';
+import { heaves } from '../../../rules/features/kinds/netter';
 import { hump } from './beast';
 import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
@@ -129,6 +129,8 @@ let held: { bundle: THREE.BufferGeometry; open: THREE.BufferGeometry; rock: THRE
 // Marked like people, so that nobody's see-through version shows on top of an imp.
 
 /** How a Snare imp throws a rock: how long the arm takes to come over, where it lets go, as an angle that is 0 straight up and grows to the front, and how big the rock is. */
+/** How it holds the rock up before a throw that has no mark. */
+const HEAVES = { hurl: -0.3, aside: 0.12, reach: 0.55, rock: 1.2 };
 const HURLS = 150, LETS_GO = 0.75, ROCK_SIZE = 1;
 const OUT_RIGHT = new THREE.Vector3(-1, 0, 0), AIMS = new THREE.Vector3();
 
@@ -225,11 +227,13 @@ export class ImpFigure {
       case 'swell': { const e = out3(clamp(imp.t / 260)); lifts = e; tall = 1 + 0.13 * e + 0.03 * Math.sin(t * 14); y = 2.5 * e; pitch = -0.1 * e; roll = Math.sin(t * 22) * 0.04 * clamp(t); flare = 0.5 * e; arms = 1.4 * e; break; }
       // One arm: it reaches far behind itself with the rock, turns its whole body after it, and hurls it forward over its shoulder. It leaves the hand at the very end.
       case 'snarl': {
-        const left = ROCK.wind - imp.t, back = out3(clamp(imp.t / (ROCK.wind * 0.55))), dips = hump(clamp(imp.t / (ROCK.wind * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
+        const long = heaves(), left = long - imp.t, back = out3(clamp(imp.t / (long * 0.55))), dips = hump(clamp(imp.t / (long * 0.35))), on = clamp(1 - left / HURLS) ** 1.6;
         hurl = mix(mix(-2.6, -0.95, back), LETS_GO, on); aside = mix(0.5 + 0.55 * back, 0.42, on); reach = 1 + 0.25 * back + 0.25 * on;
         tall = 1 - 0.16 * dips - 0.08 * back + 0.2 * on; pitch = 0.22 * dips - 0.34 * back + 0.62 * on; turn = -1.05 * back + 1.35 * on; roll = 0.16 * back - 0.2 * on + Math.sin(t * 40) * 0.02 * back * (1 - on);
         arms = 0.7 * back; flare = 0.4 * back - 0.6 * on; hot = left < 200 ? 0.45 : 0.14 * back;
-        this.rock!.scale.setScalar(Math.max(0.001, clamp(imp.t / 110) * ROCK_SIZE / UNIT));
+        this.rock!.scale.setScalar(Math.max(0.001, clamp(imp.t / 110) * ROCK_SIZE * (TELLS.on ? HEAVES.rock : 1) / UNIT));
+        // Without a mark where it lands, it heaves a bigger rock up high above its hair, where it shows from every side.
+        if (TELLS.on) { hurl = mix(mix(-2.6, HEAVES.hurl, back), LETS_GO, on); aside = mix(HEAVES.aside * back, 0.3, on); reach = 1 + HEAVES.reach * back; tall = 1 - 0.2 * dips + 0.14 * back; pitch = 0.25 * dips - 0.3 * back + 0.62 * on; turn = -0.25 * back + 0.5 * on; roll = Math.sin(t * 40) * 0.03 * back * (1 - on); arms = 1.2 * back; hot = left < 200 ? 0.2 : 0; }
         break;
       }
       case 'snap': case 'pounce': if (this.snare && state === 'snap') {

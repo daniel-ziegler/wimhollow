@@ -1,5 +1,5 @@
 // Where something sets off that a patch throws as a blow lands, such as a Fireball or knives: from the blade, and along with its swing.
-// A patch answers a moment after the blow (CHAIN.step in rules/patchwork.ts), and by then the blade has long stopped. So the server says at the blow what will come (`soon`), and it comes off the blade right then: it drifts on the way the blade goes, until it is thrown.
+// A patch answers a moment after the blow (CHAIN.step in rules/patchwork.ts), and by then the blade has long stopped. So the server says at the blow what will come (`soon`), and it comes off the blade right then and is already on its way, slowly, until it is thrown. From where it leaves the blade it goes in a straight line to the enemy, because Tobias found every bend in it odd.
 import * as THREE from 'three';
 import { kindOf } from '../../rules/features/kinds';
 import { moveIn } from '../../rules/features/combat';
@@ -10,8 +10,8 @@ import type { Game } from '../game';
 import { acrossOf } from '../makings/ways';
 import { onBlade, tipOf } from './people';
 
-/** late: how long after a blow something still belongs to it, in milliseconds. front: up to how far to the side the blade itself counts as in front, in radians. before and past: where on the arc it leaves the blade otherwise, and how far it drifts, on either side of the front. grown: the part of its wait in which it grows from a spark to its size. */
-const OFF = { late: 420, front: 0.7, before: 0.6, past: 0.6, grown: 0.75 } as const;
+/** late: how long after a blow something still belongs to it, in milliseconds. front: up to how far to the side the blade itself counts as in front, in radians. before: how far to the side of the front it leaves the blade otherwise. creeps: the part of its way to the enemy, or to a spot in front, that it goes before it is thrown. grown: the part of its wait in which it grows from a spark to its size. */
+const OFF = { late: 420, front: 0.7, before: 0.5, creeps: 0.15, grown: 0.75 } as const;
 /** For how long it waits for the throw beyond the time that the server gave, in milliseconds. Then nothing came of it. */
 const GIVES_UP = 160;
 interface Spot { x: number; y: number; z: number }
@@ -38,9 +38,8 @@ export function looseAt(game: Game, one: Loose, now: number, lean = 0): Spot | n
   const person = game.people.get(one.who); if (!person) return null;
   const q = clamp((now - one.at) / one.ms), { x, z } = person.shown, at = one.goes ? null : tipNow(game, one.who);
   if (at && Math.abs(wrap(Math.atan2(at.x - x, at.z - z) - one.dir)) < OFF.front) return { x: at.x, y: Math.max(0.45, at.y), z: at.z };
-  // Never still: it slows down a little, and is still on its way when it is thrown.
-  const turn = one.dir + lean + one.from + (one.goes * OFF.past - one.from) * (1 - (1 - q) ** 1.3), far = Math.min(one.far + 0.15 * q, roomTo(game, x, z, turn));
-  return { x: x + Math.sin(turn) * far, y: one.high + (0.72 - one.high) * q, z: z + Math.cos(turn) * far };
+  const turn = one.dir + lean + one.from, far = Math.min(one.far, roomTo(game, x, z, turn)), room = Math.max(far, Math.min(4, roomTo(game, x, z, one.dir + lean))), on = OFF.creeps * q;
+  return { x: x + Math.sin(turn) * far * (1 - on) + Math.sin(one.dir + lean) * room * on, y: one.high + (0.72 - one.high) * on, z: z + Math.cos(turn) * far * (1 - on) + Math.cos(one.dir + lean) * room * on };
 }
 /** How large it has grown, from 0 to 1. */
 export const grownIn = (one: Loose, now: number) => clamp((now - one.at) / (one.ms * OFF.grown));

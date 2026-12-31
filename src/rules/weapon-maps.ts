@@ -34,11 +34,11 @@ export const WEAPON_MAPS = {
   harvest_sickle: at(1, 'woods', 'garden5', { starberry: 3 }),
   acorn_maul: at(1, 'brook', 'garden15', { dewberry: 3 }),
   greatsword: at(1, 'giants', 'garden13', { acorn_squash: 2 }),
-  willow_bow: at(3, 'birches', 'garden9', { elderberry: 2 }),
+  willow_bow: at(3, 'birches', 'garden9', { unicorn_carrot: 2 }),
   storm_staff: at(5, 'caps', 'garden8', { wobble_stone: 2 }),
   clover_boots: at(5, 'shelves', 'garden11', { heartbeet: 2 }),
   // The last of the three piles there.
-  silver_shield: at(5, 'puffs', 'cairns5:2', { buckwheat: 2 }),
+  silver_shield: at(5, 'puffs', 'cairns5:2', { bilberry: 2 }),
   frostfang: at(5, 'foot', 'garden20', { edelweiss: 2 }),
   ramhorn_bow: at(5, 'larch', 'garden10', { cloudberry: 3 }),
   cloud_staff: at(6, 'firs', 'garden21', { horn_chip: 1 }),

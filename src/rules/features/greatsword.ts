@@ -6,7 +6,7 @@ import { round } from '../numbers';
 import type { Player } from '../world';
 import { ABILITIES, type Ability } from './abilities';
 import { type Element, type SlotBuild } from './build';
-import { enemiesNear, isDown, special, STRUCK, SWUNG, toss, WEAPONS, zap, type Foe } from './combat';
+import { enemiesNear, isDown, special, STRUCK, SWUNG, toss, WEAPONS, wield, type Foe } from './combat';
 import type { Feature } from './feature';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
@@ -48,7 +48,7 @@ const scoop: Ability = {
         }
         // Whoever is too big or too well dug in takes all of it at once.
         const did = flies ? damage : tenth(damage * (1 + TOSS.part));
-        zap(adventure, player, who, dir, { damage: did, stagger: own.stagger, push: 0, still: true });
+        wield(adventure, player, who, dir, { damage: did, stagger: own.stagger, push: 0, still: true });
         for (const heard of STRUCK) heard(adventure, { player, who, damage: did, dir, move: first ? LAST : 0 });
         first = false;
       }
@@ -65,13 +65,13 @@ function land(adventure: Adventure, down: readonly Flight[]) {
   for (const { by, who, to, dir, damage, splash, near, element } of down) {
     tell(adventure, { t: 'down', by: by.id, x: round(to.x), z: round(to.z), dir: round(dir), element });
     if (isDown(adventure, by)) continue;
-    zap(adventure, by, who, dir, { damage, stagger: 0, push: 0, still: true });
+    wield(adventure, by, who, dir, { damage, stagger: 0, push: 0, still: true });
     for (const other of enemiesNear(adventure, to, near + 1.5)) {
       const body = 'kind' in other ? kindOf(other).target : other.radius;
       if (met.has(other) || Math.hypot(other.x - to.x, other.z - to.z) - body > near) continue;
       met.add(other);
       const way = Math.atan2(other.x - to.x, other.z - to.z);
-      zap(adventure, by, other, way, { damage: splash, stagger: WEAPONS.greatsword.special.stagger, push: 2.4 });
+      wield(adventure, by, other, way, { damage: splash, stagger: WEAPONS.greatsword.special.stagger, push: 2.4 });
       for (const heard of STRUCK) heard(adventure, { player: by, who: other, damage: splash, dir: way, move: 0 });
     }
   }

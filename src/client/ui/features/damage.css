@@ -1,5 +1,6 @@
 /* Each number hangs on a point over an enemy's head, which the view keeps in its place on the screen. */
-/* A lighter cut of the game's letters, only for these numbers. */
+/* Lighter cuts of the game's letters: 400 is only for these numbers, and 500 is used by a few other windows too. */
+@font-face { font-family: "Fredoka"; font-weight: 400; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-400-normal.woff2") format("woff2"); }
 @font-face { font-family: "Fredoka"; font-weight: 500; font-display: swap; src: url("@fontsource/fredoka/files/fredoka-latin-500-normal.woff2") format("woff2"); }
 .damage { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .damage b { --ink: #1d1830; position: absolute; left: 0; top: 0; white-space: nowrap; font: 800 1.05rem/1 Nunito, sans-serif; transform: translate(-50%, -50%); }

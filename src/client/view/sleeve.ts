@@ -9,8 +9,8 @@ const STEPS = 14;
 
 export class Sleeve {
   readonly shape = new THREE.BufferGeometry();
-  /** Where the shoulder, the elbow and the hand are now, for checks. */
-  readonly places = { shoulder: new THREE.Vector3(), hand: new THREE.Vector3(), elbow: new THREE.Vector3() };
+  /** Where the hand and the elbow are now, for checks. */
+  readonly places = { hand: new THREE.Vector3(), elbow: new THREE.Vector3() };
   private readonly on: Float32Array;
   private readonly along: THREE.Vector3;
   /** How thick the line around it is. */
@@ -32,7 +32,7 @@ export class Sleeve {
 
   /** All three places are seen from the body. The arm bends round at the elbow and doesn't quite get to it. */
   curve(shoulder: THREE.Vector3, elbow: THREE.Vector3, hand: THREE.Vector3) {
-    this.places.shoulder.copy(shoulder); this.places.hand.copy(hand); this.places.elbow.copy(elbow);
+    this.places.hand.copy(hand); this.places.elbow.copy(elbow);
     const { v0, v1, v2, v3 } = this.bow, ALONG = this.along;
     const last = way.copy(hand).sub(elbow).normalize(), stiff = LONG * (1 - CUFF);
     v0.copy(shoulder); v3.copy(hand).addScaledVector(last, -stiff);

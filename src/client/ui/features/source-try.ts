@@ -1,7 +1,7 @@
 // The section "Damage numbers" of ?test=feel: ways to show where damage comes from, and a button that sets off each source.
 import type { SetsOff } from '../../../rules/features/sources-try';
 import { query } from '../../address';
-import { FRIENDS, SOURCES, WAYS, type Friends, type Way } from './damage-sources';
+import { BUSY, FRIENDS, SOURCES, WAYS, type Busy, type Friends, type Way } from './damage-sources';
 import type { App } from './screen';
 import { button, inside, row, type marking } from './try-parts';
 
@@ -16,15 +16,16 @@ const SAYS: Readonly<Record<Way, string>> = {
 /** How often a button does it, and how many milliseconds apart. */
 const TIMES: Partial<Record<SetsOff, number>> = { swing: 3, shadow: 3, radiance: 2, ally: 3 }, EVERY = 420;
 const BUTTONS: readonly (readonly [SetsOff, string])[] = [['swing', 'Your hits'], ['ability', 'An ability'], ['fire', 'Burn'], ['shadow', 'Shadow'], ['lightning', 'Lightning'], ['radiance', 'Radiance'], ['patch', 'A patch'], ['food', 'Food'], ['ally', 'A friend']];
-const USUAL = `${SOURCES.way},${SOURCES.friends}`;
+const textOf = () => `${SOURCES.way},${SOURCES.friends}${SOURCES.busy === 'all' ? '' : `,${SOURCES.busy}`}`, USUAL = textOf();
 /** "signs,all" for the address, and nothing if it is as in the game. */
-export const sourceText = () => { const text = `${SOURCES.way},${SOURCES.friends}`; return text === USUAL ? '' : text; };
+export const sourceText = () => { const text = textOf(); return text === USUAL ? '' : text; };
 
 /** invites: brings friends if nobody is there. */
 export function sourceTry(app: App, { marks, mark, pressed }: Pick<ReturnType<typeof marking>, 'marks' | 'mark' | 'pressed'>, changed: () => void, invites: () => void): HTMLElement {
-  const [way = '', friends = ''] = (query.get('source') ?? '').split(',');
+  const [way = '', friends = '', busy = ''] = (query.get('source') ?? '').split(',');
   if (Object.hasOwn(WAYS, way)) SOURCES.way = way as Way;
   if (Object.hasOwn(FRIENDS, friends)) SOURCES.friends = friends as Friends;
+  if (Object.hasOwn(BUSY, busy)) SOURCES.busy = busy as Busy;
   const says = document.createElement('p'); says.className = 'hint'; marks.push(() => { says.textContent = SAYS[SOURCES.way]; });
   const off = (what: SetsOff) => {
     if (what === 'ally' && app.game.people.size < 2) invites();
@@ -32,6 +33,7 @@ export function sourceTry(app: App, { marks, mark, pressed }: Pick<ReturnType<ty
   };
   return inside(
     row('Where damage comes from', ...(Object.keys(WAYS) as Way[]).map(w => pressed(button(WAYS[w], () => { SOURCES.way = w; mark(); changed(); }), () => SOURCES.way === w))).part, says,
+    row('When you hit many enemies', ...(Object.keys(BUSY) as Busy[]).map(b => pressed(button(BUSY[b], () => { SOURCES.busy = b; if (b !== 'all') SOURCES.way = 'joined'; mark(); changed(); }), () => SOURCES.busy === b))).part,
     row('Set one off', ...BUTTONS.map(([what, name]) => button(name, () => { off(what); })), button('All at once', () => { for (const [what] of BUTTONS) off(what); })).part,
     row('Numbers of your friends', ...(Object.keys(FRIENDS) as Friends[]).map(f => pressed(button(FRIENDS[f], () => { SOURCES.friends = f; mark(); changed(); }), () => SOURCES.friends === f))).part,
   );

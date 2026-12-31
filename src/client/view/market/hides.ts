@@ -1,6 +1,7 @@
 // Where a wall or a roof of the ruined market hides whoever stands there. Only what is large counts: behind a small column people show as a shape, as everywhere.
 // concept/market/rooms.py works it out from the shapes that were painted.
-import { marketOf, onMarket, type MarketShape } from '../../../rules/market';
+import { marketOf, onMarket } from '../../market-place';
+import type { MarketShape } from '../../../rules/market';
 import large from './hides-divided.json';
 import mended from './hides-mended.json';
 

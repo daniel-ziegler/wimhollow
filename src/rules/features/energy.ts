@@ -1,7 +1,7 @@
 // Patches that ask for a choice about spirit energy, only with the newer kind of gear. Their numbers are in PIECES (rules/patchwork.ts) and ENERGY_PATCHES (rules/spirit.ts).
 // The Rain Barrel, which changes how much a pendant holds, and the Blood Thistle, which pays with health, are in spirit.ts. Here are the Swallow, the Full Moon and the Kettle Drum.
 // None of them may make energy endless: a Swallow drinks once in a dash, however many it meets, and nothing here gives energy for using energy.
-import { ENERGY_PATCHES, RELEASES, SPIRIT } from '../spirit';
+import { ENERGY_PATCHES, rushWith, SPIRIT } from '../spirit';
 import type { Adventure, Note } from '../adventure';
 import { STEP_MS } from '../config';
 import type { Player } from '../world';
@@ -24,7 +24,7 @@ const lits = new WeakMap<Build, Map<string, Build>>();
 FOR_NOW.push((adventure, player, build) => {
   const { weapon } = build.slots;
   if (!SPIRIT.on || !weapon) return build;
-  const fuller = weapon.brims && (hasPlenty(player) || adventure.now < (brimming.get(player) ?? 0)) ? 1 + weapon.brims : 1, faster = rushes(adventure, player) ? 1 + RELEASES.yellow.quicker : 1;
+  const fuller = weapon.brims && (hasPlenty(player) || adventure.now < (brimming.get(player) ?? 0)) ? 1 + weapon.brims : 1, faster = rushes(adventure, player) ? 1 + rushWith(build.slots.pendant?.efficacy).quicker : 1;
   if (fuller === 1 && faster === 1) return build;
   const key = `${fuller} ${faster}`, made = lits.get(build) ?? lits.set(build, new Map()).get(build)!, old = made.get(key);
   if (old) return old;

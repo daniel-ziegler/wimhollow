@@ -8,7 +8,8 @@ import type { Items } from '../items';
 import type { Player } from '../world';
 import { isDown } from './combat';
 import { knowsCooking } from './cook-stage';
-import { anyPage, giveBook, lessSeasoned } from './cooking';
+import { anyPage, giveBook } from './cooking';
+import { lessSeasoned } from './seasoned';
 import type { Feature } from './feature';
 import { besideTrader } from './trader';
 
@@ -45,7 +46,7 @@ function bring(adventure: Adventure, player: Player, place: WishPlace) {
   if (!asked || asked.now[place].from > adventure.now) return;
   const { id } = asked.now[place], wish = wishInfo(id), hands = handsOver(adventure.bag(player), wish);
   if (!hands || !adventure.take(player, { [hands.item]: wish.many })) return;
-  const done = asked.done.includes(id) ? asked.done : [...asked.done, id], many = asked.many + 1, got = paidFor(wish, hands.boosted);
+  const done = asked.done.includes(id) ? asked.done : [...asked.done, id], many = asked.many + 1, got = paidFor(wish, hands.version);
   // Written down before anything is given, so that nothing is paid twice.
   keep(adventure, player, { now: { ...asked.now, [place]: { id: next(adventure, place, done, id), from: (Math.floor(adventure.now / ROUND_MS) + 1) * ROUND_MS } }, done, many });
   if (isFood(hands.item)) lessSeasoned(adventure, player, hands.item);

@@ -15,7 +15,7 @@ import { alliesTry, groupOf, groupText } from './allies-try';
 import { side, type StartScreen } from './screen';
 import './isles.css';
 import { sliderLine } from './feel-knobs';
-import { othersSlider } from './others-try';
+import { othersSlider, restSlider } from './others-try';
 
 const HERE = TRY.includes('show=camps'), ENTRY = 'camp-', TICK_MS = 100;
 const campOf = (entry: string) => { const id = entry.startsWith(ENTRY) ? entry.slice(ENTRY.length) : ''; return isIsle(id) ? id : null; };
@@ -72,7 +72,7 @@ export const isles: StartScreen = app => {
   const strong = make('div', 'picks'), levels = STRENGTHS.map(([by, text, title]) => { const b = button(text, () => { ranks = by; press(); go(now, false); }); b.title = title; return { by, b }; });
   const press = () => { for (const { by, b } of levels) b.setAttribute('aria-pressed', String(by === ranks)); };
   strong.append(make('b', 'strength', 'How strong the enemies are'), ...levels.map(l => l.b)); press();
-  const busy = make('div', 'feel-knobs'); busy.append(sliderLine(othersSlider, () => {}));
+  const busy = make('div', 'feel-knobs'); busy.append(sliderLine(othersSlider, () => {}), sliderLine(restSlider, () => {}));
   // On a phone all of it folds away but the name and what goes on. On a computer the text comes last, where it may be covered.
   if (small) { box.append(name, kind, all, row, strong, busy, group.element, line, facts); panel.append(box, says, on); } else { box.append(name, line, facts); panel.append(kind, says, on, all, row, strong, busy, group.element, box); } side().append(panel);
   without.loads = { has: id => campOf(id) !== null, go: id => { const camp = campOf(id); if (camp && camp !== now) go(camp, false); } };

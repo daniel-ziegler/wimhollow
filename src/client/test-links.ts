@@ -58,6 +58,10 @@ export const TEST_LINKS: Readonly<Record<string, string>> = {
   house: 'show=house&quiet',
   // A small wooden house to furnish, with all five packs and plenty to make them of.
   furnish: 'show=furnish&quiet&time=day',
+  // The new building screen: the same house, with every wall, floor and piece of furniture in one tray.
+  tray: 'show=tray&quiet&time=day',
+  // Floors, walls and a door turned by 45 degrees, and plenty to build more.
+  turned: 'show=turned&quiet&time=day',
   walls: 'world=wide&show=walls&quiet&time=day&at=232,258',
   // Both 70 seconds before dusk, so that Wim's warning comes first: the first dangerous night, and a later one in a yard.
   night: 'world=wide&show=night&quiet&at=291,168&from=530',

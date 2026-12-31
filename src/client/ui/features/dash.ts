@@ -19,19 +19,22 @@ export const dash: StartScreen = app => {
     key(code) { if (code !== 'Space') return false; want(); return true; },
     steer(move) {
       const now = performance.now(), { you, position } = app.game;
-      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) fight.dashed(you, now);
-      return mine.active ? mine.step() : move;
+      if (mine.start(now, move, fight.looks.get(you) ?? position.facing)) { if (mine.boots?.runs) fight.ran(you); else fight.dashed(you, now); }
+      return mine.active ? mine.step() : mine.running(now, move);
     },
     news(news) {
-      const { dash: who, ready: full, boots, sooner, known } = news as { known?: boolean; dash?: unknown; ready?: true; sooner?: number; boots?: Dashing | null };
+      const { dash: who, run, ready: full, boots, sooner, known } = news as { known?: boolean; dash?: unknown; run?: unknown; ready?: true; sooner?: number; boots?: Dashing | null };
       if (known !== undefined) mine.known = known;
       if (boots !== undefined) mine.given = boots;
       if (full && mine.boots) mine.charge = mine.boots.charges;
       if (sooner && mine.boots) mine.charge = Math.min(mine.boots.charges, mine.charge + sooner / mine.boots.recharge);
       if (typeof who === 'number' && who !== app.game.you) fight.dashed(who, performance.now());
+      if (typeof run === 'number' && run !== app.game.you) fight.ran(run);
     },
     frame(_now, elapsedMs) {
-      const { boots } = mine;
+      const { boots } = mine, { runs } = app.game.land;
+      // How much faster a run is, on this side too.
+      if (boots?.runs) runs.set(app.game.position, boots.runs); else runs.clear();
       if (button.hidden === (boots !== null)) button.hidden = boots === null;
       if (!boots) return;
       mine.frame(elapsedMs);

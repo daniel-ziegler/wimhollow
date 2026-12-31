@@ -8,6 +8,7 @@ import { along, stepOf } from './station';
 import { DASH, PLAYER_RADIUS, STEP_MS, STICKY, VERY_STICKY, WADE, WADE_SLOW, WALK_SPEED } from './config';
 import { CHUNK, oakFoot } from './forest';
 import { marketOf, mendedMarket, type MarketGround } from './market';
+import { westBy } from './moved';
 import { mountainOf, type Mountains } from './mountain';
 import { deckAt } from './decks';
 import { alongPerch, isPerched, STEEP } from './waterfall';
@@ -17,8 +18,8 @@ import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './thing
 import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
 
 export interface Body { x: number; z: number; facing: number }
-/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. pull: tiles that an attack moves them besides, along x and z. */
-export interface Move { dx: number; dz: number; dash?: number; pull?: readonly [number, number] }
+/** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
+export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
 /** Brush cleared from one chunk: a bit for each of its 64 tiles, in two halves. */
 export type Cleared = [chunk: number, low: number, high: number];
@@ -67,7 +68,7 @@ export class Land {
 
   constructor(readonly map: WorldMap, objects: Iterable<PlacedObject> = [], changes?: Changes) {
     this.mountain = map.mountain ? mountainOf(map) : null;
-    this.market = map.market ? marketOf(map.market) : null;
+    this.market = map.market ? marketOf(map.market, westBy(map)) : null;
     for (const grown of map.scenery) {
       // A few bushes have grown on bridges, where nobody could get past them. They aren't drawn either.
       if (grown.radius > 0 && map.wild && isOnBridge(map.wild.decks, grown.x, grown.z, grown.radius)) continue;
@@ -119,7 +120,7 @@ export class Land {
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
-    if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket();
+    if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket(westBy(this.map));
     const alike = this.thingsByKind.get(thing.kind);
     if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
     for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
@@ -129,7 +130,7 @@ export class Land {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
-    if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market);
+    if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market, westBy(this.map));
     this.thingsByKind.get(thing.kind)?.delete(thing);
     for (const key of this.keysOf(thing)) {
       const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
@@ -398,6 +399,9 @@ export class Land {
   /** Whose dash goes how many times as far, by the body that walks. features/food.ts keeps this up to date, on both sides. */
   readonly leaps = new Map<object, number>();
 
+  /** How much faster somebody runs than they walk, by the body that walks (Dashing.runs). features/boots.ts keeps this up to date, on both sides. */
+  readonly runs = new Map<object, number>();
+
   /** How much of their pace whoever a Huffball's tentacle holds keeps, by the body that walks (features/tendrils.ts). */
   readonly clung = new Map<object, number>();
 
@@ -410,7 +414,7 @@ export class Land {
   stride(body: Body, move: Move, quick = 1) {
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
-    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : quick);
+    this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
     this.keepOut(body);
     const tie = this.tethers.get(body);
     if (tie) this.holdBack(body, tie, Math.max(tie.long, Math.hypot(x - tie.x, z - tie.z)), { x, z });

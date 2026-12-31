@@ -14,7 +14,7 @@ import { arch, boulder, columns, face, Shapes, stack } from './rock';
 import { onTheSand } from './sand';
 
 /** Tiles along one square of the sea, points along it that know how near a rock is, corners along it, and how far out it reaches past the map. */
-const SQUARE = 24, POINTS = 192, CORNERS = 12, PAST = 72, MARKET = 64;
+const SQUARE = 24, POINTS = 192, CORNERS = 12, PAST = 72, MARKET = 84;
 /** Tiles between two corners along the rim. Pieces have to meet exactly. */
 const EACH = PIECE / 146;
 /** One puff of cloud for every so many points of the rim. */

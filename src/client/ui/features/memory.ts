@@ -1,6 +1,6 @@
 // Wim's memory of the market: once people have looked around there, Wim flies to the way into the round temple and waits. Coming close, or talking to him, shows four pictures of how it was, with his words, a song and a soft wind.
 // The words are in rules/wim-lines.ts, the song in memory-sounds.ts. Wim isn't in the pictures, because they are his own memory (Becca).
-import { fromMarket, REMEMBERS_AT } from '../../../rules/market';
+import { fromMarket, REMEMBERS_AT } from '../../market-place';
 import type { WimLineId } from '../../../rules/wim-lines';
 import { companionOf } from '../../companion';
 import { hearMemory, remembersSoon, waitsToRemember, waitWithMemory } from '../../memory';

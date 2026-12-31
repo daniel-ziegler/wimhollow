@@ -5,7 +5,7 @@ import { energyIn, itemInfo, takesBoth, type ItemId } from '../items';
 import { waitWith } from '../patchwork';
 import type { Player } from '../world';
 import { buildOf, used, type Build, type SlotBuild } from './build';
-import { interrupt, isDown } from './combat';
+import { beginsAttack, interrupt, isDown } from './combat';
 import { brims, keepsBrimming } from './energy';
 import type { Feature } from './feature';
 import { balm } from './healing';
@@ -13,6 +13,7 @@ import { wrap } from './imps';
 import { refuse, release, surged, surgeOf } from './release';
 import { rightCosts, rightOf, rightWait } from '../clicks';
 import { RELEASES, SPIRIT, type Energy } from '../spirit';
+import { stopEating } from './fed';
 import { canSpend, hasRightClick, spend } from './spirit';
 
 export type PressSlot = 'offhand' | 'pendant';
@@ -90,6 +91,7 @@ export const abilities: Feature = {
     const build = buildOf(adventure, player), piece = pressed(build, press);
     if (!piece) return;
     if (up === false) return;
+    stopEating(adventure, player);
     const ability = ABILITIES[piece.item], { now } = adventure, all = waitsIn(adventure), key = `${adventure.key(player)}:${piece.item}`, ready = all.get(key) ?? 0;
     if (!ability) { adventure.say(player, `The ${itemInfo(piece.item).name} does nothing yet.`); return; }
     const energy = SPIRIT.on && press === 'pendant' ? energyIn(piece.item) : null;
@@ -116,6 +118,7 @@ export const abilities: Feature = {
     const power = right ? surgeOf(adventure, player) : 1, full = costs > 0 && brims(adventure, player);
     if (!ability.use(adventure, player, { dir: wrap(dir), power, at, who: (number(who) && adventure.players.get(who)) || null, behind: number(seen) ? Math.max(0, Math.min(LATE, now - seen)) : 0 }, power > 1 ? { ...piece, stronger: piece.stronger * power } : piece, build)) return;
     spend(adventure, player, costs);
+    if (right) beginsAttack(adventure, player);
     if (full) keepsBrimming(adventure, player);
     if (power > 1) surged(adventure, player);
     if (!ability.wait) return;

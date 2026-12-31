@@ -6,7 +6,7 @@ import { chance } from '../../../rules/forest';
 import { GEAR_ITEMS } from '../../../rules/gear-items';
 import { isItemId, type ItemId } from '../../../rules/items';
 import type { Game } from '../../game';
-import { pieceAt } from '../../../rules/spots';
+import { floorAt } from '../../../rules/spots';
 import { Batch } from '../ink';
 import { heightAt } from '../mountain/ground';
 import { soilAt } from '../forest/soil';
@@ -139,7 +139,7 @@ function live(game: Game): Scene {
         }
         if (pile && state.placed && t < HOP_MS) { places.push(hop(game, x, z, 1 - t / HOP_MS, turn, size, lies)); continue; }
         const wave = bright ? Math.sin(now / 520 + id) : 0;
-        const floor = pieceAt(game.land, 'floor', { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
+        const floor = floorAt(game.land, { x, z }) ? 0.05 : soilAt(game.land.map, x, z), high = heightAt(x, z);
         places.push(place(x, high + floor + (bright ? 0.07 + wave * 0.045 : 0), z, turn + (bright ? Math.sin(now / 1400 + id) * 0.35 : 0), size * (pile && state.placed ? 1 : pop(t / GROW_MS)), lies));
         if (!(bright || SPARKLING.includes(state.item)) || t < GROW_MS) continue;
         const own = SILK_STARS[state.item];

@@ -32,7 +32,7 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   expect(new Set(spots).size).toBe(MAP_IDS.length);
 
   const buy = (id: string) => { weaponMaps.ask!(adventure, you, { buy: id }); }, own = () => (notes.get(`weapon-maps:${adventure.key(you)}`) as { own?: string[] } | undefined)?.own ?? [], berries = () => adventure.bag(you).starberry ?? 0;
-  adventure.give(you, { reed: 60, starberry: 9, buckwheat: 9 });
+  adventure.give(you, { reed: 60, starberry: 9, bilberry: 9 });
   const had = berries();
   hasBeen(adventure, you, ['woods']);
   buy('harvest_sickle'); expect(own()).toEqual([]);

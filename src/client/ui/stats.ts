@@ -130,6 +130,8 @@ export function statTable(item: ItemId): string {
 export function usesOf(item: ItemId): string {
   const uses = RECIPE_IDS.filter(id => !isPast(id) && (trial.on || !isRecipeOnTrial(id)) && listItems(RECIPES[id].needs).some(([need]) => need === item)), known = uses.filter(id => who()?.recipes.has(id)), more = uses.length - known.length;
   if (!uses.length) return '';
+  // Stones go into nearly everything, and nobody reads thirty names.
   const names = known.map(id => ITEMS[RECIPES[id].makes].name);
+  if (names.length > 6) return `Makes ${names.slice(0, 4).join(', ')} and ${uses.length - 4} more things.`;
   return `Makes ${[...names, ...(more ? [`${more} ${names.length ? 'more ' : ''}${more === 1 ? 'thing' : 'things'} you have no recipe for yet`] : [])].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`;
 }

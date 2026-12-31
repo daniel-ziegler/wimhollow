@@ -19,6 +19,7 @@ import { wornBy } from './gear';
 import { hasMined } from './guide';
 import { gainXp, XP } from './levels';
 import { rockSpots } from './mining-spots';
+import { builtOn, HOME } from './rare-trees';
 
 /** work: how far along the rock is, from 0 to 1. streak: how many good blows in a row they have made with this one. */
 export interface BlowNews { blow: number; by: number; pick: PickId; quality: Quality; streak: number; work: number }
@@ -36,7 +37,7 @@ const HELPED = 0.12, HEALS = 90_000;
 /** Some more reach for a message that comes late. */
 const SLACK = 0.45;
 /** Saved with a world, as the note `mining:rocks`: which round of the rocks' places it has. */
-const LAID = 2;
+const LAID = 3;
 /** Nothing grows back onto people or what they built. */
 const CLEAR = 1.25;
 
@@ -86,19 +87,9 @@ export const hasMinedAmber = (adventure: Adventure, player: Player): boolean => 
 function isClear(adventure: Adventure, rock: Thing) {
   for (const p of adventure.players.values()) if (far(p, rock) < CLEAR) return false;
   const x = Math.floor(rock.x), z = Math.floor(rock.z);
-  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if (t !== rock && t.kind !== 'ore_rock' && (solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, rock) < CLEAR) return false;
+  for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) for (const t of adventure.land.thingsOn(x + dx, z + dz)) if (t !== rock && t.kind !== 'ore_rock' && (solidRadius(t) > 0 || t.kind === 'door' || t.kind === 'stone_gate' || t.kind === 'gem_plant' || t.kind === 'floor') && far(t, rock) - (t.kind === 'floor' && t.state.form ? 0.3 : 0) < CLEAR) return false;
   return true;
 }
-
-function layRocks(adventure: Adventure, ores: readonly Ore[]) {
-  const kept = adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 })), all = rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides);
-  for (const ore of ores) all[ore].forEach(({ x, z }, i) => {
-    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
-    adventure.add('ore_rock', x, z, { ore, shape: i % 3 });
-  });
-}
-/** Rose quartz and nightglass, only where gathering is on trial. */
-export const layDeepRocks = (adventure: Adventure) => layRocks(adventure, ['rose_quartz', 'nightglass']);
 
 export const mining: Feature = {
   gear: true,
@@ -106,8 +97,12 @@ export const mining: Feature = {
     const laid = adventure.recall('mining:rocks');
     if (laid === LAID) return;
     // Amber moved further out once. A world from before that keeps its other rocks where they are.
-    if (laid) for (const rock of adventure.thingsOf('ore_rock')) if (rock.state.ore === 'amber') adventure.remove(rock);
-    layRocks(adventure, laid ? ['amber'] : ['stone', 'amber', 'dawnsilver']);
+    if (laid && Number(laid) < 2) for (const rock of adventure.thingsOf('ore_rock')) if (rock.state.ore === 'amber') adventure.remove(rock);
+    const kept = [...adventure.thingsOf('ore_rock').map(({ x, z }) => ({ x, z, radius: 6 })), ...builtOn(adventure).map(({ x, z }) => ({ x, z, radius: HOME }))];
+    for (const [ore, spots] of Object.entries(rockSpots(adventure.land, [...closedWithGear(adventure), ...kept], hides))) if (!laid || ore === 'amber' && Number(laid) < 2 || ore === 'rose_quartz' || ore === 'nightglass') spots.forEach(({ x, z }, i) => {
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) adventure.clearGround(x + dx, z + dz);
+      adventure.add('ore_rock', x, z, { ore, shape: i % 3 });
+    });
     adventure.remember('mining:rocks', LAID);
   },
   joined(adventure, player) { tell(adventure, { work: [...stateOf(adventure).rocks].map(([id, r]) => [id, Math.round(r.work * 1000) / 1000]) }, player); },

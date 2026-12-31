@@ -54,7 +54,7 @@ it.each([[WORLDS.prototype, 'prototype', 1], [WORLDS[HOME], HOME, 2], [WORLDS.ge
       if (shut.has(line)) { line.closed(); lines[i % 3] = join(NAMES[i % 3]!); }
       now += STEP_MS; room.step();
       // To somewhere with something to do.
-      if (i % 40 === 0) { const to = pick([...world().land.things.values()]), who = pick([...world().players.values()]); if (to && who) world().moveTo(who, to.x + 1, to.z); }
+      if (i % 40 === 0) { const to = pick([...world().land.things.values()]), who = pick([...world().players.values()]); if (to && who && (to.x >= -1 || world().land.beyond(to.x + 1, to.z))) world().moveTo(who, to.x + 1, to.z); }
       if (i % 700 === 699) { lines[i % 3]!.closed(); lines[i % 3] = join(NAMES[i % 3]!); }
     } catch (error) { throw new Error(`Message ${i}: ${text}`, { cause: error }); }
   }
