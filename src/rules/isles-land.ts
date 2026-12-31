@@ -236,7 +236,7 @@ export const GROUNDS: { readonly [I in GameIsle]: Ground } = {
     stands: [[-12.8, -31, 'rock', 1.2], [12.6, -30.4, 'rock', 1.1], [-4.6, -50.6, 'bush'], [4.8, -49, 'rock', 1], [-27, -15, 'bush'], [27, -15.4, 'rock', 1], [12, 5.4, 'rock', 1.1], [-12, 5.6, 'bush']],
   },
   larder: {
-    // One chamber after the other, in bends, and behind the last one the dark.
+    // One chamber after the other, in bends, and behind the last one the place where the Pandragon naps.
     begins: [0, -50], rocky: true,
     ground: [[0, -52, 0, -47, 5.4], [0, -46, 0, -38, 3.4], [-1, -30, 1, -30, 8.8], [-6, -26, -16, -19, 3.4], [-20, -14, -18, -13, 8.6], [-12, -9, 12, -3, 3.4], [19, -1, 20, 1, 8.6], [13, 4, 5, 8, 3.4], [0, 8.6, 0, 9.4, 5.8], [0, 10, 0, 18, 3.4], [0, 34, 0, 34, 18.2]],
     paths: [[[0, -56], [0, -36], [0, -30], [-7, -25], [-17, -17], [-14, -9.6], [0, -6], [13, -2.6], [18, 0], [11, 5], [2, 9], [0, 14], [0, 27]]],

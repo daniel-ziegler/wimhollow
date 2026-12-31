@@ -99,6 +99,8 @@ export type IsleNews =
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 /** The glowing stones of the camp in lamps.ts, which those two messages are about. */
 export type StoneLook = 'stonered' | 'stonegold' | 'stoneteal';
+/** A heap of food in the camp before the Pandragon. */
+export type HoardLook = 'hoardred' | 'hoardgold' | 'hoardgreen';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;

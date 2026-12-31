@@ -102,7 +102,7 @@ export const PLAYS = {
   // With three allies whom the computer plays, in the best gear.
   group: ['test=camps&isle=court&own&party=damage.4.good.best', async page => { await walk(page, ['up', 'up', 'right'], 2000); await fight(page, 35_000); }],
   knightshift: ['test=knightshift&own', page => fight(page, 40_000)],
-  snufferer: ['test=snufferer&own', page => fight(page, 40_000)],
+  pandragon: ['test=pandragon&own', page => fight(page, 40_000)],
   midnight: ['test=mantis-last&own', page => fight(page, 40_000)],
 };
 
