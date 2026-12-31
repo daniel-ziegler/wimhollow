@@ -181,7 +181,7 @@ describe('an upper story', () => {
     ada.ask({ build: 'stairs', ...spot, turn });
     const stairs = adventure.thingsOf('stairs')[0]!, top = offFlight(stairs, 3.5, 0);
     expect(stairs.state.tall).toBe(true);
-    ada.ask({ build: 'wall', ...top }); // on the ground
+    ada.ask({ build: 'wall', ...offFlight(stairs, 4, 0) }); // on the ground, and the floor above ends there
     Object.assign(player, offFlight(stairs, 2.7, 0), { story: 1 });
     ada.ask({ build: 'floor', ...top }); ada.ask({ take: stairs.id });
     expect(adventure.thingsOf('floor').map(f => f.state.story)).toEqual([1]);
