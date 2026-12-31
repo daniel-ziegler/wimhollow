@@ -26,6 +26,8 @@ import { besideRiver } from './canoe';
 import { openBeachGate } from './beach-gate';
 import { hasCook } from '../cook';
 import { thank } from './cook';
+import { setSpiritStage } from './stump-spirit-stage';
+import { SPIRIT_AT } from '../stump-spirit';
 import { benchSpot, noFirstBench } from './crafting';
 import { finish } from './ending';
 import { wearAll } from './gear';
@@ -126,6 +128,11 @@ export const STAGES: readonly Stage[] = [
     gets: { waking_coal: 1, wind_patch: 1 }, sewn: { pockets: [[3, 3], [4, 3], [1, 2]], patches: [['ladybird', 3, 2, 0], ['fire_patch', 3, 3, 2], ['wind_patch', 4, 2, 0], ['cloth_heart', 4, 3, 0]] },
     bag: { birch_wood: 8, branch: 20, stone: 20, reed: 6, thistle_tuft: 6, glow_gem: 6, amber: 4, glowcap: 8, beeswax: 2, bark_curl: 2, starberry: 4 },
   },
+  { id: 'stump-spirit', name: 'Burlwick on the stump', about: 'Wake it, give it the cook’s soup and see what it sells', at: () => ({ x: SPIRIT_AT.x + 4.5, z: SPIRIT_AT.z + 2 }), cooks: true, level: 4, xp: 50,
+    // Enough for the Spirit Mount and a map.
+    bag: { reed: 9, glow_gem: 30, amber: 16, glowcap: 20, pale_silk: 4, thistle_tuft: 9, branch: 20, stone: 20, beeswax: 5 } },
+  // The old spirit is awake and shows the mount at once (client/ui/features/stump-spirit.ts).
+  { id: 'spirit-mount', name: 'Buying the Spirit Mount', about: 'The soup is drunk and Burlwick shows his prize: buy it, get the whistle and name it', at: () => ({ x: SPIRIT_AT.x + 2.8, z: SPIRIT_AT.z + 2.8 }), cooks: true },
   { id: 'farming', name: 'Farming and cooking', about: 'The goals from your first dish to a better kitchen', at: atCamp, cooks: true, gets: { recipe_book: 1 }, bag: { birch_wood: 6, branch: 20, stone: 20, reed: 5, thistle_tuft: 5, glow_gem: 5, amber: 3, cooking_fire: 1 } },
   {
     id: 'wartlock', name: 'The Wartlock', about: 'The boss of the Hollow', at: a => below(boss(a), 12), level: 4, xp: 60, learns: Object.keys(MOMENTS) as RecipeId[],
@@ -139,6 +146,13 @@ export const STAGES: readonly Stage[] = [
   { id: 'camp-harbour', name: 'The Netmakers’ Harbour', about: 'Imps on piers in a lake of their own', camp: 'harbour', at: atCampOf('harbour') },
   { id: 'camp-terraces', name: 'The Honey Terraces', about: 'Up the hives’ hill to the honey tree', camp: 'terraces', at: atCampOf('terraces') },
   { id: 'camp-court', name: 'The Mushroom Court', about: 'A feast with a dance. Meant for three or four', camp: 'court', at: atCampOf('court') },
+  { id: 'camp-supper', name: 'Supper under the Rock', about: 'A few imps who cook under a rock. For one or two', camp: 'supper', at: atCampOf('supper') },
+  { id: 'camp-pier', name: 'The Lone Pier', about: 'Snare imps who fish from a pier. For one or two', camp: 'pier', at: atCampOf('pier') },
+  { id: 'camp-ring', name: 'The Fairy Ring', about: 'A dance between old mushrooms. For two or three', camp: 'ring', at: atCampOf('ring') },
+  { id: 'camp-lair', name: 'The Old Mother’s Rock', about: 'One old beast on her rock, and those who keep her company', camp: 'lair', at: atCampOf('lair') },
+  { id: 'camp-watch', name: 'The Sleeping Watch', about: 'An imp village on a cliff, and most of it sleeps', camp: 'watch', at: atCampOf('watch') },
+  { id: 'camp-den', name: 'The Bramble Den', about: 'A family of thistle cubs between the rocks', camp: 'den', at: atCampOf('den') },
+  { id: 'camp-town', name: 'Kettle Cliff', about: 'The town of the imps. The largest camp, for three or four', camp: 'town', at: atCampOf('town') },
 
   {
     id: 'canoe', part: 'Down the river', name: 'The canoe', about: 'Put it on the river and ride to the beach', at: a => besideRiver(a.land.map), level: 5, xp: 90,
@@ -174,7 +188,7 @@ export const STAGES: readonly Stage[] = [
 ];
 export const FIRST_STAGE = STAGES[0]!.id;
 /** The stages that a land has a place for. */
-export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (s.id !== 'cook' || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
+export const stagesOn = (map: WorldMap): readonly Stage[] => STAGES.filter(s => (!s.market || map.market) && (!s.camp || !!map.camps?.some(c => c.id === s.camp)) && (!s.nearly || map.divided) && (!['cook', 'stump-spirit', 'spirit-mount'].includes(s.id) || hasCook(map)) && (s.id !== 'memory' || map.market === 'large'));
 export const isStage = (id: unknown): id is string => STAGES.some(s => s.id === id);
 
 const at = (step: GuideStep) => INTRO_STEPS.indexOf(step as (typeof INTRO_STEPS)[number]);
@@ -269,7 +283,7 @@ export function beginStage(adventure: Adventure, player: Player, id: string, wai
     outfits.ask!(adventure, player, { choose: 'forest_warden' });
   }
   if (won('bellwether')) clearMist(adventure);
-  if (all.cooks && hasCook(land.map)) thank(adventure, player);
+  if (all.cooks && hasCook(land.map)) { thank(adventure, player); setSpiritStage(adventure, player, id === 'stump-spirit' ? 'sent' : 'done'); }
   if (STAGES.indexOf(stage) > STAGES.findIndex(s => s.id === 'canoe')) adventure.remember(`canoe:rode:${key}`, true);
   if (all.market) openBeachGate(adventure);
   if (all.market && land.map.market) {

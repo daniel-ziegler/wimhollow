@@ -57,6 +57,7 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['G'], 'Furnish, with a pack of furniture from Ondalo'],
   [['M'], 'Map'],
   [['H'], 'Go home, with the Homeward Button'],
+  [['V'], 'Blow the Spirit Whistle to call your mount, or get off it'],
   [['Ctrl'], 'Hold it to explain words'],
   [['Esc'], 'Close, or this menu'],
 ];

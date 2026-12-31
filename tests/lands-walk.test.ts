@@ -13,7 +13,8 @@ it.each(['prototype', 'gear', 'wide', 'intro', 'divided'] as const)('everything 
   for (const door of adventure.thingsOf('moon_door')) adventure.change(door, { open: true });
   // Ondalo's beach is shut off until somebody rides there in the canoe and opens its gate.
   openBeachGate(adventure);
-  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone');
+  // Fences, boats and lamps of a camp may stand where nobody has to go. Its ways in are tried in camps-world.test.ts.
+  const canReach = reached(world.land), things = [...adventure.things.values()].filter(t => t.kind !== 'ruin_stone' && t.kind !== 'cave_stone' && !(t.kind === 'landmark' && t.state.camp));
   expect(things.length).toBeGreaterThan(50);
   // The middle of a fence garden is further from its edge than that of other things.
   expect(things.filter(t => !canReach(t, t.kind === 'garden' ? 4 : USE_REACH))).toEqual([]);

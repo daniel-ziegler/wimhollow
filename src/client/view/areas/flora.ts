@@ -36,7 +36,8 @@ const GROWS: Record<AreaId, (x: number, z: number, roll: number, shore: number) 
     if (n > 0.28 && m > 0.24) { if (roll < 0.56) return ['lupin', 0]; if (roll > 0.955) return AMONG_BIRCHES[Math.floor(chance(Math.floor(x * 1.2), Math.floor(z * 1.2), 8) * 5)]!; }
     return m > 0.72 && roll < 0.24 ? ['fern', 0] : n < 0.2 && roll < 0.3 ? ['wild', 0] : null;
   },
-  flowers: (x, z, roll) => drifts(x, z, roll, 0.74) ?? (patch(x, z, 2.6, 6) > 0.57 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
+  // Fewer small flowers and ferns than elsewhere, so that the large ones show.
+  flowers: (x, z, roll) => drifts(x, z, roll, 0.82) ?? (patch(x, z, 2.6, 6) > 0.76 && roll < 0.3 ? ['fern', 0] : patch(x, z, 2.2, 40) < 0.27 && roll < 0.3 ? ['broad', 0] : null),
   brook: (x, z, roll, shore) => {
     if (PRETTIER.brook && z > BESIDE) return amongBoulders(x, z, roll, shore);
     const n = patch(x, z, 2.6, 12), m = patch(x, z, 2.2, 40);

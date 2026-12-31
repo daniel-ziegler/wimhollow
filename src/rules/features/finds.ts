@@ -4,26 +4,23 @@ import type { Adventure } from '../adventure';
 import { HIDEAWAY, type HideawayLook } from '../hideaways';
 import { chance } from '../forest';
 import { CROPS, type CropId } from '../crops';
-import type { ItemId } from '../items';
+import { isGathered, listItems, type ItemId } from '../items';
 import type { Land } from '../land';
 import { CLIMB_FREE } from '../climb';
 import { fromMountain, mountainOf } from '../mountain';
 import { far } from '../numbers';
+import { FIND_TEACHES } from '../professions';
 import { inCanoesWay } from '../ride';
 import type { Player } from '../world';
 import { ON_WIDE_MOUNTAIN, peakAt, placeOf, share, type Place } from './area-mix';
 import { findPage } from './cooking';
 import { luckyFind } from './drops';
 import type { Feature } from './feature';
+import { found, haulOf, luckOf, manyOfFind } from './found';
 import { behindGrand, closedWithGear, hidden } from './gathering';
 import { isOut } from './gathering-wide';
 import { inHollow, open, spread, type Spot } from './gathering-spots';
 import { isIntro } from './guide-steps';
-import { FIND_TEACHES } from '../professions';
-import { found, haulOf, luckOf } from './found';
-import { isGathering } from '../gathers';
-import { FARM_ONLY } from '../plenty';
-import { hunted, timesOf } from './hunt';
 import { gainXp, XP } from './levels';
 
 /** Raise it after a change to where they are: worlds that people play in then get them anew. Saved as a note. */
@@ -122,13 +119,14 @@ const laying = new WeakMap<Adventure, Generator<void, void>>();
 
 /** One of these, by chance. */
 const oneOf = <T>(adventure: Adventure, list: readonly T[]): T => list[Math.min(list.length - 1, Math.floor(adventure.random() * list.length))]!;
-function find(adventure: Adventure, player: Player, id: number, look: string, gives: { readonly [I in ItemId]?: number }) {
-  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * (isGathering(adventure) ? luckOf(adventure, player) : 1) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = haulOf(adventure, player, gives, timesOf(adventure, player, 'cache', id));
-  for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: 1 }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
+function find(adventure: Adventure, player: Player, look: string, gives: { readonly [I in ItemId]?: number }) {
+  const note = `finds:first:${look}:${adventure.key(player)}`, first = OLDEST.has(look) && !adventure.recall(note), lucky = adventure.random() < LUCKY * luckOf(adventure, player) ? luckyFind(adventure, player) : null, all: { [I in ItemId]?: number } = {};
+  // Seeds are for the farm, so nobody's level changes how many there are.
+  for (const [item, count] of listItems(gives)) all[item] = isGathered(item) ? haulOf(adventure, player, { [item]: count }, 'plant', 'hideaway')[item] ?? 0 : count;
+  for (const [item, count] of Object.entries({ ...(first && FIRST), ...(lucky && { [lucky]: manyOfFind(adventure, player) }) })) all[item as ItemId] = (all[item as ItemId] ?? 0) + count!;
   if (first) adventure.remember(note, true);
   adventure.give(player, all);
   found(adventure, player, 'hideaway', FIND_TEACHES.hideaway);
-  hunted(adventure, player, 'cache', id);
   gainXp(adventure, player, XP.gather, 'gather');
   adventure.news('bag', { got: lucky ?? (Object.keys(gives)[0] as ItemId) }, player);
 }
@@ -146,9 +144,9 @@ export const finds: Feature = {
   use: {
     hideaway(adventure, player, thing) {
       if (thing.state.open) return;
-      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, crop: CropId = oneOf(adventure, holds.crops), { fruit, seed } = CROPS[crop], bare = isGathering(adventure) && FARM_ONLY.includes(crop), gives = { [seed]: bare ? 2 : 1, ...(!bare && { [fruit]: 2 }), ...oneOf(adventure, holds.things) };
+      const purple = inHollow(adventure.land, thing) > 0.5, holds = HOLDS[whereIs(adventure.land, thing)] ?? HOLDS[purple ? 'hollow' : 'meadow']!, { fruit, seed } = CROPS[oneOf(adventure, holds.crops)], gives = { [seed]: 1, [fruit]: 2, ...oneOf(adventure, holds.things) };
       adventure.change(thing, { open: true, until: adventure.now + HIDEAWAY.back });
-      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, thing.id, String(thing.state.look), gives);
+      for (const one of adventure.players.values()) if (far(one, thing) < WHERE.shares) find(adventure, one, String(thing.state.look), gives);
       if (adventure.random() < PAGE) findPage(adventure, purple ? 'hollow' : 'forest', player);
     },
   },

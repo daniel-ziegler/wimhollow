@@ -8,7 +8,7 @@ import { PARTS } from '../view/ink';
 import { linear, NOISE } from './field';
 
 /** What an enemy wears: how far it is taken by each element, in the order of ELEMENT_IDS, from 0 to 1 and a little more with more than five stacks. */
-export interface Wears { has: number[]; /** How much wind stokes its fire. */ stoked: number; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
+export interface Wears { has: number[]; /** How much of all this shows, from 0 to 1: less if only others hit it (others.ts). */ much?: number; /** How much wind stokes its fire. */ stoked: number; /** Where it stands and how tall it is, in tiles. */ x: number; y: number; z: number; tall: number; /** 0 for the size of an imp, up to 1 for a giant. */ big: number }
 /** How much less each element takes for every other one that is there too. */
 const SHARES = 0.3;
 /** How much of the body each one takes, for the sliders of ?test=feel. */
@@ -84,7 +84,7 @@ function dress(own: THREE.ShaderMaterial, wears: Wears | undefined, facing: numb
   // Several at once share the body, so that an enemy with four of them isn't four times as busy.
   const u = own.uniforms, share = 1 / (1 + SHARES * Math.max(0, wears.has.filter(n => n > 0.05).length - 1));
   ELEMENT_IDS.forEach((e, i) => { (u.uHas!.value as number[])[i] = wears.has[i]! * SHOWS[e] * share; });
-  u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
+  u.uSolid!.value = wears.much ?? 1; u.uTime!.value = now / 1000 % 600; u.uSeed!.value = seed; u.uStoked!.value = wears.stoked; u.uBig!.value = wears.big; u.uBody!.value.set(wears.x, wears.z, wears.tall, wears.y); u.uTurn!.value.set(Math.cos(facing), Math.sin(facing));
   return true;
 }
 

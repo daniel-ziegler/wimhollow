@@ -3,11 +3,10 @@
 import { BELLSTILT, cloudsIn, dropCloud, followCaster, shootPetal, tell } from '../bellstilt-cloud';
 import type { Imp } from '../imps';
 import { follow, soonAt } from './aim';
-import { BLOOM, breathes, DREAD } from './dread';
+import { BLOOM, breathes, DREAD, isScary } from './dread';
 import { friendsOf, healthLeft } from '../tending';
 import type { Kind, KindStep } from './kind';
 import { moreOf } from './more';
-import { isFrom } from './ranks';
 import { wayRound } from './roomy';
 
 const { hp, radius, target, speed, stroll, room, sight, lose, range, again, tired, away, cloud, petal } = BELLSTILT;
@@ -40,7 +39,7 @@ export interface Stilts { again: number; petal: number; lies?: number; safe?: nu
 const helps = (adventure: KindStep['adventure'], imp: Imp) => friendsOf(adventure, imp, HELPS.near).some(o => o.kind !== 'bellstilt' && healthLeft(adventure, o) < HELPS.below);
 export const stilted = (own: Stilts) => function think(imp: Imp, step: KindStep): boolean {
   const { adventure, t, who, goal, set, slow, turn, to, far, sees } = step, { now } = adventure, { memory } = imp;
-  const strong = DREAD.on && isFrom('elite', imp.rank), bloom = DREAD.on ? strong ? BLOOM.elite : BLOOM.plain : null, wide = step.reach * (bloom?.wide ?? 1), mends = bloom ? { part: bloom.mends, most: bloom.most } : undefined;
+  const strong = isScary(imp), bloom = strong ? BLOOM.elite : DREAD.on ? BLOOM.plain : null, wide = step.reach * (bloom?.wide ?? 1), mends = bloom ? { part: bloom.mends, most: bloom.most } : undefined;
   if (strong) follow(imp, who);
   // Back on its feet for long enough: it can be felled again.
   if (memory.felled && memory.stands && now >= memory.stands) memory.felled = memory.stands = 0;

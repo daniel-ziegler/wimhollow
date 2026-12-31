@@ -1,3 +1,4 @@
+import { pairsOf } from './double-doors';
 import { solidsOf } from './big-trunks';
 import { bridgeSides, isOnBridge, nearestOnRail, type Rail } from './brook';
 import { rockBesideStairs } from './divided-land';
@@ -16,9 +17,12 @@ import { tileAt, type Scenery, type Solid, type SceneryKind, type WorldMap } fro
 import { OBJECTS, type PlacedObject } from './objects';
 import { farToUse, nearestOn, solidRadius, thingInfo, type Thing } from './things';
 import { lifts, tooSteep } from './house';
-import { formOf, isEnd, LARGE_CURVE, meets, tilesThrough } from './wall-forms';
+import { isFlight, isOn, offFlight, onFlight, sizeOf, storyHere, storyOf, tilesUnder } from './flights';
+import { floorAt } from './spots';
+import { formOf, isEnd, isLarge, meets, tilesThrough } from './wall-forms';
 
-export interface Body { x: number; z: number; facing: number }
+/** story: how many floors up a person is (flights.ts). Enemies and animals have none and stay on the ground. */
+export interface Body { x: number; z: number; facing: number; story?: number }
 /** Which way to walk for one step. Length 0 to 1. dash: which step of a dash it is, from 1. run: 1 begins a run in place of a dash, 2 goes on with it. pull: tiles that an attack moves them besides, along x and z. */
 export interface Move { dx: number; dz: number; dash?: number; run?: 1 | 2; pull?: readonly [number, number] }
 const GUIDE = 0.2; // tiles in one step, a little less than a step itself
@@ -61,6 +65,26 @@ export class Land {
 
   /** Honey on the ground, by number. It isn't saved. Both sides know it, because it slows people down: see features/honey.ts. */
   readonly puddles = new Map<number, { x: number; z: number; radius: number; deep?: boolean }>();
+
+  /** The story of a home that this is about: 0 on the ground, see on(). */
+  readonly level: number = 0;
+  private readonly stories: Land[] = [this];
+  /** All stairs up to another story, on every one. */
+  readonly flights = new Set<Thing>();
+  /** The same land for whoever is on an upper story: only what stands there, and nothing to stand on but its floors. The rest is shared. */
+  on(story = 0): Land {
+    return (this.stories[story] ??= Object.assign(Object.create(this.stories[0]!) as Land, {
+      level: story, raises: 0, thingsByTile: new Map(), sceneryByTile: new Map(), solidsByTile: new Map(), byTile: new Map(), mountain: null, market: null, puddles: new Map(), snags: new Map(), caves: [], cavesOf: new Map(), bodies: [],
+    }));
+  }
+  /** Whether there is a floor to stand on here, on an upper story. It also goes on up to a slanting or curved wall. */
+  private floored(x: number, z: number) {
+    if (floorAt(this, { x, z })) return true;
+    const tx = Math.floor(x), tz = Math.floor(z);
+    if (this.cutOn(tx, tz) && ([[1, 0], [-1, 0], [0, 1], [0, -1]] as const).some(([dx, dz]) => !this.edge(tx, tz, dx, dz) && floorAt(this, { x: tx + 0.5 + dx, z: tz + 0.5 + dz }))) return true;
+    for (const stairs of this.flights) if (storyOf(stairs) === this.level - 1 && isOn(stairs, { x, z })) return true;
+    return false;
+  }
 
   private market: MarketGround | null;
   readonly felled = new Set<number>();
@@ -113,9 +137,10 @@ export class Land {
     const { kind, x, z, state } = thing;
     const stands = kind === 'furniture' ? standsOf(thing) : null;
     if (stands) return tilesOf(stands).map(at => this.key(at.x, at.z));
+    if (isFlight(thing)) return tilesUnder(thing).map(at => this.key(at.x, at.z));
     if (kind === 'cooking_fire') return [...new Set(along(thing, stepOf(thing)).map(p => this.key(Math.floor(p.x), Math.floor(p.z))))];
     const tx = Math.floor(x), tz = Math.floor(z), key = this.key(tx, tz);
-    return thingInfo(kind).grid === 'edge' && formOf(state) === LARGE_CURVE ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
+    return thingInfo(kind).grid === 'edge' && isLarge(formOf(state)) ? [key, this.key(tx - 1, tz), this.key(tx, tz - 1), this.key(tx - 1, tz - 1)] : [key];
   }
   /** How many raised floors and stairs there are. Without any, nobody has to ask how high they stand, see house.ts. */
   raises = 0;
@@ -123,24 +148,29 @@ export class Land {
   putThing(thing: Thing) {
     this.deleteThing(thing.id);
     this.things.set(thing.id, thing);
-    if (lifts(thing)) this.raises++;
+    // Upstairs they are a hole in the floor, which people come up through and nobody falls into.
+    if (isFlight(thing)) { this.flights.add(thing); this.on(storyOf(thing) + 1).lay({ ...thing, state: { ...thing.state, open: true } }); } else if (lifts(thing)) this.raises++;
     if (thing.kind === 'old_city' && thing.state.done === true && this.map.market === 'large') this.market = mendedMarket(westBy(this.map));
     const alike = this.thingsByKind.get(thing.kind);
     if (alike) alike.add(thing); else this.thingsByKind.set(thing.kind, new Set([thing]));
-    for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]);
+    this.on(storyOf(thing)).lay(thing);
+  }
+  private lay(thing: Thing) { for (const key of this.keysOf(thing)) this.thingsByTile.set(key, [...(this.thingsByTile.get(key) ?? []), thing]); }
+  private lift(thing: Thing) {
+    for (const key of this.keysOf(thing)) {
+      const rest = (this.thingsByTile.get(key) ?? []).filter(t => t.id !== thing.id);
+      if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
+    }
   }
 
   deleteThing(id: number) {
     const thing = this.things.get(id);
     if (!thing) return;
     this.things.delete(id);
-    if (lifts(thing)) this.raises--;
+    if (isFlight(thing)) { this.flights.delete(thing); this.on(storyOf(thing) + 1).lift(thing); } else if (lifts(thing)) this.raises--;
     if (thing.kind === 'old_city' && this.map.market) this.market = marketOf(this.map.market, westBy(this.map));
     this.thingsByKind.get(thing.kind)?.delete(thing);
-    for (const key of this.keysOf(thing)) {
-      const rest = this.thingsByTile.get(key)!.filter(t => t !== thing);
-      if (rest.length) this.thingsByTile.set(key, rest); else this.thingsByTile.delete(key);
-    }
+    this.on(storyOf(thing)).lift(thing);
   }
 
   /** All things of one kind, without going through the thousands of others. For whatever asks in every picture. */
@@ -148,6 +178,8 @@ export class Land {
 
   /** The closest thing that fits, less than `reach` away as `farToUse` measures it. It looks only at the tiles around, so it can be asked in every picture. */
   nearestThing(from: { x: number; z: number }, reach: number, fits: (thing: Thing) => boolean): Thing | null {
+    const { story = 0 } = from as Body;
+    if (story !== this.level) return this.on(story).nearestThing(from, reach, fits);
     let best: Thing | null = null;
     // A thing can reach out of the tile that it is found by, as a canoe does.
     const wide = Math.ceil(reach) + 2, cx = Math.floor(from.x), cz = Math.floor(from.z);
@@ -175,6 +207,8 @@ export class Land {
 
   /** Trees, rocks and so on that still stand on a tile. */
   standing(tx: number, tz: number): Scenery[] {
+    // Trees with a trunk reach up through every story.
+    if (this.level) return this.on(0).standing(tx, tz).filter(s => TRUNKS.has(s.kind));
     if (!this.known(tx, tz)) return [];
     return this.sceneryByTile.get(this.key(tx, tz))?.filter(s => !this.felled.has(s.id)) ?? [];
   }
@@ -220,7 +254,7 @@ export class Land {
       if (object) yield { x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius };
       for (const thing of this.thingsByTile.get(this.key(tx, tz)) ?? []) {
         const radius = solidRadius(thing);
-        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: thingInfo(thing.kind).grid === 'edge' && isEnd(thing, at) }; }
+        if (radius > 0 && (walls || thingInfo(thing.kind).grid !== 'edge')) { if (!walls && isFlight(thing)) continue; const at = nearestOn(thing, { x, z }); yield { ...at, radius, tip: thingInfo(thing.kind).grid === 'edge' && isEnd(thing, at) }; }
       }
     }
   }
@@ -235,6 +269,7 @@ export class Land {
   }
 
   dry(x: number, z: number) {
+    if (this.level) return this.floored(x, z);
     const r = PLAYER_RADIUS * 0.7;
     for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
       const tile = tileAt(this.map, x + dx, z + dz);
@@ -246,21 +281,23 @@ export class Land {
   /** From 0 on dry ground to 1 as far into the water as anyone can walk. */
   wading(x: number, z: number) {
     const { wild } = this.map;
-    return wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
+    return !this.level && wild && !this.beyond(x, z) && !isPerched(this.map, x, z) && deckAt(wild.decks, x, z) === 0 ? Math.min(1, Math.max(0, -wild.shore(x, z) / WADE, wild.coast?.wading(x, z) ?? 0)) : 0;
   }
 
   /** Whether the ground here is a bank that nobody can walk on. */
-  steep(x: number, z: number) { return (this.map.wild?.raised?.(x, z) ?? 0) > STEEP; }
+  steep(x: number, z: number) { return !this.level && (this.map.wild?.raised?.(x, z) ?? 0) > STEEP; }
 
   /** walls: false looks past walls and doors. */
   isFree(x: number, z: number, radius = PLAYER_RADIUS, walls = true) {
     if (this.beyond(x, z)) return this.hasRoom(x, z, radius) && this.clearOf(x, z, radius, walls);
+    // A wall on the edge of an upper floor has it on one side only.
+    if (this.level && !walls) return [[0.1, 0.1], [-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]].some(([dx, dz]) => this.floored(x + dx!, z + dz!)) && this.clearOf(x, z, radius, walls);
     return this.dry(x, z) && !this.steep(x, z) && this.clearOf(x, z, radius, walls);
   }
   /** Whether someone can walk here: also in the shallow edge of the water, where nothing can be put. */
   canWalk(x: number, z: number) {
     if (this.beyond(x, z)) return this.hasRoom(x, z, PLAYER_RADIUS / 2) && this.clearOf(x, z, PLAYER_RADIUS, true);
-    return !this.steep(x, z) && (this.dry(x, z) || (this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
+    return !this.steep(x, z) && (this.dry(x, z) || (!this.level && this.map.wild !== undefined && tileAt(this.map, x, z) !== undefined && this.wading(x, z) < 1)) && this.clearOf(x, z, PLAYER_RADIUS, true);
   }
   private clearOf(x: number, z: number, radius: number, walls: boolean) {
     // The same as going through solidsNear, but without making anything on the way. A world asks this about a million times while it starts.
@@ -273,7 +310,7 @@ export class Land {
       if (object && hits({ x: tx + 0.5, z: tz + 0.5, radius: OBJECTS[object.kind].radius })) return false;
       if (things) for (const thing of things) {
         const wide = solidRadius(thing);
-        if (wide > 0 && (walls || thingInfo(thing.kind).grid !== 'edge') && hits({ ...nearestOn(thing, { x, z }), radius: wide })) return false;
+        if (wide > 0 && (walls || (thingInfo(thing.kind).grid !== 'edge' && !isFlight(thing))) && hits({ ...nearestOn(thing, { x, z }), radius: wide })) return false;
       }
     }
     return true;
@@ -295,7 +332,7 @@ export class Land {
 
   /** Whether something that flies, this wide, is stopped here. Only tree trunks, large rocks, walls and shut doors do. It passes over water and anything lower. */
   stopsShot(x: number, z: number, radius: number): boolean {
-    if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
+    if (this.beyond(x, z) ? !this.hasRoom(x, z, 0.05) : !this.level && (this.map.wild?.raised?.(x, z) ?? 0) > SHOT_HIGH) return true;
     const cx = Math.floor(x), cz = Math.floor(z), touches = (at: { x: number; z: number }, wide: number) => Math.hypot(at.x - x, at.z - z) < wide + radius;
     for (let tz = cz - 1; tz <= cz + 1; tz++) for (let tx = cx - 1; tx <= cx + 1; tx++) {
       for (const s of this.standing(tx, tz)) if ((TRUNKS.has(s.kind) || ((s.kind === 'rock' || s.kind === 'boulder') && s.radius >= LARGE)) && touches(s, s.radius)) return true;
@@ -333,6 +370,9 @@ export class Land {
    * Trees, rocks and furniture are no walls. Both sides ask it, after they have asked how far away it is. from: the body that walks, because everyone has their own caves.
    */
   reaches(from: { x: number; z: number }, to: Thing | { x: number; z: number }): boolean {
+    const { story = 0 } = from as Body;
+    if (story !== this.level) return this.on(story).reaches(from, to);
+    if ('kind' in to && 'state' in to && storyOf(to) !== story) return false;
     // Rocks in the browser have a kind and thistlehogs a state, but only things have both.
     const thing = 'kind' in to && 'state' in to ? to : null;
     // The nearest point of a door can be its end, which the next wall around the corner shares.
@@ -417,6 +457,7 @@ export class Land {
 
   /** One step of a person, who honey and nets slow down and who big creatures and threads stop. Enemies use walk() and mind none of them. quick: how much faster their boots make them, but not in a dash. */
   stride(body: Body, move: Move, quick = 1) {
+    if ((body.story ?? 0) !== this.level) { this.on(body.story).stride(body, move, quick); return; }
     const keeps = Math.min(move.dash || this.sure.has(body) ? 1 : this.pace(body), this.nets.get(body) ?? 1, move.dash ? 1 : this.numb.get(body) ?? 1, this.clung.get(body) ?? 1), pace = keeps < 1 ? keeps / Math.max(1, Math.hypot(move.dx, move.dz)) : 1;
     const { x, z } = body;
     this.walk(body, pace === 1 ? move : { ...move, dx: move.dx * pace, dz: move.dz * pace }, true, move.dash ? this.leaps.get(body) ?? 1 : move.run ? quick * (1 + (this.runs.get(body) ?? 0) * (this.leaps.get(body) ?? 1)) : quick);
@@ -450,6 +491,7 @@ export class Land {
 
   /** One step of walking. Changes the body. person: enemies and animals stay on their side of the bridge to the mountain. quick: so many times as fast, or in a dash as far. */
   walk(body: Body, move: Move, person = false, quick = 1) {
+    if ((body.story ?? 0) !== this.level) { this.on(body.story).walk(body, move, person, quick); return; }
     if (move.pull) {
       // Also in pieces. It never turns anyone.
       const [x, z] = move.pull, { facing } = body, far = Math.hypot(x, z) / (WALK_SPEED * STEP_MS / 1000), pieces = Math.ceil(far);
@@ -474,9 +516,17 @@ export class Land {
     }
     // An open door leads you through its middle, because the keys walk at a slant to the walls.
     const door = this.doorwayAt(x, z);
-    if (door) {
+    // Both halves of a double door are one wide way, so nobody is led to the middle of one.
+    if (door && !(door.kind === 'door' && pairsOf(this.ofKind('door')).get(door.id)?.door.state.open)) {
       const alongZ = Number(door.state.turn) % 2 === 1, pull = (at: number, middle: number) => at + Math.max(-GUIDE, Math.min(GUIDE, middle - at));
       if (Math.abs(alongZ ? move.dx : move.dz) > length * 0.3) { if (alongZ) z = pull(z, door.z); else x = pull(x, door.x); }
+    }
+    // Stairs lead you up through their middle in the same way.
+    for (const stairs of this.flights) if (storyOf(stairs) === this.level || storyOf(stairs) === this.level - 1) {
+      if (Math.abs(stairs.x - x) > 3 || Math.abs(stairs.z - z) > 3 || !isOn(stairs, { x, z }, 0.35)) continue;
+      const { u, v } = onFlight(stairs, { x, z }), from = onFlight(stairs, body), long = sizeOf(stairs).long;
+      // Not whoever walks past beside them.
+      if ((Math.abs(from.v) < sizeOf(stairs).wide / 2 + 0.1) && Math.abs(u - from.u) > Math.hypot(u - from.u, v - from.v) * 0.3 && u < long + 0.35) ({ x, z } = offFlight(stairs, u, v - Math.max(-GUIDE, Math.min(GUIDE, v))));
     }
     // Slide around round things, more than once so that corners between two of them settle.
     // The ends of walls come later, or you would catch on every joint of a long wall.
@@ -514,5 +564,6 @@ export class Land {
       return true;
     };
     if (!goes(x, z) && !goes(x, body.z)) goes(body.x, z);
+    if (body.story !== undefined && this.flights.size) body.story = storyHere(this.flights, body, body.story);
   }
 }

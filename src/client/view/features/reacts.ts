@@ -15,9 +15,9 @@ export const restOf = (soft: number): number => 140 + 700 * (1 - soft);
 export const WHITE_RESTS = 150;
 
 /** The enemy as its figure sees it: a hit, being dazed and falling can take longer or shorter there. movedAt, litAt: the last blow that moved it and that made it white. */
-export function slower(imp: SeenImp, now: number, soft: number, movedAt: number, litAt: number): SeenImp {
+export function slower(imp: SeenImp, now: number, soft: number, movedAt: number, litAt: number, /** Whose blow made it white. */ litBy: number | undefined): SeenImp {
   const { lasts, dazed, fall } = reactsOf(imp.kind);
-  return { ...imp, soft, litAt, hitAt: now - (now - movedAt) / Math.max(0.1, lasts), t: imp.t / (imp.state === 'hurt' ? Math.max(0.1, dazed) : imp.state === 'dead' ? Math.max(0.1, fall) : 1) };
+  return { ...imp, soft, litAt, ...(litBy !== undefined && { hitBy: litBy }), hitAt: now - (now - movedAt) / Math.max(0.1, lasts), t: imp.t / (imp.state === 'hurt' ? Math.max(0.1, dazed) : imp.state === 'dead' ? Math.max(0.1, fall) : 1) };
 }
 /** How this very one responds to blows: as its kind does, and less the larger it is. Figures ask this and not reactsOf. */
 export function reactsFor({ kind, soft = 1 }: SeenImp): Readonly<Reacts> {

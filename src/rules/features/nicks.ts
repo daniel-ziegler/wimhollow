@@ -1,4 +1,4 @@
-// The small, quick hits of strong enemies between their big attacks. Nobody can walk out of the way of one, so a group needs somebody who heals and somebody who stands in front. The numbers are in kinds/dread.ts (NICKS), and off in the game until they were tried.
+// The small, quick hits of strong enemies between their big attacks. Nobody can walk out of the way of one, so a group needs somebody who heals and somebody who stands in front. The numbers are in kinds/dread.ts (NICKS), and in the game only the Bellstilt has them, from the Elite on.
 import { STEP_MS } from '../config';
 import type { Adventure } from '../adventure';
 import { far } from '../numbers';
@@ -7,7 +7,7 @@ import { canBeHurt, foughtAt, impsIn, nickPlayer } from './combat';
 import type { Feature } from './feature';
 import type { Imp, ImpState } from './imps';
 import { kindOf } from './kinds';
-import { breathes, DREAD, NICKS, nickOf } from './kinds/dread';
+import { breathes, isFinal, NICKS, nickOf } from './kinds/dread';
 import { harderBy } from './kinds/harder';
 import { tempoOf } from './kinds/tells';
 
@@ -32,7 +32,6 @@ function pick(adventure: Adventure, imp: Imp, shoots: boolean, last: number): Pl
 
 export const nicks: Feature = {
   step(adventure) {
-    if (!DREAD.on) return;
     const { now, players, land } = adventure, tell = (news: NickNews) => adventure.news('nicks', news);
     for (const imp of impsIn(adventure).values()) {
       const nick = nickOf(imp.kind, imp.rank);
@@ -44,7 +43,7 @@ export const nicks: Feature = {
         if (imp.state === 'stunned' && !mind.shot) { mind.lands = 0; continue; }
         if (now < mind.lands) continue;
         const who = players.get(mind.who); mind.lands = 0;
-        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * tempoOf(imp.kind).rests * (NICKS.less[imp.kind] ?? 1) * NICKS.much * harderBy('damage', Math.min(5, imp.rank)))) tell({ t: 'hit', by: imp.id, who: who.id });
+        if (who && (mind.shot || far(who, imp) < kindOf(imp).radius + NICKS.near + NICKS.slack) && land.canShoot(imp, who, 0.05) && nickPlayer(adventure, who, nick.harm * tempoOf(imp.kind).rests * (NICKS.less[imp.kind] ?? 1) * NICKS.much * (isFinal(imp.kind, imp.rank) ? 1 : harderBy('damage', Math.min(5, imp.rank))))) tell({ t: 'hit', by: imp.id, who: who.id });
         continue;
       }
       if (now < mind.next || !FREE.has(imp.state) || imp.returning) continue;

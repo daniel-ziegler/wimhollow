@@ -1,6 +1,5 @@
 // What you press to cut wood: a click, a tap or E at a tree in reach, when the light is on the gold.
-import { trial } from '../../skills';
-import { AXE_IDS, AXES, axeFor, cuts, nameOf, WOODS, type Tree, type Wood } from '../../../rules/chopping';
+import { AXES, axeFor, cuts, nameOf, WOODS, type Tree } from '../../../rules/chopping';
 import { itemInfo } from '../../../rules/items';
 import { wand } from '../../building';
 import { choppingOf } from '../../chopping/chopping';
@@ -25,14 +24,8 @@ export const chopping: StartScreen = app => {
   /** Says which axe a tree takes, or what holds it. */
   const without = ({ wood }: Tree) => {
     if (performance.now() - told < 6000) return;
-    // Where gathering is on trial, the axe before the right one does it too.
-    told = performance.now(); const right = axeFor(wood), axe = trial.on ? AXE_IDS.find(id => cuts(id, wood, true))! : right, { name } = itemInfo(axe), best = AXES[axe].level === WOODS_TOP;
-    app.say(cuts(trees.axe, wood, trial.on) ? 'The brambles hold this tree. Open the way first.' : `You need ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
-  };
-  /** Says once for each kind of tree that a better axe is much quicker. */
-  const slow = new Set<Wood>(), begins = (tree: Tree) => {
-    const { axe } = trees, { wood } = tree; trees.down(tree as never); if (!trial.on || !axe || cuts(axe, wood) || slow.has(wood)) return;
-    slow.add(wood); app.say(`This takes long with your ${itemInfo(axe).name}. It is much quicker with the ${itemInfo(axeFor(wood)).name}.`);
+    told = performance.now(); const axe = axeFor(wood), { name } = itemInfo(axe), best = AXES[axe].level === WOODS_TOP;
+    app.say(cuts(trees.axe, wood) ? 'The brambles hold this tree. Open the way first.' : `You need ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}${best ? '' : ' or a better one'} to cut ${WOODS[wood].many}.`);
   };
   /** Stands for the button over a tree while the light swings there, because it would hide the light. */
   const nothing = document.createElement('i');
@@ -55,11 +48,11 @@ export const chopping: StartScreen = app => {
     if (!e.isPrimary || app.aimed || wand.out || clickless() || danger()) return;
     const at = app.ground(e.clientX, e.clientY), going = trees.engaged(at), stump = going && trees.swings ? null : trees.stumpAt(at), tree = stump ?? going ?? trees.treeAt(at);
     if (!tree || !trees.axe) return;
-    if (stump && cuts(trees.axe, stump.wood, trial.on)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); hold(stump); try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ } return; }
+    if (stump && cuts(trees.axe, stump.wood)) { e.stopImmediatePropagation(); e.preventDefault(); window.focus(); hold(stump); try { canvas.setPointerCapture(e.pointerId); } catch { /* up again already */ } return; }
     // The press is still a punch then, or a step.
     if (!trees.cuttable(tree)) { without(tree); return; }
     e.stopImmediatePropagation(); e.preventDefault(); window.focus(); trees.sounds.wake();
-    begins(tree);
+    trees.down(tree);
   }, true);
 
   return {
@@ -70,7 +63,7 @@ export const chopping: StartScreen = app => {
       if (stump && (!near || stump.far < near.far)) { const { tree } = stump; return { word: 'Hold: Clear', name: 'Stump', far: stump.far, at: { ...trees.offerAt(tree), y: 1.1 }, hold: () => hold(tree), use() { trees.sounds.wake(); trees.hew(tree); if (!key) trees.letGo(); } }; }
       if (!near) return null;
       const { tree, far } = near, at = trees.offerAt(tree);
-      return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || trees.swings) && { sign: nothing }), use() { trees.sounds.wake(); begins(tree); } };
+      return { word: 'Chop', name: nameOf(tree), far: trees.busy ? 0 : far, at, ...((trees.busy || trees.swings) && { sign: nothing }), use() { trees.sounds.wake(); trees.down(tree); } };
     },
     steer: move => trees.steer(move),
     frame(now) {

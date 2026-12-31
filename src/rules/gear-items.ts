@@ -56,11 +56,11 @@ type Dishes = typeof DISH_ITEMS & { fine_star_salad: ItemInfo };
 /** A tasty dish is an item of its own: `shining_` and the id of the plain one. So is a delicious one, with `delicious_`. */
 export type ShiningId = `shining_${keyof Dishes}`;
 export type DeliciousId = `delicious_${(typeof MENU)[number]}`;
-/** Better still, and only from a cook who picked that at the last level. */
-export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const FINE = { fine_star_salad: { name: 'Fine Star Berry Salad', group: 'plants' } } as const satisfies Record<string, ItemInfo>;
 const SHINING_ITEMS = Object.fromEntries(Object.entries({ ...DISH_ITEMS, ...FINE }).map(([id, { name, group }]) => [`shining_${id}`, { name: `Tasty ${name}`, group }])) as Readonly<Record<ShiningId, ItemInfo>>;
 const DELICIOUS_ITEMS = Object.fromEntries(MENU.map(id => [`delicious_${id}`, { name: `Delicious ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<DeliciousId, ItemInfo>>;
+/** Better still, and only from a cook who picked that. */
+export type ExquisiteId = `exquisite_${(typeof MENU)[number]}`;
 const EXQUISITE_ITEMS = Object.fromEntries(MENU.map(id => [`exquisite_${id}`, { name: `Exquisite ${DISH_ITEMS[id].name}`, group: 'plants' }])) as Readonly<Record<ExquisiteId, ItemInfo>>;
 
 /** Never rename an id, because saved bags hold it. */
@@ -202,6 +202,8 @@ export const GEAR_ITEMS = {
   homeward_button: { name: 'Homeward Button', group: 'tools', own: true },
   deeper_backpack: { name: 'Deeper Backpack', group: 'tools', own: true },
   flax_backpack: { name: 'Flax Backpack', group: 'tools', own: true }, amber_backpack: { name: 'Amber Backpack', group: 'tools', own: true }, golden_backpack: { name: 'Golden Backpack', group: 'tools', own: true },
+  /** The old spirit on its stump hands it over with the Spirit Mount, which it calls, see features/steed.ts. */
+  spirit_whistle: { name: 'Spirit Whistle', group: 'tools', own: true },
   /** From the cook in the Mushroom Hollow, see features/cook.ts. Whoever has it has the page Cooking in their bag. */
   recipe_book: { name: 'Cooking Book', group: 'tools', own: true },
   /** A gift from Ondalo. It opens the door to the ruined market, see features/market.ts. */
