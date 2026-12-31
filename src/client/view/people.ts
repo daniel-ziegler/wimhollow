@@ -30,7 +30,7 @@ import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
 import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
-import { ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
+import { HIDDEN, ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
 import { gripOf, ITEM_SHAPES, sheath } from './items';
 import { COLORS, INK } from './palette';
@@ -574,7 +574,7 @@ export class PeopleView {
 
   /** People are drawn after everything that can hide them, and the see-through version last. */
   private paint(joint: THREE.Group, shape: THREE.BufferGeometry, bright = false, fill = this.fill) {
-    for (const [paint, order] of [[bright ? this.glow : fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 2]] as const) {
+    for (const [paint, order] of [[bright ? this.glow : fill, 1], [this.line, 1], [shadow, 0], [this.hidden, 3.5]] as const) {
       if (this.studio && order !== 1) continue;
       const mesh = new THREE.Mesh(shape, paint);
       mesh.renderOrder = order; mesh.castShadow = paint === fill;
@@ -698,7 +698,7 @@ export class PeopleView {
       }
       this.paint(joint, own[name], false, worn ? this.formed : this.fill);
       if (worn && name === 'tail') joint.visible = false; // No scarf ends on these.
-      if (!this.studio) { const line = new THREE.Mesh(own[name], this.around); line.renderOrder = 3; line.visible = false; joint.add(line); halo.push(line); }
+      if (!this.studio) { const line = new THREE.Mesh(own[name], this.around); line.renderOrder = 4; line.visible = false; joint.add(line); halo.push(line); }
       const over = new THREE.Mesh(own[name], flash);
       over.renderOrder = 3; over.visible = false; joint.add(over); flashes.push(over);
       if (!this.studio) { const shines = new THREE.Mesh(own[name], light); shines.renderOrder = 2.8; shines.visible = false; joint.add(shines); lights.push(shines); }
@@ -709,8 +709,8 @@ export class PeopleView {
     const joined = pieces && new Joined(pieces, new THREE.Sphere(new THREE.Vector3(0, 20, 0), 62));
     if (joined) {
       const over = joined.mesh(flash, 3, true); over.visible = false; flashes.push(over);
-      const line = joined.mesh(this.around, 3); line.visible = false; halo.push(line);
-      group.add(line, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), joined.mesh(this.hidden, 2), over);
+      const line = joined.mesh(this.around, 4); line.visible = false; halo.push(line);
+      group.add(line, joined.mesh(this.fill, 1), joined.mesh(this.line, 1), joined.mesh(shadow, 0), joined.mesh(this.hidden, 3.5), over);
       const shines = joined.mesh(light, 2.8, true); shines.visible = false; lights.push(shines); group.add(shines);
       if (aura) { aura.around(joined.mesh(aura.paint, 0, true), null); group.add(aura.edge(joined.mesh(aura.line, 2.7, true))); }
     }
@@ -805,6 +805,8 @@ export class PeopleView {
       figure.joined?.follow();
       // What hides you shows a line around you.
       for (const line of figure.halo) line.visible = person.id === you;
+      // A boss is solid, and hides you like a tree does. Joined figures have copies of the paint, so it is set on what each line is drawn with.
+      if (person.id === you) for (const line of figure.halo) (line.material as THREE.Material).stencilFuncMask = PERSON | HIDDEN | (legible.big ? 0 : SOLID);
       if (person.id === you && !this.studio) {
         this.feet.visible = legible.ring && faded <= 0; this.feet.position.set(x, ground + 0.05, z);
       }
