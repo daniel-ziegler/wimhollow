@@ -247,13 +247,6 @@ function around(arm: THREE.Object3D, sleeve: Sleeve, much: number, folds: number
   const from = shoulderAt.copy(arm.position).lerp(bent(fold3.set(AROUND.shoulder, SHOULDER[1] - 0.5, 2.5), folds), much);
   sleeve.curve(from, elbowAt.copy(from).lerp(handAt, 0.45).lerp(fold3.set(x * out, (from.y + handAt.y) / 2 - AROUND.low, z * out), much), handAt);
 }
-/** Hands high over the head: both elbows go out to the sides, or the arms would go through the hood. low and high: from which height of the hand on, and where it is all the way. elbow: how far out, up from the shoulder and ahead. */
-const RAISED = { low: 22, high: 38, elbow: [22, 25, 2] } as const;
-const raisedTo = (y: number) => smooth((y - RAISED.low) / (RAISED.high - RAISED.low));
-function raise(arm: THREE.Object3D, sleeve: Sleeve, side: 1 | -1, much: number, folds: number) {
-  handAt.set(side * 0.43, -8.4 * arm.scale.y, 3.67).applyQuaternion(arm.quaternion).add(arm.position);
-  sleeve.curve(arm.position, elbowAt.copy(arm.position).add(handAt).multiplyScalar(0.5).lerp(bent(fold3.set(side * RAISED.elbow[0], SHOULDER[1] + RAISED.elbow[1], RAISED.elbow[2]), folds), much), handAt);
-}
 /** An open chest: how much wider it gets, and how far the shoulders go apart and the drawing one back. */
 const OPENS = { chest: 0.16, deep: 0.05, shoulders: 0.2, back: 2.6 } as const;
 /** How the arm that draws a bow bends: from the hand to the elbow, in the figure's own units, and how long the upper arm may be. */
@@ -590,7 +583,7 @@ export class PeopleView {
     if (string.length) { joint.add(...string); bend(string, limbs, 0); }
     figure.up.add(joint, back);
     figure.held = { item, sharp, of, ethereal, shape, joint, back, shine, paints, string, limbs, pushed: { much: 0, up: 0, at: 0 }, steps: { turn: new THREE.Quaternion(), give: new THREE.Vector3(1, 1, 1), high: 0 } };
-    if ((bends || item === 'edelweiss_spear' || item === 'bellringer' || (kinOf(item) === 'greatsword' && item !== 'storm_staff')) && !figure.sleeve) {
+    if ((bends || item === 'edelweiss_spear' || item === 'bellringer') && !figure.sleeve) {
       const [arm, bowArm] = ([[figure.freeArm, 1], [figure.swordArms[1], -1]] as const).map(([whole, side]) => {
         const arm = new Sleeve(figure.wears ? inLight(whole) : whole, side), group = new THREE.Group(), over = new THREE.Mesh(arm.shape, figure.flash);
         this.paint(group, arm.shape, false, figure.wears ? this.formed : this.fill);
@@ -866,15 +859,10 @@ export class PeopleView {
     return near.map(v => Math.min(v, 99)) as [number, number];
   }
   /** How far a sword for both hands is from the clothes and from the hood, and how far both arms are from the hood, in the figure's own units. Below 0 they go through. An arm counts from where it has left the shoulder. */
-  private besideSword({ shape, joint }: Held, { group, parts, sleeve, bowSleeve }: Figure): [clothes: number, hood: number, arms: number] {
+  private besideSword({ shape, joint }: Held, { group, parts }: Figure): [clothes: number, hood: number, arms: number] {
     const p = new THREE.Vector3(), to = new THREE.Matrix4(), near: [number, number, number] = [99, 99, 99], spots = shape.getAttribute('position'), worn: { s: THREE.BufferGeometry; from: THREE.Matrix4; hood: boolean }[] = [], seen = new Set<THREE.BufferGeometry>();
     group.traverse(o => partsOf.get(o as THREE.Mesh)?.((s, from) => { const hood = from === parts.head.matrixWorld; if ((hood || from === parts.body.matrixWorld) && !seen.has(s)) { seen.add(s); worn.push({ s, from, hood }); } }));
-    const bent = [bowSleeve, sleeve].flatMap(one => {
-      if (!one?.group.visible) return [];
-      const at = one.arm.shape.getAttribute('position'), { shoulder, hand } = one.arm.places, far = shoulder.distanceTo(hand) * 0.45;
-      return Array.from({ length: at.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(at, i)).filter(v => v.distanceTo(shoulder) > far).map(v => v.applyMatrix4(one.group.matrixWorld));
-    });
-    const armed = bent.length ? bent : [parts.armL, parts.armR].flatMap((arm, i) => [0.45, 0.6, 0.75, 0.9, 1].map(t => new THREE.Vector3(i ? FIST[0] : -FIST[0], FIST[1], FIST[2]).multiplyScalar(t).applyMatrix4(arm.matrixWorld)));
+    const armed = [parts.armL, parts.armR].flatMap((arm, i) => [0.45, 0.6, 0.75, 0.9, 1].map(t => new THREE.Vector3(i ? FIST[0] : -FIST[0], FIST[1], FIST[2]).multiplyScalar(t).applyMatrix4(arm.matrixWorld)));
     for (const { s, from, hood } of worn) {
       // How far out it goes in each direction from its middle.
       const at = s.getAttribute('position'), mid = new THREE.Vector3(), wide = new Map<number, number>(), key = (v: THREE.Vector3) => Math.round(Math.acos(v.y / (v.length() || 1)) * 9) * 100 + (Math.round(Math.atan2(v.z, v.x) * 9) + 56) % 56;
@@ -893,6 +881,7 @@ export class PeopleView {
     const [x, y, z] = FIST, draws = sleeve?.group.visible ? sleeve.arm.places : null, hand = draws ? at(up, ...draws.hand.toArray()) : at(parts.armR, x, y, z), arm = draws && held?.string.length ? at(up, ...draws.elbow.toArray()) : at(parts.armR, 0, 0, 0);
     return {
       body: group.position.clone().divideScalar(SIZE).toArray(), chest: at(up, 0, 24, 0), head: at(parts.head, 0, 8, 6), 'left hand': at(parts.armL, -x, y, z), 'right hand': hand, 'right arm': arm, 'left foot': at(parts.left, 0, 0, 3), 'right foot': at(parts.right, 0, 0, 3),
+      reach: [parts.armL.scale.y, parts.armR.scale.y, held ? at(held.joint, 0, -LOWER / SIZE, 0).reduce((sum, v, i) => Math.hypot(sum, v - hand[i]!), 0) : 0],
       ...(held ? { grip: at(held.joint, 0, 0, 0), 'weapon tip': at(held.joint, 0, tipOf(held.item) / SIZE, 0), lowest: this.lowest(held.joint, group), ...(kinOf(held.item) === 'greatsword' ? { through: this.besideSword(held, figure) } : {}), ...(sleeve?.group.visible && held.string.length ? { face: [0, this.besideFace(held, parts.head), 0], robe: [...this.besideBody(held, group, parts), Math.max(held.pushed.much, held.pushed.up), this.offPlumb(held)] } : {}) } : {}),
       ...Object.fromEntries(cloth.ends.map((p, i) => [`scarf ${i + 1}`, at(parts.tail, p.x, p.y, p.z)])),
     };
@@ -1030,7 +1019,7 @@ export class PeopleView {
       if (kinOf(thing.item) === 'greatsword' && holds > 0) {
         // The other hand holds on to the grip too, wherever the blade goes. Over the head both hands meet at the middle of the staff, or the arms would cross while it twirls.
         const over = thing.item === 'storm_staff' ? Math.min(1, Math.max(0, ((hands?.elev ?? 0) - 0.2) / 0.7)) : 0;
-        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + (thing.item === 'storm_staff' ? 1.2 * over : 1.5 * raisedTo(thing.joint.position.y)));
+        holdOn(parts.armR, away.set(0, -(thing.item === 'storm_staff' ? Math.min(0.86, slide + APART * (1 - 0.85 * over)) : LOWER) / SIZE, 0).applyQuaternion(thing.joint.quaternion).add(thing.joint.position), holds, folds, 1.75 + 1.2 * over);
       }
       if (thing.item === 'edelweiss_spear' && holds > 0) {
         const shaft = away.set(0, 1, 0).applyQuaternion(thing.joint.quaternion), front = fold3.copy(SLIDES.front).setX(SLIDES.front.x + SLIDES.across * smooth(yaw / 0.8)).applyQuaternion(fold.copy(up.quaternion).invert());
@@ -1063,10 +1052,6 @@ export class PeopleView {
         bowSleeve.group.visible = true; parts.armL.visible = false;
       }
       if (!bow) { shouldered(parts.armL, -1, drawn, folds); if (parts.armR.visible && !carried && !shield) shouldered(parts.armR, 1, drawn, folds); }
-      if (sleeve && bowSleeve && kinOf(thing.item) === 'greatsword' && thing.item !== 'storm_staff' && drawn >= 1) {
-        const lifts = raisedTo(thing.joint.position.y);
-        if (lifts > 0) for (const [arm, bends, side] of [[parts.armL, bowSleeve, -1], [parts.armR, sleeve, 1]] as const) { raise(arm, bends.arm, side, lifts, folds); bends.group.visible = true; arm.visible = false; }
-      }
       const glow = (held?.blade?.glow ?? 0) * much;
       thing.shine.visible = glow > 0.01;
       if (glow > 0.01) for (const paint of thing.paints) paint.color.set(held?.blade?.light ?? 0xffffff);
