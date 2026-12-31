@@ -14,6 +14,9 @@ export function hurry(ms: number): number {
   return added ? 1 - jobs.length / added : 1;
 }
 
+/** Does all parts of something at once. */
+export function finished<T>(work: Generator<void, T>): T { for (;;) { const part = work.next(); if (part.done) return part.value; } }
+
 /** Does something long in small parts once the loading screen is gone, so that nobody waits for it and no picture stops. It ends early when `over` says that nobody wants it any more. */
 export function gently<T>(work: Generator<void, T>, done: (made: T) => void, over: () => boolean) {
   let last = Infinity;
@@ -24,9 +27,9 @@ export function gently<T>(work: Generator<void, T>, done: (made: T) => void, ove
     const now = performance.now(), until = now + Math.min(25, Math.max(4, Math.min(free?.timeRemaining() ?? 0, 6), (now - last) / 5));
     last = now;
     do { const part = work.next(); if (part.done) { done(part.value); return; } } while (performance.now() < until);
-    if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 50 }); else setTimeout(run, 16);
-  };
-  run();
+    soon();
+  }, soon = () => { if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 50 }); else setTimeout(run, 16); };
+  soon();
 }
 
 function wait() {

@@ -6,6 +6,7 @@ import { choppingOf } from '../../chopping/chopping';
 import { Panel } from '../../chopping/panel';
 import { companionOf } from '../../companion';
 import { fightOf } from '../../fight';
+import { hands } from '../../hands';
 import { clickless, type Offer, type StartScreen } from './screen';
 
 /** With an angry enemy this close, a press fights. A peaceful one counts only when you could hit it from here. */
@@ -70,7 +71,7 @@ export const chopping: StartScreen = app => {
       panel.frame(now);
       if (trees.isFelling) companionOf(game).fells();
       const near = good < LEARNED && !danger() && trees.swings;
-      panel.explain(near ? 'Press when the light is on the gold.' : null);
+      panel.explain(near ? hands.touch ? 'Tap the tree when the light is on the gold.' : 'Click, or press E, when the light is on the gold.' : null);
     },
   };
 };

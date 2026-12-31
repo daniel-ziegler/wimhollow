@@ -23,13 +23,15 @@ import { EDGE, turnTo, wayTo } from './bosses/marks';
 import { far, round } from '../numbers';
 import { ONLY_NEAR, onlyOf } from './one-attack';
 import { HEALED } from './healing';
+import { sourceOr, type Source } from './sources';
 
 /** Everything to tune about the fight, in seconds, tiles and health. A plain heart is 20. Its poses in toad-figure.ts follow the same times. */
 export const TOAD = {
   /** For someone alone. */
   health: 256,
   /** The same in worlds with gear, where people deal more damage, what every blow is multiplied by there while it is stunned, instead of `stunnedArmor`, and its `pace` there, which is full because people come with a healer and better gear. Fights are longer there, so its fire comes less often up close: `most` and `early` as in `casts`. */
-  gear: { health: 850, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
+  /** solo: its health in a world of one's own. With 650 and full harm, someone alone lost 13 to 14 of 16 simulated fights with what they have at first, and 8 to 12 with the gear of level 4. Now it is 9 and 2 to 4 (`npm run balance:solo`). */
+  gear: { health: 850, solo: 500, /** Its harm there. */ soloHarm: 0.7, stunned: 1.25, pace: 1, most: 3, early: 0.35 },
   /** Each further person near adds `more` of that, 0.8 for 80%. That is less than one more person does, so friends always make it faster, as Tobias wants. It grows as soon as someone comes near, and shrinks once they have been away for `gone` seconds.
    * That is long enough to walk back after being knocked out. `stagger` goes by how many there are too. */
   group: { more: 0.8, gone: 30 },
@@ -137,7 +139,7 @@ export type ToadNews =
   | { t: 'out' }
   | { t: 'land'; act: number; x: number; z: number }
   /** `blocked` is when its armor stopped at least half of the blow, and `far` when it was something thrown. */
-  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much health it took, and whether that came on top of a blow, such as a burn. */ did?: number; extra?: boolean }
+  | { t: 'hit'; x: number; z: number; by: number; big: boolean; blocked: boolean; far?: boolean; /** How much damage it did, also more than was left, and whether that came on top of a blow, such as a burn. */ did?: number; from?: Source; extra?: boolean }
   /** `by` is everyone who hit it. */
   | { t: 'beaten'; x: number; z: number; by: number[] };
 /** What people can't walk into while it is there. */
@@ -218,11 +220,11 @@ export function wakeToad(adventure: Adventure, near: { x: number; z: number }, e
   const at = exactly ? near : arena(adventure, near);
   // Tall grass would hide where the claw is about to land.
   for (let dz = -4; dz <= 4; dz += 2) for (let dx = -4; dx <= 4; dx += 2) if (Math.hypot(dx, dz) < 5) adventure.clearGround(at.x + dx, at.z + dz);
-  const crowd = Math.max(1, crowdAt(adventure, near)), alone = adventure.gear ? TOAD.gear.health : TOAD.health;
+  const crowd = Math.max(1, crowdAt(adventure, near)), alone = !adventure.gear ? TOAD.health : CROWD.on ? TOAD.gear.health : TOAD.gear.solo;
   fight.boss = { ...at, facing: home ? HOMEWARD : wayTo(at, near), alone, gear: adventure.gear, crowd, fewer: 0, health: healthOf(alone, crowd, adventure.gear), act: home ? 'shell' : 'wait', age: 0, rest: steps(1.4), aim: { ...at }, target: 0, at: null, after: null, each: [], had: new Map(), balls: [], stopped: false, chasing: 0, rainAt: steps(11), dashAt: steps(3), throws: 0, lob: null, lobAt: 0, plain: 0, turn: 0, greatAt: steps(GREAT.first), fire: 0, healed: new Map(), claws: 0, began: 0, stagger: 0, quiet: 0, last: 'wait', bored: 0, angry: false, grumbleAt: 0, via: null, home, hitBy: new Set(), step: 0 };
   const { boss } = fight;
   const mind: Mind = { id: TOAD_ID, get fights() { return isFighting(boss.act); }, get target() { return boss.target; }, hitBy: boss.hitBy, shake: part => shakeToad(adventure, part) };
-  fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
+  fight.foe = { ...(adventure.gear && { mind }), get left() { return boss.health / fullHealth(boss); }, get x() { return boss.x; }, get z() { return boss.z; }, get facing() { return boss.facing; }, radius: TOAD.radius, hit: (player, damage, _dir, stagger, far) => { hitToad(adventure, player, damage, stagger, far); } };
   addFoe(adventure, fight.foe);
   share(adventure, boss);
   return true;
@@ -232,7 +234,7 @@ const BACK = 'toad:back';
 /** Lets it live where the land has a place for it. */
 function settle(adventure: Adventure) {
   const { boss: home } = adventure.land.map;
-  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => wakesFor(adventure, p) && !hasWon(adventure, p))) return;
+  if (!home || !comesBack(adventure, 'wartlock', home, Number(adventure.recall(BACK) ?? 0), p => (!wakesFor(adventure, p) ? null : hasWon(adventure, p) ? 'again' : 'first'))) return;
   wakeToad(adventure, home, true, home);
 }
 /** For trying it: it is back home at once. */
@@ -267,6 +269,7 @@ const hurtAt = new WeakMap<Player, number>();
 const hurt = (adventure: Adventure, player: Player, damage: number, from: { x: number; z: number }, push: number, shielded = true) => {
   const { boss } = fightOf(adventure);
   if (boss && isGroup(boss)) damage *= CROWD.harm;
+  if (boss?.gear && !CROWD.on) damage *= TOAD.gear.soloHarm;
   if (hurtPlayer(adventure, player, damage, wayTo(from, player), push, shielded ? TOAD_ID : undefined)) hurtAt.set(player, adventure.now);
 };
 
@@ -740,12 +743,11 @@ export function hitToad(adventure: Adventure, player: Player, damage: number, st
   }
   const stunned = b.act === 'dizzy', small = adventure.gear && stagger === 0, stopped = small ? 0 : Math.min(damage, stunned ? TOAD.stunnedArmor : TOAD.armor + (CROWD.on ? damage * GUARD.stops : 0));
   const lost = adventure.gear && stunned ? damage * TOAD.gear.stunned : damage - stopped;
-  const had = b.health;
   b.health = Math.max(0, round(b.health - lost));
   if (adventure.gear) resent(adventure, player, TOAD_ID, lost, far);
   if (!stunned) b.stagger = Math.min(fullStagger(b), b.stagger + stagger);
   b.hitBy.add(player.id); b.quiet = 0; b.angry = true;
-  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(had - b.health), ...(far && { far }), ...(far && !stagger && { extra: true }) });
+  tell(adventure, { t: 'hit', x: round(b.x), z: round(b.z), by: player.id, big: stunned, blocked: stopped * 2 >= damage, did: round(lost), from: sourceOr(far && !stagger ? 'patch' : 'ability'), ...(far && { far }), ...(far && !stagger && { extra: true }) });
   if (b.act === 'great' && b.health > 0 && seconds(b.age) < GREAT.lands && (b.fire -= lost) <= 0) {
     // It goes out, and the Wartlock falls over.
     b.stagger = fullStagger(b); begin(b, 'dizzy');

@@ -9,9 +9,12 @@ import { luckyFind } from './drops';
 import type { Feature } from './feature';
 import { DEFENDED } from './waves';
 
-/** What the browser hears. `shut`: someone without a key tried this chest. `found`: these people now have a key. */
+/** What the browser hears. `shut`: someone tried this chest, of any kind, and it doesn't open yet. `found`: these people now have a key. */
 export type ChestNews = { shut: number } | { found: number[] };
 const tell = (adventure: Adventure, news: ChestNews, to?: Player) => adventure.news('chest', news as Note, to);
+
+/** For any chest that somebody tried and that doesn't open yet: everyone near sees it rattle. Say why too, unless it shows. */
+export const staysShut = (adventure: Adventure, chest: Thing) => tell(adventure, { shut: chest.id });
 
 /** The `lock` of a chest that needs the key. */
 export const KEY_LOCK = 'key';
@@ -91,7 +94,7 @@ export const chest: Feature = {
   use: {
     chest(adventure, player, thing) {
       const needsKey = thing.state.lock === KEY_LOCK;
-      if (needsKey && !hasKey(adventure, player)) { tell(adventure, { shut: thing.id }); return; }
+      if (needsKey && !hasKey(adventure, player)) { staysShut(adventure, thing); return; }
       openChest(adventure, thing);
       if (!needsKey) return;
       adventure.remember(KEY, 'used');

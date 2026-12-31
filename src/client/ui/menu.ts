@@ -1,5 +1,6 @@
 // The small menu that Escape opens once nothing else is left to close: how loud the sound and the music are, how large the interface is, how finely the picture is drawn, full screen, and a list of the keys, and the way out to the main menu. There is a small round button for it below the map too.
 // In a world of one's own also how hard fights are, and in the alpha whether play is recorded. It holds nothing else on purpose. Whoever plays alone has the world stand still behind it. A world with others goes on, and you can still walk.
+import { KEY } from '../keys';
 import { DEV, side } from './features/screen';
 import { hiddenSwitch } from './dev-mode';
 import { kept } from './pane';
@@ -39,30 +40,34 @@ const KEYS: readonly (readonly [keys: readonly string[], does: string])[] = [
   [['W', 'A', 'S', 'D'], 'Walk (or the arrow keys)'],
   [['Left click'], 'Attack, gather'],
   [['Right click'], 'Your weapon’s other move'],
+  [['Right click a slot'], 'Keep it for one item'],
   [['Space'], 'Dash'],
   [['Shift'], 'Pendant'],
   [['E'], 'Use what is near'],
-  [['1', '–', '9'], 'Take from the bar'],
+  [['1', '–', '5'], 'Take from the bar'],
   [['Scroll'], 'Go through the bar'],
   [['Ctrl', 'Scroll'], 'Zoom (or pinch on a trackpad)'],
-  [['Q'], 'Put away, or drop from the open bag'],
-  [['I'], 'Bag'],
-  [['P'], 'Patchwork'],
-  [['B'], 'Build'],
+  [['Q'], 'Put away, or drop from the inventory'],
+  [[KEY.inventory], 'Inventory'],
+  [[KEY.patchwork], 'Patchwork, and all other menus'],
+  [[KEY.crafting], 'Crafting'],
+  [[KEY.cooking], 'Cooking'],
+  [[KEY.professions], 'Professions'],
+  [[KEY.build], 'Build'],
   [['R', 'T'], 'Change or turn what you build'],
-  [['G'], 'Furnish, with a pack of furniture from Ondalo'],
-  [['M'], 'Map'],
-  [['H'], 'Go home, with the Homeward Button'],
-  [['V'], 'Blow the Spirit Whistle to call your mount, or get off it'],
-  [['Ctrl'], 'Hold it to explain words'],
+  [[KEY.furnish], 'Furnish, with a pack of furniture from Ondalo'],
+  [[KEY.map], 'Map'],
+  [[KEY.home], 'Go home, with the Homeward Button'],
+  [[KEY.mount], 'Blow the Spirit Whistle to call your mount, or get off it'],
+  [['Ctrl'], 'Hold it for all of a tooltip'],
   [['Esc'], 'Close, or this menu'],
 ];
-/** Escape leaves full screen in a browser, before the game hears of it. Some let the game have the key: there you hold it to leave. */
+/** Escape leaves full screen in a browser, before the game hears of it. Some let the game have the key: there you hold it to leave. They also leave it W, so that Control and W together don't close the game. */
 async function fullScreen(on: boolean) {
   try {
     if (!on) { await document.exitFullscreen(); return; }
     await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-    await (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape']);
+    await (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard?.lock?.(['Escape', 'KeyW']);
   } catch { /* the browser said no */ }
 }
 const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>';

@@ -1,8 +1,8 @@
-// Chains of patches. A whole chain is told on what starts it, step by step, because that is what it changes: "Finisher: 1. deals 14 damage to the first enemy in its way. 2. …".
+// Chains of patches. A whole chain is told on what starts it, step by step, because that is what it changes: "Finisher: 1. triggers a Fireball that deals 14 damage to the nearest enemy. 2. …".
 // The gear that a chain uses says nothing about it. It runs through a chain as features/chains.ts does, so the numbers have all the Efficacy that a chain picks up on its way.
 import { buildFrom, type SlotBuild } from '../../rules/features/build';
-import type { ItemId, WearSlot } from '../../rules/items';
-import { CHAIN, work, wornOn, type Board, type Link, type Moment, type Working } from '../../rules/patchwork';
+import { ITEMS, type ItemId, type WearSlot } from '../../rules/items';
+import { CHAIN, DAISY, work, wornOn, type Board, type Link, type Moment, type Working } from '../../rules/patchwork';
 import { labelOf, textOf, upper, WHENS, type Effect } from './effect';
 import { chainEffects, givesTo, usedBy } from './effects';
 import { lentBy, numbersOf } from './numbers';
@@ -28,7 +28,7 @@ function usesEffects(piece: SlotBuild, slot: WearSlot, power: number): Effect[] 
 
 /** Everything that this board sets off by itself, by what starts it. */
 export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
-  const { slots } = buildFrom(board, wornOn(board)), { chains, moments } = does, linkOf = (id: number) => chains.find(l => l.from === id), momentOf = (id: number) => moments.find(m => m.from === id);
+  const { slots } = buildFrom(board, wornOn(board)), { chains, moments, daisies } = does, linkOf = (id: number) => chains.find(l => l.from === id), momentOf = (id: number) => moments.find(m => m.from === id);
   const behind = (slot: WearSlot) => [...chains, ...moments].filter((o: Link | Moment) => o.back === slot).map(o => o.from);
 
   const run = (starts: string, by: WearSlot | null, first: readonly number[]): Chain => {
@@ -41,6 +41,8 @@ export function chainsOn(board: Board, does: Working = work(board)): Chain[] {
         met.add(id);
         const link = linkOf(id), moment = momentOf(id), say = (effects: readonly Effect[]) => { for (const e of effects) said.push({ id, text: textOf(e), rare }); }, on = (to: readonly number[], more: number, late = false) => { for (const o of to) if (!met.has(o)) next.push({ id: o, boost: Math.min(CHAIN.most, more), rare: late }); };
         if (!link) {
+          const daisy = daisies.find(d => d.from === id), front = daisy?.slot && slots[daisy.slot];
+          if (daisy) { const gives = front ? givesTo({ does: daisy.item, much: daisy.much + boost }, front) : null; if (gives) say([{ ...gives, gear: front!.item }]); else if (daisy.to !== null) said.push({ id, text: `${ITEMS[board.pieces[daisy.to]!.item].name}: ${textOf({ does: { k: 'sooner', ms: DAISY.sooner * (daisy.much + boost) }, rests: DAISY.every })}`, rare }); continue; }
           const piece = moment && slots[moment.front];
           if (!piece) continue;
           const gives = givesTo({ does: moment.item, much: moment.much + boost }, piece);

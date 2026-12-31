@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CHASE, SWINGS } from '../../../rules/features/bosses/alike';
 import { actName, GREAT, HUNT, isTucked, LOB, TOAD, type ToadNews } from '../../../rules/features/toad';
-import { fightOf } from '../../fight';
+import { fightOf, type WartlockSound } from '../../fight';
 import type { Game } from '../../game';
 import { Fire } from '../fire';
 import { Batch } from '../ink';
@@ -11,6 +11,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks, HOT, PALE } from './blow-sparks';
 import { FlatBall, shed, slivers as pieces, Sparks } from './fireball-looks';
 import { elementsOf } from '../../elements';
+import { actor, moves, whitens } from '../../others';
 import { hitLook, hitsOf } from './hit-looks';
 import { drivenBy } from './hit-marks';
 import { acrossOf } from '../../makings/ways';
@@ -172,11 +173,11 @@ function live(game: Game): Scene {
   const blow = (m: Extract<ToadNews, { t: 'hit' }>) => {
     const heavy = m.big || fight.isHeavy(m.by), who = game.people.get(m.by)?.shown ?? { x: m.x + Math.sin(at.facing), z: m.z + Math.cos(at.facing) }, way = Math.atan2(who.x - m.x, who.z - m.z), x = m.x + Math.sin(way) * 1.45, z = m.z + Math.cos(way) * 1.45;
     fight.struck(m.by, x, z, way + Math.PI, m.blocked, heavy);
-    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true);
+    fight.harm('boss', m.by, m.did ?? 0, m, m.far === true, m.extra === true, m.from ?? 'swing');
     // A blow that its armor stops only knocks off a few pale chips, and it doesn't flinch.
     if (m.blocked) { burst('dust', x, 0.95, z, 5, 2.2, 0.8); if (!m.far) slivers.throw(x, 1.05, z, way, 4, 0.6, PALE, 2); return; }
     // Only your own blows light it up fully, or it would be white all the time with several people around it.
-    toad?.hurt(heavy ? 1.6 : 1, calm.matches ? 0.2 : m.by === game.you ? 1 : 0.25); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
+    toad?.hurt(heavy ? 1.6 : 1, (calm.matches ? 0.2 : 1) * whitens(m.by), moves(m.by)); const driven = m.far ? way + Math.PI : drivenBy(way + Math.PI, acrossOf(fight.weaponOf(m.by), fight.swings.get(m.by)?.move ?? 0)); if (moves(m.by)) shove = { x: Math.sin(driven), z: Math.cos(driven), size: heavy ? 0.5 : 0.32 };
     const mine = m.by === game.you;
     // A fireball brings its own sparks.
     if (hitLook.now === 'star') { burst('ember', x, 1.1, z, heavy ? 12 : 6, 3.6, 1.1); burst('dust', x, 0.8, z, heavy ? 10 : 5, 3, 1.1); if (!m.far) slivers.throw(x, 1.1, z, way, (heavy ? 34 : 20) * (mine ? 1 : 0.4), (heavy ? 1.35 : 1) * (mine ? 1 : 0.75), HOT); }
@@ -194,6 +195,8 @@ function live(game: Game): Scene {
   const MUMBLES = ['Grrmbl…', 'Hrrmpf!', 'Mrrrgh…'];
   /** The last of its acts that was shown, and whether it has burst out of its shell. */
   let shown = '', mumbled = 0, burstOut = false;
+  /** What it does, for the ear. Several of the same at once make one sound. */
+  const heardAt = new Map<string, number>(), sounds = (sound: WartlockSound, x: number, z: number) => { const now = performance.now(); if (now - (heardAt.get(sound) ?? -1e9) < 70) return; heardAt.set(sound, now); fight.note({ t: 'wartlock', sound, x, z }); };
   const leave = () => { charge(null, false, 0); lift(circles); circles = []; endGreat(); lane.visible = false; nudge.x = nudge.z = 0; thump = 9; if (toad) group.remove(toad.group); toad = null; news = null; endSmash(); fight.boss = null; shown = ''; words.visible = false; blows.length = 0; };
   const place = (batch: Batch, list: THREE.Matrix4[]) => { if (!batch.group.parent) group.add(batch.group); batch.place(list); };
   const matrix = (x: number, y: number, z: number, way: number, size: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), way), new THREE.Vector3().setScalar(size));
@@ -210,8 +213,8 @@ function live(game: Game): Scene {
           news = m; heard = performance.now();
           break;
         case 'gone': if (news && actName(news.act) !== 'beaten') { burst('dust', news.x, 0.5, news.z, 26, 3, 2); burst('ember', news.x, 0.8, news.z, 14, 2.4); } leave(); break;
-        case 'ball': launch(m); break;
-        case 'burst': splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
+        case 'ball': launch(m); sounds('throws', m.x, m.z); break;
+        case 'burst': sounds('bursts', m.x, m.z); splinters.burst(m.x, 0.7, m.z, balls.get(m.id)?.way ?? 0, BIG); dropBall(m.id); light(m.id, m.x, m.z, 0); fire.wink({ x: m.x, y: 0.6, z: m.z }, 2.2); burst('dust', m.x, 0.2, m.z, 12, 3.6, 1.5);
           if (m.hit) fire.wrap(() => game.people.get(m.hit)?.shown ?? null);
           break;
         case 'burn': light(m.id, m.x, m.z, TOAD.burn.lasts - m.left); break;
@@ -220,14 +223,15 @@ function live(game: Game): Scene {
           // One for everyone takes over the circle that followed its person.
           const own = m.r ? circles.map((c, i) => ({ i, off: Math.hypot(c.position.x - m.x, c.position.z - m.z) })).sort((a, b) => a.off - b.off)[0] : undefined, took = own ? circles.splice(own.i, 1) : null;
           for (const c of took ?? []) { c.position.x = m.x; c.position.z = m.z; }
-          pour(m.x, m.z, { size: m.r ? BIG : SMALL, marks: took ?? mark('scorch', m.x, m.z, r), radius: r, burns: m.burns ?? TOAD.rain.burns, from0: took ? LOB.throws / (LOB.throws + LOB.falls) : 0 });
+          sounds('pours', at.x, at.z); pour(m.x, m.z, { size: m.r ? BIG : SMALL, marks: took ?? mark('scorch', m.x, m.z, r), radius: r, burns: m.burns ?? TOAD.rain.burns, from0: took ? LOB.throws / (LOB.throws + LOB.falls) : 0 });
           break;
         }
         case 'calm': for (const d of drops) fire.wink(d, 0.8); dropRain(); break;
         case 'out': dropRain(); for (const id of [...balls.keys()]) dropBall(id); for (const b of burns.values()) b.age = Math.max(b.age, b.lasts - 0.4); for (const s of shocks) lift(s.marks); shocks.length = 0; break;
-        case 'quenched': endGreat(); for (const d of drops) fire.wink(d, 0.8); dropRain(); burst('dust', m.x, 2.6, m.z, 26, 3, 2.2); burst('ember', m.x, 2.8, m.z, 22, 4, 1.5); gust(m.x, m.z, 3.4); break;
+        case 'quenched': sounds('quenched', m.x, m.z); endGreat(); for (const d of drops) fire.wink(d, 0.8); dropRain(); burst('dust', m.x, 2.6, m.z, 26, 3, 2.2); burst('ember', m.x, 2.8, m.z, 22, 4, 1.5); gust(m.x, m.z, 3.4); break;
         case 'land':
-          if (actName(m.act) === 'great') { endGreat(); fire.splash(m.x, m.z, GREAT.radius); fire.wink({ x: m.x, y: 1, z: m.z }, 5); burst('ember', m.x, 0.6, m.z, 60, 9, 2); burst('dust', m.x, 0.2, m.z, 40, 8, 2.4); gust(m.x, m.z, GREAT.radius, 450); thump = 0; break; }
+          if (actName(m.act) === 'great') { sounds('great', m.x, m.z); endGreat(); fire.splash(m.x, m.z, GREAT.radius); fire.wink({ x: m.x, y: 1, z: m.z }, 5); burst('ember', m.x, 0.6, m.z, 60, 9, 2); burst('dust', m.x, 0.2, m.z, 40, 8, 2.4); gust(m.x, m.z, GREAT.radius, 450); thump = 0; break; }
+          sounds(actName(m.act) === 'smash' ? 'smash' : 'claw', m.x, m.z);
           if (actName(m.act) === 'smash') { gust(m.x, m.z, TOAD.smash.radius); burst('dust', m.x, 0.15, m.z, 22, 3.4, 1.7); shocks.push({ x: m.x, z: m.z, radius: TOAD.smash.radius, marks: mark('front', m.x, m.z, TOAD.smash.radius) }); }
           else if (actName(m.act) === 'swing') { air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: CHASE.arc, far: SWINGS.wartlock.reach, deep: 0.55, back: toad?.swungBack ?? false, tint: tintOfBody('wartlock', 'fire') }, performance.now()); const tip = { x: m.x + Math.sin(at.facing) * 2.4, z: m.z + Math.cos(at.facing) * 2.4 }; burst('dust', tip.x, 0.15, tip.z, 7, 2.6, 1.2); }
           else air.sweep({ x: m.x, z: m.z, y: 0.7, dir: at.facing, arc: TOAD.slash.arc, far: TOAD.slash.radius, deep: 0.5, back: !(news !== null && actName(news.act) === 'double' && news.age > (TOAD.double.lands[0] + TOAD.double.lands[1]) / 2), tint: tintOfBody('wartlock', 'fire') }, performance.now());
@@ -267,13 +271,15 @@ function live(game: Game): Scene {
         const push = calm.matches || thump > 0.5 || Math.hypot(game.position.x - at.x, game.position.z - at.z) > 14 ? 0 : 0.16 * Math.exp(-thump * 9) * Math.cos(thump * 38);
         nudge.x = nudge.z = push * 0.7;
         fight.boss = act === 'beaten' ? null : { name: 'wartlock', x: at.x, z: at.z, radius: TOAD.radius, resting: isTucked(act) };
-        while (blows[0] && blows[0].at <= now) blow(blows.shift()!.m);
+        while (blows[0] && blows[0].at <= now) { const { m } = blows.shift()!; actor(m.by); blow(m); actor(null); }
         // The picture holds still for a moment when a blow lands, and it only trembles.
         if (!fight.frozen) shove.size *= Math.exp(-seconds * 9);
         const shake = fight.frozen ? 0.05 * Math.sin(now * 0.4) : 0;
         toad.group.position.set(at.x + shove.x * shove.size + shake, 0, at.z + shove.z * shove.size); toad.group.rotation.y = at.facing;
         if (act !== shown) {
           if (act === 'grumble') { fight.note({ t: 'grumble', x: at.x, z: at.z }); write(MUMBLES[mumbled++ % MUMBLES.length]!); burst('dust', at.x, 0.1, at.z, 10, 1.6, 1.2); }
+          if (act === 'dash' || act === 'hunt') sounds('rush', at.x, at.z);
+          if (act === 'fire' || act === 'great') sounds('gathers', at.x, at.z);
           if (act === 'rise') burstOut = age > TOAD.rise.bursts + 0.3;
           shown = act;
         }
@@ -336,7 +342,7 @@ function live(game: Game): Scene {
           continue;
         }
         if (d.over) { douse(d.flat); drops.splice(i, 1); continue; }
-        splinters.burst(d.to[0], 0.3, d.to[1], 0, d.from0 ? BIG : SMALL); douse(d.flat);
+        sounds('bursts', d.to[0], d.to[1]); splinters.burst(d.to[0], 0.3, d.to[1], 0, d.from0 ? BIG : SMALL); douse(d.flat);
         fire.wink({ x: d.to[0], y: 0.3, z: d.to[1] }, 1.4); light(--small, d.to[0], d.to[1], 0, d.radius * 0.8, d.burns);
         lift(d.marks); drops.splice(i, 1);
       }

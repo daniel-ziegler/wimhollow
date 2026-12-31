@@ -9,7 +9,7 @@ import { Batch, inkGhost } from '../ink';
 import { COLORS } from '../palette';
 import { pairsOf } from '../../../rules/double-doors';
 import { isGable, Roofs, roofWord, turnsWith } from '../../../rules/roofs';
-import { skinOf, styleOf, type Style } from '../../../rules/house';
+import { finishOf, isArched, skinOf, styleOf, type Style } from '../../../rules/house';
 import { baseOf } from '../decks';
 import { storyOf } from '../../../rules/flights';
 import { cutFloor, deckShape, doorBeam, doorShape, flightShape, floorShape, type Half, postShape, roofShape, slabShape, stairsShape, turnedFloor, wallShape } from '../house';
@@ -62,11 +62,11 @@ const shapes = {
   },
   stairs: { opens: true, look: s => `${s.tall === true ? 'tall' : 'step'}${formOf(s)}~${styleOf(s)}`, draw: look => { const { word, style } = read(look); return { solid: (word.startsWith('tall') ? flightShape : stairsShape)(style, word.endsWith('1')) }; } },
   // view/things.ts gives it its looks, because they follow from the whole roof.
-  roof: { opens: true, draw: look => { const { word, style } = read(look); return { solid: roofShape(style, word) }; } },
+  roof: { opens: true, draw: look => { const { word, skin } = read(look); return { solid: roofShape(skin, word) }; } },
   // view/things.ts puts L or R behind it for a double door.
   door: {
-    look: s => `${s.open ? 'open' : 'shut'}${formOf(s)}~${skinOf({ kind: 'door', state: s })}`, opens: true, also: t => [{ look: `beam${formOf(t.state)}~${styleOf(t.state)}` }],
-    draw: look => { const { word, skin, style, low } = read(look), form = (Number(word.slice(4, 5)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(style, long, halfOf(word)) : doorShape(skin, word.startsWith('open'), long, low, halfOf(word)), form) }; },
+    look: s => `${s.open ? 'open' : 'shut'}${formOf(s)}~${skinOf({ kind: 'door', state: s })}`, opens: true, also: t => [{ look: `beam${formOf(t.state)}~${isArched(finishOf(t.state).cut!) ? skinOf(t) : styleOf(t.state)}` }],
+    draw: look => { const { word, skin, low } = read(look), form = (Number(word.slice(4, 5)) || 0) as Form, long = doorLong(form); return { solid: slanted(word.startsWith('beam') ? doorBeam(skin, long, halfOf(word)) : doorShape(skin, word.startsWith('open'), long, low, halfOf(word)), form) }; },
   },
   // Low enough to look over, so it never opens around anyone.
   stone_wall: {
@@ -113,7 +113,7 @@ function live(game: Game): Scene {
     laid = now; faint.clear();
     if (!now.length) return;
     const roofs = new Roofs(game.land.ofKind('roof'));
-    for (const t of now) { const word = roofWord(roofs, t), style = styleOf(t.state), one = new THREE.Mesh(shapeOf(`faint/${word}/${style}`, () => roofShape(style, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
+    for (const t of now) { const word = roofWord(roofs, t), skin = skinOf(t), one = new THREE.Mesh(shapeOf(`faint/${word}/${skin}`, () => roofShape(skin, word)), pale); one.position.set(t.x, groundAt(t.x, t.z) + baseOf(t) - yours.lift, t.z); one.rotation.y = (Number(t.state.turn) || 0) * QUARTER; one.renderOrder = 2.8; faint.add(one); }
   };
   group.add(faint);
   return {
@@ -133,8 +133,8 @@ function live(game: Game): Scene {
         const own = kind === 'door' ? pairsOf([...game.land.ofKind('door')].filter(t => taking || t !== aim.plan.instead).concat(taking ? [] : [{ id: Infinity, kind, x, z, state }])).get(taking ? aim.take.id : Infinity) : undefined, half: Half = own ? (own.end ? 1 : -1) : 0;
         behind.geometry = ghost.geometry = shapeOf(`${kind}${half}/${form}/${posts.join()}/${state.open ?? ''}/${skin}/${state.pane ?? ''}/${state.up ?? ''}/${state.tall ?? ''}${storyOf({ state }) > 0}/${word}`, () => (kind === 'stone_wall' ? stoneWall(0, form) : kind === 'stone_gate' ? yardGate(state.open === true)
           : kind === 'wall' ? join([wallShape(skin, form, state.pane === true), ...posts.map(p => { const [px, pz] = postAt(p)!; return postShape(style, px, pz); })])
-          : kind === 'door' ? slanted(join([doorShape(skin, state.open === true, doorLong(form), false, half), doorBeam(style, doorLong(form), half)]), form)
-          : kind === 'roof' ? roofShape(style, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : storyOf({ state }) ? slabShape(skin, form > 0) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
+          : kind === 'door' ? slanted(join([doorShape(skin, state.open === true, doorLong(form), false, half), doorBeam(skin, doorLong(form), half)]), form)
+          : kind === 'roof' ? roofShape(skin, word) : kind === 'stairs' ? (state.tall === true ? flightShape : stairsShape)(style, form > 0) : storyOf({ state }) ? slabShape(skin, form > 0) : state.up === true ? deckShape(skin, form > 0) : form ? turnedFloor(skin) : floorShape(skin)));
         const base = groundAt(x, z) + baseOf({ kind, x, z, state }) - yours.lift;
         ghost.position.set(x, base + 0.01, z); ghost.rotation.y = Number(state.turn ?? 0) * QUARTER;
         ghost.scale.setScalar(taking || aim.plan.instead ? 1.03 : 1);

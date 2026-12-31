@@ -20,7 +20,7 @@ export const TINTS: Record<Ore, { deep: number; main: number; pale: number; ring
 const CELLS = 13, DETAIL = 9, FAR_IN = 0.78;
 /** From the ground to the camera, which never turns. */
 export const TO_CAMERA = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(42));
-const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x6a648f, 0x57517d, 0x46416b].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
+const DUSK = [0x9c9bb4, 0x8886a3, 0x777494].map(c => new THREE.Color(c)), WARM = [0xcfae8c, 0xbd997f, 0xa98676].map(c => new THREE.Color(c)), STONE = [0xc4b8ab, 0xb4a8a6, 0xa59aa0].map(c => new THREE.Color(c)), PINK = [0xd6b3b4, 0xc49dab, 0xae88a0].map(c => new THREE.Color(c)), DARK = [0x5f6276, 0x4d5064, 0x3d4053].map(c => new THREE.Color(c)), MOSS = [0x86b04e, 0x6f9d48].map(c => new THREE.Color(c)), FRESH = [0xe6d9ba, 0xd8c9ae].map(c => new THREE.Color(c));
 
 /** What the outside of each is made of, and how many crystals show there: one for every so many corners, and at most so many. */
 const OUTSIDE: Record<Ore, { tones: readonly THREE.Color[]; every: number; most: number }> = {
@@ -40,15 +40,20 @@ export class RockKind {
   /** The rock with none, one or both of those gone. */
   readonly bodies: { solid: Batch; glow: Batch }[] = [];
   readonly shells: Shell[] = [];
-  readonly high: number;
+  high = 0;
   private readonly sides: [number, number, number][] = []; private readonly cellOf: number[] = [];
-  private readonly heart: THREE.Vector3;
+  private readonly heart = new THREE.Vector3();
 
-  constructor(readonly seed: number, readonly ore: Ore, size: readonly [number, number, number]) {
+  /** Makes one in small parts, because all of it at once stopped the picture for up to 0.1 seconds. */
+  static *slowly(seed: number, ore: Ore, size: readonly [number, number, number]): Generator<void, RockKind> { const kind = new RockKind(seed, ore); yield* kind.make(size); return kind; }
+  private constructor(readonly seed: number, readonly ore: Ore) {}
+  private *make(size: readonly [number, number, number]): Generator<void> {
+    const { seed } = this;
     const random = seeded(seed), shape = rockShape({ size, seed, turn: seed, chips: 7, ledges: 1, flat: 0.4 }, DETAIL), p = shape.getAttribute('position'), n = shape.getAttribute('normal'), index = shape.index!;
     for (let i = 0; i < p.count; i++) { this.at.push(new THREE.Vector3().fromBufferAttribute(p, i)); this.out.push(new THREE.Vector3().fromBufferAttribute(n, i)); }
     this.high = Math.max(...this.at.map(v => v.y));
-    this.heart = new THREE.Vector3(0, this.high * 0.36, 0);
+    this.heart.set(0, this.high * 0.36, 0);
+    yield;
     // The middles of the cells lie evenly around it, each a little off its place.
     const seeds = Array.from({ length: CELLS }, (_, i) => {
       const y = 0.96 - 1.12 * i / (CELLS - 1), a = i * 2.39996 + random() * 0.5, r = Math.sqrt(Math.max(0, 1 - y * y));
@@ -74,6 +79,7 @@ export class RockKind {
         }
       }
     }
+    yield;
     // The cells are cut out of small triangles, so their edges begin as little stairs. This straightens them.
     for (let round = 0; round < 3; round++) {
       const was = new Map([...this.beside.keys()].map(k => [k, this.at[k]!.clone()]));
@@ -84,8 +90,8 @@ export class RockKind {
     const one = front[1]!, two = front.slice(2).find(c => c.s.dot(one.s) < 0.55) ?? front[2]!;
     this.first.push(one.i, two.i);
     const tones = this.paint(random);
-    for (let gone = 0; gone <= this.first.length; gone++) this.bodies.push(this.body(this.first.slice(0, gone), tones, random));
-    for (let c = 0; c < CELLS; c++) if (this.cellOf.includes(c)) this.shells.push(this.shell(c, tones));
+    for (let gone = 0; gone <= this.first.length; gone++) { yield; this.bodies.push(this.body(this.first.slice(0, gone), tones, random)); }
+    for (let c = 0; c < CELLS; c++) if (this.cellOf.includes(c)) { yield; this.shells.push(this.shell(c, tones)); }
   }
   /** Every flat side has a tone of its own, and some moss grows on the top. */
   private paint(random: () => number) {

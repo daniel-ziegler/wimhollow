@@ -40,15 +40,35 @@
 #side #map.big .shut svg { width: 1.4rem; fill: none; stroke: var(--ink); stroke-width: 3.2; stroke-linecap: round; }
 #map-beside { position: fixed; z-index: 1; inset: 0; background: rgb(29 24 48 / .28); pointer-events: auto; }
 #map-beside[hidden] { display: none; }
+/* As a window (pane.ts): it can be larger, and is pulled by its edges and corners. */
+#side #map.big.windowed { box-sizing: border-box; translate: none; }
+/* Its frame is thicker than that of other windows, and all of it can be pulled. */
+#map.windowed .edge { z-index: 3; }
+#map.windowed .edge:is([data-edge="n"], [data-edge="s"]) { height: 13px; }
+#map.windowed .edge:is([data-edge="e"], [data-edge="w"]) { width: 13px; }
+#map.windowed .edge[data-edge*="n"] { top: -9px; }
+#map.windowed .edge[data-edge*="s"] { bottom: -9px; }
+#map.windowed .edge[data-edge*="e"] { right: -9px; }
+#map.windowed .edge[data-edge*="w"] { left: -9px; }
+#map.windowed .edge:is([data-edge="ne"], [data-edge="se"], [data-edge="sw"], [data-edge="nw"]) { width: 40px; height: 40px; }
+/* The buttons in the corners lie above that. */
+#side #map.windowed :is(.zooms, .shut) { z-index: 4; }
+#map.windowed .edge[data-edge="se"]::after { right: 22px; bottom: 22px; width: 13px; height: 13px; border-color: #fbf3dc; }
+#map.big.windowed kbd { right: 2.3rem; }
+/* How much of the land you have explored. */
+#map .share { display: none; }
+#map.big .share:not([hidden]) { position: absolute; z-index: 2; left: 50%; top: .7rem; translate: -50% 0; display: block; padding: .3rem 1rem .35rem; border: 2px solid var(--ink); border-radius: 1.3rem; background: #ead3ab; box-shadow: 0 2px 0 rgb(29 24 48 / .42); color: var(--ink); font: 600 1.05rem/1.3 Fredoka, sans-serif; white-space: nowrap; cursor: default; }
+#map.big.windowed .share { cursor: grab; }
+.grabs #map.big.windowed .share { cursor: grabbing; }
+#map .share b { font-weight: 700; font-variant-numeric: tabular-nums; }
+/* A phone has no room for windows, so there it is as large as it can be. */
+@media (max-width: 740px) and (min-height: 501px) { #side #map.big { width: calc(100vw - 2.2rem); height: calc(100dvh - 11rem); } }
 /* A raid or the boss is still announced on top of it. */
 #hud:has(#map.big) :is(#waves, #toad-bar, #boss-bar, #notice) { z-index: 3; }
 
 /* Friends who are close, but not on the screen. */
 #friends { position: absolute; inset: 0; overflow: hidden; }
 #friends > div { position: absolute; left: 0; top: 0; display: grid; justify-items: center; }
-#friends .well { box-sizing: border-box; width: 2.3rem; height: .55rem; margin-top: -.1rem; padding: 1px; border: 2px solid #1d1830; border-radius: 1rem; background: #123b3c; overflow: hidden; }
-#friends .well i { display: block; width: 100%; height: 100%; border-radius: 1rem; background: #6fdc8c; transform: scaleX(var(--well, 1)); transform-origin: left; transition: transform .2s ease-out; }
-#friends .low .well i { background: #ff9a4d; }
 #friends svg { width: 2.9rem; height: 2.9rem; overflow: visible; }
 #friends path { fill: var(--cloak); stroke: #fff3c0; stroke-width: 1.6; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 0 .8px #1d1830) drop-shadow(0 0 .8px #1d1830) drop-shadow(0 1px 0 #1d1830); }
 #friends b { max-width: 6.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 .3rem; font: 800 .8rem/1.3 Nunito, ui-rounded, system-ui, sans-serif; color: #fff3c0; -webkit-text-stroke: .22rem #1d1830; paint-order: stroke fill; }

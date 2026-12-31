@@ -32,7 +32,8 @@ function mineOf(adventure: Adventure, player: Player): Mine {
   let mine = people.get(key);
   if (!mine) {
     const saved = adventure.recall(noteOf(key)) as { been?: unknown; own?: unknown; made?: unknown } | null | undefined;
-    people.set(key, mine = { been: saved ? list(saved.been, isBiomeId) : seenBefore(adventure, player), own: list(saved?.own, isMapId), made: list(saved?.made, isMapId) });
+    people.set(key, mine = { // Also for whoever was in an area before it had a map.
+      been: new Set([...list(saved?.been, isBiomeId), ...seenBefore(adventure, player)]), own: list(saved?.own, isMapId), made: list(saved?.made, isMapId) });
   }
   return mine;
 }
@@ -56,6 +57,8 @@ function buy(adventure: Adventure, player: Player, id: MapId) {
   own.add(id);
   save(adventure, player);
 }
+/** The areas this person has been to, as the maps count them. */
+export const beenTo = (adventure: Adventure, player: Player): ReadonlySet<BiomeId> => mineOf(adventure, player).been;
 /** Puts these areas on someone's list, for trying things. */
 export function hasBeen(adventure: Adventure, player: Player, biomes: readonly BiomeId[]) { const { been } = mineOf(adventure, player); for (const id of biomes) been.add(id); save(adventure, player); }
 

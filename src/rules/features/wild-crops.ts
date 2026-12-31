@@ -21,9 +21,9 @@ import { anyoneCooks } from './cook-stage';
 import { farmStep } from './farm-steps';
 import type { Feature } from './feature';
 import { behindGrand, closedWithGear, hides } from './gathering';
-import { AMOUNTS, placeOf, share } from './area-mix';
+import { AMOUNTS, placeOf, shareSlowly } from './area-mix';
 import { isOut, upThere } from './gathering-wide';
-import { inHollow, NEAR, open, spread, vineCovers, type Spot } from './gathering-spots';
+import { inHollow, NEAR, open, spread, spreadSlowly, vineCovers, type Spot } from './gathering-spots';
 import { gainXp, XP } from './levels';
 import { forgetDue, picked } from './sprouts';
 
@@ -37,11 +37,13 @@ function* pickFrom(land: Land, kind: keyof typeof AMOUNTS, spots: Spot[], salt: 
   if (!land.map.places) return spread(spots, most, most === MOST ? APART : 22, salt, clear);
   const there = new Map<string, Spot[]>(), found: Spot[] = [], behind = behindGrand(land), seen = (s: Spot) => !land.beyond(s.x, s.z) && clear(s) && !behind(s);
   for (const [i, spot] of spots.entries()) { if (i % 300 === 299) yield; const place = placeOf(land, spot), list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
-  for (const [place, amount] of Object.entries(AMOUNTS[kind])) { yield; found.push(...share(land, there.get(place) ?? [], { [place]: amount }, salt, seen)); }
+  for (const [place, amount] of Object.entries(AMOUNTS[kind])) { yield; found.push(...yield* shareSlowly(land, there.get(place) ?? [], { [place]: amount }, salt, seen)); }
   yield;
   // Some near the start too, so that people meet them soon after the first trail.
-  const { near, from, to, apart } = CLOSE, more = near[kind as WildKind], close = more ? spread(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
-  return [...found, ...close].flatMap((middle, i) => patch(middle, salt + i, seen));
+  const { near, from, to, apart } = CLOSE, more = near[kind as WildKind], close = more ? yield* spreadSlowly(spots.filter(s => { const out = far(s, land.map.spawn); return out > from && out < to; }), more, apart, salt + 5, s => seen(s) && found.every(f => far(f, s) > apart)) : [];
+  const all: Spot[] = [];
+  for (const [i, middle] of [...found, ...close].entries()) { if (i % 3 === 2) yield; all.push(...patch(middle, salt + i, seen)); }
+  return all;
 }
 /** On a wide land crops grow in small patches beside the paths, because a lone plant far off was hardly ever found: how far from a path at most, how many plants stand in one, and how far apart, all in tiles. */
 const PATCH = { path: 8, most: 3, near: 1.3, far: 2.1 } as const;
@@ -102,7 +104,7 @@ function* hollow(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, most = 
   if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild } = land.map, free = open(land, closedWithGear(a), hides), covered = vineCovers(land);
   if (!wild?.hollow) return [];
-  const spots = yield* scattered(land, salt, s => inHollow(land, s) === 1 && wild.path(s.x, s.z) > 1.2 && (!land.map.places || wild.path(s.x, s.z) < PATCH.path) && wild.shore(s.x, s.z) > 1);
+  const spots = yield* scattered(land, salt, s => { if (inHollow(land, s) !== 1) return false; const path = wild.path(s.x, s.z); return path > 1.2 && (!land.map.places || path < PATCH.path) && wild.shore(s.x, s.z) > 1; });
   return yield* pickFrom(land, kind, spots, salt + 2, s => land.isFree(s.x, s.z, ROOM) && alone(s) && free(s) && !covered(s), most);
 }
 /** On open grass in the forest, this far from a path. */
@@ -110,7 +112,8 @@ function* forest(a: Adventure, kind: keyof typeof AMOUNTS, salt: number, from: n
   if (nowhere(a, kind)) return [];
   const alone = most === MOST ? () => true : apart(a), { land } = a, { wild, spawn } = land.map, free = open(land, closedWithGear(a), (tree, x, z) => hides({ ...tree, size: tree.size * 1.35 }, x, z));
   if (!wild) return [];
-  const fits = (s: Spot) => { const path = wild.path(s.x, s.z); return path > (land.map.places ? Math.min(from, 1.8) : from) && path < (land.map.places ? PATCH.path : to) && (land.map.places ? isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) < NEAR) && inHollow(land, s) === 0 && wild.shore(s.x, s.z) > 1.2; };
+  // What is quick to say comes first.
+  const fits = (s: Spot) => { if (inHollow(land, s) !== 0 || (land.map.places ? !isOut(land, s) : Math.hypot(s.x - spawn.x, s.z - spawn.z) >= NEAR)) return false; const path = wild.path(s.x, s.z); return path > (land.map.places ? Math.min(from, 1.8) : from) && path < (land.map.places ? PATCH.path : to) && wild.shore(s.x, s.z) > 1.2; };
   const spots = yield* scattered(land, salt, fits);
   return yield* pickFrom(land, kind, spots, salt + 2, s => land.isFree(s.x, s.z, ROOM) && alone(s) && free(s), most);
 }
@@ -159,12 +162,8 @@ function plant(adventure: Adventure, kind: WildKind) {
 function plantOn(adventure: Adventure, left: { kinds: WildKind[]; now: { kind: WildKind; work: Slowly<Spot[]> } | null }): boolean {
   if (!left.now) { const next = left.kinds.findIndex(kind => !waits(adventure, kind)), [kind] = next < 0 ? [] : left.kinds.splice(next, 1); if (!kind) return left.kinds.length > 0; left.now = { kind, work: SPOTS[kind](adventure) }; }
   const { kind, work } = left.now;
-  for (let i = 0; i < ROWS; i++) {
-    const { done, value } = work.next();
-    if (!done) continue;
-    left.now = null; put(adventure, kind, value);
-    break;
-  }
+  const { done, value } = adventure.goOn(work, ROWS);
+  if (done) { left.now = null; put(adventure, kind, value); }
   return true;
 }
 /** Glowcaps lie in the Hollow as they always did, and edelweiss on the mountain. Taking one gives a spore for the farm. */

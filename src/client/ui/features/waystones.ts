@@ -2,9 +2,10 @@
 import { DISSOLVES, RETURNS, type WaystoneNews } from '../../../rules/features/waystones';
 import { isWaystoneId, waystoneOf } from '../../../rules/waystones';
 import type { Thing } from '../../../rules/things';
-import { OURS, query } from '../../address';
+import { query } from '../../address';
 import { fightOf } from '../../fight';
 import { hearWaystones, TRAVEL, travelsIn, waystonesOf } from '../../waystones';
+import { WHOLE } from './map-whole';
 import type { StartScreen } from './screen';
 import './waystones.css';
 
@@ -15,8 +16,8 @@ const SHUTS_MS = 260, DRAWS_MS = 250, OPENS_MS = 2500;
 const BESIDE = 2.4, SEEN = 14, ANGRY = 5;
 /** The way to the camera along the ground. A click on a stone lands on the ground behind it, up to so far away, and so far to each side. */
 const DOWN = { x: 0.6691, z: 0.7431 }, BEHIND = 2.2, ASIDE = 0.8;
-/** On the prototype and test copies everyone can go to every waystone from the start, but never on the live game or in the alpha. `?unpowered` in the address leaves them as players have them. */
-const ALL = OURS && !query.has('unpowered');
+/** On the prototype and test copies everyone can go to every waystone from the start, but never on the live game or in the alpha. `?unpowered` in the address leaves them as players have them, and so does a map that hides what nobody has seen (map-whole.ts), because it would mark all of them there. */
+const ALL = WHOLE && !query.has('unpowered');
 const UNPOWERED = 'This isn’t fully powered yet. Ondalo may be able to help.';
 
 export const waystones: StartScreen = app => {

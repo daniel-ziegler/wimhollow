@@ -2,11 +2,14 @@
 import * as THREE from 'three';
 import type { Ground } from '../forest/forest';
 import { PIECES, type Piece, type PieceSort, type Range } from '../../makings/matter';
+import { fewer, small } from '../../others';
 
 type Sort = Omit<Piece, 'many' | 'fast'>;
 export type BitSort = PieceSort;
 
-interface Bit { sort: Sort; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; color: THREE.Color }
+interface Bit { sort: Sort; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; spin: number; color: THREE.Color; /** What becomes of it on its way. */ turns?: Turning; begins?: number }
+/** It takes on these colors one after the other, from a share of its life that differs from piece to piece, and rises that fast meanwhile, as something that burns. */
+export interface Turning { colors: readonly THREE.Color[]; begins: Range; lifts: number }
 const MOST = 400;
 /** What blows throw up instead of dust where the ground isn't dry earth. The number of pieces is the same or smaller. */
 const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colors: readonly number[] } } = {
@@ -17,12 +20,15 @@ const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colo
 const LOW = 0.25;
 /** Says what lies on the ground. The land that is drawn sets it (combat.ts). */
 export const under: { at: ((x: number, z: number) => Ground) | null } = { at: null };
+const TURNED = new THREE.Color();
 const within = ([least, most]: Range) => least + Math.random() * (most - least);
 
 /** Earth from a landing, sparks of a fire, light, thread and petals. Solid stones aren't here, because they have edges and a shadow. */
 const SCATTERS = {
   dust: { sort: 'dust', colors: [0xe6d9ba, 0xf0e6cc, 0xc9bda6], large: 1.35 }, ember: { sort: 'spore', colors: [0xffc94f, 0xffe28a], large: 1 }, fire: { sort: 'spore', colors: [0xf0634a, 0xff9a4d, 0xffd06a], large: 1.1 },
   wool: { sort: 'wool', colors: [0xf0e6f5, 0xcbb0d8, 0xb593c6], large: 1.5 }, silk: { sort: 'wool', colors: [0xfff8ee, 0xf8e6d6], large: 1.1 }, petal: { sort: 'petal', colors: [0xf2adc4, 0xf8d3da, 0xe898b6], large: 1.2 },
+  // What flies off the Midnight Seamantis: scraps of Shadow, in the colors of a player's own.
+  gloom: { sort: 'wool', colors: [0x1f0f38, 0x5b2a8c, 0x7a2bb4, 0xf0a6f2], large: 1.25 },
 } satisfies Record<string, { sort: PieceSort; colors: readonly number[]; large: number }>;
 
 export class Bits {
@@ -40,13 +46,14 @@ export class Bits {
     this.fling(PIECES[sort], count, x, z, dir, spread, speed, colors, y, wide);
   }
   /** The same for pieces that an element has changed (client/makings/mix.ts). */
-  fling(own: Sort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = 0.6, wide = 0) {
+  fling(own: Sort, count: number, x: number, z: number, dir: number, spread: number, speed: number, colors: readonly number[], y = 0.6, wide = 0, turns?: Turning) {
+    count = fewer(count); const much = small();
     for (let i = 0; i < count; i++) {
       const a = dir + (Math.random() * 2 - 1) * spread, v = speed * (0.45 + Math.random() * 0.7), off = wide * Math.sqrt(Math.random()), around = Math.random() * 7;
       if (this.list.length >= MOST) this.list.shift();
       this.list.push({
         sort: own, x: x + Math.sin(around) * off, y, z: z + Math.cos(around) * off, vx: Math.sin(a) * v, vy: within(own.up), vz: Math.cos(a) * v,
-        age: 0, life: within(own.life), size: within(own.size), spin: 7 + Math.random() * 9, color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]),
+        age: 0, life: within(own.life), size: within(own.size) * much, spin: 7 + Math.random() * 9, color: new THREE.Color(colors[Math.floor(Math.random() * colors.length)]), ...(turns && { turns, begins: within(turns.begins) }),
       });
     }
   }
@@ -62,11 +69,16 @@ export class Bits {
       b.vy -= falls * seconds; b.vx *= slows; b.vz *= slows;
       // What drifts is held up by the air.
       if (sways) b.vy = Math.max(b.vy, -1.1);
+      let color = b.color;
+      if (b.turns) {
+        const { colors, lifts } = b.turns, u = (b.age / b.life - b.begins!) / Math.max(0.1, 0.92 - b.begins!) * colors.length;
+        if (u > 0) { const k = Math.min(colors.length - 1, Math.floor(u)); b.vy += (falls + lifts) * seconds; color = TURNED.lerpColors(k ? colors[k - 1]! : b.color, colors[k]!, Math.min(1, (u - k) * 1.6)); }
+      }
       const drift = sways * Math.sin(b.age * 5 + b.spin * 3) * seconds;
       b.x += b.vx * seconds + drift; b.z += b.vz * seconds - drift; b.y = Math.max(0.04, b.y + b.vy * seconds);
       const left = 1 - b.age / b.life, size = b.size * (puffs ? Math.sin(Math.PI * Math.min(1, 0.25 + 0.75 * (1 - left))) : Math.min(1, left * 2.2)), turn = b.age * b.spin * (sways ? 0.5 : 1);
       this.spot.position.set(b.x, b.y, b.z); this.spot.rotation.set(turn, turn * 0.6, 0); this.spot.scale.set(size * shape[0], size * shape[1], size * shape[2]);
-      this.spot.updateMatrix(); this.mesh.setMatrixAt(i, this.spot.matrix); this.mesh.setColorAt(i, b.color);
+      this.spot.updateMatrix(); this.mesh.setMatrixAt(i, this.spot.matrix); this.mesh.setColorAt(i, color);
     });
     this.mesh.count = this.list.length;
     this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor!.needsUpdate = true;

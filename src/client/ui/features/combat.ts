@@ -6,9 +6,12 @@ import { kinOf } from '../../../rules/features/combat';
 import { isQuiver, listItems } from '../../../rules/items';
 import { SKY } from '../../view/sky';
 import { fightOf } from '../../fight';
+import { allyBars } from '../../ally-bars';
 import { Later } from '../../seen';
 import { healthShown, isReviving, revivedFor } from '../../revive';
 import { REVIVE } from '../../../rules/features/revive';
+import { picture } from '../pictures';
+import { FIST } from './gear';
 import './combat.css';
 import { TRY } from '../../address';
 import { ahead } from '../../view/ahead';
@@ -19,6 +22,7 @@ import { DamageNumbers } from './damage';
 import { StackMarks } from './stack-marks';
 import { damagePage } from './damage-try';
 import { Hearts } from './hearts';
+import { armorSign } from './armor';
 import { LowHealth, pretend } from './low-health';
 import { GUARDED, HELPING } from '../../../rules/helping';
 import { knobsFor } from '../../tune';
@@ -30,18 +34,28 @@ import { hands } from '../../hands';
 const FIGHTING = 4, NEAR = 2.6, ON_IT = 0.9;
 /** Whoever still presses after so many milliseconds is holding, and not just clicking. */
 const HOLD = 250;
+/** Sooner for the daggers, whose first two cuts come right behind each other. */
+const holdOf = (weapon: string) => (weapon === 'nightglass_daggers' ? 150 : HOLD);
 
+/** What heals with its left click. */
+const HEALERS: ReadonlySet<string> = new Set(['bloom_staff', 'cloud_staff', 'moonwood_lantern', 'harvest_sickle']);
 /** Sliders for how weapons help friends, on the page for trying fights. */
 knobsFor('bloom_staff', 'Healing friends', HELPING, { beam: ['How many times as much healing', 0.5, 4], aims: ['How much the beam prefers a hurt friend, tiles', 0, 3] });
 knobsFor('harvest_sickle', 'Healing friends', HELPING, { sweep: ['Finisher heals', 0, 40] });
-for (const shield of ['acorn_shield', 'silver_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
+for (const shield of ['acorn_shield', 'silver_shield', 'nightglass_shield'] as const) knobsFor(shield, 'Friends take less damage', GUARDED, { much: ['How much less', 0, 0.6], lasts: ['How long, ms', 500, 12000], tiles: ['Tiles', 1, 10] });
 
 export const combat: StartScreen = app => {
   const later = new Later();
   const fight = fightOf(app.game), sounds = new FightSounds(), hud = document.getElementById('hud')!;
+  /** With something that heals in your hand every friend's health shows, and the one your healing goes to stands out. */
+  const aimBars = () => {
+    const { game } = app, { weapon, beam } = fight, onto = beam ? beam.to : app.pointedAt;
+    allyBars.heals = HEALERS.has(kinOf(weapon)) || HEALERS.has(weapon) || game.worn.pendant === 'life_pendant' || elementsOf(game).edges.get(game.you) === 'life';
+    allyBars.meant = allyBars.heals && onto !== null && onto !== game.you ? onto : null;
+  };
   const make = (id: string, tag = 'div') => { const e = document.createElement(tag); e.id = id; return e; };
-  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
-  punch.type = 'button'; punch.textContent = 'Punch';
+  const damage = new DamageNumbers(app), stacks = new StackMarks(app), eyes = bossAggro(app), trying = TRY.includes('show=numbers') ? damagePage(app, damage) : null, hearts = new Hearts(), armor = armorSign(hearts.element), low = new LowHealth(sounds), hurt = make('hurt'), punch = make('punch', 'button') as HTMLButtonElement;
+  punch.type = 'button'; let armed: string | null = null;
   // With gear, slot-waits.css shows it to whoever plays with their fingers.
   hands.follow(() => { punch.hidden = !app.game.gear && !hands.touch; });
   // On press and not on release, so that it feels quick. Only a keyboard's click has no pointer.
@@ -123,12 +137,13 @@ export const combat: StartScreen = app => {
       return true;
     },
     frame(now) {
+      aimBars();
       const late = later.frame(now); if (late !== null) app.ask('combat', { late });
       // Only once you are free, so that letting go doesn't leave one more punch waiting.
       const free = () => !fight.busy(app.game.you, now) && !fight.charging.has(app.game.you);
       // The off-hand first, if its button is held too: it goes on between two swings.
       if (free() && !fight.waiting) fight.between?.(now, held.size ? since : null);
-      if (held.size && now - since > HOLD && free() && !fight.channels) fight.want(now, true);
+      if (held.size && now - since > holdOf(fight.weapon) && free() && !fight.channels) fight.want(now, true);
       // It ends at once as the button is let go, and is back for whoever still holds it when they stand up again.
       if (fight.channels && held.size && !fight.channel && !fight.isDown && !clickless() && free()) begin(now, aim());
       // It ends with the last heart, at a puzzle, and with another weapon in hand. A dash only breaks it off for a moment.
@@ -136,12 +151,15 @@ export const combat: StartScreen = app => {
       if (fight.channel && free()) fight.want(now, true);
       // Whoever lets go in a dash, or while their shield is on its way, wants no more.
       if (!held.size && !fight.channel) fight.unwant();
+      fight.holds(now, held.size > 0);
       fight.points?.();
-      const to = fight.follow(now, aim()); if (to) app.ask('bow', to);
+      const to = fight.follow(now, aim() ?? keyAim(app)); if (to) app.ask('bow', to);
       const turned = fight.steer(now, aim(), using === 'mouse' || using === 'Period' ? hand : null, held.size > 0); if (turned) app.ask('combat', turned);
       go(now, aim());
       const word = fight.weapon === 'fists' ? 'Punch' : kinOf(fight.weapon) === 'bloom_staff' ? elementsOf(app.game).edges.get(app.game.you) === 'life' ? 'Heal' : 'Shoot' : kinOf(fight.weapon) === 'willow_bow' ? 'Shoot' : 'Swing';
-      if (punch.textContent !== word) punch.textContent = word;
+      // What you strike with, in the same style as the buttons beside it. The word is for whoever has the page read out.
+      if (fight.weapon !== armed) { armed = fight.weapon; punch.innerHTML = fight.weapon === 'fists' ? FIST : picture(fight.weapon, false, true); }
+      if (punch.ariaLabel !== word) punch.ariaLabel = word;
       for (const h of fight.happened) {
         // You hear yourself wake up only once Wim's light lifts you.
         if (h.t === 'woke' && h.who === app.game.you) { chimes = true; continue; }
@@ -160,7 +178,7 @@ export const combat: StartScreen = app => {
       const played = pretend.share === null ? null : Math.max(1, Math.floor(fight.most * pretend.share + 1e-6)), health = played ?? healthShown(fight, app.game.you, now);
       hearts.frame(health, fight.most, now, Math.min(100, now - last));
       low.frame(fight.isDown || isReviving(fight, app.game.you, now) ? 0 : played ?? fight.health, fight.most, now);
-      hearts.shake(low.stage);
+      hearts.shake(low.stage); armor(app.game.gear ? fight.armor : 0);
       last = now;
     },
   };

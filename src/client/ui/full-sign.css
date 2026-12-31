@@ -1,0 +1,9 @@
+.full-sign { position: absolute; left: 0; top: 0; pointer-events: none; }
+.full-sign[hidden] { display: none; }
+.full-sign span { display: block; padding: .3rem .7rem; border: 2px solid #4a2c1a; border-radius: .8rem; background: #fdf4e3; color: #8f2a17; font: 600 1rem/1.1 Fredoka, sans-serif; white-space: nowrap; animation: full-sign 2.2s both; }
+@keyframes full-sign { 0% { opacity: 0; translate: 0 .5rem; } 8% { opacity: 1; translate: 0 -.15rem; } 14%, 85% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -.4rem; } }
+/* Its tab says the same for as long. */
+#hotbar .unfold .is-now { display: none; font-style: normal; font-weight: 600; }
+#hud.is-full #hotbar .unfold span.says-full { > * { display: none; } > .is-now { display: inline; color: #a82d18; } }
+#hotbar .unfold b.low { color: #a25312; }
+@media (prefers-reduced-motion: reduce) { .full-sign span { animation: none; } }

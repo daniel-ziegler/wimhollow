@@ -15,7 +15,7 @@ import { groundAt, heightAt } from './mountain/ground';
 import { baseOf } from './decks';
 import { STORY, storyOf } from '../../rules/flights';
 import { floorAt } from '../../rules/spots';
-import { skinOf, styleOf } from '../../rules/house';
+import { skinOf } from '../../rules/house';
 import { pairsOf } from '../../rules/double-doors';
 import { Roofs, roofWord, whole } from '../../rules/roofs';
 import type { Land } from '../../rules/land';
@@ -56,6 +56,8 @@ interface Places { places: THREE.Matrix4[]; ids: number[] }
 type Look = { [layer in 'solid' | 'glow']?: Batch };
 /** What can't be seen from here yet, in tiles, gets its shape later: one at a time, this many milliseconds apart. The 32 looks of the hiding places come into the world together, and all at once they stopped the picture for more than half a second. */
 const FAR = 32, APART = 120;
+/** What stands nearer than this can be in the picture, or is in a moment. */
+const CLOSE = 22;
 const spot = (x: number, z: number) => `${x},${z}`;
 /** Whether two lists put the same things in the same places. */
 const isSame = (a: Places, b: Places) => a.ids.length === b.ids.length && a.ids.every((id, i) => id === b.ids[i] && a.places[i]!.equals(b.places[i]!));
@@ -121,7 +123,7 @@ export class ThingsView {
     for (const [key, list] of this.lists) {
       const shakes = list.ids.some(id => struck.has(id));
       if (shakes) this.shaking.add(key);
-      if (!this.looks.has(key) && !this.makes(list, hurried ? null : me)) { this.waits.add(key); continue; }
+      if (!this.looks.has(key) && !(this.beside(key, list, me, hurried) ?? this.makes(list, hurried ? null : me))) { this.waits.add(key); continue; }
       const late = this.waits.delete(key);
       if (!late && !(fresh && this.changed.has(key)) && !shakes && !were.has(key)) continue;
       this.place(key, shakes ? { ...list, places: list.places.map((place, i) => (struck.has(list.ids[i]!) ? rattle.apply(place.clone(), list.ids[i]!, 'stiff') : place)) } : list);
@@ -140,6 +142,11 @@ export class ThingsView {
     for (const t of over) if (isIn(room, t)) add(Math.floor(t.x), Math.floor(t.z));
     for (let at = todo.pop(); at; at = todo.pop()) around(...at);
     return found;
+  }
+  /** Whether a worker has made the shape for these. Null if it makes none of this kind. */
+  private beside(key: string, { places }: Places, me: Spot | null, hurried: boolean): boolean | null {
+    const cut = key.indexOf('/'), { later } = THING_SHAPES[key.slice(0, cut) as ThingKind];
+    return later?.(key.slice(cut + 1), !!me && places.some(({ elements: e }) => Math.hypot(e[12]! - me.x, e[14]! - me.z) < CLOSE), hurried) ?? null;
   }
   /** Whether to make a shape for these now. me: null for all of them. */
   private makes({ places }: Places, me: Spot | null): boolean {
@@ -176,7 +183,7 @@ export class ThingsView {
       if (formOf(piece.wall.state) >= CURVE) curved.add(`${spot(piece.x, piece.z)},${up}`);
     }
     for (const thing of all) {
-      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${styleOf(state)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
+      const { id, kind, x, z, state } = thing, beside = (end: 0 | 1) => { const at = endsOf(thing)[end]; return corners.get(`${spot(at.x, at.z)},${storyOf(thing)}`) ?? []; }, { look, also } = THING_SHAPES[kind], story = storyOf(thing), flat = kind === 'floor' && state.up !== true, word = kind === 'roof' ? (away.has(id) ? null : `${roofWord(roofs, thing)}~${skinOf(thing)}`) : flat && formOf(state) && (!story || curved.size) ? `turned${wholeCorners(thing, (x, z) => curved.has(`${spot(x, z)},${story}`))}~${skinOf(thing)}` : look ? look(state, thing) : '';
       if (word === null || held.ids.has(id) || storiesAway.has(id) || (flat && parted.has(`${spot(x, z)},${story}`))) continue;
       const place = new THREE.Matrix4().makeRotationY(Number(state.turn ?? 0) * Math.PI / 2).setPosition(x, BUILDS.has(kind) ? groundAt(x, z) + baseOf(thing) : heightAt(x, z, 0), z);
       const add = (shape: string) => {

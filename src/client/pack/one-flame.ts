@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { BOX_VERTEX, FlameBox } from '../view/flame-box';
 import { ADDS } from '../view/flames';
+import { drawsWithin } from '../view/shaders';
 
 /** Heat is added up as e to the power of this many times the heat, which is a rounded maximum: the lower, the wider two flames melt together. */
 const MELTS = 6;
@@ -32,6 +33,8 @@ export class OneFlame {
     this.scene.matrixWorldAutoUpdate = false;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), paint); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6.9; this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _, camera) => this.draw(renderer, camera as THREE.OrthographicCamera);
+    const things: THREE.Object3D[] = [], like = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+    drawsWithin(this.mesh, () => { things.length = 0; this.scene.traverse(o => { if (o !== this.scene) things.push(o); }); return [{ things, scene: this.scene, target: like, whole: false }]; });
   }
   private draw(renderer: THREE.WebGLRenderer, camera: THREE.OrthographicCamera) {
     const { size, color, box } = this, u = this.mesh.material.uniforms; renderer.getDrawingBufferSize(size); this.eye.setFromMatrixColumn(camera.matrixWorld, 2);

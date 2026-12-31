@@ -11,9 +11,10 @@ import { SPEEDS, type YardAsk } from '../../../rules/features/yard-try';
 import { hasTool } from '../../../rules/features/crafting';
 import { isLoose, isRecipeId, itemInfo, wearOf, itemsOf, ITEMS, listItems, recipesOf, RECIPES, TOOLS, WEAR, WEAR_SLOTS, type ItemId, type Items, type RecipeId } from '../../../rules/items';
 import { isPatch } from '../../../rules/patchwork';
-import { query, TEST } from '../../address';
+import { REST, query, TEST } from '../../address';
 import { FRESH_CRAFT, onTryCraft, type FreshCraft, type Stage } from '../../fresh-craft';
 import { FROM_MANTIS } from '../../../rules/teaches';
+import { pullsOf } from '../../pulls';
 import { newPocket } from '../../new-pocket';
 import { askAbout, onAnswered } from '../answered';
 import { findTry } from '../find-rank';
@@ -64,7 +65,7 @@ export function craftPage(app: App) {
 
   // ---- a level-up at a shrine ----
   const shrine = (level: number) => { newPocket.mark(false); if (level === 1) for (const id of FROM_MANTIS.recipes) game.recipes.delete(id); asks({ shrine: level }); mark(); };
-  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); if (f.ready) asks({ ready: f.ready }); };
+  const shrineFor = (f: FreshCraft) => { if (f.levels) shrine(1); for (const craft of CRAFT_IDS) if (f.at?.[craft]) asks({ craft, level: f.at[craft]! }); if (f.ready) asks({ ready: f.ready }); if (f.book) asks({ book: true }); asks({ pulls: true }); setTimeout(mark, 200); };
 
   // ---- what is new, which the line at the top offers (ui/newer.ts) ----
   onTryCraft(f => {
@@ -132,6 +133,7 @@ export function craftPage(app: App) {
   const place = inside(
     row('', button('Everything grows back now', () => asks({ back: true })), button('Start the place over', () => asks({ again: true }))).part,
     ...CRAFT_IDS.filter(craft => craft !== 'cooking').map(levelsOf),
+    row('Wild plants', ...([[true, 'Pull them out, 2 seconds'], [false, 'Take them at once, as before']] as const).map(([on, name]) => pressed(button(name, () => { asks({ pulls: on }); setTimeout(mark, 200); }), () => pullsOf(game).on === on))).part,
     row('How fast things grow', ...SPEEDS.map(s => pressed(button(s === 1 ? 'As usual' : `${s} times`, () => { speed = s; asks({ speed }); mark(); }), () => speed === s))).part,
     row('What falls out of trees and rocks', ...['', ...RARITIES].map(r => pressed(button(FINDS[r]!, () => { find = r; asks({ find: find || null }); mark(); }), () => find === r))).part,
     row('Special finds', button('Show all four', () => findTry.showAll())).part,
@@ -142,7 +144,7 @@ export function craftPage(app: App) {
   const linkOf = () => { const moved = movedText(); return `/?test=craft&bag=${textOf(game.bag)}${stage === (about?.stage ?? 3) ? '' : `&stage=${stage}`}${speed === 1 ? '' : `&speed=${speed}`}${find && `&find=${find}`}${chosen === (about?.recipe ?? null) ? '' : `&recipe=${chosen ?? '-'}`}${about ? `&about=${about.id}` : ''}${moved ? `&tune=${encodeURIComponent(moved)}` : ''}`; };
   describeSetup(() => ({ link: linkOf(), entry: about?.id ?? null, recipes: STAGES[stage], recipe: chosen, bag: textOf(game.bag), speed, finds: FINDS[find], sliders: movedText() || 'as in the game' }));
   let later = 0, told: (() => void) | null = null;
-  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started) history.replaceState(null, '', linkOf()); }, 300); };
+  const remember = () => { told?.(); clearTimeout(later); later = window.setTimeout(() => { if (started && REST === null) history.replaceState(null, '', linkOf()); }, 300); };
   const knobs = feelKnobs(remember), best = (kind: 'axe' | 'pick') => [...TOOLS[kind]].reverse().find(item => game.bag[item]) ?? TOOLS[kind][0];
   marks.push(() => { knobs.wears([best('axe'), best('pick')]); remember(); });
   const sends = handOver({ linkOf, moved: movedKnobs, words: movedWords, changed: () => remember() });

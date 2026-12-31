@@ -6,6 +6,8 @@
 #reward h2 { position: relative; flex: none; width: calc(500 * var(--r)); height: calc(93 * var(--r)); margin: 0 0 calc(20 * var(--r)); animation: reward-pop .5s .1s cubic-bezier(.3, 1.5, .5, 1) backwards; }
 #reward h2 svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #reward h2 b { position: absolute; inset: 0 0 calc(17 * var(--r)); display: grid; place-items: center; font: 600 calc(38 * var(--r))/1 Fredoka, sans-serif; white-space: nowrap; }
+#reward .middle > p { margin: calc(-6 * var(--r)) 1rem calc(18 * var(--r)); font: 700 max(15px, 21 * var(--r))/1.2 Nunito, sans-serif; color: #fbf3dc; text-align: center; }
+#reward .middle > p[hidden] { display: none; }
 #reward .cards { display: flex; gap: calc(26 * var(--r)); }
 #reward [data-wear] { position: relative; display: flex; flex-direction: column; align-items: center; width: calc(290 * var(--r)); height: calc(424 * var(--r)); min-height: 0; padding: calc(16 * var(--r)); border: max(3px, 4 * var(--r)) solid var(--ink); border-radius: calc(38 * var(--r)); background: #d9ae78; color: var(--ink); box-shadow: 0 calc(8 * var(--r)) 0 rgb(29 24 48 / .5); cursor: pointer; transition: translate .2s, scale .2s, box-shadow .2s, filter .2s; animation: reward-pop .5s .3s cubic-bezier(.3, 1.4, .5, 1) backwards; }
 #reward [data-wear]:nth-child(2) { animation-delay: .42s; }

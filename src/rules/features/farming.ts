@@ -29,7 +29,7 @@ import { gainHarvestXp } from './levels';
 import { chainOver, chainSpot, morningOf, stepChains } from './rain-chain';
 
 /** What goes onto a planter that stands there, or beside a plant in it. */
-export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || FITS.includes(item);
+export const goesOver = (item: ItemId) => item === 'shade_cover' || item === 'heirloom_seed' || item === 'starlit_fruit' || FITS.includes(item);
 /** Gem seeds too, in worlds that have planters. */
 export const needsPlanter = (item: ItemId, gear: boolean) => goesOver(item) || (PLANTER_SEEDS as readonly ItemId[]).includes(item) || (gear && item === 'gem_seed');
 
@@ -103,6 +103,7 @@ export function whyNotHere(land: Land, x: number, z: number, item: ItemId): stri
   if (!here) return null;
   if (FITS.includes(item)) { const fit = fitting(here, item); return fit && 'why' in fit ? fit.why : null; }
   if (item === 'heirloom_seed') return !crop ? 'plant something here first' : here.state.golden ? 'this plant is golden already' : null;
+  if (item === 'starlit_fruit') return !crop ? 'plant something here first' : isRipe(here) ? 'this plant is ripe already' : null;
   if (item === 'shade_cover') return isCovered(here) ? 'it has a cover already' : crop && !lovesShade(crop) ? 'what grows here needs the sun' : null;
   const from = cropFrom(item);
   return from && !crop ? whyNotGrows(here, from) : null;
@@ -111,6 +112,10 @@ export function whyNotHere(land: Land, x: number, z: number, item: ItemId): stri
 export const fitSpot = (land: Land, x: number, z: number, item: ItemId): Thing | null => planterAt(land, x, z, t => { const fit = fitting(t, item); return fit !== null && 'change' in fit; });
 /** The planter at this spot with a plant that an heirloom seed can turn golden. */
 export const goldenSpot = (land: Land, x: number, z: number): Thing | null => planterAt(land, x, z, t => cropOf(t) !== null && !t.state.golden);
+/** The planter at this spot with a plant that a Starlit Fruit can make ripe. */
+export const growingSpot = (land: Land, x: number, z: number): Thing | null => planterAt(land, x, z, t => cropOf(t) !== null && !isRipe(t));
+/** To everyone: a Starlit Fruit has just made this plant ripe. */
+export interface StarredNews { starred: number }
 
 // ---- planting and picking ----
 const around = (adventure: Adventure, planter: Thing) => bedOf(adventure.things.values(), planter);
@@ -327,6 +332,11 @@ export const farming: Feature = {
       sharps.set(player, sharp);
       adventure.news('farming', { who: player.id, sharp } satisfies SharpNews);
     }
+    // Whoever comes with a full pail while the rain has watered everything has nothing left to pour on, and their goal would wait for a dry day.
+    for (const player of adventure.players.values()) if (waterOf(adventure, player) > 0 && !hasWatered(adventure, player)) {
+      const growing = [...adventure.thingsOf('planter')].filter(p => cropOf(p) && !isRipe(p));
+      if (growing.length && !isThirsty(growing, adventure.now)) adventure.remember(wateredNote(adventure, player), true);
+    }
     // First the rain chains, because their water may have come while something still grew.
     stepChains(adventure);
     for (const planter of adventure.things.values()) growTo(adventure, planter, adventure.now);
@@ -378,6 +388,15 @@ export const farming: Feature = {
       if (!adventure.take(player, { heirloom_seed: 1 })) return;
       adventure.change(planter, { golden: 1 });
       hasPlaced(adventure, player, 'heirloom_seed');
+    },
+    starlit_fruit(adventure, player, { x, z }) {
+      const planter = growingSpot(adventure.land, x, z), why = whyNotHere(adventure.land, x, z, 'starlit_fruit');
+      if (!planter) { adventure.say(player, why ? `The fruit can’t go here: ${why}.` : 'Put it on a growing plant, and that plant is ripe at once.'); return; }
+      if (!adventure.take(player, { starlit_fruit: 1 })) return;
+      // Its light goes into the plant, which so never has a Starlit Fruit of its own this time. Otherwise a golden plant of the best farmer would bring back more than it takes, forever.
+      adventure.change(planter, { stage: RIPE, lit: 0 });
+      hasPlaced(adventure, player, 'starlit_fruit');
+      adventure.news('farming', { starred: planter.id } satisfies StarredNews);
     },
     garden_plot(adventure, player, { x, z }) {
       const spot = plotSpot(adventure.land, adventure.players.values(), x, z);

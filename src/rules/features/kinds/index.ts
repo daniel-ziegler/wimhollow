@@ -36,11 +36,8 @@ export { blowOf, fullHealth } from './strength';
 export const IMP_KINDS = { imp: IMP, cub: CUB, hive: HIVE, totter: TOTTER, whirl: WHIRLIGILL, bellstilt: BELLSTILT_KIND, fleecer: FLEECER, oompaw: OOMPAW, moletain: MOLETAIN, netter: NETTER, thistlurk: THISTLURK, mender: MENDER_KIND, huffball: HUFFBALL, prismhorn: PRISMHORN, drizzlepot: DRIZZLEPOT_KIND, barkguard: BARKGUARD } as const satisfies Record<string, Kind>;
 export type ImpKind = keyof typeof IMP_KINDS;
 export const IMP_KIND_IDS = Object.keys(IMP_KINDS) as ImpKind[];
-/** Rare ones that are only in the combat lab, until Tobias has tried them: they live nowhere, and nothing in the game names them. */
-export const LAB_ONLY: ReadonlySet<ImpKind> = new Set<ImpKind>(['huffball', 'prismhorn', 'barkguard']);
 /** New versions that are being tried, see remade.ts. */
 const NEWER: Partial<Record<ImpKind, Kind>> = { cub: THISTLE_CUB, fleecer: WOOLGATHER, hive: GLUEHIVE, oompaw: BLAREBELL, moletain: GRUMPEAK, imp: NEW_IMP, totter: NEW_TOTTER, whirl: NEW_WHIRL, bellstilt: NEW_BELLSTILT, mender: NEW_MENDER };
-export const hasNewer = (kind: ImpKind) => kind in NEWER;
 /** The numbers of a plain one: today's, or those of its new version while that is tried. */
 export const plainOf = (kind: ImpKind): Kind => (REMADE.on && NEWER[kind]) || IMP_KINDS[kind];
 /** Its numbers, with what its step on the ladder makes of them (ranks.ts). Health and damage are still the plain ones there: ask `fullHealth` and `blowOf`. */

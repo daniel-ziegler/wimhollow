@@ -20,8 +20,12 @@ export interface App {
   foretell(feature: FeatureName, news: unknown): void;
   /** Shows a short message. */
   say(text: string): void;
+  /** Takes that message away again once it is no longer true. Another one that came since stays. */
+  unsay(text: string): void;
   /** Uses an item from the bag on the ground. */
   useItem(item: ItemId, at: { x: number; z: number }): void;
+  /** Uses a thing out in the world, as E does. */
+  useThing(thing: Thing): void;
   /** Takes an item in hand, so the next tap on the ground uses it. null puts it away. */
   aim(item: ItemId | null): void;
   readonly aimed: ItemId | null;
@@ -44,6 +48,8 @@ export interface App {
   ground(clientX: number, clientY: number, high?: number): { x: number; z: number };
   /** Moves the view to one place, close enough to fit it, until you call it with null. */
   look(at: Look | null): void;
+  /** Shows more of the world while you fight something very tall, until you call it with null. You stay in view, and can walk and aim as usual. */
+  room(at: { tall: number; up: number } | null): void;
   /** What `look` was last given. */
   readonly looking: Look | null;
   /** Keeps an element of yours over a point of the world, y tiles above the ground, and hides it when that is off the screen. null hides it. Its place is set with `transform`, so put it at 0, 0. */
@@ -81,6 +87,8 @@ export interface Screen {
   turn?(way: 1 | -1): boolean;
   /** E was pressed, and nothing here offers anything. */
   spare?(): void;
+  /** You are about to use this thing, by a key, click or tap. Return false to keep that from being sent. */
+  uses?(thing: Thing): boolean;
   /** What E would do here right now. The closest offer or thing wins. */
   offer?(): Offer | null;
   /** Return true to keep the person from walking, such as while they are knocked out. */

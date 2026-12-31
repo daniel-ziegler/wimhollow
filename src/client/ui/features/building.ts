@@ -1,7 +1,7 @@
 // The builder's wand: take it in hand with B or its slot, choose a wall, floor or door, and press the ground. A stone wall in hand does the same with stone walls and gates. The only text comes when a press does nothing: whether materials are missing or the piece can't stand there, and why.
 // Above them is how a wall stands: straight, slanting, or curved, small or large. Floors and doors stand straight or turned by 45 degrees. T turns it, and so does the button for it on a touch screen.
 // A mouse draws a row of walls or floors while you hold it, and its right button takes one back. R goes on to the next piece, and Q leaves, as B and Escape do. On a touch screen each tap is one piece, and holding still walks.
-import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, PIECES, placeFor, planOrWhy, STONE_PIECES } from '../../../rules/features/building-plan';
+import { costOf, costOver, formFor, isPiece, inReach, isStone, isWall, lacksFor, onRoofs, PIECES, placeFor, planOrWhy, STONE_PIECES } from '../../../rules/features/building-plan';
 import { DECK, finishFor, finishOf, isSame } from '../../../rules/house';
 import { Roofs } from '../../../rules/roofs';
 import { furnishing } from '../../furnishing';
@@ -17,6 +17,7 @@ import { floorParts } from '../../../rules/floor-parts';
 import { CURVE, DIAGONAL, endsOf, formOf, isAslant, LARGE_CURVE, pathOf, plainOf, STRAIGHT, TURNS, type Form } from '../../../rules/wall-forms';
 import { TRAY, wand, type Aim, type WandTool } from '../../building';
 import { soundFiles } from '../../sound-files';
+import { whyHere } from '../../old-puzzles';
 import './building.css';
 import { floorPicture, formPicture, PICTURES, STONES, TURN, TWIGS } from './building-pictures';
 import type { StartScreen } from './screen';
@@ -138,7 +139,7 @@ export const building: StartScreen = app => {
     if ('take' in aim) { if (!aim.why) return; const { x, z, kind } = aim.take; says.innerHTML = `<b>Can’t take it back</b><span>${aim.why}</span>`; says.classList.add('bad'); said = { at: { x, z }, high: kind === 'floor' ? 0.3 : 1.5, until: performance.now() + SAYS_MS }; return; }
     if (aim.done || aim.allowed) return;
     const { why, lacks, plan, build } = aim, { x, z } = app.game.position, own = why === SOMEONE_HERE && Math.hypot(plan.x - x, plan.z - z) < 1;
-    const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [own ? 'You’re standing in the way' : why] : []), ...(lacks ? [lacks] : [])];
+    const head = why ? 'Can’t go here' : 'Not enough materials', lines = [...(why ? [own ? 'You’re standing in the way' : whyHere(app.game, why, plan)] : []), ...(lacks ? [lacks] : [])];
     says.innerHTML = `<b>${head}</b>${lines.map(line => `<span>${line}</span>`).join('')}`;
     says.classList.toggle('bad', why !== null);
     said = { at: { x: plan.x, z: plan.z }, high: build === 'floor' || build === 'stairs' ? 0.3 : 1.95, until: performance.now() + SAYS_MS };
@@ -223,9 +224,9 @@ export const building: StartScreen = app => {
   const aimFor = (at: Spot, tool: WandTool, like?: Spot, exact = false): Aim | null => {
     const { position, bag } = app.game, land = here();
     if (tool === 'take') { const thing = pieceUnder(at); return thing && inReach(position, thing) && (wand.kit === 'wand' || isStone(thing.kind)) ? { take: thing, why: whyStay(app.game.land, people(), thing)?.() ?? null } : null; }
-    const { x, z, form, turn } = meant(exact ? at : under(at, tool), tool, like, at), finish = finishFor(tool, wand.finish), { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
+    const to = meant(exact ? at : under(at, tool), tool, like, at), wished = finishFor(tool, wand.finish), set = onRoofs(land, tool, to.x, to.z, to.form, to.turn, wished), { x, z, form, turn, finish } = typeof set === 'function' ? { ...to, finish: wished } : set, { grid } = thingInfo(tool), place = placeFor(tool, x, z, form, turn);
     if (!inReach(position, place)) return null;
-    const found = planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts([...land.things.values()].filter(t => storyOf(t) === land.level)).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
+    const found = typeof set === 'function' ? set : planOrWhy(land, people(), tool, x, z, form, turn, finish), plan = typeof found === 'function' ? null : found, there = tool === 'stairs' ? flightAt(land, place) : pieceAt(land, grid!, place), filled = tool === 'floor' && !form && !finish.up && !there && land.cutOn(Math.floor(place.x), Math.floor(place.z)) !== undefined && floorParts([...land.things.values()].filter(t => storyOf(t) === land.level)).some(p => p.x === place.x - 0.5 && p.z === place.z - 0.5 && (p.across || !isAslant(formOf(p.wall.state))));
     // A floor beside a slanting or curved wall has filled the tile up to it already.
     const done = filled || !plan?.instead && there?.kind === tool && isSame(finishOf(there.state), finish) && (!place.form || (formOf(there.state) === place.form && (Number(there.state.turn) || 0) === (place.turn ?? 0)));
     const was = plan?.instead, lacks = lacksFor(bag, costOver(costOf(tool, place.form, finish), was && isPiece(was.kind) ? costOf(was.kind, formOf(was.state), finishOf(was.state)) : {}).takes);
@@ -247,7 +248,7 @@ export const building: StartScreen = app => {
   const stepTo = ({ x, z }: Spot, to: Spot): Spot => (Math.abs(to.x - x) > Math.abs(to.z - z) ? { x: x + Math.sign(to.x - x), z } : { x, z: z + Math.sign(to.z - z) });
   /** Goes on with the row as the mouse moves. Floors follow its tiles. Walls follow the corners it comes near, so a shaky hand still draws a straight wall. */
   const drawTo = (seen: Spot) => {
-    if (!drag || !isRow(wand.tool)) return;
+    if (!drag || !isRow(wand.tool) || (wand.tool === 'roof' && wand.finish.cut)) return;
     const now = under(seen, wand.tool);
     // With the tray a row of straight walls goes only the way that they stand.
     if (TRAY && isWall(wand.tool) && !wand.form) {

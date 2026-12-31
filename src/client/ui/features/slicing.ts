@@ -1,5 +1,7 @@
 // Chopping at a table: you tap the berries, and the table itself (view/slicing/table.ts) shows and counts it. Here are the taps, the small panel under it and the card for the finished salad.
+import { switchOff } from '../over-windows';
 import { CARD_MS, roseText, whereDish, xpText } from '../cooking-page';
+import { chestsBy, stockOf } from '../../../rules/features/storage';
 import { VERSION_NAMES, versionOf } from '../../../rules/dishes';
 import { stepOf } from '../../../rules/station';
 import { farFrom } from '../../../rules/things';
@@ -35,8 +37,8 @@ export const slicing: StartScreen = app => {
   const says = get('.says'), beats = get('.beats'), again = get<HTMLButtonElement>('.again');
 
   let at: number | null = null, table: Table | null = null, won: Extract<SlicingNews, { done: unknown }>['done'] | null = null, cardAt = 0, cardFor = 0, level = 0;
-  const berries = () => game.bag.starberry ?? 0;
-  /** Asks for three berries out of the bag. The round starts when they come. */
+  const berries = () => { const thing = at === null ? undefined : game.land.things.get(at); return (thing ? stockOf(game.bag, chestsBy(game.land, thing)) : game.bag).starberry ?? 0; };
+  /** Asks for three berries, out of the bag or a chest nearby. The round starts when they come. */
   const begin = () => { if (at !== null && berries() >= NEED) app.ask('slicing', { begin: at }); };
 
   function draw() {
@@ -58,7 +60,7 @@ export const slicing: StartScreen = app => {
     const board = table?.group.position ?? thing;
     app.look({ x: board.x + (DOWN * (down + aside) - 0.2) * far, z: board.z + (DOWN * (down - aside) - 0.2) * far, wide: (ghost ? 2.9 : 2.5) * far, deep: (flat ? (ghost ? 2.7 : 2) : ghost ? 4.5 : 3.3) * far, alone: true });
   }
-  function inert() { const top = at !== null ? panel : null; for (const other of hud.children) if (other instanceof HTMLElement) other.inert = top !== null && other !== top && !(top === panel && other === area); top?.focus({ preventScroll: true }); }
+  function inert() { const top = at !== null ? panel : null; switchOff(hud, top !== null, other => other === top || (top === panel && other === area)); top?.focus({ preventScroll: true }); }
   function leave() {
     if (at === null) return;
     app.ask('slicing', { stop: true });

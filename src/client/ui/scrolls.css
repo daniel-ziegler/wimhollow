@@ -1,0 +1,16 @@
+/* The bar beside everything that scrolls in a window, made of what the window is made of: a groove in the page, and a piece of leather in it. With a finger there is none, as everywhere on phones.
+   scrollbar-width and scrollbar-color have to be auto, or Chrome and Safari ignore the rest. Firefox can't draw it and gets the two colors. */
+html[data-look]:not(.by-touch) {
+  --bar-groove: rgb(110 70 35 / .16); --bar-thumb: #b97a45; --bar-lit: #cf9058; --bar-line: #6d4529;
+  #hud .patchwork { --bar-groove: rgb(10 35 45 / .3); --bar-thumb: #59b3a4; --bar-lit: #74c9ba; --bar-line: #123a48; }
+  #hud .crate { --bar-groove: rgb(30 12 4 / .4); --bar-thumb: #c58a4e; --bar-lit: #dba364; --bar-line: #3a2214; }
+  #hud#hud#hud#hud#hud :is(.pockets, .tells, .makes, .craft, .telling .says, .tray, .sum, .about, #cookbook .cover > div) { scrollbar-width: auto; scrollbar-color: auto;
+    &::-webkit-scrollbar { width: 13px; height: 13px; background: none; }
+    &::-webkit-scrollbar-button { display: none; }
+    &::-webkit-scrollbar-corner { background: none; }
+    &::-webkit-scrollbar-track { margin: 4px 0; border: 3px solid transparent; border-radius: 7px; background: var(--bar-groove) padding-box; box-shadow: none; }
+    &::-webkit-scrollbar-thumb { min-height: 44px; border: 2px solid var(--bar-line); border-radius: 7px; background: repeating-linear-gradient(var(--bar-line) 0 1.5px, transparent 1.5px 4px) center / 5px 9.5px no-repeat, var(--bar-thumb); }
+    &::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--bar-lit); }
+  }
+  @supports not selector(::-webkit-scrollbar) { #hud#hud#hud#hud#hud#hud :is(.pockets, .tells, .makes, .craft, .telling .says, .tray, .sum, .about, #cookbook .cover > div) { scrollbar-width: thin; scrollbar-color: var(--bar-thumb) transparent; } }
+}

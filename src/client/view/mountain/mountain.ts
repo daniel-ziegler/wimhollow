@@ -8,6 +8,7 @@ import type { Scenery, WorldMap } from '../../../rules/map';
 import type { Look } from '../land';
 import { LOOK_FROM } from '../ruin/picture';
 import { fetchMountain } from '../pictures';
+import { PRETTIER } from '../prettier';
 import type { Lamp } from '../sky';
 import { areasOf, fileOf, type MountainArea } from './areas';
 import { Breeze } from './breeze';
@@ -196,7 +197,7 @@ ${area ? /* glsl */`
   makeRoom(x: number, z: number, radius: number) { const { u, v } = onMountain(x, z), { value } = this.plot; value.set(u, v, radius); return () => { value.z = 0; }; }
 
   /** What shines up here at night. */
-  get lamps(): readonly Lamp[] { return this.climb ? CRYSTAL_LAMPS : []; }
+  get lamps(): readonly Lamp[] { return this.climb && PRETTIER.crystals ? CRYSTAL_LAMPS : []; }
 
   private get forests() { return this.climb ? this.areas.map(a => a.trees) : [this.trees, ...this.areas.map(a => a.trees)]; }
   firsNear(x: number, z: number, far: number) { return this.forests.flatMap(trees => trees.near(x, z, far)); }
@@ -228,10 +229,11 @@ ${area ? /* glsl */`
       if (far < LOAD && area.flowers.plants.length) flowers.load();
       flowers.near = far < 0; if (far < 0) flowers.pick(seen); if (vapor) vapor.mesh.visible = far < 0;
     }
-    const spot = look.me && this.shape.isBeyond(look.me.x, look.me.z) ? look.me : null, you = spot && { ...onMountain(spot.x, spot.z), y: heightAt(spot.x, spot.z) };
+    const placed = (at: { x: number; z: number } | null | undefined) => at && this.shape.isBeyond(at.x, at.z) ? { ...onMountain(at.x, at.z), y: heightAt(at.x, at.z) } : null;
+    const you = placed(look.me), spot = you && look.me, foe = placed(look.foe);
     const wim = look.wim && this.shape.isBeyond(look.wim.x, look.wim.z) ? { ...onMountain(look.wim.x, look.wim.z), y: look.wim.y - 0.5 } : null;
     const there = look.walkers.filter(w => this.shape.isBeyond(w.x, w.z)); if (spot) there.push({ ...spot, r: PLAYER_RADIUS });
-    for (const trees of this.forests) { trees.bump(there); trees.open(you, wim, elapsed); }
+    for (const trees of this.forests) { trees.bump(there); trees.open(you, wim, elapsed, look.fighting, foe); }
     this.group.visible = s + tall / 2 > -(this.climb ? CLIMB_CLOUDS.low : GATE.v + 2) * SIN;
     if (!this.group.visible) return;
     this.breeze.frame(elapsed, u - wide / 2);

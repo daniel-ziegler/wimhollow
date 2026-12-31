@@ -6,6 +6,7 @@ import { CLIMB_SHRINES } from '../climb';
 import { fromMountain } from '../mountain';
 import { hides, keepOut } from './gathering';
 import { hedgeOf, toGrove } from './grove';
+import { levelThere } from '../hard-places';
 import { mistAt } from './mist';
 import { GARDENS } from './puzzle-board';
 import { far } from '../numbers';
@@ -39,18 +40,24 @@ const APART = 40, OPEN = 1.3, FROM_PATH = 2.2, FROM_WATER = 2.5, FROM_THINGS = 7
 const TALL = 3;
 /** The ring of a shrine reaches this far to the left and right on the screen, and neither end of it may stand in something. */
 const ENDS = [0, -0.95, 0.95].map(side => ({ x: side * 0.743, z: side * -0.669 }));
-const TRIES = 4000, REST = 60;
+/** The hardest ground for the second one, by the levels of the areas, and how far from the Wartlock it is at most, because people are at level 2 around then. */
+const SECOND = { level: 2.5, boss: 160 } as const;
+const TRIES = 4000, REST = 8, TILES = 300;
 const tidy = ({ x, z }: Spot): Spot => ({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 });
 
-/** Every tile that people can walk to from the start, or from another spot. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
-function walkable(land: Land, from: Spot = land.map.spawn, across = false): (at: Spot) => boolean {
+/** Every tile that people can walk to from the start, or from another spot. It rests after every so many, because the whole land takes up to a second, but not so often that the shrines come late: without them people read that they have the highest level. across: over bridges too, where nothing can be put (`isFree`). Many of those run slantwise and are narrow, so then it also goes from corner to corner, where the corner itself is open. */
+function* walkable(land: Land, from: Spot = land.map.spawn, across = false): Generator<void, (at: Spot) => boolean> {
   const { size } = land.map, spawn = land.nearestFree(from.x, from.z), been = new Uint8Array(size * size), next = [Math.floor(spawn.z) * size + Math.floor(spawn.x)], ways = across ? [...SIDES, ...CORNERS] : SIDES;
   been[next[0]!] = 1;
-  for (let at = next.pop(); at !== undefined; at = next.pop()) for (const [dx, dz] of ways) {
+  let looked = 0;
+  for (let at = next.pop(); at !== undefined; at = next.pop()) { if (++looked % TILES === 0) yield; for (const [dx, dz] of ways) {
     const x = at % size + dx, z = Math.floor(at / size) + dz, to = z * size + x;
-    if (x < 0 || z < 0 || x >= size || z >= size || been[to] || !(across ? land.canWalk(x + 0.5, z + 0.5) && (!dx || !dz || land.canWalk(x + 0.5 - dx / 2, z + 0.5 - dz / 2)) : land.isFree(x + 0.5, z + 0.5))) continue;
+    if (x < 0 || z < 0 || x >= size || z >= size || been[to]) continue;
+    // What is shut is asked about once and not from each side.
+    if (!(across ? land.canWalk(x + 0.5, z + 0.5) : land.isFree(x + 0.5, z + 0.5))) { been[to] = 2; continue; }
+    if (across && dx && dz && !land.canWalk(x + 0.5 - dx / 2, z + 0.5 - dz / 2)) continue;
     been[to] = 1; next.push(to);
-  }
+  } }
   return ({ x, z }) => been[Math.floor(z) * size + Math.floor(x)] === 1;
 }
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const, CORNERS = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
@@ -64,7 +71,7 @@ function beyondHedge(map: Land['map']): Spot | undefined {
 /** New spots for a biome's shrines. `others` are the shrines that stand already. It rests again and again, because looking for them takes up to half a second. */
 export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonly Spot[]): Generator<void, Spot[]> {
   if (biome.at) return biome.at(adventure.land).map(tidy);
-  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
+  const { land } = adventure, { map } = land, { wild, boss, arena, mantis, keyChest, size } = map, out = map.places && biome.near ? hedgeOf(map).doors.find(d => d.gate === 'briar') : undefined, reachable = yield* walkable(land, beyondHedge(map), biome.across), shut = keepOut(adventure);
   const things = [...adventure.things.values()], brambles = things.some(t => t.kind === 'bramble'), lying = things.filter(t => t.kind === 'pickup'), big = things.filter(t => t.kind !== 'pickup' && t.kind !== 'bramble');
   const trees = new Map<string, Scenery[]>(), cell = (n: number) => n >> 3;
   for (const s of map.scenery) { const key = `${cell(s.x)},${cell(s.z)}`, list = trees.get(key); if (list) list.push(s); else trees.set(key, [s]); }
@@ -76,13 +83,16 @@ export function* shrineSpots(adventure: Adventure, biome: Biome, others: readonl
   let looked = 0;
   // Meanwhile something else may have come to lie there.
   const taken = (at: Spot) => { for (const t of adventure.things.values()) if (t.kind !== 'bramble' && far(t, at) < (t.kind === 'pickup' ? 1.5 : 5)) return true; return false; };
-  function* throwDarts(dart: () => Spot, apart: number, most: number): Generator<void, void> {
-    for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart)) { if (++looked % REST === 0) yield; if (fits(at) && !taken(at)) found.push(at); } }
+  function* throwDarts(dart: () => Spot, apart: number, most: number, where = (_: Spot) => true): Generator<void, void> {
+    for (let i = 0; i < TRIES && found.length < most; i++) { const at = dart(); if (at.x > 1 && at.z > 1 && at.x < size - 1 && at.z < size - 1 && ![...others, ...found].some(o => far(o, at) < apart) && where(at)) { if (++looked % REST === 0) yield; if (fits(at) && !taken(at)) found.push(at); } }
   }
   yield;
   // On the wide land the first one waits outside the first trail, and they stand twice as far apart.
   const near = out ? { x: out.at[0], z: out.at[1], from: 6, to: 22 } : biome.near;
   if (near) yield* throwDarts(() => { const way = adventure.random() * Math.PI * 2, r = near.from + adventure.random() * (near.to - near.from); return { x: near.x + Math.sin(way) * r, z: near.z + Math.cos(way) * r }; }, 0, 1);
-  for (let apart = map.places ? APART * 2.6 : APART; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) yield* throwDarts(() => ({ x: adventure.random() * size, z: adventure.random() * size }), apart, SHRINES_EACH);
+  const wide = map.places ? APART * 2.6 : APART, anywhere = () => ({ x: adventure.random() * size, z: adventure.random() * size });
+  // The second one is on easy ground too where areas have levels. By chance alone one world in four had none but far among enemies of level 4 and up, and that is too much for whoever has just reached level 2.
+  if (near && map.wild?.start) yield* throwDarts(anywhere, wide, 2, at => { const level = levelThere(land, at.x, at.z) ?? 1; return level > 1 && level <= SECOND.level && (!boss || far(at, boss) < SECOND.boss); });
+  for (let apart = wide; apart > 8 && found.length < SHRINES_EACH; apart *= 0.8) yield* throwDarts(anywhere, apart, SHRINES_EACH);
   return found.map(tidy);
 }

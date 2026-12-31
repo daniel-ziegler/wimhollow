@@ -4,7 +4,7 @@ import { AREAS, type AreaId } from '../areas-map';
 import type { Land } from '../land';
 import { onMountain } from '../mountain';
 import { far } from '../numbers';
-import { spread, type Spot } from './gathering-spots';
+import { atOnce, spreadSlowly, type Spot } from './gathering-spots';
 import { hedgeOf, OUTSIDE, stageAt } from './grove';
 import type { ImpKind } from './kinds';
 
@@ -16,7 +16,7 @@ export function placeOf({ map }: Land, at: Spot): Place {
 }
 
 type Amounts = { readonly [P in Place]?: number };
-/** How many of each thing there are in each place. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
+/** How many of each thing there are in each place. The old spirit has a riddle about each place (../riddles.ts), so change those too. Raise SPREAD after a change here or to the outline of the land, so that worlds people already play in get it too. */
 export const AMOUNTS = {
   branch: { meadow: 60, giants: 8, birches: 12, flowers: 3, brook: 4 },
   stone: { meadow: 22, giants: 3, birches: 3, flowers: 3, brook: 14, 'region-down': 2 },
@@ -25,6 +25,8 @@ export const AMOUNTS = {
   golden_acorn: { meadow: 2, giants: 9, 'region-camp2': 1 },
   // Those beside ponds don't count: each pond has none, one or two by its size, see `reedsAtPonds` in gathering-wide.ts.
   reed: { meadow: 14, brook: 22 },
+  // For bags, and only here, close to Ondalo's beach: see gathering-wide.ts. Each further person in a group brings as many again (gathering-more.ts).
+  brook_flax: { brook: 14 },
   // Glowcaps are in GLOWCAPS in plenty.ts.
   // Golden acorns in the Hollow, see HOLLOW in gathering.ts. Beside those of the first part of it, which `truffleSpots` in crow.ts picks.
   rose_truffle: { caps: 6 },
@@ -50,16 +52,20 @@ export const AMOUNTS = {
 export const SPREAD = 7;
 
 /** Takes as many of the spots in each place as belong there, as far from each other as that many can be. */
-export function share(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Spot[] {
+export const share = (...of: Parameters<typeof shareSlowly>) => atOnce(shareSlowly(...of));
+/** The same, resting again and again, for while people play. */
+export function* shareSlowly(land: Land, spots: readonly Spot[], amounts: Amounts, salt: number, clear: (spot: Spot) => boolean, widest = 32): Generator<void, Spot[]> {
   const known = new Map<Spot, boolean>(), isClear = (spot: Spot) => { let is = known.get(spot); if (is === undefined) known.set(spot, is = clear(spot)); return is; };
   const there = new Map<Place, Spot[]>();
   for (const spot of spots) { const place = placeOf(land, spot); if (!(place in amounts)) continue; const list = there.get(place); if (list) list.push(spot); else there.set(place, [spot]); }
-  return Object.entries(amounts).flatMap(([place, most]) => {
+  const all: Spot[] = [];
+  for (const [place, most] of Object.entries(amounts)) {
     const here = there.get(place as Place) ?? [];
     let found: Spot[] = [];
-    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = spread(here, most!, apart, salt, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
-    return found;
-  });
+    for (let apart = widest; apart > 1.4; apart *= 0.8) { const next = yield* spreadSlowly(here, most!, apart, salt, isClear); if (next.length > found.length) found = next; if (found.length === most) break; }
+    all.push(...found);
+  }
+  return all;
 }
 
 /** On the mountain, in its own tiles, see mountain.ts. Picked where the painted ground is level and nothing hides it, which only the drawing knows: ice in the snow, and reeds beside the water. */

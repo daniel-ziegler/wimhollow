@@ -20,8 +20,8 @@ export const IMPS = { hp: 27, damage: 10, speed: 3.2, wind: 545, again: 370, loc
 /** `form` while it goes for its second slash, from the left, and for a third one, from the right again. A fourth is as the second. */
 export const SECOND = 1, THIRD = 2;
 /** For how long before a slash it stands still, and how long it shows every one after the first. */
-export const stillOf = () => IMPS.lock + longer(LONGER.imp.lock);
-export const againOf = () => IMPS.again + longer(LONGER.imp.again);
+export const stillOf = () => IMPS.lock + longer('imp', LONGER.imp.lock);
+export const againOf = () => IMPS.again + longer('imp', LONGER.imp.again);
 /** How many it does in a row. */
 const SLASHES = 2;
 export const NEW_IMP: Kind = Object.defineProperties({
@@ -61,7 +61,7 @@ export const NEW_IMP: Kind = Object.defineProperties({
   },
 } satisfies Kind, {
   hp: { get: () => IMPS.hp, enumerable: true }, damage: { get: () => IMPS.damage, enumerable: true }, speed: { get: () => IMPS.speed, enumerable: true },
-  wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest - longer(LONGER.imp.again), enumerable: true },
+  wind: { get: () => IMPS.wind, enumerable: true }, tired: { get: () => IMPS.rest - longer('imp', LONGER.imp.again), enumerable: true },
 });
 /** Where a slash hits, for the drawing too. size: how big this one is and how much further it reaches, see ranks.ts. */
 export const cutOf = (size: number) => ({ far: IMPS.far * size, arc: IMPS.arc });

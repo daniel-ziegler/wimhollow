@@ -35,7 +35,7 @@ function works({ rings, cogs, gem, shards }: ReturnType<typeof inside>['moving']
   const hoops = rings.map(solid), wheels = cogs.map(c => ({ ...c, batch: solid(c.shape) })), heart = bright(gem), bits = shards.map(s => ({ ...s, batch: bright(s.shape) })), sparks = new THREE.InstancedMesh(spark(), inkGlow(), 34);
   // Without shadows, unlike a Batch: so many of them would look like dirt on the floor.
   sparks.frustumCulled = false; group.add(sparks);
-  const light = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const light = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const bands = whirl(), outer = new THREE.Mesh(bands, light(0x7fe6ff)), inner = new THREE.Mesh(bands, light(0xeaffff)), wave = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), light(0xeaffff));
   for (const m of [outer, inner, wave]) { m.frustumCulled = false; m.position.set(x, 0, z); group.add(m); }
   const turn = new THREE.Quaternion(), place = (a: number, b: number, c: number, q: THREE.Quaternion, size = 1) => new THREE.Matrix4().compose(new THREE.Vector3(a, b, c), q, new THREE.Vector3(size, size, size));

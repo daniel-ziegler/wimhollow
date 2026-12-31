@@ -10,7 +10,8 @@ import { cleanName } from '../../rules/protocol';
 import { ALPHA } from '../../rules/alpha';
 import { enter, status } from '../connection';
 import { consent } from '../consent';
-import { copy, friends, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
+import { forgetFirsts } from '../firsts';
+import { byTeam, copy, friends, hasTeamKey, FriendsError, hostLink, invited, inviteLink, returning, type Friend, type HostLink } from '../friends';
 import { NO_FILL } from './no-fill';
 import { CREDITS, PRIVACY } from './small-print';
 import './front.css';
@@ -104,6 +105,7 @@ export class Front {
     await this.trying(async () => { this.saves = await this.shelf.list(); });
     this.hosts = returning();
     if (this.hosts) { this.show('back'); return; }
+    if (byTeam() && !friends.list().length) { this.shared = true; this.show('new'); return; }
     // Someone opened an invite link.
     const code = invited();
     if (!code) { this.show('home'); return; }
@@ -121,7 +123,7 @@ export class Front {
   }
   /** On the prototype only the team opens worlds, so whoever isn't logged in types the family code right here. */
   private needsCode(needs: boolean) { this.get('.family').hidden = !needs; this.get<HTMLInputElement>('.family input').required = needs; }
-  private async askForCode() { if (!ALPHA && await status() === 'outside' && this.shared && this.box.dataset.shows === 'new') this.needsCode(true); }
+  private async askForCode() { if (!ALPHA && !hasTeamKey() && await status() === 'outside' && this.shared && this.box.dataset.shows === 'new') this.needsCode(true); }
   private async openWorld(name: string, who: string) {
     const family = this.get<HTMLInputElement>('.family input');
     if (!this.get('.family').hidden) {
@@ -224,7 +226,7 @@ export class Front {
     const code = readCode(this.get<HTMLInputElement>('input[name=code]').value), who = cleanName(this.get<HTMLInputElement>('[data-page=join] input[name=who]').value);
     if (!code) { this.say('A code has eight letters and numbers, like ABCD-2345.'); return; }
     if (!who) { this.say('Give yourself a name with letters or numbers.'); return; }
-    return this.trying(async () => { const friend = await friends.join(code, who); consent.on = this.agree.checked; this.leave(friend); });
+    return this.trying(async () => { const known = friends.list().map(f => f.id), friend = await friends.join(code, who); this.anew = !known.includes(friend.id) && forgetFirsts(); consent.on = this.agree.checked; this.leave(friend); });
   }
 
   private get agree() { return this.get<HTMLInputElement>(this.box.dataset.shows === 'join' ? '#agree-join' : '#agree-new'); }
@@ -236,10 +238,15 @@ export class Front {
     if (this.shared) {
       const who = cleanName(this.get<HTMLInputElement>('.who input').value);
       if (!who) { this.say('Give yourself a name with letters or numbers.'); return; }
-      return this.trying(async () => { this.say('Opening your world…', false); this.made = await this.openWorld(name, who); this.say(''); consent.on = this.agree.checked; this.show('made'); });
+      return this.trying(async () => { this.say('Opening your world…', false); this.made = await this.openWorld(name, who); this.anew = forgetFirsts(); this.say(''); consent.on = this.agree.checked; this.show('made'); });
     }
-    return this.trying(async () => { const made = await this.shelf.make(name, this.hard[0]); consent.on = this.agree.checked; this.leave(made); });
+    return this.trying(async () => { const made = await this.shelf.make(name, this.hard[0]); this.anew = made !== null && forgetFirsts(); consent.on = this.agree.checked; this.leave(made); });
   }
   private pick(save: Saved | Friend) { if (!this.busy) this.leave(save); }
-  private leave(save: Saved | Friend | null) { for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); if (save && 'host' in save) this.visit(save); else this.go(save); }
+  /** The page behind this has read already what they saw in their other worlds, so a new one begins on a new page. */
+  private anew = false;
+  private leave(save: Saved | Friend | null) {
+    if (this.anew && save) { const to = new URL(location.href); to.searchParams.set('host' in save ? 'friends' : 'solo', save.id); location.assign(to); return; }
+    for (const type of ['keydown', 'keyup'] as const) window.removeEventListener(type, this.key, true); document.body.classList.remove('at-front'); this.box.remove(); if (save && 'host' in save) this.visit(save); else this.go(save);
+  }
 }

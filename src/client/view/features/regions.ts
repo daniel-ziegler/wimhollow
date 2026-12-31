@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { LandmarkLook } from '../../../rules/things';
 import type { Game } from '../../game';
+import { LOCK_SHOWS, rattleAt, refusedOf } from '../../refused';
 import { heightAt } from '../mountain/ground';
 import { Batch } from '../ink';
 import { COLORS, INK } from '../palette';
@@ -17,6 +18,9 @@ import { clamp } from '../../../rules/numbers';
 import { petal, rings, soft, type Tones } from '../soft';
 import { noise } from '../../../rules/forest';
 import type { FeatureView, Scene } from './scene';
+import { isIsle, type IsleId } from '../../../rules/isles-land';
+import { deck } from './decks';
+import { ISLE_SHAPES, hoard } from './isle-shapes';
 
 const { woods, stones, corals, golds, plums, violets, pinks, leaves, teals } = COLORS;
 type Shape = THREE.BufferGeometry;
@@ -155,7 +159,8 @@ function warning(look: BorderLook): Shape[] {
   return [stone, ...tufts].map(s => put(s, [0, 0, 0], [0, STONE_TURN, 0]));
 }
 
-const DRAWN: { readonly [L in LandmarkLook]: () => { solid: Shape[]; glow?: Shape[] } } = {
+const DRAWN: { readonly [L in LandmarkLook]: (worn?: number) => { solid: Shape[]; glow?: Shape[] } } = {
+  ...ISLE_SHAPES,
   tent: () => ({ solid: tent() }), stakes: () => ({ solid: stakes() }), banner: () => ({ solid: banner() }), fire: () => ({ solid: fire() }),
   thistle: () => ({ solid: thistle(0, 0, 1.25, 1.1, 0.08) }), thistles: () => ({ solid: [...thistle(-0.28, 0.05, 1.1, 0.95, -0.08), ...thistle(0.24, -0.16, 1.5, 1.15, 0.1), ...thistle(0.18, 0.3, 0.75, 0.75, 0.06)] }),
   honeypot: () => ({ solid: honeypot() }), skep: () => ({ solid: skep() }), caps: () => ({ solid: caps([0.55, 0.47, 0.38, 0.27]) }), smallcaps: () => ({ solid: caps([0.36, 0.26]) }),
@@ -170,8 +175,8 @@ const TONGUES = [[0, 0, 1], [-0.17, 0.08, 0.72], [0.16, 0.05, 0.64], [0.02, -0.1
 /** The padlock on a guarded chest: its body and the bow that goes into it. */
 const padlock = () => join([part(block(0.3, 0.24, 0.1), golds[1]), part(new THREE.TorusGeometry(0.095, 0.032, 8, 18, Math.PI), stones[3], 0, 0.12)]);
 const keyhole = () => join([bare(part(new THREE.CircleGeometry(0.036, 14), INK, 0, 0.02, 0.058)), bare(part(new THREE.PlaneGeometry(0.03, 0.08), INK, 0, -0.03, 0.058))]);
-/** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `shake` and `opens` are how long it rattles when someone tries the chest and takes to spring off, in milliseconds. */
-const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, shake: 600, opens: 700, facing: 0.733 } as const;
+/** It hangs on the front, toward the camera, because the button (E) shows above the chest. `near`: from this close people see it, because from there they know of every imp around it. `opens` is how long it takes to spring off, in milliseconds. It rattles with its chest (client/refused.ts). */
+const LOCK = { high: 0.44, out: 0.58, size: 1.5, near: 16, opens: 700, facing: 0.733 } as const;
 function live(game: Game): Scene {
   const group = new THREE.Group(), burns = [new Batch(join([bare(flame(0.2, 0.85, corals[2]))]), true), new Batch(join([bare(flame(0.13, 0.56, golds[1]))]), true), new Batch(join([bare(flame(0.07, 0.32, golds[3]))]), true)];
   group.add(...burns.map(b => b.group));
@@ -181,22 +186,24 @@ function live(game: Game): Scene {
   const signs = new Batch(join(bigSign()));
   group.add(signs.group);
   let drawn = false;
-  const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when it last changed or was tried. */ kept = new Map<number, { guarded: boolean; freed: number; tried: number }>();
+  const lock = [new Batch(padlock()), new Batch(keyhole(), true)], /** By chest: whether it was guarded, and when that last changed. */ kept = new Map<number, { guarded: boolean; freed: number }>(), refused = refusedOf(game);
   group.add(...lock.map(b => b.group));
   /** A lock hangs on every camp's chest while an imp guards it, and springs off with the last one. */
   function locks(now: number) {
     const places: THREE.Matrix4[] = [], you = game.position;
     for (const { id, x, z, state } of game.land.ofKind('camp_chest')) {
-      if (state.open || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
+      if (state.open || state.wild || Math.hypot(x - you.x, z - you.z) > LOCK.near) { kept.delete(id); continue; }
       let one = kept.get(id);
-      if (!one) kept.set(id, one = { guarded: false, freed: -1e9, tried: -1e9 });
-      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }));
+      if (!one) kept.set(id, one = { guarded: false, freed: -1e9 });
+      const guarded = [...fightOf(game).imps.values()].some(imp => imp.hp > 0 && guardsIt(imp, { x, z }, Number(state.near) || undefined));
       if (one.guarded && !guarded) one.freed = now;
       one.guarded = guarded;
-      const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - one.tried, shake = t < LOCK.shake ? Math.sin(t / 22) * (1 - t / LOCK.shake) : 0;
-      if (off >= 1) continue;
-      places.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, LOCK.facing + off * 5, shake * 0.35 + off * 0.8, 'YXZ')).scale(V(1, 1, 1).multiplyScalar(LOCK.size * (1 + Math.abs(shake) * 0.25) * (1 - off ** 3)))
-        .setPosition(x + Math.sin(LOCK.facing) * LOCK.out + Math.cos(LOCK.facing) * shake * 0.08, heightAt(x, z) + LOCK.high + off * 0.9, z + Math.cos(LOCK.facing) * LOCK.out - Math.sin(LOCK.facing) * shake * 0.08));
+      const off = guarded ? 0 : clamp((now - one.freed) / LOCK.opens), t = now - (refused.get(id) ?? -1e9), { shake } = rattleAt(t);
+      // Something else than guards keeps it shut, such as what is still to be done in its camp: then the lock only shows for a moment.
+      const only = off >= 1, there = only ? Math.min(clamp(t / 90), clamp((LOCK_SHOWS - t) / 200)) : 1 - off ** 3, sprung = only ? 0 : off;
+      if (there <= 0) continue;
+      places.push(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, LOCK.facing + sprung * 5, shake * 0.35 + sprung * 0.8, 'YXZ')).scale(V(1, 1, 1).multiplyScalar(LOCK.size * (1 + Math.abs(shake) * 0.25) * there))
+        .setPosition(x + Math.sin(LOCK.facing) * LOCK.out + Math.cos(LOCK.facing) * shake * 0.08, heightAt(x, z) + LOCK.high + sprung * 0.9, z + Math.cos(LOCK.facing) * LOCK.out - Math.sin(LOCK.facing) * shake * 0.08));
     }
     for (const b of lock) b.place(places);
   }
@@ -205,8 +212,7 @@ function live(game: Game): Scene {
     first: () => [eyes.sample(), spirits.sample()],
     welcome() { kept.clear(); eyes.forget(); signs.place([]); },
     news(news) {
-      const { shut, big } = news as { shut?: number; big?: readonly { x: number; z: number }[] }, one = kept.get(Number(shut));
-      if (one) one.tried = performance.now();
+      const { big } = news as { big?: readonly { x: number; z: number }[] };
       if (big) signs.place(big.map(({ x, z }) => new THREE.Matrix4().makeTranslation(x, heightAt(x, z), z)));
     },
     frame(now, _elapsed, near) {
@@ -226,9 +232,9 @@ function live(game: Game): Scene {
 
 export const regions = {
   shapes: {
-    landmark: { look: ({ look }) => (Object.hasOwn(DRAWN, String(look)) ? String(look) : null), draw: look => { const { solid, glow } = DRAWN[look as LandmarkLook](); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
+    landmark: { look: ({ look, deck: at, worn }) => (look === 'boards' && isIsle(at) ? `boards:${at}` : Object.hasOwn(DRAWN, String(look)) ? (worn ? `${String(look)}:${Number(worn)}` : String(look)) : null), draw: look => { if (look.startsWith('boards:')) return { solid: join(deck(look.slice(7) as IsleId)) }; const [name, worn] = look.split(':'), { solid, glow } = DRAWN[name as LandmarkLook](Number(worn ?? 0)); return { solid: join(solid), ...(glow && { glow: join(glow) }) }; } },
     // As other chests, with a band of the camp's red around it.
-    camp_chest: { look: ({ open }) => (open ? 'open' : 'shut'), draw: look => chestShape(look, true) },
+    camp_chest: { look: ({ open, wild }) => (wild ? (open ? 'bared' : 'hoard') : open ? 'open' : 'shut'), draw: look => { if (look === 'hoard' || look === 'bared') return { solid: join(hoard(look === 'bared')) }; return chestShape(look, true); } },
   },
   live,
 } satisfies FeatureView;

@@ -1,0 +1,8 @@
+/* New: see new-items.ts. The glow lies outside the tile, so the tile keeps its own color and border, which say how rare it is and whether it is chosen. */
+#hud#hud#hud#hud#hud#hud#hud#hud#hud [data-new] { box-shadow: 0 0 0 2px #ff9138, 0 0 10px 5px rgb(255 178 92 / .85); animation: new-glows 1.6s ease-in-out infinite alternate; }
+@keyframes new-glows { to { box-shadow: 0 0 0 2px #f59a52, 0 0 7px 2px rgb(255 178 92 / .55); } }
+#hud [data-new]:not([data-spare], [data-used])::before, #hud .tray [data-new]::after { content: ""; position: absolute; z-index: 2; right: 5px; top: 5px; box-sizing: border-box; width: .5rem; height: .5rem; border: 1.5px solid #4a3022; border-radius: 50%; background: #e8734a; pointer-events: none; }
+#hud .was-new { transition: box-shadow .25s; }
+/* The upper right corner of a patch has its number. */
+#hud .tray [data-new]::after { right: auto; left: 5px; }
+@media (prefers-reduced-motion: reduce) { #hud#hud#hud#hud#hud#hud#hud#hud#hud [data-new] { animation: none; } }

@@ -80,23 +80,23 @@ function mainOf(kind: ImpKind, count: number, shapes: Iterable<THREE.BufferGeome
 }
 
 /** Turns whatever is close to one of these colors into its new one, with its own lights and darks. */
-function swap(meshes: readonly THREE.Mesh[], key: string, swaps: Swaps['swaps']) {
+function* swap(meshes: readonly THREE.Mesh[], key: string, swaps: Swaps['swaps']): Generator<void> {
   const hslOf = (color: number) => new THREE.Color(color).getHSL({ h: 0, s: 0, l: 0 }), all = swaps.map(([from, to]) => ({ from: hslOf(from), to: hslOf(to) }));
-  for (const mesh of meshes) mesh.geometry = recolor(mesh.geometry, key, color => {
+  for (const mesh of meshes) { mesh.geometry = recolor(mesh.geometry, key, color => {
     color.getHSL(hsl);
     let hit = null, least = 1;
     for (const one of all) { const { h, s, l } = one.from, off = far(h, hsl.h) / 0.035 + Math.abs(l - hsl.l) / 0.8; if (far(h, hsl.h) < 0.035 && Math.abs(s - hsl.s) < 0.35 && Math.abs(l - hsl.l) < 0.2 && (!hit || off < least)) { hit = one; least = off; } }
     if (hit) color.setHSL(hit.to.h, hit.to.s, Math.min(0.92, Math.max(0.05, hit.to.l + (hsl.l - hit.from.l) * 0.8)));
-  });
+  }); yield; }
 }
 
-/** Puts a figure that was just made in the colors of its step. Do it before anything grows on it, and before `fuse`. */
-export function coatFor(kind: ImpKind, rank: number, figure: Figure) {
+/** Puts a figure that was just made in the colors of its step. Do it before anything grows on it, and before `fuse`. It goes on after each part. */
+export function* coatSlowly(kind: ImpKind, rank: number, figure: Figure): Generator<void> {
   const tier = tierOf(rank);
   if (tier === 'grunt') return;
   const faces = new Set<THREE.Object3D>(), meshes: THREE.Mesh[] = [], coat = COATS[kind][tier];
   figure.group.traverse(o => { if (o instanceof THREE.Mesh && !faces.has(o) && o.geometry.hasAttribute('color')) meshes.push(o); });
-  if ('swaps' in coat) { swap(meshes, `${kind} ${tier}`, coat.swaps); figure.coated?.(tier); return; }
+  if ('swaps' in coat) { yield* swap(meshes, `${kind} ${tier}`, coat.swaps); figure.coated?.(tier); return; }
   const [main1, main2, white] = coat, colors = main2 === undefined ? [main1] : [main1, main2], snow = white === undefined ? null : new THREE.Color(white);
   for (const face of figure.bare ?? []) face.traverse(o => faces.add(o));
   const main = mainOf(kind, colors.length, new Set(meshes.map(m => m.geometry)));
@@ -110,5 +110,6 @@ export function coatFor(kind: ImpKind, rank: number, figure: Figure) {
     const to = new THREE.Color().setHSL(coat.h, coat.s * (0.75 + 0.25 * s), Math.min(0.85, Math.max(0.08, coat.l + (l - 0.42) * 0.7)));
     color.setHSL(h, s, l).lerp(to, MUCH);
   };
-  for (const mesh of meshes) mesh.geometry = recolor(mesh.geometry, `${kind} ${tier}`, paint);
+  yield;
+  for (const mesh of meshes) { mesh.geometry = recolor(mesh.geometry, `${kind} ${tier}`, paint); yield; }
 }

@@ -1,6 +1,6 @@
 // The two sides of the pages for trying things: combat (/?test=feel), and gathering and crafting (/?test=craft). Each is a stack of sections: drag one by its heading to another place or to the other side, or press the heading to fold it.
 // A whole side folds away into a small tab. This browser remembers all of it. A phone has room for one side at a time, and begins with none.
-import { TRY } from '../address';
+import { SOUND_LAB, TRY } from '../address';
 import { side as corner } from './features/screen';
 import { kept, keptHere } from './pane';
 import './sides.css';
@@ -10,6 +10,8 @@ export interface Section {
   id: string; name: string;
   /** Where it stands until somebody moves it. */
   side: SideName;
+  /** Where somebody moved the others already, it comes right below this one. */
+  after?: string;
   /** What is in it, without a heading or a box of its own. */
   element: HTMLElement;
 }
@@ -18,10 +20,10 @@ interface Layout { left: string[]; right: string[]; /** Sections that are folded
 
 const CRAFT = TRY.includes('show=craft');
 /** Whether this page has them at all. */
-export const sidesOn = () => CRAFT || TRY.includes('show=feel');
+export const sidesOn = () => !SOUND_LAB && (CRAFT || TRY.includes('show=feel'));
 /** Where everything stands at first. What isn't named here comes last on its side. */
 const HOME: Layout = CRAFT ? { left: ['comments', 'place', 'sliders'], right: ['recipes', 'cooking', 'tools', 'materials', 'equipment'], closed: ['sliders'] }
-  : { left: ['comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };
+  : { left: ['todo', 'busy', 'aggro', 'sources', 'starts', 'fierce-starts', 'comments', 'sliders'], right: ['gear', 'food', 'elements', 'patches', 'fight', 'reacts', 'sounds', 'mix'], closed: [] };
 /** Of these only one is open at a time, wherever they stand, picked at the top of the side. */
 const ONE: readonly string[] = HOME.right;
 /** Each page remembers its own. */
@@ -112,8 +114,8 @@ function openSide(at: SideName, open: boolean) {
   if (small.matches) { if (open) p[at === 'left' ? 'right' : 'left'].panel.hidden = true; } else kept.write(OPEN[at], open);
   show();
 }
-/** On a phone the fight begins with nothing in front of it. */
-export function clearView() { if (small.matches && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
+/** On a phone the fight begins with nothing in front of it. always: on any screen, for a trial that needs none of it. */
+export function clearView(always = false) { if ((always || small.matches) && page) { for (const at of BOTH) page[at].panel.hidden = true; show(); } }
 
 function dragging(made: Made) {
   const { head, box, id } = made;
@@ -169,7 +171,7 @@ export function section(o: Section) {
   box.className = 'part'; box.dataset.section = o.id; o.element.classList.add('inside'); box.append(head, o.element);
   const made: Made = { ...o, box, head, hidden: false };
   sections.set(o.id, made); dragging(made);
-  if (!layout.left.includes(o.id) && !layout.right.includes(o.id)) layout[o.side].push(o.id);
+  if (!layout.left.includes(o.id) && !layout.right.includes(o.id)) { const at = o.after ? layout[o.side].indexOf(o.after) + 1 : 0; if (at) layout[o.side].splice(at, 0, o.id); else layout[o.side].push(o.id); }
   show();
 }
 /** Something that stays in sight while the sections scroll. Whoever makes it hides it when there is nothing to say. */

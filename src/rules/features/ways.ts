@@ -13,8 +13,9 @@ import { wrap } from './imps';
 import { round } from '../numbers';
 import type { ItemId } from '../items';
 import { MIRROR } from './way-numbers';
+import { dealsAs } from './sources';
 
-const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow']);
+const SHOOTS: ReadonlySet<ItemId> = new Set<ItemId>(['willow_bow', 'ramhorn_bow', 'emberwood_crossbow']);
 // What it does counts as no blow, so it sets off nothing, and never itself.
 const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: Player; dir: number; damage: number; move: number }) => {
   const piece = buildOf(adventure, player).slots.weapon;
@@ -35,7 +36,7 @@ const mirror = (adventure: Adventure, { player, dir, damage, move }: { player: P
 SWUNG.push(mirror);
 
 // The two staffs that heal have no swing, only light that reaches somebody. The ghost shows once for each cast, and repeats what reaches enemies and friends.
-const LIGHTS: ReadonlySet<ItemId> = new Set<ItemId>(['bloom_staff', 'cloud_staff']);
+const LIGHTS: ReadonlySet<ItemId> = new Set<ItemId>(['bloom_staff', 'cloud_staff', 'moonwood_lantern']);
 const seen = new WeakMap<Player, number>();
 const mirrorOf = (adventure: Adventure, player: Player) => { const piece = buildOf(adventure, player).slots.weapon; return piece?.mirrors && LIGHTS.has(piece.item) ? piece : null; };
 function shows(adventure: Adventure, player: Player, { item, elements }: SlotBuild, to: { x: number; z: number }) {
@@ -47,7 +48,7 @@ STRUCK.push((adventure, { player, who, damage, dir }) => {
   const piece = mirrorOf(adventure, player);
   if (!piece || !damage) return;
   shows(adventure, player, piece, who);
-  wield(adventure, player, who, dir, { damage: round(damage * piece.mirrors!), stagger: 0, push: 0 });
+  dealsAs('patch', () => { wield(adventure, player, who, dir, { damage: round(damage * piece.mirrors!), stagger: 0, push: 0 }); });
 });
 HEALED.push((adventure, { player, friend, much }) => {
   const piece = mirrorOf(adventure, player);

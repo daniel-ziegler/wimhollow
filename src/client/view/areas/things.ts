@@ -8,7 +8,7 @@ import { GRANDS, isDeck, type AreaId } from '../../../rules/areas-map';
 import { isBloom } from '../../../rules/blooms';
 import type { Scenery } from '../../../rules/map';
 import { STRUCK, sway, TOUCH, type Swing } from '../forest/hollow-things';
-import { custom, marks, TREE } from '../ink';
+import { custom, HEAP, marks, TREE } from '../ink';
 import { breath, Coming, decoded } from '../decoded';
 import { openAt, Opening } from '../opening';
 import { heapCovers } from './heaps';
@@ -23,7 +23,7 @@ const cardsOf = (look: number) => { const { key, area, sheet } = GRANDS[look]!; 
 const RISE = 0.7660444; // how much of a height shows on the screen
 /** The wind moves these: how far, at the top. The giant trunks have -1 there instead, which bends their roots. */
 const SWAYS: { readonly [A in AreaId | 'blooms']?: number } = { birches: 0.1, flowers: 0.16, blooms: 0.3 };
-const HIGHEST = 30; // where the giant trunks end, above any picture
+const HIGHEST = 44; // where the giant trunks end, above any picture
 const topOf = (top: number) => (top > 15 ? HIGHEST : top), isTrunk = (s: Scenery) => GRANDS[s.look!]!.key.startsWith('trunk'), isRuin = (s: Scenery) => { const { key } = GRANDS[s.look!]!; return key.includes('ruin') || isDeck(key); };
 /** Which way a bridge is painted. */
 const turnOf = (key: string) => (Number(key.at(-1)) - 1) as Bridge;
@@ -171,14 +171,15 @@ export class AreaThings {
     if (!this.gone) sheet.outline = await outlineOf(color, near, size);
     await breath();
     if (this.gone) { for (const p of pictures) p.dispose(); return; }
-    const mesh = this.meshOf(size, painted, area === 'blooms'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
+    const mesh = this.meshOf(size, painted, area === 'blooms', area === 'brook'), show = () => { this.group.add(sheet.mesh = mesh); this.drawnAt.x = 1e9; };
     this.coming.add(pictures, show, () => { for (const p of pictures) p.dispose(); mesh.material.dispose(); });
   }
   /** Sends the graphics chip a little more of the sheets that are coming, and all of them behind the loading screen, where nobody sees a picture that takes longer. Call once for each picture, also while nothing is drawn. */
   send(renderer: THREE.WebGLRenderer) { this.coming.send(renderer, this.hurried); }
   renew() { this.coming.renew(); }
-  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false): NonNullable<Sheet['mesh']> {
-    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(TREE));
+  /** floors: people walk on all of it, so flat marks lie on it as on the ground. Shadows still don't. */
+  private meshOf(size: readonly number[], painted: Painted | readonly [], soft = false, floors = false): NonNullable<Sheet['mesh']> {
+    const shape = new THREE.InstancedBufferGeometry(), paint = custom(VERTEX, FRAGMENT, { ...this.shared, uSheet: { value: new THREE.Vector2(size[0], size[1]) }, uPicture: { value: painted[0] ?? null }, uNear: { value: painted[1] ?? null }, uBare: { value: painted[2] ?? null }, uLeaves: { value: painted[3] ?? null }, uLeafy: { value: painted[3] ? 1 : 0 }, uSoft: { value: soft ? 1 : 0 } }, marks(floors ? HEAP : TREE));
     for (const p of painted) if (p) p.flipY = false;
     shape.index = this.card.index; shape.setAttribute('position', this.card.getAttribute('position')); shape.instanceCount = 0;
     const mesh = new THREE.Mesh(shape, paint);
@@ -250,12 +251,12 @@ export class AreaThings {
     })).length;
   }
   /** Opens each thing by itself, by how much of you or Wim it covers, so nothing opens beside you, which Becca asked for. Ruins stay whole. */
-  private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number) {
+  private openUp(who: 0 | 1, me: { x: number; y: number; z: number } | null, elapsed: number, foe: { x: number; y: number; z: number } | null = null) {
     const open = this.open[who];
     for (const { all, mesh, outline } of this.sheets) if (mesh && outline) for (const s of all) {
       const own = open.get(s), was = own?.now ?? 0, close = me !== null && Math.abs(s.x - me.x) + Math.abs(s.z - me.z) < 40 && !isRuin(s) && !this.isFelled(s.id) && (!isTrunk(s) || this.there.has(s));
       if (!own && !close) continue;
-      const goal = close ? openAt(-this.covers(s, outline, me, who ? SPARK : BODY), -BEGINS, -ALL_OPEN) : 0;
+      const hides = close ? Math.max(this.covers(s, outline, me, who ? SPARK : BODY), foe ? this.covers(s, outline, foe, BODY) : 0) : 0, goal = close ? openAt(-hides, -BEGINS, -ALL_OPEN) : 0;
       if (!own && !goal) continue;
       const opening = own ?? new Opening(), now = opening.frame(goal, elapsed);
       if (now) open.set(s, opening); else open.delete(s);
@@ -265,12 +266,12 @@ export class AreaThings {
     }
   }
 
-  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim }: Look, opens: number) {
+  frame({ focus, wide, tall, seconds, elapsed, walkers, me, high = 0, wim, foe }: Look, opens: number, /** How much wider it opens around you, in a fight. */ wider = 1) {
     const { x, z } = focus, d = this.drawnAt;
     this.shared.uTime.value = seconds % 1000;
     if (me) this.shared.uMe.value[0]!.set(me.x, high + 0.5, me.z); if (wim) this.shared.uMe.value[1]!.set(wim.x, wim.y, wim.z);
-    this.shared.uOpen.value.set(opens * WIDE[0], opens * WIDE[1]);
-    this.openUp(0, opens > 0 && me ? { x: me.x, y: high, z: me.z } : null, elapsed); this.openUp(1, opens > 0 ? wim : null, elapsed);
+    this.shared.uOpen.value.set(opens * WIDE[0] * wider, opens * WIDE[1]);
+    this.openUp(0, opens > 0 && me ? { x: me.x, y: high, z: me.z } : null, elapsed, foe ? { x: foe.x, y: high, z: foe.z } : null); this.openUp(1, opens > 0 ? wim : null, elapsed);
     for (const sheet of this.sheets) {
       const [west, east, north, south] = sheet.box, off = Math.hypot(Math.max(0, west - x, x - east), Math.max(0, north - z, z - south)) - tall;
       if (!sheet.asked && off < SOON) void this.make(sheet).catch(error => console.error(`Couldn't draw the ${sheet.area}`, error)); else if (sheet.mesh && off > FAR) this.drop(sheet);

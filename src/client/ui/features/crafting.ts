@@ -1,4 +1,5 @@
 // The workbench screen. It looks like the bag's recipes and uses the same styles, from bag.css.
+import { switchOff } from '../over-windows';
 import { enoughFor, needsFor, type CraftingNews } from '../../../rules/features/crafting';
 import { USE_REACH, USE_SLACK } from '../../../rules/config';
 import { farToUse } from '../../../rules/things';
@@ -9,6 +10,7 @@ import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-nee
 import { kindLine, onlyOne, tipBody } from '../tip';
 import { underlined } from '../words';
 import { toolRow } from '../tool-row';
+import { lackingPicture } from '../lacking';
 import { picture } from '../pictures';
 import { Pane, windowed } from '../pane';
 import { canSew } from '../../sewing';
@@ -90,7 +92,7 @@ export const crafting: StartScreen = app => {
     const focused = pockets.contains(document.activeElement), aims = toCraft(game);
     const pocket = (id: RecipeId) => {
       const { makes } = RECIPES[id], enough = enoughFor(game.bag, id) > 0, mark = fresh.includes(id);
-      return `<button type="button" class="pocket ${enough ? 'ready' : ''} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${picture(makes, !enough)}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
+      return `<button type="button" class="pocket ${enough ? 'ready' : 'lacks'} ${id === shown ? 'chosen' : ''} ${mark ? 'new' : ''} ${aims.has(id) ? 'aim' : ''}" data-recipe="${id}" aria-pressed="${id === shown}">${enough ? picture(makes) : lackingPicture(makes, listItems(RECIPES[id].needs).filter(([item, wanted]) => (game.bag[item] ?? 0) < wanted).map(([item]) => item))}<span>${ITEMS[makes].name}</span>${mark ? '<em class="fresh">New!</em>' : ''}${aims.has(id) ? AIM : ''}</button>`;
     };
     put(pockets, search.value.trim() ? matching(all, search.value, pocket) : game.gear ? onShelves(known.filter(id => !fresh.includes(id)), pocket, { name: 'New', recipes: known.filter(id => fresh.includes(id)) }) : known.map(pocket).join('') + '<div class="pocket none"></div>'.repeat(room(known.length) - known.length));
     if (focused) pockets.querySelector<HTMLElement>('.chosen')?.focus({ preventScroll: true });
@@ -102,7 +104,10 @@ export const crafting: StartScreen = app => {
     put(get('header'), `${picture(makes)}<div><h2>${ITEMS[makes].name}${givesFor(shown) > 1 ? ` × ${givesFor(shown) * count}` : ''}</h2><p>${game.gear ? `${kindLine(makes)}<br>` : ''}You have ${have(shown)}${isPatch(makes) ? '' : ' in your bag'}</p></div>`);
     put(get('.way'), wayBack(trail.at(-1)));
     card.classList.toggle('with-about', game.gear);
-    card.parentElement!.style.setProperty('--rows', String(needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0))); // The card shrinks to fit them all.
+    const rows = needs.length + ((RECIPES[shown] as Recipe).tool ? 1 : 0), whole = needs.filter(([item]) => recipeOf(item, game.recipes)).length;
+    // The card shrinks to fit them all. pairs: how many there are with two side by side, where only what has a button of its own takes a whole row.
+    for (const [name, value] of [['--rows', rows], ['--pairs', whole + Math.ceil((rows - whole) / 2)], ['--none', max ? 0 : 1]] as const) card.parentElement!.style.setProperty(name, String(value));
+    get('.amount').classList.toggle('none', !max);
     // What it is for and its numbers, before anybody makes it. The card's size depends on how tall that is.
     const about = get('.about');
     put(about, game.gear ? `<div class="tip-text">${underlined(tipBody(makes, false))}</div>` : '');
@@ -169,7 +174,7 @@ export const crafting: StartScreen = app => {
     const { wants } = handOver;
     if (at !== null) { handOver.wants = null; if (wants && performance.now() < wants.until && game.recipes.has(wants.recipe)) shown = wants.recipe; pane.place(); }
     // Nothing behind the workbench can be reached with the Tab key.
-    for (const other of hud.children) if (other !== bench && other.id !== 'tip' && other.id !== 'write-note') (other as HTMLElement).inert = at !== null && !(windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id));
+    switchOff(hud, at !== null, other => other === bench || (windowed() && ['hotbar', 'worn', 'satchel'].includes(other.id)));
     if (at === null) { (document.activeElement as HTMLElement | null)?.blur(); return; }
     draw();
     // At the top, unless what is chosen would be out of sight.
@@ -223,7 +228,8 @@ export const crafting: StartScreen = app => {
   addEventListener('keydown', e => {
     if (at !== null && e.target === search) {
       e.stopImmediatePropagation();
-      if (e.code === 'Escape' && search.value) { e.preventDefault(); search.value = ''; draw(); }
+      // Escape leaves it too, because W and the rest typed into it again. The next one closes the window.
+      if (e.code === 'Escape' && search.value) { e.preventDefault(); search.value = ''; draw(); bench.focus({ preventScroll: true }); }
       else if (e.code === 'Escape' || e.code === 'Enter') { if (search.value.trim()) pockets.querySelector<HTMLElement>('[data-recipe]')?.click(); bench.focus({ preventScroll: true }); }
       return;
     }
@@ -248,7 +254,8 @@ export const crafting: StartScreen = app => {
     changed: draw,
     news(news) {
       const said = news as CraftingNews;
-      if ('open' in said) { show(said.open); return; }
+      if ('open' in said) { if (!handOver.atBench(said.open)) show(said.open); return; }
+      if (handOver.crafted(said.made, said.count)) return;
       waiting = 0;
       if (!said.made) { draw(); return; }
       soundFiles.play('craft');

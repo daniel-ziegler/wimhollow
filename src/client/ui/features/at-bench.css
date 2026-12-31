@@ -1,0 +1,23 @@
+/* The Crafting page at a workbench: how many, the button that crafts, and what comes from a chest nearby. */
+#hud#hud #bag .how-many button { min-height: 2.5rem; padding: 0 .9rem; border: 2px solid var(--ink); border-radius: 1.3rem; background: var(--button); color: var(--ink); font: 600 1rem/1 Fredoka, sans-serif; cursor: pointer; }
+#hud#hud #bag .how-many button:hover:not(:disabled) { background: var(--button-top); }
+#hud#hud #bag .how-many button:disabled { opacity: .5; cursor: default; }
+#bag .how-many { display: grid; grid-template-columns: 2.8rem 1fr 2.8rem auto; align-items: center; gap: .4rem; }
+#bag .how-many b { text-align: center; font: 600 1.3rem/1 Fredoka, sans-serif; font-variant-numeric: tabular-nums; }
+#hud#hud #bag .how-many button { padding: 0; font-size: 1.35rem; }
+#hud#hud #bag .how-many .most { padding: 0 .8rem; font-size: .95rem; }
+#hud#hud #bag .takes small.chested { color: #7a5130; font-weight: 700; }
+#hud #bag .quick { min-width: 4.4rem; min-height: 2rem; padding: 0 .5rem; font-size: .9rem; white-space: nowrap; }
+/* What can be crafted for it right here has its button below its own line. */
+#hud #bag .takes li.made-too:has(.quick) { flex-wrap: wrap; height: auto; .jump { flex: 1 1 0; } .quick { order: 9; flex: 1 1 100%; margin: .1rem 0 .35rem; } }
+/* The cross that goes back to the whole list has its corner to itself. */
+#hud#hud #bag .gear-top.opened .makes header h3 { padding-right: 2.1rem; }
+#hud #bag .takes li.made-too > b { margin-left: .5rem; }
+#hud#hud #bag .takes li:not(:has(.quick)) small { overflow: visible; white-space: nowrap; }
+/* Where to find something can take a line more. */
+#hud#hud #bag .takes li:not(:has(.quick)):has(small:not(.chested)) { height: auto; }
+#hud#hud #bag .takes li:not(:has(.quick)) small:not(.chested) { white-space: normal; }
+@container pane (min-width: 641px) {
+  #hud#hud#hud.small-bag #bag .recipes.gear-top { grid-template-columns: minmax(0, 1fr) clamp(240px, 33.5cqw, 360px); }
+  #hud#hud#hud.small-bag #bag .gear-top .makes header > :is(img, .no-picture) { width: 4.4rem; height: 4.4rem; }
+}

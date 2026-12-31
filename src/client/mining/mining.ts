@@ -27,6 +27,7 @@ import { shapeOfItem, soonShown } from '../view/items';
 import { hasGround, heightAt, yours } from '../view/mountain/ground';
 import { COLORS } from '../view/palette';
 import type { Panel } from './panel';
+import { finished, gently } from '../view/ahead';
 import { Cracks, RockKind, TINTS, TO_CAMERA, type Shell } from './rock';
 import { MiningSounds } from './sounds';
 import { aimAt, biting, falling, raised, type Aim } from './swing';
@@ -227,13 +228,16 @@ export class Mining implements Scene {
     rock.work = work; rock.gone = dueAt(work); this.moved = true;
     if (rock.kind && rock.cracks) { rock.cracks.reset(rock.kind); rock.glint = null; if (work > 0) rock.cracks.all(this.now, Math.min(1, 0.3 + work)); }
   }
-  /** Builds the shape of a rock when somebody comes near. */
+  /** Kinds that are being made. */
+  private readonly making = new Set<string>();
+  /** Builds the shape of a rock when somebody comes near: in small parts, except behind the loading screen. */
   private build(rock: Rock) {
-    const key = `${rock.ore} ${rock.shape}`;
-    let kind = this.kinds.get(key);
+    const key = `${rock.ore} ${rock.shape}`, kind = this.kinds.get(key);
     if (!kind) {
-      this.kinds.set(key, kind = new RockKind(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!));
-      this.group.add(...kind.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...kind.shells.map(s => s.batch.group));
+      if (this.making.has(key)) return;
+      const work = RockKind.slowly(SEEDS[rock.ore][rock.shape]!, rock.ore, SIZES[rock.ore][rock.shape]!), done = (made: RockKind) => { this.kinds.set(key, made); this.group.add(...made.bodies.flatMap(b => [b.solid.group, b.glow.group]), ...made.shells.map(s => s.batch.group)); };
+      if (document.getElementById('loading')) { done(finished(work)); this.build(rock); } else { this.making.add(key); gently(work, done, () => false); }
+      return;
     }
     rock.kind = kind; this.moved = true;
   }
@@ -263,6 +267,8 @@ export class Mining implements Scene {
   /** Beside the rock you are mining, a press anywhere close to it goes on with that. */
   engaged(ground: { x: number; z: number }) { const rock = this.here(); return rock && this.now - Math.max(this.mine.touched, this.stroke) < 3500 && Math.hypot(ground.x - rock.x, ground.z - rock.z) < 3.4 ? rock : null; }
   /** Whether people swing, hold or are on their way, so that nothing else is asked of them. */
+  /** While people time their blows: no card should come then. */
+  get working() { return this.busy || this.now - this.mine.touched < 2500; }
   get busy() { return this.isDown || this.going !== null || this.mine.blow !== null || this.now - this.mine.touched < 900; }
   /** The closest rock to mine, and how far it is. */
   get closest(): { rock: Rock; far: number } | null {
@@ -473,7 +479,7 @@ export class Mining implements Scene {
     const seconds = Math.max(0, Math.min(elapsed, 100)) / 1000, me = this.me;
     let any = this.flying.length + this.drops.length > 0 || this.shown !== null || this.miners.size > 1;
     if (this.known !== hasGround()) { this.known = hasGround(); for (const r of this.rocks.values()) { r.y = heightAt(r.x, r.z); r.at.position.y = r.y; r.at.updateMatrixWorld(true); } this.moved = true; }
-    for (const rock of this.rocks.values()) if (near?.(rock.x, rock.z, 1.5) ?? true) { any = true; if (!rock.kind) this.build(rock); this.tend(rock, seconds); }
+    for (const rock of this.rocks.values()) { if (!rock.kind && (near?.(rock.x, rock.z, 6) ?? true)) this.build(rock); if (near?.(rock.x, rock.z, 1.5) ?? true) { any = true; if (rock.kind) this.tend(rock, seconds); } }
     this.group.visible = any;
     if (!any || !me) return;
     // Time runs slowly for a moment when a rock breaks, and then catches up.

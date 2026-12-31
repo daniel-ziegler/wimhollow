@@ -1,0 +1,46 @@
+/* The tabs above a page, in the small inventory's windows: they stand on the page. The one that is open is a part of it, with no line or shadow in between, and the others end behind its edge. */
+/* The shade at the top of the page would lie between it and its tab. */
+html[data-look=satchel], html:is([data-look=linen], [data-look=cloth]) { --l-page-shadow: none; }
+#hud#hud#hud#hud#hud.small-bag :is(#bag, #bench) {
+  .tabs button:not([aria-selected=true]) { height: 41px; }
+  .tabs [aria-selected=true] { height: 44px; }
+  /* The patchwork's page is dark, so its tab is too. */
+  .pane:has(.has-board) .tabs [aria-selected=true] { border-color: #1d1830; background: #37315a; color: #fbf3dc; }
+}
+/* Where a window fills the whole screen, it has the same strip of leather with the tabs on it. */
+#hud#hud#hud#hud#hud.small-bag :is(#bag .pane, #bench .pane):not(.windowed) {
+  background: var(--l-window, var(--tan));
+  .lining { inset: 56px 6px 6px; border-radius: 1rem; }
+  .tabs, .tabs.four, .tabs.five { left: 12px; top: 15px; width: auto; translate: none; align-items: flex-end; height: 44px; gap: 4px; }
+  .tabs button, .tabs.four button { flex: none; width: auto; min-width: 0; padding: 0 clamp(7px, 2.1cqw, 18px) 3px; border: 3px solid var(--l-line, var(--ink)); border-bottom: 0; border-radius: 13px 13px 0 0; font-size: clamp(.78rem, 3.5cqw, 1.15rem); line-height: 1; white-space: nowrap; }
+  .shut { top: 10px; right: 12px; width: 2.3rem; height: 2.3rem; }
+  .has-board .page { padding: 20px 18px 10px; }
+  .page { padding: 4px 12px 0; }
+}
+/* A phone: the four tabs end before the button that closes them, and the board's own margin is enough. */
+@container pane (max-width: 520px) {
+  #hud#hud#hud#hud#hud.small-bag :is(#bag .pane, #bench .pane):not(.windowed) {
+    .tabs, .tabs.four, .tabs.five { left: 8px; gap: 2px; }
+    .tabs button, .tabs.four button { padding-inline: 1.5cqw; font-size: clamp(.7rem, 3.4cqw, .95rem); }
+    .shut { right: 8px; width: 2.1rem; height: 2.1rem; }
+  }
+}
+@container pane (max-aspect-ratio: 1/1) {
+  #hud#hud#hud#hud#hud.small-bag :is(#bag .pane):not(.windowed) .has-board .page { padding: 0 12px 0; }
+}
+/* What is said about a patch and the search share one row, one at a time. */
+#hud#hud#hud.small-bag .items:not(.windowed) .patchwork { &:has(.now:not(:empty), .does button:not([hidden])):not(:has(.finds input:focus)) .finds { visibility: hidden; } &:has(.finds input:focus) .told { visibility: hidden; } }
+
+/* ---- small things on the pages ---- */
+/* A long name takes two lines before it reaches the seam, and the last row fades instead of being cut. */
+#hud#hud#hud#hud.small-bag #bag .gear-top .pocket > span:not(.no-picture) { padding-inline: 8px; overflow-wrap: normal; }
+@container pane (max-width: 900px) { #hud#hud#hud#hud.small-bag #bag .gear-top .pocket > span:not(.no-picture) { padding-inline: 5px; font-size: max(calc(21 * var(--p)), .66rem); } }
+/* Where there is little height, all of the card scrolls, so that its button can be reached. */
+@container pane (max-height: 520px) and (min-width: 641px) { #hud#hud#hud#hud.small-bag #bag .gear-top .makes { overflow: hidden auto; scrollbar-width: thin; } #hud#hud#hud#hud.small-bag #bag .gear-top .makes > * { flex: none; } #hud#hud#hud#hud.small-bag #bag .gear-top .makes > .deeds:last-child { position: sticky; z-index: 1; bottom: -1px; padding: .4rem 0 .5rem; background: var(--l-card, var(--paper)); } }
+#hud#hud#hud#hud.small-bag #bag .recipes.gear-top > .pockets { padding-bottom: 1.6rem; mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent); }
+/* The corner that can be pulled is drawn in the color of the seam. */
+html[data-look] #hud .pane.windowed .edge[data-edge="se"]::after { border-color: var(--l-window-line); }
+/* The pages end at the frame, and not above an empty strip. */
+#hud#hud#hud#hud.small-bag #bag .windowed .page:not(.has-board .page) { padding-bottom: 10px; }
+#hud#hud#hud#hud.small-bag #bag .professions .craft { mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent); }
+@container pane (max-width: 640px) { #hud#hud#hud#hud.small-bag #bag .professions .crafts { padding: 4px 4px 8px; flex: none; } }

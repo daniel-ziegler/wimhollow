@@ -7,6 +7,7 @@ import { ACROSS, DOWN, drawBlades, drawStamps, STAMPS, type Stamp } from './stam
 import { clouds, EARTH } from './earth';
 import { HEAP, INK_VALUES, LINE_GLSL, marks, TREE } from '../ink';
 import { GRAIN_GLSL, MOST_MOONS, MOST_PUDDLES, SKY, SKY_GLSL } from '../sky';
+import { CLIPPING_FRAGMENT, CLIPPING_VERTEX } from './clippings';
 import { FEET, FIRST_LYING, FOOT_TALL, MOST_BEDS, MOST_PEOPLE, PLANTS, SIZES, STONE } from './plants';
 import { BARK } from './bark';
 import { rockPictures, SHORE } from './rocks';
@@ -260,7 +261,7 @@ ${SAND}
         if (uWet > 0.) { c = mix(c, c*mix(vec3(.93, .96, .97), vec3(.66, .62, .66), dirt.a), uWet);
           float pool = puddle(p) + (ns(p*3.1) - .5)*.07; if (pool > -.12) { vec2 v = vec2(q.x, q.y*1.55); float gleam = ns(v*vec2(1.3, 6.) + vec2(uTime*.1, uTime*.06));
             c = mix(c, uGround[dusk ? 8 : 3]*.8, smoothstep(-.12, -.07, pool)*(dusk ? .5 : .8));
-            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55);
+            vec3 w = mix(mix(uWater[dusk ? 5 : 0], vec3(.36, .52, .6), .45), mix(uWater[dusk ? 6 : 1], vec3(.2, .36, .46), .4), smoothstep(.13, .17, pool + (ns(p*1.7) - .5)*.12)); w = mix(w, vec3(.62, .77, .82), smoothstep(.66, .7, gleam)*.55); w = shining(w, p);
             c = mix(c, mix(w, uWater[dusk ? 9 : 4], smoothstep(.022, .008, abs(pool - .035))*.75), smoothstep(-.005, .008, pool)); } }
         c = lit(c, s);
         // The path's stones have their light painted on, as the big rocks do. In the Hollow they are pale moonstone, which Becca chose, so that the path stands out from the purple. Each stone changes as a whole.
@@ -421,6 +422,8 @@ ${HIGH_GLSL}${SLOPE}
   return {
     values: u,
     ground: ground({}), plants: plants(),
+    /** For blades of grass that fly off, see clippings.ts. */
+    clippings: make(CLIPPING_VERTEX, CLIPPING_FRAGMENT, false, { side: THREE.DoubleSide }),
     /** For the bank at the waterfall. Nothing else has to work out heights. */
     bank: ground({ defines: HILL }), bankPlants: plants({ defines: HILL }),
     /** For the running water of the brook, see river.ts. */

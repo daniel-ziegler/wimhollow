@@ -37,6 +37,8 @@ export const FLEECE = {
 export type Hunt = typeof FLEECE & {
   /** How much further the last bite reaches, and how long it stands there after it. */
   last?: number; stuck?: number;
+  /** It runs around you at this speed, in wide, even bends, and seldom turns back. Only what it winds up for is fast. */
+  calm?: { circles: number; bare: number; turns: number; more: number };
   /** It walks between you and its friends, as long as it has its wool. */
   guards?: boolean;
 };
@@ -117,9 +119,10 @@ function think(F: Hunt, imp: Imp, step: KindStep): boolean {
         return true;
       }
       // Around you, and suddenly the other way.
-      memory.way ??= imp.id % 2 ? 1 : -1; memory.turns ??= now + 900;
+      memory.way ??= imp.id % 2 ? 1 : -1; memory.turns ??= now + (F.calm?.turns ?? 900);
       const out = Math.max(-0.8, Math.min(0.8, (gap - F.around) * 0.7)), way = angle + memory.way * (Math.PI / 2 - out);
-      if (now > memory.turns || (blocked(way, 0.9) && now > (memory.turned ?? 0))) { memory.way = -memory.way; memory.turned = now + 500; memory.turns = now + 800 + adventure.random() * 1300; }
+      if (now > memory.turns || (blocked(way, 0.9) && now > (memory.turned ?? 0))) { memory.way = -memory.way; memory.turned = now + 500; memory.turns = now + (F.calm?.turns ?? 800) + adventure.random() * (F.calm?.more ?? 1300); }
+      if (F.calm) { turn(way, 5); go(bare ? F.calm.bare : F.calm.circles, imp.facing); return true; }
       turn(way, 12); go(speed, way);
       return true;
     }

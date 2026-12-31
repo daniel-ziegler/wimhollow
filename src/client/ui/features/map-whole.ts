@@ -8,8 +8,10 @@ import type { WorldMap } from '../../../rules/map';
 import { CLIMB_BRIDGE, mountainOf, onMountain } from '../../../rules/mountain';
 import { OURS, query } from '../../address';
 
+/** The branch `dev`, where Tobias plays as a player does, so its map hides what nobody has seen. `?whole` shows all of it. */
+const ON_DEV = !__TRY__ && location.hostname.startsWith('dev-wimhollow.') && !query.has('whole');
 /** `?explore` in the address hides it there too, to try the map as players have it. */
-export const WHOLE = OURS && !query.has('explore');
+export const WHOLE = OURS && !query.has('explore') && !ON_DEV;
 
 /** In tiles: how far the clouds above the start show before anyone has been there, and how far they keep from the mountain. */
 const HINT = { deep: 26, clear: 7 } as const;
@@ -20,7 +22,9 @@ export function cloudOf(coast: Coast, x: number, z: number): number {
   return coast.misty(x + by, z + by);
 }
 
+/** What squaresOf found: the worker that paints the map finds them too, which takes too long for the middle of a game. */
 const all = new WeakMap<WorldMap, readonly number[]>();
+export function foundSquares(map: WorldMap, squares: readonly number[] | null, hints: readonly number[]) { if (squares) all.set(map, squares); above.set(map, hints); }
 /** Every square with land in it, the sea close to it, and all the clouds between the start and the larger mountain. */
 export function squaresOf(map: WorldMap): readonly number[] {
   let squares = all.get(map);

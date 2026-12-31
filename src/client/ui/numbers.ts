@@ -4,6 +4,7 @@ import { finalePower } from '../../rules/features/finale';
 import { RING } from '../../rules/features/boots';
 import { LENT } from '../../rules/features/buckle';
 import type { Element, SlotBuild } from '../../rules/features/build';
+import { volleyOf } from '../../rules/features/bow';
 import { isWeapon, moveIn, WEAPONS } from '../../rules/features/combat';
 import { FIRE, grows, LIFE, LIGHTNING, THROW, TWICE } from '../../rules/features/elements';
 import { BALM, beamHeals, livens, mendsWith, staffOf, sweepHeals } from '../../rules/features/healing';
@@ -48,8 +49,8 @@ function steals(hits: readonly number[], gaps: readonly number[], efficacy: numb
   let room: number = most;
   return hits.map((damage, i) => { const much = Math.min(room, damage * part); room = Math.min(most, room - much + gaps[i]! / 1000 * most); return much; });
 }
-/** The Birch Bow's second shot is two arrows, and both hit whoever stands there. */
-const arrowsIn = (item: ItemId, move: number) => (item === 'ramhorn_bow' && move === 1 ? 2 : 1);
+/** The Birch Bow's second shot is two arrows and its last one three, and all hit whoever stands close, some of them for less. */
+const arrowsIn = (item: ItemId, move: number) => { if (item !== 'ramhorn_bow') return 1; const { ways, again } = volleyOf(item, move); return 1 + (ways.length - 1) * again; };
 /** Things that happen twice with a Twin Cherry, the second time weaker. */
 const again = (n: number, twice: boolean) => (twice ? [tenth(n), tenth(n * TWICE.part)] : [tenth(n)]);
 /** A main hand and a shield don't act twice with it: they are this much stronger. */
@@ -76,7 +77,7 @@ export function numbersOf(piece: SlotBuild): Numbers {
   }
   switch (item as ItemId) {
     case 'silver_knives': return { ...all, wait: KNIVES.wait / quicker, ...withElement(tenth(KNIVES.damage * power), elements) };
-    case 'leather_boots': case 'clover_boots': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
+    case 'leather_boots': case 'clover_boots': case 'ember_clogs': return { ...all, ...dash, ...(elements.length && withElement(tenth(RING.damage * stronger), elements)), ...(life && !SPIRIT.on && { heals: [grown], grows: grown }) };
     case 'life_pendant': { const [first = 0, ...more] = again(LIFE.heals * stronger, twice); return { ...all, wait: THROW.every / quicker, heals: [tenth(first + grown), ...more], grows: grown }; }
     case 'fire_pendant': case 'lightning_pendant': return { ...all, wait: THROW.every / quicker, deals: again(THROW.damage * stronger, twice), near: again(THROW.near * stronger, twice) };
   }

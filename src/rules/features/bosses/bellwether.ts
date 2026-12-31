@@ -46,11 +46,12 @@ export const RAM = {
   boulders: { count: 4, radius: 1.05, away: 6.6, back: 9 },
 } as const;
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
- * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
-export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
+ * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills.
+ * `solo`: how much more health it has in a world of one's own, where it has the easier fight, so that it still prepares people for the bosses after it. */
+export const STORM = { hp: 1150, solo: 1.3, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
 /** The Tollstorm's harder fight, which it has in every world for several people (worlds.ts): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
- * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
-export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5 };
+ * and a storm after every so many attacks (`every`), which it has to rest from. Below half of its health its blows do `last` of that, so that four average players with the gear of their level win about 1 fight in 3 instead of 1 in 10. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
+export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5, last: 0.72 };
 /** How long it is stunned. */
 export const ramLies = () => (FIERCE.on ? GUARD.stunned : BOSS.stunned);
 /** The storm: lightning strikes at everyone's feet again and again, every third time where they are running to, so they have to keep moving. Then thunder rolls over the whole clearing, and only a boulder or a long run saves you. All of its boulders come up again as it begins, and no blow can stun it until it is over, so that the pause always comes. No more than `most` people are struck at once. */
@@ -61,7 +62,7 @@ export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
 export const FLICK = { every: 1.3, lands: 0.65, radius: 1.25, leads: 0.4, hurts: 9, many: 2 };
 /** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
 export const SEWN = { full: 5, most: 10, worst: 6, health: 0.65, hurts: 0.4 };
-const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
+export const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
 /** Everyone reads RAM, the drawings too, so the harder fight changes the numbers there. A fight that is on keeps its pace. */
@@ -83,6 +84,8 @@ export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
+  /** A camp of its level gives 350 once a night, and the bosses after it 400. */
+  protected override readonly xp = 300;
   readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace: number = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */
@@ -143,8 +146,8 @@ export class Bellwether extends Boss {
       lambs: this.lambs.map(l => ({ id: l.id, x: round(l.x), z: round(l.z), facing: round(l.facing), act: l.act, age: round(seconds(l.age)) })),
     };
   }
-  protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
+  protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : REMADE.on ? STORM.solo : 1; }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (this.weak ? FIERCE.last : 1) * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
   protected override get harder() { return FIERCE.on; }
   protected override get hurried() { return FIERCE.next !== null; }
   /** Its armor is off in the pause after its storm too. */
@@ -351,10 +354,10 @@ export class Bellwether extends Boss {
   }
   private lamb(from: Spot, to: Spot) {
     const { radius, health, heavy, flies } = RAM.lamb, { adventure } = this;
-    const lamb: Lamb = { id: this.nextLamb++, x: from.x, z: from.z, facing: wayTo(from, to), health, act: 'pop', age: 0, from, to, way: 0, by: 0, foe: { get x() { return lamb.x; }, get z() { return lamb.z; }, radius, hit: (player, damage, dir) => {
+    const lamb: Lamb = { id: this.nextLamb++, x: from.x, z: from.z, facing: wayTo(from, to), health, act: 'pop', age: 0, from, to, way: 0, by: 0, foe: { get x() { return lamb.x; }, get z() { return lamb.z; }, get facing() { return lamb.facing; }, radius, hit: (player, damage, dir) => {
       if (lamb.act === 'fly' || lamb.act === 'pop') return;
       lamb.health = Math.max(0, lamb.health - damage);
-      this.did('lambhit', lamb, dir);
+      this.did('lambhit', lamb, dir, player);
       if (damage >= heavy) { this.set(lamb, 'fly', { x: lamb.x, z: lamb.z }, ahead(lamb, dir, flies)); lamb.way = dir; lamb.by = player.id; lamb.facing = dir + Math.PI; return; }
       if (!lamb.health) { this.pop(lamb); return; }
       // Pushed back a little, but it keeps doing what it is doing.

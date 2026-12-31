@@ -47,9 +47,11 @@ describe('the pull of an attack', () => {
       const side = i % 2 ? -1 : 1, { reach, moves } = WEAPONS[weapon], { contact, time } = moves[i]!, { x, z } = b.game.position, gap = i % 3 ? reach + 0.5 : 0.7;
       b.fight.boss = { name: 'wartlock', resting: false, x: x + side * (0.5 + gap), z, radius: 0.5 };
       b.punch(side * Math.PI / 2, i > 0);
-      b.run(contact - pullShape(weapon, i).before - STEP_MS);
+      // Whole frames of `run` only, and never one too many, or this would look into the beginning of the pull.
+      const still = Math.floor((contact - pullShape(weapon, i).before - STEP_MS) / 16) * 16;
+      b.run(still);
       expect([b.game.position.x, b.game.position.z], `${weapon} ${i}`).toEqual([x, z]);
-      b.run(time - contact + pullShape(weapon, i).before + STEP_MS);
+      b.run(time - still);
       expect(Math.abs(b.fight.boss.x - b.game.position.x) - 0.5).toBeGreaterThan(0.5);
       // The last small step may still wait to be sent.
       b.game.hurry();

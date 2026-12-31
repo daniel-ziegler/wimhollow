@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 
 const SIZE = 96, WIDE = 0.72;
-const INK = '#4a3a55', SKIN = '#fffaf0';
+/** Light of the old spirits and a little see-through, so that nobody takes it for their own pointer. */
+const INK = '#2b7fa8', SKIN = '#d9f7ff', FAINT = 0.72;
 /** Fingers closed around something, or open and about to take it. */
 function drawn(holds: boolean) {
   const c = document.createElement('canvas'); c.width = c.height = SIZE;
@@ -27,7 +28,7 @@ export class Hand {
   constructor() { this.sprite.renderOrder = 15; this.sprite.visible = false; this.sprite.center.set(0.45, 0.6); }
   hide() { this.sprite.visible = false; }
   place(x: number, y: number, z: number, shown: number, holds: boolean) {
-    this.sprite.visible = shown > 0.01; this.material.opacity = shown; this.material.map = holds ? pictures!.closed : pictures!.open;
+    this.sprite.visible = shown > 0.01; this.material.opacity = shown * FAINT; this.material.map = holds ? pictures!.closed : pictures!.open;
     this.sprite.position.set(x, y, z); this.sprite.scale.setScalar(WIDE * (holds ? 0.94 : 1.04));
   }
 }

@@ -1,4 +1,5 @@
 // Items lying in the world. Branches, stones and whatever else nobody can grow come back after a while. What people can plant is gone for good.
+import { campCircles } from '../camps-land';
 import { smallRuinsOn } from '../small-ruins';
 import { CAVE_ROOM } from '../cave';
 import type { Adventure } from '../adventure';
@@ -111,8 +112,8 @@ const aroundGarden = (g: Garden) => ({ x: g.x, z: g.z, radius: Math.max(reachOf(
 export const gardensOn = (land: Land) => gardensLaid(land).map(aroundGarden);
 /** Also out of the brambles, and off the path between them. */
 export const keepOut = ({ land }: Pick<Adventure, 'land'>) => [...gardensOn(land), ...bramblesOn(land).map(b => ({ x: b.x, z: b.z, radius: 0.6 })), ...['first', 'pen'].flatMap(gate => trailFrom(land.map, gate)).map(({ x, z }) => ({ x, z, radius: 1.5 }))];
-/** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. */
-export const closedWithGear = (a: Adventure) => [...keepOut(a), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
+/** With gear: also away from the cairns, the ruin, the boss, and whatever else lies around. And from the camps, which clear their ground once, when they are built: what is laid there before that is lost, and what comes later lies in the fight. */
+export const closedWithGear = (a: Adventure) => [...keepOut(a), ...campCircles(a.land.map), ...smallRuinsOn(a.land.map).map(({ x, z, wide }) => ({ x, z, radius: wide })), ...[...a.things.values()].flatMap(({ kind, x, z }) => { const radius = kind === 'cairns' ? CAIRNS_REACH : kind === 'ruin' ? 6 : kind === 'bramble' ? 0 : 0.6; return radius ? [{ x, z, radius }] : []; }), ...[a.land.map.boss, a.land.map.arena].flatMap(b => (b ? [{ x: b.x, z: b.z, radius: b.radius + 1 }] : []))];
 const firstChest = (adventure: Adventure) => adventure.thingsOf('chest').find(c => c.state.recipe === 'builders_wand');
 /** In a world saved before the first chest moved, the seeds still lie round its old place. */
 function seedsLeftBehind(adventure: Adventure) {
@@ -209,7 +210,8 @@ export const gathering: Feature = {
   open(adventure) { clearExtraStones(adventure, Infinity); laying.delete(adventure); for (const work = lay(adventure); !work.next().done;); calmDown(adventure); },
   step(adventure) {
     if (waiting.has(adventure) && !isIntro(adventure)) { waiting.delete(adventure); laying.set(adventure, lay(adventure)); }
-    if (laying.get(adventure)?.next().done) laying.delete(adventure);
+    const more = laying.get(adventure);
+    if (more && adventure.goOn(more).done) laying.delete(adventure);
     for (const thing of adventure.things.values())
       if (thing.kind === 'pickup' && thing.state.gone && adventure.now >= returnsAt(adventure, thing) && mayReturn(adventure, thing)) adventure.change(thing, { gone: false, until: 0 });
     calmDown(adventure);

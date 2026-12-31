@@ -2,12 +2,16 @@
 // Only in worlds with gear, and never in the intro. The combat page has sliders for SPREAD and shows what comes of it (client/ui/features/spread-knobs.ts).
 import type { Adventure } from '../adventure';
 import { ROUND_MS } from '../daytime';
+import { campAt } from '../camps-land';
+import { climbAt, type ClimbId } from '../climb';
 import { levelThere } from '../hard-places';
-import { clamp, mix } from '../numbers';
+import { clamp, far, mix } from '../numbers';
 import { hasWon, isPathOpen } from './ending';
 import { isIntro } from './guide-steps';
 import { rankOf, TIER_IDS } from './kinds/ranks';
+import { lateOpen } from './late';
 import { levelOf, MOST_LEVEL } from './levels';
+import { hasStorm } from './tower';
 
 /** How far out and how late are both from 0 to 1, and together they give the danger of a home, also from 0 to 1. */
 export const SPREAD = {
@@ -33,6 +37,31 @@ const BY_DANGER = [
 ] as const;
 /** From this danger on Champions come above level 1, and where it is highest up to `most`. */
 const HIGHER = { from: 0.75, most: 3 };
+
+type Spot = { readonly x: number; readonly z: number };
+/** Once the Tollstorm is beaten, the high mountain is for these levels, so that people have somewhere to grow strong enough for the bosses after it. Everything further down stays as it was. */
+const AFTER_STORM: { readonly [area in ClimbId]?: number } = { firs: 8, lake: 8, crystal: 9, peaks: 10 };
+/** The hardest level of all other ground. */
+const HARDEST = 7;
+/** The chances there, for levels 8, 9 and 10, as in BY_DANGER. Nobody leads as a Grunt there, and each level puts Champions one level higher. */
+const STORMY = [
+  [0.1, 0.25, 0.3, 0.2, 0.15],
+  [0, 0.2, 0.3, 0.27, 0.23],
+  [0, 0.1, 0.27, 0.3, 0.33],
+] as const;
+/** Somebody this near who hasn't beaten the Tollstorm keeps a home as it was, in tiles, because the way to it goes over the mountain. */
+const SPARES = 46;
+/** 0 for a home that is as hard as ever, and 1, 2 or 3 for one of level 8, 9 or 10. A camp with ground of its own stays 0: it has its own strength and its own XP. */
+export function stormAt(adventure: Adventure, home: Spot): number {
+  if (!adventure.gear || isIntro(adventure)) return 0;
+  const area = climbAt(adventure.land.map, home.x, home.z), level = area && AFTER_STORM[area];
+  if (!level || !lateOpen(adventure) || campAt(adventure.land.map, home.x, home.z)) return 0;
+  return [...adventure.players.values()].some(p => far(p, home) < SPARES && !hasStorm(adventure, p)) ? 0 : level - HARDEST;
+}
+
+/** So many times the XP for whoever beats those enemies, for levels 8, 9 and 10. Homes are far apart up there, and without it four people got more XP a minute from the easier ground below. With it they get about a fifth more up there, and as much silk as elsewhere (`STORM=1 npm run balance:xp`). */
+const STORM_XP = [1, 1.8, 2.2, 2.6] as const;
+export const stormXp = (adventure: Adventure, home: Spot): number => STORM_XP[stormAt(adventure, home)] ?? 1;
 
 /** way: tiles from the start. late: from 0 to 1. */
 export function dangerAt(way: number, late: number): number {
@@ -63,12 +92,12 @@ export function lateIn(adventure: Adventure): number {
   return clamp(LATER.bosses * beaten / 3 + LATER.levels * (level - 1) / (MOST_LEVEL - 1) + LATER.played * Math.min(1, (daysOf(adventure) - 1) / LATER.days));
 }
 
-/** The ranks of those who live together, the leader first. more: they only join a home for the night, so no Champion leads them. */
-export function ranksAt(danger: number, many: number, random: () => number, more = false): number[] {
+/** The ranks of those who live together, the leader first. more: they only join a home for the night, so no Champion leads them. storm: from `stormAt`. */
+export function ranksAt(danger: number, many: number, random: () => number, more = false, storm = 0): number[] {
   let roll = random(), leads = 0;
-  chancesAt(danger).forEach((chance, i) => { if (!leads && (roll -= chance) < 0) leads = i + 1; });
+  (storm ? STORMY[storm - 1]! : chancesAt(danger)).forEach((chance, i) => { if (!leads && (roll -= chance) < 0) leads = i + 1; });
   if (more) leads = Math.min(leads, TIER_IDS.indexOf('elite'));
-  const follows = SPREAD.follows + SPREAD.more * danger, levels = 1 + (HIGHER.most - 1) * clamp((danger - HIGHER.from) / (1 - HIGHER.from));
+  const follows = SPREAD.follows + SPREAD.more * danger, levels = 1 + (HIGHER.most - 1) * clamp((danger - HIGHER.from) / (1 - HIGHER.from)) + storm;
   return Array.from({ length: many }, (_, i) => {
     if (!i) return rankOf(TIER_IDS[leads]!, 1 + Math.floor(random() * levels));
     return leads && random() < follows ? 1 + Math.floor(random() * Math.min(3, Math.max(1, leads - 1))) : 0;
@@ -85,5 +114,5 @@ export function dangerOf(adventure: Adventure, home: Home, way: number) {
 /** The same as `ranksAt` for a home of this world. */
 export function ranksFor(adventure: Adventure, home: Home, way: number, many: number, more = false): number[] {
   if (!adventure.gear || isIntro(adventure)) return Array.from({ length: many }, () => 0);
-  return ranksAt(dangerOf(adventure, home, way), many, () => adventure.random(), more);
+  return ranksAt(dangerOf(adventure, home, way), many, () => adventure.random(), more, stormAt(adventure, home));
 }
