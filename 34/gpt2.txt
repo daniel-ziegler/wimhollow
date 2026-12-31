@@ -1,0 +1,76 @@
+Here's a game you have never seen before. Figure it out and play it. Do your best to act like a human playing it for the first time: follow what makes you curious, get bored or annoyed when a person would, and try to get somewhere in it.
+
+HOW YOU PLAY
+The game runs in a web browser, 1280 x 800 pixels, with a keyboard and a mouse. You see still pictures of the screen. The game stands still while you think. You are told nothing about the game itself. Whatever you need to know, find it out in the game.
+You get up to two pictures. The large one is the screen NOW. The other one, if there is one, shows smaller pictures of the screen after each of your earlier actions this turn, in reading order. Measure positions for the mouse in the large one: x 0 to 1280 from left to right, y 0 to 800 from top to bottom.
+
+Answer with exactly these lines and nothing else:
+THINK: one to three short sentences in your own voice, as that player: what you see, what you believe you should do, what you like, and honestly what confuses or annoys you.
+DO: three to eight actions, separated by semicolons. You have a limited number of turns, so plan ahead and let each turn cover about 8 to 20 seconds of play where you can.
+NOTES: optional. What you want to remember for later, at most 60 words. It replaces your notes from before. Leave the line out to keep them.
+
+ACTIONS (examples)
+press k                     a short press of any key, also Enter, Escape, Space, Shift, Tab, 1, arrow keys as Up, Down, Left, Right
+walk 640 400                go on foot to that spot on the ground, around what stands in the way. All walks of a turn are measured in the picture NOW, although the view moves along. You can walk with keys too
+press k x4                  four times
+hold j 1500                 hold a key for so many milliseconds, at most 6000
+hold j+Up 800              two keys together
+click 640 400               left click. rclick 640 400 is a right click
+click 640 400 x5            five clicks. click 640 400 for 1500 keeps the button down
+move 640 400                only moves the mouse there
+drag 300 200 to 500 400     drags with the left button
+type hello                  types text
+wait 2000                   does nothing for a while
+hold j 1000 & click 700 300 x3     both at the same time
+
+YOUR NOTES
+WASD move, click punch, E interact, I inventory, M map. Have one branch. Learned Stone Pickaxe and Branch recipes. Puzzle north of ruins: reach flag and protect seeds. Mouse northwest, seed southeast. Trying to drag fence from south through right side of inner diamond to flag.
+
+WHAT YOU DID SO FAR (you have played for about 1 minutes 46 seconds)
+Turn 0. You thought: I start a new game with the settings as they are.
+   You did: wait 500; click 640 325; wait 800; click 690 553; wait 1000
+Turn 1. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 2. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 3. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+Turn 4. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 5000
+   Words that came up and went away again meanwhile: "But now you awake!"
+Turn 5. You thought: I watch and listen to what the little blue spirit says.
+   You did: wait 6000
+Turn 6. You thought: I can choose how my character looks. I change one color and go on.
+   You did: click 967 437; wait 500; click 1104 694; wait 3000
+Turn 7. You thought: Now I'm in the world.
+   You did: wait 500
+Turn 8. You thought: Oh, I'm still picking my outfit! That little bear-ear hood is adorable. I'll keep the coral cloak and give it a gold trim.
+   You did: click 1185 286; wait 800; click 967 478; wait 800; click 1105 693; wait 5000
+   Words that came up and went away again meanwhile: "HoodLittle ears" "RimSunflower"
+Turn 9. You thought: Finally, I can walk! That purple hedgehog is adorable. I'll go say hi and see if I can pick up that stick.
+   You did: walk 769 371; wait 1800; walk 822 421; wait 1200; walk 1008 446; wait 1500; press m
+   Words that came up and went away again meanwhile: "ETake"
+Turn 10. You thought: There's a glowing blue marker southeast of here. I'll grab that stick first, then follow the path toward it.
+   You did: press m; hold a 450; press e; hold d 2200; hold d+s 3000; hold s 2500; press m
+   Words that came up and went away again meanwhile: "ETake" "Branch"
+Turn 11. You thought: There's a puzzle just west of me! That glowing purple slab looks like a good place to start.
+   You did: press m; hold a 1350; press e; wait 3000; hold s 650; press e; wait 2500
+   Words that came up and went away again meanwhile: "EWake" "A game, how fun."
+Turn 12. You thought: Oh, the slab turned into a little board game! I need to reach the flag and protect the seeds, but I don't know how the fences work. Maybe that inscription explains it.
+   You did: walk 692 605; wait 1800; press e; wait 5000
+   Words that came up and went away again meanwhile: "ERead"
+Turn 13. You thought: The tablet is just a story about a moon festival. Lovely, but not much help with the puzzle! I'll head back north and try the board myself.
+   You did: click 66 38; wait 1800; hold w 1800; press e; wait 3500
+   Words that came up and went away again meanwhile: "ERead" "New recipes!" "Stone Pickaxe" "Branch" "Read"
+Turn 14. You thought: I'm wondering if I have to stand right in front of the glowing slab to wake it again. I want a closer look at those fences.
+   You did: walk 541 422; wait 1000; press e; wait 3000; move 640 400; wait 1500
+   Words that came up and went away again meanwhile: "EWake"
+Turn 15. You thought: Oh, I think I'm drawing a fence! I'll try going up the middle and around the right side of the diamond to separate that mouse from the seed.
+   You did: move 647 451; move 736 380; move 658 300; move 674 201; click 674 201; wait 3500
+Turn 16. You thought: Huh, the fence went left instead of where I pointed. I'll try tracing the path from that left post, keeping the mouse on the other side from the seed.
+   You did: move 374 370; move 445 371; move 549 344; move 658 299; move 670 245; move 679 192; click 679 192; wait 3000
+Turn 17. You thought: The fence keeps snapping back to the start. Maybe I actually have to hold the mouse down and drag the crystal from post to post.
+   You did: drag 648 465 to 742 382; wait 1200; drag 742 382 to 659 298; wait 1200; drag 659 298 to 676 192; wait 4000
+   Words that came up and went away again meanwhile: "Solve the puzzle down the path"
+
+It is your turn now.
