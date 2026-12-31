@@ -28,7 +28,7 @@ import { BOLTS, CHARGED, grown, SPARKS, widthOf, type BoltWay } from '../../rule
 import { KNIVES } from '../../rules/features/offhands';
 import { BURST, HOOK, LEAP, PETALS, RAIN } from '../../rules/features/right-clicks-more';
 import { cutsOf, HEAVY, SLAM, THROW } from '../../rules/features/right-clicks';
-import { isThrown, THROWS } from '../../rules/features/shield';
+import { isThrown, throwGrudge, THROWS } from '../../rules/features/shield';
 import { LUNGE, RUSH, stabsOf } from '../../rules/features/spear';
 import { STORM } from '../../rules/features/storm-staff';
 import { HEART_KINDS } from '../../rules/features/health';
@@ -143,7 +143,7 @@ function rightDoes(item: ItemId, piece: SlotBuild, elements: 'all' | 'own'): Eff
   const { special }: Weapon = WEAPONS[item], { bigger, efficacy, quicker } = piece, power = powerOf(piece), hit = damage((special?.damage ?? 0) * power), reach = (special?.reach ?? 0) * bigger;
   if (isThrown(item)) {
     const own = THROWS[item];
-    return [{ does: hit, to: 'way', within: own.far * bigger }, { does: { k: 'back', part: own.back } }, ...(own.pulls ? [{ does: { k: 'fetches' }, to: 'hit' } satisfies Effect] : []), { does: { k: 'taunt' }, to: 'hit', lasts: own.taunts * efficacy }, { does: { k: 'away' }, bad: true }];
+    return [{ does: hit, to: 'way', within: own.far * bigger }, { does: { k: 'back', part: own.back } }, ...(own.pulls ? [{ does: { k: 'fetches' }, to: 'hit' } satisfies Effect] : []), { does: { k: 'grudge', much: throwGrudge(item, piece.grudge), per: 'times' } }, { does: { k: 'away' }, bad: true }];
   }
   switch (item) {
     case 'thorn_sword': return [{ does: { k: 'move', far: LEAP.far } }, { does: hit, to: 'line' }];

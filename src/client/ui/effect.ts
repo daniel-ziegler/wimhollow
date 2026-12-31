@@ -88,7 +88,7 @@ export type Does =
   /** What an item is for, see USES. */ | { readonly k: 'use'; readonly use: keyof typeof USES; readonly many?: number; /** In place of many: a part. */ readonly percent?: number; readonly item?: ItemId; readonly names?: readonly string[] }
   /** Where to get it. */ | { readonly k: 'source'; readonly from: keyof typeof SOURCES | { readonly name: string }; readonly rarity?: Rarity; readonly needs?: ItemId } | { readonly k: 'leap' }
   /** What only food does. */ | { readonly k: 'shows'; readonly far: number; readonly rare: boolean } | { readonly k: 'leads'; readonly many: number } | { readonly k: 'lights'; readonly far: number } | { readonly k: 'hides'; readonly longer: boolean } | { readonly k: 'saves'; readonly part: number } | { readonly k: 'stars'; readonly many: number; readonly damage: number; readonly back: number } | { readonly k: 'bee'; readonly part: number } | { readonly k: 'bounty'; readonly many: number } | { readonly k: 'dashes'; readonly many: number } | { readonly k: 'shell'; readonly back: number } | { readonly k: 'magpie'; readonly every: number } | { readonly k: 'lures' } | { readonly k: 'whirls'; readonly hits: number; readonly damage: number } | { readonly k: 'softens'; readonly hits: number; readonly part: number } | { readonly k: 'firm' } | { readonly k: 'sure' }
-  | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; readonly per?: 'damage' | 'health' };
+  | { readonly k: 'attacks' } | { readonly k: 'grudge'; readonly much: number; /** times: so many times what its damage makes anyway. */ readonly per?: 'damage' | 'health' | 'times' };
 
 export interface Effect {
   readonly when?: When;
@@ -221,7 +221,7 @@ function deed(does: Does, who: string, per = '', many = false): string {
     case 'source': return `${typeof does.from === 'string' ? SOURCES[does.from] : does.from.name}${does.rarity ? ` (${RARITY_WORDS[does.rarity].toLowerCase()})` : ''}${does.needs ? `, needs ${ITEMS[does.needs].name}` : ''}`;
     case 'swing': return 'one free attack';
     case 'attacks': return `${many ? '' : who} attack you, whatever their Grudge,`;
-    case 'grudge': return `${signed(does.much, true)} Grudge${does.per ? ` per ${does.per === 'damage' ? 'damage dealt' : 'health healed'}` : ''}`;
+    case 'grudge': return does.per === 'times' ? `makes ${n(does.much)} times the Grudge` : `${signed(does.much, true)} Grudge${does.per ? ` per ${does.per === 'damage' ? 'damage dealt' : 'health healed'}` : ''}`;
     case 'leap': return 'leaps at an enemy';
     case 'shows': return `things to gather within ${tiles(does.far)} shimmer${does.rare ? ', rare ones in gold' : ''}`;
     case 'leads': return `a light leads you to ${n(does.many)} place${does.many === 1 ? '' : 's'} you haven’t found yet`;
