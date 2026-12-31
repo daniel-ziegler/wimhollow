@@ -65,6 +65,36 @@ it('runs a camp for several people, keeps what is beaten until night, and never 
   expect(stagesOf(later.adventure).get('harbour')!.foesHere.length).toBe(many); expect(later.adventure.things.get(chest.id)!.state.open).toBe(false);
 }, 120_000);
 
+it('opens a chest at the side of a camp only for whoever opened it, also once the camp is done', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), [side, other] = adventure.thingsOf('camp_chest').filter(c => c.state.camp === 'town').map(c => c.id) as [number, number], state = (id: number) => adventure.things.get(id)!.state.open, stage = () => stagesOf(adventure).get('town')!;
+  const open = (id: number) => { const { x, z } = adventure.things.get(id)!; adventure.moveTo(ann, x + 1, z + 1); adventure.receive(ann, { t: 'use', id } as never); }, back = () => { adventure.moveTo(ann, FAR.x, FAR.z); w.run(200); go(adventure, ann, 'town', GROUNDS.town.begins); w.run(200); };
+  go(adventure, ann, 'town', GROUNDS.town.begins); w.run(200); stage().foesHere.forEach(beat); w.run(200);
+  open(side); expect(state(side)).toBe(true); back(); expect([state(side), state(other)]).toEqual([true, false]);
+  stage().finish(); back(); expect([state(side), state(other)]).toEqual([true, false]);
+  const has = () => adventure.bag(ann).golden_acorn ?? 0, before = has();
+  open(other); expect(has()).toBeGreaterThan(before); expect(state(other)).toBe(true);
+}, 120_000);
+
+it('is full for a new night, also when somebody was in the middle of it as the night began', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), stage = () => stagesOf(adventure).get('harbour')!;
+  go(adventure, ann, 'harbour', GROUNDS.harbour.begins); w.run(300);
+  const many = stage().foesHere.length, [first] = stage().foesHere;
+  for (const imp of stage().foesHere) if (imp !== first) beat(imp);
+  w.run(300); w.skip(nextNight(w.now) + 1000); w.run(100); beat(first!); w.run(300);
+  stage().finish(); adventure.moveTo(ann, FAR.x, FAR.z); w.run(300); go(adventure, ann, 'harbour', GROUNDS.harbour.begins); w.run(300);
+  // Only the last group counts for the new night.
+  expect(stage().done).toBe(false); expect(stage().foesHere.length).toBeGreaterThan(many / 2);
+}, 120_000);
+
+it('tells whoever comes to a camp later how it stands', () => {
+  const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), heard: { t: string; done?: boolean }[] = [], news = adventure.news.bind(adventure);
+  adventure.news = ((feature: string, data: { t: string }, player?: Player) => { if (feature === 'isles' && player === bo) heard.push(data); news(feature as never, data as never, player); }) as never;
+  go(adventure, ann, 'watch', GROUNDS.watch.begins); w.run(500); expect(heard).toEqual([]);
+  go(adventure, bo, 'watch', GROUNDS.watch.begins); w.run(200); expect(heard.map(n => n.t).sort()).toEqual(['asleep', 'state']);
+  adventure.moveTo(bo, FAR.x, FAR.z); w.run(200); stagesOf(adventure).get('watch')!.finish(); w.run(200); heard.length = 0;
+  go(adventure, bo, 'watch', GROUNDS.watch.begins); w.run(200); expect(heard.find(n => n.t === 'state')?.done).toBe(true);
+}, 120_000);
+
 it('keeps the chest of the Too-Quiet Camp shut until its whole alarm is over, also for whoever leaves, and leaves nothing of it behind', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), chest = adventure.thingsOf('camp_chest').find(c => c.state.camp === 'quiet')!, count = () => adventure.thingsOf('landmark').filter(t => t.state.camp === 'quiet').length, all = count(), has = () => adventure.bag(ann).beeswax ?? 0, before = has();
   const stage = () => stagesOf(adventure).get('quiet')!, near = () => adventure.moveTo(ann, chest.x + 1, chest.z + 1), open = () => { near(); adventure.receive(ann, { t: 'use', id: chest.id } as never); };
