@@ -84,6 +84,8 @@ export type LambAct = 'pop' | 'hop' | 'crouch' | 'leap' | 'rest' | 'fly';
 interface Lamb extends Spot { id: number; facing: number; health: number; act: LambAct; age: number; from: Spot; to: Spot; way: number; by: number; foe: Foe }
 
 export class Bellwether extends Boss {
+  /** A camp of its level gives 350 once a night, and the bosses after it 400. */
+  protected override readonly xp = 300;
   readonly kind = 'bellwether'; readonly name = REMADE.on ? 'The Tollstorm' : 'The Bellwether'; readonly alone: number = REMADE.on ? STORM.hp : RAM.health; readonly radius = RAM.radius; readonly body = RAM.body;
   protected override readonly pace: number = RAM.pace; protected override readonly bar = RAM.stagger;
   /** `stuck`: with its horns in a boulder. */

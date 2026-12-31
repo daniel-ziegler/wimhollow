@@ -104,6 +104,8 @@ const TRICKLE = { every: 10, along: { level: 4, every: 20 }, late: { level: 8, o
 const beaten = new WeakMap<Player, number>();
 /** How many they have beaten since their last one, written down at every tenth, so that whoever plays in short visits gets there too. */
 const beatenNote = (key: string) => `teaches:beaten:${key}`;
+/** For stages to try: the next patch from fights is only so many enemies away. */
+export const nearlyTaught = (adventure: Adventure, player: Player, enemies: number) => adventure.remember(beatenNote(adventure.key(player)), TRICKLE.along.every - enemies);
 /** Call this for each enemy that this person helped to beat. */
 export function trickle(adventure: Adventure, player: Player) {
   const { every, along, late } = TRICKLE, owes = owed(adventure, player) > 0, all = !puzzlesLeft(adventure, '', player), level = levelOf(adventure, player);

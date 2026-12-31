@@ -15,6 +15,8 @@ import { cookbook, mixOf } from './ui/cooking-page';
 import { openShrine, standingOf } from './levels';
 import { MOST_LEVEL } from '../rules/features/levels';
 import { worthOf } from '../rules/features/silk';
+import { IMP_KINDS } from '../rules/features/kinds';
+import { BIOMES } from '../rules/weapon-maps';
 import { FROM_LEVEL } from '../rules/patch-order';
 import { isPatch } from '../rules/patchwork';
 import { bestPick } from '../rules/mining';
@@ -254,7 +256,7 @@ function nextLight(game: Game, told: GoalsNews): Goal[] {
     const garden = things.find(t => t.kind === 'garden' && placeOfGarden(String(t.state.board)) === 'garden6'), up = garden && atOld(game, String(garden.state.board));
     return [...old, { text: up?.cave ? 'Look inside the cave on the mountain' : 'Solve the puzzle up on the mountain', done: false, id: 'mountain', story: true, reached: () => rang() || Boolean(game.bag.sky_bell), about: 'now.mountain', places: up?.places ?? big(garden) }];
   }
-  const late = [...lateGoals(game, told), ...laterGoal(game, !!told.late)];
+  const late = [...lateGoals(game, told), ...rareGoal(game, told), ...laterGoal(game, !!told.late)];
   return solved < puzzles.length ? [...old, ...late, { text: 'Solve the puzzles that are left', count: `${solved}/${puzzles.length}`, done: false, id: 'puzzles', about: 'now.puzzles', places: () => [] }] : [...old, ...late];
 }
 /** What comes after the story: the two bosses behind the storm doors, in whichever order, and then the Midnight Seamantis. */
@@ -265,12 +267,18 @@ function lateGoals(game: Game, told: GoalsNews): Goal[] {
   const beaten = (kind: LateKind) => late.beaten.includes(kind), now = (kind: LateKind) => () => TOLD.get(game)?.late?.beaten.includes(kind) === true;
   const at = (kind: LateKind) => () => { const to = lateHome(map, kind); return to && fightOf(game).boss?.resting !== false ? [{ x: to.x, z: to.z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] : []; };
   // One thing to work towards until they are strong enough. What makes them stronger is the goal below it, from `laterGoal`.
-  if (level < MOST_LEVEL) return [{ text: 'Grow strong enough for the two bosses behind the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
+  if (level < MOST_LEVEL) return [{ text: 'Grow stronger on the high mountain, for the storm doors', count: `level ${level}/${MOST_LEVEL}`, done: false, id: 'late-level', quest: true, about: 'now.stronger', reached: () => standingOf(game).level >= MOST_LEVEL, places: () => [] }];
   // Two far doors at once, so people choose. Wim leads to the first.
   const doors = ([['knightshift', 'Beat the Knightshift, behind the storm door in the far west', 'now.watch'], ['snufferer', 'Beat the Snufferer, behind the storm door in the far south', 'now.lamps']] as const)
     .filter(([kind]) => !beaten(kind)).map(([kind, text, about], i): Goal => ({ text, done: false, id: kind, quest: true, story: true, ...(i === 0 && { leads: 'late.doors' as const }), reached: now(kind), about, places: at(kind) }));
   if (doors.length) return doors;
   return beaten('midnight') ? [] : [{ text: 'The Seamantis is awake again. Face her in her glade', done: false, id: 'midnight', story: true, reached: now('midnight'), about: 'now.midnight', leads: 'late.midnight', places: at('midnight') }];
+}
+/** Another area every night, for whoever needs a reason to hunt somewhere else on the way to the last level. */
+function rareGoal(game: Game, { rare }: GoalsNews): Goal[] {
+  if (!rare?.next || goesBack(game)) return [];
+  const { kind, biome, x, z } = rare.next;
+  return [{ text: `Hunt the rare ${IMP_KINDS[kind].one} near ${BIOMES[biome].replace(/^The/, 'the')}, until nightfall`, done: false, id: `rare.${kind}`, about: 'now.rare', reached: () => TOLD.get(game)?.rare?.beaten.includes(kind) === true, places: () => [{ x, z, wide: 3.6, deep: 2.4, tall: 2.3, count: 7, front: 2 }] }];
 }
 /** The patches of Golden silk, the strongest there are, and the first level that any of them comes at. */
 const GOLDEN = RECIPE_IDS.filter(id => 'golden_silk' in RECIPES[id].needs && isPatch(RECIPES[id].makes)), GOLDEN_FROM = Math.min(...GOLDEN.map(id => FROM_LEVEL[RECIPES[id].makes] ?? 1));
@@ -283,10 +291,11 @@ function laterGoal(game: Game, doors: boolean): Goal[] {
   if (level < GOLDEN_FROM) return reach(GOLDEN_FROM, ', for the strongest patches');
   const recipe = GOLDEN.some(id => hasOrUsed(game.bag, RECIPES[id].makes)) ? undefined : GOLDEN.find(id => game.recipes.has(id));
   if (recipe) {
-    // Golden silk is made of Violet, which is what bosses give, so it counts that.
-    const { makes } = RECIPES[recipe], golden = listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0, each = worthOf('golden_silk'), of = golden * each, silk = (game.bag.golden_silk ?? 0) * each + (game.bag.violet_silk ?? 0), { name } = itemInfo(makes), goal = craftGoal(game, recipe), reached = () => hasOrUsed(game.bag, makes);
-    if (silk >= of) return [{ ...goal, done: false, id: 'golden', reached }];
-    return [{ text: `Beat bosses again for Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
+    // Golden silk is made of Violet, and that of the silk that every fight brings. So it counts all of it, in Violet.
+    const { makes } = RECIPES[recipe], { pale_silk: pale = 0, blue_silk: blue = 0, violet_silk: violet = 0, golden_silk: golden = 0 } = game.bag, each = worthOf('golden_silk'), of = (listItems(RECIPES[recipe].needs).find(([item]) => item === 'golden_silk')?.[1] ?? 0) * each;
+    const silk = golden * each + violet + Math.floor((blue + Math.floor(pale / worthOf('blue_silk'))) / worthOf('violet_silk')), { name } = itemInfo(makes), reached = () => hasOrUsed(game.bag, makes);
+    if (silk >= of) return [{ ...craftGoal(game, recipe), done: false, id: 'golden', reached }];
+    return [{ text: `Collect Violet silk, to craft ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`, names: byName(['violet_silk', makes]), count: `${silk}/${of}`, done: false, id: 'golden', reached, places: () => [] }];
   }
   // With storm doors, `lateGoals` already says how far it is to the last level.
   return level < MOST_LEVEL && !doors ? reach(MOST_LEVEL) : [];

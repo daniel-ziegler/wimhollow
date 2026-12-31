@@ -10,7 +10,7 @@ import { bare, boulder, join, part, put } from '../shapes';
 import { ball, bar, blob, BossFigure, over, Springy, stroke, tube, type P } from './boss-figure';
 
 export type { Shapes as RamShapes };
-const { golds, teals, stones, leaves } = COLORS;
+const { golds, teals } = COLORS;
 const CREAM = 0xf1dfc4, SHADED = 0xdcc3a8, HOOF = 0x5f3f48, HORN = 0xd9963f, RIDGE = 0xb8743c, BLUSH = 0xe9a08f;
 /** From the top of the fleece to its shaded underside and the slate blue behind. */
 export const CALM = [0xb593c6, 0x9b78b4, 0x7f5f9e, 0x6c78b0] as const, STORM = [0x77689c, 0x5f5288, 0x4b3f70, 0x47527f] as const;
@@ -243,8 +243,10 @@ export const lambShape = () => {
 };
 
 /** The boulders that stand in its clearing. */
+/** As cold a gray as the rock around its clearing, with snow on top, because it stands high on the mountain. */
+const COLD = [0x7f7b93, 0x8f8ba3, 0xa09cb2], SNOW = [0xf4f7fd, 0xdde6f5];
 export const boulderShape = () => join([
-  part(put(boulder(1, 3, 2), [0, 0.62, 0], [0, 0.4, 0], [1.02, 1.02, 0.96]), stones[2]), part(put(boulder(0.55, 8, 1), [0.62, 0.3, 0.5], [0, 1, 0]), stones[3]), part(put(boulder(0.42, 5, 1), [-0.72, 0.22, 0.42], [0, 2, 0]), stones[1]),
-  part(put(boulder(0.45, 2, 1), [-0.1, 1.5, -0.1], [0, 0, 0.1], [1.35, 0.28, 1.15]), leaves[2]), part(put(boulder(0.24, 7, 1), [0.36, 1.38, 0.22], [0, 0, -0.3], [1.2, 0.35, 1]), leaves[3]),
+  part(put(boulder(1, 3, 2), [0, 0.62, 0], [0, 0.4, 0], [1.02, 1.02, 0.96]), COLD[1]!), part(put(boulder(0.55, 8, 1), [0.62, 0.3, 0.5], [0, 1, 0]), COLD[2]!), part(put(boulder(0.42, 5, 1), [-0.72, 0.22, 0.42], [0, 2, 0]), COLD[0]!),
+  part(put(boulder(0.62, 2, 2), [-0.06, 1.42, -0.06], [0, 0, 0.08], [1.3, 0.38, 1.2]), SNOW[0]!), part(put(boulder(0.3, 7, 1), [0.5, 1.2, 0.3], [0, 0, -0.4], [1.2, 0.4, 1]), SNOW[1]!), part(put(boulder(0.3, 4, 1), [0.68, 0.72, 0.52], [0, 0, 0], [1.2, 0.35, 1.1]), SNOW[0]!),
 ]);
-export const chunk = () => part(boulder(0.2, 4, 0), stones[2]);
+export const chunk = () => part(boulder(0.2, 4, 0), COLD[1]!);

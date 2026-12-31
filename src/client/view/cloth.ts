@@ -2,6 +2,8 @@
 // Only for looks: nothing here is sent, and every browser works it out for itself.
 import * as THREE from 'three';
 import { along, APART, ENDS, JOINTS, type Part } from './explorer';
+import { CORNERS } from './sleeve';
+import { ChainCurve } from './chain-curve';
 import { looseOf, type HoodId } from './hoods';
 import { between as smooth } from '../../rules/numbers';
 
@@ -103,6 +105,7 @@ export class Cloth {
 
   /** Call after the pose is set. `up` is what turns and leans inside of the group, and the scarf hangs on it. */
   move(group: THREE.Object3D, up: THREE.Object3D, motion: Motion) {
+    if (!CORNERS.follow) return;
     const seconds = Math.min(LONGEST, motion.seconds), { stride, sway, ahead, side, turn } = motion, c = this.springs;
     if (!this.chains) this.was.turn = turn;
     const whole = angle(turn - this.was.turn), spun = seconds > 0 ? limit(whole / seconds, 8) : 0;
@@ -176,10 +179,10 @@ export class Cloth {
   }
   /** Bends the two flat shapes along their chains. */
   private drape(chains: Link[][]) {
-    chains.forEach((chain, c) => { chain.forEach((q, i) => CURVES[c]!.points[i]!.copy(q.p).applyMatrix4(back)); this.ends[c]!.copy(CURVES[c]!.points.at(-1)!).sub(joint); });
+    chains.forEach((chain, c) => { chain.forEach((q, i) => CURVES[c]!.points[i]!.copy(q.p).applyMatrix4(back)); CURVES[c]!.bend(); this.ends[c]!.copy(CURVES[c]!.points.at(-1)!).sub(joint); });
     const { tail } = this.shapes, { position, normal, aOut, hung: { which, places } } = this.scarf, p = tail.getAttribute('position'), n = tail.getAttribute('normal'), o = tail.getAttribute('aOut');
     for (const { end, t, at, along: way, across, out } of places) {
-      CURVES[end]!.getPoint(t, at); CURVES[end]!.getTangent(t, way);
+      CURVES[end]!.at(t, at); CURVES[end]!.way(t, way);
       out.set(at.x, 0, (at.z + 0.5) / 0.88).normalize(); across.crossVectors(way, out).normalize();
       out.crossVectors(across, way).normalize(); across.negate();
     }
@@ -201,7 +204,7 @@ const FROM = Array.from({ length: SCARF.links + 1 }, () => new THREE.Vector3());
 /** Which of them lie on the cloak. */
 const LIES = Array.from({ length: SCARF.links + 1 }, () => false);
 /** The way each end hangs right now, seen from the figure. */
-const CURVES = ENDS.map(() => new THREE.CatmullRomCurve3(Array.from({ length: SCARF.links + 1 }, () => new THREE.Vector3())));
+const CURVES = ENDS.map(() => new ChainCurve(SCARF.links + 1));
 function hang(tail: THREE.BufferGeometry): Hung {
   const position = tail.getAttribute('position'), known = hungIn.get(position);
   if (known) return known;

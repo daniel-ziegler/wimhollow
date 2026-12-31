@@ -306,11 +306,7 @@ export class Land {
     if (bridge === 'floor') return true;
     if (bridge === 'river') return false;
     const r = PLAYER_RADIUS * 0.7;
-    for (const [dx, dz] of [[r, r], [r, -r], [-r, r], [-r, -r]] as const) {
-      const tile = tileAt(this.map, x + dx, z + dz);
-      if (tile === undefined || tile === 'water') return false;
-    }
-    return true;
+    return this.tileDry(x + r, z + r) && this.tileDry(x + r, z - r) && this.tileDry(x - r, z + r) && this.tileDry(x - r, z - r);
   }
 
   /** Right past the end of a bridge, where people step off it. The ground there is dry, also where it was laid over the water's edge. */
