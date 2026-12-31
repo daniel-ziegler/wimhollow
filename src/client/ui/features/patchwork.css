@@ -76,7 +76,7 @@
 .patchwork .ring .front { stroke-width: 7; }
 .patchwork .ring .glow { stroke: var(--asks); stroke-width: 30; opacity: .4; }
 .patchwork .veil { display: none; }
-.patchwork.tells .cloths:not(.links):has(.asked) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
+.patchwork.tells .cloths.tells-one:not(.links) .piece:not(.asked, .held) .veil { display: inline; opacity: .6; }
 .patchwork .links .piece:not(.linked, .held) .veil { display: inline; }
 .patchwork .seam.back { opacity: .3; }
 /* Why a patch that was just put on does nothing: a thread to what is in its way. */
@@ -208,7 +208,7 @@
 .patchwork .element[data-tip] { cursor: help; }
 .patchwork .sum .chain > b { color: #17766a; }
 /* A single step goes on in the same line. */
-#hud .patchwork .sum .chain:has(.one) :is(.steps, li) { display: inline; }
+#hud .patchwork .sum .chain.chain :is(.one, .one li) { display: inline; }
 /* As many columns as there is room for. */
 .patchwork .bonuses > div { columns: 17rem auto; column-gap: .6rem; }
 .patchwork .bonuses > div > * { break-inside: avoid; }
@@ -357,7 +357,7 @@
 .patchwork .area.on { opacity: 1; fill-opacity: .3; }
 .patchwork .area path { stroke-width: 5; stroke-dasharray: none; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
 /* While one patch is looked at, only its own area shows. */
-.patchwork .links .area:not(.on), .patchwork .cloths:has(.area.on) .area:not(.on) { opacity: 0; }
+.patchwork .links .area:not(.on), .patchwork .cloths.one-area.one-area .area:not(.on) { opacity: 0; }
 /* A square with something in it that counts. */
 .patchwork .area .has { stroke-width: 4; stroke-dasharray: none; }
 .patchwork .area.on .has { stroke-width: 6; fill-opacity: .12; }
