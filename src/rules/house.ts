@@ -10,6 +10,7 @@ import { isOn, riseAt, STORY, storyOf } from './flights';
 
 /** The plain styles that everyone has: woods, paints and stones, without anything of a pack. Saved, so never rename one. stony: made of stones. */
 export const PLAINS = {
+  thatch: { name: 'Thatched Cottage' },
   oak: { name: 'Oak' }, birch: { name: 'Birch' }, walnut: { name: 'Walnut' }, cedar: { name: 'Cedar' }, sage: { name: 'Sage' }, cream: { name: 'Cream' }, clay: { name: 'Clay', stony: true }, gray: { name: 'Fieldstone', stony: true },
 } as const satisfies Record<string, { name: string; stony?: true }>;
 export type Plain = keyof typeof PLAINS;
@@ -19,10 +20,14 @@ export const isPlain = (value: unknown): value is Plain => typeof value === 'str
 export type Style = '' | Plain | Pack;
 export const isStyle = (value: unknown): value is Style => value === '' || isPlain(value) || isPack(value);
 /** The designs of doors, windows and floors, which each come in every style. '' is the first one, and for a floor the one of its style. Saved, so never rename one. */
-export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
-export type Cut = (typeof DOORS)[number] | (typeof WINDOWS)[number] | (typeof FLOORS)[number];
+export const DOORS = ['', 'panel', 'glass', 'dutch', 'port', 'slats', 'arch', 'archpanel', 'archglass', 'archdutch'] as const, WINDOWS = ['', 'wide', 'tall', 'twin', 'round', 'shut', 'cottage', 'arched', 'lattice'] as const, FLOORS = ['', 'wide', 'parquet', 'checks', 'tiles', 'bond'] as const;
+/** What can be on a tile of roof: a window that comes out of it, or a chimney. Saved, so never rename one. */
+export const TOPS = ['', 'dormer', 'chimney', 'brick', 'pipe'] as const;
+/** Doors with a round top in a frame of stones. */
+export const isArched = (cut: Cut) => cut.startsWith('arch') && cut !== 'arched';
+export type Cut = (typeof DOORS)[number] | (typeof WINDOWS)[number] | (typeof FLOORS)[number] | (typeof TOPS)[number];
 /** Which designs a piece can have. */
-export const cutsOf = (kind: string, pane = false): readonly Cut[] => (kind === 'door' ? DOORS : kind === 'wall' && pane ? WINDOWS : kind === 'floor' ? FLOORS : ['']);
+export const cutsOf = (kind: string, pane = false): readonly Cut[] => (kind === 'door' ? DOORS : kind === 'wall' && pane ? WINDOWS : kind === 'floor' ? FLOORS : kind === 'roof' ? TOPS : ['']);
 const cutFor = (kind: string, pane: boolean, cut: unknown): Cut => cutsOf(kind, pane).find(c => c === cut) ?? '';
 /** How a piece looks besides how it stands. pane: a wall with a window. up: a raised floor. gable: a roof with two slopes (roofs.ts). */
 export interface Finish { style: Style; pane: boolean; up: boolean; gable?: boolean; /** Its design. */ cut?: Cut }
@@ -36,8 +41,11 @@ export const finishFor = (kind: string, { style, pane, up, gable, cut }: Finish)
 export const isSame = (a: Finish, b: Finish) => a.style === b.style && a.pane === b.pane && a.up === b.up && !a.gable === !b.gable && (a.cut ?? '') === (b.cut ?? '');
 /** What one piece takes in each style. */
 const stuffOf = (style: Style): 'branch' | 'stone' => (style === 'stone' || style === 'spirit' || (isPlain(style) && 'stony' in PLAINS[style]) ? 'stone' : 'branch');
-export function priceOf(kind: string, { style, up }: Finish, times: number): Items {
-  const stuff = stuffOf(style);
+/** What a window or a chimney adds to its tile of roof. */
+export const TOP_COSTS: { readonly [C in Cut]?: Items } = { dormer: { branch: 4 }, chimney: { stone: 5 }, brick: { stone: 5 }, pipe: { stone: 3 } };
+export function priceOf(kind: string, { style, up, cut }: Finish, times: number): Items {
+  const stuff = stuffOf(style), top = kind === 'roof' && cut ? TOP_COSTS[cut] : undefined;
+  if (top) return { ...top, [stuff]: times + (top[stuff] ?? 0) };
   // Large stairs take as much as the wood and stone of six walls.
   if (kind === 'stairs') return stuff === 'stone' ? { stone: 6 } : { branch: 4, stone: 2 };
   if (up) return stuff === 'stone' ? { stone: 2 * times } : { branch: times, stone: times };

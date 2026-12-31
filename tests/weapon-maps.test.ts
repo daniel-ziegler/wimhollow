@@ -16,6 +16,8 @@ import { seeded } from '../src/rules/map';
 import type { Thing } from '../src/rules/things';
 import { biomeAt, BIOMES, isBiomeId, MAP_IDS, puzzleOf, WEAPON_MAPS } from '../src/rules/weapon-maps';
 import { World } from '../src/rules/world';
+import { wildCrop } from '../src/rules/crops';
+import { isRiddleId, placesOf, RIDDLE_IDS, riddlePlaceAt, type RiddlePlace } from '../src/rules/riddles';
 
 it('leads to a puzzle for each weapon, and sells the way there only to whoever may have it', () => {
   let now = 1e12;
@@ -28,12 +30,21 @@ it('leads to a puzzle for each weapon, and sells the way there only to whoever m
   // Solved before it taught this weapon: they learn it as soon as the world looks again.
   const old = puzzleOf(adventure.things.values(), 'bellringer')!;
   changePuzzle(adventure, you, old, { solved: true, gone: true, cave: CAVE.left }); markTaught(adventure, you, WEAPON_MAPS.bellringer.puzzle);
+  adventure.remember('cook:any', true);
   beginStage(adventure, you, 'shrine', run);
   adventure.joined(you); run(2000);
   expect(MAP_IDS.filter(id => adventure.hasLearned(you, id))).toEqual(['bellringer']);
 
   const spots = MAP_IDS.map(id => { const at = puzzleOf(adventure.things.values(), id)!; expect(at, id).not.toBeNull(); expect(biomeAt(world.land, at.x, at.z), id).toBe(WEAPON_MAPS[id].biome); return `${WEAPON_MAPS[id].puzzle}`; });
   expect(new Set(spots).size).toBe(MAP_IDS.length);
+
+  // What the old spirit says about where rocks and wild things are is true, and leaves no area out.
+  run(30_000);
+  const found = new Map<string, number>(), lies: string[] = [], put = (item: unknown, { x, z }: Thing) => { const key = `${item} ${riddlePlaceAt(world.land, x, z)}`; found.set(key, (found.get(key) ?? 0) + 1); };
+  for (const thing of adventure.things.values()) put(thing.kind === 'ore_rock' ? thing.state.ore : thing.kind === 'pickup' ? thing.state.item : wildCrop(thing), thing);
+  for (const id of RIDDLE_IDS) for (const place of placesOf(id)) if (!found.has(`${id} ${place}`)) lies.push(`${id} ${place}`);
+  expect(lies).toEqual([]);
+  expect([...found].filter(([key, n]) => { const [id, place] = key.split(' ') as [string, RiddlePlace]; return n > 2 && isRiddleId(id) && !placesOf(id).includes(place); })).toEqual([]);
 
   const buy = (id: string) => { weaponMaps.ask!(adventure, you, { buy: id }); }, own = () => (notes.get(`weapon-maps:${adventure.key(you)}`) as { own?: string[] } | undefined)?.own ?? [], berries = () => adventure.bag(you).starberry ?? 0;
   adventure.give(you, { reed: 60, starberry: 9, bilberry: 9 });

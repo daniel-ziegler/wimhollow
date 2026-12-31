@@ -251,9 +251,10 @@ export const rockBesideStairs = ({ wild }: WorldMap): Solid[] => (wild?.drops ??
 export function withoutBanks({ wild }: WorldMap, solids: readonly Solid[]): readonly Solid[] {
   const banks = wild?.drops?.filter(d => d.bank) ?? [];
   if (!banks.length) return solids;
-  const near = (a: number, b: number) => a * 100_000 + b, there = new Map<number, Solid[]>();
-  for (const { rim, high } of banks) for (const s of standing(evenly(rim, 0.5), high)) { const key = near(Math.floor(s.x), Math.floor(s.z)), all = there.get(key); if (all) all.push(s); else there.set(key, [s]); }
-  return solids.filter(s => s.of !== undefined || s.radius !== 0.5 || !there.get(near(Math.floor(s.x), Math.floor(s.z)))?.some(t => Math.abs(t.x - s.x) + Math.abs(t.z - s.z) < 1e-4));
+  // Where the land was moved later, rim and rock went along each by itself, so they are only nearly where they would be now.
+  const key = (x: number, z: number) => Math.floor(x) * 100_000 + Math.floor(z), there = new Map<number, Solid[]>(), NEAR = 0.6;
+  for (const { rim, high } of banks) for (const s of standing(evenly(rim, 0.5), high)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = key(s.x + a, s.z + b), all = there.get(k); if (all) all.push(s); else there.set(k, [s]); }
+  return solids.filter(s => s.of !== undefined || s.radius !== 0.5 || !there.get(key(s.x, s.z))?.some(t => length(t.x - s.x, t.z - s.z) < NEAR));
 }
 /** A step down along a rim, with stairs wherever a way crosses it and close to these shares of its length, and what stops people at its rock face. */
 export function stepDown(rim: readonly Point[], high: number, shares: readonly number[], path: (x: number, z: number) => number): { drop: Drop; faces: Solid[] } {
@@ -316,8 +317,9 @@ export function withDivides(land: WorldMap, deeper = false, drawn = false): Worl
   const path = (x: number, z: number) => Math.min(gone(x, z) ? 99 : old.path(x, z), onLand(x, z, Math.min(laid(x, z), trodden(x, z))));
 
   // ---- steps down to the grove and into the Hollow ----
-  const steps = [stepDown(roughly(movedLine(GROVE_RIM), 991), GROVE_HIGH, [0.13, 0.42, 0.66, 0.86], path)];
-  if (basin) { const { drop, faces } = stepDown(basin, HOLLOW_HIGH, [0.27, 0.42, 0.58, 0.74, 0.9], path); steps.push({ drop: { ...drop, bank: true }, faces }); }
+  const asBank = ({ drop, faces }: ReturnType<typeof stepDown>) => ({ drop: { ...drop, bank: true as const }, faces });
+  const steps = [asBank(stepDown(roughly(movedLine(GROVE_RIM), 991), GROVE_HIGH, [0.13, 0.42, 0.66, 0.86], path))];
+  if (basin) steps.push(asBank(stepDown(basin, HOLLOW_HIGH, [0.27, 0.42, 0.58, 0.74, 0.9], path)));
   const drops = steps.map(s => s.drop), faces = steps.flatMap(s => s.faces), stairs = drops.flatMap(d => d.stairs), toRim = toLines(drops.map(d => d.rim), 1);
 
   // ---- rows of rocks ----
