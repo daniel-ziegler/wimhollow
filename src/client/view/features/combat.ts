@@ -525,10 +525,10 @@ const TWIRL: Cut = {
   blade: [{ yaw: -1.9, elev: -0.02, wrist: 0, roll: Math.PI, far: 1.15 }, { yaw: -0.35, elev: 0, wrist: 0, roll: Math.PI, far: 1.5 }, { yaw: -0.35, elev: 0, wrist: 0, roll: Math.PI, far: 1.5 }],
   spin: Math.PI * 2, from: 118, for: 204, rest: 330, holds: 0, oomph: 1.05,
 };
-/** From here on to the end of the last one the turn never slows down, so that three spins are one long whirl. */
+/** The last one swings on, far around to the left. From here on to its end the turn never slows down, so that three spins are one long whirl. */
 const WHIRLED: readonly [Cut, Cut, Cut] = [{ ...TWIRL, body: [TWIRL.body[0], TWIRL.body[1], TWIRL.body[1]], blade: [TWIRL.blade[0], TWIRL.blade[1], TWIRL.blade[1]], pace: [0.3, 1], for: 212 },
   { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], TWIRL.body[1]], blade: [TWIRL.blade[1], TWIRL.blade[1], TWIRL.blade[1]], pace: [1, 1], from: 0, for: 210, rest: 215 },
-  { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], [0.9, 0.24, 3.4, 1.3, 0, 0, 0.5, -0.4]], blade: [TWIRL.blade[1], { ...TWIRL.blade[1], yaw: 0.35 }, { yaw: 0.7, elev: 0.02, wrist: 0, roll: Math.PI, far: 1.35 }], pace: [1, 0.45], from: 0, for: 215, rest: 560, holds: 50, oomph: 1.5 }];
+  { ...TWIRL, body: [TWIRL.body[1], TWIRL.body[1], [1.55, 0.2, 3.8, 1.8, 0, 0, 0.4, -0.7]], blade: [TWIRL.blade[1], { ...TWIRL.blade[1], yaw: 0.75 }, { yaw: 2.15, elev: 0.08, wrist: 0, roll: Math.PI, far: 1.35 }], pace: [1, 0.7], from: 0, for: 215, rest: 560, holds: 50, oomph: 1.5 }];
 /** All of the shield's face at once. */
 const BASHES: Cut = { thrust: true, body: [[-1.45, -0.26, 2.4, -1.3, 0, 0, 1, 0.35], [0.95, 0.5, 4.4, 1.9, 0, 0, 0.1, -1.1], [-0.4, 0.02, 2.8, 0.3, 0, 0, 0.6, -0.1]], blade: [facing(-0.75, [-2, -0.05], 1.05, -0.1), facing(0, [0.05, -0.1], 1.62, 0.12), facing(-0.3, [-0.95, -0.4], 0.95, 0.05)], from: 222, for: 60, stays: 90, rest: 560, holds: 60, oomph: 1.7 };
 /** A heavy shove from the right, and one from just as far on the left. The hips and the knees push, and the back stays quiet, so the head does too. */
