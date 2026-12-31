@@ -13,7 +13,7 @@ export interface Turning { colors: readonly THREE.Color[]; begins: Range; lifts:
 const MOST = 400;
 /** What blows throw up instead of dust where the ground isn't dry earth. The number of pieces is the same or smaller. */
 const INSTEAD: { readonly [G in Ground]?: { sort: PieceSort; share: number; colors: readonly number[] } } = {
-  water: { sort: 'drop', share: 0.8, colors: [0xe2f6e8, 0xb9e4dc, 0x70c0ac] }, wet: { sort: 'drop', share: 0.5, colors: [0xcfe6ea, 0xa9cdd6] },
+  water: { sort: 'drop', share: 0.4, colors: [0xe2f6e8, 0xb9e4dc, 0x70c0ac] }, wet: { sort: 'drop', share: 0.5, colors: [0xcfe6ea, 0xa9cdd6] },
   snow: { sort: 'wool', share: 0.8, colors: [0xffffff, 0xe4ecf8] }, sand: { sort: 'dust', share: 1, colors: [0xf0deb0, 0xe6cd98, 0xf8ecca] },
 };
 /** Dust that begins higher than this comes off something that stands there, not off the ground. */

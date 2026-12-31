@@ -49,3 +49,18 @@ html[data-look] {
 @media (max-width: 660px) { #hud.unfolds .slot.fresh { margin-bottom: calc(var(--up) + 1.5rem); } }
 /* A tooltip beside the rows is more important than the switches for trying looks. */
 body:has(#hud.unfolds) #rare-switch { z-index: 29; }
+/* The seed bag and the quest items, side by side. The icon of each shows all that is in it. */
+#hotbar .seed-rows { display: flex; flex-wrap: wrap; gap: calc(12 * var(--p)); }
+#hud #hotbar .seed-row > .all { position: relative; flex: none; box-sizing: border-box; width: max(78 * var(--p), 2rem); height: max(74 * var(--p), 1.9rem); padding: calc(11 * var(--p)) calc(12 * var(--p)); border: 0; border-radius: calc(20 * var(--p)); background: none; box-shadow: none; color: var(--l-ink, var(--paper)); cursor: pointer; }
+#hud #hotbar .seed-row > .all:is(:hover, [aria-expanded=true]) { background: var(--l-tray-over, rgb(29 24 48 / .16)); }
+#hotbar .seed-row > .all b { position: absolute; right: calc(-6 * var(--p)); bottom: calc(-4 * var(--p)); padding: .08em .35em; border-radius: 1em; background: var(--l-ink, var(--ink)); color: #fff6e2; font: 600 max(22 * var(--p), .62rem)/1.15 Fredoka, sans-serif; }
+#hud#hud#hud #hotbar .seed-rows .seed-row { margin: 0; gap: calc(6 * var(--p)); padding-inline: calc(9 * var(--p)) calc(12 * var(--p)); }
+/* Both stand beside the sorting, which says a little less for that, and makes room while one of them is open. */
+#hotbar .top-row.both { gap: .4rem; }
+#hotbar .top-row.both .seed-rows { flex-wrap: nowrap; }
+#hotbar .top-row.both .deeds .clad span, #hotbar .top-row.spreads .deeds { display: none; }
+#hud #hotbar .top-row.both .deeds { gap: .2rem; }
+#hud #hotbar .top-row.both .deeds .clad { padding-right: .25rem; margin-left: .1rem; }
+#hud #hotbar .top-row.both .deeds button { padding-inline: .42rem; }
+@media (max-width: 1180px), (max-height: 720px) { #hotbar .top-row.both .seed-rows { flex-direction: column; align-items: flex-start; } }
+#hud#hud#hud #hotbar .seed-row.wide { flex-wrap: wrap; row-gap: calc(8 * var(--p)); }
