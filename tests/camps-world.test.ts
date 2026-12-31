@@ -142,6 +142,14 @@ it('has every camp within reach of the way that leads there, with no home of oth
   for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(chestOf(site.id)), site.id).toBe(false); expect(reach(site)(onSite(site, [0, 34])), site.id).toBe(false); }
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
   for (const site of late) { go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300); expect(reach(site)(onSite(site, [0, 34])), `${site.id}: boss behind the gate`).toBe(false); }
+  // Each light on the gate goes out with its group, and the gate opens with the last of them.
+  for (const site of late) {
+    go(adventure, ann, site.id, GROUNDS[site.id].begins); w.run(300);
+    const stage = stagesOf(adventure).get(site.id)!, lights = () => adventure.thingsOf('landmark').filter(t => t.state.camp === site.id && t.state.look === 'stormdoor' && t.state.worn === 1).length;
+    let lit = lights(); expect(lit).toBeGreaterThan(2);
+    for (let i = 0; i < 40 && lit; i++) { const [foe] = stage.foesHere; if (!foe) break; beat(foe); w.run(200); expect(lights()).toBeLessThanOrEqual(lit); lit = lights(); expect(reach(site)(onSite(site, [0, 34])), `${site.id}: gate with ${lit} lights`).toBe(!lit); }
+    expect(lit).toBe(0); expect(stage.says).toContain('gate at the top is open');
+  }
   for (const site of CAMP_SITES) {
     const reached = reach(site);
     for (const chest of adventure.thingsOf('camp_chest').filter(c => c.state.camp === site.id)) expect(reached(chest), `${site.id}: chest`).toBe(true);

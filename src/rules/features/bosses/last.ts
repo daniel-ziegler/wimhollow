@@ -1,5 +1,5 @@
-// The last boss of all: the Seamantis once more, in black, where people met her first. It is the same fight that they learned, only faster, wider and harder, with two false deaths in it.
-// Stage 1: she keeps cutting people's shadows loose. Stage 2: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Stage 3 is short, and there is hardly a pause between two attacks.
+// The last boss of all: the Seamantis once more, in black, where people met her first. It is the same fight that they learned, only faster, wider and harder, with one health bar in three stages.
+// Stage 1: she keeps cutting people's shadows loose. Stage 2, from two thirds of her health: her scissors burn with shadow, and after some of her strikes her own shadow comes and strikes the same again. Once in it she calls shadows to drink, and people have to stop them. Stage 3, from one third: hardly a pause between two attacks.
 import type { Player } from '../../world';
 import { addFoe, HURT, isDown, removeFoe, weaponOf, type Foe } from '../combat';
 import { BOSS_IDS } from '../grudges';
@@ -11,14 +11,25 @@ import { earlyHarm, LATE_XP, warnEarly } from '../late';
 import { far, round } from '../../numbers';
 import { BOSS_SILK } from '../silk';
 import { BOSS, HEAVY, LIGHT, steps } from './boss';
-import { ahead, wayTo, type Mark, type Rock, type Spot } from './marks';
+import { ahead, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { BURST, DART, HEM, LARGE, MANTIS, Seamantis, USUAL, WEAVE, type Big, type Nums, type Shade } from './seamantis';
 
-/** health: alone, for the first stage. back: with how much of it she gets up for the second and the third one, and each shadow that reaches her meanwhile adds `each`. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
+/** health: alone, for the whole fight. hastes: how much faster than usual she lives in each stage. hurts: how many times as much her blows cost. wider: how much further her sweeps reach.
  * on: only in the combat lab for now. from: the stage that the next fight begins with, for the buttons there. */
-export const LAST = { on: false, from: 1, health: 7500, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, back: [1, 0.75, 0.45], each: 0.05, hastes: [1.2, 1.3, 1.4], hurts: 4.65, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.27], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.25, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.7, held: 0.29, /** The same for her health. */ thin: { alone: 1.1, two: 1.4, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
-/** Down she goes, and lies there until `lies`. Then her shadows sew her together, and at `up` she stands again. In seconds. */
-export const RESEWN = { lies: 1.5, up: 3.9, lasts: 4.7 };
+export const LAST = { on: false, from: 1, health: 16000, /** How much she takes until she is stunned, for each person. */ stagger: 300, /** What fills a part of her stun bar, however long it is, fills only so much of that: lightning alone kept her stunned a third of the fight, because her stuns last longer than those of the other late bosses. */ sparks: 0.5, hastes: [1.2, 1.3, 1.4], hurts: 4.3, /** How much of that in each stage: people who dodge less well get further into the fight, and the end stays dangerous. */ harder: [0.75, 0.8, 1.05], /** With fewer than four nobody has a whole group's healing and shields, so her blows cost only this part of it: alone, for two, for three. */ alone: 0.27, two: 0.28, three: 0.73, /** Two of whom one has a shield: if the other one heals, and if not. */ both: 0.8, held: 0.32, /** The same for her health. */ thin: { alone: 1.1, two: 1.2, three: 1.6 }, wider: 1.15, size: 1.25, /** In stage 3 she runs after people and swings, with nothing on the ground, after every so many attacks and for so many seconds. */ between: 2, runs: 1.6 };
+/** Below these parts of her health the second and the third stage begin. A stage never ends by her getting health back. */
+export const STAGES = [1, 2 / 3, 1 / 3] as const;
+/** What shows that a stage begins: she draws all shadow to her, and at `bursts` it breaks out of her. Nothing hurts her meanwhile, and she hurts nobody. In seconds. */
+export const TURNS = { bursts: 1.3, lasts: 2.1 };
+/** Once, in stage 2, below `at` of her health: she stands still, and nothing hurts her, while shadows crawl to her from the edge of the glade, for her to drink. Each one that gets there gives her its part of `heals`. Once all of them are gone she is stunned, so stopping every one pays.
+ * each, more: how many for each person, and on top of that. health: of each. from: how far away they begin, in tiles. begins, crawls: when they set out, and how long they take to her, in seconds. */
+export const FEAST = { at: 0.5, each: 2, more: 2, health: 160, from: 10, begins: 1.4, crawls: 11, heals: 0.3, ends: 0.8 };
+/** The tide: first the circle around her is hit and then everything outside of it, or the other way around, and so on. Whoever stays at its edge has one step to go. Her scissors tell what comes first, before anything shows: high up for the circle, down low for the outside.
+ * first: when the first one lands, next: from one to the next, shows: how long before, in seconds. close: how far the circle goes. safe: this much of it is safe when the outside is hit. far: how far the outside goes. times: how many in each stage. */
+export const TIDES = { first: 2.2, next: 1.35, shows: 1.5, close: 6, safe: 4.8, far: 15, times: [2, 3, 4], ends: 0.6, hurts: HEAVY * 1.4 } as const;
+/** The clock: long hands sweep around her, step by step. They are faster than people can run, so everybody has to step into the place that was hit just now, before the next hand comes. She leans the way that they go, before anything shows.
+ * first: when the first step lands, every: from one to the next, shows: how long before, in seconds. turn: how far each step goes, arc: half as wide as a hand, in radians. steps, hands: how many in each stage. From stage 2 on they turn around halfway, after a break of `breaks` steps. */
+export const CLOCK = { first: 1.75, every: 0.52, shows: 1.05, turn: 0.68, arc: 0.4, radius: 10, steps: [8, 11, 13], hands: [2, 2, 3], breaks: 1, ends: 0.6, hurts: HEAVY * 1.1 } as const;
 /** Shadows of people: one more every so many seconds, up to one for each person and `more`, never over `most`. */
 export const SHADOWS = { every: 2.5, more: 3, most: 8, health: 40, fades: 40 };
 /** What her own shadow repeats comes so much later than what she did, in seconds, always the same, so that people can learn the beat. every: out of so many strikes that it could repeat (`REPEATS`), it repeats one. */
@@ -33,8 +44,8 @@ export const DOLLS = { many: 14, from: 6, to: 1.5, begins: 0.7, lands: 4.4, ends
 export const ringAt = (now: number) => DOLLS.from + (DOLLS.to - DOLLS.from) * Math.min(1, Math.max(0, (now - DOLLS.begins) / (DOLLS.lands - DOLLS.begins)));
 export const LAST_NUMS: Nums = {
   burst: { ...BURST, rays: 10, lands: 1.15, next: 0.95, times: 4, more: 1, long: 14 },
-  hem: { ...HEM, lands: 3, radius: 8, ends: 0.6 },
-  weave: { ...WEAVE, radius: 12, apart: 3.3, wide: 0.8, lands: 1.35, next: 1.25, times: 4, more: 1 },
+  hem: { ...HEM, radius: TIDES.close },
+  weave: WEAVE,
   dart: { ...DART, every: 0.9, warns: 0.65, most: 7, past: 2.9, wide: 1, times: 5, more: 3, hurts: LIGHT * 1.4 },
   pounce: { ...USUAL.pounce, lands: 1.35, next: 1.1, radius: 2.7, wider: 3, most: 11, bounces: 3 },
 };
@@ -47,7 +58,9 @@ HURT.push((adventure, player, foe) => { if (foe === BOSS_IDS.seamantis) fights.g
 
 type Options = { turns?: boolean; loose?: boolean; others?: boolean; look?: string; shows?: boolean; haste?: number };
 interface Ring { at: Spot; health: number[]; foes: Foe[]; held: Set<Player> }
-const CALM: ReadonlySet<string> = new Set(['home', 'rise', 'beaten', 'sewn']);
+/** A little of the way there in each step. */
+const turnedTo = (from: number, to: number) => from + turnTo(from, to) * 0.4;
+const CALM: ReadonlySet<string> = new Set(['home', 'rise', 'beaten', 'turns', 'feast']);
 
 export class LastSeamantis extends Seamantis {
   override readonly name: string = 'The Midnight Seamantis';
@@ -55,7 +68,7 @@ export class LastSeamantis extends Seamantis {
   protected override readonly bar: number = LAST.stagger;
   protected override readonly silk = BOSS_SILK;
   protected override get nums() { return LAST_NUMS; }
-  protected override readonly large: readonly Big[] = ['great', 'burst', 'dolls', 'hem', 'weave'];
+  protected override readonly large: readonly Big[] = ['great', 'tides', 'burst', 'clock', 'dolls'];
   protected override readonly shadeOf = SHADOWS;
   protected override get keeps() { return null; }
   protected override get longer() { return LAST.wider; }
@@ -70,13 +83,17 @@ export class LastSeamantis extends Seamantis {
   /** Whether her shadow repeats what she does now, and the spot around which it stands across from her then, if it does. */
   private repeats = false; private around: Spot | null = null; private strikes = 0;
   private ring: Ring | null = null;
+  /** Whether she has called her shadows to drink, and how many came. */
+  private fed = false; private many = 0; private before = 0;
+  /** The tide: whether the circle around her comes first. The clock: which way it goes, and where its first hand points. */
+  private high = true; private turning: 1 | -1 = 1; private hand = 0;
   private attacks = 0; private extra = 0; private sinceShade = 0; private crossed = 0;
 
   /** The Shadow on people: how many stacks, and for how many more steps. */
   private readonly dusk = new Map<Player, { many: number; left: number }>();
   darkens(p: Player) { if (isDown(this.adventure, p)) this.dusk.delete(p); else this.dusk.set(p, { many: Math.min(DUSK.most, (this.dusk.get(p)?.many ?? 0) + 1), left: steps(DUSK.lasts) }); }
 
-  protected override wakes() { super.wakes(); fights.set(this.adventure, this); this.dusk.clear(); warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.repeats = false; this.strikes = 0; this.sinceShade = 0; this.attacks = 0; }
+  protected override wakes() { super.wakes(); fights.set(this.adventure, this); this.dusk.clear(); warnEarly(this.adventure, this.here.filter(p => far(p, this) < BOSS.sees), this.name); this.gentle = false; this.stage = Math.min(3, Math.max(1, LAST.from)); this.around = null; this.repeats = false; this.strikes = 0; this.sinceShade = 0; this.attacks = 0; this.fed = this.stage > 2; }
   private get haste() { return this.stunned || CALM.has(this.act) ? 1 : LAST.hastes[this.stage - 1]!; }
   /** She lives through more steps than everybody else. */
   override tick() {
@@ -104,21 +121,29 @@ export class LastSeamantis extends Seamantis {
     this.rest = 0; this.chasing = steps(LAST.runs); this.begin('chase');
     return true;
   }
-  protected override get untouched() { return this.act === 'sewn'; }
+  protected override get untouched() { return this.act === 'turns' || this.act === 'feast'; }
   /** In the time of everybody else. */
   override get dangers() { const { haste } = this; return super.dangers.map(d => ({ ...d, since: d.since / haste, left: d.left / haste })); }
   override get small(): readonly Rock[] { const { ring } = this; return [...(ring ? this.places(ring).map(p => ({ ...p, radius: DOLLS.radius })) : []), ...this.shades.map(({ x, z }) => ({ x, z, radius: MANTIS.shade.radius }))]; }
 
-  /** Down, but not beaten. */
-  protected override revives() {
-    if (this.stage >= 3) return false;
-    this.call(true); this.untie('untied'); this.stage++; this.around = null; this.repeats = false; this.strikes = 0;
-    this.begin('sewn'); this.did('falls');
+  /** One blow never takes her through a whole stage. */
+  protected override revives() { if (this.stage >= 3) return false; this.health = 1; return true; }
+  /** Whether a new stage begins now. A stun lasts as long as always, and a jump ends on the ground. */
+  private grows() {
+    if (this.stage >= 3 || this.stunned || this.away || CALM.has(this.act) || this.left > STAGES[this.stage]!) return false;
+    this.call(true); this.untie('untied'); this.open(); this.around = null; this.repeats = false; this.strikes = 0; this.chasing = 0;
+    // Nobody hits so hard that she never gets to drink.
+    if (this.stage === 2 && !this.fed) { this.begin('feast'); return true; }
+    this.health = Math.max(this.health, round(this.full * (STAGES[this.stage + 1] ?? 0))); this.stage++;
+    this.begin('turns'); this.did('gathers');
     return true;
+  }
+  protected override choices(away: number): Record<string, number> {
+    return this.stage === 2 && !this.fed && this.left <= FEAST.at && !LARGE.next ? { feast: 1 } : super.choices(away);
   }
   protected override more() {
     const { ring, around, stage } = this;
-    return { ...super.more(), last: true, stage, dusk: [...this.dusk].map(([p, { many }]) => [p.id, many]), haste: this.haste, repeats: this.repeats, twin: around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
+    return { ...super.more(), last: true, stage, high: this.high, turning: this.turning, drinks: this.act === 'feast' ? this.many : 0, dusk: [...this.dusk].map(([p, { many }]) => [p.id, many]), haste: this.haste, repeats: this.repeats, twin: around && [round(around.x), round(around.z)], ring: ring && { x: round(ring.at.x), z: round(ring.at.z), r: round(ringAt(this.now)), who: [...ring.held].map(p => p.id) } };
   }
 
   // ---- Her own shadow ----
@@ -142,13 +167,17 @@ export class LastSeamantis extends Seamantis {
     super.begins(act);
     if (act === 'great') this.crossed = this.target ? wayTo(this, this.target) + 0.8 : 0;
     if (act === 'dolls') this.joins();
+    if (act === 'rise') this.health = round(this.full * STAGES[this.stage - 1]!);
+    if (act === 'tides') { this.high = this.adventure.random() < 0.5; this.did(this.high ? 'high' : 'low'); }
+    if (act === 'clock') { this.turning = this.adventure.random() < 0.5 ? 1 : -1; this.hand = (this.target ? wayTo(this, this.target) : this.facing) - this.turning * 2 * CLOCK.turn; }
+    if (act === 'feast') { this.fed = true; for (const shade of [...this.shades]) this.fade(shade); this.many = this.crowd * FEAST.each + FEAST.more; this.before = this.health; this.did('calls'); }
   }
 
   // ---- People's shadows ----
   protected override cuts() { for (const p of this.people) if (this.shades.length < SHADOWS.most) this.cut(p); }
   protected override always() {
     super.always();
-    if (this.act === 'sewn') return;
+    if (this.grows() || this.act === 'feast') return;
     const { people } = this;
     if (++this.sinceShade >= steps(SHADOWS.every) && !CALM.has(this.act) && !this.stunned) {
       this.sinceShade = 0;
@@ -159,14 +188,23 @@ export class LastSeamantis extends Seamantis {
     }
     if (this.ring) this.closes(this.ring);
   }
-  /** While she lies there they run to her, and each one that gets there makes her stronger. */
+  // ---- What she drinks ----
+  /** They come out of the ground all around the glade, or closer where there is a wall. */
+  private calls() {
+    const { land } = this.adventure, { people } = this, turn = this.adventure.random() * 6;
+    for (let i = 0; i < this.many; i++) {
+      let at: Spot = this;
+      for (let long: number = FEAST.from; long > 4; long--) { at = ahead(this, turn + i / this.many * Math.PI * 2, long); if (land.isFree(at.x, at.z)) break; }
+      this.cut(people[i % people.length] ?? null, { at, health: FEAST.health });
+    }
+  }
+  /** Those that she drinks do nothing but crawl to her, all of them so fast that they would get there together. */
   protected override shadows(shade: Shade) {
-    if (this.act !== 'sewn') { super.shadows(shade); return; }
+    if (this.act !== 'feast') { super.shadows(shade); return; }
     shade.age++; shade.swing = -1;
-    if (this.now < RESEWN.lies) return;
-    const way = wayTo(shade, this), on = ahead(shade, way, 5 / steps(1));
+    const way = wayTo(shade, this), left = Math.max(1, steps(FEAST.begins + FEAST.crawls) - this.age), on = ahead(shade, way, Math.min(0.12, Math.max(0, far(shade, this) - 1) / left));
     shade.facing = way; shade.x = on.x; shade.z = on.z;
-    if (far(shade, this) < 1) { this.fade(shade); this.health = Math.min(this.full, round(this.health + this.full * LAST.each)); this.did('mends', this); }
+    if (far(shade, this) < 1.15) { this.fade(shade); this.health = Math.min(round(this.full * STAGES[1]), round(this.health + this.full * FEAST.heals / this.many)); this.did('drinks', this); }
   }
 
   // ---- Paper dolls ----
@@ -208,12 +246,40 @@ export class LastSeamantis extends Seamantis {
 
   protected override run(now: number) {
     switch (this.act) {
-      case 'sewn': {
-        const { lies, up, lasts } = RESEWN;
-        if (this.at(lies)) this.did('sews');
-        if (now > lies && now <= up) this.health = Math.min(this.full, round(this.health + this.full * LAST.back[this.stage - 1]! / steps(up - lies)));
-        if (this.at(up)) this.did('rises');
-        if (now >= lasts) { this.others = LARGE.every; this.done(0); }
+      case 'turns':
+        if (this.at(TURNS.bursts)) this.did('bursts');
+        if (now >= TURNS.lasts) { this.others = LARGE.every; this.done(0); }
+        return;
+      case 'feast': {
+        const { begins, crawls, ends } = FEAST;
+        if (this.at(begins)) this.calls();
+        if (now <= begins) return;
+        // The last one is gone. If none got to her, she has used herself up for nothing.
+        if (!this.shades.length) { if (this.health <= this.before) { this.did('starves'); this.stun(); } else this.done(0); } else if (now > begins + crawls + ends) { for (const shade of [...this.shades]) this.fade(shade); this.done(0); }
+        return;
+      }
+      case 'tides': {
+        const { first, next, shows, close, safe, far: out, times, ends, hurts } = TIDES, all = times[this.stage - 1]!, { landed } = this, x = round(this.x), z = round(this.z);
+        if (landed < all && this.at(first + landed * next - Math.min(shows, landed ? next : shows))) {
+          this.landed++;
+          const near = this.high === (landed % 2 === 0);
+          this.warn(near ? { shape: 'spot', x, z, radius: close } : { shape: 'ring', x, z, radius: out, rocks: [], safe: [{ x, z, radius: safe }] }, landed ? next : shows, m => { this.hurtIn(m, hurts, near ? 0.8 : 0); this.did(near ? 'ebb' : 'flood'); }, { look: 'tide' });
+        }
+        if (now >= first + (all - 1) * next + ends) this.rested();
+        return;
+      }
+      case 'clock': {
+        const { first, every, shows, turn, arc, radius, steps: ticks, hands, breaks, ends, hurts } = CLOCK, all = ticks[this.stage - 1]!, many = hands[this.stage - 1]!, half = this.stage > 1 ? Math.ceil(all / 2) : all, { landed } = this;
+        const when = (n: number) => first + (n + (n >= half ? breaks : 0)) * every;
+        if (landed < all && this.at(when(landed) - shows)) {
+          this.landed++;
+          // Back again it begins with the place that was hit last.
+          const gone = landed < half ? landed : 2 * half - 1 - landed, way = this.hand + this.turning * gone * turn, { x, z } = this;
+          for (let i = 0; i < many; i++) this.warn({ shape: 'wedge', x: round(x), z: round(z), way: round(way + i / many * Math.PI * 2), radius, arc }, shows, m => { this.hurtIn(m, hurts, 0.3); if (!i) this.did('tick', this, way); }, {});
+        }
+        const at = Math.max(0, now - first + every) / every, gone = at < half ? at : Math.max(0, 2 * half - 1 - Math.max(half - 1, at - breaks));
+        this.facing = turnedTo(this.facing, this.hand + this.turning * gone * turn);
+        if (now >= when(all - 1) + ends) this.rested();
         return;
       }
       case 'great': {

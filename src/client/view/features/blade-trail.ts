@@ -1,4 +1,4 @@
-// Torn air that a boss's own blades leave behind them: exactly along the way that their tips went, in the picture that shows them. Generic arcs (`Wind.sweep`) are for claws and horns, whose tips nobody can follow.
+// Torn air that a boss's own blades leave behind them: exactly along the way that their tips went, in the picture that shows them. Only the fast stroke leaves any, in one smooth arc: nothing while a blade is drawn back, held or brought home again. Generic arcs (`Wind.sweep`) are for claws and horns, whose tips nobody can follow.
 import * as THREE from 'three';
 import type { Tint } from '../wind/looks';
 import type { Traced, Wind } from '../wind/wind';
@@ -11,16 +11,16 @@ export interface Bladed {
   pose(act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>): void;
   /** One if its blades are closed, otherwise one for each. */
   blades(): BladeEnd[];
+  /** Which fast stroke the blades are in, as it was posed last, or null while they are drawn back, held or brought home. */
+  readonly stroke: string | null;
 }
 interface Stand { x: number; y: number; z: number; facing: number; act: string; age: number }
 
 /** Into how many moments a picture is cut while blades move, so that a cut that is over in six pictures is still round. */
 const MOMENTS = 6;
-/** From how fast on a tip leaves a trail, and below what it ends again, seen from the body, in tiles a second. Drawing back for a cut is slower. */
-const CUTS = 17, ENDS = 9;
 
 export class BladeTrail {
-  private was: Stand | null = null; private ends: BladeEnd[] = []; private trails: (Traced | null)[] = [];
+  private was: Stand | null = null; private ends: BladeEnd[] = []; private trails: Traced[] = []; private stroke: string | null = null;
   constructor(private readonly of: Bladed, private readonly cuts: ReadonlySet<string>) {}
   /** Poses the body for this picture in place of its own `pose`, and leaves a trail on the way there. Put its group where it stands first. */
   pose(wind: Wind, tint: Tint, act: string, age: number, moved: number, seconds: number, more: Record<string, unknown>, now: number, hard = 1.3) {
@@ -33,18 +33,13 @@ export class BladeTrail {
       p.set(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k, from.z + (to.z - from.z) * k); rotation.y = from.facing + turn * k;
       of.pose(act, begins + (age - begins) * k, moved / MOMENTS, step, more);
       const ends = of.blades(), had = this.ends; this.ends = ends;
-      if (had.length !== ends.length) { this.trails = ends.map(() => null); continue; }
-      // Two open blades cut only as they close. Opening, or carried forward, they would drag wide pieces of air along.
-      const closes = ends.length < 2 || (had[0]!.tip.distanceTo(had[1]!.tip) - ends[0]!.tip.distanceTo(ends[1]!.tip)) / step > ENDS;
-      const goes = [(to.x - from.x) / MOMENTS, (to.y - from.y) / MOMENTS, (to.z - from.z) / MOMENTS] as const;
-      ends.forEach((end, n) => {
-        const old = had[n]!, fast = Math.hypot(end.tip.x - old.tip.x - goes[0], end.tip.y - old.tip.y - goes[1], end.tip.z - old.tip.z - goes[2]) / step, then = now - (1 - k) * seconds * 1000;
-        const trail = this.trails[n];
-        if (trail && (fast < ENDS || !closes)) { trail.over = true; this.trails[n] = null; }
-        else if (trail || closes && fast > CUTS) { const goesOn = trail && !trail.over ? trail : (this.trails[n] = wind.trace(tint, hard)); if (goesOn !== trail) wind.along(goesOn, old.tip, old.inner, then - step * 1000); wind.along(goesOn, end.tip, end.inner, then); }
-      });
+      // Each stroke leaves its air once. Blades that meet have cut, and what they do as one after that is no cut of its own.
+      if (of.stroke !== this.stroke || had.length !== ends.length) { this.lift(); if (of.stroke === this.stroke || had.length !== ends.length) { this.stroke = of.stroke; continue; } this.stroke = of.stroke; if (this.stroke !== null) this.trails = ends.map(() => wind.trace(tint, hard)); }
+      const then = now - (1 - k) * seconds * 1000;
+      this.trails.forEach((trail, n) => { if (!trail.over) wind.along(trail, ends[n]!.tip, ends[n]!.inner, then); });
     }
-    if (this.trails.some(t => t)) wind.catchUp(now);
+    if (this.trails.length) wind.catchUp(now);
   }
-  private stop() { for (const t of this.trails) if (t) t.over = true; this.trails = []; this.ends = []; }
+  private lift() { for (const t of this.trails) t.over = true; this.trails = []; }
+  private stop() { this.lift(); this.ends = []; this.stroke = null; }
 }
