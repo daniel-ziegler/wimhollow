@@ -8,7 +8,7 @@ import { clamp } from '../../rules/numbers';
 
 /** Which parts of a weapon burn, in tiles along it from the hand: what strikes, and not the grip that people hold. Anything else burns from `USUAL` on. */
 const BURNS: { readonly [W in WeaponName]?: readonly (readonly [from: number, to: number])[] } = {
-  greatsword: [[0.42, 9]], frostfang: [[0.42, 9]], harvest_sickle: [[0.5, 9]], acorn_maul: [[0.48, 9]], bellringer: [[0.34, 9]], edelweiss_spear: [[0.98, 9]],
+  greatsword: [[0.42, 9]], frostfang: [[0.42, 9]], nightglass_halberd: [[0.42, 9]], harvest_sickle: [[0.5, 9]], acorn_maul: [[0.48, 9]], bellringer: [[0.34, 9]], edelweiss_spear: [[0.98, 9]],
   willow_bow: [[-9, -0.2], [0.2, 9]], ramhorn_bow: [[-9, -0.2], [0.2, 9]],
 };
 const USUAL = [[0.2, 9]] as const;

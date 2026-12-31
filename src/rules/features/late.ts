@@ -2,7 +2,7 @@
 // The doors stay shut for everyone until somebody in this world has beaten the Tollstorm, as the way up the mountain opens after the Wartlock.
 import type { Adventure } from '../adventure';
 import { campAt, onSite, type CampSite } from '../camps-land';
-import type { Items } from '../items';
+import type { Items, RecipeId } from '../items';
 import type { WorldMap } from '../map';
 import type { Player } from '../world';
 import { hasStorm } from './tower';
@@ -38,12 +38,14 @@ export const hasBeaten = (adventure: Adventure, player: Player, kind: LateKind) 
 /** Whether both are beaten, which brings the Midnight Seamantis. */
 export const beatBoth = (adventure: Adventure, player: Player) => hasBeaten(adventure, player, 'knightshift') && hasBeaten(adventure, player, 'snufferer');
 
-/** What each gives everyone who was there: the first time, and every other time. The Midnight Seamantis also teaches the Nightglass Daggers, which nobody else does. */
+/** What each gives everyone who was there: the first time, and every other time. Each also teaches an endgame weapon (TEACHES), and the Snufferer gives a binding instead until there is one for it. */
 const GIVES: { readonly [K in LateKind]: { readonly first: Items; readonly again: Items } } = {
-  knightshift: { first: { rose_binding: 1, golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
+  knightshift: { first: { golden_silk: 1, star_sapphire: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
   snufferer: { first: { rose_binding: 1, golden_silk: 1, sunstone: 1, nightglass: 4 }, again: { violet_silk: 2, nightglass: 2 } },
   midnight: { first: { golden_silk: 3, star_sapphire: 1, sunstone: 1, black_opal: 1 }, again: { golden_silk: 1, nightglass: 4 } },
 };
+/** The endgame weapon that each teaches whoever was there, and nobody else does (`FROM_BOSSES` in ../teaches.ts). */
+const TEACHES: { readonly [K in LateKind]?: RecipeId } = { knightshift: 'nightglass_halberd', midnight: 'nightglass_daggers' };
 /** So much XP for each. */
 export const LATE_XP = { knightshift: 400, snufferer: 400, midnight: 800 } as const;
 /** What someone is about to get. It changes nothing yet: the fall takes a moment, and if the world stops before the end of it, they still get the first gift later. */
@@ -54,7 +56,8 @@ export function lateGifts(adventure: Adventure, player: Player, kind: LateKind):
 /** For the moment when they are given: it counts as beaten from then on. */
 export function wonLate(adventure: Adventure, player: Player, kind: LateKind) {
   if (!hasBeaten(adventure, player, kind)) adventure.remember(wonNote(kind, adventure.key(player)), true);
-  if (kind === 'midnight') adventure.learnFor(player, 'nightglass_daggers');
+  const recipe = TEACHES[kind];
+  if (recipe) adventure.learnFor(player, recipe);
 }
 /** For the goals: whether the doors are open, and whom they have beaten. */
 export interface LateNews { readonly open: boolean; readonly beaten: readonly LateKind[] }

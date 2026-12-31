@@ -205,6 +205,11 @@
 #hud .call kbd { position: static; translate: none; min-width: 1.7em; height: 1.7em; font-size: 1rem; }
 /* The one over the boots reaches to the left, away from the bar. */
 #hud .dash-call { --at: 72%; pointer-events: none; }
+/* Over an open map a sign would point at something behind it. */
+#hud:has(#map.big) .call { visibility: hidden; }
+/* On a phone your tools and gear stood over the edge of the map. */
+@media (max-width: 740px) { #hud:has(#map.big) #worn .kit { visibility: hidden; } }
+@media (max-height: 560px) { #hud:has(#map.big) #worn, #hud:has(#map.big) #worn * { visibility: hidden; } }
 /* Both stand right above the bar. */
 #hud:has(.dash-call) #hint { visibility: hidden; }
 #hud .energy-call { --at: 82%; }

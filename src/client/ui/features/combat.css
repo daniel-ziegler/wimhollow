@@ -45,7 +45,8 @@
 @media (max-width: 740px) {
   #hearts { --round: 4.4rem; width: 9.5rem; right: max(.5rem, env(safe-area-inset-right)); padding-left: .7rem; }
   #hearts .number { left: 1.1rem; gap: .15rem; }
-  #hearts .life .number { font-size: .82rem; }
+  /* The bar is short here, and three digits ran under the picture. */
+  #hearts .life .number { left: .75rem; right: .3rem; font-size: .78rem; }
   #hearts #spirit .number small, #hearts.long .number small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { #hearts[data-low] .life .sign { animation: none; } #hearts .you.full { animation: none; box-shadow: 0 0 0 3px #ffdf86; } }
