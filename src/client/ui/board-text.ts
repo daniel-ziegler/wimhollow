@@ -11,7 +11,7 @@ import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
 import { isDry, cellsOf, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
-import { linesOf, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
+import { inOne, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, bendEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
 import { row, type Tone } from './rows';
 import { percent as part, seconds } from './stats';
@@ -85,12 +85,12 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = linesOf(effects).map(l => l.html).join(', '); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
+    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = inOne(effects); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
   });
 }
 /** What a patch does to something, and in a red row of its own what that costs. */
 export function rowsOf(tone: Tone, name: string, effects: readonly Effect[]): string[] {
-  const say = (all: readonly Effect[]) => linesOf(all).map(l => l.html).join(', '), costs = tone === 'gains' ? effects.filter(e => e.bad) : [], rest = effects.filter(e => !costs.includes(e)), yours = costs.filter(isPricks), others = costs.filter(e => !isPricks(e));
+  const say = inOne, costs = tone === 'gains' ? effects.filter(e => e.bad) : [], rest = effects.filter(e => !costs.includes(e)), yours = costs.filter(isPricks), others = costs.filter(e => !isPricks(e));
   return [...(rest.length ? [row(tone, name, say(rest))] : []), ...(others.length ? [row('pays', name, say(others))] : []), ...(yours.length ? [row('pays', 'You', say(yours))] : [])];
 }
 const isPricks = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits';
@@ -101,7 +101,7 @@ export const shinesOn = (board: Board, from: number, does: Working): string[] =>
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
-  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, linesOf(bendEffects(bend)).map(l => l.html).join(', '))];
+  if (bend && at != null) return [row('gains', ITEMS[board.pieces[at]!.item].name, inOne(bendEffects(bend)))];
   const kindled = does.kindles.get(from), patch = kindled && does.arrows.find(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item))?.to;
   if (kindled && patch != null) return rowsOf('gains', ITEMS[board.pieces[patch]!.item].name, [kindledEffect(kindled.by), ...(kindled.pricks ? [pricksEffect(kindled.pricks)] : [])]);
   return [...to].map(([line, n]) => { const [name, adds] = line.split('|'); return row('gains', `${name}${n > 1 ? ` ×${n}` : ''}`, `${adds} Efficacy`); });

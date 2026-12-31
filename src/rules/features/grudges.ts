@@ -6,8 +6,6 @@ import type { Player } from '../world';
 export const GRUDGE = {
   /** For each damage, and for each health that someone really got back. */
   damage: 1, heal: 1,
-  /** On top of the damage, for a taunt. */
-  taunt: 20,
   /** An enemy turns to someone else once its grudge against them is this much bigger, so that it doesn't turn with every blow. The same for everyone: Tobias decided against a rule of its own for tanks. */
   margin: 0.1,
   /** It takes this long to turn, in milliseconds, so that both people see it coming. It stays if whoever it goes for gets ahead again by then. With 500 a thrown shield has 83% of those it hits after half a second instead of 27%, but everyone gets half the warning, and enemies change their mind a third to a half more often. */
@@ -109,11 +107,11 @@ export class Grudges {
     grudge.next = rival ? { who: rival.who, at: now + GRUDGE.turns } : null;
   }
 
-  /** Makes these enemies go for someone at once. */
-  taunt(player: Player, foes: Iterable<number>, ms: number) {
+  /** Makes these enemies go for someone at once. much: the grudge that is left of it afterwards. */
+  taunt(player: Player, foes: Iterable<number>, ms: number, much: number) {
     const { now } = this.adventure;
     for (const foe of foes) {
-      this.add(player, foe, GRUDGE.taunt);
+      this.add(player, foe, much);
       const grudge = this.of(foe);
       grudge.taunts = [...grudge.taunts.filter(t => t.until > now && t.who !== player.id), { who: player.id, until: now + ms }];
     }

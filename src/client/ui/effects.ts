@@ -119,7 +119,7 @@ export function changeEffects(change: Change, on: Partial<Effect>, slot: WearSlo
   if (brims) add(stat('both', brims), { if: { energy: ENERGY_PATCHES.plenty } });
   if (drinks) add({ k: 'gain', much: drinks }, { when: 'dash_hit' });
   if (plates) add({ k: 'plate', part: Math.min(TOUGH.plates.least, plates), most: TOUGH.plates.most }, { when: 'finisher', rests: TOUGH.plates.rests });
-  if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.lasts }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
+  if (dares) { add({ k: 'taunt' }, { when: 'dash_hit', to: 'enemy', lasts: TOUGH.dares.taunts }); add({ k: 'grudge', much: TOUGH.dares.grudge }, { when: 'dash_hit' }); add(stat('armor', dares, true), { when: 'dash_hit', lasts: TOUGH.dares.lasts }); }
   if (bleeds) add({ k: 'pays', health: ENERGY_PATCHES.health, least: ENERGY_PATCHES.spares });
   if (hastens) add(stat(slot ? HASTENED[slot] : 'press', -hastens));
   if (ticks) add({ k: 'sooner', ms: TICK.sooner * ticks, of: 'both' }, { when: 'finisher', rests: TICK.every });

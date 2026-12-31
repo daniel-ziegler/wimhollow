@@ -9,8 +9,8 @@ import type { Feature } from './feature';
 import { grudgesOf } from './grudges';
 import { isLast } from './healing';
 
-/** plates: how many there can be, how long after one comes the next, and after how long without a new one they fall off. least: no hit loses more than this part to one plate. burrs: how close an enemy has to be, in tiles from the edge of its body, and how many count. dares: how long the armor and the anger last. In milliseconds. */
-export const TOUGH = { plates: { most: 3, rests: 1500, lasts: 12_000, least: 0.6 }, burrs: { reach: 2.5, most: 5 }, dares: { lasts: 3000 } };
+/** plates: how many there can be, how long after one comes the next, and after how long without a new one they fall off. least: no hit loses more than this part to one plate. burrs: how close an enemy has to be, in tiles from the edge of its body, and how many count. dares: how long the armor lasts, how long enemies are taunted, and the grudge they get, which nothing multiplies: Tobias's numbers. In milliseconds. */
+export const TOUGH = { plates: { most: 3, rests: 1500, lasts: 12_000, least: 0.6 }, burrs: { reach: 2.5, most: 5 }, dares: { lasts: 3000, taunts: 1000, grudge: 50 } };
 /** What everyone sees of someone: how many plates, how many enemies the Burdock counts, and for how many milliseconds the Kerchief still flies. broke: a plate took part of a hit right now. */
 export interface ToughNews { by: number; plates: number; burrs: number; dares: number; broke?: true }
 
@@ -62,7 +62,7 @@ export const tough: Feature = {
           if (has.met.has(who) || 'aside' in who && who.aside || far(who, player) >= 0.6 + ('radius' in who ? who.radius : 0.3)) continue;
           has.met.add(who); has.dares = adventure.now + TOUGH.dares.lasts;
           const id = 'kind' in who ? who.id : who.mind?.id;
-          if (id !== undefined) grudgesOf(adventure).taunt(player, [id], TOUGH.dares.lasts * boots.efficacy);
+          if (id !== undefined) grudgesOf(adventure).taunt(player, [id], TOUGH.dares.taunts, TOUGH.dares.grudge);
         }
       }
       tell(adventure, player);
