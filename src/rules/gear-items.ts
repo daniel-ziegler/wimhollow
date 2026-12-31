@@ -89,6 +89,8 @@ export const GEAR_ITEMS = {
   // Every bow takes its arrows from it.
   wooden_quiver: { name: 'Wooden Quiver', group: 'weapons', wear: 'offhand', arrows: true },
   clover_boots: { name: 'Clover Boots', group: 'weapons', wear: 'boots', dash: { charges: 1, recharge: 3000, pace: 1.05 } },
+  /** Two dashes in a row, where the Clover Boots are ready sooner. */
+  ember_clogs: { name: 'Ember Clogs', group: 'weapons', wear: 'boots', dash: { charges: 2, recharge: 4500 } },
   lightning_pendant: { name: 'Lightning Pendant', group: 'weapons', wear: 'pendant' },
   life_pendant: { name: 'Life Pendant', group: 'weapons', wear: 'pendant' },
   // These hold spirit energy and are no element, see spirit.ts.
@@ -387,6 +389,7 @@ export const GEAR_RECIPES = {
   acorn_shield: { makes: 'acorn_shield', needs: { branch: 4, stone: 2, amber: 1 } },
   silver_knives: { makes: 'silver_knives', needs: { dawnsilver: 5, soft_fur: 2, star_iron: 1 } },
   clover_boots: { makes: 'clover_boots', needs: { leather_boots: 1, soft_fur: 3, cloud_wool: 2, moon_moss: 2, reed: 3, owl_feather: 1, clover: 1, golden_mane: 1 } },
+  ember_clogs: { makes: 'ember_clogs', needs: { leather_boots: 1, ember_wood: 3, ember_feather: 1, red_resin: 2, soft_fur: 2 } },
   lightning_pendant: { makes: 'lightning_pendant', needs: { storm_pearl: 1, cloud_wool: 3, horn_chip: 1, blue_amber: 1 } },
   life_pendant: { makes: 'life_pendant', needs: { living_thread: 1, glow_gem: 1, reed: 2 } },
   buckle: { makes: 'buckle', needs: { stone: 4, wobble_stone: 2, beeswax: 1 } },

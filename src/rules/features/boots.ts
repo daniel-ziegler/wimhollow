@@ -16,7 +16,7 @@ import { dealsAs } from './sources';
 
 /** The ring around whoever dashed, if their boots have an element. It hits everyone in it once and puts the element on them. reach: in tiles, wider with the better boots. */
 export const RING = { damage: 6, reach: 2 } as const;
-const WIDER: { readonly [I in ItemId]?: number } = { clover_boots: 3 };
+const WIDER: { readonly [I in ItemId]?: number } = { clover_boots: 3, ember_clogs: 3 };
 export const ringOf = (item: ItemId): number => WIDER[item] ?? RING.reach;
 
 /** runs: how many runs in place of a dash they had made, and until when the last one goes, or 0. */
