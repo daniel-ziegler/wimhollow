@@ -1,4 +1,4 @@
-// The spirit deer to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
+// The Spirit Mount to ride: where it is, how it runs, and how it comes and goes. The drawing and the buttons share it.
 import type { Game } from '../game';
 import { around, passable, STEED_FAST } from '../../rules/steed';
 import { footingAt } from '../view/forest/soil';
@@ -27,6 +27,10 @@ const owners = new WeakSet<Game>();
 /** Whether you have bought it (rules/features/steed.ts). */
 export const ownsSteed = (game: Game) => owners.has(game);
 export const hearSteed = (game: Game, own: boolean) => { if (own) owners.add(game); else owners.delete(game); };
+const names = new WeakMap<Game, string>();
+/** What you call yours. null: it has no name yet. */
+export const steedName = (game: Game) => names.get(game) ?? null;
+export const hearSteedName = (game: Game, name: string | undefined) => { if (name) names.set(game, name); else names.delete(game); };
 const riders = new WeakMap<Game, ReadonlySet<number>>();
 const NOBODY: ReadonlySet<number> = new Set();
 /** Who rides right now, by number, you included. */
