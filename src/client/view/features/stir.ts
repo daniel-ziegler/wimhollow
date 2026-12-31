@@ -7,7 +7,7 @@ import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
 import { elementsOf } from '../../elements';
-import { actor, hush, isOther, isQuiet, share, small } from '../../others';
+import { actor, hush, isQuiet, onEnemy, share, small } from '../../others';
 import type { Game } from '../../game';
 import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
@@ -25,7 +25,6 @@ import type { Bits, Turning } from './bits';
 import type { Cuts, CutLook } from './cuts';
 import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
-import { YOURS } from './stacks';
 
 /** What things are made of, as far as a blow can tell. */
 export const MADE_OF: Record<SceneryKind, Matter | null> = { oak: 'wood', hollowtree: 'wood', pine: 'wood', vine: null, bush: 'leaves', rock: 'stone', boulder: 'stone', well: 'stone', mushroom: 'mushroom', odd: 'mushroom', grand: null };
@@ -343,7 +342,7 @@ export class Stir {
     if (glows) this.lit = now;
     for (const { id, x, z, state, hitBy, yoursAt } of imps.values()) {
       if (state !== 'dead') {
-        if (glows && burning < EMBERS.most && (ails.get(id)?.burnt ?? 0) > now) { burning++; hush(isOther(hitBy) && now - (yoursAt ?? -1e9) > YOURS); this.lights(['fire'], x, z, EMBERS.far, (_dx, _dz, away) => PASSES.foes * EMBERS.heat * (1 - away / EMBERS.far) ** 0.6, false); actor(null); }
+        if (glows && burning < EMBERS.most && (ails.get(id)?.burnt ?? 0) > now) { burning++; hush(onEnemy(yoursAt, now) < 1); this.lights(['fire'], x, z, EMBERS.far, (_dx, _dz, away) => PASSES.foes * EMBERS.heat * (1 - away / EMBERS.far) ** 0.6, false); actor(null); }
       } else if (!this.beaten.has(id)) {
         this.beaten.add(id);
         // The more fall at about the same time, the less each of them does.

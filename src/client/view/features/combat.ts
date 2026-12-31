@@ -78,7 +78,7 @@ import { stretch, stripMesh, type StripMesh } from './strip';
 import { tuneSpin, tuneSwings, type TrailLook } from './swing-knobs';
 import { AT_PERSON } from '../../../rules/features/kinds/drizzlepot';
 import { clamp, mix, out3, smooth } from '../../../rules/numbers';
-import { actor, doerOf, share, small } from '../../others';
+import { actor, doerOf, isOther, jolts, moves, onEnemy, share, small } from '../../others';
 
 const HEART = COLORS.corals[2], CREAM = COLORS.golds[3], GOLD = COLORS.golds[1];
 /** Towards the camera, for marks that float above things. It is right from the start, and copied from the camera whenever bits fly. */
@@ -165,6 +165,11 @@ class Marks {
   dispose() { this.health.dispose(); }
 }
 
+/** What a hit can break off, see `calmly`. */
+const ATTACKS: ReadonlySet<SeenImp['state']> = new Set(['wind', 'peek', 'crouch', 'swell', 'pounce', 'slash', 'rush']);
+/** For so long after your own blow it flinches as ever, in milliseconds. */
+const FELT = 500;
+
 /** How enemies lean: pushed over by a blow at `push`, for about 0.4 radians, and swinging back like a spring. It never jumps, also when the next blow comes before it stands again. squash: how much one from above flattens it. */
 const LEAN = { push: 12.5, stiff: 250, slows: 19, squash: 0.45 };
 /** How hard each weapon tips them. */
@@ -184,7 +189,9 @@ class Foe {
   private readonly squeeze = { way: 0, much: 0, at: -1e9 };
   readonly shows = waysText();
   /** The last blow that moved it. Those that come right after it only make it white. */
-  private movedAt = -1e9; private litAt = -1e9; private hitAt = -1e9;
+  private movedAt = -1e9; private litAt = -1e9; private hitAt = -1e9; private feltAt = -1e9; private litBy: number | undefined;
+  /** What it did in the last picture, since when it has been hurt, and whether that broke off an attack, which everybody has to see. */
+  private did: SeenImp['state'] = 'idle'; private hurtAt = -1e9; private broke = false;
   /** How far it leans forward by its extras. */
   private leant = 0;
   /** How high it flies just now. */
@@ -237,18 +244,29 @@ class Foe {
     if (pressed) matrix.multiply(TURN.makeRotationY(squeeze.way)).multiply(TURN.makeScale(1 + pressed * 0.45, 1 + pressed * 0.3, 1 - pressed)).multiply(TURN.makeRotationY(-squeeze.way));
     matrix.multiply(BACK.makeTranslation(-imp.x, 0, -imp.z));
   }
+  /** Hurt by somebody else, it goes on standing there, unless that broke off an attack. Then it flinches once, and more blows don't begin that anew. */
+  private calmly(imp: SeenImp, now: number): SeenImp {
+    if (imp.state !== 'hurt' || jolts.all || now - this.feltAt < FELT) return imp;
+    return this.broke ? { ...imp, t: now - this.hurtAt } : { ...imp, state: 'chase', speed: 0 };
+  }
   frame(imp: SeenImp, now: number, seconds: number) {
     // Several people hit a large one many times a second. If each blow began its flinch anew, it would never stand still.
     const soft = softOf(imp);
     // While a weapon slows in it, its blow goes on being a new one (fight.ts).
-    const held = imp.hitAt - this.hitAt;
-    if (held > 0 && held < 40) { if (this.movedAt === this.hitAt) this.movedAt = imp.hitAt; if (this.litAt === this.hitAt) this.litAt = imp.hitAt; }
+    const held = imp.hitAt - this.hitAt, { feltAt = imp.hitAt } = imp, heldOn = feltAt - this.feltAt, dead = imp.state === 'dead';
+    if (heldOn > 0 && heldOn < 40 && this.movedAt === this.feltAt) this.movedAt = feltAt;
+    if (held > 0 && held < 40 && this.litAt === this.hitAt) this.litAt = imp.hitAt;
+    // Only your own blows move it (others.ts), and those of others light it up faintly. How it dies is the same for everybody.
+    const fresh = feltAt !== this.feltAt; this.feltAt = feltAt;
+    if (dead) this.movedAt = imp.hitAt; else if (fresh && !imp.feltGentle && (feltAt - this.movedAt > restOf(soft) || feltAt < this.movedAt)) this.movedAt = feltAt;
+    if (dead || imp.hitAt !== this.hitAt && !imp.gentle && (imp.hitAt - this.litAt > WHITE_RESTS || imp.hitAt < this.litAt || !isOther(imp.hitBy) && isOther(this.litBy))) { this.litAt = imp.hitAt; this.litBy = imp.hitBy; }
     this.hitAt = imp.hitAt;
-    if (imp.hitAt - this.movedAt > restOf(soft) || imp.hitAt < this.movedAt || imp.state === 'dead') this.movedAt = imp.hitAt;
-    if (imp.hitAt - this.litAt > WHITE_RESTS || imp.hitAt < this.litAt || imp.state === 'dead') this.litAt = imp.hitAt;
+    if (imp.state === 'hurt' && this.did !== 'hurt') { this.hurtAt = now; this.broke = ATTACKS.has(this.did); }
+    this.did = imp.state;
     this.lean(imp, now, seconds);
-    const seen = slower(imp, now, soft, this.movedAt, this.litAt);
-    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id)); else this.figure.pose(seen, now, seconds);
+    const seen = slower(this.calmly(imp, now), now, soft, this.movedAt, this.litAt, this.litBy), much = onEnemy(imp.yoursAt, now);
+    seen.gentle = !!imp.gentle && dead;
+    if (this.sting) this.sting.pose(seen, now, seconds, elementsOf(this.game).ails.get(imp.id), elementsOf(this.game).shocks(imp), elementsOf(this.game).wears.has(imp.id), much); else this.figure.pose(seen, now, seconds);
     this.worn?.frame(imp.state === 'dead' ? undefined : elementsOf(this.game).wears.get(imp.id), imp.facing, imp.id, now, isWinding(imp.state) ? clamp((1 - imp.held) / 0.35) : 0);
     // On the mountain all of it goes up or down with the ground there. In the forest only its feet do.
     if (this.game.land.beyond(imp.x, imp.z)) this.group.position.y = aboveYou(imp.x, imp.z);
@@ -1098,7 +1116,7 @@ class CombatScene implements Scene {
     const { fight, game } = this, seconds = Math.min(elapsedMs, 100) / 1000;
     fight.frame(now, elapsedMs);
     for (const [id, foe] of this.foes) if (!fight.imps.has(id)) { this.group.remove(foe.group); foe.dispose(); this.foes.delete(id); }
-    for (const h of fight.happened) if (h.t === 'hit') { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
+    for (const h of fight.happened) if (h.t === 'hit' && moves(h.by)) { const imp = fight.imps.get(h.imp); if (imp) this.foes.get(h.imp)?.struck(imp, h.dir, h.far ? 0 : acrossOf(h.weapon, fight.swings.get(h.by)?.move ?? 0), h.weapon); }
     const until = performance.now() + NEW_MS, { you } = game, at = game.people.get(you)?.shown;
     let made = 0;
     // The nearest first, and the others in the next pictures. They come into sight a little later at most.
@@ -1370,7 +1388,7 @@ class CombatScene implements Scene {
     // The tip of a spear hits harder than the rest of it.
     if (happened.some(o => o.t === 'tip' && o.by === h.by)) hard *= 1.5;
     this.marks.show({ id: h.imp, by: h.by, x: h.x, z: h.z, dir: h.dir, weapon: h.weapon, move, across, hard, element, wide, tall: (imp && FIGURES[h.kind].tallNow?.(imp)) ?? tall, among, quiet: h.by !== this.game.you, from: h.far ? undefined : this.game.people.get(h.by)?.shown }, FACING);
-    if (imp) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), now);
+    if (imp && moves(h.by)) this.foes.get(h.imp)?.squeezed(imp, drivenBy(h.dir, across), l.squeeze * Math.sqrt(hard) * (across === null ? 0.5 : 1), now);
   }
 
   /** A push against what somebody holds, which their arm and body give way to within a few pictures (`yields`) and then take back. */
@@ -1433,7 +1451,7 @@ class CombatScene implements Scene {
       case 'boom': this.stir.ring(h.x, h.z, 2.4, 1, now); break;
       case 'scooped': bits.throw('dust', 9, h.x, h.z, h.dir + Math.PI, 0.9, 3.2, SOIL); bits.throw('petal', 3, h.x, h.z, h.dir + Math.PI, 0.8, 2.4, FRESH); if (h.by === this.game.you) this.kicks(h.dir + Math.PI, h.many ? 0.2 : 0.06, now); break;
       case 'crashed': {
-        for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < 0.7) this.foes.get(imp.id)?.squeezed(imp, h.dir, 0.4, now);
+        if (moves(h.by)) for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < 0.7) this.foes.get(imp.id)?.squeezed(imp, h.dir, 0.4, now);
         bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 4, DUST); bits.throw('dust', 5, h.x, h.z, 0, Math.PI, 2.6, SOIL); this.stir.ring(h.x, h.z, 1.9, 1, now);
         if (h.by === this.game.you) this.kicks(h.dir, Math.min(0.26, 0.14 + 0.04 * h.many), now);
         break;
@@ -1443,7 +1461,7 @@ class CombatScene implements Scene {
       case 'drum': {
         // Whoever it meets is pressed flat for a moment, and the picture stops with them.
         const mine = h.by === this.game.you, { x, z } = this.game.position, away = Math.hypot(x - h.x, z - h.z);
-        for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
+        for (const imp of this.fight.imps.values()) if (Math.hypot(imp.x - h.x, imp.z - h.z) < h.reach + 0.6) { if (moves(h.by)) this.foes.get(imp.id)?.squeezed(imp, Math.atan2(imp.x - h.x, imp.z - h.z), 0.45, now); this.star(imp.x, 0.62, imp.z, 0.62, now); }
         this.stir.ring(h.x, h.z, h.reach + 1.2, 1.6, now); bits.throw('dust', 14, h.x, h.z, 0, Math.PI, 5, DUST, 0.08, 0.6);
         if (mine) this.fight.halt(75);
         if (away < 6) this.jolt(FACING_DOWN, 0.34 * (1 - away / 6), now);

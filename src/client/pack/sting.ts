@@ -1,6 +1,7 @@
 // How any enemy takes an element, on top of its own poses. Fire leaves it sooty and shivering, a small shock makes it twitch, and a stun locks every muscle.
 import * as THREE from 'three';
 import type { Ail } from '../elements';
+import { others } from '../others';
 import type { SeenImp } from '../fight';
 import type { Figure } from '../view/features/figures';
 import { cover, flashesOf, type Fused } from '../view/fused';
@@ -20,7 +21,7 @@ void main() {
   if (uZap == 1) { // One or two sparks over a body that is a little darker, not a net of them. At the first moment it is all light.
     float l = abs(ns(q*.95 + uSeed*vec2(3.7, 5.3)) - .5) + (ns(q*.8 + uSeed*vec2(-4.1, 2.9)) > .5 ? 1. : 0.);
     c = l < .02 ? uColors[3] : l < .042 ? uColors[2] : lit > .35 ? uColors[0] : uColors[0]*.4; float solid = l < .042 ? 1. : .3;
-    c = mix(c, lit > -.1 ? uColors[3] : uColors[2], uLevel); o = vec4(screen(c), mix(solid, .97, uLevel)); return;
+    c = mix(c, lit > -.1 ? uColors[3] : uColors[2], uLevel); o = vec4(screen(c), mix(solid, .97, uLevel)*uSolid); return;
   }
   // Soot from the feet up, with a glowing edge.
   float over = uLevel - vAt.y - (cell(q*2.).z*.22 + ns(q*3.5)*.12); if (over < 0.) discard;
@@ -50,13 +51,13 @@ export class Sting {
 
   private flash(color: string, power: number) { for (const f of this.flashes) { f.color.set(color); f.opacity = power; f.visible = true; } }
 
-  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined, /** Lightning stunned it, if anything did. */ shocked = true, /** Fire shows on it as a look of its own, see worn.ts. */ worn = false) {
+  pose(imp: SeenImp, now: number, seconds: number, ail: Ail | undefined, /** Lightning stunned it, if anything did. */ shocked = true, /** Fire shows on it as a look of its own, see worn.ts. */ worn = false, /** How much shows of what is on it: less if only others hit it (others.ts). */ much = 1) {
     const { group } = this.figure, stunned = imp.state === 'stunned', dead = imp.state === 'dead';
     group.scale.divide(this.own); group.rotation.z -= this.roll; this.own.set(1, 1, 1); this.roll = 0;
     if (this.was && !stunned) this.freed = now;
     this.was = stunned;
     const twitch = ail && !dead ? now - ail.twitch : 1e9, burning = ail && !dead ? now - ail.burn : 1e9, flare = !stunned && burning < FLARE, faint = stunned ? 0 : 1 - clamp(twitch / ZAP.shakes);
-    const seen: SeenImp = stunned ? { ...imp, state: 'hurt', t: 1e6, speed: 0, hitAt: -1e9, litAt: -1e9, mad: false } : imp.gentle || flare || faint ? { ...imp, ...(imp.gentle && { hitAt: -1e9, litAt: -1e9 }), wince: flare || twitch < FACE } : imp;
+    const seen: SeenImp = stunned ? { ...imp, state: 'hurt', t: 1e6, speed: 0, hitAt: -1e9, litAt: -1e9, mad: false } : imp.gentle || flare || faint ? { ...imp, ...(imp.gentle && { hitAt: -1e9, litAt: -1e9 }), wince: flare && much === 1 || twitch < FACE && !ail?.still } : imp;
     this.figure.pose(seen, now, seconds);
     for (const c of this.coats) c.on = false;
     for (const c of this.faces) c.on = false;
@@ -64,13 +65,13 @@ export class Sting {
 
     const { own } = this, n = Math.floor(now / 34) + imp.id * 13;
     if (faint > 0) { // Only a twitch, on top of whatever it is doing.
-      const hard = faint * ZAP.shake * (imp.soft ?? 1);
+      const hard = ail?.still ? 0 : faint * ZAP.shake * (imp.soft ?? 1);
       this.roll += jump(n) * 0.06 * hard; own.set(1 + 0.04 * hard, 1 + jump(n + 0.4) * 0.03 * hard, 1 + 0.04 * hard);
       group.position.x += jump(n + 0.1) * 0.025 * hard; group.position.z += jump(n + 0.6) * 0.025 * hard;
     }
     if (flare) {
-      const k = (1 - burning / FLARE) * (imp.soft ?? 1); this.roll += Math.sin(burning / 24) * 0.05 * k; own.y *= 1 - 0.06 * k;
-      if (burning < 90) this.flash(LOOK.fire.bright, 0.6);
+      const k = much < 1 ? 0 : (1 - burning / FLARE) * (imp.soft ?? 1); this.roll += Math.sin(burning / 24) * 0.05 * k; own.y *= 1 - 0.06 * k;
+      if (burning < 90) this.flash(LOOK.fire.bright, 0.6 * much);
     }
     const u = this.paint.uniforms, l = LOOK.lightning, f = LOOK.fire;
     let shown = false;
@@ -80,16 +81,16 @@ export class Sting {
       const beat = Math.floor(now / 55) + imp.id * 17, hard = 0.3 * (1 - 0.5 * clamp(imp.t / 1300)), down = 1 - clamp(imp.t / 110), tall = (1.1 + jump(beat + 0.2) * 0.025) * (1 - 0.35 * down), wide = 0.96 / Math.sqrt(tall) + 0.15 * down;
       group.position.x += jump(beat) * 0.045 * hard; group.position.z += jump(beat + 0.5) * 0.045 * hard; group.position.y += 0.04 * (1 - down);
       own.set(wide, tall, wide); this.roll = jump(beat + 0.7) * 0.13 * hard;
-      shown = true; u.uZap!.value = 1; u.uLevel!.value = imp.t < 60 ? 1 : 0; u.uSeed!.value = Math.floor(now / 260) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
+      shown = true; u.uZap!.value = 1; u.uSolid!.value = 1; u.uLevel!.value = imp.t < 60 ? 1 : 0; u.uSeed!.value = Math.floor(now / 260) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
     } else if (now - this.freed < FRIZZ) { // It lets go, and sags.
       const q = (now - this.freed) / FRIZZ; own.y *= 1 - 0.15 * Math.sin(q * Math.PI); this.roll += Math.sin((now - this.freed) / 62) * 0.09 * (1 - q);
     }
     if (faint > 0 && twitch < ZAP.current) { // The current runs over it once.
-      shown = true; u.uZap!.value = 1; u.uLevel!.value = twitch < ZAP.flashes ? ZAP.flash : 0; u.uSeed!.value = Math.floor(now / 90) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
+      shown = true; u.uZap!.value = 1; u.uSolid!.value = ail?.still ? others.strength : 1; u.uLevel!.value = twitch < ZAP.flashes ? ZAP.flash : 0; u.uSeed!.value = Math.floor(now / 90) % 97 + imp.id; u.uColors!.value = [l.deep, l.middle, l.bright, l.core].map(linear);
     } else if (!stunned && !worn && ail && now < ail.burnt) { // It smolders, and shivers a little.
-      const long = ail.burnt - ail.burn, q = clamp(burning / long), k = clamp((burning - 110) / 90) * (1 - smooth(q));
+      const long = ail.burnt - ail.burn, q = clamp(burning / long), k = clamp((burning - 110) / 90) * (1 - smooth(q)) * (much < 1 ? 0 : 1);
       this.roll += Math.sin(burning / 58) * 0.03 * k;
-      shown = true; u.uZap!.value = 0; u.uSolid!.value = 0.88; u.uLevel!.value = 0.95 * Math.min(1, burning / 110) * (1 - clamp((q - 0.45) / 0.55) ** 1.4); u.uColors!.value = ['#2a1722', '#4a2a2e', f.middle, f.bright].map(linear);
+      shown = true; u.uZap!.value = 0; u.uSolid!.value = 0.88 * much; u.uLevel!.value = 0.95 * Math.min(1, burning / 110) * (1 - clamp((q - 0.45) / 0.55) ** 1.4); u.uColors!.value = ['#2a1722', '#4a2a2e', f.middle, f.bright].map(linear);
     }
     group.scale.multiply(own); group.rotation.z += this.roll;
     if (!shown) return;

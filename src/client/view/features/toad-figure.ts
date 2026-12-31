@@ -220,7 +220,7 @@ export class ToadFigure {
   get charges() { return this.swing.begins; }
 
   /** A blow landed. strong: 1 for most, and more for a heavy one. bright: how white it gets. */
-  hurt(strong: number, bright: number) { this.jolt = strong; this.light.hurt(strong, bright); }
+  hurt(strong: number, bright: number, /** Not for the blows of others, see others.ts. */ jolts = true) { if (jolts) this.jolt = strong; this.light.hurt(strong, bright); }
   /** Goes on while the picture holds still: it is white for a moment, and so is its outline, which shows behind trees. */
   shine(ms: number) { this.light.shine(ms); }
   /** What elements leave on it. */

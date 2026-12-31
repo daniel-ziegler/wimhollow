@@ -28,7 +28,7 @@ import { MagicBolts } from './magic-bolts';
 import { WandWaves } from './wand-waves';
 import { knobsFor, tuned } from '../../tune';
 import type { FeatureView, Scene } from './scene';
-import { actor, fades, fewer, hush, isQuiet, share } from '../../others';
+import { actor, fades, fewer, hush, isQuiet, moves, share } from '../../others';
 
 /** The outer and the inner color of each, by element. */
 const COLOR: Record<Element, readonly [number, number]> = { fire: [0xff8722, 0xfff0a8], lightning: [0x86b5f4, 0xe4ffff], life: [0x4fc26a, 0xe6ffc8], wind: [0x5cc4b8, 0xf2fffa], shadow: [0x6a35a8, 0xe2b8ff], radiance: [0xf2b93a, 0xfffbe0] };
@@ -175,7 +175,7 @@ function live(game: Game): Scene {
           leavesTip(by); fight.charging.delete(by);
           const ends = path.map(([px, pz, id]) => {
             const body = hits ? middleOf(game, group, id, px, pz) : null, at = body?.at ?? (() => ({ x: px, y: 0.5, z: pz })), front = body?.front ?? 0.6;
-            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) elementsOf(game).ail(id).twitch = performance.now(); } };
+            return { at, front, body: !!body, lands: () => { if (body) storm.zap(at, 1 + 0.3 * power, front); if (id) Object.assign(elementsOf(game).ail(id), { twitch: performance.now(), still: !moves(by) }); } };
           });
           // One ray from the staff's end to the last enemy, just as thick everywhere and however long it was charged.
           storm.chain(element, backOfStaff(by, dir, x, z), ends, rayOf(element ?? 'lightning'));

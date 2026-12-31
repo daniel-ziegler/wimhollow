@@ -24,6 +24,15 @@ export function settle(fights: boolean, passed: number) {
   calm = fights ? Math.max(0, calm - passed / FADES) : Math.min(1, calm + passed / FADES); mix();
 }
 
+/** Whether what others hit jolts, leans and flinches as much as from your own hits. With several people around one enemy it never stood still. In the address: `&jolts=all`. */
+export const jolts = { all: false };
+/** Whether a blow by this person moves the body that it hits, on this screen. Where the enemy really is stays the same for everybody. */
+export const moves = (by: number | null | undefined): boolean => jolts.all || !isOther(by);
+/** For so long after your last hit, what is on an enemy, such as a burn, shows in full: it is partly yours. Nobody keeps whose each stack is. */
+const YOURS = 3000;
+/** How much shows of what is on an enemy that you hit last at this moment. */
+export const onEnemy = (yoursAt: number | undefined, now: number): number => (now - (yoursAt ?? -1e9) > YOURS ? others.strength : 1);
+
 /** A small heart over a friend who has little health left, in place of the name and bar that were there. below: from how little on, as a part of all their health. It goes a little above that. In the address: `&hurt=0.5`, and 0 leaves it out. */
 export const hurtSign = { on: true, /** Their whole health in a small bar instead (ally-bars.ts). */ bar: true, below: 0.35, gone: 0.07 };
 
@@ -32,6 +41,7 @@ export function askedOf(query: URLSearchParams) {
   const part = (name: string) => { const n = Number.parseFloat(query.get(name) ?? ''); return n >= 0 && n <= 1 ? n : null; }, much = part('others'), rest = part('rest'), hurt = part('hurt');
   if (much !== null) setOthers(much);
   if (rest !== null) setRest(rest);
+  if (query.has('jolts')) jolts.all = query.get('jolts') === 'all';
   if (hurt !== null) { hurtSign.on = hurt > 0; if (hurt) hurtSign.below = hurt; }
 }
 
