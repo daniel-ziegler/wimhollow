@@ -149,12 +149,12 @@ export class SeamantisFigure extends BossFigure {
       y += 0.42 * big * Math.sin(over(age, at - 0.2, at + 0.03) * Math.PI) - after * 0.16;
       return cut;
     };
-    /** Her swing while she runs after somebody: her arms carry it, out to one side and in a wide arc around her to the other. Her body only follows, a little. */
+    /** Her swing while she runs after somebody: her arms carry it, out to one side and in a wide arc around her to the other. Her hips go first and her body turns along about half as far as the blades, which makes the arc wider still. */
     const reaches = (dir: number, at: number, rest: number) => {
-      const back = over(age, 0.02, at - 0.2), strain = over(age, at - 0.32, at - 0.1), cut = over(age, at - 0.1, at + 0.03), past = over(age, at + 0.02, at + 0.18), stays = 1 - rest, wind = -(back * 1.25 + strain * 0.3) * (1 - cut), round = dir * (wind + (1.3 + past * 0.35) * cut) * stays, calm = dir * (wind * 0.3 * (1 - cut) + 0.4 * cut * stays);
+      const back = over(age, 0.02, at - 0.2), strain = over(age, at - 0.32, at - 0.1), hips = over(age, at - 0.15, at), cut = over(age, at - 0.1, at + 0.03), past = over(age, at + 0.02, at + 0.2), stays = 1 - rest, wind = -(back * 1.4 + strain * 0.35), round = dir * (wind * (1 - cut) + (1.5 + past * 0.45) * cut) * stays, body = dir * (wind * 0.45 * (1 - hips) + (0.72 + past * 0.14) * hips) * stays;
       this.arming = Math.min(1, back + cut) * stays; open = 0.05; fast = 60; quick = 30;
       ry = round * 1.1; px = Math.sin(round) * 1.7; pz = 0.35 + Math.cos(round) * 1.1 + cut * 0.35 * stays; py = 1.72 + strain * 0.1 * (1 - cut) - cut * 0.22 * stays; rz = -round * 0.18;
-      twist = calm; lean = 0.12 + cut * 0.14 * stays; bodyX = calm * 0.2; bodyZ = (cut * 0.25 - back * 0.08 * (1 - cut)) * stays; bank = -calm * 0.15; headY = -calm * 0.4;
+      twist = body; lean = 0.12 - strain * 0.08 * (1 - hips) + hips * 0.26 * stays; bodyX = body * 0.32; bodyZ = (hips * 0.48 - (back * 0.16 + strain * 0.1) * (1 - hips)) * stays; bank = -body * 0.2; headY = -body * 0.35; low = strain * 0.18 * (1 - hips);
     };
     this.arming = 0;
     if (act === 'slash' && LARGE.on) {
