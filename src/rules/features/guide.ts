@@ -158,7 +158,7 @@ function putBy(adventure: Adventure, mid: readonly [x: number, z: number], kind:
   }
 }
 /** Around the place where most people put down their first workbench. */
-const CAMP_STONES: readonly (readonly [x: number, z: number])[] = [[81, 78], [84.5, 88], [90, 82.5], [77.5, 86]];
+const CAMP_STONES: readonly (readonly [x: number, z: number])[] = [[76.5, 82], [84.5, 88], [90, 82.5], [77.5, 86]];
 /** What lies along the longer trail from the start: a big rock on the way up, and some stones near the first workbench. */
 function layAlong(adventure: Adventure) {
   if (adventure.recall('guide:along') || adventure.land.map.places?.without === undefined) return;
