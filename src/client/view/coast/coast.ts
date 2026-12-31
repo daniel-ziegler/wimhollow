@@ -126,6 +126,8 @@ export class CoastView {
       const n = Math.round(s / EACH); if (n % PUFFS) continue;
       const front = nx * 0.669 + nz * 0.743, { u, v } = onMountain(x, z);
       if (front > -0.15 || this.coast.misty(x, z) < 0.62 || (besideBridge(u, v) < 4.5 && v < 34)) continue;
+      // Nor in a small notch, with a cliff right behind it up the screen, which it would hide.
+      if ([1.5, 3, 4.5, 6].some(d => this.coast.land(x + nx - 0.707 * d, z + nz - 0.707 * d) > -0.2)) continue;
       const wide = 1.3 + 1.5 * chance(n, 3, 981), out = 0.7 + 1.1 * chance(n, 5, 982), low = -0.75 + 0.5 * chance(n, 7, 983) - 1.6 * between(-0.5, -0.15, front), first = at.length / 3;
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) { at.push(x + nx * out + rx * a * wide, low + b * wide, z + nz * out + rz * a * wide); look.push(a, b, n % 289); }
       index.push(first, first + 1, first + 2, first, first + 2, first + 3);
