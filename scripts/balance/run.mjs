@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const KINDS = { allies: 'allies', gains: 'gains', farm: 'farm', strongholds: 'strongholds', isles: 'isles', builds: 'builds-run', elements: 'elements', combos: 'combos', groups: 'groups', mantis: 'mantis', wartlock: 'wartlock', camps: 'camps', tiers: 'tiers', elites: 'elites', patchwork: 'boards' };
+const KINDS = { league: 'league', read: 'league-read', roster: 'roster-make', pick: 'roster-pick', allies: 'allies', gains: 'gains', farm: 'farm', professions: 'professions', strongholds: 'strongholds', isles: 'isles', builds: 'builds-run', elements: 'elements', combos: 'combos', groups: 'groups', mantis: 'mantis', wartlock: 'wartlock', camps: 'camps', tiers: 'tiers', elites: 'elites', stuns: 'stuns', patchwork: 'boards' };
 const asked = Object.keys(KINDS).find(kind => process.argv.includes(`--${kind}`)), what = `${asked ? KINDS[asked] : 'run'}.ts`; process.argv = process.argv.filter(a => a !== `--${asked}`);
 const folder = mkdtempSync(join(tmpdir(), 'balance-')), file = join(folder, 'run.mjs');
 try {

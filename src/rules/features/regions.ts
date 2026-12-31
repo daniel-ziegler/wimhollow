@@ -87,6 +87,8 @@ function sign(adventure: Adventure) {
 
 /** Who opens the chests of the camps with land of their own (isles/). */
 export const OPENERS = new WeakMap<Adventure, (player: Player, chest: Thing) => void>();
+/** Who opens a chest first in a world that is only for trying (builds.ts). It returns false for one that it leaves to this file. */
+export const TRIED = new WeakMap<Adventure, (player: Player, chest: Thing) => boolean>();
 
 export const regions: Feature = {
   gear: true,
@@ -110,6 +112,7 @@ export const regions: Feature = {
   use: {
     camp_chest(adventure, player, chest) {
       if (chest.state.region === 'isle') { OPENERS.get(adventure)?.(player, chest); return; }
+      if (TRIED.get(adventure)?.(player, chest)) return;
       const what = CHESTS[String(chest.state.region)];
       if (!what || chest.state.open) return;
       const guards = [...impsIn(adventure).values()].filter(imp => guardsIt(imp, chest));

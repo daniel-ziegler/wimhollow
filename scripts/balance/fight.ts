@@ -7,7 +7,6 @@ import { buildOf, type Build } from '../../src/rules/features/build';
 import { healthOf, isDown } from '../../src/rules/features/combat';
 import { liftPockets, lay } from '../../src/rules/features/patchwork';
 import { rightOf } from '../../src/rules/clicks';
-import { isRaised } from '../../src/rules/features/shield';
 import { healthFor } from '../../src/rules/features/bosses/alike';
 import { Bellwether } from '../../src/rules/features/bosses/bellwether';
 import { ahead, inLane, isIn, outOf, type Mark } from '../../src/rules/features/bosses/marks';
@@ -29,11 +28,11 @@ export const MORE = (process.env.MORE ?? '').split(',').filter(Boolean).map(Numb
 // "FIRST=on" gives the Seamantis the weaker blows of a first meeting.
 const FIRST = process.env.FIRST === 'on';
 
-const HOLDS = new Set<string>(['storm_staff', 'silver_shield']);
+const HOLDS = new Set<string>(['storm_staff']);
 
 export type BossName = 'seamantis' | 'wartlock' | 'bellwether';
 export type Pieces = readonly (readonly (string | number)[])[];
-export interface Result { won: boolean; seconds: number; downs: number; /** How often nobody was left standing. */ wipes: number; stuns: number; blocks: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number>; /** For each attack: the harm of all its hits, how many hits, how many people were hit at the same moment on average, and whom it knocked out. */ blame: Record<string, { harm: number; hits: number; at: number[]; downs: number }> }
+export interface Result { won: boolean; seconds: number; downs: number; /** How often nobody was left standing. */ wipes: number; stuns: number; taken: number[]; healed: number[]; aimed: number[]; dealt: number; /** How often the boss did what. */ acts: Record<string, number>; /** For each attack: the harm of all its hits, how many hits, how many people were hit at the same moment on average, and whom it knocked out. */ blame: Record<string, { harm: number; hits: number; at: number[]; downs: number }> }
 
 const valley = LANDS['valley-1'](), OPEN = { ...valley, tiles: valley.tiles.map(() => 'grass' as const), scenery: [] };
 const random = (seed: number) => { let n = seed; return () => (n = (n * 48271) % 2147483647) / 2147483647; };
@@ -61,7 +60,7 @@ function wayOut(p: { x: number; z: number }, all: readonly Mark[]): number {
 export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as BossName, health = 0, skill = 0.4, seed = 1, most = 300, rights = false, /** They leave a mark by the shortest way out of all of them, and not away from the boss. */ /** So many seconds they are gone after a fall, because in the game they wake up far away. Once all are gone at the same time, the fight is lost. */ walks = 0, sidesteps = false } = {}): Result & { builds: Build[] } {
   let now = 1e12;
   const luck = random(seed * 7919 + 13), will = random(seed * 104729 + 7), skip = () => {}, { spawn } = OPEN;
-  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, wipes: 0, stuns: 0, blocks: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {}, blame: {} };
+  const world = new World(OPEN as never), result: Result = { won: false, seconds: most, downs: 0, wipes: 0, stuns: 0, taken: roles.map(() => 0), healed: roles.map(() => 0), aimed: roles.map(() => 0), dealt: 0, acts: {}, blame: {} };
   interface Danger { x: number; z: number; r: number; seen: number; until: number; id: number }
   let dangers: Danger[] = [], serial = 0, lobbed = 0, doing = () => 'other';
   interface Bot { p: Player; pieces: Pieces; seq: number; health: number; minds: Map<string, boolean>; gone: number; dash: number; dashAt: number; rests: number; from: Record<string, number> }
@@ -76,8 +75,8 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         if (n.t === 'ball') add(n.to[0], n.to[1], TOAD.fire.blast, 1500, 350);
         else if (n.t === 'burst') add(n.x, n.z, TOAD.burn.radius, 4000, 0);
         else if (n.t === 'drop') { if (n.r) lobbed = now; add(n.x, n.z, n.r ?? TOAD.rain.radius, 650 + (n.burns ?? 1) * 1000, n.r ? 200 : 350); }
-      } else if (feature === 'guard' && n.block && n.clean) result.blocks++;
-      else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { result.healed[i]! += n.much; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + n.much; } }
+      }
+      else if (feature === 'healing' && 'heal' in n) { const i = of(n.heal); if (i >= 0) { const got = n.got ?? n.much; result.healed[i]! += got; bots[i]!.from[n.from] = (bots[i]!.from[n.from] ?? 0) + got; } }
       else if (feature === 'combat' && 'bit' in n) { const by = result.blame[doing()] ??= { harm: 0, hits: 0, at: [], downs: 0 }; by.hits++; by.at.push(now); if (n.health === 0) { result.downs++; by.downs++; } }
     },
   }, true, true);
@@ -116,7 +115,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       let dx = 0, dz = 0, flees = false, hurry = false;
       const away = (at: { x: number; z: number }, much: number) => { const d = Math.hypot(p.x - at.x, p.z - at.z) || 0.01; dx += (p.x - at.x) / d * much; dz += (p.z - at.z) / d * much; flees = true; };
       for (const d of dangers) if (now >= d.seen && Math.hypot(p.x - d.x, p.z - d.z) < d.r + 0.25 && notices(`d${d.id}`)) { away(d, 2); if (now < lobbed + LOB.falls * 1000) hurry = true; }
-      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), shield = slots.offhand?.item === 'acorn_shield', staff = slots.weapon?.item === 'bloom_staff' || slots.weapon?.item === 'cloud_staff', bow = slots.weapon?.item === 'willow_bow' || slots.weapon?.item === 'ramhorn_bow';
+      const gap = Math.hypot(p.x - boss.x, p.z - boss.z), dir = Math.atan2(boss.x - p.x, boss.z - p.z), staff = slots.weapon?.item === 'bloom_staff' || slots.weapon?.item === 'cloud_staff', bow = slots.weapon?.item === 'willow_bow' || slots.weapon?.item === 'ramhorn_bow';
       const comes = toad ? toad.act === 'smash' && age > 0.3 && age < TOAD.smash.lands && Math.hypot(p.x - toad.aim.x, p.z - toad.aim.z) < TOAD.smash.radius + 0.3
         || (toad.act === 'slash' && age > 0.2 && age < TOAD.slash.lands || toad.act === 'double' && age < 0.95) && gap < TOAD.slash.radius + 0.2
         : marks.some(m => m.since > 0.3 && isIn(m.mark, p));
@@ -134,11 +133,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
         const px = p.x - toad.x, pz = p.z - toad.z, sx = Math.cos(toad.facing), sz = -Math.sin(toad.facing), side = px * sx + pz * sz, on = px * Math.sin(toad.facing) + pz * Math.cos(toad.facing);
         if (on > 0 && Math.abs(side) < HUNT.wide + 0.6 && notices(`h${attack}`)) { dx += sx * (side < 0 ? -2 : 2); dz += sz * (side < 0 ? -2 : 2); flees = true; hurry = age > HUNT.aims - HUNT.locks; }
       }
-      if (shield) {
-        // Up just before a blow, and down again.
-        const wants = comes && notices(`a${attack}`);
-        if (wants !== isRaised(adventure, p)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, up: wants });
-      } else if (sidesteps && comes) {
+      if (sidesteps && comes) {
         // Each mark is seen or missed by itself, as people do.
         const seen = marks.filter(m => m.since > 0.3 && isIn(m.mark, p)).some(m => notices(`m${attack}:${Math.round(i - m.since * 1000 / STEP_MS)}`));
         if (seen) { const out = wayOut(p, marks.map(m => m.mark)); dx = Math.sin(out); dz = Math.cos(out); flees = true; hurry = marks.some(m => m.mark.shape === 'spot' && isIn(m.mark, p)); }
@@ -152,7 +147,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       if (dash) { b.dash = dash < 4 ? dash + 1 : 0; if (long < 0.05) { dx = Math.cos(dir); dz = -Math.sin(dir); } }
       const l = Math.hypot(dx, dz);
       if (l > 0.05) world.receive(p, ++b.seq, [{ dx: dx / l, dz: dz / l, ...(dash && { dash }) }], face); else world.look(p, face);
-      if (dash || boss.act === 'rise' || isRaised(adventure, p)) continue;
+      if (dash || boss.act === 'rise') continue;
       if (i % 20 === 0) b.rests = will() < skill ? 0 : 1;
       if (b.rests) continue;
       const others = bots.map(o => o.p).filter(o => o !== p && !isDown(adventure, o) && Math.hypot(o.x - p.x, o.z - p.z) < 7), share = (o: Player) => { const h = healthOf(adventure, o); return h.health / h.most; };
@@ -160,7 +155,7 @@ export function fight(roles: readonly Pieces[], { boss: which = 'wartlock' as Bo
       if (staff) FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now, at: weak && share(weak) > share(p) + 0.25 ? [p.x + 5 * Math.cos(dir), p.z - 5 * Math.sin(dir)] : weak ? [weak.x, weak.z] : null } as never);
       else if (gap < (bow ? 8 : 3.7)) {
         // A right click whenever one is ready, but not the kinds that people hold, which begin another way.
-        if (rights && !shield && slots.pendant && rightOf(slots.weapon!.item) && !HOLDS.has(slots.weapon!.item)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: boss.x, z: boss.z });
+        if (rights && slots.pendant && rightOf(slots.weapon!.item) && !HOLDS.has(slots.weapon!.item)) FEATURES.abilities.ask!(adventure, p, { press: 'offhand', dir, x: boss.x, z: boss.z });
         FEATURES.combat.ask!(adventure, p, { punch: dir, seen: now });
       }
       if (gap < 8 && slots.pendant) { if (slots.pendant.item === 'fire_pendant') FEATURES.fireball.ask!(adventure, p, { cast: dir }); else FEATURES.abilities.ask!(adventure, p, { press: 'pendant', dir }); }

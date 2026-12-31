@@ -12,6 +12,7 @@ import type { Feature } from './feature';
 import { glowOf } from './glow';
 import type { Imp } from './imps';
 import { kindOf } from './kinds';
+import { dealsAs } from './sources';
 
 /** Distances in tiles, times in milliseconds. fast: in tiles a second, and freeFast for one from a Buckle, which flies beside the light of the Silver Sword (tiers.ts). each: how much more the main hand of whoever threw them does to an enemy, for each knife in it. lies: how long one stays in an enemy or on the ground. near: how close you have to walk to pick it up. */
 export const KNIVES = { most: 4, damage: 8, reach: 7, wide: 0.35, fast: 18, freeFast: 28, wait: 300, each: 0.05, lies: 8000, near: 0.9, /** How far away an enemy lets go of them. */ lost: 25 } as const;
@@ -28,6 +29,8 @@ export type OffhandNews =
   | { t: 'back'; by: number; ids: readonly number[]; x: number; z: number }
   /** Free ones, which vanish where they are. */
   | { t: 'gone'; ids: readonly number[] }
+  /** A blow has set several off that come in so many milliseconds, only for how it looks. */
+  | { t: 'soon'; by: number; ms: number }
   /** Only for whoever has them. */
   | { t: 'knives'; left: number };
 
@@ -52,7 +55,7 @@ const might = (adventure: Adventure, player: Player, piece: SlotBuild) => piece.
 /** Harm by an off-hand, with what its pendant does on top. */
 function deal(adventure: Adventure, player: Player, who: Enemy, damage: number, piece: SlotBuild) {
   if (!alive(adventure, who)) return;
-  harm(adventure, player, who, tenth(damage), piece);
+  dealsAs('ability', () => { harm(adventure, player, who, tenth(damage), piece); });
   for (const element of piece.elements) if (element === 'life' || alive(adventure, who)) add(adventure, player, element, [who], damage, piece.efficacy);
 }
 
@@ -137,7 +140,7 @@ STRUCK.push((adventure, { player, who, damage }) => {
   const knives = buildOf(adventure, player).slots.offhand;
   if (knives?.item !== 'silver_knives') return;
   const stuck = stateOf(adventure).out.filter(o => o.by === player && o.who === who).length;
-  if (stuck && alive(adventure, who)) harm(adventure, player, who, tenth(damage * KNIVES.each * knives.efficacy * stuck));
+  if (stuck && alive(adventure, who)) dealsAs('ability', () => { harm(adventure, player, who, tenth(damage * KNIVES.each * knives.efficacy * stuck)); });
 });
 
 Object.assign(ABILITIES, { silver_knives: fling });

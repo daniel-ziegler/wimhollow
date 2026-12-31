@@ -1,8 +1,8 @@
 // The new Healer imp: a lanky camomile. Its head is the blossom, its body a thin stem with leaves for a skirt and a shawl, and it walks on roots.
-// In its long right arm it holds a branch that is still growing, with a bud that opens and shines while it mends (features/healer.ts draws the vine that flows from there).
+// In its long right arm it holds a branch that is still growing, with a bud that opens and shines while it mends (features/healer.ts draws the beam that flows from there).
+// For its large heal it twirls the branch overhead with both hands, hops, and slams it into the ground in front of it.
 import * as THREE from 'three';
-import { reactsOf } from '../../../rules/features/reacts';
-import { NEW_MENDER, RING, SAP } from '../../../rules/features/kinds/new-mender';
+import { NEW_MENDER, SAP } from '../../../rules/features/kinds/new-mender';
 import { clamp, out3, smooth } from '../../../rules/numbers';
 import type { SeenImp } from '../../fight';
 import { even, petal, type Egg } from '../face';
@@ -10,7 +10,7 @@ import { Model, tube } from '../model';
 import { ball, Beast, faceOn, hump, join, lathe, O, onFace, past, TAU, type Mood } from './beast';
 import type { Core } from './cores';
 import type { Spots } from './rank-looks';
-import { whiteAt } from './reacts';
+import { reactsFor, whiteAt } from './reacts';
 
 const HUES = { stem: 0x9a6b42, dark: 0x6e4a32, leaf: 0x3f8a4c, pale: 0x86bf5a, white: 0xfffaf0, shade: 0xeadfca, gold: 0xf4bd3f, amber: 0xd98f2a, light: 0xd8ffa0, bud: 0x9be86a } as const;
 /** Everything stands this high: the hips, the shoulders, the middle of the head. */
@@ -57,6 +57,11 @@ const TIP = new THREE.Vector3();
 const TIPS = new Map<number, { x: number; y: number; z: number }>();
 export const tipOf = (imp: SeenImp) => TIPS.get(imp.id) ?? { x: imp.x, y: 1.6, z: imp.z };
 
+/** How long each one twirls its staff, in milliseconds. A high rank is quicker. */
+export const TWIRLS = new Map<number, number>();
+/** The staff turns so often overhead, and faster and faster. RAISED and DROPS: when it is all the way up and when it comes down, as parts of the whole. */
+const TURNS = 4, RAISED = 0.16, DROPS = 0.86;
+
 export class MenderFigure extends Beast {
   private readonly all = this.joint(this.group);
   private readonly body = this.joint(this.all);
@@ -70,7 +75,7 @@ export class MenderFigure extends Beast {
     this.faces = Object.fromEntries(LOOKS.map(m => [m, this.add(s.face[m], this.head)])) as { [L in Look]: THREE.Group };
     this.legs = s.legs.map((leg, i) => this.add(leg, this.all, [i ? -0.07 : 0.07, HIP, 0]));
     this.arms = s.arms.map((arm, i) => this.add(arm, this.body, [i ? -0.13 : 0.13, SHOULDER, 0.01]));
-    this.staff = this.add(s.staff, this.body);
+    this.staff = this.add(s.staff, this.body); this.staff.rotation.order = 'YXZ';
     this.bud = this.add(s.bud, this.staff, [-0.03, 0.96, 0.25]); this.petals = this.add(s.petals, this.staff, [-0.03, 1.03, 0.25]);
   }
   get bare() { return LOOKS.map(m => this.faces[m]); }
@@ -81,11 +86,13 @@ export class MenderFigure extends Beast {
   }
   get core(): Core { return { on: this.body, at: [0, 1.2, 0], wide: 0.2 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind), sp = clamp(imp.speed / 2.2);
+    const { state, t } = imp, time = now / 1000 + imp.id * 1.7, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp), sp = clamp(imp.speed / 2.2);
     // Like a stem in the wind, more in the head than in the feet.
     let pitch = 0, roll = Math.sin(time * 1.3) * 0.035, look = 0, nod = Math.sin(time * 1.3 - 0.7) * 0.06, tilt = Math.sin(time * 0.9) * 0.08, tall = 1 + Math.sin(time * 2) * 0.012, y = 0, size = 1, mood: Look = 'calm', walk = 0;
     /** The staff: how far it is raised, and how far it points forward. The free arm: how far out it reaches, and how far forward. */
     let lift = 0, points = 0, out = 0.12, forward = 0, open = 0;
+    /** How far the staff is overhead, how far it has turned there, and how far it stands in the ground in front. */
+    let over = 0, spin = 0, planted = 0;
     this.stride += imp.speed * seconds * 3.1;
     switch (state) {
       case 'idle': case 'chase': {
@@ -94,13 +101,20 @@ export class MenderFigure extends Beast {
         break;
       }
       case 'swell': {
-        const ring = imp.form === RING, q = clamp(t / (ring ? SAP.warns : SAP.raises)), e = out3(clamp(q * (ring ? 1.5 : 1)));
-        // For its ring it stands on its toes with both arms up, and rams the staff into the ground at the very end.
-        if (ring) { const down = smooth(clamp((q - 0.84) / 0.16)); lift = 0.42 * e * (1 - down); tall += 0.1 * e - 0.16 * down; out = 1.9 * e; pitch = -0.16 * e + 0.3 * down; open = e; roll += Math.sin(t * 0.045) * 0.03 * e; nod -= 0.15 * e; }
-        else { lift = 0.14 * e; points = 0.4 * e; out = 0.5 * e; open = 0.7 * e; pitch = -0.1 * e; }
+        const e = out3(clamp(t / SAP.raises));
+        lift = 0.14 * e; points = 0.4 * e; out = 0.5 * e; open = 0.7 * e; pitch = -0.1 * e;
         break;
       }
-      // It leans into the vine, and its free hand helps along, with a small push at every beat.
+      case 'tumble': {
+        const q = clamp(t / (TWIRLS.get(imp.id) ?? SAP.warns)), up = smooth(clamp(q / RAISED)), down = clamp((q - DROPS) / (1 - DROPS)) ** 2, whirl = clamp((q - RAISED * 0.6) / (DROPS + 0.04 - RAISED * 0.6));
+        // It sways with the weight of the branch, stretches to its toes, and hops before the blow.
+        over = up * (1 - down); planted = down; spin = TAU * TURNS * whirl ** 1.35; open = up;
+        tall += 0.09 * up - 0.2 * down; pitch = -0.1 * up + 0.42 * down; roll += Math.sin(spin) * 0.09 * over; nod = -0.12 * up + 0.3 * down; y = 0.38 * hump((q - 0.76) / 0.24); mood = 'cross';
+        break;
+      }
+      // It leans on the staff in the ground and shakes from the blow, and then stands up again.
+      case 'plug': { const q = clamp(t / SAP.stands), rise = smooth(clamp((q - 0.55) / 0.45)), shake = Math.exp(-t / 110); planted = 1 - rise; open = 1 - rise; pitch = 0.36 * (1 - rise); tall -= 0.14 * (1 - rise) - 0.07 * Math.sin(t / 26) * shake; roll += Math.sin(t / 21) * 0.05 * shake; nod = 0.2 * (1 - rise); break; }
+      // It leans into the beam, and its free hand helps along, with a small push at every beat.
       case 'toot': { const beat = hump((t % SAP.every) / 380); lift = 0.14 + 0.03 * beat; points = 0.4 + 0.07 * beat; out = 0.45; forward = 1.15 + 0.15 * beat; open = 0.85 + 0.15 * beat; pitch = 0.08 + 0.05 * beat; tall += 0.02 * beat; walk = sp; break; }
       case 'tired': tall = 0.95 + Math.sin(time * 8) * 0.02; pitch = 0.2; nod = 0.32 + Math.sin(time * 8) * 0.05; out = 0.05; break;
       case 'stunned': roll = Math.sin(time * 5) * 0.2; pitch = Math.cos(time * 5) * 0.12; tilt = Math.sin(time * 5 - 0.8) * 0.4; mood = 'ouch'; out = 0.5; break;
@@ -117,12 +131,15 @@ export class MenderFigure extends Beast {
     this.head.rotation.set(-0.42 + nod - pitch * 0.5, look, tilt - roll);
     this.legs.forEach((leg, i) => { const w = Math.sin(this.stride + (i ? Math.PI : 0)) * walk; leg.rotation.x = -w * 0.62; leg.position.y = HIP + Math.max(0, Math.cos(this.stride + (i ? Math.PI : 0))) * 0.09 * walk + Math.max(0, y); });
     // The left arm is free. The right one holds the staff upright, whatever the body does.
-    this.arms[0]!.rotation.set(-forward, 0, out); this.arms[1]!.rotation.set(-0.35 - lift * 2.2 - points, 0, -0.18);
-    this.staff.position.set(-0.32, 0.8 + lift, 0.22 + 0.2 * points); this.staff.rotation.set(points - pitch, 0, -roll);
+    // Overhead both hands hold it, and in the ground too.
+    const up = 1 - over - planted, hands = 0.12 * Math.sin(spin) * over;
+    this.arms[0]!.rotation.set(-forward * up - 1.15 * planted, 0, out * up + 2.72 * over - 0.2 * planted + hands); this.arms[1]!.rotation.set((-0.35 - lift * 2.2 - points) * up - 1.15 * planted, 0, -0.18 * up - 2.72 * over + 0.2 * planted + hands);
+    this.arms.forEach(arm => arm.scale.y = 1 + 0.25 * over);
+    this.staff.position.set(-0.32 * up, (0.8 + lift) * up + 2.36 * over + 0.72 * planted - y * planted, (0.22 + 0.2 * points) * up + 0.05 * over + 0.5 * planted); this.staff.rotation.set(THREE.MathUtils.lerp(points - pitch, 1.5, over), spin, -roll * up);
     const swells = 0.05 + 0.05 * this.open + 0.012 * this.open * Math.sin(now / 70);
     this.bud.scale.setScalar(swells); this.petals.scale.set(1 + 1.5 * this.open, 1 - 0.25 * this.open, 1 + 1.5 * this.open);
     for (const m of LOOKS) this.faces[m].visible = m === mood;
-    this.light(whiteAt(imp.kind, sinceHit), 0);
-    if (!this.group.visible) TIPS.delete(imp.id); else { this.group.updateMatrixWorld(); this.bud.getWorldPosition(TIP); TIPS.set(imp.id, { x: TIP.x, y: TIP.y, z: TIP.z }); }
+    this.light(whiteAt(imp, now), 0);
+    if (!this.group.visible) { TIPS.delete(imp.id); TWIRLS.delete(imp.id); } else { this.group.updateMatrixWorld(); this.bud.getWorldPosition(TIP); TIPS.set(imp.id, { x: TIP.x, y: TIP.y, z: TIP.z }); }
   }
 }

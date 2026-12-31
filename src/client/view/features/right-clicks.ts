@@ -8,12 +8,11 @@ import { elementsOf } from '../../elements';
 import { fightOf } from '../../fight';
 import type { Game } from '../../game';
 import { tuned } from '../../tune';
-import { HURL } from '../moves/hurl';
-import { SicklesBefore } from '../sickle-before';
 import { SickleFlights } from '../sickle-flight';
 import { tintOf } from '../wind/looks';
 import { airOf } from '../wind/wind';
 import type { FeatureView, Scene } from './scene';
+import { actor } from '../../others';
 
 const SLAMS = tuned('bellringer', 'Jump slam', { far: SLAM.far, damage: WEAPONS.bellringer.special.damage, wide: SLAM.wide, ring: SLAM.ring, stuns: SLAM.stuns, full: SLAM.full, more: SLAM.more.damage, moreRing: SLAM.more.ring, further: SLAM.further }, {
   far: ['How far you jump, in tiles', 0, 8], damage: ['Damage', 5, 120], wide: ['How wide it hits, in tiles', 0.5, 5], ring: ['How far the ring goes, in tiles', 1, 10], stuns: ['Stun, ms', 0, 4000],
@@ -24,31 +23,31 @@ const SHOTS = tuned('willow_bow', 'Heavy shot', { full: HEAVY.full, tap: HEAVY.d
 }, () => { const s = SHOTS; Object.assign(HEAVY, { full: s.full, damage: [s.tap, s.most], push: [s.pushTap, s.pushMost], reach: [s.farTap, s.farMost] }); Object.assign(BOW.heavy, { speed: s.speed, wide: s.wide }); });
 
 function live(game: Game): Scene {
-  const group = new THREE.Group(), fight = fightOf(game), full = new Set<number>(), flights = new SickleFlights(game), before = new SicklesBefore(game);
-  group.add(before.group);
+  const group = new THREE.Group(), fight = fightOf(game), full = new Set<number>(), flights = new SickleFlights(game);
   return {
     group, early: true,
-    welcome() { flights.clear(); before.clear(); full.clear(); },
+    welcome() { flights.clear(); full.clear(); },
     news(news) {
       const m = news as RightNews, now = performance.now();
-      if (m.t === 'out') { fight.away.add(m.by); if (HURL.on) flights.out(m.by, m.dir, now); else before.out(m, now); }
-      else if (m.t === 'home') { flights.home(m.by); before.home(m.by, now); }
-      else if (m.t === 'caught') { fight.away.delete(m.by); flights.caught(m.by, now); before.end(m.by, true); }
+      if (m.t === 'out') { fight.away.add(m.by); flights.out(m.by, m.dir, now); }
+      else if (m.t === 'home') flights.home(m.by);
+      else if (m.t === 'cut') flights.cut(m, now);
+      else if (m.t === 'caught') { fight.away.delete(m.by); flights.caught(m.by, now); }
       else if (m.by !== game.you) { if (m.on) fight.charging.set(m.by, now); else fight.charging.delete(m.by); }
     },
     frame(now) {
       const air = airOf(game);
-      if (HURL.on) flights.frame(now); else flights.clear();
-      before.frame(now);
+      flights.frame(now);
       // Once it is charged all the way, it sounds and a ring of air runs off the weapon's end.
       for (const [who, since] of fight.charging) {
         const person = game.people.get(who), weapon = person?.holds ?? null;
         if (!person || !isHeld(weapon) || heldFor(weapon, now - since) < 1) { full.delete(who); continue; }
         if (full.has(who)) continue;
-        full.add(who); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: 6 });
+        full.add(who); actor(who); fight.note({ t: 'charged', by: who, x: person.shown.x, z: person.shown.z, dir: 0, n: 6 });
         const at = person.shown;
         air.ring({ x: at.x, z: at.z, far: 0.9, from: 0.2, at: now, ends: now + 180, tint: tintOf(weapon, elementsOf(game).edges.get(who)) });
       }
+      actor(null);
       for (const who of full) if (!fight.charging.has(who)) full.delete(who);
     },
   };

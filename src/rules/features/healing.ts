@@ -13,8 +13,8 @@ import { giveGlow, dimGlow, GLOW, glowLeft, glowOf } from './glow';
 import { GRUDGE, grudgesOf } from './grudges';
 import { wrap, type Imp } from './imps';
 import { kindOf } from './kinds';
-import { isRaised } from './shield';
 import { far as gap } from '../numbers';
+import { dealsAs } from './sources';
 
 /** One cast is three pulses, at these moments. The last one gives the glow. The beam is on for as long as the button is held: until then the browser asks for one cast after the other (`channel` in client/fight.ts). */
 export const STAFF = {
@@ -81,8 +81,8 @@ export type HealingNews =
   | { turns: number; to: number | null; foe: number | null }
   /** It ends early. lost: whoever it was on is gone or too far away, so whoever goes on may begin anew at once. */
   | { ends: number; lost?: true }
-  /** Someone got health. from: what gave it. */
-  | { heal: number; to: number; much: number; from: HealFrom }
+  /** Someone was healed. much: all that was given, also when less was missing, as with damage. got: how much of it they needed, only when that is less. With 0 there is nothing but the number. from: what gave it. */
+  | { heal: number; to: number; much: number; got?: number; from: HealFrom }
   /** Someone's Balm Leaf did its work for these people, also for those who had full health. */
   | { balm: number; to: number[] }
   | { glow: number; ms: number }
@@ -104,11 +104,11 @@ const tell = (adventure: Adventure, news: HealingNews, to?: Player) => adventure
 const tidy = (n: number) => Math.round(n * 10) / 10;
 const twice = (piece: SlotBuild | null) => (piece?.twice ? 1.5 : 1);
 
-/** Someone heals someone. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
+/** Someone heals someone. People see all of it, but only what was missing counts for anything else, and is returned. Every enemy that is after either of them holds it against the healer, who also gets their share when it is beaten. */
 export function heal(adventure: Adventure, healer: Player, to: Player, much: number, from: HealFrom, piece: SlotBuild | null): number {
-  const got = giveHealth(adventure, to, tidy(much));
+  const given = tidy(much), got = giveHealth(adventure, to, given);
+  if (given > 0 && !isDown(adventure, to)) tell(adventure, { heal: healer.id, to: to.id, much: given, ...(tidy(got) < given && { got: tidy(got) }), from });
   if (!got) return 0;
-  tell(adventure, { heal: healer.id, to: to.id, much: tidy(got), from });
   for (const heard of GIVEN) heard(adventure, healer, got);
   const grudges = grudgesOf(adventure), minds = (foe: number, target: number | null) => [healer.id, to.id].some(id => target === id || grudges.has(foe, id));
   const size = got * GRUDGE.heal * (piece?.grudge ?? 1);
@@ -241,7 +241,7 @@ function beat(adventure: Adventure, { player, to, foe }: Cast, { heals, damage: 
   const piece = buildOf(adventure, player).slots.weapon, stronger = (piece?.stronger ?? 1) * twice(piece);
   if (foe) {
     const dir = Math.atan2(foe.x - player.x, foe.z - player.z), damage = tidy(hurts * stronger * glowOf(adventure, player));
-    zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' });
+    dealsAs('swing', () => { zap(adventure, player, foe, dir, { damage, stagger: 1, push: 0, soft: nth < STAFF.pulses.length - 1, light: nth < STAFF.pulses.length - 1 ? 'light' : 'last' }); });
     for (const heard of STRUCK) heard(adventure, { player, who: foe, damage, dir, move: nth });
     for (const heard of WAVED) heard(adventure, { player, dir, damage, move: nth });
     return;
@@ -328,7 +328,7 @@ export const healing: Feature = {
     }
     mine.casts = mine.casts.filter(cast => {
       const { player } = cast;
-      if (isDown(adventure, player) || player.dashes > cast.dashes || isRaised(adventure, player)) { tell(adventure, { ends: player.id }); return false; }
+      if (isDown(adventure, player) || player.dashes > cast.dashes) { tell(adventure, { ends: player.id }); return false; }
       while (cast.pulses.length && cast.pulses[0]!.at <= now) pulse(adventure, cast, cast.pulses.shift()!);
       return cast.pulses.length > 0;
     });

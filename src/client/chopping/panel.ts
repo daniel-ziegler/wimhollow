@@ -1,6 +1,7 @@
 // The words that show while people cut wood. All of it is in #chopping, over the world and under every window.
 import type { Rarity } from '../../rules/chopping';
 import { foundLabel } from '../ui/find-rank';
+import { marked, markKey } from '../grades';
 import './chopping.css';
 
 const el = (kind: string, name = '', text = '') => { const e = document.createElement(kind); if (name) e.className = name; e.textContent = text; return e; };
@@ -16,7 +17,7 @@ export class Panel {
   /** What a blow was like, over the place where it landed. */
   hit(word: string, look: 'perfect' | 'good' | 'miss', under: string, at: Spot) {
     const { struck } = this;
-    struck.replaceChildren(word, ...(under ? [el('small', '', under)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
+    struck.replaceChildren(marked(look === 'miss' ? 'bad' : look, word), ...(under ? [el('small', '', under)] : [])); struck.className = `struck ${look}`; void struck.offsetWidth; struck.classList.add('shows');
     struck.style.left = `${within(at.x, 80)}px`; struck.style.top = `${at.y}px`; this.struckAt = performance.now();
   }
   /** What fell out of a friend's tree, for this long. */
@@ -27,10 +28,10 @@ export class Panel {
   }
   /** It goes at once, for whoever begins to work. */
   untell() { if (this.told) { this.found.classList.remove('shows'); this.told = 0; } }
-  /** The world steps back for something very rare. */
+  /** The world steps back for something epic or legendary. */
   dims(at: Spot | null) { this.dim.classList.toggle('shows', !!at); if (at) { this.dim.style.setProperty('--x', `${at.x}px`); this.dim.style.setProperty('--y', `${at.y}px`); } }
   /** How to do it, for whoever hasn't yet. */
-  explain(text: string | null) { this.how.hidden = !text; if (text && this.how.textContent !== text) this.how.textContent = text; }
+  explain(text: string | null) { this.how.hidden = !text; if (text && this.how.dataset.says !== text) { this.how.dataset.says = text; this.how.replaceChildren(text, markKey()); } }
   frame(now: number) {
     if (this.struckAt && now - this.struckAt > 650) { this.struck.classList.remove('shows'); this.struckAt = 0; }
     if (this.told && now > this.told) { this.found.classList.remove('shows'); this.told = 0; }

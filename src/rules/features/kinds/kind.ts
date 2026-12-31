@@ -60,6 +60,8 @@ export interface Kind {
   sturdy?: number;
   /** So many times as much harm by every blow (dread.ts). */
   fierce?: number;
+  /** What one blow takes at most, if not MOST_BLOW (strength.ts). */
+  heavy?: number | undefined;
   /** Within `range` it winds up for `wind` and stops turning for the last `lock` of that. Then it jumps `leap` tiles in `pounce`, and rests for `tired`. */
   range: number; wind: number; lock: number; pounce: number; leap: number; tired: number;
   /** How near a jump has to pass to hurt someone, and what it takes from their health. */
@@ -75,6 +77,10 @@ export interface Kind {
   opens?: true;
   /** The state that begins its attack once it is mad. Usually `wind`. */
   strikesBack?: ImpState;
+  /** A hit doesn't turn it around at once to whoever dealt it. */
+  keepsLooking?: boolean;
+  /** In these states lightning hurts it as ever but doesn't stun it. What people stun it with on purpose still does. */
+  finishes?: ReadonlySet<ImpState>;
   /** How many of its kind may attack the same person at once. */
   together: number;
   /** Whether people who beat it can get a thistle tuft. */

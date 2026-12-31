@@ -7,6 +7,7 @@ import { itemInfo, isItemId, type ItemId } from '../../rules/items';
 import { fullHealth, kindOf, type ImpKind } from '../../rules/features/kinds';
 import { DROPS } from '../../rules/features/drops';
 import { removeWord } from '../../rules/features/placing';
+import { isRare, WOODS } from '../../rules/chopping';
 import { isOre, ORES } from '../../rules/mining';
 import { thingInfo, useWord, type Thing, type ThingKind } from '../../rules/things';
 import { fightOf } from '../fight';
@@ -44,9 +45,9 @@ const FOES: Readonly<Record<ImpKind, string>> = {
   drizzlepot: 'It never goes anywhere without water.',
   cub: 'All prickles and big eyes. It wants to play. You don’t.',
   thistlurk: 'Was that flower there before?',
-  clockmane: 'Please don’t make a wish.',
-  huffball: 'It is holding its breath. Why is it holding its breath?',
-  geodeer: 'Old, proud, and a little cracked.',
+  huffball: 'It only wants a hug. With all of its arms.',
+  prismhorn: 'Look closely. No, the other one.',
+  barkguard: 'Knock on wood. It won’t mind. Try the back door.',
   hive: 'Something in there is humming. It smells sweet.',
   totter: 'Three mushrooms who go everywhere together.',
   whirl: 'It never sits still.',
@@ -59,15 +60,17 @@ const NEW_FOES: Partial<Record<ImpKind, string>> = {
 };
 const ITEMS_SAY: Partial<Record<ItemId, string>> = {
   branch: 'Good dry wood, for a workbench and for walls.', stone: 'Smooth and heavy. You need some for a workbench.',
-  glowcap: 'A small mushroom that shines at night.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
+  glowcap: 'A small mushroom that shines at night.', brook_flax: 'Its stems make strong cloth, just right for bags.', gem_seed: 'Plant it in a planter, and a gem plant grows.', heirloom_seed: 'A very old seed, all gold.', starlit_fruit: 'Something fell into it one night.', grumble_honey: 'Sweet, and a little cross. It belongs in a dish.', pilfered_sausage: 'It was in somebody’s picnic basket.',
 };
 const THINGS_SAY: Partial<Record<ThingKind, { tall: number; wide: number; text: string; what?: string; name?: string }>> = {
   ore_rock: { tall: 1, wide: 0.7, text: 'Very hard. Who knows what’s inside?' },
+  rare_tree: { tall: 3.4, wide: 0.8, text: 'There are only three of its kind. A spirit lives in it. Only perfect blows hold it back, and it never grows in the same place twice.', what: 'Rare tree' },
   workbench: { tall: 1.1, wide: 0.75, text: 'Where you craft weapons, tools and gear.' }, chest: { tall: 0.75, wide: 0.5, text: 'Something is waiting in it.' }, storage_chest: { tall: 0.75, wide: 0.5, text: 'Keeps your things.' },
   gem_plant: { tall: 0.95, wide: 0.42, text: 'Grows gem fruit.', what: 'Plant' },
   canoe: { tall: 0.5, wide: 0.8, text: 'Made for the river.' },
   rain_chain: { tall: 2.4, wide: 1, text: 'It sings softly when it rains.' },
   planter: { tall: 0.6, wide: 0.45, text: 'For growing things.' },
+  mapmaker: { tall: 1.7, wide: 0.75, text: 'Maps to the puzzles that teach weapons. Click to look.' },
   waystone: { tall: 1.7, wide: 0.6, text: 'If you fall nearby, you wake up here.' },
   shrine: { tall: 1.6, wide: 0.6, text: 'You level up here.' }, wild_dewberry: { tall: 1, wide: 0.5, text: 'Sweet and full of dew.', what: 'Plant' }, wild_bellsquash: { tall: 1.45, wide: 0.45, text: 'A fat squash.', what: 'Plant' },
   wild_moonmorel: { tall: 1.25, wide: 0.4, text: 'Mushrooms that shine at night.', what: 'Plant' }, wild_cloudberry: { tall: 1.25, wide: 0.45, text: 'Berries as soft as clouds.', what: 'Plant' },
@@ -143,7 +146,7 @@ export class Around {
         continue;
       }
       const say = THINGS_SAY[kind];
-      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
+      if (say) out.push({ key: `thing ${id}`, side: 'item', id, x, z, tall: say.tall, wide: say.wide, low: 0, shape: emptied(thing) ? null : { thing: id }, tell: () => ({ name: kind === 'ore_rock' && isOre(state.ore) ? ORES[state.ore].name : kind === 'rare_tree' && isRare(state.wood) ? WOODS[state.wood].name : say.name ?? thingInfo(kind).name, what: say.what ?? '', text: kind === 'hideaway' && state.open ? 'Empty for now. Something new turns up in a day.' : kind === 'chest' && state.open ? 'Already opened.' : kind === 'chest' && state.lock === 'key' ? 'Locked. Some thief must have the key.' : say.text + packs(thing), health: null, item: null, has: null }) });
     }
     return out;
   }

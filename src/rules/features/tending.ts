@@ -14,29 +14,37 @@ import { fullHealth, kindOf, type ImpKind } from './kinds';
 export const TEND = {
   /** How often anything mends. */
   beat: 500,
-  /** The Drizzlepot's pool. The first water hits everyone within `splash` and throws them back by `push`. The pool grows while the pot pours, and stays for `stays` after that.
-   * mends: with every second in it, and at most `most` times its whole health in one fight. pace: how fast people still are in it. power and quick: what it does for its friends. */
-  pool: { splash: 1.35, damage: 10, push: 1.5, wide: 3.1, stays: 6000, mends: 0.2, most: 3, pace: 0.5, power: 1.5, quick: 1.35 },
+  /** The Drizzlepot's water. It lands within `splash` around a spot and leaves a puddle that grows to `wide` and stays for `stays`. pace: how fast people still are in it.
+   * Every friend that the water touches, in the air or on the ground, is better at everything for `lasts`, and mends `mends` of its health with every second, but at most `most` times its whole health in one fight:
+   * it hits `power` times as hard, walks `quick` and attacks `haste` times as fast, and only `tough` of a blow hurts it. damage and push: only where it pours at a person, because no friend is there. */
+  pool: { splash: 1.1, wide: 1.7, stays: 2600, pace: 0.6, lasts: 4000, mends: 0.1, most: 3, power: 1.35, quick: 1.25, haste: 1.2, tough: 0.8, damage: 10, push: 1.5 },
 };
 
 /** What the browser hears. Times are in milliseconds, `by`, `imp` and `to` are enemies. */
 export type TendNews =
-  /** Water comes down here in `ms`. */
-  | { t: 'aim'; id: number; by: number; x: number; z: number; wide: number; ms: number }
+  /** Water comes down here in `ms`. harms: it is for people, so it gets a red mark. */
+  | { t: 'aim'; id: number; by: number; x: number; z: number; wide: number; ms: number; harms: boolean }
   | { t: 'landed'; id: number }
+  /** An attack of a Drizzlepot that is the last one left comes in `ms` (kinds/drizzlepot-rage.ts). */
+  | { t: 'rage'; id: number; by: number } & Shown
   /** A pool, sent again while it grows. */
   | { t: 'patch'; id: number; by: number; x: number; z: number; wide: number; pace: number; left: number }
   | { t: 'gone'; id: number }
   | { t: 'mend'; to: number[] }
-  | { t: 'strong'; imp: number; ms: number };
+  | { t: 'strong'; imp: number; ms: number }
+  /** It hits softer for so long. */
+  | { t: 'weak'; imp: number; ms: number };
 
+/** What its attacks show on the ground: a jet that then flows for `flows`, water that comes down from above, or a burst around itself. harm: about how much it hurts. */
+export type Shown = { x: number; z: number; wide: number; ms: number; harm: number } & ({ shape: 'lane'; way: number; long: number; flows: number } | { shape: 'fall' } | { shape: 'burst' });
 interface Spot { x: number; z: number }
+interface Fall extends Spot { by: Imp; wide: number; at: number; damage: number; push: number }
 interface Ground extends Spot { id: number; by: Imp; wide: number; ends: number; pace: number }
-interface Tended { next: number; beat: number; grounds: Map<number, Ground> }
+interface Tended { next: number; beat: number; drips: number; grounds: Map<number, Ground>; /** Water on its way down to people. */ falls: Fall[]; /** Who is wet, and until when. */ wet: Map<Imp, { until: number; by: Imp }> }
 const worlds = new WeakMap<Adventure, Tended>();
 /** The numbers of its patches begin here, so that they never meet those of the nets, which slow people in the same way. */
 export const OURS = 1_000_000;
-const tendedIn = (adventure: Adventure) => worlds.get(adventure) ?? worlds.set(adventure, { next: OURS, beat: 0, grounds: new Map() }).get(adventure)!;
+const tendedIn = (adventure: Adventure) => worlds.get(adventure) ?? worlds.set(adventure, { next: OURS, beat: 0, drips: 0, grounds: new Map(), falls: [], wet: new Map() }).get(adventure)!;
 const tell = (adventure: Adventure, news: TendNews, to?: Player) => adventure.news('tending', news as unknown as Note, to);
 
 export const SUPPORTERS: ReadonlySet<ImpKind> = new Set<ImpKind>(['drizzlepot', 'mender']);
@@ -54,12 +62,19 @@ export function mend(adventure: Adventure, imp: Imp, part: number, most = 1): nu
   imp.mended = (imp.mended ?? 0) + given / full; imp.hp = Math.round((imp.hp + given) * 10) / 10;
   return given;
 }
-/** It hits harder and runs faster for a while. */
-export function strengthen(adventure: Adventure, imp: Imp, { power, quick }: { power: number; quick: number }, ms: number) {
-  const { now } = adventure, was = imp.vigor && now < imp.vigor.until ? imp.vigor : null;
-  if (!was || was.until - now < 250 || ms > 1500) tell(adventure, { t: 'strong', imp: imp.id, ms });
-  imp.vigor = { power: Math.max(power, was?.power ?? 1), pace: Math.max(quick, was?.pace ?? 1), until: Math.max(now + ms, was?.until ?? 0) };
+/** It is better at everything for a while. */
+export function strengthen(adventure: Adventure, imp: Imp, { power, quick, haste, tough }: { power: number; quick: number; haste: number; tough: number }, ms: number) {
+  imp.vigor = { power, pace: quick, haste, tough, until: adventure.now + ms };
+  tell(adventure, { t: 'strong', imp: imp.id, ms });
 }
+/** Whom a Drizzlepot waters: everyone who fights but other Drizzlepots. A Healer imp gets better at everything too, but doesn't mend, or the two would keep each other up. */
+export const watersIn = (adventure: Adventure): Imp[] => [...impsIn(adventure).values()].filter(o => o.kind !== 'drizzlepot' && o.state !== 'dead' && o.state !== 'sprout' && o.target !== null);
+/** How long it still is wet, in milliseconds. */
+export const wetFor = (adventure: Adventure, imp: Imp) => Math.max(0, (tendedIn(adventure).wet.get(imp)?.until ?? 0) - adventure.now);
+/** The water touches it. */
+function soak(adventure: Adventure, by: Imp, imp: Imp) { tendedIn(adventure).wet.set(imp, { until: adventure.now + TEND.pool.lasts, by }); strengthen(adventure, imp, TEND.pool, TEND.pool.lasts); }
+/** Wets everyone of them who stands there. */
+export function waters(adventure: Adventure, by: Imp, at: Spot, wide: number) { for (const o of watersIn(adventure)) if (far(o, at) < wide + kindOf(o).radius) soak(adventure, by, o); }
 
 // Pools.
 const share = (adventure: Adventure, g: Ground, to?: Player) => tell(adventure, { t: 'patch', id: g.id, by: g.by.id, x: g.x, z: g.z, wide: g.wide, pace: g.pace, left: Math.round(g.ends - adventure.now) }, to);
@@ -72,10 +87,28 @@ export function spread(adventure: Adventure, by: Imp, at: Spot, wide: number, st
   return id;
 }
 /** Shows where water will come down. Returns its number, for landed(). */
-export function aim(adventure: Adventure, by: Imp, at: Spot, wide: number, ms: number): number {
+export function aim(adventure: Adventure, by: Imp, at: Spot, wide: number, ms: number, harms: boolean): number {
   const id = tendedIn(adventure).next++;
-  tell(adventure, { t: 'aim', id, by: by.id, x: round(at.x), z: round(at.z), wide: round(wide), ms: Math.round(ms) });
+  tell(adventure, { t: 'aim', id, by: by.id, x: round(at.x), z: round(at.z), wide: round(wide), ms: Math.round(ms), harms });
   return id;
+}
+/** The same for the attacks of one that is the last left. */
+export function announce(adventure: Adventure, by: Imp, shown: Shown): number {
+  const id = tendedIn(adventure).next++;
+  tell(adventure, { ...shown, t: 'rage', id, by: by.id, x: round(shown.x), z: round(shown.z), wide: round(shown.wide), ms: Math.round(shown.ms) });
+  return id;
+}
+/** Water comes down there in `ms`, hurts whoever stands there and leaves a small puddle, whatever becomes of the one who threw it. harm: the damage before its rank counts. */
+export function fallsAt(adventure: Adventure, by: Imp, { x, z }: Spot, wide: number, ms: number, damage: number, harm: number, push: number) {
+  announce(adventure, by, { shape: 'fall', x, z, wide, ms, harm });
+  tendedIn(adventure).falls.push({ by, x, z, wide, at: adventure.now + ms, damage, push });
+}
+/** All of its puddles are gone at once. */
+export function drinks(adventure: Adventure, by: Imp) { for (const g of tendedIn(adventure).grounds.values()) if (g.by === by) g.ends = adventure.now; }
+/** Its own health goes up to this part of the whole, and the same green number shows it. */
+export function mendsItself(adventure: Adventure, imp: Imp, to: number) {
+  const much = Math.round(fullOf(adventure, imp) * to - imp.hp);
+  if (much > 0) { imp.hp += much; pulses(adventure, imp, 0, [[imp.id, much]]); }
 }
 /** Leaves rise around everyone who was mended. */
 export const showMended = (adventure: Adventure, to: readonly Imp[]) => { if (to.length) tell(adventure, { t: 'mend', to: to.map(o => o.id) }); };
@@ -89,20 +122,21 @@ export const tending: Feature = {
   joined(adventure, player) { for (const g of tendedIn(adventure).grounds.values()) share(adventure, g, player); },
   step(adventure) {
     const mine = tendedIn(adventure), { now } = adventure;
-    if (!mine.grounds.size) return;
+    for (const f of mine.falls.filter(f => now >= f.at)) { splash(adventure, f.by, f, f.wide, f.damage, f.push); spread(adventure, f.by, f, f.wide * 0.8, 1500); }
+    mine.falls = mine.falls.filter(f => now < f.at);
+    if (!mine.grounds.size && !mine.wet.size) return;
     for (const g of [...mine.grounds.values()]) if (now >= g.ends) { mine.grounds.delete(g.id); adventure.land.snags.delete(g.id); tell(adventure, { t: 'gone', id: g.id }); }
     if (now < mine.beat) return;
     mine.beat = now + TEND.beat;
-    const pools = [...mine.grounds.values()], mended: [number, number][] = [];
-    if (!pools.length) return;
-    // Two pools on top of each other mend no more than one.
-    for (const o of impsIn(adventure).values()) {
-      if (SUPPORTERS.has(o.kind) || o.state === 'dead' || o.state === 'sprout' || !pools.some(g => far(g, o) < g.wide + kindOf(o).radius)) continue;
-      const much = mend(adventure, o, TEND.pool.mends * TEND.beat / 1000, TEND.pool.most);
-      if (much) mended.push([o.id, much]);
-      strengthen(adventure, o, TEND.pool, TEND.beat * 1.6);
-    }
-    // The same green numbers as from a Healer imp.
-    if (mended.length) pulses(adventure, pools[0]!.by, 0, mended);
+    // Whoever walks through a puddle gets wet too.
+    for (const g of mine.grounds.values()) waters(adventure, g.by, g, g.wide);
+    for (const [o, w] of [...mine.wet]) if (now >= w.until || o.state === 'dead' || !impsIn(adventure).has(o.id)) mine.wet.delete(o);
+    // They mend once a second, with the same green numbers as from a Healer imp.
+    if (now < mine.drips) return;
+    mine.drips = now + 1000;
+    const mended: [number, number][] = [];
+    let by: Imp | null = null;
+    for (const [o, w] of mine.wet) { const much = SUPPORTERS.has(o.kind) ? 0 : mend(adventure, o, TEND.pool.mends, TEND.pool.most); if (much) { mended.push([o.id, much]); by = w.by; } }
+    if (by) pulses(adventure, by, 0, mended);
   },
 };

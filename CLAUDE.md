@@ -25,9 +25,11 @@ This file is loaded by every Claude at every start, so it has only what every ch
 | `land.md` | The map, the Mushroom Hollow, water, trees, plants, paths, rocks |
 | `puzzles.md` | Fence gardens, cairns, hints, the ruin and its tablet, goals, Wim |
 | `fighting.md` | Enemies, the Wartlock, weapons, health, the dash, the ending |
+| `effects.md` | Any effect: a hit, a buff, a warning, what a button does. The principles of good ones, and light on a person's body |
 | `makings.md` | How a hit, a trail or anything else of a fight looks: weapons, materials, elements and enemies are described once and mixed by rules |
 | `gear.md` | Anything of Alpha 1.0, in the world `gear`: roles through gear, the board, elements, levels, tooltips |
 | `wide.md` | Anything only in the world `wide`: the bigger land, the first trail, the areas with one kind of enemy |
+| `league.md` | Nothing: read it before you measure whether builds or camps are balanced |
 | `texts.md` | Anything a tooltip says: items, patches, weapons, states, defined words. Nobody writes tooltips, they are generated from data |
 | `items.md` | Items, recipes, the bag and bar, equipment, placing, building, the small map, what E does |
 | `moves.md` | How a person moves: swings, and the ways of moving on trial. Also to see any movement picture by picture |
@@ -157,7 +159,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Enemies, health, weapons | `combat.ts` | `combat.ts` | `combat.ts` |
 | Damage numbers over enemies | | | `damage.ts`, `damage-try.ts` to try looks |
 | Kinds of enemies | `kinds/`, run by `imps.ts` | `figures.ts`, `imp.ts`, `cub.ts`, `hive-figure.ts`, `totter.ts`, `whirl-figure.ts`. How they and the bosses are drawn and light up is in `lit.ts` | |
-| The three rare enemies, one for each biome, only in the combat lab for now (`/?test=rare-clockmane`, `rare-huffball`, `rare-geodeer`) | `kinds/clockmane.ts`, `kinds/huffball.ts`, `kinds/geodeer.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts` | |
+| The three rare enemies, only in the combat lab for now (`/?test=rare-huffball`, `rare-prismhorn`, `rare-barkguard`), and the tentacles of the Huffball that hold people | `kinds/huffball.ts`, `kinds/prismhorn.ts`, `kinds/barkguard.ts`, `tendrils.ts` | the same names with `-figure.ts`, what their ranks grow in `rare-own.ts`, `tendrils.ts` | `tendrils.ts` |
 | The Bellstilt's poison cloud and petals | `bellstilt.ts`, `bellstilt-cloud.ts` | `bellstilt.ts`, `bellstilt-figure.ts` | |
 | Where wild enemies live, and which kinds live together in a camp | `dens.ts`, `camps.ts` | | |
 | Dangerous nights, off for now (`NIGHTS` in `night.ts`), and homes with walls and a light where nobody comes in, only in worlds with gear and areas (`/?test=night`) | `night.ts`, `../homes.ts` | | `night.ts`, for what Wim says |
@@ -178,6 +180,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Wim, the small light blue spirit beside everyone from the beginning, in every world with a ruin. In the worlds `wide` and `intro` it flies to what comes next after a while and says something very short there (`WORLD=wide SHOW=trail-puzzle AT=71.2,72.6 npm run try` begins beside a puzzle) | `wim.ts`, for whoever talks to it elsewhere | `companion.ts`, `client/view/wim-body.ts` | `companion.ts`, `client/companion.ts`, `client/route.ts`, `nextFor` in `client/goals.ts` |
 | What Wim says, all of it in one list, which people change on the page `/wim` | `../wim-lines.ts`, kept in `server/wim-save.ts` | | `client/wim-lines.ts`, the page in `client/wim-page/` |
 | Wim bringing back whoever lost their last heart, beside the waterfall (`WORLD=wide SHOW=revive npm run try`) | `revive.ts` has the moments and the place, `combat.ts` the rest | `revive.ts`, Wim's small spark in `client/view/spark.ts` | `revive.ts`, `client/revive.ts` |
+| Maps that lead to weapon recipes: each of 12 weapons has one puzzle that always teaches it, and a character sells the way there, some only from a certain level on. Only on the divided land. The character has no place or look yet, so a board stands in for it on the test page (`/?test=maps`) | `weapon-maps.ts`, `weapon-maps-try.ts`, puzzles, prices and levels in `../weapon-maps.ts`, taught in `teaching.ts` | `weapon-maps.ts` | `weapon-maps.ts`, `map-item-sign.ts` for the sign on the map, `client/weapon-maps.ts` |
 | Waystones: one in each area, where people wake up after a defeat, and which Ondalo sells for traveling by the map, only on the divided land (`/?stage=trader`) | `waystones.ts`, places and prices in `../waystones.ts` | `waystones.ts` | `waystones.ts`, `client/waystones.ts`, the list in `trader.ts`, the icons in `map-places.ts` |
 | Off for now (`FOLK` in `folk.ts`): the moth and the heron by the ponds, who answer what people type, only in worlds with gear. In the free alpha people pick written lines instead, and nothing goes to Claude (`rules/folk/choices.ts`, `/?alone&choices` anywhere) (`WORLD=gear SHOW=folk AT=59,71 FROM=560 npm run try` begins beside the heron shortly before dusk) | `folk.ts`, what they say and know in `rules/folk/` | `folk.ts` | `folk.ts`, `ui/reunion.ts` |
 | What comes next in farming and cooking, as goals after the first trail (`/?stage=farming`) | `farm-steps.ts` | | `client/goals.ts`, the book's first page in `client/ui/cooking-page.ts` |
@@ -206,7 +209,7 @@ Each feature has its own files, already connected. Change only your own feature'
 | Whom each click of a weapon is for (enemies, friends or both), and the protection from shields (`/?test=weapon-targets`) | `../clicks.ts` for the targets, `../helping.ts` for the numbers, `helping.ts`, `aid.ts`, `healing.ts` | `healing.ts` | sliders in `combat.ts` |
 | Life Steal, critical hits and finishing blows from patches, only in the world `gear` | `keen.ts` | | |
 | Tank and healer, only in the world `gear`: grudges, taunt, shield, healing weapons | `grudges.ts`, `shield.ts`, `guard.ts`, `healing.ts`, `glow.ts` | `guard.ts`, `healing.ts` | |
-| The thrown Silver Shield, only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
+| The right click of both shields, which throws them, and the Silver Shield's pull (`/?test=shield-fetch`), only in the world `gear` | `shield-throw.ts` | `shield-flight.ts` | |
 | What an item that left the game was made of, given back | `../gone-items.ts`, `given-back.ts` | | |
 | Newer weapons, only in the world `gear`: the bow, the Wooden Greatsword, and the second tier. `WORLD=gear SHOW=offhands npm run try` has all of them to try | `bow.ts`, `greatsword.ts`, `tiers.ts`, `cloud-staff.ts`, `storm-staff.ts`, `spear.ts`, `twirl.ts` | the same names, `bow-pose.ts`, shapes in `client/view/gear/second-tier.ts`, their metal in `dawnsilver.ts` | |
 | The Silver Throwing Knives, an off-hand for doing damage, only in the world `gear` | `offhands.ts` | `offhands.ts`, shape in `client/view/gear/offhands.ts` | the count on the slot in `abilities.ts` |
@@ -232,6 +235,8 @@ Each feature has its own files, already connected. Change only your own feature'
 | What the six elements put on enemies, and how Wind strengthens the others, only with the newer gear (`/?test=stoked`) | `stacks.ts`, described in `../elementals.ts` | `stacks.ts` | sliders in `stack-knobs.ts` |
 | Mining, only in the world `gear`: rocks, pickaxes, rare finds | `mining.ts`, `mining-spots.ts`, `../mining.ts` | `mining.ts`, all of it in `client/mining/` | `mining.ts` |
 | Cutting wood, only in the world `gear`: any tree, axes, what falls out of them | `chopping.ts`, `../chopping.ts` | `chopping.ts`, all of it in `client/chopping/` | `chopping.ts` |
+| Gathering as one profession with 16 levels, half the yield, the gatherer's bag, rare trees and two new rocks, all of it only in worlds on trial (`&gather`, `/?test=ten-levels`) | `../gathers.ts` is the switch, `found.ts`, `gather-try.ts`, `../professions.ts` | | `knacks.ts`, `going.ts` |
+| Rare trees, on trial too, three of each kind: the Golden Tree of the meadow, the Moon Tree of the Mushroom Hollow and the Ember Pine of the mountain. Everyone within 14 tiles gets all that one gives. They fade from the first blow, and are off to another place if people are too slow (`/?test=rare-trees`) | `rare-trees.ts` for where they stand and go, `chopping.ts`, `../chopping.ts`, `../rare-tree.ts`, `../fleeting.ts` | drawn by the forest itself (`rares` in `client/view/forest/forest.ts`), how they turn to light in `client/chopping/leaving.ts` | `chopping.ts`, `map-places.ts` |
 | Eating, only in worlds with gear: each plant has a buff of its own, up to three foods work at once, and people can eat at any time (`/?test=buffs`) | `food.ts`, `fed.ts`, numbers in `../food.ts` | `food.ts`, `client/view/food-lights.ts` | `food.ts`, `ui/buff-signs.ts` |
 | The bee of Honey-Glazed Carrots, which helps what grows in planters, only in worlds with gear (`/?test=honey`) | `bee.ts` | `bee.ts` | |
 | What the sausage, egg and cheese that enemies drop do in a fight once cooked, only in worlds with gear (`/?test=larder`) | `larder.ts`, `lure.ts` | `larder.ts` | |

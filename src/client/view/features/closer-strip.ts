@@ -10,12 +10,13 @@ export const closing = (imp: SeenImp) => (imp.state === 'crouch' || imp.state ==
 /** How far along it is on its way, from 0 to 1. */
 export const wayDone = (imp: SeenImp) => clamp(imp.t / flightOf(closerOf(imp.kind)!, imp.form));
 
-/** The Blarebell turns around first, and the ground would swing around with it. */
-const TURNS = 200;
-/** The leap has a circle where it lands, and the others the whole way. */
+/** The slam has a circle where it lands, and the whirl and the zap their whole way. The leap of the imp shows nothing: its crouch says it. */
 export function closerStrip(imp: SeenImp): Strip | null {
-  if (!closing(imp)) return null;
-  const C = closerOf(imp.kind)!, { size = 1, reach = 1 } = kindOf(imp).power ?? {}, long = wayIn(imp.form), lands = imp.kind === 'imp', wide = C.wide * reach * (lands ? size : 1);
-  const at = { long: lands ? 0 : long, wide, ahead: lands ? long : 0, back: imp.kind === 'oompaw', look: imp.kind === 'thistlurk' ? 'whirl' as const : 'plain' as const };
-  return imp.state === 'crouch' ? { ...at, fill: clamp(imp.t / (C.wind - 60)), show: clamp((imp.t - (at.back ? TURNS : 0)) / 110), aims: true } : { ...at, fill: 1, show: 1 - wayDone(imp) ** 3, aims: false };
+  if (!closing(imp) || imp.kind === 'imp') return null;
+  const C = closerOf(imp.kind)!, { size = 1, reach = 1 } = kindOf(imp).power ?? {}, long = wayIn(imp.form), lands = imp.kind === 'totter', wide = C.wide * reach * (lands ? size : 1), done = wayDone(imp);
+  const at = { long: lands ? 0 : long, wide, ahead: lands ? long : 0, look: imp.kind === 'thistlurk' ? 'whirl' as const : 'plain' as const };
+  if (imp.state === 'crouch') return { ...at, fill: clamp(imp.t / (C.wind - 60)), show: clamp(imp.t / 110), aims: true };
+  // The whirl and the zap are there at once, so the ground has nothing more to say. Only a jump still has to come down.
+  if (!lands) return null;
+  return { ...at, fill: 1, show: 1 - done ** 12, aims: false };
 }

@@ -4,9 +4,9 @@ import type { Core } from './cores';
 import type { Spots } from './rank-looks';
 import { kindOf } from '../../../rules/features/kinds';
 import { AMBUSH, CUB } from '../../../rules/features/kinds/cub';
-import { CHASE, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
-import { reactsOf } from '../../../rules/features/reacts';
-import { springOf, whiteAt } from './reacts';
+import { CHASE, lockOf, pawOf, REND, warnOf } from '../../../rules/features/kinds/thistle-cub';
+import { TELLS, tempoOf } from '../../../rules/features/kinds/tells';
+import { reactsFor, springOf, whiteAt } from './reacts';
 import type { SeenImp } from '../../fight';
 import { ball, softBrow, even, eye, MARK, onEgg, petal, spot, type Egg } from '../face';
 import { tube as bent } from '../model';
@@ -165,7 +165,7 @@ export class CubFigure {
   private slashed(ms: number, tears = false) {
     const q = clamp((ms - (this.newer ? CHASE.lands - 30 : AMBUSH.swipe - 40)) / 240);
     this.claws.visible = q > 0 && q < 1;
-    this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(1.25 + 0.4 * out3(q));
+    this.claws.material.opacity = 0.95 * (1 - q ** 3); this.claws.rotation.set(0, mix(-0.8, 0.4, out3(q)), 0.22); this.claws.scale.setScalar(TELLS.on ? 1.65 + 0.4 * out3(q) : 1.25 + 0.4 * out3(q));
     // The last one of an Elite goes straight ahead, long and narrow, as the ground showed.
     if (tears) { this.claws.rotation.y = mix(-0.3, 0.15, out3(q)); this.claws.scale.set(1.15, 1, 1.7 + 1.1 * out3(q)); }
   }
@@ -178,12 +178,12 @@ export class CubFigure {
   }
   get core(): Core { return { on: this.body, at: [0, 0.02, 0], wide: 0.24 }; }
   pose(imp: SeenImp, now: number, seconds: number) {
-    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsOf(imp.kind);
+    const time = now / 1000 + imp.id * 1.7, t = imp.t / 1000, sinceHit = (now - imp.hitAt) / 1000, reacts = reactsFor(imp);
     // Your own punch shows at once, and the server's answer follows.
     const state = sinceHit < 0.25 && imp.state !== 'dead' && !(imp.mad && imp.state !== 'hurt') ? 'hurt' : imp.state;
     /** y: how far the belly is above its place. air: 1 when the legs hang free. reach: front paws forward and back paws behind. swing: how far the legs go in a step. */
-    let y = 0, pitch = 0, roll = 0, turn = 0, air = 0, reach = 0, swing = 0, nod = 0, look = 0, flare = 0, lash = 0.35, hot = 0, spin = 0, size = 1, paw = 0, mood: 'calm' | 'fierce' | 'shut' = 'calm';
-    this.stride += imp.speed * seconds * 3.4;
+    let y = 0, pitch = 0, roll = 0, turn = 0, air = 0, reach = 0, swing = 0, nod = 0, look = 0, flare = 0, lash = 0.35, hot = 0, spin = 0, size = 1, paw = 0, big = 0, mood: 'calm' | 'fierce' | 'shut' = 'calm';
+    const tempo = tempoOf(imp.kind); this.stride += imp.speed * seconds * 3.4 * tempo.strides;
     const rears = this.newer && state === 'peek';
     const run = state === 'chase' || state === 'rush' || rears ? clamp((imp.speed - 1.4) / 1.4) : 0;
     switch (state) {
@@ -191,7 +191,7 @@ export class CubFigure {
         const go = clamp(imp.speed / CUB.stroll);
         swing = go * mix(0.5, 0.85, run);
         // Running, it bounds: up from the back paws, down on the front ones.
-        y = Math.max(0, Math.sin(this.stride)) * 0.1 * run + (1 - go) * Math.sin(time * 2.6) * 0.006; pitch = Math.cos(this.stride) * 0.16 * run;
+        y = Math.max(0, Math.sin(this.stride)) * 0.1 * run * tempo.bounds + (1 - go) * Math.sin(time * 2.6) * 0.006; pitch = Math.cos(this.stride) * 0.16 * run * tempo.bounds;
         nod = -pitch * 0.7 + 0.12 * run + Math.sin(this.stride * 2) * 0.04 * go * (1 - run); look = (1 - go) * Math.sin(time * 0.8) * 0.45; flare = 0.06 * run; lash = mix(0.35, 0.6, run); if (state === 'rush' || (imp.mad && state === 'chase')) { lash = 1.1; flare = 0.14; mood = 'fierce'; }
         break;
       }
@@ -210,8 +210,12 @@ export class CubFigure {
       // Your back is turned! Lower still, and a fast wiggle.
       case 'peek': if (rears) {
         // Its paw comes up while it still runs, and is held there for a moment.
-        const e = out3(clamp(imp.t / (CHASE.wind - CHASE.lock))), held = imp.t > CHASE.wind - CHASE.lock;
+        const until = warnOf(imp.form) - lockOf(imp.form), e = out3(clamp(imp.t / until)), held = imp.t > until;
+        // The big one: it sinks onto its back paws, swells up and trembles, and then holds quite still for a moment before it tears.
+        if (imp.form === REND) { swing = 0.25 * run; y = -0.1 * e + (held ? 0.05 : 0); pitch = -0.78 * e; turn = 0.95 * e + (held ? 0 : Math.sin(t * 46) * 0.05 * e); nod = 0.6 * e; paw = 1.25 * e; reach = 0.5; air = 0.6 * e; flare = 0.46 * e; lash = 1.4; mood = 'fierce'; hot = held ? 0.8 : 0.35 * e * (0.6 + 0.4 * Math.sin(t * 24)); break; }
         swing = 0.7 * run; y = 0.05 + 0.09 * e; pitch = -0.5 * e; turn = 0.55 * e; nod = 0.34 * e; paw = e; reach = 0.35; air = 0.45 * e; flare = 0.24 * e; lash = 1.1; mood = 'fierce'; hot = held ? 0.5 : 0.18 * e;
+        // Nothing on the ground shows this one, so it rears up high with its paw far out.
+        if (TELLS.on) { y += 0.2 * e; pitch = -0.85 * e; turn = 0.45 * e; nod = 0.6 * e; paw = 1.5 * e; air = 0.6 * e; flare = 0.36 * e; big = 0.8 * e; }
         break;
       } else { const e = clamp(imp.t / 120); y = -0.07 - 0.02 * e; pitch = 0.3 + 0.06 * e; nod = -0.34 - 0.06 * e; turn = Math.sin(t * 42) * 0.15 * e; flare = 0.1 + 0.12 * e; lash = 1.1; mood = 'fierce'; if (imp.mad) hot = 0.35 * e * (0.5 + 0.5 * Math.sin(t * 30)); break; }
       // Up on its back paws, and one front paw comes round.
@@ -221,7 +225,7 @@ export class CubFigure {
       case 'sprout': { const q = clamp(imp.t / CUB.sprout), u = q - 1, e = 1 + 2.2 * u ** 3 + 1.2 * u ** 2; size = Math.max(0.01, e); y = Math.sin(q * Math.PI) * 0.18; air = Math.sin(q * Math.PI); flare = 0.2 * (1 - q); break; }
     }
     // A hit squashes it for a moment, and nudges it before the server's push arrives. It trembles while the hit holds the picture.
-    const squash = springOf(imp.kind, sinceHit, 0.36), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
+    const squash = springOf(imp, sinceHit, 0.36), nudge = 0.24 * reacts.jerk * clamp(sinceHit / 0.05) * (1 - smooth(clamp((sinceHit - 0.08) / 0.3)));
     const shiver = sinceHit < 0.1 ? Math.sin(now * 0.11) * 0.05 * reacts.jerk : 0, wide = 1 / Math.sqrt(1 + squash);
     this.group.visible = !(imp.state === 'dead' && imp.t > 220);
     this.group.position.set(imp.x + Math.sin(imp.hitDir) * nudge + Math.cos(imp.hitDir) * shiver, 0, imp.z + Math.cos(imp.hitDir) * nudge - Math.sin(imp.hitDir) * shiver);
@@ -238,16 +242,17 @@ export class CubFigure {
       leg.scale.y = mix(Math.max(0.35, (high - 0.035 - lift * 0.09) / LEG), 1, air);
     });
     legs(this.front, FRONT, false); legs(this.back, BACK, true);
-    this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7; this.slashed(imp.state === 'slash' ? imp.t : 0, imp.form === REND);
+    this.front[1]!.rotation.x -= paw * 1.5; this.front[1]!.rotation.z = paw * 0.7 + big * 0.5; this.front[1]!.scale.x = this.front[1]!.scale.z = 1 + big; this.front[1]!.scale.y *= 1 + big; this.slashed(imp.state === 'slash' ? imp.t : 0, imp.form === REND);
     const sore = state === 'hurt' || state === 'dead' || !!imp.wince;
     this.faces.ouch.visible = sore; for (const m of ['calm', 'fierce', 'shut'] as const) this.faces[m].visible = !sore && mood === m;
-    const blink = whiteAt(imp.kind, sinceHit);
+    const blink = whiteAt(imp, now);
     this.flash.color.set(blink > hot ? 0xffffff : COLORS.corals[2]); this.flash.opacity = Math.min(1, Math.max(blink, hot));
     this.flash.visible = this.flash.opacity > 0.01;
   }
 }
 /** Where its slash hits. */
 export function pawStrip(imp: SeenImp): Strip | null {
+  if (TELLS.on && imp.form !== REND) return null;
   const { size = 1, reach = 1 } = kindOf(imp).power ?? {}, { far, arc } = pawOf(size * reach, imp.form), strip = { long: far, wide: 0, arc, look: 'paw' as const }, { state, t } = imp;
   if (state === 'peek') return { ...strip, fill: clamp(t / warnOf(imp.form)), show: clamp(t / 80), aims: true };
   return state === 'slash' ? { ...strip, fill: 1, show: 1 - clamp(t / 200), aims: false } : null;

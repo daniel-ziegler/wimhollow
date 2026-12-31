@@ -4,6 +4,7 @@
 import { nearestAlong, stepOf } from './station';
 import { HIDEAWAY, type HideawayLook } from './hideaways';
 import { ROCK_WIDE } from './mining';
+import { RARE_FOOT } from './rare-tree';
 import { nearestOnWall } from './wall-forms';
 import { nearestOnPiece, roundness } from './furniture';
 
@@ -35,6 +36,8 @@ export const LANDMARK_RADIUS = {
   watcher: 0.42, leaner: 0.42, stump: 0.4,
   /** Only in the camps that are tried in the lab, see features/isles/. */
   stakesdown: 0, callhorn: 0.5, capsign: 0.5, horn: 0.4, horndown: 0, lampred: 0.45, lampgold: 0.45, lampteal: 0.45, lampout: 0.45, wall: 0.5, wallface: 0.5, gatearch: 0, lookout: 0.95, cookpot: 0.75, logseat: 0.5, bedroll: 0, bunting: 0, chieftent: 1.75, throne: 1.2, loot: 0.75, crates: 0.65, hut: 1.2, hutpatched: 1.25, hutthistle: 1, hutdown: 0, laundry: 0.2, stairhigh: 0, ramp: 0, restfire: 0.6, deadwood: 0.6, drygrass: 0, hoist: 0.95, cliffcloth: 0, roperail: 0, totem: 0.5, boards: 0, bigcap: 0.5, bigcapred: 0.5, boat: 0, netrack: 0.3, fishbarrel: 0.45, pierlamp: 0.2, fishstall: 0.95, smokehut: 1, shiphouse: 2, flowerbed: 0, flowerarch: 0, honeysign: 0.2, honeypress: 0.8, honeytree: 1.1, denmouth: 2, capgate: 0, caplamp: 0.25, dancering: 0, feasttable: 0.9, toadseat: 0.4, petalthrone: 1, stairlogs: 0, stairstones: 0, stairroots: 0, staircombs: 0, warrug: 0, drum: 0.6, rack: 0.6, roundbed: 0, bentbed: 0,
+  /** The winch of the Sunken Chest: a ring of rope on the ground, and the pool that the chest comes up from, in four steps. */
+  windring: 0, pool0: 1.35, pool1: 1.35, pool2: 1.35, pool3: 1.35,
 } as const;
 export type LandmarkLook = keyof typeof LANDMARK_RADIUS;
 
@@ -68,13 +71,16 @@ export const THINGS = {
   wild_starberry: { name: 'Star berries', radius: 0, state: { gone: false, until: 0 }, use: s => (s.gone ? null : 'Pick') },
   /** A rock to mine, see features/mining.ts. ore is what it is of, by its name in rules/mining.ts, and shape only changes its looks. While it is gone, until says when it comes back. */
   ore_rock: { name: 'Rock', radius: s => (s.gone ? 0 : ROCK_WIDE), state: { ore: 'stone', shape: 0, gone: false, until: 0 } },
-  /** A tree to cut with an axe, see features/chopping.ts. wood is which, by its name in rules/chopping.ts. While it is gone, until says when it comes back. */
+  /** A rare tree to cut with an axe, see features/chopping.ts and rare-trees.ts. wood is which, by its name in rules/chopping.ts. It never comes back where it stood: the next one is a new thing somewhere else. fled: 1 if it got away from people and is here now, so that nothing shows them where it went. gone and until are only in older saves. */
+  rare_tree: { name: 'Rare tree', radius: RARE_FOOT, state: { wood: 'golden', gone: false, until: 0, fled: 0 } },
   /** Worlds from before every tree could be cut had these. features/chopping.ts takes them away. */
   wood_tree: { name: 'Tree', radius: 0, state: { wood: 'birch', gone: false, until: 0 } },
   /** Lies on the river, or on the sand once somebody rode it down. ridden: someone is in it, and then it is drawn where they are. See features/canoe.ts. */
   canoe: { name: 'Canoe', radius: 0, state: { turn: 0, afloat: true, ridden: false }, use: s => (s.ridden ? null : s.afloat ? 'Get in' : 'Take') },
   /** The trader at the end of the river. It never leaves its place, see features/trader.ts. */
   trader: { name: 'Ondalo', radius: 0.68, state: {} },
+  /** Whoever sells the maps that lead to weapons, see features/weapon-maps.ts. For now a board that stands in for them, only on the test page. */
+  mapmaker: { name: 'Map board', radius: 0.5, state: {} },
   /** The cook in the Mushroom Hollow and its pot, see features/cook.ts. */
   mushroom_cook: { name: 'Mushroom cook', radius: 0.6, state: {} },
   cook_pot: { name: 'Pot of soup', radius: 0.66, state: {} },

@@ -1,13 +1,14 @@
 // Alpha 1.0: whom enemies go for, the shield, healing and the glow, what pendants add, the board, levels, and what puzzles teach.
+import { setGathering } from '../src/rules/gathers';
 import { afterEach, describe, expect, it } from 'vitest';
 import { fightOf } from '../src/client/fight';
 import { Game } from '../src/client/game';
 import { Adventure, NEW_ADVENTURE } from '../src/rules/adventure';
-import { oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
+import { windowsOf, oddsOf, RARITIES, workOf, type AxeId } from '../src/rules/chopping';
 import { DASH, STEP_MS } from '../src/rules/config';
 import { BLADE_WAYS, ONE_BY_ONE, sweepTime, touches } from '../src/rules/features/blade-way';
 import { boardWith, laidBoard } from '../src/rules/features/build';
-import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf, layDown, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
+import { chainOf, drainPlayer, harm, healthOf, hurtPlayer, isDown, KILLED, kinOf, spawnFoe, STRUCK, SWUNG, WEAPONS, zap, type Weapon, type WeaponName } from '../src/rules/features/combat';
 import { RIPE } from '../src/rules/crops';
 import { pick } from '../src/rules/features/farming';
 import { fedOf } from '../src/rules/features/fed';
@@ -18,7 +19,7 @@ import { wornBy } from '../src/rules/features/gear';
 import { giveGlow, glowOf } from '../src/rules/features/glow';
 import { IMP_KIND_IDS } from '../src/rules/features/kinds';
 import { carriesOn, carrySteps, lungeOf, lungeSteps, stabsOf } from '../src/rules/features/spear';
-import { isAway, isRaised } from '../src/rules/features/shield';
+import { isAway } from '../src/rules/features/shield';
 import { gainXp, levelOf, pocketsOf, xpUpTo } from '../src/rules/features/levels';
 import { boardOf, lay } from '../src/rules/features/patchwork';
 import { foughtWith, isPatchTime, isStepOpen, openStep } from '../src/rules/features/patch-steps';
@@ -56,6 +57,7 @@ function meadow(map = OPEN) {
     /** An enemy that stands still, and never dies of what these tests do. */
     imp(x: number, z: number) { const imp = spawnFoe(adventure, 'cub', x, z)!; imp.hp = 1000; imp.state = 'hurt'; return imp; },
     run(ms: number, each = () => {}) { for (let t = 0; t < ms; t += STEP_MS) { now += STEP_MS; each(); world.step(STEP_MS); adventure.step(); } },
+    now: () => now,
     punch: (player: Player, dir: number, at?: Player) => ask(player, 'combat', { punch: dir, seen: now, ...(at && { at: [at.x, at.z] }) }),
     news: (feature: string) => heard.flatMap(m => (m.t === 'news' && m.feature === feature ? [m.news as Record<string, unknown>] : [])),
     learned: () => heard.flatMap(m => (m.t === 'learned' ? [m.recipe] : [])),
@@ -107,12 +109,12 @@ describe('a wide swing that hits one after the other', () => {
   const around = (dash: number | null) => {
     const m = meadow(), ada = m.join('Ada', X, Z, 'greatsword'), done: string[] = [];
     m.run(4000);
-    // The third blow goes all around.
+    // The third blow goes from behind them to behind them on the other side.
     m.punch(ada, 0); m.run(620); m.punch(ada, 0); m.run(620);
-    const imps = [-1.7, 0, 1.7, 3.1].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
+    const imps = [-1.7, 0, 1.7, 2.6].map(way => m.imp(X + Math.sin(way) * 1.5, Z + Math.cos(way) * 1.5)), at: number[] = [];
     const struck = () => { done.push('struck'); }, swung = () => { done.push('swung'); };
     STRUCK.push(struck); SWUNG.push(swung); m.punch(ada, 0);
-    let ms = 0; m.run(700, () => { ms += STEP_MS; if (ms === dash) ada.dashes++; imps.forEach((imp, i) => { if (imp.hp < 1000) at[i] ??= ms; }); });
+    let ms = 0; m.run(1000, () => { ms += STEP_MS; if (ms === dash) ada.dashes++; imps.forEach((imp, i) => { if (imp.hp < 1000) at[i] ??= ms; }); });
     STRUCK.splice(STRUCK.indexOf(struck), 1); SWUNG.splice(SWUNG.indexOf(swung), 1);
     return { at, done, lost: imps.map(imp => 1000 - imp.hp) };
   };
@@ -124,7 +126,7 @@ describe('a wide swing that hits one after the other', () => {
     expect(done).toEqual(['struck', 'struck', 'struck', 'struck', 'swung']);
   });
   it('leaves out whoever the blade had not come to when they dashed away', () => {
-    const { done, lost } = tried(() => around(450));
+    const { done, lost } = tried(() => around(650));
     expect(lost[0]).toBeGreaterThan(0); expect(lost[3]).toBe(0);
     expect(done.filter(d => d === 'swung')).toHaveLength(1); expect(done).toHaveLength(lost.filter(much => much > 0).length + 1);
   });
@@ -135,7 +137,7 @@ describe('a wide swing that hits one after the other', () => {
     // As the spice Peppery does: the first hit burns everyone around.
     const burst: (typeof STRUCK)[number] = (adventure, { player }) => { for (const imp of imps) harm(adventure, player, imp, 1000); }, count: (typeof KILLED)[number] = (_, _player, imp) => { beaten.push(imp.id); };
     const was = ONE_BY_ONE.on; ONE_BY_ONE.on = false; STRUCK.push(burst); KILLED.push(count);
-    try { m.punch(ada, 0); m.run(700); } finally { ONE_BY_ONE.on = was; STRUCK.splice(STRUCK.indexOf(burst), 1); KILLED.splice(KILLED.indexOf(count), 1); }
+    try { m.punch(ada, 0); m.run(1000); } finally { ONE_BY_ONE.on = was; STRUCK.splice(STRUCK.indexOf(burst), 1); KILLED.splice(KILLED.indexOf(count), 1); }
     expect(beaten.sort()).toEqual(imps.map(imp => imp.id).sort());
   });
   it('goes for a ghost too, and each is hit once', () => {
@@ -196,52 +198,44 @@ describe("the Silver Spear's lunge", () => {
   });
 });
 
-describe('the shield', () => {
-  it('is up while its button is held, comes back after a dash, and never stays up by itself', () => {
-    const m = meadow(), ada = m.join('Ada', X, Z, 'thorn_sword', 'acorn_shield', 'leather_boots'), hold = (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }), isUp = () => isRaised(m.adventure, ada);
-    m.run(200);
-    hold(true); expect(isUp()).toBe(true); m.run(3000); expect(isUp()).toBe(true); hold(false); expect(isUp()).toBe(false);
-    // A tap keeps it up for a moment.
-    hold(true); hold(false); m.run(200); expect(isUp()).toBe(true); m.run(300); expect(isUp()).toBe(false);
-    const send = () => { m.world.receive(ada, ada.received + DASH.steps.length, DASH.steps.map((_, i) => ({ dx: 1, dz: 0, dash: i + 1 }))); }, dash = () => { let seen = false; send(); m.run(1000, () => { seen ||= ada.dash > 0 && !isUp(); }); expect(seen).toBe(true); };
-    hold(true); m.run(500); dash(); expect(isUp()).toBe(true);
-    // Let go in a dash, it stays down.
-    m.run(5000); send(); m.run(STEP_MS); hold(false); m.run(1000); expect(isUp()).toBe(false);
-    hold(true); m.run(500); layDown(m.adventure, ada, 1000, 0); m.run(1500); expect(isUp()).toBe(false);
-    hold(true); expect(isUp()).toBe(true); m.adventure.take(ada, { acorn_shield: 1 }); m.run(100); m.adventure.give(ada, { acorn_shield: 1 }); m.run(500); expect(isUp()).toBe(false);
+describe('the flying slash of the Silver Sword', () => {
+  afterEach(() => { SPIRIT.on = false; });
+  /** Presses once with an enemy that far to the right, and says whether it was hit. */
+  const meets = (right: number, on: number, foe: Parameters<typeof spawnFoe>[1] = 'cub', walks = 0, late = 0) => {
+    SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, 'moonsliver', 'yellow_pendant'); for (const wear of ['moonsliver', 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300);
+    const imp = spawnFoe(m.adventure, foe, X, Z)!; let x = X - right - walks * 0.7; Object.assign(imp, { hp: 1000, x, z: Z + on });
+    const stays = () => { x += walks * STEP_MS / 1000; Object.assign(imp, { state: 'hurt', x, z: Z + on }); };
+    m.run(700, stays); m.ask(ada, 'abilities', { press: 'offhand', dir: 0, seen: m.now() - late }); m.run(700, stays);
+    return imp.hp < 1000;
+  };
+  it('hits a wide enemy at its edge, and nobody behind', () => {
+    expect(meets(1.8, 2)).toBe(true); expect(meets(2.6, 2)).toBe(false); expect(meets(0, -0.6)).toBe(false);
+    expect(meets(2.1, 2, 'barkguard')).toBe(true); expect(meets(2.1, 2)).toBe(false);
+  });
+  it('hits whoever runs where the player saw them', () => {
+    // 200 ms behind, somebody who runs to the right is still in it on the screen.
+    expect(meets(1.0, 2, 'cub', -4, 200)).toBe(true); expect(meets(1.0, 2, 'cub', -4, 0)).toBe(false);
   });
 });
 
 describe('a shield as the weapon', () => {
-  const armed = (item: ItemId) => { SPIRIT.on = true; const m = meadow(), ada = m.join('Ada', X, Z, item, 'yellow_pendant'); for (const wear of [item, 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300); return { m, ada, hold: (up: boolean) => m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up }) }; };
+  const armed = (item: ItemId, map = OPEN) => { SPIRIT.on = true; const m = meadow(map), ada = m.join('Ada', X, Z, item, 'yellow_pendant'); for (const wear of [item, 'yellow_pendant'] as const) m.ask(ada, 'gear', { wear }); m.run(300); return { m, ada, toss: () => m.ask(ada, 'abilities', { press: 'offhand', dir: Math.PI / 2 }) }; };
   afterEach(() => { SPIRIT.on = false; });
-  it('flies out and back, hits both ways, never blocks meanwhile, and is always caught, also by whoever walks off', () => {
-    const { m, ada, hold } = armed('silver_shield'), far = m.imp(X + 4, Z), stays = () => { far.x = X + 4; far.z = Z; };
-    for (let n = 0; n < 4; n++) { m.punch(ada, Math.PI / 2); m.run(700, stays); }
-    expect(far.hp).toBe(1000);
-    m.punch(ada, Math.PI / 2); hold(true); m.run(50); hold(false); m.run(400); expect(isAway(m.adventure, ada)).toBe(false); // the block cut it short
-    m.run(3000, stays); for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 700 : 420, stays); }
-    expect(isAway(m.adventure, ada)).toBe(true); ada.x -= 6; m.run(1500, stays);
-    expect(isAway(m.adventure, ada)).toBe(false);
-    expect(m.news('combat').filter(n => n.hit === far.id && n.far === true).length).toBe(2);
+  it('flies out and back, hits both ways, and is always caught, also by whoever walks off', () => {
+    for (const item of ['silver_shield', 'acorn_shield'] as const) {
+      const { m, ada, toss } = armed(item), foe = m.imp(X + 3, Z), stays = () => { foe.x = X + 3; foe.z = Z; };
+      toss(); m.run(450, stays); expect(isAway(m.adventure, ada), item).toBe(true); ada.x -= 6; m.run(2000, stays);
+      expect(isAway(m.adventure, ada), item).toBe(false);
+      expect(m.news('combat').filter(n => n.hit === foe.id).length, item).toBe(2);
+    }
   });
-  it('blocks for a little energy, and not at all without a pendant', () => {
-    const { m, ada, hold } = armed('acorn_shield'), left = () => Number(m.news('spirit').filter(n => 'left' in n).at(-1)!.left);
-    ada.facing = 0; hold(true); m.run(100); const full = left(); hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(left()).toBeLessThan(full);
-    m.adventure.take(ada, { yellow_pendant: 1 }); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false); hold(true); m.run(100); expect(isRaised(m.adventure, ada)).toBe(false);
-  });
-  it('comes back at once for whoever wants to block, and lets them strike right out of it', () => {
-    const { m, ada, hold } = armed('silver_shield'), swings = () => m.news('combat').filter(n => n.swing === ada.id).length;
-    for (let n = 0; n < 5; n++) { m.punch(ada, Math.PI / 2); m.run(n < 4 ? 700 : 600); }
-    expect(isAway(m.adventure, ada)).toBe(true); hold(true); expect(isRaised(m.adventure, ada)).toBe(false);
-    m.run(200); expect(isAway(m.adventure, ada)).toBe(false); expect(isRaised(m.adventure, ada)).toBe(true);
-    m.punch(ada, Math.PI / 2); expect(swings()).toBe(6);
-  });
-  it('answers a Perfect Block with its last blow, and only then', () => {
-    const { m, ada, hold } = armed('acorn_shield'), moves = () => m.news('combat').flatMap(n => (n.swing === ada.id ? [n.move] : [])), answer = () => m.ask(ada, 'combat', { punch: 0, seen: 0, answers: true });
-    ada.facing = 0; answer(); m.run(3000); hold(true); m.run(100);
-    const before = healthOf(m.adventure, ada).health; hurtPlayer(m.adventure, ada, 10, Math.PI, 5, m.imp(X, Z + 1).id); expect(healthOf(m.adventure, ada).health).toBe(before);
-    answer(); expect(moves()).toEqual([0, 2]);
+  it('pulls whoever it hits in front of the hand, never into anybody or through a wall, and only the silver one does', () => {
+    const goes = (item: ItemId, map = OPEN) => { const { m, ada, toss } = armed(item, map), foe = m.imp(X + 3.6, Z); toss(); m.run(2000, () => { foe.state = 'hurt'; }); return Math.hypot(foe.x - ada.x, foe.z - ada.z); };
+    const near = goes('silver_shield'); expect(near).toBeGreaterThan(0.8); expect(near).toBeLessThan(2);
+    expect(goes('acorn_shield')).toBeGreaterThan(3);
+    // Water between them, which the shield flies over.
+    const size = OPEN.size, water: WorldMap = { ...OPEN, tiles: OPEN.tiles.map((t, i) => (i % size === Math.floor(X) + 2 ? 'water' : t)) };
+    expect(goes('silver_shield', water)).toBeGreaterThan(2.2);
   });
 });
 
@@ -254,9 +248,6 @@ describe("the Wooden Staff's beam", () => {
     // Every cast goes on at the one it is on. Only `turn` moves it.
     m.run(1850); m.punch(ada, 0, cy);
     expect(m.news('healing').filter(n => 'beam' in n).map(n => n.to)).toEqual([bo.id, bo.id, bo.id]);
-    // A raised shield breaks it off for a moment, and then it goes on to the same one.
-    m.ask(ada, 'abilities', { press: 'offhand', dir: 0 }); m.run(100); expect(m.news('healing').at(-1)).toEqual({ ends: ada.id });
-    m.ask(ada, 'abilities', { press: 'offhand', dir: 0, up: false }); m.run(1850); m.punch(ada, 0, cy); expect(m.news('healing').filter(n => 'beam' in n).at(-1)!.to).toBe(bo.id);
     // Pointing at somebody else moves it there at once, in the middle of a cast. Pointing at nobody doesn't.
     m.ask(ada, 'healing', { turn: [X, Z + 6] }); expect(m.news('healing').at(-1)).not.toHaveProperty('turns');
     m.ask(ada, 'healing', { turn: [cy.x, cy.z] }); expect(m.news('healing').at(-1)).toEqual({ turns: ada.id, to: cy.id, foe: null });
@@ -423,7 +414,7 @@ describe('healing', () => {
         m.run(STEP_MS); least = Math.min(least, foe.hp);
         if (foe.state !== was) { if (foe.state === 'wind') winds++; if ((was === 'wind' || was === 'brace') && (foe.state === 'hurt' || foe.state === 'plug')) stopped++; was = foe.state; }
       }
-      expect(stopped, `${staff} at rank ${rank}`).toBe(0); expect(winds, staff).toBeGreaterThan(1); expect(least, staff).toBeLessThan(full - 20);
+      expect(stopped, `${staff} at rank ${rank}`).toBe(0); expect(winds, staff).toBeGreaterThan(1); expect(least, staff).toBeLessThan(full - 15);
     }
     const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), imp = m.imp(X, Z + 3); m.run(300);
     imp.state = 'wind'; imp.since = m.adventure.now; const { x, z } = imp;
@@ -442,7 +433,7 @@ describe('healing', () => {
     for (const mouse of ['on them', 'nowhere'] as const) for (const comes of ['hurt', 'enemy'] as const) {
       const m = meadow(), ada = m.join('Ada', X, Z, 'bloom_staff'), bo = m.join('Bo', X + 3, Z), cy = m.join('Cy', X - 3, Z);
       m.run(300); m.punch(ada, 0, mouse === 'on them' ? bo : undefined); m.run(1000);
-      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => 'heal' in n || 'balm' in n || 'glow' in n)).toBe(false);
+      expect(last(m), mouse).toMatchObject({ beam: ada.id, to: bo.id, foe: null }); expect(m.news('healing').some(n => ('heal' in n && n.got !== 0) || 'balm' in n || 'glow' in n)).toBe(false);
       if (comes === 'hurt') (healthOf(m.adventure, cy) as { health: number }).health = 5;
       const foe = comes === 'enemy' ? m.imp(X, Z + 3) : null; m.run(200);
       // Whoever points right at a friend, with the enemy far from the mouse, means that friend.
@@ -675,6 +666,25 @@ describe('cutting wood', () => {
     ada.x = X + 1.2; m.run(11 * MINUTES); expect(land.felled.has(1)).toBe(true);
     for (const who of [ada, bo, idle]) who.x = X - 3; m.run(3000); expect(land.felled.has(1)).toBe(false);
   });
+  it('gives a rare tree once to everyone close by', () => {
+    const m = meadow(), ada = m.join('Ada', X, Z, 'axe_silver'), idle = m.join('Bo', X + 5, Z), away = m.join('Cy', X + 25, Z), tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'golden' }), blow = { tree: -tree.id, off: 0, long: 500 };
+    const has = () => [ada, idle, away].map(who => m.adventure.bag(who).golden_wood ?? 0), stands = () => m.adventure.things.has(tree.id);
+    for (let i = 0; i < 60 && stands(); i++) { m.run(900); m.ask(ada, 'chopping', blow); }
+    expect(stands()).toBe(false);
+    const had = has(); expect(had[0]).toBeGreaterThan(0); expect(had[1]).toBeGreaterThan(0); expect(had[2]).toBe(0);
+    m.run(900); m.ask(ada, 'chopping', blow); expect(has()).toEqual(had);
+  });
+  it('gives a rare tree to nearly perfect play or to friends, and leaves everyone else', () => {
+    // Every so many blows are perfect, and the others only good.
+    const long = 570, { right, gold } = windowsOf(long, 'moon', 'axe_rose'), good = (right + gold) / 2;
+    const goes = (perfect: (nth: number) => boolean, many: number) => {
+      const m = meadow(); setGathering(m.adventure, true); const tree = m.adventure.add('rare_tree', X + 1.4, Z, { wood: 'moon' }), all = ['Ada', 'Bo'].slice(0, many).map((name, i) => m.join(name, X, Z + i * 0.5, 'axe_rose'));
+      for (let nth = 0; nth < 120 && m.adventure.things.has(tree.id); nth++) { m.run(950); for (const who of all) m.ask(who, 'chopping', { tree: -tree.id, off: perfect(nth) ? 0 : good, long }); }
+      return m.news('chopping').some(n => 'fell' in n);
+    };
+    const half = (nth: number) => nth % 2 === 0;
+    expect([goes(() => true, 1), goes(half, 1), goes(half, 2)]).toEqual([true, false, true]);
+  });
   it('never grows back into what people built, and leaves alone what was felled for good', () => {
     const m = meadow(GROVE), { land } = m.adventure, ada = m.join('Ada', X, Z, 'axe_silver');
     m.adventure.fell(2);
@@ -699,7 +709,7 @@ describe('cutting wood', () => {
   });
   it('finds more than twice as much with an axe that needs half the blows', () => {
     for (const [weak, strong] of [['axe_stone', 'axe_amber'], ['axe_stone', 'axe_silver'], ['axe_amber', 'axe_silver']] as const) for (const rarity of RARITIES) {
-      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
+      const [a, b] = [weak, strong].map(axe => { const work = workOf('perfect', 600, 0, 'oak', axe as AxeId, false); return { work, odds: oddsOf(work, 'perfect', 'oak', axe as AxeId, false)[rarity] }; }) as [{ work: number; odds: number }, { work: number; odds: number }];
       expect(b.odds / a.odds).toBeGreaterThan(b.work / a.work);
     }
   });

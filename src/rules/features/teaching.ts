@@ -2,10 +2,13 @@
 // Where puzzles are everyone's own (`isEachOwn` in rules/cave.ts), all of it is only for whoever solved it (`teachOwn`), and their friends get theirs by solving it too.
 // Which recipes come first and what else there is stands in rules/teaches.ts.
 import type { Adventure } from '../adventure';
+import { BY_MATERIAL, isPiece } from '../builds';
 import { cavesOn, isEachOwn, isGiven } from '../cave';
 import { isRecipeId, itemInfo, listItems, RECIPES, recipesOf, type ItemId, type RecipeId } from '../items';
 import { isPatch, needsPendant } from '../patchwork';
 import { hasCook } from '../cook';
+import { isGem } from '../mining';
+import { hasWeaponMaps, MAP_IDS, WEAPON_MAPS, weaponOf } from '../weapon-maps';
 import { AFTER, COMES_WITH, FIRST, FROM_PARTS, FROM_TRADER, INTRO_KEEPS, INTRO_TEACHES, KNOWN, LATE, manyOf, MOMENTS, PENDANTS, TEACHES, WITH_NEEDLE, WITH_PENDANT } from '../teaches';
 import { PATCH_PARTS, PATCH_STEPS, type PatchStep } from '../patch-order';
 import type { Player } from '../world';
@@ -25,7 +28,12 @@ import { isCairnPlace, placeOfGarden, puzzlesAt } from './puzzle-places';
 
 const PARTS = (Object.entries(FROM_PARTS) as [ItemId, readonly RecipeId[]][]).flatMap(([part, recipes]) => recipes.map(recipe => [part, recipe] as const));
 /** What the puzzles of this world bring of their own. */
-const ownOf = (adventure: Adventure) => (adventure.intro ? INTRO_TEACHES : TEACHES);
+const ownOf = (adventure: Adventure) => (hasMaps(adventure) ? MAPPED : adventure.intro ? INTRO_TEACHES : TEACHES);
+/** With a certain weapon at a certain puzzle, so that maps can lead there (rules/weapon-maps.ts). */
+const MAPPED: typeof TEACHES = { ...INTRO_TEACHES, ...Object.fromEntries(MAP_IDS.map(id => [WEAPON_MAPS[id].puzzle, { recipe: id }])) };
+const hasMaps = (adventure: Adventure) => adventure.intro && isEachOwn(adventure) && hasWeaponMaps(adventure.land.map);
+/** The weapon that a map leads to at this puzzle. */
+const mappedAt = (adventure: Adventure, puzzle: string) => (hasMaps(adventure) ? weaponOf(puzzle) : undefined);
 /** Stays, also when the puzzle is reset or gets another board. */
 const note = (puzzle: string) => `teaches:${puzzle}`;
 const isTaught = (adventure: Adventure, puzzle: string) => adventure.recall(note(puzzle)) === true;
@@ -58,7 +66,7 @@ const keptOut = (adventure: Adventure): (RecipeId | undefined)[] => [...Object.v
 /** The recipes that are left for the group, or for this person. */
 const leftFor = (adventure: Adventure, player?: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => !isForPatch(id) && !(player ? adventure.hasLearned(player, id) : adventure.knows(id)) && !out.includes(id) && !(needsPendant(RECIPES[id].makes) && !flows(adventure))); };
 /** The patches that are left for one person, only those whose step is open for them. */
-const patchesLeft = (adventure: Adventure, player: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
+const patchesLeft = (adventure: Adventure, player: Player): RecipeId[] => { const out = keptOut(adventure); return recipesOf(true).filter(id => { const { makes } = RECIPES[id]; return isForPatch(id) && !(BY_MATERIAL.has(adventure) && isPiece(id)) && !adventure.hasLearned(player, id) && !out.includes(id) && isPatchTime(adventure, player, makes) && hadPart(adventure, makes) && (!needsPendant(makes) || hadPendant(adventure, player)); }); };
 const isForPatch = (id: RecipeId) => isPatch(RECIPES[id].makes);
 /** Whether the group has had what a boss or a rock brings for this patch. Whoever knows what else that part teaches had one, even if it is used up by now. Everyone who sews has beaten the Seamantis. */
 function hadPart(adventure: Adventure, patch: ItemId): boolean {
@@ -108,9 +116,9 @@ function bring(adventure: Adventure, player: Player, recipe: RecipeId) {
 }
 /** What explains a step comes before the others of it. */
 const explains = (left: readonly RecipeId[]) => PATCH_STEPS.flatMap((s: PatchStep): readonly ItemId[] => [...s.first, ...(s.next ?? [])]).map(item => left.find(id => RECIPES[id].makes === item)).find(id => id);
-/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can, except for silk, whose recipes come with enough of the kind before. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
+/** One of these at random that people can gather for by now. One that takes something you craft waits until `knows` says that you can, except for silk, whose recipes come with enough of the kind before, and gems, which rocks hold too. Those of LATE wait too, unless `all`, for when no puzzle is left to teach them later. */
 function pick(adventure: Adventure, left: readonly RecipeId[], all: boolean, knows: (id: RecipeId) => boolean): RecipeId | undefined {
-  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || isSilk(item) || knows(item)));
+  const ready = left.filter(id => listItems(RECIPES[id].needs).every(([item]) => !isRecipeId(item) || isSilk(item) || isGem(item) || knows(item)));
   const now = ready.filter(id => !LATE.includes(id)), from = isPathOpen(adventure) || (all && !now.length) ? (ready.length ? ready : left) : now;
   return from[Math.floor(adventure.random() * from.length)];
 }
@@ -131,7 +139,7 @@ export function teachOwn(adventure: Adventure, player: Player, puzzle: string): 
   const each = isEachOwn(adventure), recipe = ownOf(adventure)[puzzle]?.recipe, others = puzzlesLeft(adventure, puzzle, player);
   if (each && wasTaught(adventure, player, puzzle)) return true;
   // What any other puzzle would have taught comes at the end of the trail (`goOn`).
-  if (!recipe && (!each || isOnOwn(adventure, player))) { treat(adventure, player, puzzle); return true; }
+  if ((!recipe || mappedAt(adventure, puzzle)) && (!each || isOnOwn(adventure, player))) { treat(adventure, player, puzzle); return true; }
   let isNew: boolean;
   if (each) markTaught(adventure, player, puzzle);
   if (recipe && (!each || isOnOwn(adventure, player) || !adventure.hasLearned(player, recipe))) isNew = adventure.learnFor(player, recipe) || !each;
@@ -161,7 +169,10 @@ function goOn(adventure: Adventure, player: Player) {
     const place = placeOfGarden(String(thing.state.board));
     for (const puzzle of thing.kind === 'garden' ? (place ? [place] : []) : isCairnPlace(thing.state.place) ? puzzlesAt(thing.state.place) : []) {
       // Those of the trail gave their recipe on the way.
-      if (ownOf(adventure)[puzzle]?.recipe) markTaught(adventure, player, puzzle); else teachOwn(adventure, player, puzzle);
+      const weapon = mappedAt(adventure, puzzle);
+      // Whoever solved it before it taught this weapon learns that now, besides what it brought them then.
+      if (weapon && wasTaught(adventure, player, puzzle)) adventure.learnFor(player, weapon);
+      else if (ownOf(adventure)[puzzle]?.recipe && !weapon) markTaught(adventure, player, puzzle); else teachOwn(adventure, player, puzzle);
     }
   }
   handOut(adventure, player);

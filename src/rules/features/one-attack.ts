@@ -25,13 +25,20 @@ export const ATTACKS = {
     net: { name: 'Throws a net', tip: 'Stand still for it, then swing: every hit frees you sooner.', holds: imp => { imp.memory.rock = NEVER; } },
     rock: { name: 'Throws rocks', holds: imp => { imp.memory.ready = NEVER; } },
   },
-  mender: { heal: { name: 'Mends its friends', tip: 'It needs a hurt friend beside it. Two hurt ones for its ring. Any hit stops it.' } },
-  clockmane: { pounce: { name: 'Pounces' } },
+  mender: { heal: { name: 'Mends its friends', tip: 'It needs a hurt friend beside it. Two hurt ones for its large heal. Any hit stops it, until the staff is down.' } },
   huffball: {
-    leap: { name: 'Leaps', holds: imp => { if (imp.memory.next) imp.memory.next = NEVER; } },
-    grow: { name: 'Grows and bursts', holds: (imp, now) => { if (imp.memory.next) soon(imp, 'next', now + 900); } },
+    sting: { name: 'Stings', holds: imp => { imp.memory.reaches = imp.memory.leaps = NEVER; } },
+    hold: { name: 'Holds you with tentacles and drinks', tip: 'Dash just before they reach you, or swing three times to cut one.', holds: (imp, now) => { imp.memory.leaps = NEVER; soon(imp, 'reaches', now + 900); } },
+    leap: { name: 'Leaps at you', tip: 'Stay a few steps away.', holds: (imp, now) => { imp.memory.reaches = NEVER; soon(imp, 'leaps', now + 900); } },
   },
-  geodeer: { charge: { name: 'Charges' } },
+  prismhorn: {
+    charge: { name: 'Charges', holds: imp => { imp.memory.splits = NEVER; } },
+    shells: { name: 'Breaks up into several', tip: 'Watch the one that shines warm, and hit that one.', holds: (imp, now) => { if (!imp.memory.many) soon(imp, 'splits', now + 900); } },
+  },
+  barkguard: {
+    slam: { name: 'Slams its shield down', holds: imp => { imp.memory.rushes = NEVER; } },
+    rush: { name: 'Runs you over', tip: 'Stay a few steps away.', holds: (imp, now) => { soon(imp, 'rushes', now + 900); } },
+  },
   drizzlepot: { pool: { name: 'Pours a pool', tip: 'Hit it while it tips over or pours.' } },
   cub: { rush: { name: 'Runs after you and slashes' } },
   thistlurk: { whirl: { name: 'Whirls along a line, twice if it misses' } },
@@ -61,12 +68,12 @@ export const ATTACKS = {
     row: { name: 'Slap and a row of stones', holds: imp => { imp.memory.fence = NEVER; } },
     fence: { name: 'Fence of stones around you', holds: (imp, now, full) => { imp.hp = Math.min(imp.hp, full * 0.6); soon(imp, 'fence', now); } },
   },
-  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' }, lob: { name: 'Fire for everyone' }, great: { name: 'Great fire', tip: 'Hit it until the fire goes out, or run out of the circle.' }, hunt: { name: 'Rush at whoever heals', tip: 'Stand a few steps away from it.' } } satisfies Partial<Record<ToadAct, Attack>>,
+  wartlock: { smash: { name: 'Claw smash' }, slash: { name: 'Sweep' }, double: { name: 'Two sweeps' }, dash: { name: 'Rush' }, fire: { name: 'Fireball' }, rain: { name: 'Rain of fire' }, lob: { name: 'Fire for everyone' }, great: { name: 'Great fire', tip: 'Hit it until the fire goes out, or run out of the circle.' }, hunt: { name: 'Rush at whoever heals', tip: 'Stand a few steps away from it.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' } } satisfies Partial<Record<ToadAct, Attack>>,
   seamantis: {
-    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, quilt: { name: 'Quilt on the ground' },
+    swat: { name: 'Quick sweep' }, slash: { name: 'Three sweeps' }, pounce: { name: 'Jumps on you' }, snip: { name: 'Two cuts' }, sew: { name: 'Seams in the ground' }, tie: { name: 'Ties you to a button' }, shade: { name: 'Cuts your shadow loose' }, burst: { name: 'Needles in all directions' }, hem: { name: 'Big circle around her' }, weave: { name: 'Bands woven over the ground' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
   },
   bellwether: {
-    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, jab: { name: 'Quick jab' },
+    butt: { name: 'Horns' }, charge: { name: 'Charge' }, toll: { name: 'Rings of the bell' }, fork: { name: 'Lightning in lanes' }, leap: { name: 'Jump with lightning' }, burst: { name: 'Lightning on spots' }, shed: { name: 'Shakes out lambs' }, wheel: { name: 'Wheel of lightning' }, squall: { name: 'Storm, then thunder', tip: 'Keep moving. When the large circle comes, stand behind a boulder or run out of it.' }, gather: { name: 'Empty after its storm', tip: 'Every blow does more now.' }, chase: { name: 'Runs after you and swings', tip: 'Dash just before it hits, or hold up a shield.' },
   },
 } as const satisfies Record<FoeId, Record<string, Attack>>;
 /** One attack of one enemy, such as "fleecer.bites". */

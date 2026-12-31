@@ -6,19 +6,22 @@ import { GRANDS, type AreaId } from '../../../rules/areas-map';
 import type { Scenery, SceneryKind } from '../../../rules/map';
 import { nearestOn, solidRadius, type LandmarkLook, type Thing, type ThingKind } from '../../../rules/things';
 import type { Fight, Matter, Swing } from '../../fight';
+import { elementsOf } from '../../elements';
 import type { Game } from '../../game';
 import type { Element } from '../../pack/look';
 import type { ForestView } from '../forest/forest';
-import { LinearSRGBColorSpace as LINEAR } from 'three';
-import { MORE } from '../forest/answers';
+import { Color, LinearSRGBColorSpace as LINEAR, Vector3 } from 'three';
+import { MORE, PASSES, TAKEN } from '../forest/answers';
 import { KINDLE, LIGHT } from '../forest/kindle';
 import { STYLE } from '../forest/style';
-import { PIECES } from '../../makings/matter';
+import { PIECES, type Piece } from '../../makings/matter';
 import { COLORS } from '../palette';
 import { pools } from '../puddles';
 import { rattleOf } from '../rattle';
 import { SKY } from '../sky';
-import type { Bits } from './bits';
+import type { Blade as WindBlade } from '../wind/wind';
+import type { Bits, Turning } from './bits';
+import type { Cuts, CutLook } from './cuts';
 import { type BlowSparks, HOT } from './blow-sparks';
 import { LASTS } from './dash';
 
@@ -68,6 +71,45 @@ const FLUNG = { fast: 3.2, leaps: 6.5, ms: 420, most: 5 };
 /** The most bits of plants that one blow with an element tears off. */
 const TORN = 3;
 
+
+/** While a blade is in wood or runs along stone, it moves this much slower, for so many of its weapon's `halt`. Then it catches up within `after` times as long, so the swing takes as long as ever.
+ * near: how much of that is left with an enemy close by. One within the blade's own reach leaves none of it. */
+const DRAG = { wood: { slow: 0.76, holds: 2 }, stone: { slow: 0.5, holds: 1.3 }, most: 120, after: 1.9, near: 0.35, bits: 24, stab: 0.65 } as const;
+/** A blade cuts until this long after the blow lands, in milliseconds. */
+const SWEEPS = 120;
+/** A cut wraps this far around a trunk to each side, in radians. The blade goes into the wood, so it is longer than what faces whoever swings. */
+const WRAPS = 1.05;
+/** Higher than the blade by this much, in tiles, or roots and whoever swings would hide it. */
+const HIGHER = 0.25;
+interface Drag { /** In milliseconds of the swing. */ at: number; holds: number; slow: number }
+/** How far a dragging blade is behind its swing. */
+const behind = (d: Drag | null, ms: number) => {
+  if (!d || ms <= d.at) return 0;
+  const u = ms - d.at; if (u < d.holds) return u * d.slow;
+  const q = clamp((u - d.holds) / (d.holds * DRAG.after)); return d.holds * d.slow * (1 - q * q * (3 - 2 * q));
+};
+/** How far behind each person's blade is, and how much that changed since the last picture, for what is drawn on the blade (features/elements.ts). */
+export const dragging = new WeakMap<Game, Map<number, { lag: number; step: number }>>();
+
+/** The light of enemies that burn, in the plants around them: how far, in tiles, how strong, how often, in milliseconds, and for how many at once. It scorches nothing, or a whole field would turn brown. */
+const EMBERS = { far: 1.25, heat: 0.9, every: 50, most: 8 };
+/** The wind of an enemy that is defeated. */
+const PARTS = { far: 1.9, power: 0.8, most: 3 };
+
+/** What an element makes of the leaves that a blow takes off. */
+const turning = (begins: readonly [number, number], lifts: number, ...colors: number[]): Turning => ({ begins, lifts, colors: colors.map(c => new Color(c)) });
+const LEAVES: Record<Element, { piece?: Partial<Piece>; fast?: number; turns?: Turning }> = {
+  fire: { piece: { life: [0.7, 1.25], up: [0.9, 2.4] }, turns: turning([0.08, 0.42], 1.5, 0xffd65a, 0xff8f2e, 0xd2452a, 0x3a2a33, 0x2a2029) },
+  lightning: { piece: { sways: 2.4, life: [0.6, 1.1] }, turns: turning([0, 0.12], 0, 0xf2fbff, 0x86d4ff, 0xb7b06a) },
+  frost: { piece: { falls: 7, sways: 0, life: [0.6, 1] }, turns: turning([0, 0.1], 0, 0xd6f4ff, 0xa9e2fb) },
+  wind: { piece: { falls: 1.1, life: [1.1, 1.9], sways: 1 }, fast: 2.1 },
+  shadow: { turns: turning([0.05, 0.3], 0, 0x9a62d8, 0x5a3a8c, 0x2e2450) },
+  radiance: { piece: { falls: 1.4 }, turns: turning([0.05, 0.3], 0, 0xffe9a0, 0xffd45e, 0xfff3c8) },
+  life: { piece: { falls: 1.3, life: [1, 1.8] }, turns: turning([0.1, 0.35], 1, 0xb6f27a, 0xf6b5cf, 0xf8d3da) },
+};
+/** How charred the cut of each element is. */
+const CHARS: { readonly [E in Element]?: number } = { fire: 1, lightning: 0.55, shadow: 0.35 };
+
 interface At { x: number; z: number }
 interface Ring extends At { at: number; far: number; power: number; es: readonly Element[]; was: number; bushes: Target[] }
 /** Something that a blow can meet: part of the land, or a thing that people built or planted. For a wall, x and z are the point of it that is nearest. */
@@ -77,24 +119,98 @@ export class Stir {
   land: ForestView | null = null;
   private rings: Ring[] = [];
   /** What each person's swing has struck already. */
-  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean; /** How many bits of plants it tore off. */ torn: number }>();
+  private readonly done = new Map<number, { swing: Swing; struck: Set<string>; hard: boolean; /** It goes straight ahead. */ stab: boolean; /** How many bits of plants it tore off. */ torn: number; drag: Drag | null; /** What the blade has gone into, and where bits come off while it drags there. */ cut: Set<string>; path: { points: { at: Vector3; out: Vector3 }[]; what: Matter; from: number; to: number; bits: number } | null }>();
 
   /** Who is dashing: since when, where they were a picture ago, and what they brushed past already. */
   private readonly dashes = new Map<number, { at: number; was: At | null; struck: Set<string>; lost: number }>();
 
   /** Enemies that are flung along, where they were a picture ago, and what they brushed past already. */
   private readonly flung = new Map<number, { at: number; was: At; struck: Set<string>; lost: number }>();
+  /** Enemies whose defeat the plants have felt, and when those that burn last lit them. */
+  private readonly beaten = new Set<number>();
+  private lit = 0;
   /** When the water in something last fell. */
   private readonly shed = new Map<string, number>();
 
-  constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void) {}
+  constructor(private readonly game: Game, private readonly fight: Fight, private readonly bits: Bits, private readonly sparks: BlowSparks, private readonly jolt: (dir: number, tiles: number, now: number) => void, private readonly cuts: Cuts) { dragging.set(game, this.lags); }
+  private readonly lags = new Map<number, { lag: number; step: number }>();
+
+  private doneOf(who: number, swing: Swing) {
+    let done = this.done.get(who);
+    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, stab: false, torn: 0, drag: null, cut: new Set(), path: null });
+    return done!;
+  }
+  /** Where somebody's blade is drawn in their swing: behind it while it drags. */
+  drawn(who: number, swing: Swing, ms: number) { const done = this.done.get(who); return done?.swing === swing ? ms - behind(done.drag, ms) : ms; }
+  /** The same, after a look at whether it goes into something now. was: where it was drawn a picture ago. wind: where the blade itself is, or null for one that has no way of its own, as a stab. */
+  drag(who: number, at: At, swing: Swing, was: number, real: number, now: number, wind: () => WindBlade | null, es: readonly Element[] = []): number {
+    const { weapon, move, dir } = swing, kin = kinOf(weapon), done = this.doneOf(who, swing), ms = real - behind(done.drag, real), { contact } = moveIn(weapon, move);
+    if (!FORCE[kin].hard || kin === 'fists' || !this.land || ms < contact * 0.3 || (TAKEN.drag <= 0 && TAKEN.marks <= 0)) return ms;
+    const far = WEAPONS[weapon].reach * this.fight.bigOf(who), near = this.around(at, far).filter(s => (s.what === 'wood' || s.what === 'stone') && !done.cut.has(s.id));
+    if (!near.length) return ms;
+    const blade = wind();
+    if (!blade) {
+      // A stab goes in where its point meets the wood, leaves a short notch there, and is slow to come out again.
+      done.stab = kin === 'thorn_sword' || kin === 'greatsword' || kin === 'edelweiss_spear';
+      if (was < contact && ms >= contact) for (const s of near) if (s.item && Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < Math.asin(Math.min(0.95, wideOf(s.item) / Math.max(0.01, Math.hypot(s.x - at.x, s.z - at.z)))) * 0.85) {
+        done.cut.add(s.id); this.notch(s, at, dir, s.what === 'stone' ? 0.5 : 0.62 + HIGHER, weapon, es, now);
+        const { slow } = DRAG[s.what as 'wood' | 'stone'], long = this.holds(s.what as 'wood' | 'stone', at, far, kin) * DRAG.stab * swing.quick;
+        if (done.stab && !done.drag && long > 1 && !swing.turns) done.drag = { at: contact, holds: long, slow };
+      }
+      return ms;
+    }
+    // Only while its trail runs: before that they draw it back, and the tip is quick then too.
+    const starts = blade.from - 12, ends = Math.min(blade.to, contact + SWEEPS);
+    for (let t = Math.max(was, starts); t < Math.min(ms, ends); t += 3) {
+      const met = near.find(s => !done.cut.has(s.id) && this.within(s, at, blade, t));
+      if (!met) continue;
+      done.cut.add(met.id);
+      let to = t; const points: { at: Vector3; out: Vector3 }[] = [];
+      for (; to < ends && to - t < 90 && this.within(met, at, blade, to); to += 2.5) if (met.item) this.touches(met.item, at, points);
+      const { slow } = DRAG[met.what as 'wood' | 'stone'], long = this.holds(met.what as 'wood' | 'stone', at, far, kin) * swing.quick;
+      if (!done.drag && (!met.item || points.length > 1) && long > 1 && !swing.turns) done.drag = { at: t, holds: long, slow };
+      const { drag } = done, takes = (to - t) / (drag && drag.at === t ? 1 - slow : 1) / swing.quick;
+      this.mark(thinned(points), met.what, weapon, es, now - (real - t) / swing.quick, Math.min(takes, 160));
+      if (points.length > 1) done.path = { points, what: met.what, from: t, to, bits: 0 };
+    }
+    return real - behind(done.drag, real);
+  }
+  /** For how many milliseconds a blade drags in this: not at all with an enemy within its reach, and only shortly while one is near. */
+  private holds(what: 'wood' | 'stone', at: At, far: number, kin: Kin) {
+    const much = this.fight.nearest(at.x, at.z, far + 0.35) ? 0 : (this.fighting(at) ? DRAG.near : 1) * TAKEN.drag;
+    return Math.min(DRAG.most * Math.max(1, TAKEN.drag), FORCE[kin].halt * DRAG[what].holds * much);
+  }
+  /** Whether the blade is in this at a moment of its swing, seen from above. Leaves where its tip is in TIP. */
+  private within(s: Target, at: At, blade: WindBlade, t: number) {
+    blade.at(t, TIP, INNER);
+    const dx = TIP.x - at.x, dz = TIP.z - at.z, long = Math.hypot(dx, dz), sx = s.x - at.x, sz = s.z - at.z, away = Math.hypot(sx, sz), r = s.item ? wideOf(s.item) : Math.max(0.2, s.radius);
+    return long > 0.3 && TIP.y < 1.7 && long > away - r - 0.3 && Math.abs(wrap(Math.atan2(sx, sz) - Math.atan2(dx, dz))) < Math.asin(Math.min(0.95, r / Math.max(away, 0.01)));
+  }
+  /** Adds the point where the blade, as TIP and INNER have it, meets the bark. */
+  private touches(item: Scenery, at: At, points: { at: Vector3; out: Vector3 }[]) {
+    const long = Math.hypot(TIP.x - at.x, TIP.z - at.z), sx = item.x - at.x, sz = item.z - at.z, away = Math.max(0.01, Math.hypot(sx, sz)), inner = Math.hypot(INNER.x - at.x, INNER.z - at.z);
+    // As high as the blade is that far out.
+    const y = INNER.y + (TIP.y - INNER.y) * (long - inner > 0.05 ? Math.max(0, Math.min(1.1, (away - item.radius - inner) / (long - inner))) : 1), hit = { at: new Vector3(), out: new Vector3() };
+    const to = Math.atan2(sx, sz), u = wrap(Math.atan2(TIP.x - at.x, TIP.z - at.z) - to) / Math.asin(Math.min(0.95, wideOf(item) / away)), a = to + Math.PI - u * WRAPS, x = Math.sin(a), z = Math.cos(a);
+    if (this.land!.surface(item, FROM.set(item.x + x * 2, (item.kind === 'rock' || item.kind === 'boulder' ? Math.max(0.3, Math.min(0.9, y)) : Math.max(0.6, Math.min(1.5, y + HIGHER))), item.z + z * 2), WAY.set(-x, 0, -z), hit.at, hit.out)) points.push(hit);
+  }
+  private notch(s: Target, at: At, dir: number, y: number, weapon: WeaponName, es: readonly Element[], now: number) {
+    const points = [0.11, 0, -0.11].flatMap(up => { const hit = { at: new Vector3(), out: new Vector3() }; return this.land!.surface(s.item!, FROM.set(at.x, y + up, at.z), WAY.set(Math.sin(dir), 0, Math.cos(dir)), hit.at, hit.out) ? [hit] : []; });
+    this.mark(points, s.what, weapon, es, now, 30);
+  }
+  private mark(points: { at: Vector3; out: Vector3 }[], what: Matter, weapon: WeaponName, es: readonly Element[], now: number, takes: number) {
+    const kin = kinOf(weapon), sharp = kin === 'thorn_sword' || kin === 'greatsword' || kin === 'edelweiss_spear' || weapon === 'harvest_sickle', char = Math.max(0, ...es.map(e => CHARS[e] ?? 0)), lights = es.find(e => CHARS[e] === 1) ?? es[0];
+    const look: CutLook = { what: what === 'stone' ? 'stone' : 'wood', char, glow: lights ? GLOWS[lights] : null, wide: (kin === 'greatsword' ? 1.35 : 1) * (sharp ? 1 : 1.5) * (what === 'stone' ? 0.7 : 1), clear: sharp ? 0.95 : 0.5 };
+    this.cuts.add(points, look, now, takes, TAKEN.marks * 1000);
+  }
 
   /** One picture of someone's swing, from `was` to `ms` milliseconds into it. yaw: which way the blade points, seen from the way of the blow, for a cut from side to side. es: what the weapon is made of, which the plants show too. */
   swing(who: number, at: At, swing: Swing, was: number, ms: number, now: number, yaw: ((ms: number) => number) | null, es: readonly Element[] = []) {
     const { weapon, move, dir } = swing, own: Weapon = WEAPONS[weapon], { reach = own.reach, contact, ahead: before = own.ahead } = moveIn(weapon, move), far = reach * this.fight.bigOf(who), force = FORCE[kinOf(weapon)], /** The blade itself: what flies on from it lights its own way (pack/flying-slash.ts). */ blade = Math.min(far, own.reach * this.fight.bigOf(who));
     if (!force.hard) return;
-    let done = this.done.get(who);
-    if (done?.swing !== swing) this.done.set(who, done = { swing, struck: new Set(), hard: false, torn: 0 });
+    const done = this.doneOf(who, swing), { path } = done;
+    // Bits come off all along while it drags.
+    if (path && done.drag && ms < path.to) { const n = Math.floor((ms - path.from) / (DRAG.bits * (1 - done.drag.slow))); if (n > path.bits) { path.bits = n; const { at: { x, y, z } } = path.points[Math.min(path.points.length - 1, Math.floor((ms - path.from) / (path.to - path.from) * path.points.length))]!, back = Math.atan2(at.x - x, at.z - z); if (path.what === 'stone') this.sparks.throw(x, y, z, back + (Math.random() - 0.5) * 2, 2, 0.6, HOT, 0); else this.bits.throw('chip', 2, x, z, back, 1.1, 2, CHIPS, y); } }
     const lands = was < contact && ms >= contact;
     // Its fire shows from the start of the blow, also ahead of a stab and at both ends of a cut.
     if (es.length && ms > contact * 0.35 && ms < contact * 2.2) {
@@ -109,9 +225,9 @@ export class Stir {
       if (turn) { this.sweep(at, from, to, far, force.wind); this.kindle(es, at, from, to, blade); }
       if (turn) for (const s of this.around(at, far)) {
         const way = Math.atan2(s.x - at.x, s.z - at.z);
-        if (done.struck.has(s.id) || !passed(way, from, to)) continue;
+        if (done.struck.has(s.id) || !(done.cut.has(s.id) || passed(way, from, to))) continue;
         done.struck.add(s.id);
-        this.strike(who, s, at, way + turn * 0.9, weapon, force.hard, now);
+        this.strike(who, s, at, way + turn * 0.9, weapon, force.hard, now, es);
         if (s.what === 'wood') done.hard = true;
       }
     } else if (lands) {
@@ -121,10 +237,10 @@ export class Stir {
       // A fist strikes only what is right ahead, and only one thing. The heavy ones strike all that their ring starts on.
       const near = weapon === 'fists' ? this.around(at, far).filter(s => Math.abs(wrap(Math.atan2(s.x - at.x, s.z - at.z) - dir)) < 0.75).sort((a, b) => gapTo(a, at) - gapTo(b, at)).slice(0, 1) : this.around({ x, z }, before ? far : 0.8);
       const from = weapon === 'fists' ? at : { x: at.x + Math.sin(dir) * ahead * 0.5, z: at.z + Math.cos(dir) * ahead * 0.5 };
-      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (before || weapon === 'fists' ? 1 : SMASH), now); if (s.what === 'wood') done.hard = true; }
+      for (const s of near) { this.strike(who, s, from, Math.atan2(s.x - from.x, s.z - from.z), weapon, force.hard * (before || weapon === 'fists' ? 1 : SMASH), now, es); if (s.what === 'wood') done.hard = true; }
     }
-    // Wood holds the blade for a moment, but not with an enemy near, or every fight beside a tree would stutter. Stone never does: the blade glances off it and swings on.
-    if (lands && done.hard && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
+    // What comes straight down stops in wood for a moment, but not with an enemy near, or every fight beside a tree would stutter. A cut or a stab drags in it instead, see `drag`.
+    if (lands && done.hard && !yaw && !done.stab && !done.drag && !this.fighting(at) && who === this.game.you) this.fight.halt(force.halt);
   }
 
   /** The moment a blow lands: it strikes the water, or takes a few bits of the plants along, and flapkins fly off. */
@@ -217,6 +333,27 @@ export class Stir {
     if (this.flung.size > this.fight.imps.size) for (const id of this.flung.keys()) if (!this.fight.imps.has(id)) this.flung.delete(id);
   }
 
+  /** Enemies that burn light up the plants they run through, and one that is defeated parts them once. */
+  private foes(now: number) {
+    const { ails, made } = elementsOf(this.game), { imps } = this.fight, glows = PASSES.foes > 0 && ails.size > 0 && Math.abs(now - this.lit) >= EMBERS.every;
+    let burning = 0, falls = 0;
+    if (glows) this.lit = now;
+    for (const { id, x, z, state, hitBy } of imps.values()) {
+      if (state !== 'dead') {
+        if (glows && burning < EMBERS.most && (ails.get(id)?.burnt ?? 0) > now) { burning++; this.land?.kindle(['fire'], x, z, EMBERS.far, (_dx, _dz, away) => PASSES.foes * EMBERS.heat * (1 - away / EMBERS.far) ** 0.6, false); }
+      } else if (!this.beaten.has(id)) {
+        this.beaten.add(id);
+        if (PASSES.falls > 0 && falls++ < PARTS.most) this.ring(x, z, PARTS.far, PARTS.power * PASSES.falls, now, made.get(hitBy ?? -1) ?? []);
+      }
+    }
+    for (const id of this.beaten) if (!imps.has(id)) this.beaten.delete(id);
+  }
+
+  /** Nobody's blade has moved yet in this picture. */
+  still() { for (const own of this.lags.values()) own.step = 0; }
+  /** Keeps how far a blade is behind for whatever is drawn on it. */
+  lagged(who: number, lag: number) { const own = this.lags.get(who); if (own) { own.step = lag - own.lag; own.lag = lag; } else if (lag) this.lags.set(who, { lag, step: lag }); }
+
   frame(now: number) {
     for (const [who, run] of this.dashes) {
       const at = this.game.people.get(who)?.shown;
@@ -225,7 +362,7 @@ export class Stir {
       if (run.was) this.wake(run.was, at, run);
       run.was = { x: at.x, z: at.z };
     }
-    this.flings(now);
+    this.flings(now); this.foes(now);
     for (const who of this.done.keys()) if (!this.fight.swings.has(who)) this.done.delete(who);
     this.rings = this.rings.filter(r => r.was < r.far);
     for (const r of this.rings) {
@@ -281,7 +418,7 @@ export class Stir {
   }
 
   /** A blow lands on something that stands here. way: where it is pushed. */
-  private strike(who: number, s: Target, from: At, way: number, weapon: WeaponName, hard: number, now: number) {
+  private strike(who: number, s: Target, from: At, way: number, weapon: WeaponName, hard: number, now: number, es: readonly Element[] = []) {
     const { what, item, thing } = s, kind = item?.kind, { bits } = this, blade = kinOf(weapon) === 'thorn_sword' || kinOf(weapon) === 'greatsword' || weapon === 'harvest_sickle', to = Math.atan2(s.x - from.x, s.z - from.z), back = to + Math.PI;
     // Where the blow meets it: at its edge, on your side.
     const x = s.x - Math.sin(to) * s.radius, z = s.z - Math.cos(to) * s.radius, more = (n: number) => Math.max(1, Math.round(n * hard));
@@ -299,10 +436,10 @@ export class Stir {
         // A fir shakes off its snow.
         if (kind === 'pine') { bits.throw('wool', more(10), s.x + 0.45, s.z + 0.5, 0, Math.PI, 0.9, SNOW, 1.5, 0.7); break; }
         // From the edge of its crown on the viewer's side, because the rest of it hides those further in.
-        bits.throw('leaf', more(9), s.x + 1.2 * s.size, s.z + 1.35 * s.size, 0, Math.PI, 0.8, green, 2.2 * s.size, 1.3 * s.size);
+        this.leaves(es, more(9), s.x + 1.2 * s.size, s.z + 1.35 * s.size, 0, Math.PI, 0.8, green, 2.2 * s.size, 1.3 * s.size, way);
         break;
       }
-      case 'leaves': bits.throw('leaf', more(blade ? 13 : 8), x, z, way, blade ? 0.8 : 1.4, blade ? 3.8 : 2.2, green, 0.75 * s.size, 0.35); break;
+      case 'leaves': this.leaves(es, more(blade ? 13 : 8), x, z, way, blade ? 0.8 : 1.4, blade ? 3.8 : 2.2, green, 0.75 * s.size, 0.35); break;
       case 'stone':
         // Hot sparks fly on along the way of the blade, or back at you from a blow straight down.
         if (weapon !== 'fists') this.sparks.throw(x, 0.5, z, back - wrap(way - to) * 1.3, Math.min(7, more(5)), 0.7, HOT, 2);
@@ -310,6 +447,14 @@ export class Stir {
         break;
       case 'mushroom': bits.throw('spore', more(14), s.x + 0.5 * s.size, s.z + 0.55 * s.size, way, 1.6, 1.4, SPORES, 0.95 * s.size, 0.55 * s.size); break;
     }
+  }
+  /** Leaves fly off, and take on what the weapon is made of. blown: the way of the blow, which Wind takes them along. */
+  private leaves(es: readonly Element[], many: number, x: number, z: number, dir: number, spread: number, speed: number, green: readonly number[], y: number, wide: number, blown = dir) {
+    if (!es.length || TAKEN.leaves < 0.5) { this.bits.throw('leaf', many, x, z, dir, spread, speed, green, y, wide); return; }
+    es.forEach((e, i) => {
+      const { piece, fast = 1, turns } = LEAVES[e], n = Math.floor((many + i) / es.length);
+      this.bits.fling({ ...PIECES.leaf, ...piece }, n, x, z, fast > 1 ? blown : dir, fast > 1 ? 0.8 : spread, speed * fast, green, y, wide, turns);
+    });
   }
   private shake(target: Target, way: number, hard: number) {
     const { item, thing } = target;
@@ -330,6 +475,14 @@ export class Stir {
   }
 }
 
+const wideOf = (s: Scenery) => (s.kind === 'oak' ? 0.42 * s.size : s.radius);
+const TIP = new Vector3(), INNER = new Vector3(), FROM = new Vector3(), WAY = new Vector3();
+const GLOWS = Object.fromEntries(Object.entries({ fire: 0xff8a2e, lightning: 0x9fdcff, frost: 0xb9ecff, wind: 0xbfe8d6, shadow: 0x9a5fe0, radiance: 0xffdf80, life: 0x9cf06a }).map(([e, c]) => [e, new Color(c)])) as Record<Element, Color>;
+/** Without the points that lie on top of each other, and pulled even, so that the folds of the bark don't make it jagged. */
+function thinned(points: { at: Vector3; out: Vector3 }[]) {
+  const far: typeof points = []; for (const p of points) if (!far.length || far[far.length - 1]!.at.distanceTo(p.at) > 0.04) far.push(p);
+  return far.map((p, i) => { const a = far[i - 1], b = far[i + 1]; return a && b ? { at: p.at, out: p.out.clone().multiplyScalar(2).add(a.out).add(b.out).normalize() } : p; });
+}
 /** The colors of the leaves that come off it. */
 const greenOf = ({ item }: Target) => (item?.kind === 'hollowtree' ? [...hollow.pink.slice(0, 3), ...hollow.violet.slice(0, 2)] : item?.kind === 'bush' && item.look !== undefined ? hollow.bushes[item.look % hollow.bushes.length]!.slice(0, 3) : FRESH);
 const gapTo = (s: At & { radius: number }, at: At) => Math.hypot(s.x - at.x, s.z - at.z) - s.radius;

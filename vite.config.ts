@@ -71,9 +71,9 @@ const versionFile: Plugin = {
   name: 'version-file',
   async generateBundle() {
     // What is new on ?test=feel, so that a page from before can say it.
-    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts');
+    const { module: { FRESH } } = await runnerImport<typeof import('./src/client/fresh')>('./src/client/fresh.ts'), { module: { FRESH_CRAFT } } = await runnerImport<typeof import('./src/client/fresh-craft')>('./src/client/fresh-craft.ts'), { module: { FRESH_REST } } = await runnerImport<typeof import('./src/client/fresh-rest')>('./src/client/fresh-rest.ts'), { module: { FRESH_CAMPS } } = await runnerImport<typeof import('./src/client/fresh-camps')>('./src/client/fresh-camps.ts');
     const names = (list: readonly { id: string; name: string; old?: true; round?: number }[]) => list.filter(f => !f.old).map(({ id, name, round }) => ({ id, name, round }));
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names(FRESH), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), merged }) });
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build, pull, made, fresh: alpha ? [] : names([...FRESH_CAMPS, ...FRESH]), craft: alpha ? [] : names(FRESH_CRAFT), rest: alpha ? [] : names(FRESH_REST), merged }) });
   },
 };
 
@@ -136,7 +136,9 @@ const asFiles = (path: string) => /\/((mountain|market)\/pictures(-divided)?|fig
 // WORLD=wide SHOW=revive takes your last heart after three seconds, so that Wim brings you back.
 // WORLD=wide SHOW=canoe begins beside the river with a canoe in the bag.
 // WORLD=wide SHOW=trader begins beside Ondalo at the end of the river, with enough to trade.
+// WORLD=divided SHOW=maps begins beside the board with weapon maps, with enough for all of them.
 // WORLD=wide SHOW=night AT=204,242 FROM=530 begins shortly before the first dangerous night, with what a lantern needs, and FROM=725 when it is dark. SHOW=night-yard is a later night, in a yard that only needs its lantern.
+// WORLD=meadow SHOW=chests begins beside a full chest that fills again by itself, and an empty one.
 // SHOW=house begins in front of a house with two rooms, to see its walls slide down, with the wand to change it.
 // WORLD=wide SHOW=walls AT=232,258 has a round house and a yard with slanting and round corners, and plenty to build more.
 // SHOW=hog begins next to a thistlehog, SHOW=hogs between several with carrots to give them, and SHOW=ending with a Wartlock that is almost beaten.

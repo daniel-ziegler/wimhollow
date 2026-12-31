@@ -63,6 +63,7 @@ export const WIM_LINES = {
   'new.farm': { part: NEW, when: 'Once you know how to cook, just before the first goal about farming and cooking comes up. He says it once', in: INTRO, text: 'Mmm, berries. They grow all along the paths. You could plant some. You could even cook some. I’d only watch, of course.' },
 
   rain: { part: ANY, when: 'A few seconds after it starts to rain, the first time you are there for it. He says it once', in: GEAR, text: 'Mmm pitter-patter.' },
+  'tree.away': { part: ANY, when: 'The first time a rare tree that you chop gets away from you, once it is gone. He says it once', in: GEAR, text: 'Ooh, that was a spirit tree! Chop faster, faster next time.' },
   revive: { part: ANY, when: 'You lost your last heart, and Wim brings you back', in: ALL, text: 'There you are. You went out like a candle. Please don’t do that again. I only just found you.' },
   lantern: { part: ANY, when: 'Not said for now, because nights are calm. One minute before dusk of your first dangerous night. On the first trail, a little after you learn to make a lantern', in: GEAR, text: 'It gets dark soon. Spooky things can’t stand a lantern. Just saying.' },
   walls: { part: ANY, when: 'Not said for now, because nights are calm. The morning after your first dangerous night, if you have no safe home yet', in: GEAR, text: 'They’re getting braver. Next time a light won’t do. Walls keep them out, too.' },
@@ -179,10 +180,13 @@ export const WIM_LINES = {
 
   'how.trail.branch': how('branches', 'Pick them up under trees, or split light wood at a workbench, with an axe'), 'how.trail.stone': how('stones', 'Pick them up beside water'),
   'how.trail.thistle_tuft': how('thistle tufts', 'Beat an imp. Each one drops it'), 'how.trail.glow_gem': how('gem fruit', 'Some lies at the end of the old dirt path. More grows from gem seeds in a planter'),
+  'how.brook_flax': how('brook flax', 'Pick it along the Boulder Brook, right behind Ondalo’s beach', ALL),
   'how.reed': how('reeds', 'Pick it along the water in the forest', ALL), 'how.amber': how('amber', 'Break amber rocks with a pickaxe, a bit further out in the forest', ALL),
   'how.glowcap': how('glowcaps', 'Pick one in the Mushroom Hollow', ALL), 'how.moon_moss': how('moon moss', 'Pick it in the Mushroom Hollow', ALL),
   'how.gear.birch_wood': how('light wood', 'Cut green trees with an axe'), 'how.gear.oak_wood': how('purple wood', 'Cut the purple trees of the Mushroom Hollow with an Amber Axe'), 'how.gear.redwood': how('birch wood', 'Cut the white birches of the Birch Grove with a Silver Axe'),
   'how.gear.dawnsilver': how('dawnsilver', 'Break silver rocks on the mountain with a pickaxe'),
+  'how.gear.rose_quartz': how('rose quartz', 'Break the pink rocks of the Mushroom Hollow with a Silver Pickaxe'), 'how.gear.nightglass': how('nightglass', 'Break the dark rocks of the Glowing Deeps with a Rose Quartz Pickaxe'),
+  'how.gear.golden_wood': how('golden wood', 'Cut a Golden Tree with a Silver Axe. A few stand in the forest, and you see them from far away'), 'how.gear.moon_wood': how('moon wood', 'Cut a Moon Tree in the Mushroom Hollow with a Rose Quartz Axe'), 'how.gear.ember_wood': how('ember wood', 'Cut an Ember Pine on the mountain with a Rose Quartz Axe'),
   'how.gear.bark_curl': how('bark curls', 'Sometimes falls out of green trees while you cut them'), 'how.gear.owl_feather': how('owl feathers', 'Rarely falls out of green trees while you cut them'),
   'how.gear.clover': how('clover', 'Rarely falls out of the purple trees of the Mushroom Hollow while you cut them'),
   'how.gear.red_resin': how('birch sap', 'Rarely falls out of the white birches of the Birch Grove while you cut them'),

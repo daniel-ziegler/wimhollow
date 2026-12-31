@@ -19,6 +19,7 @@ import { airOf } from '../wind/wind';
 import { BlowSparks } from './blow-sparks';
 import { FACING, poseOf, soloOf, type Solo, type Stance } from './combat';
 import type { FeatureView, Scene } from './scene';
+import { actor, share } from '../../others';
 
 const LIGHT = tuned('echo_shell', 'Ghosts: how they look', { solid: 0.8, edge: 1, glow: 0.6, mist: 0.55, shimmer: 0.35, own: 0.08, element: 0, trail: 0.8, thin: 0.05 }, { solid: ['How solid they are', 0, 1], edge: ['How bright the edge is', 0, 1], glow: ['Glow around them', 0, 1], mist: ['How much they fade toward the feet', 0, 1], shimmer: ['Light that drifts up through them', 0, 1], own: ['Colors of your own clothes', 0, 1], element: ['Color of the element, beyond the edge', 0, 1], trail: ['Trail of the weapon', 0, 1.5], thin: ['How much fainter with each one more', 0, 0.6] });
 const COUNT = tuned('echo_shell', 'Ghosts: how many and where', { most: 6, apart: 1.15, out: 2.4, beside: 0.95, holds: 380, fades: 420 }, { most: ['Most at once, for each person', 1, 12], apart: ['How far apart they stand', 0, 1.6], out: ['How far they step away from you', 0.3, 5], beside: ['How far to the side one stands that swings along with you', 0.4, 2], holds: ['How long they stay after the strike, ms', 0, 1000], fades: ['Time to dissolve, ms', 40, 900] });
@@ -27,7 +28,7 @@ knobsFor('echo_shell', 'Ghosts: when they strike', ECHO, { lead: ['Time until th
 /** All are moonlight, whatever the element, or fire is lost on a path and life on grass. The element is in the edge, the trail and the sparks. */
 const PALE = { body: new THREE.Color('#78b4ff'), light: new THREE.Color('#eef8ff'), sparks: ['#ffffff', '#dcebff', '#a9c9f5', '#86a8dc'].map(c => new THREE.Color(c)) };
 /** Somebody's shadow: nearly black inside, then violet, and light pink where it frays at the edge, solid and close to the ground. holds, fades: how long it stays, in milliseconds. There is only one. It stays beside whom it strikes, and strikes again from there. */
-const DARK = tuned('shadow_patch', 'Your shadow that strikes along', { solid: 1, faint: 0.94, edge: 1, wisps: 0.75, mist: 0.35, holds: 1100, fades: 320, out: 1.25, aside: 1.5 }, { aside: ['How far around its target from you, in turns', 0.7, 3.1], out: ['How far from its target it stands', 0.5, 4], solid: ['How solid it is with all stacks', 0, 1], faint: ['How solid it is with few stacks', 0, 1], edge: ['How bright its edge is', 0, 1], wisps: ['Pink wisps around it', 0, 1], mist: ['How much it fades toward the feet', 0, 1], holds: ['How long it stays after the strike, ms', 0, 3000], fades: ['How long it takes to go, ms', 50, 1000] });
+const DARK = tuned('shadow_patch', 'Your shadow that strikes along', { solid: 1, faint: 0.94, edge: 1, wisps: 0.75, mist: 0.35, holds: 1100, fades: 320, brief: 140, from: 1.1, out: 1.25, aside: 1.5 }, { brief: ['One for a single hit: how long it stays, ms', 0, 800], from: ['One for a single hit: from how far away it comes', 0, 3], aside: ['How far around its target from you, in turns', 0.7, 3.1], out: ['How far from its target it stands', 0.5, 4], solid: ['How solid it is with all stacks', 0, 1], faint: ['How solid it is with few stacks', 0, 1], edge: ['How bright its edge is', 0, 1], wisps: ['Pink wisps around it', 0, 1], mist: ['How much it fades toward the feet', 0, 1], holds: ['How long it stays after the strike, ms', 0, 3000], fades: ['How long it takes to go, ms', 50, 1000] });
 const NIGHT = { body: new THREE.Color('#150a2c'), middle: new THREE.Color('#7a2bb4'), light: new THREE.Color('#f0a6f2') };
 const BODY = new THREE.Color();
 /** Where they stand around whom they strike, one after the other, as turns of COUNT.apart. Never in line with you, where you would hide them. */
@@ -127,6 +128,7 @@ function live(game: Game): Scene {
     const { news: { to, item, slot, dir, beside, stays, dark }, place, solo, others } = g;
     // A shadow stands beside its target, wherever you are, and stays on that side unless you come there.
     if (dark !== undefined && to) {
+      g.way ??= g.news.way;
       if (g.way === undefined) {
         const you = game.people.get(g.news.by)?.shown ?? { x, z }, yours = Math.atan2(you.x - to.x, you.z - to.z), before = g.follows, same = before?.news.to && Math.hypot(before.news.to.x - to.x, before.news.to.z - to.z) < 0.8;
         // Wherever there is the most room around it, and where you don't stand in front of it.
@@ -171,23 +173,26 @@ function live(game: Game): Scene {
         if (with_) with_.joins++;
         cuts.push({ at: hits - 40, news }); return;
       }
-      const isDark = news.dark !== undefined;
-      const before = isDark ? mine.filter(g => g.news.dark !== undefined && g.ends + g.fades > at).at(-1) : undefined;
+      // One that comes for a single hit is there by itself, and never takes the place of another.
+      const isDark = news.dark !== undefined, brief = isDark && news.way !== undefined;
+      const before = isDark && !brief ? mine.filter(g => g.news.dark !== undefined && g.news.way === undefined && g.ends + g.fades > at).at(-1) : undefined;
       if (before) { before.ends = Math.min(before.ends, Math.max(at, before.at + before.news.lead + 60)); before.fades = 1; }
       const taken = new Set(all.map(g => g.place)), free = PLACES.filter(p => !taken.has(p)), next = free[0] ?? 1;
       // The first of them comes from the left and from the right in turn.
       const place = isDark ? 1 : all.length ? next : next * (turn++ % 2 ? -1 : 1);
-      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + (isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
+      ghosts.push({ news, at, place, others: all.length, solo: news.slot === 'weapon' && isWeapon(news.item) ? soloOf(news.item, news.move) : throws, from: null, struck: false, ends: hits + (brief ? DARK.brief : isDark ? DARK.holds : COUNT.holds), fades: Math.max(1, isDark ? DARK.fades : COUNT.fades), joins: 0, key: {}, mesh: meshFor(), ...(before && { follows: before }) });
     },
     frame(now, elapsed) {
-      cuts = cuts.filter(c => { if (now < c.at) return true; cut(c.news, now); return false; });
+      cuts = cuts.filter(c => { if (now < c.at) return true; actor(c.news.by); cut(c.news, now); return false; });
       const much = new Map<number, number>(); for (const g of ghosts) if (now >= g.at) much.set(g.news.by, (much.get(g.news.by) ?? 0) + 1);
       eye.set(0, 0, 1).applyQuaternion(FACING);
       ghosts = ghosts.filter(g => {
-        const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, gone = clamp((now - g.ends) / g.fades);
+        actor(g.news.by); const { news, mesh, solo } = g, owner = game.people.get(news.by), t = now - g.at, gone = clamp((now - g.ends) / g.fades);
         if (!owner || gone >= 1) { leave(g); return false; }
         mesh.group.visible = t >= 0;
         if (t < 0) return true;
+        // It rushes in from further out on its side.
+        if (news.way !== undefined && news.to) g.from ??= { x: news.to.x + Math.sin(news.way) * (DARK.out + DARK.from), z: news.to.z + Math.cos(news.way) * (DARK.out + DARK.from) };
         g.from ??= g.follows?.last ? { ...g.follows.last } : news.stays ? { x: news.x, z: news.z } : { x: owner.shown.x, z: owner.shown.z };
         const goal = standing(g, g.from), k = out3(clamp(t / (news.lead * 0.55))), x = mix(g.from.x, goal.x, k), z = mix(g.from.z, goal.z, k), weapon = news.slot === 'weapon' && isWeapon(news.item) ? news.item : null;
         // After the strike it moves on slowly, so that the eye has time for it.
@@ -199,7 +204,7 @@ function live(game: Game): Scene {
         mesh.show(all);
         const crowd = 1 / (1 + LIGHT.thin * ((much.get(news.by) ?? 1) - 1)), since = t - news.lead, flash = since < 0 ? 0 : Math.exp(-since / 45) * Math.min(1, 0.35 + 0.15 * g.joins), own = colorsOf(news.element), u = mesh.light.uniforms;
         (u.uBody!.value as THREE.Color).copy(PALE.body); (u.uLight!.value as THREE.Color).copy(PALE.light); if (own) { (u.uBody!.value as THREE.Color).lerp(BODY.set(own.body), LIGHT.element); (u.uLight!.value as THREE.Color).set(own.light); }
-        u.uShow!.value = (g.follows ? 1 : smooth(clamp(t / 60))) * crowd * (1 - gone * 0.4); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
+        u.uShow!.value = (g.follows ? 1 : smooth(clamp(t / 60))) * crowd * (1 - gone * 0.4) * share(); u.uSolid!.value = LIGHT.solid; u.uEdge!.value = LIGHT.edge; u.uOwn!.value = LIGHT.own; u.uFlash!.value = flash; (u.uEye!.value as THREE.Vector3).copy(eye);
         const { dark } = news;
         if (dark !== undefined) { (u.uBody!.value as THREE.Color).copy(NIGHT.body); (u.uLight!.value as THREE.Color).copy(NIGHT.light); u.uShow!.value *= mix(DARK.faint, 1, dark) / Math.max(0.01, crowd); u.uSolid!.value = DARK.solid; u.uEdge!.value = DARK.edge; u.uOwn!.value = 0; u.uFlash!.value = flash * 0.3; }
         u.uNight!.value = dark === undefined ? 0 : 1;
@@ -223,6 +228,7 @@ function live(game: Game): Scene {
         }
         return true;
       });
+      actor(null);
       for (const [who, double] of doubles) if (!game.people.has(who)) { double.dispose(); doubles.delete(who); ready.delete(who); }
       // Yours is made as soon as you hold a weapon, so that the first ghost doesn't stop the picture.
       const me = game.people.get(game.you), holds = me?.holds;

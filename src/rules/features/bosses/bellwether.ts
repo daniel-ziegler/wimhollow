@@ -5,6 +5,7 @@ import { WALK_SPEED } from '../../config';
 import type { Player } from '../../world';
 import { addFoe, removeFoe, type Foe } from '../combat';
 import { Boss, BOSS, seconds, steps } from './boss';
+import { GUARD } from './alike';
 import { ahead, inLane, reachOf, turnTo, wayTo, type Mark, type Rock, type Spot } from './marks';
 import { far, round } from '../../numbers';
 import { pieceOf } from '../../patchwork';
@@ -47,17 +48,19 @@ export const RAM = {
 /** What the Tollstorm has of its own, its new version (see kinds/remade.ts): a thundercloud on burnt branches, with a cracked bell for a face. The rest is as above.
  * `hits` blows while it tolls, and `more` for each further person, silence its bell: it stops, and `shakes` of its stagger bar fills. */
 export const STORM = { hp: 1150, heavy: 36, light: 20, charge: 45, hits: 4, more: 2, shakes: 0.3 };
-/** The Tollstorm's harder fight, which only the lab has for now (/?test=tollstorm-fierce): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), a quick jab at whoever stays close,
+/** The Tollstorm's harder fight, which only the lab has for now (/?test=tollstorm-fierce): the same attacks, but larger (`size`), some of them faster (`tempo`) and closer together (`pace`), its blows `hurts` times as hard, and the large ones that everyone sees coming `deadly` times on top of that, so that hardly anyone but a tank gets up from one,
  * and a storm after every so many attacks (`every`), which it has to rest from. `next` is what it does next, for the buttons in the lab. Change it with `useFierce`. */
-export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'jab', size: 1.15, tempo: 0.88, pace: 1.25, every: 4 };
+export const FIERCE = { on: false, next: null as null | 'squall' | 'gather' | 'chase', size: 1.25, tempo: 0.78, pace: 1.25, every: 4, hurts: 1.35, deadly: 1.5 };
+/** How long it is stunned. */
+export const ramLies = () => (FIERCE.on ? GUARD.stunned : BOSS.stunned);
 /** The storm: lightning strikes at everyone's feet again and again, every third time where they are running to, so they have to keep moving. Then thunder rolls over the whole clearing, and only a boulder or a long run saves you. All of its boulders come up again as it begins, and no blow can stun it until it is over, so that the pause always comes. No more than `most` people are struck at once. */
 export const SQUALL = { starts: 0.9, times: 8, more: 2, every: 0.55, radius: 1.9, lands: 0.9, leads: 0.45, bolt: 18, most: 3, waits: 0.4, clap: 1.9, reach: 10.5, hurts: 48, ends: 0.35 };
 /** After its storm it is empty. It hangs low and draws new lightning from the sky, and every blow does `more` times as much. A last ring of its bell ends that. */
 export const GATHER = { lasts: 4.4, ring: 1, more: 1.25 };
-/** Whoever stands within `near` for `waits` seconds while it does nothing else gets a quick jab, but not again for `again`. */
-export const JAB = { near: 3.3, waits: 1.2, again: 4, lands: 0.45, lasts: 0.7, radius: 3.4, arc: 0.55, hurts: 14 };
+/** Small bolts between everything else that it does, one after another, each at another person's feet, and every other one where they are running to. `many`: at so many people at once, from three people on. */
+export const FLICK = { every: 1.3, lands: 0.65, radius: 1.25, leads: 0.4, hurts: 9, many: 2 };
 /** The harder fight goes by the patches people have sewn on, so that it is no harder without any. With `full` of them it has `health` more, by the average of everyone there, and hits that person `hurts` harder. Its health goes on like that up to `most` patches, and its hits only up to `worst`, so that its thunder never beats someone with full health at once. A group with patches still wins sooner than one without. */
-export const SEWN = { full: 5, most: 10, worst: 6, health: 0.9, hurts: 1.1 };
+export const SEWN = { full: 5, most: 10, worst: 6, health: 0.65, hurts: 0.4 };
 const sewnBy = (adventure: Adventure, p: Player, most: number) => Math.min(most, boardOf(adventure, p).pieces.filter(({ item }) => !pieceOf(item)?.free).length) / SEWN.full;
 type Numbers = Record<string, number>;
 const PLAIN = JSON.parse(JSON.stringify(RAM)) as Record<string, Numbers>;
@@ -103,10 +106,10 @@ export class Bellwether extends Boss {
   private knocks = 0;
   /** Whether it is down to half of its health. It speeds up between two attacks, so that none changes while it shows. */
   private hastens = false; private owes = 0;
-  /** Of the harder fight: attacks since its last storm, how long someone has stood close to it, when it may jab again, how much rest it had left before a jab, and which way everyone runs, in tiles a step. */
-  private others = 0; private crowded = 0; private jabs = 0; private kept = 0; private readonly runners = new Map<number, Spot & { vx: number; vz: number }>();
+  /** Of the harder fight: attacks since its last storm, and which way everyone runs, in tiles a step. */
+  private others = 0; private readonly runners = new Map<number, Spot & { vx: number; vz: number }>();
   private get haste() { return this.hastens ? RAM.haste : 1; }
-  private get does() { return REMADE.on ? STORM : { heavy: RAM.heavy, light: RAM.light, charge: RAM.charge.damage }; }
+  private get does() { const { heavy, light, charge } = REMADE.on ? STORM : { heavy: RAM.heavy, light: RAM.light, charge: RAM.charge.damage }, more = this.chases ? FIERCE.deadly : 1; return { heavy: heavy * more, light, charge: charge * more }; }
 
   protected readonly key = 'sky_bell';
   protected lockedFor() { return 'It sleeps too deeply to notice. A Sky Bell would wake it.'; }
@@ -141,7 +144,11 @@ export class Bellwether extends Boss {
     };
   }
   protected override firmFor(here: readonly Player[]) { return FIERCE.on && here.length ? round(1 + SEWN.health * here.reduce((all, p) => all + sewnBy(this.adventure, p, SEWN.most), 0) / here.length) : 1; }
-  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
+  protected override hurt(p: Player, damage: number, from: Spot, push: number) { return super.hurt(p, FIERCE.on ? Math.round(damage * FIERCE.hurts * (1 + SEWN.hurts * sewnBy(this.adventure, p, SEWN.worst))) : damage, from, push); }
+  protected override get harder() { return FIERCE.on; }
+  protected override get hurried() { return FIERCE.next !== null; }
+  /** Its armor is off in the pause after its storm too. */
+  protected override get guarded() { return FIERCE.on && this.act !== 'gather'; }
   protected override shake(part: number) { if (this.act !== 'squall' && this.act !== 'gather') super.shake(part); }
   private get running() { return this.act === 'charge' && this.lane !== null && this.now > this.charging.goes; }
   private get charging() { const { charge } = RAM; return this.again ? { ...charge, ...charge.next } : charge; }
@@ -163,7 +170,7 @@ export class Bellwether extends Boss {
     if (FIERCE.on && this.others >= FIERCE.every) return { squall: 1 };
     const { part } = this, ready = (act: string, n: number) => (this.isReady(act) ? n : 0);
     return {
-      butt: away < RAM.butt.radius - 0.4 ? 4 : 0, charge: ready('charge', 4), toll: away < 7 ? ready('toll', 3) : 0, fork: away < RAM.fork.long - 1 ? ready('fork', 4) : 0,
+      butt: !this.chases && away < RAM.butt.radius - 0.4 ? 4 : 0, charge: ready('charge', 4), toll: away < 7 ? ready('toll', 3) : 0, fork: away < RAM.fork.long - 1 ? ready('fork', 4) : 0,
       leap: ready('leap', away > 4 ? 5 : 3), shed: part > 0 && this.lambs.length < 2 ? ready('shed', 6) : 0, wheel: part > 1 ? ready('wheel', 5) : 0, burst: part > 0 ? ready('burst', 4) : 0,
     };
   }
@@ -176,7 +183,6 @@ export class Bellwether extends Boss {
     if (act === 'home' || act === 'squall') this.others = 0;
     if (act === 'squall') { for (const b of this.boulders) if (b.broke) this.raise(b.id); this.rounds = SQUALL.times + (this.weak ? SQUALL.more : 0); this.did('squall'); }
     if (act === 'gather') this.did('gather');
-    if (act === 'jab') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: JAB.radius, arc: JAB.arc }, JAB.lands, m => { this.hurtIn(m, JAB.hurts, 1.2); this.did('jab'); }, { turns: true, look: 'horns' });
     if (act === 'butt') this.warn({ shape: 'wedge', x: 0, z: 0, way: 0, radius: butt.radius, arc: butt.arc }, butt.lands, m => { this.hurtIn(m, this.does.heavy, 1.8); this.did('butt'); }, { turns: true, look: 'horns' });
     if (act === 'charge') { this.wait(act, charge.again); this.lane = null; this.met.clear(); }
     if (act === 'toll') { this.knocks = 0; this.wait(act, toll.again); this.ring(toll.lands); this.struck = 1 + part; }
@@ -224,8 +230,7 @@ export class Bellwether extends Boss {
         return;
       }
       case 'squall': this.squall(now); return;
-      case 'gather': if (this.at(GATHER.lasts - GATHER.ring)) this.ring(GATHER.ring); if (now >= GATHER.lasts) this.done(0); return;
-      case 'jab': if (now < JAB.lands - 0.25) this.look(0.3); if (now >= JAB.lasts) { const left = this.kept; this.done(0); this.rest = Math.max(left, steps(0.3)); } return;
+      case 'gather': if (this.at(GATHER.lasts - GATHER.ring)) this.ring(GATHER.ring); if (now >= GATHER.lasts) this.done(this.chases ? undefined : 0); return;
       case 'leap': this.leap(now, leap); return;
       case 'shed': if (this.at(shed.shakes)) this.shed(); if (now >= shed.lasts) this.done(); return;
       case 'wheel': if (now >= wheel.starts + wheel.spins) this.wheel = null; if (now >= wheel.starts + wheel.spins + wheel.ends) this.done(); return;
@@ -238,7 +243,7 @@ export class Bellwether extends Boss {
       const run = this.runners.get(p.id), on = run && n % 3 === 2 ? steps(leads) : 0;
       this.warn({ shape: 'spot', x: round(p.x + (run?.vx ?? 0) * on), z: round(p.z + (run?.vz ?? 0) * on), radius }, lands, m => { this.hurtIn(m, bolt, 0.4, m); this.did('bolt', m); }, { loose: true, look: 'storm' });
     }
-    if (this.at(thunder)) { const { rocks } = this; this.warn({ shape: 'ring', x: round(this.x), z: round(this.z), radius: reach, rocks }, clap, m => { this.hurtIn(m, hurts, 1.6); this.did('clap'); }, { look: 'thunder' }); }
+    if (this.at(thunder)) { const { rocks } = this; this.warn({ shape: 'ring', x: round(this.x), z: round(this.z), radius: reach, rocks }, clap, m => { this.hurtIn(m, this.chases ? hurts * FIERCE.deadly : hurts, 1.6); this.did('clap'); }, { look: 'thunder' }); }
     if (now >= thunder + clap + ends) this.begin('gather');
   }
   private bolt(off: number, lands: number) {
@@ -302,6 +307,8 @@ export class Bellwether extends Boss {
         this.met.add(p.id);
         this.hurt(p, this.does.charge, ahead(p, way + (aside < 0 ? 1 : -1) * Math.PI / 2, 1), 1.8);
       }
+      // Somebody's shield stopped it.
+      if (this.stunned) return;
       if (this.run_ < long) return;
       this.run_ = long; this.age = steps(goes) + 1;
       if (into) { this.did('crash', into, way); this.stun('stuck'); return; }
@@ -380,7 +387,7 @@ export class Bellwether extends Boss {
         l.facing += Math.min(0.2, Math.max(-0.2, turnTo(l.facing, way)));
         if (far(l, p) < lamb.sees) {
           this.set(l, 'crouch', l.from, { x: p.x, z: p.z });
-          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, look: 'storm' });
+          this.warn({ shape: 'spot', x: round(p.x), z: round(p.z), radius: lamb.blast }, lamb.crouch, m => { if (this.lambs.includes(l) && (l.act === 'leap' || l.act === 'rest' || l.act === 'crouch')) { this.hurtIn(m, this.does.light, 0.5, m); this.did('lambzap', m); } }, { loose: true, others: true, look: 'storm' });
           return;
         }
         for (const o of [...this.lambs.filter(o => o !== l).map(o => ({ x: o.x, z: o.z, radius: 0.6 })), ...this.solids(), { x: this.x, z: this.z, radius: this.body }]) { const off = turnTo(way, wayTo(l, o)); if (far(l, o) < o.radius + 0.9 && Math.abs(off) < 1.4) way = wayTo(l, o) - Math.sign(off || 1) * 1.6; }
@@ -424,7 +431,7 @@ export class Bellwether extends Boss {
       }
       return r.radius < toll.reach;
     });
-    if (FIERCE.on) this.crowding();
+    if (FIERCE.on) { this.watch(); this.flick(); }
     const turning = this.wheel;
     if (turning && this.act !== 'wheel') this.wheel = null;
     else if (turning?.on) {
@@ -442,20 +449,23 @@ export class Bellwether extends Boss {
     for (const b of this.boulders) if (b.broke && this.step - b.broke > steps(boulders.back)) this.raise(b.id);
     // The one it is stuck in falls apart as it pulls its horns out.
     const { lane } = this;
-    if (lane?.into && this.act === 'stuck' && this.now >= BOSS.stunned - 0.05) { this.break(lane.into); this.lane = null; }
+    if (lane?.into && this.act === 'stuck' && this.now >= this.lies - 0.05) { this.break(lane.into); this.lane = null; }
     else if (lane?.into && this.act !== 'stuck' && this.act !== 'charge') this.lane = null;
   }
-  /** A quick jab at whoever stays close to it between two attacks. What was left of its rest goes on after it. */
-  private crowding() {
-    const idle = this.act === 'wait' || this.act === 'walk', close = this.people.filter(p => far(p, this) < JAB.near).sort((a, b) => far(a, this) - far(b, this));
-    if (idle && FIERCE.next) this.rest = 0;
-    this.crowded = close.length ? this.crowded + 1 : 0;
-    if (idle && !FIERCE.next && close.length && this.crowded > steps(JAB.waits) && this.step > this.jabs) {
-      this.jabs = this.step + steps(JAB.again); this.pick();
-      if (!this.target || !close.includes(this.target)) this.target = close[0]!;
-      this.kept = this.rest; this.begin('jab');
-    }
+  /** Sees where everyone runs to, and goes on at once when a button of the lab asks for something. */
+  private watch() {
+    if (FIERCE.next && (this.act === 'wait' || this.act === 'walk')) this.rest = 0;
     if (this.step % 4 === 0) for (const p of this.people) { const was = this.runners.get(p.id) ?? p; this.runners.set(p.id, { x: p.x, z: p.z, vx: (p.x - was.x) / 4, vz: (p.z - was.z) / 4 }); }
+  }
+  private flicks = 0;
+  /** Small bolts while it does its other attacks, but not in its storm, the pause after it, or while it is stunned. */
+  private flick() {
+    if (this.stunned || ['home', 'rise', 'beaten', 'squall', 'gather', 'burst'].includes(this.act) || this.step % steps(FLICK.every)) return;
+    const near = this.people.filter(p => far(p, this) < BOSS.sees), n = this.flicks++;
+    for (let i = 0; i < Math.min(near.length, this.crowd > 2 ? FLICK.many : 1); i++) {
+      const p = near[(n + i) % near.length]!, run = this.runners.get(p.id), on = run && (Math.floor(n / near.length) + i) % 2 ? steps(FLICK.leads) : 0;
+      this.warn({ shape: 'spot', x: round(p.x + (run?.vx ?? 0) * on), z: round(p.z + (run?.vz ?? 0) * on), radius: FLICK.radius }, FLICK.lands, m => { this.hurtIn(m, FLICK.hurts, 0.2, m); this.did('flick', m); }, { loose: true, look: 'storm' });
+    }
   }
   /** Whether someone dashes right now, or did a moment ago. */
   private leaps(p: Player) { return this.step - (this.dashes.get(p.id)?.step ?? -99) <= 5; }

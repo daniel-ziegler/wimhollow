@@ -195,14 +195,14 @@ describe('the costs in worlds with gear', () => {
     // Older gear isn't made anymore. What a boss's part teaches comes with it.
     expect(recipesOf(true).filter(id => !isOlder(id) && takes(id).some(item => !FROM_PARTS[item]?.includes(id)) && ![...LATE, ...FROM_PARTS.dawnsilver!].includes(id) && !(id in PATCH_PARTS))).toEqual([]);
   });
-  // Nobody has an extremely rare find that early, so whoever learned such a patch couldn't make it for hours.
-  it('take no extremely rare find in a patch of the steps before chains', () => {
+  // Nobody has an epic or legendary find that early, so whoever learned such a patch couldn't make it for hours.
+  it('take no epic or legendary find in a patch of the steps before chains', () => {
     const rarest = new Set<ItemId>([...Object.values(ROCKS).map(f => f.epic), ...Object.values(TREES).flatMap(f => [f.superb, f.epic])]), early = PATCH_STEPS.slice(0, PATCH_STEPS.findIndex(s => s.id === 'chains')).flatMap(s => patchesOf(s.id));
     expect(recipesOf(true).filter(id => early.includes(RECIPES[id].makes) && listItems(RECIPES[id].needs).some(([item]) => rarest.has(item)))).toEqual([]);
   });
   // Whatever puzzles teach at random can come long before the mountain. Then nobody could make it, or know why.
   it('take nothing from the mountain in a recipe that people can learn before it', () => {
-    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!];
+    const later = [...LATE, ...FROM_PARTS.dawnsilver!, ...FROM_PARTS.storm_pearl!, ...FROM_PARTS.oak_wood!, ...FROM_PARTS.harvest_sickle!, ...FROM_PARTS.moon_moss!, ...FROM_PARTS.starlit_fruit!, ...FROM_PARTS.rose_quartz!, ...FROM_PARTS.golden_wood!, ...FROM_PARTS.nightglass!, ...FROM_PARTS.moon_wood!];
     // These steps of patches come only from level 5 on, long after the way to the mountain is open: energy comes before them, and that begins with the Wartlock.
     const isLate = (id: RecipeId) => ['neighbours', 'collections', 'benders'].includes(stepOfPatch(id) ?? '');
     expect(recipesOf(true).filter(id => !isOlder(id) && !later.includes(id) && !isLate(id) && stageOf(id) > 1 && !FROM_PARTS.ember?.includes(id) && !FROM_PARTS.living_thread?.includes(id) && !(id in PATCH_PARTS))).toEqual([]);

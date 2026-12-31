@@ -17,10 +17,13 @@ import { quiet } from './quiet';
 import { Stage, TRIED, type Camp } from './stage';
 import { lair, pier, ring, supper } from './small';
 import { terraces } from './terraces';
+import { beds, brothers, shields, well } from './ideas';
 import { town } from './town';
 import { watch } from './watch';
 
-export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town };
+export const CAMPS: { readonly [I in IsleId]: Camp } = { watch, lamps, quiet, harbour, terraces, den, court, supper, pier, ring, lair, town, shields, well, brothers, beds };
+/** From the one that a good group gets through most easily to the one it hardly ever does, as measured by the league. */
+export const IN_ORDER: readonly IsleId[] = ['quiet', 'watch', 'ring', 'supper', 'pier', 'well', 'terraces', 'lair', 'den', 'beds', 'shields', 'lamps', 'harbour', 'brothers', 'town', 'court'];
 const stages = new WeakMap<Adventure, Stage>();
 export const stageOf = (adventure: Adventure) => stages.get(adventure) ?? null;
 

@@ -84,7 +84,7 @@ body { --down: max(0px, var(--newer, 0px) - 2.75rem); }
   #newer button { min-height: 2.4rem; padding: .1rem .65rem; }
 }
 /* The open bag lies under all of this. */
-.in-bag #newer { display: none; }
+:is(.in-bag, body:has(:is(#bag, #wishes, #builds):not([hidden]))) #newer { display: none; }
 /* A comment is written between the sides, under the bar. */
 @media (min-width: 961px) and (min-height: 501px) { .trying-feel #note:not(.aside) { top: calc(6.4rem + var(--down)); bottom: auto; width: min(34rem, calc(100vw - 40rem)); } }
 @media (max-width: 960px) { .trying-feel:has(#note:not([hidden], .aside)) :is(.feel-side, #newer .list) { visibility: hidden; } }

@@ -11,6 +11,7 @@ import { isScary, SIGNS } from './dread';
 import type { Kind, KindStep } from './kind';
 import { tierOf, type TierId } from './ranks';
 import { REMADE } from './remade';
+import { endsBig, LONGER, longer, rounds } from './tells';
 
 /** The mushrooms in a form, from the ground up: 0 is the big one, and each further one is smaller. */
 export const mushroomsIn = (form: number): number[] => [0, 1, 2, 3, 4].filter(i => form & (1 << i));
@@ -58,7 +59,7 @@ export function slamOf(form: number, gear = false, size = 1, after?: { slams: nu
   // The third one of an Elite goes all around it (dread.ts).
   const sweeps = REMADE.on && after !== undefined && after.slams === 2 && n > 1 && isScary({ kind: 'totter', rank: after.rank });
   if (REMADE.on) size *= STACK.size * STACK.second.larger[tier];
-  return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? SIGNS.totter.wind * pace : (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker, fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
+  return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? (SIGNS.totter.wind + longer(LONGER.totter.sweep)) * pace : Math.max(longer(LONGER.totter.least), (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker), fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
 export const TROUPE = {
   /** How long they need to climb up. */
@@ -91,10 +92,10 @@ function think(imp: Imp, step: KindStep): boolean {
   const tower = [imp, ...step.kin].sort(leads)[0]!;
   shed(imp, step);
   if (tower !== imp) return runBack(imp, tower, step);
-  const most = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, rank: imp.rank ?? 0 } : undefined);
+  const slams = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, most = isScary(imp) && !endsBig(imp) ? 2 : slams, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, rank: imp.rank ?? 0 } : undefined);
   follow(imp, who);
-  // Only a tower can roll. It lands on its feet, and slams.
-  if (heightOf(imp.form) > 1 && closesIn(imp, step, { damage: slam.damage, push: SLAM.push, done: () => { memory.up = 1; step.set('chase'); } })) return true;
+  // Only a tower can jump like that. It lands on its feet with all it has, and goes on slamming.
+  if (heightOf(imp.form) > 1 && closesIn(imp, step, { damage: slam.damage, push: SLAM.push * 1.5, lands: true, done: () => { memory.up = 1; step.set('chase'); } })) return true;
 
   switch (imp.state) {
     case 'idle':
@@ -114,7 +115,7 @@ function think(imp: Imp, step: KindStep): boolean {
       const gap = step.far(who);
       step.turn(step.to(who), 7);
       // Not at someone who will be out of reach by then.
-      if (t > 250 && gap < slam.long + 0.1 && soonAt(imp, who, slam.wind + SLAM.fall).far - SLAM.creep * slam.wind / 1000 < slam.long + slam.wide / 2 && step.sees(who)) { memory.slams = memory.held = 0; imp.dir = step.to(who); step.set('wind'); }
+      if (t > 250 && gap < slam.long + 0.1 && soonAt(imp, who, slam.wind + SLAM.fall).far - SLAM.creep * slam.wind / 1000 < slam.long + slam.wide / 2 && step.sees(who)) { memory.slams = memory.held = 0; imp.dir = step.to(who); step.set('wind'); if ((imp.state as string) === 'wind') rounds(imp); }
       else step.go(slam.speed, imp.facing);
       return true;
     }
@@ -150,7 +151,7 @@ function think(imp: Imp, step: KindStep): boolean {
       return true;
     case 'tired':
       step.slow(9);
-      if (t >= slam.tired) step.set('chase');
+      if (t >= slam.tired - (most > 2 ? longer(LONGER.totter.rests) : 0)) step.set('chase');
       return true;
     // Thrown out, and by now the others are gone.
     case 'tumble': return dizzy(imp, step);
