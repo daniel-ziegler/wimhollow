@@ -1,4 +1,4 @@
-// The short version of a tooltip: what you understand at a glance. C opens everything (tipBody in tip.ts), and that stays so for the next one until C is pressed again.
+// The short version of a tooltip: what you understand at a glance. Holding Control shows everything (tipBody in tip.ts), and letting go the short one again.
 // Nothing here is written for an item either. It picks from the same data as the whole tooltip: which of its numbers and effects come first. docs/guide/texts.md says what each kind of item shows.
 import { hands } from '../hands';
 import { WEAPONS, isWeapon } from '../../rules/features/combat';
@@ -13,30 +13,25 @@ import { plain } from './numbers';
 import { RATE } from './rate';
 import { rightKnown } from './right-known';
 import { pieceNow, sews, statTable } from './stats';
+import { explains } from './words';
 import './brief.css';
 
 // ---- short or whole ----
 const KEPT = 'wimhollow-whole-tips', heard: (() => void)[] = [];
-let whole = (() => { try { return localStorage.getItem(KEPT) !== null; } catch { return false; } })();
-/** Whether tooltips open with everything. */
-export const isWhole = () => whole;
-/** Called when that changes. */
+/** With a finger there is no key to hold, so a tap opens everything and that stays. */
+let tapped = (() => { try { return localStorage.getItem(KEPT) !== null; } catch { return false; } })();
+/** Whether tooltips show everything now: while Control is held (words.ts), or once a finger opened it. */
+export const isWhole = () => explains() || (hands.touch && tapped);
+/** Called when a tap changes that. For the key there is onExplain. */
 export const onWhole = (then: () => void) => { heard.push(then); };
-export function changeWhole() {
-  whole = !whole;
-  try { if (whole) localStorage.setItem(KEPT, 'yes'); else localStorage.removeItem(KEPT); } catch { /* private browsing */ }
+function changeWhole() {
+  tapped = !tapped;
+  try { if (tapped) localStorage.setItem(KEPT, 'yes'); else localStorage.removeItem(KEPT); } catch { /* private browsing */ }
   for (const then of heard) then();
 }
-/** The line at the bottom that says how to see the rest, and a button for a finger. */
-export const moreLine = () => `<button type="button" class="more" data-more tabindex="-1">${hands.touch ? 'Tap' : 'Press <kbd>C</kbd>'} for ${whole ? 'less' : 'more details'}</button>`;
-const shows = () => [...document.querySelectorAll<HTMLElement>('[data-more]')].some(e => e.checkVisibility({ visibilityProperty: true }));
-// Before everybody else, because C opens Crafting where no tooltip shows.
-globalThis.addEventListener?.('keydown', e => {
-  if (e.code !== 'KeyC' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || !shows()) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  changeWhole();
-}, true);
-globalThis.addEventListener?.('click', e => { if (e.target instanceof Element && e.target.closest('[data-more]')) { e.preventDefault(); e.stopImmediatePropagation(); changeWhole(); } }, true);
+/** The line at the bottom that says how to see the rest, and a button for a finger. Whoever holds the key knows how. The mark stays then, see isRead in words.ts. */
+export const moreLine = () => (hands.touch ? `<button type="button" class="more" data-whole tabindex="-1">Tap for ${isWhole() ? 'less' : 'more details'}</button>` : isWhole() ? '<i data-whole hidden></i>' : '<p class="more" data-whole>Hold <kbd>Ctrl</kbd> for more</p>');
+globalThis.addEventListener?.('click', e => { if (e.target instanceof Element && e.target.closest('button[data-whole]')) { e.preventDefault(); e.stopImmediatePropagation(); changeWhole(); } }, true);
 
 // ---- what it says ----
 const line = (label: string, text: string) => `<p class="fx gains"><i class="dot"></i><span>${label && `<b class="when">${label}:</b> `}${label ? text : upper(text)}</span></p>`;

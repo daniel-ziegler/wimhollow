@@ -21,7 +21,7 @@ export const PULL_SHAPES: { readonly [W in WeaponName]?: readonly PullShape[] } 
   nightglass_halberd: [pulls(50, 90), pulls(100, 170, 0.2), pulls(100, 170, -0.2), pulls(70, 130), pulls(40, 60), pulls(80, 150)],
   bellringer: [pulls(150, 260, 0.35), pulls(150, 260, -0.35), pulls(130, 170)],
   acorn_shield: [pulls(80, 150), pulls(80, 150), pulls(110, 190)],
-  nightglass_shield: [pulls(80, 150), pulls(80, 150), pulls(120, 170)],
+  nightglass_shield: [pulls(60, 110, 0.2), pulls(60, 110, -0.2), pulls(70, 120), pulls(110, 180)],
   silver_shield: [pulls(50, 70, 0.25), pulls(50, 110, -0.25), pulls(50, 70, 0.25), pulls(50, 110, -0.25), pulls(90, 110), pulls(95, 110), pulls(95, 170)],
   edelweiss_spear: [pulls(60, 110), pulls(60, 110), pulls(70, 140), pulls(75, 190)],
   // Only the huge bolt, which throws its owner back as it goes off (`kicks` in WEAPONS).

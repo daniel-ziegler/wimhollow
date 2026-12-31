@@ -1,4 +1,4 @@
-// How somebody holds and fires the Emberwood Crossbow: at the hip with both hands, pointed at the target the whole time, so that they can walk on. The huge bolt throws them back, and then they wind it again.
+// How somebody holds and fires the Silver Crossbow: at the hip with both hands, pointed at the target the whole time, so that they can walk on. The huge bolt throws them back, and then they wind it again.
 // combat.ts uses it for the body. The bolts are in bow.ts, and what they do in rules/features/crossbow.ts.
 import { moveIn } from '../../../rules/features/combat';
 import { clamp, smooth } from '../../../rules/numbers';
