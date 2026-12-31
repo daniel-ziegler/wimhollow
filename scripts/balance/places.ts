@@ -17,6 +17,9 @@ import { World } from '../../src/rules/world';
 import { sewnBoard } from '../../src/rules/features/feel-try';
 import { GEAR, mean, quiet, random } from './camp-fight';
 import { equip } from './fight';
+import { restAsLater } from './resting';
+
+restAsLater();
 
 SPIRIT.on = true;
 type Goal = { go: At } | { hit: string; at: At } | { open: At } | /** Stays there until a chest has come up. */ { hold: At } | { clear: true };
