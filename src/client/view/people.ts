@@ -25,7 +25,7 @@ import { ahead } from './ahead';
 import { cutFor, Dress } from './dress';
 import { HOOD_IDS } from './hoods';
 import { closedEyes, type explorer, FIST, JOINTS, outfitOf, PARTS, type Part } from './explorer';
-import { bodyLight, lit } from './body-light';
+import { glowOf, lit } from './body-light';
 import { Aura } from './aura';
 import { ON_GROUND, inkBody, inkFill, inkFlash, inkGhost, inkGlow, inkHalo, inkLine, marks, PERSON, paintForParts, shadow, shadowOnRock, SOLID } from './ink';
 import { Joined, type Piece } from './joined';
@@ -754,7 +754,7 @@ export class PeopleView {
       if (steps) { steps.turn.multiply(figure.up.quaternion); steps.give.multiply(figure.up.scale); steps.high += figure.up.position.y; }
       const shines = !this.studio && lit(figure.light, person.id, figure.up, figure.group.position.y);
       for (const mesh of figure.lights) mesh.visible = shines;
-      figure.light.uniforms.uTime!.value = this.time % 1000; figure.aura?.frame(shines && (bodyLight(person.id)?.guard ?? 0) > 0.01, figure.group.position, this.time);
+      figure.light.uniforms.uTime!.value = this.time % 1000; figure.aura?.frame(shines ? glowOf(person.id) : null, figure.group.position, this.time);
       this.overGround(figure, person.pose, drawn, 1 - Math.exp(-seconds * 35));
       this.letsFly(figure, person.id);
       if (figure.held && drawn > 0 && !person.empty) { const { item, joint, shape } = figure.held; wielded.set(person.id, { item, joint, shape, drawn }); } else wielded.delete(person.id);

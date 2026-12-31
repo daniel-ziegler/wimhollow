@@ -265,9 +265,9 @@ void main() {
     }
   }
   if (uGuard > .01) {
-    // A light tinge of its color lies on them, a little stronger toward their edges, and slow light climbs in it. The light around them is in aura.ts.
+    // A light tinge of its color lies on them, stronger toward their edges, as through glass. The shell around them is in aura.ts.
     float over = up - (1.5 - uCovers);
-    if (over > 0.) { float soft = smoothstep(.15, 1., edge), rises = smoothstep(.45, .8, cuts(vec3(q.x*3.5, q.y*2.2 - uTime*1.3, q.z*3.5))); lay(uGuards[1], (face ? .1 : .2 + .42*soft + .2*rises)*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
+    if (over > 0.) { lay(uGuards[1], (face ? .1 : .18 + .45*smoothstep(.25, .95, edge))*uGuard); if (over < .1 && uCovers < 1.6) lay(uGuards[2], .95); }
   }
   if (all.a < .01) discard;
   o = vec4(screen(all.rgb), all.a); }`, { transparent: true, depthWrite: false });
