@@ -17,10 +17,11 @@ export function beside(land: Land, { x, z }: Spot, nth: number): Spot {
 }
 /** Where to go first on the shortest way to within `near` of a spot, or null when there is none nearby. It is as far along that way as one can walk straight. */
 export function wayTo(land: Land, from: Spot, to: Spot, near: number, most = 6000): Spot | null {
-  const key = (i: number, j: number) => i * 10_000 + j, spot = (k: number): Spot => ({ x: Math.floor(k / 10_000) * STEP, z: k % 10_000 * STEP }), first = key(Math.round(from.x / STEP), Math.round(from.z / STEP));
+  // Steps are counted from far outside the land, because half of it lies below 0.
+  const key = (i: number, j: number) => (i + 5000) * 10_000 + j + 5000, iOf = (k: number) => Math.floor(k / 10_000) - 5000, jOf = (k: number) => k % 10_000 - 5000, spot = (k: number): Spot => ({ x: iOf(k) * STEP, z: jOf(k) * STEP }), first = key(Math.round(from.x / STEP), Math.round(from.z / STEP));
   const back = new Map<number, number>([[first, -1]]), queue = [first], free = (i: number, j: number) => land.canWalk(i * STEP, j * STEP);
   for (let head = 0; head < queue.length && head < most; head++) {
-    const now = queue[head]!, i = Math.floor(now / 10_000), j = now % 10_000;
+    const now = queue[head]!, i = iOf(now), j = jOf(now);
     if (Math.hypot(i * STEP - to.x, j * STEP - to.z) < near) {
       const path = [now];
       for (let at = back.get(now)!; at !== -1; at = back.get(at)!) path.push(at);
