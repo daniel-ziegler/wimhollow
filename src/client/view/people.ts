@@ -584,7 +584,14 @@ export class PeopleView {
     }
   }
   /** The light over a blade, which is made with the first weapon in a hand. */
-  first(): THREE.Object3D[] { this.cover ??= fitted(sheath()); return [...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)]; }
+  first(): THREE.Object3D[] {
+    this.cover ??= fitted(sheath());
+    // Nobody is in the world yet behind the loading screen. Without somebody there, the paints for a flash, the light around a body and so on were built in the first fight.
+    const { group, aura, label } = this.create({ id: -1, name: '', look: 0, shown: { x: 0, z: 0 } } as Person); label?.remove();
+    // Whoever wears an outfit is drawn part by part, which takes programs of their own.
+    const light = inkBody(), apart = new Aura(light, 0); apart.around(new THREE.Mesh(this.cover, apart.paint), group);
+    return [group, ...(aura ? [aura.mesh] : []), apart.mesh, ...[light, apart.line, inkFlash(FLASH), this.formed].map(paint => new THREE.Mesh(this.cover!, paint)), ...[shining(0.12, THREE.FrontSide), shining(1.5, THREE.BackSide)].map(paint => new THREE.Mesh(this.cover!, paint)), new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.glow)];
+  }
   /** Puts a weapon on someone's back, or takes it away. */
   private hold(figure: Figure, item: ItemId | null, ethereal: boolean, sharp: SickleId | null, rose: boolean) {
     const of = swapped.material ?? (rose && item ? roseOf(item) : null);
