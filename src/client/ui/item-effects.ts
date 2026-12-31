@@ -1,5 +1,6 @@
 // What every item that isn't a patch does, as data for effect.ts: weapons with their combo and right click, boots, pendants, food, tools, and where materials come from.
 // As in effects.ts there are no texts here. Numbers, sources and tools are read from the rules, so a changed one shows by itself.
+import { THREAD } from '../../rules/golden-thread';
 import { HOOK_IN } from '../../rules/features/halberd';
 import { WARD } from '../../rules/features/lantern';
 import { CRACKS, PLUNGE } from '../../rules/features/nightglass-shield';
@@ -271,6 +272,7 @@ const waters = (id: PailId): Effect[] => [use('fills'), use('waters', { many: PA
 const USES: { readonly [I in ItemId]?: () => Effect[] } = {
   needle: () => [use('sews'), use('kept')], chest_key: () => [use('opens', { item: 'chest_key', names: ['the chest in the Mushroom Hollow'] })], workbench: () => [use('crafts')], storage_chest: () => [use('stores'), use('shared')], builders_wand: () => [use('builds', { names: ['walls', 'floors', 'doors'] })], spark: () => [use('nothing')],
   pick_stone: () => pick('pick_stone'), pick_amber: () => pick('pick_amber'), pick_silver: () => pick('pick_silver'), axe_stone: () => axe('axe_stone'), axe_amber: () => axe('axe_amber'), axe_silver: () => axe('axe_silver'), pick_rose: () => pick('pick_rose'), pick_night: () => pick('pick_night'), axe_rose: () => axe('axe_rose'), axe_night: () => axe('axe_night'),
+  golden_thread: () => [{ does: stat('health', THREAD.each) }, { does: stat('both', THREAD.each) }, use('threads', { many: THREAD.most })],
   rose_binding: () => [use('binds'), use('bindable')],
   whet_amber: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_amber')], whet_silver: () => [use('sharpens', { names: ['your Sickle'] }), ...reaps('whet_silver')],
   planter: () => [use('holds', { many: 1 }), use('safe')], garden_plot: () => [use('holds', { many: 4 }), use('safe')], planter_row: () => [use('holds', { many: 3 }), use('safe')], long_planter: () => [use('holds', { many: 6 }), use('safe')], shade_cover: () => [use('shades'), use('sunless')], rain_chain: () => [use('catches'), use('mornings', { many: RAIN_CHAIN.mornings })], cooking_fire: () => [use('cooks', { many: POT }), use('shared')], stone_wall: () => [use('builds', { names: ['stone walls', 'gates'] })], lantern: () => [use('shines')], spirit_lamp: () => [use('wards'), use('kept')],

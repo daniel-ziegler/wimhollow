@@ -9,6 +9,7 @@ import type { Feature } from './feature';
 import { FINALE } from './finale';
 import { GIANT, MIRROR } from './way-numbers';
 import { wornBy } from './gear';
+import { threaded, threadedBy } from './golden-thread';
 import { boardOf, lay, liftPockets } from './patchwork';
 
 export type { Element };
@@ -130,14 +131,14 @@ export function buildFrom(board: Board, worn: Worn): Build {
 /** Whose Life Pendant is melded into their main hand, to try that. */
 const melded = new WeakSet<Player>();
 const BLADES: ReadonlySet<ItemId> = new Set<ItemId>(['thorn_sword', 'moonsliver', 'nightglass_daggers', 'harvest_sickle', 'acorn_maul', 'bellringer', 'edelweiss_spear']);
-const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; build: Build }>();
+const made = new WeakMap<Player, { board: Board; worn: Worn; meld: boolean; by: number; build: Build }>();
 /** What someone's gear and board do right now. */
 export function buildOf(adventure: Adventure, player: Player): Build {
-  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
-  if (last && last.board === board && last.worn === worn && last.meld === meld) return now(last.build);
-  const plain = buildFrom(board, worn), { weapon } = plain.slots;
+  const worn = wornBy(adventure, player), board = boardOf(adventure, player), meld = melded.has(player), by = threadedBy(adventure, player), last = made.get(player), now = (build: Build) => FOR_NOW.reduce((b, change) => change(adventure, player, b), build);
+  if (last && last.board === board && last.worn === worn && last.meld === meld && last.by === by) return now(last.build);
+  const plain = threaded(buildFrom(board, worn), by), { weapon } = plain.slots;
   const build = meld && weapon?.elements.includes('life') && BLADES.has(weapon.item) ? { ...plain, slots: { ...plain.slots, weapon: { ...weapon, ethereal: true as const } } } : plain;
-  made.set(player, { board, worn, meld, build });
+  made.set(player, { board, worn, meld, by, build });
   return now(build);
 }
 

@@ -20,6 +20,7 @@ import type { Feature } from './feature';
 import { FINALE, finalePower, finaleReach, nextFinale, whirlOf, whirls, WINDS } from './finale';
 import { intoOf } from './way-numbers';
 import { wornBy } from './gear';
+import { threadedBy } from './golden-thread';
 import { glowOf } from './glow';
 import { GRUDGE, grudgesOf, type Mind } from './grudges';
 import { isIntro, isOnOwn } from './guide-steps';
@@ -396,7 +397,8 @@ class Fight {
   /** With what their weapon and their outfit add. */
   private most(player: Player): number {
     const { adventure } = this, worn = wornBy(adventure, player), gear = adventure.gear ? buildOf(adventure, player).health + givenBy(worn).health : 0;
-    return nextHealth(this.own(player), WEAPONS[weaponOf(worn)].hearts + outfitHearts(adventure, player)) + gear;
+    const plain = nextHealth(this.own(player), WEAPONS[weaponOf(worn)].hearts + outfitHearts(adventure, player)) + gear;
+    return adventure.gear ? Math.round(plain * threadedBy(adventure, player)) : plain;
   }
   /** How much of it goes with what they wear: a weapon's heart, a shield and the patchwork, but not what they ate. Nothing in worlds without gear, where only having the sword counts. */
   private fromGear(player: Player): number {

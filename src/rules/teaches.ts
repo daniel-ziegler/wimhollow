@@ -34,6 +34,7 @@ export const MOMENTS = {
   pail: 'You learn it when you cook your first dish.',
   pick_amber: 'You learn it when you mine your first Amber.',
   rain_chain: 'You learn it when you put down your first garden plot.',
+  golden_thread: 'You learn it at the highest level.',
   spirit_salt: 'You learn it when your cooking fire is upgraded for the first time.',
 } as const satisfies { readonly [R in RecipeId]?: string };
 /** Whoever knows the first also knows the others. Branches from light wood come with the first recipe after the first tree. A yard with a lantern is for the nights, which are dangerous from then on (features/night.ts). So no puzzle teaches the others by themselves. */
