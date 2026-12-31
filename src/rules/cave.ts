@@ -40,7 +40,7 @@ export const MOUTH = { wide: 0.72, z: 1.95 } as const;
 /** Where its two doors stand while they are open, on both sides of the way in. The front of the stones beside the door covers the rest of them. */
 const DOORS = [{ x: 1.1, z: 2.63 }, { x: 1.17, z: 2.84 }], DOOR_THICK = 0.13;
 /** The old machine in the middle, which people read. */
-export const MACHINE = { radius: 0.66, reach: 2 } as const;
+export const MACHINE = { radius: 0.66, reach: 2.4 } as const;
 
 export const fromCave = (at: Spot, x: number, z: number): Spot => ({ x: at.x + x * Math.cos(FRONT) + z * Math.sin(FRONT), z: at.z - x * Math.sin(FRONT) + z * Math.cos(FRONT) });
 /** Whether someone there is in the room. The doorway itself isn't part of it. */

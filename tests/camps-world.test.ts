@@ -7,9 +7,12 @@ import { nextNight } from '../src/rules/daytime';
 import { wayTo } from '../src/client/allies/way';
 import { bossesOf, type BossKind } from '../src/rules/features/bosses';
 import { densOf, heal, impsIn } from '../src/rules/features/combat';
+import { hasBeaten, type LateKind } from '../src/rules/features/late';
+import { wakesAt } from '../src/rules/features/revive';
 import { openTrail } from '../src/rules/features/guide';
 import { CAMPS, stagesOf } from '../src/rules/features/camp-grounds';
 import { CALLS } from '../src/rules/features/rally';
+import { far } from '../src/rules/numbers';
 import { GROUNDS } from '../src/rules/isles-land';
 import { LANDS, WORLDS } from '../src/rules/lands';
 import type { Thing } from '../src/rules/things';
@@ -165,22 +168,28 @@ it('takes people to a camp whose horn is blown, but nobody without a call, out o
 it('leads from the storm doors to all three late bosses, and gives everyone who was there their part once', () => {
   const w = begin(), { adventure } = w, ann = w.join('Ann'), bo = w.join('Bo'), here = [ann, bo], has = (item: 'rose_binding' | 'star_sapphire') => here.map(p => adventure.bag(p)[item] ?? 0);
   const boss = (kind: BossKind) => bossesOf(adventure).find(b => b.kind === kind)!, beatIt = (kind: BossKind) => {
+    const silk = adventure.bag(ann).golden_silk ?? 0;
     for (let i = 0; i < 4000 && boss(kind).act !== 'beaten'; i++) { for (const p of here) { boss(kind)['hitBy'].add(p.id); heal(adventure, p, 500); } if (!boss(kind)['untouched']) boss(kind)['suffer'](ann.id, 400, 0, false); w.run(100); }
-    expect(boss(kind).act, kind).toBe('beaten'); w.run(9000);
+    expect(boss(kind).act, kind).toBe('beaten');
+    // The win is kept together with the gift, never before it: a world that stops in between would otherwise give only the smaller one later.
+    const late = kind === 'seamantis' ? 'midnight' : kind as LateKind;
+    for (let i = 0; i < 90; i++) { w.run(100); expect(hasBeaten(adventure, ann, late), `${kind}: won with its gift`).toBe((adventure.bag(ann).golden_silk ?? 0) > silk); }
   };
   openTrail(adventure, 'done'); for (const p of here) adventure.give(p, { needle: 1 });
   adventure.give(ann, { storm_pearl: 1 }); w.run(1500);
-  for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 1]] as const) {
+  for (const [id, kind, many] of [['barracks', 'knightshift', 0], ['larder', 'snufferer', 0]] as const) {
     const site = CAMP_SITES.find(s => s.id === id)!, into = () => { const from = onSite(site, [0, 11]), to = onSite(site, [0, 26]); return wayTo(adventure.land, adventure.land.nearestFree(from.x, from.z), to, 2) !== null; };
     for (const p of here) go(adventure, p, id, GROUNDS[id].begins); w.run(300);
     expect(into(), `${id}: gate`).toBe(false);
     for (const imp of stagesOf(adventure).get(id)!.foesHere) beat(imp);
     w.run(1500); expect(into(), `${id}: open gate`).toBe(true);
     for (const p of here) go(adventure, p, id, [0, 27]); w.run(3000);
+    // Whoever falls there wakes up outside its door, and not at a waystone minutes away.
+    const door = onSite(site, [0, -42]); expect(far(wakesAt(adventure, ann), door), `${kind}: wakes`).toBeLessThan(14);
     beatIt(kind); expect(has('rose_binding'), kind).toEqual([many, many]);
     for (const p of here) adventure.moveTo(p, FAR.x, FAR.z); w.run(1000);
   }
-  expect(here.map(p => (['nightglass_halberd', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, false], [true, false]]);
+  expect(here.map(p => (['nightglass_halberd', 'moonwood_lantern', 'nightglass_daggers'] as const).map(id => adventure.hasLearned(p, id)))).toEqual([[true, true, false], [true, true, false]]);
   for (const [away, long] of [[26, 1000], [3, 4000]] as const) { for (const p of here) { const at = adventure.land.nearestFree(map.mantis!.x + away * 0.7, map.mantis!.z + away * 0.7); adventure.moveTo(p, at.x, at.z); } w.run(long); }
   expect(boss('seamantis')['late']).toBe('midnight');
   beatIt('seamantis'); expect(here.map(p => adventure.hasLearned(p, 'nightglass_daggers'))).toEqual([true, true]);

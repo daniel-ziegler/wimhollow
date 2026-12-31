@@ -140,7 +140,7 @@ function live(game: Game): Scene {
     return mine;
   }
   /** The outline of the upper part of each pot, unseen and nearer to the camera, so that no flame is ever drawn over its rim or what is in it. Only the flames in front lick at its lower part. It is drawn after everything solid and before the flames. */
-  const screens: THREE.Mesh[] = [], pots: THREE.Matrix4[] = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide });
+  const screens: THREE.Mesh[] = [], pots: THREE.Matrix4[] = [], unseen = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true });
   const outline = new THREE.LatheGeometry([...SIDES.slice(4).map(([r, y]) => new THREE.Vector2(r * 0.98, y)), new THREE.Vector2(0.3, RIM + 0.015), new THREE.Vector2(0, RIM + 0.015)], 34);
   function screenPots() {
     while (screens.length < pots.length) { const mesh = new THREE.Mesh(outline, unseen); mesh.matrixAutoUpdate = false; mesh.renderOrder = 9; screens.push(mesh); group.add(mesh); }

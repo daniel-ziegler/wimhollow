@@ -37,7 +37,7 @@ export const lathe = (points: Outline, round = 56) => new THREE.LatheGeometry(po
 export const mixed = (a: number, b: number, share: number) => new THREE.Color(a).lerp(new THREE.Color(b), share).getHex();
 /** How far an outline reaches out at a height. */
 export function along(points: Outline, y: number): number {
-  for (let i = 1; i < points.length; i++) { const [r0, y0] = points[i - 1]!, [r1, y1] = points[i]!; if (y <= y1) return y1 === y0 ? r1 : r0 + (r1 - r0) * Math.max(0, (y - y0) / (y1 - y0)); }
+  for (let i = 1; i < points.length; i++) { const b = points[i]!; if (y > b[1]) continue; const a = points[i - 1]!; return b[1] === a[1] ? b[0] : a[0] + (b[0] - a[0]) * Math.max(0, (y - a[1]) / (b[1] - a[1])); } // no lists taken apart: sleeves ask this thousands of times a picture
   return 0;
 }
 /** The ink line of a player is a little finer than the world's. */
@@ -71,12 +71,14 @@ export function sleeve(points: Three[], radii: number[]): THREE.BufferGeometry {
 }
 /** Where a sleeve comes out of the cloak it takes on the cloak's own light and has no line, so that the two look like one piece of cloth. `at` is seen from the body, `light` changes, and it gives how much of a line there is. `reach`: how far from the cloak that ends. */
 export function melts(at: THREE.Vector3, light: THREE.Vector3, cloak = CLOAK, reach = 3.6): number {
-  const { x, y, z } = at, far = Math.hypot(x, z / 0.88) - along(cloak, y);
-  cloth.set(x, 0, z / 0.88).normalize().setY((along(cloak, y - 1) - along(cloak, y + 1)) / 2).normalize();
-  light.lerp(cloth, 1 - smooth(0.2, reach, far)).normalize();
+  const { x, y } = at, z = at.z / 0.88, out = Math.sqrt(x * x + z * z), far = out - along(cloak, y), k = 1 - smooth(0.2, reach, far);
+  if (k > 0) {
+    const up = (along(cloak, y - 1) - along(cloak, y + 1)) / 2, l = 1 / Math.sqrt((out ? 1 : 0) + up * up || 1), flat = out ? l / out : 0;
+    light.set(light.x + (x * flat - light.x) * k, light.y + (up * l - light.y) * k, light.z + (z * flat - light.z) * k);
+  }
+  light.normalize();
   return smooth(0.6, 2.1, far);
 }
-const cloth = new THREE.Vector3();
 /** The same for a whole arm that hangs from its shoulder. */
 export function melt(shape: THREE.BufferGeometry, side: number, cloak = CLOAK, reach = 3.6): THREE.BufferGeometry {
   const p = shape.getAttribute('position'), n = shape.getAttribute('normal'), out = shape.getAttribute('aOut'), a = new THREE.Vector3(), b = new THREE.Vector3(), [sx, sy, sz] = JOINTS.armR;

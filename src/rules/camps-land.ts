@@ -128,15 +128,38 @@ function outline(counts: (r: number, u: number) => boolean, from: At): At[] {
 }
 
 interface Laid { readonly site: CampSite; readonly drops: readonly Drop[]; readonly faces: readonly Solid[]; readonly scenery: readonly Scenery[]; readonly caps: readonly At[]; readonly decks: readonly Deck[] }
-/** The bare earth of its paths, and of the way to it. */
-function trodden(site: CampSite, x: number, z: number, /** Without the bare places beside them. */ only = false) {
-  const [r, u] = localTo(site, x, z), { paths, dust = [] } = GROUNDS[site.id];
-  const reach = site.reach ?? REACH;
+type Line = readonly [a: number, b: number, c: number, d: number];
+/** What is bare earth: its paths, the way to it, and the places beside them. */
+interface Worn { readonly paths: readonly Line[]; readonly joins: readonly Line[]; readonly dust: readonly Strip[] }
+const linesOf = (points: readonly (readonly [number, number])[]): Line[] => points.slice(1).map((p, i) => [...points[i]!, ...p]);
+const wornOf = (site: CampSite): Worn => { const { paths, dust = [] } = GROUNDS[site.id]; return { paths: paths.flatMap(linesOf), joins: linesOf(site.joins), dust }; };
+/** Further from it than this, nothing is worn. */
+const WORN_TO = 12;
+function wornBy(site: CampSite, { paths, joins, dust }: Worn, x: number, z: number) {
+  const [r, u] = localTo(site, x, z), reach = site.reach ?? REACH;
   if (r > reach || r < -reach || u > reach || u < -reach) return 99;
-  let far = only ? 99 : 0.9 - inside(dust, r, u);
-  for (const p of paths) for (let i = 1; i < p.length; i++) far = Math.min(far, away(r, u, ...p[i - 1]!, ...p[i]!));
-  for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!));
-  return far > 12 ? 99 : far + (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
+  let far = Math.min(99, 0.9 - inside(dust, r, u));
+  for (const [a, b, c, d] of paths) far = Math.min(far, away(r, u, a, b, c, d));
+  for (const [a, b, c, d] of joins) far = Math.min(far, away(x, z, a, b, c, d));
+  return far > WORN_TO ? 99 : far + (noise(x * 0.7, z * 0.7, 613) - 0.5) * 0.8;
+}
+
+/** What of the camps can matter in a small square of the land. */
+interface Square { readonly wet: readonly CampSite[]; readonly worn: readonly (Worn & { readonly site: CampSite })[] }
+/** How wide one is, and how far its corners are from its middle at most, with some room. */
+const SQUARE = 8, CORNER = 6.5;
+function squareOf(sites: readonly CampSite[], x: number, z: number): Square {
+  const wet: CampSite[] = [], worn: (Worn & { site: CampSite })[] = [];
+  for (const site of sites) {
+    const span = (SPAN[site.id] ?? 66) + SQUARE;
+    if (Math.abs(x - site.x) > span || Math.abs(z - site.z) > span) continue;
+    const [r, u] = localTo(site, x, z), { ground, ponds } = GROUNDS[site.id], all = wornOf(site), close = WORN_TO + CORNER;
+    // One without any water only matters on its own ground, which it keeps dry.
+    if (ponds?.length || site.bay || site.lake || inside(ground, r, u) > 0.6 - CORNER) wet.push(site);
+    const here = { site, paths: all.paths.filter(l => away(r, u, ...l) < close), joins: all.joins.filter(l => away(x, z, ...l) < close), dust: all.dust.filter(s => 0.9 - inside([s], r, u) < close) };
+    if (here.paths.length || here.joins.length || here.dust.length) worn.push(here);
+  }
+  return { wet, worn };
 }
 /** Where a site's lake is wet: above 0 on land. It never reaches the way in. */
 function lakeAt(site: CampSite, x: number, z: number) {
@@ -154,10 +177,11 @@ const onBoards = (site: CampSite, x: number, z: number, around = 0) => { const {
 function nearWay(site: CampSite, at: At) { const { x, z } = onSite(site, at); let far = 99; for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!)); return far; }
 function lay(site: CampSite, n: number): Laid {
   const { ground, rims = [], highs, stands, greats = [], boards = [], begins, rocky } = GROUNDS[site.id], drops: Drop[] = [], faces: Solid[] = [];
+  const ways: Worn = { ...wornOf(site), dust: [] };
   rims.forEach((rim, k) => {
     // A step goes all the way around whatever lies above it, each a little further in than the one before.
     const [r, u] = rim[Math.floor(rim.length / 2)]!, loop = site.asDrawn ? rim : outline((a, b) => inside(ground, a, b) > 0.3 + k * 1.6 && b > rimAt(rim, a), [r, u + 2]);
-    const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => trodden(site, x, z, true));
+    const step = stepDown((site.asDrawn ? loop : [...loop, ...loop.slice(0, 2)]).map(at => { const { x, z } = onSite(site, at); return [x, z] as const; }), highs?.[k] ?? STEP_HIGH, [], (x, z) => wornBy(site, ways, x, z));
     drops.push({ ...step.drop, own: true }); faces.push(...step.faces);
   });
   const scenery: Scenery[] = [], put = (kind: Scenery['kind'], at: At, size: number, shape?: number) => { const { x, z } = onSite(site, at); scenery.push({ id: FIRST + n * EACH + scenery.length, kind, x, z, radius: shape !== undefined ? 0.5 : kind === 'rock' ? 0.55 * size : kind === 'bush' ? 0.45 : 0.35, size, ...(shape !== undefined && { shape }) }); };
@@ -193,13 +217,29 @@ export function withCamps(land: WorldMap, sites: readonly CampSite[] = CAMP_SITE
   const old = land.wild!, { size } = land, all = sites.map(lay).filter(one => !one.site.asIs);
   /** The camps whose ground, or what they change around it, may reach here. Two can lie close together. */
   const near = (x: number, z: number) => { let found: Laid[] | null = null; for (const one of all) { const { site } = one, wide = SPAN[site.id] ?? 66; if (x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide) (found ??= []).push(one); } return found; };
+  // Ground is asked for thousands of times while someone walks, and up to four camps reach over one spot. So each small square of the land knows once what of them can matter there. It leaves out only what can't change the answer.
+  const squares = new Map<number, Square>();
+  const squareAt = (x: number, z: number): Square => {
+    const a = Math.floor(x / SQUARE), b = Math.floor(z / SQUARE), key = (b + 500) * 10_000 + a + 500;
+    let square = squares.get(key);
+    if (!square) squares.set(key, square = squareOf(all.map(one => one.site), (a + 0.5) * SQUARE, (b + 0.5) * SQUARE));
+    return square;
+  };
+  const reaches = (site: CampSite, x: number, z: number) => { const wide = SPAN[site.id] ?? 66; return x > site.x - wide && x < site.x + wide && z > site.z - wide && z < site.z + wide; };
   const shore = (x: number, z: number) => {
-    const ones = near(x, z);
     let far = old.shore(x, z);
-    if (ones) for (const { site } of ones) { const wet = lakeAt(site, x, z); far = inCamp(site, x, z) > 0.6 ? wet : Math.min(far, wet); }
+    for (const site of squareAt(x, z).wet) if (reaches(site, x, z)) { const wet = lakeAt(site, x, z); far = inCamp(site, x, z) > 0.6 ? wet : Math.min(far, wet); }
     return far;
   };
-  const way = (x: number, z: number) => { let far = 99; for (const { site } of near(x, z) ?? []) far = Math.min(far, trodden(site, x, z)); return far; };
+  // The path and its bare earth are nearly always asked for at the same spot, one after the other.
+  let lastX = NaN, lastZ = NaN, lastWay = 99;
+  const way = (x: number, z: number) => {
+    if (x === lastX && z === lastZ) return lastWay;
+    let far = 99;
+    for (const worn of squareAt(x, z).worn) if (reaches(worn.site, x, z)) far = Math.min(far, wornBy(worn.site, worn, x, z));
+    lastX = x; lastZ = z;
+    return lastWay = far;
+  };
   const stays = (s: Scenery) => {
     const ones = near(s.x, s.z);
     return !ones || ones.every(one => staysBy(one, s));

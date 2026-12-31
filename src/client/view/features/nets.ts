@@ -1,7 +1,7 @@
 // Nets of the Snare imp: in the air, the mark where one comes down, over whoever it caught, and in pieces. And the rocks that it throws in between.
 import * as THREE from 'three';
 import type { NetNews } from '../../../rules/features/nets';
-import { TELLS } from '../../../rules/features/kinds/tells';
+import { tells } from '../../../rules/features/kinds/tells';
 import { out3 } from '../../../rules/numbers';
 import type { Game } from '../../game';
 import { Batch } from '../ink';
@@ -27,7 +27,7 @@ function live(game: Game): Scene {
   const open = new Batch(netShape()), drape = new Batch(drapeShape()), bits = new Batch(part(put(new THREE.CapsuleGeometry(0.024, 0.2, 3, 6)), 0xf7e3b5));
   const rock = new Batch(rockShape());
   group.add(open.group, drape.group, bits.group, rock.group);
-  const mark = (x: number, z: number, wide: number, rock: boolean) => { const m = landMark(rock ? 'rock' : 'net', x, z, wide); m.visible = !(rock && TELLS.on); group.add(m); return m; };
+  const mark = (x: number, z: number, wide: number, rock: boolean) => { const m = landMark(rock ? 'rock' : 'net', x, z, wide); m.visible = !(rock && tells('netter')); group.add(m); return m; };
   const lift = (id: number) => { const m = flights.get(id)?.mark; if (m) { group.remove(m); m.material.dispose(); } flights.delete(id); };
   const matrix = (x: number, y: number, z: number, [rx, ry, rz]: [number, number, number], wide: number, tall = wide) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(wide, tall, wide));
   const placeOf = (id: number) => game.people.get(id)?.shown ?? null;

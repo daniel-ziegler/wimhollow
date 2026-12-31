@@ -115,7 +115,7 @@ export const WIM_LINES = {
   'now.puzzles': now('the puzzles that are left', 'A few puzzles are still unfinished. Doesn’t that itch?'),
   'now.watch': now('to beat the Knightshift, behind the storm door in the west', 'Somebody still stands guard out west. His shift ended ages ago. Nobody told him.'),
   'now.lamps': now('to beat the Snufferer, behind the storm door in the south', 'All the lamps went missing down south. Something in there really likes them.'),
-  'now.stronger': now('to reach level 10, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that!'),
+  'now.stronger': now('to reach level 10, before the two bosses behind the storm doors', 'Those doors can wait. Let’s get you brighter first. Camps are good for that, and the high mountain!'),
   'now.midnight': now('to face the Seamantis again', 'She’s awake again. She has you in her silk now. Lots of you.'),
   'now.market': now('to find the market', 'The market! It’s behind a door in the cliffs, by the giant trees. Come on, come on.'),
   'now.gate': now('to get off Ondalo’s beach, while its gate is shut', 'There’s a gate in the cliff. It only opens from in here. Lucky us.'),

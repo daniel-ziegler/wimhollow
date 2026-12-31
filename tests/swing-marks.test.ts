@@ -22,7 +22,7 @@ const apart = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Mat
 
 /** One enemy after two people who run around it, get in turns to be the one it goes for, and push it. The worst that a mark, or the body, was off when it struck: in radians, and in tiles. */
 function worst(kind: ImpKind, rank: number, tells: boolean) {
-  useRemade(true); useDread(true); useTells(tells); PACE.now = tells ? 'slower' : 'today';
+  useRemade(true); useDread(true); useTells(tells ? 'swing' : 'marked'); PACE.now = tells ? 'slower' : 'today';
   const map: WorldMap = { size: SIZE, scenery: [], spawn: { x: MID, z: MID }, tiles: Array(SIZE * SIZE).fill('grass') }, world = new World(map), keep = () => {}, told: { to: Player | undefined; message: ServerMessage }[] = [];
   let now = 1e12, seed = 7;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -65,7 +65,7 @@ function worst(kind: ImpKind, rank: number, tells: boolean) {
       if (imp.state === 'slap' && blow && imp.t > 60 && lane.mesh.visible) for (const stone of cragsIn(adventure).stones) if (!stone.up) { const x = stone.x - lane.mesh.position.x, z = stone.z - lane.mesh.position.z, way = lane.mesh.rotation.y; off.stones = Math.max(off.stones, Math.abs(x * Math.cos(way) - z * Math.sin(way))); }
     }
   }
-  useTells(false); PACE.now = 'today'; useDread(false);
+  useTells('game'); PACE.now = null; useDread(false);
   return off;
 }
 it('show the way in which they hurt, also when an enemy turns, is pushed or goes for somebody else in the middle of them', () => {

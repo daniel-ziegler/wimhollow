@@ -71,10 +71,14 @@ export class Shaders {
       late.push(o); if (!this.waiting.has(o.material)) { this.waiting.set(o.material, now); fresh.push(o); }
     });
     if (fresh.length) this.build(fresh, camera, scene, null);
+    // Reading what the browser built takes some 10 ms for each on a slow computer, so while people play only one new program joins in a picture.
+    let room = late.length && !document.getElementById('loading') ? 1 : Infinity;
     for (const o of late) {
       const { material } = o;
       if (this.ready.has(material)) continue;
-      if (this.programs(material).every(p => p.isReady()) || now - this.waiting.get(material)! > PATIENCE) {
+      const programs = this.programs(material), isNew = programs.some(p => !this.seen.has(p));
+      if ((programs.every(p => p.isReady()) && (!isNew || room > 0)) || now - this.waiting.get(material)! > PATIENCE) {
+        if (isNew) room--;
         this.ready.add(material); this.waiting.delete(material);
         this.count(material);
       }
