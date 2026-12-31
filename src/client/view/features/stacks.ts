@@ -20,7 +20,7 @@ import { carry, hush, isOther, share } from '../../others';
 /** On the body, in milliseconds: how fast it comes, how long the last of it takes to go, and how much more shows for a moment when another stack comes. tall: of a boss. */
 const BODY = { comes: 130, goes: 900, pulse: 0.22, beats: 260, tall: 2.7 };
 /** So long after your last hit an enemy's flames still look like your own, in milliseconds. */
-const YOURS = 3000;
+export const YOURS = 3000;
 /** Flames on whoever burns: how often new ones come, and how big they are with one stack, with five, and with all the wind there is. */
 const FLAMES = { every: 230, lasts: 430, one: 0.26, five: 0.5, stoked: 0.95, gust: 640 };
 /** Light that runs out over the ground from everyone who bursts: a ring with small stars on it, and behind it a net of uneven cells in the floor that lights up and is gone at once. It heads for as far as it hits, but fades to nothing before it is there, or a crowd would be nothing but light. The last blow of a combo makes a big one. All of one blow share a net that lies still in the land, and the next blow has another. runs: how long one is on its way. ends: which part of the way it can be seen for. mess: 0 is a tidy grid. rests: the time until the same enemy may send out the next, unless it has more stacks by then. The ring has one star for each stack and reaches just as far with any number, because the light does. With one it is a thin line, the net fills up with every stack, and all that there can be bring rays. least: how much of the light one stack has. core: at the moment of the damage, the cells of the net right around the enemy fill with light for a moment, so that people see that they set it off, while everything further out stays faint. */

@@ -93,7 +93,7 @@ html[data-look] {
 
     /* ---- what is on the page ---- */
     .search, .tidy, .sorts button { border-color: var(--l-line); }
-    .search { background: var(--l-field); }
+    .search:not(.finds) { background: var(--l-field); }
     .skill i { border-color: transparent; background: var(--l-fill-under); }
     .skill u { background: var(--l-fill); }
     .pockets > h3, .whole h3, .silks h3 { color: var(--l-text); }
@@ -130,17 +130,17 @@ html[data-look] {
     .pocket em:is(.is-ready, .is-worn) { border-color: var(--l-ink); background: var(--l-tag); color: var(--l-ink); }
 
     /* ---- the card ---- */
-    .telling, .makes:not(.none) { border-color: var(--l-card-line); outline: var(--l-card-stitch); outline-offset: -9px; background: var(--l-card); color: var(--l-card-text); box-shadow: var(--l-card-shadow); }
+    .telling, .makes:not(.none), article { border-color: var(--l-card-line); outline: var(--l-card-stitch); outline-offset: -9px; background: var(--l-card); color: var(--l-card-text); box-shadow: var(--l-card-shadow); }
     .makes .tells { background: none; }
     .makes.none { border-color: var(--l-dim); color: var(--l-dim); }
-    :is(.telling, .makes) { --paper: var(--l-card); --t3: var(--l-card-dim); }
-    :is(.telling, .makes) :is(h2, h3) { color: var(--l-card-text); }
-    :is(.telling, .makes) header p { color: var(--l-card-dim); }
-    :is(.telling, .makes) header > i { border-color: transparent; background: var(--l-art); box-shadow: none; padding: 0; }
-    :is(.telling, .makes) :is(.stats, .part, .needs) { border-color: var(--l-card-rule); }
-    :is(.telling, .makes) :is(.combo span:not(.last), .target) { background: var(--l-card-box); }
+    :is(.telling, .makes, article) { --paper: var(--l-card); --t3: var(--l-card-dim); }
+    :is(.telling, .makes, article) :is(h2, h3) { color: var(--l-card-text); }
+    :is(.telling, .makes, article) header p { color: var(--l-card-dim); }
+    :is(.telling, .makes, article) header > i { border-color: transparent; background: var(--l-art); box-shadow: none; padding: 0; }
+    :is(.telling, .makes, article) :is(.stats, .part, .needs) { border-color: var(--l-card-rule); }
+    :is(.telling, .makes, article) :is(.combo span:not(.last), .target) { background: var(--l-card-box); }
     .takes { border-color: var(--l-card-rule); background: var(--l-card-box); }
-    .takes h4, .makes li small { color: var(--l-card-dim); }
+    .takes h4, .makes li small, article li small { color: var(--l-card-dim); }
     .wardrobe .wearing { background: var(--l-card); color: var(--l-card-text); }
     .wardrobe .wearing :is(h3, p) { color: var(--l-card-text); }
     .wardrobe .wearing .stage { background: linear-gradient(var(--l-stage) 74%, var(--l-card-box) 0); }
@@ -169,11 +169,11 @@ html[data-look] {
 
   /* ---- the tooltip on the same paper ---- */
   #hud#hud#hud #tip.in-bag { border-color: var(--l-ink); background: var(--l-card); color: var(--l-card-text); }
-  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes)) :is(.tip-text :is(h2, p, .part), .stats) { color: var(--l-card-text); }
-  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes)) .tip-text :is(.kind, .than, .price, .makes-of, .only, .none, .soft, dt, .stats small) { color: var(--l-card-dim); }
-  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes)) .fx:not(.pays) { color: var(--l-card-text); }
-  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes)) .fx:not(.pays) :is(.when, small) { color: var(--l-card-dim); }
-  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes)) .fx:not(.pays) > i.dot { background: var(--l-card-dim); }
+  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes), #bench article) :is(.tip-text :is(h2, p, .part), .stats) { color: var(--l-card-text); }
+  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes), #bench article) .tip-text :is(.kind, .than, .price, .makes-of, .only, .none, .soft, dt, .stats small) { color: var(--l-card-dim); }
+  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes), #bench article) .fx:not(.pays) { color: var(--l-card-text); }
+  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes), #bench article) .fx:not(.pays) :is(.when, small) { color: var(--l-card-dim); }
+  #hud#hud#hud :is(#tip.in-bag, #bag :is(.telling, .makes), #bench article) .fx:not(.pays) > i.dot { background: var(--l-card-dim); }
   #hud#hud#hud:has(.telling) #tip.in-bag.in-place { border-color: transparent; background: none; }
   #hud#hud#hud #tip.in-bag :is(.stats, .part) { border-color: var(--l-card-rule); }
   #hud#hud#hud #tip.in-bag .combo span:not(.last) { background: var(--l-card-box); }
