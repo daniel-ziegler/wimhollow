@@ -55,8 +55,10 @@ for (;;) {
   if (!notes.length) break;
   for (const { id, came, name, text, about, picture, device, state } of notes) {
     after = id; found++;
+    // The rest of a long one, from before the server took it whole.
+    const { more = '', ...moment } = about;
     if (picture) ask(`picture=${id}`, `${out}/${id}.jpg`);
-    console.log(`\n--- Note ${id} (${state}) from ${name}${device ? `, browser ${device}` : ''}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}\n${JSON.stringify(about)}`);
+    console.log(`\n--- Note ${id} (${state}) from ${name}${device ? `, browser ${device}` : ''}, ${new Date(came).toISOString()}${picture ? `, picture ${out}/${id}.jpg` : ''}\n${text}${more}\n${JSON.stringify(moment)}`);
     if (state === 'sent') settle(id, about.quick ? 'answered' : 'seen');
   }
 }
