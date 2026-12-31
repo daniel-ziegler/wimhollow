@@ -387,7 +387,7 @@
 /* On phones nothing pops up beside a finger, so what a patch does stands below the patches. There it can be as long as it needs to, and nothing jumps. All of it scrolls. */
 :where(.by-touch) {
   @container pane (max-aspect-ratio: 6/5) {
-    .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px; padding: 6px; overflow: hidden auto; scrollbar-width: none; }
+    .pane:not(.windowed) .patchwork { grid-template: max-content 2.75rem repeat(3, max-content) / minmax(0, 1fr); grid-template-areas: "field" "does" "tray" "now" "sum"; gap: .45rem; box-sizing: border-box; height: calc(100% + 12px); margin: -6px -10px; padding: 18px 18px 6px; overflow: hidden auto; scrollbar-width: none; }
     #bag .pane:not(.windowed) .patchwork { grid-template-rows: max-content 2.75rem repeat(3, max-content); }
     .pane:not(.windowed) .patchwork .sum { container: none; overflow: visible; }
     .pane:not(.windowed) .patchwork .told { display: contents; }

@@ -1,7 +1,7 @@
 /* The one button for all menus at the right of the hotbar (menus-on.ts), as big as the block of tools at its left. On a phone it is a tab on the hotbar's edge (.heads). */
-#menus { --p: var(--bar); --ink: #1d1830; --paper: #fbf3dc; --button: #efdcb8; --button-top: #f8ead0; position: absolute; left: calc(50% + 680 * var(--p)); bottom: calc(var(--floor) + 10 * var(--p)); pointer-events: auto; transition: opacity .3s; font: 600 1rem/1 Fredoka, sans-serif; user-select: none; -webkit-user-select: none; }
+#menus { --p: var(--bar); --ink: #1d1830; --paper: #fbf3dc; --button: #efdcb8; --button-top: #f8ead0; position: absolute; left: calc(50% + 658 * var(--p)); bottom: calc(var(--floor) + 1 * var(--p)); pointer-events: auto; transition: opacity .3s; font: 600 1rem/1 Fredoka, sans-serif; user-select: none; -webkit-user-select: none; }
 #menus:empty, #hud #satchel[hidden] { display: none; }
-#hud #menus .menu { position: relative; box-sizing: border-box; width: calc(158 * var(--p)); height: calc(158 * var(--p)); min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--button); color: var(--ink); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); cursor: pointer; touch-action: manipulation; }
+#hud #menus .menu { position: relative; box-sizing: border-box; width: calc(172 * var(--p)); height: calc(172 * var(--p)); min-height: 0; margin: 0; padding: 0; display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: calc(40 * var(--p)); background: var(--button); color: var(--ink); box-shadow: 0 calc(7 * var(--p)) 0 rgb(29 24 48 / .42); cursor: pointer; touch-action: manipulation; }
 #menus .menu > span { display: none; }
 .menu .book { position: relative; display: block; width: calc(116 * var(--p)); height: calc(116 * var(--p)); transition: transform .12s; pointer-events: none; }
 .menu .book img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -10,8 +10,8 @@
 #menus kbd { position: absolute; z-index: 2; left: 50%; top: calc(-20 * var(--p)); translate: -50% 0; min-width: max(38 * var(--p), 1.05rem); height: max(38 * var(--p), 1.05rem); box-sizing: border-box; display: grid; place-items: center; border: max(3 * var(--p), 2px) solid var(--ink); border-radius: 2rem; background: var(--paper); color: var(--ink); font: 600 max(23 * var(--p), .66rem)/1 Fredoka, sans-serif; }
 :is(#menus, .heads) .sign { position: absolute; z-index: 2; right: calc(-14 * var(--p)); top: calc(-16 * var(--p)); width: max(56 * var(--p), 1.4rem); height: max(56 * var(--p), 1.4rem); }
 /* The buttons for home and furniture go beside it. */
-#hud.small-bag #homeward { left: calc(50% + 870 * var(--bar)); }
-#hud.small-bag #furnish { left: calc(50% + 1010 * var(--bar)); bottom: calc(var(--floor) + 10 * var(--bar)); }
+#hud.small-bag #homeward { left: calc(50% + 846 * var(--bar)); }
+#hud.small-bag #furnish { left: calc(50% + 980 * var(--bar)); bottom: calc(var(--floor) + 10 * var(--bar)); }
 #hud.small-bag:has(.slot.fresh) :is(#menus, #homeward, #furnish) { translate: calc(151 * var(--bar)); }
 
 /* ---- the tab for the inventory, and on a phone the one for the menus ---- */
@@ -81,15 +81,15 @@ body:has(#bag:not([hidden]) .has-board) #rare-switch#rare-switch:not(:hover, :fo
 #hud.one-bar.with-windows #worn { z-index: 4; }
 #hud.one-bar.below-chest #worn { z-index: 7; }
 #hud.one-bar #worn .gear > div:has([data-wear=weapon]) { grid-area: 1 / 1; }
-#hud.one-bar #worn .gear > :is(.right, div:has([data-wear=offhand])) { grid-area: 1 / 2; margin: 0; place-self: center; }
+#hud.one-bar #worn .gear > :is(.right, div:has([data-wear=offhand])) { grid-area: 1 / 2; margin: 0; place-self: start; }
 #hud.one-bar #worn .gear > div:has([data-wear=boots]) { grid-area: 1 / 3; }
 #hud.one-bar #worn .gear > div:has([data-wear=pendant]) { grid-area: 1 / 4; }
 #hud#hud.one-bar #worn .gear .slot { width: calc(112 * var(--p)); height: calc(112 * var(--p)); border-radius: 50%; }
 #hud.one-bar #worn .gear .slot > :is(img, .no-picture) { left: calc(15 * var(--p)); top: calc(15 * var(--p)); width: calc(76 * var(--p)) !important; height: calc(76 * var(--p)) !important; }
 /* The right click has its own button for a finger, so that place is the off-hand's, empty or not. */
 .by-touch #hud#hud#hud#hud.one-bar #worn .gear::before { content: ''; grid-area: 1 / 2; box-sizing: border-box; border: 1.5px dashed #d6a565; border-radius: 50%; opacity: .6; }
-#hud.one-bar #worn .kit { position: absolute; right: calc(100% + 42 * var(--p)); bottom: calc(-6 * var(--p)); height: calc(158 * var(--p)); box-sizing: border-box; }
-@media (max-width: 660px) { #hud.one-bar #worn .kit { --p: .34px; height: auto; right: auto; left: calc(-28 * var(--bar)); bottom: calc(100% + 26 * var(--bar) + 1.7rem); } #hud.one-bar.shows-rows #worn .kit { visibility: hidden; } }
+#hud.one-bar #worn .kit { position: absolute; right: calc(100% + 41 * var(--p)); bottom: calc(-18 * var(--p)); width: calc(172 * var(--p)); height: calc(172 * var(--p)); box-sizing: border-box; }
+@media (max-width: 660px) { #hud.one-bar #worn .kit { --p: .34px; width: auto; height: auto; right: auto; left: calc(-28 * var(--bar)); bottom: calc(100% + 26 * var(--bar) + 1.7rem); } #hud.one-bar.shows-rows #worn .kit { visibility: hidden; } }
 html[data-look] #hud#hud#hud #hotbar .for-gear :is(b, u) { border-color: var(--l-window-line); background: var(--l-window); box-shadow: 0 4px 9px rgb(20 12 20 / .4); }
 html[data-look] #hud#hud#hud #hotbar .for-gear b { background: var(--l-tab); }
 html[data-look] #hud#hud#hud#hud.one-bar #worn .gear :is(.slot, .right-click) { border: max(4 * var(--p), 2px) solid #d6a565 !important; }

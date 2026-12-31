@@ -13,7 +13,7 @@ import { BITES } from '../../fed';
 import { OUTFIT_HEALTH, OUTFITS } from '../../../rules/features/outfits';
 import { canPutDown, canStore, contents, matching as matchingIn } from '../../../rules/features/storage';
 import { USE_REACH } from '../../../rules/config';
-import { bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
+import { roomFor, bySlot as asSlots, slotItem, nextOf, versionsOf, GROUPS, holds, isItemId, isKeepsake, isRecipeId, itemInfo, ITEMS, listItems, RECIPES, stackOf, recipesOf, bestTool, carriedOf, inUse, slotsIn, TOOL_SLOTS, toolSlotOf, heldIn, WEAR_SLOTS, type Group, type ItemId, type Items, type RecipeId, type WearSlot, type Worn } from '../../../rules/items';
 import { Gift } from '../gift';
 import { cookbook, cookingPage, knowsDish, sortClick } from '../cooking-page';
 import { cookingCard, isAboutDish, isDishSort, topCooking, type DishSort } from '../cooking-top';
@@ -37,7 +37,7 @@ import { WHAT_NOW, moments } from '../moments';
 import { RecipeCard, sign, spray, type Unlocked } from '../recipe-card';
 import { isArriving } from '../../arriving';
 import { carrying } from './carry';
-import { chestPage, chestWindow, shelvesOf } from './chest-window';
+import { chestPage, chestWindow, crateOf, shelvesOf } from './chest-window';
 import { offAtOnce, wearsAtOnce } from '../quick-gear';
 import { SwapRow } from '../swaps';
 import { backIn, bareSlot, bareTool, gearSlots, slotFor, toolSlots } from './gear';
@@ -53,6 +53,7 @@ import { wand } from '../../building';
 import { furnishing } from '../../furnishing';
 import { canSew } from '../../sewing';
 import { newPocket } from '../../new-pocket';
+import { roomLeft } from '../../room-left';
 import { kept, little, onRoom, Pane, room, roomForTwo, windowed } from '../pane';
 import '../small.css';
 import { madeRow, matching, recipeOf, searchField, wayBack } from '../recipe-needs';
@@ -68,6 +69,7 @@ import { isVictory } from '../victory';
 import './bag.css';
 import './bag-window.css';
 import './unfold.css';
+import './tabs.css';
 import { DEV, side, type StartScreen } from './screen';
 import { studio, type Clothes, type Model } from '../../view/studio';
 import { hands } from '../../hands';
@@ -205,6 +207,7 @@ export const bag: StartScreen = app => {
   /** What lies in your inventory: all that you have but what you wear. The same object for as long as nothing changes, as in the rules (carried in rules/features/bag.ts). */
   let lain: { bag: Items; worn: Worn; grows: number; is: Readonly<Items> } | null = null;
   const mine = () => { const { bag, worn } = game, grows = stacksGrow(); if (lain?.bag !== bag || lain.worn !== worn || lain.grows !== grows) lain = { bag, worn, grows, is: carriedOf(bag, worn, grows) }; return lain.is; };
+  roomLeft.has = item => roomFor(mine(), item, openTo(slotted, slotItem(item))) > 0;
   const stacksOf = (item: ItemId) => stacksIn(mine(), slotted, item);
   /** Everyone hears what you hold, and its card shows, only once the wheel rests, and not for all that it passes. */
   let turning = false, rests = 0;
@@ -827,11 +830,11 @@ export const bag: StartScreen = app => {
     const button = (what: string, label: string, icon: string) => `<button type="button" class="${what}" data-at="${what}" data-${what} aria-label="${label}" title="${label}">${icon}</button>`;
     put(itemsPane.body, `<div class="tabs ${pages.length > 3 ? 'four' : ''} ${pages.length > 4 ? 'five' : ''}" role="tablist">${pages.map(id => `<button type="button" role="tab" data-at="page-${id}" data-page="${id}" aria-selected="${tab === id}">${keyed(id)}</button>`).join('')}</div>
       ${board && two && !own && !at && !small() ? button('pull', 'Open the patchwork in a window of its own', `${OUT}<span>Patchwork beside this</span>`) : ''}${button('shut', at ? 'Close the chest and the bag' : 'Close the bag', CROSS)}
-      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || (windows && page !== 'items') || (page === 'items' && gearTop.on && game.gear) ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? onTop() ? topCooking(game.bag, dish, dishTab, seekDish, { all: ALL, tick: TICK }, dishCard(), bookSwitch(), menus.aside ? null : { by: dishesBy, row: sortRow(DISH_SORTS, dishesBy) }) : cookingPage(game.bag, dish, CROSS, TICK) : page === 'professions' ? professionsPage(trade, find, game.bag, game.recipes, game.gear, CROSS) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
+      <div class="lining ${page === 'board' ? 'has-board' : ''}">${page === 'board' || ((windows || small()) && page !== 'items') || (page === 'items' && gearTop.on && game.gear) ? '' : slots()}<div class="page">${page === 'items' ? items(carry) : page === 'board' ? '' : page === 'recipes' ? recipes() : page === 'cooking' ? onTop() ? topCooking(game.bag, dish, dishTab, seekDish, { all: ALL, tick: TICK }, dishCard(), bookSwitch(), menus.aside ? null : { by: dishesBy, row: sortRow(DISH_SORTS, dishesBy) }) : cookingPage(game.bag, dish, CROSS, TICK) : page === 'professions' ? professionsPage(trade, find, game.bag, game.recipes, game.gear, CROSS) : outfits()}<p class="hint" role="status">${page === 'items' ? itemsHint(carry) : hint()}</p></div></div>`);
     if (page === 'items') fillCard(); else if (page === 'recipes' && onTop()) fillRecipe(); else if (page === 'cooking' && onTop()) fillDish();
     if (!at || below) besideChest.hidden = true;
     crate.hidden = !at; pack.classList.toggle('with-chest', !!at);
-    if (at) put(chestPane.body, `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest and the bag', CROSS)}<div class="lining"><div class="page">${chestPage(at, mine(), bar, carry.inChest(), warning)}</div></div>`);
+    if (at) put(chestPane.body, small() ? crateOf(at, mine(), bar, carry.inChest(), warning, button('shut', 'Close the chest', CROSS)) : `<div class="tabs"><button type="button" data-at="chest-title" aria-selected="true">Storage chest</button></div>${button('shut', 'Close the chest and the bag', CROSS)}<div class="lining"><div class="page">${chestPage(at, mine(), bar, carry.inChest(), warning)}</div></div>`);
     beside.hidden = !own;
     bagShut &&= own;
     main.hidden = bagShut || below;
@@ -986,7 +989,7 @@ export const bag: StartScreen = app => {
     };
     const now = gearTop.on && game.gear;
     // With the small inventory the chest stands right above its rows, as wide as they are.
-    const above = ({ x, y, w, h }: ReturnType<typeof room>) => { const up = (hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0) + 34, wide = Math.min(w, Math.max(480, hotbar.offsetWidth)), tall = Math.min(h - up, 470); return { x: x + (w - wide) / 2, y: y + h - up - tall, w: wide, h: tall }; };
+    const above = ({ x, y, w, h }: ReturnType<typeof room>) => { const up = (hotbar.querySelector<HTMLElement>('.unfolded')?.offsetHeight ?? 0) + 46, wide = Math.min(w, Math.max(480, hotbar.offsetWidth)), one = hotbar.offsetWidth / 1284, rows = carry.inChest().length / 9, tall = Math.max(320, Math.min(h - up - 90 * one, (142 + 137 * Math.min(rows, 5)) * one)); return { x: x + (w - wide) / 2, y: y + h - up - tall, w: wide, h: tall }; };
     chestPane.lend(all => (small() ? above(all) : now ? three(all).chest : both(all).left)); itemsPane.lend(all => (now ? three(all).bag : both(all).right));
     const tip = now && !small() && windowed() ? three(room()).tip : null;
     besideChest.hidden = !tip;
