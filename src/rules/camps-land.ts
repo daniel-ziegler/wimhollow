@@ -29,6 +29,10 @@ export interface CampSite {
   readonly bay?: readonly Strip[];
   /** Its steps run just as isles-land.ts has them, because they close by themselves or end at rocks. Otherwise each goes all the way around what lies above it. */
   readonly asDrawn?: true;
+  /** Its ring leaves no gap at all, because there is a door in it. */
+  readonly tight?: true;
+  /** So far from its middle its ways go, in tiles, if that is further than REACH. */
+  readonly reach?: number;
 }
 /** Each lies up the screen from a way, so that people see into it as they come. */
 export const CAMP_SITES: readonly CampSite[] = [
@@ -50,17 +54,22 @@ export const CAMP_SITES: readonly CampSite[] = [
   { id: 'shields', x: 586, z: 434, horn: [3.4, -27.6], joins: [[606.1, 456.3], [604.6, 454.6]], ring: 'rocks', rocks: [[13.4, -6.1, 2.8], [-6, 18.4, 2.8]] },
   { id: 'well', x: 590, z: 514, horn: [2.6, -27.8], joins: [[609.3, 537], [615.4, 537.6], [621.6, 534]], lake: 7.5, dryBelow: true },
   { id: 'brothers', x: 482, z: 534, horn: [3.4, -28.8], joins: [[502.7, 557], [504.2, 559.6]], lake: 6.5, dryBelow: true, asDrawn: true },
+  // Behind doors that open once somebody has beaten the Tollstorm, each with a hard boss at its end (features/late.ts), in two far corners of the land.
+  { id: 'barracks', x: 198, z: 660, horn: [3.6, -50.4], joins: [[235.5, 701.5], [241, 694], [243, 672], [240, 640], [238, 606]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
+  { id: 'larder', x: 682, z: 584, horn: [3.6, -50.4], joins: [[719.5, 625.6], [712, 632], [697, 637], [683, 643], [664, 644], [646, 642], [632, 645]], ring: 'rocks', asDrawn: true, tight: true, reach: 90 },
 ];
+/** Those on 'camped-5', before the two hard bosses had a place. */
+export const CAMPS_WITHOUT_LATE = CAMP_SITES.filter(site => site.id !== 'barracks' && site.id !== 'larder');
 /** Those on 'camped-2' and 'camped-3'. */
 export const FIRST_CAMPS = CAMP_SITES.slice(0, 11);
 /** Those on 'camped-4', where the Watered Garden stood in the Near Woods, among people who came far too early for it. */
-export const CAMPS_BEFORE: readonly CampSite[] = CAMP_SITES.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
+export const CAMPS_BEFORE: readonly CampSite[] = CAMPS_WITHOUT_LATE.map(site => (site.id === 'beds' ? { ...site, x: 519, z: 211, joins: [[540.6, 232], [542.4, 231.6]] } : site));
 /** Where people come to it from the way that passes by. */
 export const entranceOf = ({ joins }: Pick<CampSite, 'joins'>) => { const [x, z] = joins[joins.length - 1]!; return { x, z }; };
 const FIRST = 2_000_000, EACH = 1_000, REACH = 62, STEP_HIGH = 1.9;
 const COS = 0.743, SIN = 0.669;
 /** So far from its middle a camp changes the land at most, for the large one. */
-const SPAN: { readonly [I in GameIsle]?: number } = { town: 80 };
+const SPAN: { readonly [I in GameIsle]?: number } = { town: 80, barracks: 92, larder: 92 };
 const length = (x: number, z: number) => Math.sqrt(x * x + z * z);
 /** A spot of a camp by how it looks on the screen: tiles to the right and up from its middle. */
 export const onSite = (site: { readonly x: number; readonly z: number }, [right, up]: At) => ({ x: site.x + COS * right - SIN * up, z: site.z - SIN * right - COS * up });
@@ -116,7 +125,8 @@ interface Laid { readonly site: CampSite; readonly drops: readonly Drop[]; reado
 /** The bare earth of its paths, and of the way to it. */
 function trodden(site: CampSite, x: number, z: number, /** Without the bare places beside them. */ only = false) {
   const [r, u] = localTo(site, x, z), { paths, dust = [] } = GROUNDS[site.id];
-  if (r > REACH || r < -REACH || u > REACH || u < -REACH) return 99;
+  const reach = site.reach ?? REACH;
+  if (r > reach || r < -reach || u > reach || u < -reach) return 99;
   let far = only ? 99 : 0.9 - inside(dust, r, u);
   for (const p of paths) for (let i = 1; i < p.length; i++) far = Math.min(far, away(r, u, ...p[i - 1]!, ...p[i]!));
   for (let i = 1; i < site.joins.length; i++) far = Math.min(far, away(x, z, ...site.joins[i - 1]!, ...site.joins[i]!));
@@ -154,11 +164,11 @@ function lay(site: CampSite, n: number): Laid {
     let last: At | null = null, many = 0;
     for (const at of around) {
       const [r, u] = at;
-      if (length(r - begins[0], u - begins[1]) < 5.6 || nearWay(site, at) < 3 || (last && length(r - last[0], u - last[1]) < 2.5) || (above && u > rimAt(above, r) + (site.bay ? 4 : 2))) continue;
+      if (length(r - begins[0], u - begins[1]) < 5.6 || nearWay(site, at) < 3 || (last && length(r - last[0], u - last[1]) < (site.tight ? 1.4 : 2.5)) || (above && u > rimAt(above, r) + (site.bay ? 4 : 2))) continue;
       const { x, z } = onSite(site, at);
       if (lakeAt(site, x, z) < 1.6 || (rocky && greats.some(([a, b, , size]) => length(a - r, b - u) < size * 0.5 + 1.4))) continue;
       // Low ones in front, where taller ones would hide the ground behind them.
-      const front = inside(ground, r, u + 2.5) > inside(ground, r, u - 2.5), size = (front ? 1.75 : 2.7) + 0.5 * noise(r, u, 631 + n);
+      const front = inside(ground, r, u + 2.5) > inside(ground, r, u - 2.5), size = (front ? (site.tight ? 2.05 : 1.75) : 2.7) + 0.5 * noise(r, u, 631 + n);
       // No mushroom stands in front, because its cap would hide what is behind it.
       if (site.ring === 'caps' && !front && many % 2) { caps.push(at); many++; } else put('rock', at, size, [0, 2, 4, 5, 10, 11, 3][many++ % 7]!);
       last = at;

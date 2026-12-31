@@ -1,5 +1,5 @@
 import { far } from '../../numbers';
-import { FRONT, type Camp, type Stage } from './stage';
+import { FRONT, type Camp, type OnStage } from './stage';
 
 /** How long the drums call before the sleepers hear them, in milliseconds, and how many hits a drum takes. */
 const DRUM = { calls: 14_000, hits: 4 } as const;
@@ -9,7 +9,7 @@ export const town: Camp = {
   name: 'Kettle Cliff, the town of the imps', people: 'Three or four', size: 'large', group: 4, level: 10, kind: 'deadly',
   line: 'A whole town on a cliff. The front stairs lead to the market, and the jetty at the right goes over the bay to the net lofts. Between them burns a quiet fire where you can rest. Above the market lies the lane where they sleep, and above the lofts the yard with their drums: once the drums call, break them before the lane wakes. Then a gate opens straight back down to the fire, and only the great stairs are left.',
   gives: { violet_silk: 1, blue_silk: 4, golden_acorn: 8, gem_seed: 5 }, rare: true, bonus: 'The market and the net lofts have a chest each',
-  build(s: Stage) {
+  build(s: OnStage) {
     // ---- the foot of the cliff, with both ways in sight ----
     s.put('totem', -23.8, -39.4, FRONT); s.put('totem', -16.2, -39.4, FRONT); for (const r of [-26.4, -13.8]) s.put('cliffcloth', r, r < -20 ? -38 : -37.4, FRONT); s.put('netrack', -13.4, -48.6, FRONT); s.put('boat', -8.6, -50.4, FRONT + 0.3); s.put('pierlamp', -11.4, -43.2, FRONT); s.put('crates', -25, -46.4, FRONT);
     // ---- the gate over the front stairs ----

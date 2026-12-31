@@ -1,5 +1,5 @@
 // "npm run balance:allies": whether the allies of the lab (client/allies/) play their roles like people do. A group of them goes through elites, bosses and camps, and it says who the enemies went for, who was hurt and healed, and how much they dodged.
-// ONLY=toad,quiet looks at some fights, WHO=good,nohealer at some groups, RUNS says how often, SAY=1 tells what happens on the way, and SEED begins elsewhere.
+// ONLY=toad,quiet looks at some fights, WHO=good,nohealer at some groups, RUNS says how often, SAY=1 tells what happens on the way, and SEED begins elsewhere. WITHOUT=full_moon+life_patch takes patches off everybody.
 // elite-imp, elite-totter and so on are the Elite of that kind with two Veteran imps, as scary as in kinds/dread.ts and with the health that enemies have where people wear that gear (PART=late: late in the game). AS=before fights them as the game has them, and SET=signs.totter.wind=600 tries another number.
 // strong-down, strong-larch and so on are the strongholds, see BIGS below. What they are worth to a group is in gains.ts.
 import './tries';
@@ -57,7 +57,7 @@ const GROUPS: { readonly [name: string]: { places: readonly Place[]; skill: Skil
   good: { places: [sword, tank, healer, archer], skill: 'good' }, average: { places: [sword, tank, healer, archer], skill: 'average' },
   three: { places: [sword, tank, healer], skill: 'good' }, threeaverage: { places: [sword, tank, healer], skill: 'average' }, pair: { places: [sword, sword], skill: 'good' },
   nohealer: { places: [sword, tank, sword, archer], skill: 'good' }, notank: { places: [sword, sword, healer, archer], skill: 'good' },
-  one: { places: [tank], skill: 'good' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
+  one: { places: [tank], skill: 'good' }, onesword: { places: [sword], skill: 'good' }, oneaverage: { places: [tank], skill: 'average' }, two: { places: [sword, healer], skill: 'good' }, tankheal: { places: [tank, healer], skill: 'good' }, tanksword: { places: [tank, sword], skill: 'good' }, twoaverage: { places: [sword, healer], skill: 'average' }, three: { places: [sword, tank, healer], skill: 'good' }, swords: { places: [sword, sword], skill: 'good' },
 };
 type Foes = readonly (readonly [ImpKind, number])[];
 const MIXES: { readonly [name: string]: Foes } = { imps: [['imp', 3], ['imp', 2], ['imp', 2], ['cub', 2], ['hive', 2]], elites: [['oompaw', 3], ['fleecer', 3], ['mender', 2]], bellstilt: [['bellstilt', 3], ['totter', 3]], moletain: [['moletain', 3], ['netter', 2], ['imp', 2], ['imp', 2]] };
@@ -91,6 +91,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   const players = places.map((_, i) => { const p = world.join(`P${i}`, 0, camp ? undefined : { x: spawn.x + i * 1.3, z: spawn.z + 7, facing: Math.PI }); adventure.joined(p); ids.push(p.id); return p; }), leader = players[0]!;
   party = new Party(world, adventure, leader, { mine: 'damage', size: 4, skill, gear: gearFor(fight) }, !!camp, will);
   places.forEach((place, i) => party!.add(players[i]!, place));
+  if (process.env.WITHOUT) players.forEach(p => { const all = boardOf(adventure, p); lay(adventure, p, { ...all, pieces: all.pieces.filter(q => !process.env.WITHOUT!.split('+').includes(q.item)) }); if (say) console.log(all.pieces.map(q => q.item).join(' ')); });
   // GEAR=some: the second weapon and the first three patches, about what people have at the end of the first playthrough.
   if (process.env.GEAR === 'some') players.forEach((p, i) => { const all = boardOf(adventure, p), sewn = all.pieces.filter(q => !pieceOf(q.item)?.free), few = new Set(sewn.slice(0, 3)); void i; lay(adventure, p, { ...all, pieces: all.pieces.filter(q => pieceOf(q.item)?.free || few.has(q)) }); });
   for (const kind of ['garden', 'bramble', 'cairns', 'chest', 'pickup'] as const) for (const thing of [...adventure.thingsOf(kind)]) adventure.remove(thing);
@@ -101,7 +102,7 @@ function run(fight: string, group: string, seed: number, say: boolean): Result {
   else if (fight in BIGS) strongholdAt(BIGS[fight]!, DANGER)!.forEach(([kind, tier], i) => { const rank = rankOf(tier), foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, TIMES * lastsAt(kind, DANGER, rank, true)); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   else if (!camp) (MIXES[fight] ?? ELITES[fight]!).forEach(([kind, rank], i) => { const foe = spawnFoe(adventure, kind, spawn.x + Math.sin(i * 2.4) * (i ? 2.4 : 0), spawn.z + Math.cos(i * 2.4) * (i ? 2.4 : 0), null, rank, fight in ELITES ? TIMES * lastsAt(kind, PARTS[(process.env.PART ?? 'middle') as 'middle'], rank) : undefined); if (foe) { foe.hitBy.add(adventure.key(leader)); grudgesOf(adventure).add(leader, foe.id, 1); } });
   places.forEach((place, i) => all.push({ name: place.name, taken: 0, healed: 0, downs: 0, minds: 0, saw: 0, still: 0, had: healthOf(adventure, players[i]!).health, down: false, was: { ...players[i]! } }));
-  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && gearFor(fight) === 'best' ? 720 : 300, begun = performance.now();
+  const stage = camp && stageOf(adventure), plan = camp ? PLANS[camp] : [], lead: Ally = party.allies[0]!, most = camp ? 420 : boss && (gearFor(fight) === 'best' || fight === 'knightshift' || fight === 'snufferer') ? 720 : 300, begun = performance.now();
   const does: Record<string, number> = {}; let large = 0, was_ = '', told = '';
   const fell = places.map(() => false), back = places.map(() => 0);
   let wiped = false, goal = 0, lefts = -1, since = now, seconds = most, done = false, steps = 0;

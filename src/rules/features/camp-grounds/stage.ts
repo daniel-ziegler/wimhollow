@@ -4,7 +4,7 @@
 import type { Adventure } from '../../adventure';
 import { campAt, capsOf, localTo, onSite, type CampSite } from '../../camps-land';
 import { nextNight } from '../../daytime';
-import { deckMiddle, GROUNDS, type At, type IsleId } from '../../isles-land';
+import { deckMiddle, GROUNDS, type At, type GameIsle } from '../../isles-land';
 import type { ItemId, Items } from '../../items';
 import { far } from '../../numbers';
 import type { LandmarkLook, Thing } from '../../things';
@@ -42,11 +42,11 @@ export interface Camp {
   readonly rare?: true;
   /** What else there is to get, in words. */
   readonly bonus?: string;
-  build(stage: Stage): void;
+  build(stage: OnStage): void;
 }
 /** What is over in a camp until the next night: its squads by the order they were built in, the chests that gave something, and whether all of it is. */
 export interface Beaten { readonly until: number; readonly squads: readonly number[]; readonly chests: readonly number[]; readonly done: boolean }
-export const noteOf = (id: IsleId) => `camp:${id}`;
+export const noteOf = (id: GameIsle) => `camp:${id}`;
 /** News reaches whoever is this near, in tiles. */
 const HEARD = 60;
 /** How dangerous the part of the game is that these camps are for, see kinds/lasting.ts. They were tuned with it, so it is the same for all of them and doesn't grow while people play. */
@@ -83,12 +83,14 @@ export type IsleNews =
   | { t: 'lamps'; lamps: readonly (readonly [id: number, x: number, z: number, look: LampLook, left: number, held: boolean])[] }
   | { t: 'asleep'; ids: readonly number[] }
   | { t: 'begin' }
-  | { t: 'state'; isle: IsleId; says: string; left: number; done: boolean };
+  | { t: 'state'; isle: GameIsle; says: string; left: number; done: boolean };
 export type LampLook = 'lampred' | 'lampgold' | 'lampteal';
 
 /** The turn of a thing whose front looks at the camera, in quarter turns. */
 export const FRONT = 0.467;
 
+/** What a camp's file may use of its stage. The lab has a stage of its own for the same camps (isles/stage.ts), each on a small island. */
+export type OnStage = Omit<Stage, 'site' | 'over' | 'openedOne'>;
 export class Stage {
   private readonly targets = new Map<number, Foe>();
   private readonly squads: Squad[] = [];
@@ -101,7 +103,7 @@ export class Stage {
   done = false;
   /** What else the chest gives, on top of what the camp always gives. */
   extra: Items = {};
-  readonly id: IsleId;
+  readonly id: GameIsle;
   /** What stood here before, by its place. */
   private readonly stood = new Map<string, Thing>();
   /** While it is being built, all that is put there stays when the stage goes. */
@@ -151,7 +153,7 @@ export class Stage {
   later(ms: number, run: () => void) { this.laters.push({ at: this.now + ms, run }); }
 
   put(look: LandmarkLook, right: number, up: number, turn = 0): Thing { return this.stand(look, this.at(right, up), turn); }
-  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: IsleId } = {}): Thing {
+  private stand(look: LandmarkLook, { x, z }: Spot, turn = 0, more: { deck?: GameIsle } = {}): Thing {
     const thing = this.found('landmark', x, z, { look, turn, camp: this.id, ...more });
     if (!this.building) this.passing.push(thing);
     return thing;
@@ -167,8 +169,8 @@ export class Stage {
     return old;
   }
   change(thing: Thing, look: LandmarkLook) { if (!this.bare && this.adventure.things.has(thing.id)) this.adventure.change(thing, { look }); }
-  private row(look: LandmarkLook, spots: readonly At[], apart: number): Thing[] {
-    return spots.slice(1).flatMap(([r, u], i) => { const [a, b] = spots[i]!, parts = Math.max(1, Math.round(Math.hypot(r - a, u - b) / apart)); return Array.from({ length: parts + (i === spots.length - 2 ? 1 : 0) }, (_, n) => this.put(look, a + (r - a) * n / parts, b + (u - b) * n / parts, n % 4)); });
+  private row(look: LandmarkLook, spots: readonly At[], apart: number, turn?: number): Thing[] {
+    return spots.slice(1).flatMap(([r, u], i) => { const [a, b] = spots[i]!, parts = Math.max(1, Math.round(Math.hypot(r - a, u - b) / apart)); return Array.from({ length: parts + (i === spots.length - 2 ? 1 : 0) }, (_, n) => this.put(look, a + (r - a) * n / parts, b + (u - b) * n / parts, turn ?? n % 4)); });
   }
   /** Stakes from spot to spot, close enough together that nobody gets through. */
   fence(...spots: At[]) { this.row('stakes', spots, 0.86); }
@@ -181,7 +183,7 @@ export class Stage {
   }
   /** The same until something makes it fall. */
   gate(from: At, to: At, shut: LandmarkLook = 'stakes', fallen: LandmarkLook = 'stakesdown'): Gate {
-    const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1), own = this;
+    const posts = this.row(shut, [from, to], shut === 'stakes' ? 0.86 : 1.1, shut === 'stormdoor' ? FRONT + Math.atan2(to[1] - from[1], to[0] - from[0]) / (Math.PI / 2) : undefined), own = this;
     let open = false;
     return { get open() { return open; }, fall() { if (open) return; open = true; for (const p of posts) own.change(p, fallen); own.news({ t: 'sound', what: 'gate' }); } };
   }
