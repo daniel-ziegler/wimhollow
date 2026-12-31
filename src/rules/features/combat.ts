@@ -6,7 +6,7 @@ import { STEP_MS, WALK_SPEED } from '../config';
 import { isShield, lacksQuiver, wearOf, type ItemId, type Worn } from '../items';
 import type { Player } from '../world';
 import { Dens } from './dens';
-import { buildOf, type SlotBuild } from './build';
+import { acted, buildOf, type SlotBuild } from './build';
 import { STRONGHOLD } from './hunts';
 import { bladeOf, ONE_BY_ONE, sweepTime, touches, type BladeWay } from './blade-way';
 import { isSpared } from './chatting';
@@ -625,6 +625,8 @@ class Fight {
     hero.look = { dir, x: player.x, z: player.z };
     this.fights(hero);
     adventure.news('combat', { swing: player.id, dir: round(dir), move: hero.move, weapon: name, ...(quick !== 1 && { quick: round(quick) }), ...(finale && { finale }), ...(into && { into }) });
+    if (opens) acted(adventure, player, 'grasshopper');
+    if (finale) acted(adventure, player, 'spinning_top');
     const cast = CASTS[name], { spent } = hero;
     hero.spent = null;
     if (spent && now <= spent.until && next === spent.move) return;

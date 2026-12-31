@@ -164,6 +164,9 @@ const SEWN = {
   dash_wind: { name: 'Wind', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['wind_patch', 2, 6, 2]] },
   dash_shadow: { name: 'Shadow', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['shadow_patch', 2, 6, 2]] },
   dash_radiance: { name: 'Radiance', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['radiance_patch', 2, 6, 2]] },
+  // Two Daisy Chains: critical hits bring the dash back sooner, and a Firecracker Shift. And the same without them.
+  daisies: { name: 'Two Daisy Chains', pieces: [['moonsliver', 3, 2, 0], ['lucky_penny', 2, 3, 0], ['leather_boots', 1, 5, 0], ['yellow_pendant', 5, 5, 0], ['firecracker', 5, 3, 3], ['woodpecker', 6, 3, 2], ['daisy_chain', 2, 4, 1], ['daisy_chain', 5, 4, 1]] },
+  daisies_none: { name: 'Without them', pieces: [['moonsliver', 3, 2, 0], ['lucky_penny', 2, 3, 0], ['leather_boots', 1, 5, 0], ['yellow_pendant', 5, 5, 0], ['firecracker', 5, 3, 3], ['woodpecker', 6, 3, 2]] },
   // The Simmering Pot on each kind of gear that it changes, and the same gear without it.
   pot_none: { name: 'Without it', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0]] },
   pot_sword: { name: 'On the sword', pieces: [['moonsliver', 3, 2, 0], ['leather_boots', 0, 6, 0], ['yellow_pendant', 5, 5, 0], ['simmering_pot', 2, 2, 0]] },
@@ -209,6 +212,8 @@ const SEWN = {
 export const ELEMENT_BOARDS = [['only_fire', 'only_lightning', 'only_life', 'only_wind', 'only_shadow', 'only_radiance'], ['wind_fire', 'wind_lightning', 'wind_life', 'wind_shadow', 'wind_radiance', 'three_mixed'], ['bend_cup', 'bend_tinder', 'bend_honey', 'bend_owl'], ['dash_fire', 'dash_lightning', 'dash_life', 'dash_wind', 'dash_shadow', 'dash_radiance']] as const satisfies readonly (readonly (keyof typeof SEWN)[])[];
 /** Those for the Simmering Pot. */
 export const POT_BOARDS = ['pot_sword', 'pot_staff', 'pot_boots', 'pot_none'] as const satisfies readonly (keyof typeof SEWN)[];
+/** Those for the Daisy Chain. */
+export const DAISY_BOARDS = ['daisies', 'daisies_none'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for areas. */
 export const AREA_BOARDS = ['area_all', 'area_frog', 'area_pinwheel', 'area_ring', 'area_gnome', 'area_birds'] as const satisfies readonly (keyof typeof SEWN)[];
 /** Those for the tags, by how many. */

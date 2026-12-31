@@ -19,7 +19,7 @@ export const PATCH_STEPS = [
   { id: 'elements', name: 'Elements', first: ['fire_patch'], others: ['lightning_patch', 'life_patch', 'shadow_patch', 'radiance_patch'] },
   { id: 'price', name: 'Strong, but with a price', first: ['grumpy_stone'], others: ['quick_feather', 'bramble_thorn', 'red_kerchief'] },
   { id: 'energy', name: 'Energy', first: ['full_moon'], others: ['swallow', 'rain_barrel', 'pocket_watch', 'hourglass', 'cuckoo_clock', 'clothespin'] },
-  { id: 'chains', name: 'Chains', first: ['woodpecker', 'firecracker'], next: ['glass_bead'], others: ['fireball_patch', 'healing_patch', 'knife_patch', 'echo_shell', 'crow_feather', 'hedgehog', 'firefly', 'balm_leaf', 'queen_bee', 'bead_string', 'bead_corner', 'slingshot', 'domino', 'snowball', 'jam_jar', 'kettle_drum', 'blood_thistle'] },
+  { id: 'chains', name: 'Chains', first: ['woodpecker', 'firecracker'], next: ['glass_bead'], others: ['fireball_patch', 'healing_patch', 'knife_patch', 'echo_shell', 'crow_feather', 'hedgehog', 'firefly', 'balm_leaf', 'queen_bee', 'daisy_chain', 'bead_string', 'bead_corner', 'slingshot', 'domino', 'snowball', 'jam_jar', 'kettle_drum', 'blood_thistle'] },
   { id: 'neighbours', name: 'Neighbours', first: ['sunflower'], others: ['sun_button', 'shy_snail', 'hot_coal', 'pinwheel', 'fairy_ring', 'magpie_nest', 'hand_mirror', 'twin_cherry'] },
   { id: 'collections', name: 'Collections', first: ['candle'], others: ['storm_kite', 'seedling', 'rainbow_ribbon', 'frog', 'bird_bath', 'garden_gnome', 'beehive', 'bolt_patch'] },
   { id: 'benders', name: 'Rule benders', first: ['wind_patch'], others: ['friendship_braid', 'raindrop', 'forked_twig', 'acorn_cup', 'honey_drop', 'tinderbox', 'night_owl', 'clothesline', 'prize_pumpkin', 'gem_heart', 'simmering_pot'] },
@@ -35,7 +35,7 @@ export const patchesOf = (id: StepId): readonly ItemId[] => { const step: PatchS
 /** The strongest patches wait for these levels, even where their step is open: whatever takes Golden silk comes from level 8 on, so that levels 7 to 9 still bring something big. The weaker ones of their steps come before, to learn the idea with. */
 export const FROM_LEVEL: { readonly [P in ItemId]?: number } = {
   storm_kite: 6, hot_coal: 6,
-  hand_mirror: 7, twin_cherry: 7, bird_bath: 7, beehive: 7, wind_patch: 7, honey_drop: 7, night_owl: 7, clothesline: 7, forked_twig: 7, simmering_pot: 7,
+  hand_mirror: 7, twin_cherry: 7, bird_bath: 7, beehive: 7, wind_patch: 7, honey_drop: 7, night_owl: 7, clothesline: 7, forked_twig: 7, simmering_pot: 7, daisy_chain: 7,
   queen_bee: 8, fairy_ring: 8, magpie_nest: 8, rainbow_ribbon: 8, acorn_cup: 8, tinderbox: 8,
   friendship_braid: 9, raindrop: 9, prize_pumpkin: 9, gem_heart: 9,
 };

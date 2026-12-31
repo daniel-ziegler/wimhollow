@@ -9,7 +9,7 @@ import { givesOf, ownGrudge } from '../../rules/features/shield';
 import { KEEN } from '../../rules/features/keen';
 import { energyIn, isShield, ITEMS, WEAR, WEAR_SLOTS, type ItemId, type WearSlot } from '../../rules/items';
 import { ENERGIES, ENERGY_PATCHES, holdsOf, RELEASES } from '../../rules/spirit';
-import { isDry, cellsOf, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
+import { DAISY, isDry, cellsOf, pieceOf, type Sewn, within, WAYS, work, wornIn, wornOn, type Board, type Placed, type Working } from '../../rules/patchwork';
 import { numbersOf, plain } from './numbers';
 import { inOne, lower, plainOf, STATS, textOf, upper, WHENS, whyText, type Effect, type Lack, type Stat, type Why } from './effect';
 import { attachedEffects, bendEffects, kindledEffect, pricksEffect, bothOf, isKind, patchEffects, placeIn, wants } from './effects';
@@ -85,7 +85,7 @@ export function attachedOn(board: Board, does: Working = work(board)): Attached[
   const { slots } = buildFrom(board, wornOn(board));
   return WEAR_SLOTS.flatMap(slot => {
     const core = does.cores[slot];
-    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = inOne(effects); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch') && { quiet: true as const }) }; }) : [];
+    return core ? core.added.map((added): Attached => { const effects = attachedEffects(slots[slot]!, added, slots), bare = inOne(effects); return { from: added.from, to: core.placed, patch: board.pieces[added.from]!.item, item: core.item, effects, bare, text: `${ITEMS[core.item].name}: ${plainOf(bare)}`, tone: added.pays ? 'pays' : added.sets || added.starts ? 'sets' : 'gains', ...(added.setBy && { onTrigger: true as const }), ...((added.uses || added.starts || added.setBy === 'patch' && !does.daisies.some(d => d.from === added.from)) && { quiet: true as const }) }; }) : [];
   });
 }
 /** What a patch does to something, and in a red row of its own what that costs. */
@@ -98,6 +98,8 @@ const isPricks = ({ does }: Effect) => does.k === 'stat' && does.stat === 'hits'
 export const shinesOn = (board: Board, from: number, does: Working): string[] => {
   const to = new Map<string, number>();
   for (const s of does.shines) if (s.from === from) { const line = `${ITEMS[board.pieces[s.to]!.item].name}|${signed(s.adds)}`; to.set(line, (to.get(line) ?? 0) + 1); }
+  const daisy = does.daisies.find(d => d.from === from && d.to !== null);
+  if (daisy) return [row('gains', ITEMS[board.pieces[daisy.to!]!.item].name, inOne([{ does: { k: 'sooner', ms: DAISY.sooner * daisy.much }, rests: DAISY.every }]))];
   const { turns } = pieceOf(board.pieces[from]!.item)!, turned = turns && does.arrows.filter(a => a.from === from && a.state === 'on' && a.to !== null && !wornIn(board.pieces[a.to]!.item)).map(a => row('gains', ITEMS[board.pieces[a.to!]!.item].name, `turns into ${TAG_NAMES[turns]}`));
   if (turned?.length) return turned;
   const bend = does.bound.get(from), at = bend && does.arrows.find(a => a.from === from && a.state === 'on')?.to;
@@ -177,6 +179,10 @@ function whyOf(board: Board, id: number, does: Working): Why | null {
     if ('spread' in sewn) return null;
     if ('area' in sewn) return does.areas.some(a => a.from === id && a.feels.length) ? null : needs({ what: sewn.to === 'gear' ? 'gear' : sewn.to === 'patch' ? 'helped_patch' : sewn.to === 'all' ? 'helped' : { kind: sewn.to }, place: placeIn(sewn.area) });
     if (mine.some(a => a.state === 'on' && !('push' in sewn && a.back))) return null;
+    if ('hurries' in sewn) {
+      const front = mine.find(a => !a.back), hears = !mine.some(a => a.back && a.state === 'off');
+      return front?.state === 'full' ? { k: 'full', item: itemAt(front.to!) } : hears ? needs({ what: 'waits', at: 'front' }) : needs({ what: 'acting', at: 'starts' });
+    }
     const front = mine.find(a => !a.back), behind = mine.find(a => a.back);
     if (!front || front.to === null) return needs({ what: 'gear', at: 'front' });
     const item = itemAt(front.to);
