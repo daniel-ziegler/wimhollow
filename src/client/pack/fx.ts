@@ -719,24 +719,6 @@ export class Effects {
       this.field.glow({ x, y: 0.4, z }, 0.55 * (1 - q));
     }, end);
   }
-  /** A beam that snakes along the ground, `run` milliseconds from end to end. */
-  snake(e: Element, x: number, z: number, dir: number, far: number, run: number, size: number) {
-    this.passes(e, q => ({ x: x + Math.sin(dir) * far * q, z: z + Math.cos(dir) * far * q }), run, 0.8 * size, 0.9);
-    const l = LOOK[e], turn = Math.random() < 0.5 ? -1 : 1, rest = 420;
-    if (growth(e)) {
-      const waves = Math.max(1, Math.round(far * 0.42 * l.grain)), amp = 0.25 * turn * size * l.rough;
-      this.grown(e, run + rest + 200, 1.35 * size, far, age => ({ head: clamp(age / run), tail: clamp((age - run * 0.7) / (run * 0.3 + rest + 200)), path: t => { const s = Math.sin(t * waves * 6.283) * amp * Math.min(1, t * 6), d = t * far; return new THREE.Vector3(x + Math.sin(dir) * d + Math.cos(dir) * s, 0.2 + 0.08 * Math.cos(t * waves * 6.283), z + Math.cos(dir) * d - Math.sin(dir) * s); } }));
-      return;
-    }
-    for (const twin of [true, false]) {
-      const { o, end } = this.ribbon(e), amp = (twin ? -0.16 : 0.27) * turn * size * l.rough, waves = Math.max(1, Math.round(far * 0.42 * l.grain));
-      this.add(run + rest, (_, age) => {
-        const head = clamp(age / run), tail = clamp((age - run * 0.55) / (run * 0.45 + rest));
-        o.show(t => { const s = Math.sin(t * waves * 6.283) * amp * Math.min(1, t * 6), d = t * far; return new THREE.Vector3(x + Math.sin(dir) * d + Math.cos(dir) * s, 0.12 + (twin ? 0.1 : 0.05) * (1 + Math.cos(t * waves * 6.283)), z + Math.cos(dir) * d - Math.sin(dir) * s); }, tail, head, () => (twin ? 0.055 : 0.11) * l.thick * l.size * size, this.eye);
-        if (!twin) this.field.glow({ x: x + Math.sin(dir) * far * head, y: 0.3, z: z + Math.cos(dir) * far * head }, 0.7 * (1 - tail));
-      }, end);
-    }
-  }
   /** A flower of light that opens: toward you, or `flat` on the ground. */
   bloom(e: Element, at: () => End, r: number, life: number, flat = false) {
     if (flat) { const { x, y, z } = at(); if (y > -1) this.rolls(e, x, z, 0.1, r * 1.5, 420, 0.8); }
@@ -774,19 +756,6 @@ export class Effects {
     const s = aside(() => new Sign('spark', this.anger)), c = this.anger, t0 = aside(() => new Ribbon([c[1]!, c[2]!, c[3]!], 23)); this.group.add(s.mesh, t0.mesh);
     const path = (t: number) => { const p = a(), q = b(); return new THREE.Vector3(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t + 1.7 * t * (1 - t), p.z + (q.z - p.z) * t); };
     this.add(life, (q, age) => { const on = q * q * (3 - 2 * q), big = 0.16 * (0.5 + 0.5 * Math.min(1, q * 4)); s.show(path(on), this.right.multiplyScalar(big), this.up.multiplyScalar(big), { turn: age / 60 }); t0.show(path, Math.max(0, on - 0.4), on, t => 0.07 * clamp((t - on + 0.4) / 0.4), this.eye); }, () => { this.group.remove(s.mesh, t0.mesh); s.dispose(); t0.dispose(); });
-  }
-  /** The mark of a grudge: a spark over the head of who holds it, and a ring that runs down at the feet of whoever it is for. */
-  feud(head: () => End, feet: () => Spot, life: number) {
-    const spark = aside(() => new Sign('spark', this.anger)), ring = aside(() => new Sign('ring', this.anger)), c = this.anger, line = aside(() => new Ribbon([c[0]!, c[1]!, c[2]!], 4)), out = 260; this.group.add(spark.mesh, ring.mesh, line.mesh);
-    this.add(life + 220, (_, age) => {
-      const over = clamp((age - life) / 220), p = head(), f = feet(), pop = age < 260 ? 1 + 0.55 * Math.sin(Math.min(1, age / 260) * Math.PI) : 1, beat = 1 + 0.07 * Math.sin(age / 130), big = 0.27 * Math.min(1, age / 90) * pop * beat * (1 + 0.5 * over) * (1 - over);
-      spark.show({ x: p.x, y: p.y + 0.05 * Math.sin(age / 300), z: p.z }, this.right.multiplyScalar(Math.max(0.001, big)), this.up.multiplyScalar(Math.max(0.001, big)), { turn: 0.18 * Math.sin(age / 260) });
-      // It runs over the ground to you, and closes around your feet.
-      const go = clamp((age - 60) / out), gone = clamp((age - 60 - out * 0.8) / out), far = Math.hypot(f.x - p.x, f.z - p.z) || 1, reach = Math.max(0, 1 - 0.55 / far);
-      line.show(t => new THREE.Vector3(p.x + (f.x - p.x) * t * reach, 0.06, p.z + (f.z - p.z) * t * reach), gone, go, () => 0.075, this.eye);
-      const shut = clamp((age - 60 - out * 0.75) / 240), part = age < 60 + out + 240 ? shut : clamp(1 - (age - 300 - out) / (life - 300 - out)), size = 0.62 * (1 + 0.14 * Math.sin(Math.PI * clamp((age - out - 240) / 200)));
-      ring.mesh.visible = part > 0.004; const { right } = this, down = new THREE.Vector3(-right.z, 0, right.x); ring.show({ x: f.x, y: 0.055, z: f.z }, right.multiplyScalar(size), down.multiplyScalar(size), { part });
-    }, () => { this.group.remove(spark.mesh, ring.mesh, line.mesh); spark.dispose(); ring.dispose(); line.dispose(); });
   }
   /** Takes everything away and starts all over. */
   clear() { for (const l of this.live) l.end(); this.live = []; this.field.clear(); this.slivers.clear(); this.grass.clear(); }
