@@ -13,7 +13,7 @@ import { IN_THE_WAY, OUTSIDE_GATE } from '../src/rules/trader-beach';
 import { World, type Player } from '../src/rules/world';
 
 vi.stubGlobal('__TRY__', '?alone');
-for (const name of ['window', 'document']) vi.stubGlobal(name, { addEventListener() {}, querySelector: () => null, getElementById: () => null });
+for (const name of ['window', 'document']) vi.stubGlobal(name, { addEventListener() {}, querySelector: () => null, getElementById: () => null, documentElement: { classList: { toggle() {} } } });
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {} })); vi.stubGlobal('localStorage', { getItem: () => null, setItem() {} });
 const { Companion } = await import('../src/client/companion'), { Game } = await import('../src/client/game'), { goalsLeft, hearGoals } = await import('../src/client/goals'), { hearMarket } = await import('../src/client/market');
 
