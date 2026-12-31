@@ -54,10 +54,10 @@ export const SLAM = {
 const FALLS = 1.5;
 /** Everything a drawing needs to know about a slam by this form. */
 /** size: how big this one is and how much further it reaches, see ranks.ts. after: for one that has slammed already, how often in a row, and its rank. */
-export function slamOf(form: number, gear = false, size = 1, after?: { slams: number; rank: number }) {
+export function slamOf(form: number, gear = false, size = 1, after?: { slams: number; rank: number; mild?: number | undefined }) {
   const n = Math.min(3, heightOf(form)) as 0 | 1 | 2 | 3, pace = BY_HEIGHT.pace[n], tier = REMADE.on && after?.slams ? tierOf(after.rank) : 'grunt', second = STACK.second.quicker[tier], quicker = after && after.slams > 1 ? STACK.third.quicker[tier] ?? second : second;
   // The third one of an Elite goes all around it (dread.ts).
-  const sweeps = REMADE.on && after !== undefined && after.slams === 2 && n > 1 && isScary({ kind: 'totter', rank: after.rank });
+  const sweeps = REMADE.on && after !== undefined && after.slams === 2 && n > 1 && isScary({ kind: 'totter', rank: after.rank, mild: after.mild });
   if (REMADE.on) size *= STACK.size * STACK.second.larger[tier];
   return { sweeps, long: (gear ? BY_HEIGHT.longWithGear : BY_HEIGHT.long)[n] * size * (sweeps ? SIGNS.totter.far : 1), wide: (gear ? SLAM.wideWithGear : SLAM.wide) * size, damage: BY_HEIGHT.damage[n] * (REMADE.on ? STACK.damage : 1), speed: BY_HEIGHT.speed[n], wind: (REMADE.on ? STACK.wind : SLAM.wind) * pace, bounce: sweeps ? (SIGNS.totter.wind + longer(LONGER.totter.sweep)) * pace : Math.max(longer(LONGER.totter.least), (REMADE.on ? STACK.bounce : SLAM.bounce) * pace / quicker), fall: SLAM.fall / Math.min(FALLS, quicker), down: after?.slams === 1 && STACK.slams[tier] > 2 ? STACK.third.rests : SLAM.down, late: STACK.waits * pace, tired: (REMADE.on ? STACK.tired : SLAM.tired) * pace };
 }
@@ -92,7 +92,7 @@ function think(imp: Imp, step: KindStep): boolean {
   const tower = [imp, ...step.kin].sort(leads)[0]!;
   shed(imp, step);
   if (tower !== imp) return runBack(imp, tower, step);
-  const slams = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, most = isScary(imp) && !endsBig(imp) ? 2 : slams, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, rank: imp.rank ?? 0 } : undefined);
+  const slams = REMADE.on ? STACK.slams[tierOf(imp.rank ?? 0)] : 2, most = isScary(imp) && !endsBig(imp) ? 2 : slams, going = imp.state === 'bounce' || imp.state === 'crouch' || imp.state === 'pounce', slam = slamOf(imp.form, adventure.gear, step.size * step.reach, going ? { slams: memory.slams ?? 0, mild: imp.mild, rank: imp.rank ?? 0 } : undefined);
   follow(imp, who);
   // Only a tower can jump like that. It lands on its feet with all it has, and goes on slamming.
   if (heightOf(imp.form) > 1 && closesIn(imp, step, { damage: slam.damage, push: SLAM.push * 1.5, lands: true, done: () => { memory.up = 1; step.set('chase'); } })) return true;

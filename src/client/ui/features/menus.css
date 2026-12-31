@@ -130,3 +130,6 @@ html[data-look] #hud#hud#hud.one-bar #worn .gear .slot:not([data-rare]), html[da
 @media (max-width: 660px) { body:has(#bag:not([hidden])) #rare-switch#rare-switch { display: none; } }
 /* With a mouse nobody would find out that this row can be moved sideways, so it goes on in a second line instead. */
 :where(:root:not(.by-touch)) #hotbar .seed-row { flex-wrap: wrap; row-gap: calc(8 * var(--p)); overflow: visible; }
+/* What the game says in a line, on the same paper as tooltips. On a phone it comes below the map, health and goals. */
+#hud.small-bag #notice { background: #fcf3e4; color: #1c1830; border: 2px solid #6b4226; box-shadow: 0 3px 0 rgb(60 36 20 / .35); font-weight: 700; }
+@media (max-width: 640px) { #hud#hud.small-bag #notice { top: 12.8rem; margin-top: 0; box-sizing: border-box; font-size: .92rem; } }
