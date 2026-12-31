@@ -161,4 +161,6 @@ html[data-look] {
 #weapon-maps .tells.mount { overflow: hidden auto; align-items: safe center; }
 @media (max-width: 1279px) { #weapon-maps .pairs li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 .5rem; line-height: 1.15; } #weapon-maps .pairs img { grid-row: span 2; } }
 @media (min-width: 900px) and (max-width: 1100px) { #weapon-maps { width: min(50rem, 72vw); } }
-@media (max-width: 1279px) and (min-width: 640px) { #weapon-maps .mount img { width: min(30%, 11rem); } #weapon-maps .mount p { margin-top: .2rem; font-size: .86rem; line-height: 1.22; } }
+@media (max-width: 1279px) and (min-width: 640px) { #weapon-maps .mount img { width: min(26%, 11rem); } #weapon-maps .mount p { margin-top: .2rem; font-size: .86rem; line-height: 1.22; } }
+/* With the row of pages above it, a low window gives the line under its name to what somebody picked. */
+@media (max-height: 720px) and (min-width: 640px) { #weapon-maps .sub { display: none; } #weapon-maps h2 { margin-bottom: .35rem; } #weapon-maps .tabs { margin-bottom: .45rem; } }
