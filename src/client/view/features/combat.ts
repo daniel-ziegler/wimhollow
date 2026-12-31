@@ -1576,6 +1576,8 @@ class CombatScene implements Scene {
         bits.throw('dust', 16, h.x, h.z, 0, Math.PI, 3.4, DUST);
         break;
       }
+      // A note of the harp bounced here: just the plants around it give way.
+      case 'hop': this.stir.ring(h.x, h.z, 0.9, 0.35, now); break;
       case 'flop': bits.throw('dust', 12, h.x, h.z, 0, Math.PI, 2.3, DUST); this.stir.ring(h.x, h.z, 1.3, 0.6, now); break;
       case 'pounce': bits.throw('dust', 4, h.x, h.z, 0, Math.PI, 1.6, DUST); break;
       case 'tired': case 'sprout': bits.throw('dust', 6, h.x, h.z, 0, Math.PI, 1.9, DUST); break;
