@@ -13,8 +13,9 @@ import { random } from './camp-fight';
 import { BIGS, CAMP_IDS, trial, type Told } from './trial';
 
 // AIMED=1: each camp of /?test=camps at the level and with as many people as it is meant for (level and group in rules/features/isles/), and only as it is, unless EDGE=0.5 or so says how often it is made even. STAGE=late or SIZE=4 with it: at that level or with so many people instead.
+// ROLES=damage,damage,damage: always these, whatever the camp is meant for.
 // AGAIN='a line that it printed': the same fight once more, told step by step.
-const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
+const { MINUTES = '5', PART = '0/1', POOL = 'scripts/balance/roster-boards.json', KIND = 'proto,vary,check', STAGE, CAMPS, MUCH = '0', EDGE, FROM = '0', RANKS = '0', BEGIN, AIMED, AGAIN, SIZE, ROLES } = process.env, [part, parts] = PART.split('/').map(Number) as [number, number];
 setHarder(Number(MUCH));
 /** Who goes: mostly one of each role and one more who deals damage, as people do, and now and then something else. */
 const SMALLER: { readonly [size: number]: readonly (readonly [number, readonly Role[]])[] } = { 1: [[1, ['damage']]], 2: [[0.5, ['healer', 'damage']], [0.3, ['tank', 'damage']], [0.2, ['damage', 'damage']]], 3: [[0.7, ['tank', 'healer', 'damage']], [0.3, ['healer', 'damage', 'damage']]] }, MEANT = { 5: 'energy', 7: 'silver', 9: 'late', 10: 'late' } as const;
@@ -31,7 +32,7 @@ if (BEGIN) for (const s of (JSON.parse(readFileSync(BEGIN, 'utf8')) as { stages:
 for (let n = 0; Date.now() < until; n++) {
   // Every camp at every stage in turn, so that none gets fewer fights because it takes longer.
   const turns = AIMED && !STAGE ? 1 : stages.length, all = turns * camps.length, at = (n + Math.floor(part * all / parts)) % all, camp = camps[Math.floor(at / turns)]!, meant = AIMED ? (process.env.PLACE === 'world' ? WORLD_OF[camp as IsleId] : ISLES_OF[camp as IsleId]) : null, stage = meant && !STAGE ? MEANT[meant.level] : stages[at % turns]!, edge = rnd() < evens, skill: Skill = rnd() < 0.75 ? 'good' : 'average';
-  let draw = rnd(); const parties = SMALLER[Number(SIZE ?? meant?.group ?? 4)] ?? PARTIES, [, roles] = parties.find(([much]) => (draw -= much) < 0) ?? parties[0]!;
+  let draw = rnd(); const parties: typeof PARTIES = ROLES ? [[1, ROLES.split(',') as Role[]]] : SMALLER[Number(SIZE ?? meant?.group ?? 4)] ?? PARTIES, [, roles] = parties.find(([much]) => (draw -= much) < 0) ?? parties[0]!;
   const members = roles.map(role => { const mine = pool.filter(b => b.stage === stage && b.role === role && !(roles.length < 2 && process.env.BLADE && /bow/.test(b.key))), protos = mine.filter(b => b.kind === 'proto'), others = mine.filter(b => b.kind !== 'proto'); return pick(others.length && (!protos.length || rnd() < 0.45) ? others : protos); });
   const key = `${stage} ${camp}`, now = even.get(key) ?? { at: Math.log(HARDER.much ? 1.3 : 2.2), n: 0 }, strength = edge ? Math.round(Math.exp(now.at + (rnd() - 0.5) * 0.5) * 100) / 100 : 1;
   const seed = part * 1_000_000 + Number(FROM) + n + 1, told = trial({ camp, members, skill, seed, strength, danger: STAGES[stage].danger, ranks: Number(RANKS) });

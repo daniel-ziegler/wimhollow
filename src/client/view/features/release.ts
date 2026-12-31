@@ -1,5 +1,5 @@
 // Energy that someone let go with Shift. It comes out of the pendant and goes into them: a glint on the chest, light that runs out from there over their whole body while they gather and straighten up, and then a rim that stays for as long as it lasts, with a thin wisp off the shoulders now and then. Nothing is drawn around them or on the ground.
-// Yellow is a Rush and stays on the body. White is a Flit and does too, in the color of its element, and what its dashes look like is in dash.ts. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
+// Yellow is a Rush and stays on the body. A pendant with an element from the board lights up in the colors of that. White is a Flit and stays on the body too, and what its dashes look like is in dash.ts. Blue is a Surge, which goes on into the weapon and waits there until the right click takes it, also while that is on their back. docs/guide/effects.md has the principles behind it, and the light itself is `inkBody` in ink.ts.
 import * as THREE from 'three';
 import type { ReleaseNews } from '../../../rules/features/release';
 import { clamp, mix, smooth } from '../../../rules/numbers';
@@ -39,9 +39,9 @@ function braced(pose: Pose | null, ms: number, much: number): Pose | null {
 }
 
 /** The weapon's own shape once more: from behind, and larger, it is the rim, and from the front the light that runs along it from the hand to the tip. `aOut` is where its ink line goes, which has no gaps at hard edges. */
-const shine = (back: boolean) => fades(new THREE.ShaderMaterial({
+const shine = (back: boolean, tones: readonly string[]) => fades(new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, side: back ? THREE.BackSide : THREE.FrontSide, polygonOffset: !back, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  uniforms: { uTones: { value: POWERS.blue.map(c => new THREE.Color(c).convertLinearToSRGB()) }, uGrow: { value: back ? RIM / SIZE : 0 }, uShown: { value: 0 }, uFar: { value: 0 }, uTime: { value: 0 }, uEnds: { value: new THREE.Vector2(0, 1) }, uBack: { value: back } },
+  uniforms: { uTones: { value: tones.map(c => new THREE.Color(c).convertLinearToSRGB()) }, uGrow: { value: back ? RIM / SIZE : 0 }, uShown: { value: 0 }, uFar: { value: 0 }, uTime: { value: 0 }, uEnds: { value: new THREE.Vector2(0, 1) }, uBack: { value: back } },
   vertexShader: `attribute vec3 aOut; uniform float uGrow; uniform vec2 uEnds; varying float vAt;
     void main() { vAt = (position.y - uEnds.x) / max(.001, uEnds.y - uEnds.x); gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position + aOut / max(length(aOut), 1e-4) * uGrow, 1.); }`,
   fragmentShader: `uniform vec3 uTones[3]; uniform float uShown, uFar, uTime; uniform bool uBack; varying float vAt;
@@ -90,7 +90,7 @@ function live(game: Game): Scene {
       const all = new THREE.Group(), on = stuck(by), tones = element ? tonesOf(element) : POWERS[kind], [edge, middle, core] = tones as readonly [string, string, string];
       const glint = [edge, middle, core].map((color, i) => { const m = new THREE.Mesh(disc, fades(new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false }))); m.renderOrder = 4 + i * 0.01; m.quaternion.copy(FACING); m.visible = false; all.add(m); return m; });
       const wisps = Array.from({ length: WISP.many }, () => { const w = new Ribbon([edge, middle, core], 4); w.mesh.visible = false; all.add(w.mesh); return w; });
-      const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back)); m.frustumCulled = false; on.add(m); return m; }) : [];
+      const shells = kind === 'blue' ? [true, false].map(back => { const m = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(none, shine(back, tones)); m.frustumCulled = false; on.add(m); return m; }) : [];
       on.visible = false; all.add(on); group.add(all); lightUp(by).seen = false; lightUp(by).tones = tones;
       auras.set(by, { kind, at: now, ends: ms === null ? Infinity : now + ms, used: -1, again: -1e9, drums: !!drums, group: all, glint, wisps, on, shells });
     },

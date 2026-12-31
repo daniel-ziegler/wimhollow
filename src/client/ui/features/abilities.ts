@@ -178,9 +178,9 @@ export const abilities: StartScreen = app => {
     if (kind === 'blue' && !hasRight(heldIn(game.worn, 'offhand'))) { press('pendant', keyAim(app)); return; }
     if (kind === 'white' && !dash.boots) { press('pendant', keyAim(app)); return; }
     sent = now;
-    const cut = fight.interrupt(now), white = kind === 'white' ? pieceNow('white_pendant') : null, dashes = dashesWith(white?.drums);
+    const cut = fight.interrupt(now), pendant = pieceNow(`${kind}_pendant`), dashes = dashesWith(pendant?.drums), element = pendant?.elements[0];
     app.ask('abilities', { press: 'pendant', dir: Math.round((fight.looks.get(game.you) ?? game.position.facing) * 1000) / 1000, ...(cut && { cut }) });
-    app.foretell('release', { by: game.you, kind, ms: kind === 'blue' ? null : RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes, ...(white?.elements[0] && { element: white.elements[0] }) }) });
+    app.foretell('release', { by: game.you, kind, ms: kind === 'blue' ? null : RELEASES[kind].lasts, ...(kind === 'blue' && drums && { drums }), ...(kind === 'white' && { dashes }), ...(element && { element }) });
     if (kind === 'white') dash.flit(now, dashes, RELEASES.white.lasts);
     if (heldIn(game.worn, 'offhand') === 'moonwood_lantern') app.foretell('harp', { t: 'plays', who: game.you, song: playsNow(game).song, ready: true });
     if (kind === 'yellow') fight.hasten(1 + rushWith(pieceNow('yellow_pendant')?.efficacy).quicker);

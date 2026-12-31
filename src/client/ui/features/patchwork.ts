@@ -40,7 +40,7 @@ import { ordersOf } from './patchwork-order';
 import { FIND, found } from './patchwork-find';
 import { inGroups, MANY, ROLE_ROW, type Role } from '../patch-groups';
 import { BORDERS, widthsOf } from './patchwork-widths';
-import { appears, auras, back, bridge, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
+import { appears, auras, back, bridge, connector, edgeLit, LAYERS, GROUND, halo, LINE, linen, MOTES, picks, seam, veil, type Helps } from './patchwork-cloth';
 import { allOf, clothAt, clothsOf, clusterAt, framed, handleOf, inGroup, joined, placeGroup, toggled } from './patchwork-group';
 import { mostLogical, OTHERWISE, SNAP, type Spot as Near } from './patchwork-snap';
 import { backAgain, between, fliers, SWAPS, play, showWay, swapMark, swapped, swapWays, type Swap } from './patchwork-swap';
@@ -148,14 +148,20 @@ function currents(pieces: readonly Placed[], does: Working): string {
   const same = (a: { from: number; to: number }, b: { from: number; to: number }) => a.from === b.from && a.to === b.to || a.from === b.to && a.to === b.from;
   const ways = [...flows, ...currents.filter(c => !flows.some(f => same(f, c))).map(c => ({ ...c, draws: 0 }))], isEnd = (id: number) => isWire(pieces[id]!.item);
   const rails = (kind ? ways : ways.slice(flows.length)).filter(f => !isEnd(f.from) && !isEnd(f.to)).map(f => ({ ...f, e: currents.find(c => same(c, f))?.element })), on = [...new Set([...(kind ? flows.map(f => f.to) : []), ...lit.keys()])];
-  const colored = (e: Kind | undefined, d: string) => (e ? `<g style="--flow:${ELEMENT_COLORS[e]};--lit:#fffbe8">${d}</g>` : d);
+  // The pendant keeps the color of its energy, and the connector says that it has an element.
+  if (kind) lit.delete(cores.pendant!.placed);
+  const colored = (e: Kind | undefined, d: string) => (e ? `<g class="of-element" style="--flow:${ELEMENT_COLORS[e]};--lit:#fffbe8">${d}</g>` : d);
   const light = on.length ? `<g class="flows ${kind || ''}">${LAYERS.map(c => on.map(id => colored(lit.get(id), isEnd(id) ? wireLit(pieces, ways, id, Q, c) : edgeLit(pieces[id]!.item, cellsOf(pieces[id]!), c))).join('') + rails.map(f => colored(f.e, `<g transform="${over(f)}">${bridge(c)}</g>`)).join('')).join('')}</g>` : '';
   return light || pale ? `<g class="runs-over">${pale && `<g class="pale">${pale}</g>`}${light}</g>` : '';
 }
-/** The level of the element on a piece: one to three pips in its color, at the lower left corner. */
-function levelMark(cells: readonly Cell[], level: number, element: Kind): string {
+/** From an element patch into each thing that it changes: a strap in its color over the seam, which ends in an arrow. Where a chain goes on over the same seam, its own arrow is there already. */
+function connectors({ currents, arrows }: Working, pieces: readonly Placed[]): string {
+  return currents.filter(c => !isWire(pieces[c.to]!.item) && !arrows.some(a => a.x === c.x && a.y === c.y && a.way === c.way)).map(c => `<g class="connector" data-connects="${c.by.join(' ')}" data-to="${c.to}" transform="${over(c)} scale(.82)">${connector(ELEMENT_COLORS[c.element])}</g>`).join('');
+}
+/** The level of the element on a piece: one to three pips in its color, at the lower left corner. top: at the upper left, for gear on one square, where the dots for its patches are below. */
+function levelMark(cells: readonly Cell[], level: number, element: Kind, top = false): string {
   const [x, y] = cells.reduce((a, c) => (c[1] > a[1] || (c[1] === a[1] && c[0] < a[0]) ? c : a)), wide = 10 + level * 10;
-  return `<g class="level" transform="translate(${x * Q + 6} ${(y + 1) * Q - 21})"><rect width="${wide}" height="16" rx="8" fill="${INK}" stroke="${LINE}" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<circle cx="${10 + i * 10}" cy="8" r="4" fill="${ELEMENT_COLORS[element]}"/>`).join('')}</g>`;
+  return `<g class="level" transform="translate(${x * Q + 6} ${top ? y * Q + 5 : (y + 1) * Q - 21})"><rect width="${wide}" height="16" rx="8" fill="${INK}" stroke="${LINE}" stroke-width="2"/>${Array.from({ length: level }, (_, i) => `<circle cx="${10 + i * 10}" cy="8" r="4" fill="${ELEMENT_COLORS[element]}"/>`).join('')}</g>`;
 }
 /** The order in which chains go off, above the light and the arrows. */
 function chainNumbers(pieces: readonly Placed[], does: Working): string {
@@ -762,10 +768,11 @@ export const patchwork: StartScreen = app => {
       does_.areas.map(a => areaOf(shown.pieces[a.from]!, a, shown.pieces)),
       // The arrows lie on top of the light, so that people still see which way a chain goes.
       currents(shown.pieces, does_),
+      connectors(does_, shown.pieces),
       does_.arrows.filter(a => !isMet(a, does_.arrows)).map(a => arrow(a)),
       shown.pieces.map((_, id) => pips(id)).join(''),
       shown.pieces.map((p, id) => sunny(cellsOf(p), Object.values(does_.cores).find(c => c.placed === id)?.efficacy ?? does_.much.get(id) ?? 1)),
-      [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of) : ''; }),
+      [...does_.levels].map(([id, level]) => { const of = does_.currents.find(c => c.to === id)?.element; return of ? levelMark(cellsOf(shown.pieces[id]!), level, of, !!wornIn(shown.pieces[id]!.item) && cellsOf(shown.pieces[id]!).length === 1) : ''; }),
       chainNumbers(shown.pieces, does_),
       [...new Set([...does_.off.keys(), ...does_.crowded.keys()])].map(id => (isDry(does_, id) ? dry : stopped)(cellsOf(shown.pieces[id]!))).join(''),
       latest && !shows ? `<g class="new-pocket"><path d="${around([latest], Q, 1, 14)}"/></g>` : '',
